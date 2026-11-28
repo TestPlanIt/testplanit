@@ -12,10 +12,6 @@
     }
   ],
   "tags": [
-    {
-      "name": "Authentication",
-      "description": "Authentication and authorization endpoints"
-    },
     { "name": "JUnit Import", "description": "Import JUnit XML test results" },
     { "name": "Search", "description": "Search functionality" },
     {
@@ -203,52 +199,6 @@
                     "facets": { "type": "object" }
                   }
                 }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/auth/jwt": {
-      "post": {
-        "tags": ["Authentication"],
-        "summary": "Generate JWT token",
-        "description": "Generate a JWT token for API authentication",
-        "operationId": "generateJwt",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "email": { "type": "string", "format": "email" },
-                  "password": { "type": "string" }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "JWT token",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "token": { "type": "string" },
-                    "expiresAt": { "type": "string", "format": "date-time" }
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Invalid credentials",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/Error" }
               }
             }
           }
