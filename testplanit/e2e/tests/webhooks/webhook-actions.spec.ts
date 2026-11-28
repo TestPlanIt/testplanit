@@ -702,7 +702,7 @@ test.describe("Issue tracker webhook actions", () => {
 
     await test.step("Pick the tracker's closed status and add a label", async () => {
       await dialog.getByRole("combobox", { name: "Statuses" }).click();
-      await page.getByRole("option", { name: "closed", exact: true }).click();
+      await page.getByRole("option", { name: "Closed", exact: true }).click();
       await page.keyboard.press("Escape");
       await expect(dialog).toBeVisible();
 
@@ -723,7 +723,7 @@ test.describe("Issue tracker webhook actions", () => {
         .locator(ROW_SELECTOR)
         .filter({ hasText: "Issue status changes" });
       await expect(added).toContainText("Create Test Run");
-      await expect(added).toContainText("Statuses: closed");
+      await expect(added).toContainText("Statuses: Closed");
       await expect(added).toContainText("Labels: qa");
 
       const saved = await db.webhookAction.findMany({
