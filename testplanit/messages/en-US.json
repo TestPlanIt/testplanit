@@ -2055,7 +2055,6 @@
           "assignedLabel": "Assigned Templates",
           "selectPlaceholder": "Select templates to assign...",
           "defaultLabel": "Default Template",
-          "defaultPlaceholder": "None (use global default)",
           "assigned": "Assigned",
           "save": "Save Template Assignments",
           "saved": "Template assignments saved",
@@ -2214,7 +2213,7 @@
         "editWindow": {
           "label": "Result edit window",
           "description": "How long after a result is recorded it can still be edited in place. After the window closes, corrections require a new attempt. System administrators can always edit.",
-          "modeInheritMinutes": "Inherit system default ({minutes, plural, one {# minute} other {# minutes}})",
+          "modeInheritMinutes": "Inherit system default ({duration})",
           "modeInheritNoLimit": "Inherit system default (no limit)",
           "modeDisable": "Disable editing for this project",
           "modeCustom": "Custom window",
@@ -2232,7 +2231,7 @@
         "abandonedRuns": {
           "label": "Abandoned automation cleanup",
           "description": "How long to wait for the next result before an automated run is closed as abandoned. Manual runs are never affected.",
-          "modeInheritMinutes": "Inherit system default ({minutes, plural, one {# minute} other {# minutes}})",
+          "modeInheritMinutes": "Inherit system default ({duration})",
           "modeInheritOff": "Inherit system default (off)",
           "modeDisable": "Disable for this project",
           "modeCustom": "Custom idle threshold",
@@ -2251,7 +2250,7 @@
           "description": "How long a reviewer has to undo their own decision on this project. System admins are not bound by this limit.",
           "systemLockedTitle": "Reverting is disabled system-wide",
           "systemLockedDescription": "An administrator has turned off reverting review decisions for every project. This setting cannot be changed here.",
-          "modeInheritMinutes": "Inherit system default ({minutes, plural, one {# minute} other {# minutes}})",
+          "modeInheritMinutes": "Inherit system default ({duration})",
           "modeDisable": "Disable reverting for this project",
           "modeCustom": "Custom window",
           "minutesBefore": "Limit",
@@ -5620,14 +5619,55 @@
       },
       "wizard": {
         "title": "Create New Project",
-        "description": "Set up a new project with all necessary configurations",
-        "steps": {
-          "details": "Project Details",
-          "workflows": "Workflows, Statuses & Milestone Types",
-          "permissions": "Users & Permissions"
+        "description": "Name the project and create it, or open any section to change what it starts with.",
+        "sectionsLabel": "Project setup sections",
+        "sections": {
+          "details": "Details",
+          "rules": "Rules",
+          "features": "Features"
+        },
+        "intro": {
+          "details": "Only the name is required. Every other section already has a default, so you can create the project now and change anything later in its settings.",
+          "templates": "Templates decide which fields a test case has. Pick the templates this project can use and the one new test cases start with.",
+          "workflows": "Every state, status and milestone type is selected to begin with. Clear what this project does not need; you can add it back later. Configurations start with none.",
+          "integrations": "Optional. Connect an issue tracker so results can link to issues, and an AI model for the AI features.",
+          "rules": "Rules for reviews, test runs and results. They are all off, or follow the system policy, unless you change them here.",
+          "features": "Optional features for this project. Each can be switched on or off later in the project's settings.",
+          "access": "Decide who can open this project and with which role."
+        },
+        "summaries": {
+          "detailsEmpty": "Name needed",
+          "templates": "{count, plural, one {# template} other {# templates}}",
+          "workflowsAll": "All states and statuses",
+          "workflowsSome": "{workflows, plural, one {# state} other {# states}}, {statuses, plural, one {# status} other {# statuses}}",
+          "integrationsNone": "None connected",
+          "aiOff": "AI off",
+          "rulesDefault": "No extra rules",
+          "rulesChanged": "{count, plural, one {# rule changed} other {# rules changed}}",
+          "featuresOn": "{on} of {total} on",
+          "accessGlobalRole": "{count, plural, one {Global role, # user} other {Global role, # users}}",
+          "accessNoAccess": "{count, plural, one {No access, # user} other {No access, # users}}",
+          "accessSpecificRole": "{count, plural, one {{role}, # user} other {{role}, # users}}"
+        },
+        "selection": {
+          "count": "{selected} of {total} selected"
+        },
+        "groups": {
+          "caseWorkflows": "Test case states",
+          "caseWorkflowsDescription": "The states a test case moves through, from first draft to done.",
+          "runWorkflows": "Test run states",
+          "runWorkflowsDescription": "The states a test run moves through, from planned to complete.",
+          "sessionWorkflows": "Session states",
+          "sessionWorkflowsDescription": "The states an exploratory session moves through.",
+          "statusesDescription": "The outcomes a tester can record for a result, such as Passed or Failed.",
+          "issueTrackersDescription": "Issues found while testing are created in this tracker and linked from it. A project uses one tracker.",
+          "noIssueTrackers": "No issue tracker is set up yet. An administrator can add one in Administration, and you can connect it to this project later.",
+          "noAiModels": "No AI model is set up yet. An administrator can add one in Administration, and you can connect it to this project later.",
+          "issueOnFailureNeedsTracker": "Pick an issue tracker in the Integrations section to use this rule.",
+          "aiRootCausesNeedsAi": "Turn on AI features in the Integrations section to use this.",
+          "exportTemplatesDescription": "Leave this empty to offer every export template. Assign templates to limit the export dialog to those."
         },
         "labels": {
-          "selected": "Selected",
           "statuses": "Test Statuses",
           "issueTrackers": "Issue Trackers"
         },
@@ -5636,12 +5676,7 @@
           "selectDefaultAccess": "Select default access type"
         },
         "descriptions": {
-          "templates": "Select at least one template to define the structure of test cases in this project.",
-          "workflows": "Configure workflows, statuses, and milestone types for managing project activities.",
-          "integrations": "Optional: Connect external issue trackers and AI models for enhanced functionality.",
-          "noIntegrations": "No integrations are currently configured. You can skip this step or configure integrations later.",
-          "aiModels": "Enable AI models for test case generation and intelligent suggestions.",
-          "permissions": "Configure user access and group permissions for this project.",
+          "aiModels": "Choose the default AI model for this project's AI features, such as test case generation.",
           "milestoneTypes": "Select milestone types to track project progress and deadlines.",
           "configurations": "Select which configurations are available in this project. Projects start with none and opt in to the configurations they need.",
           "noConfigurations": "No configurations are currently defined. You can add them later in Administration."
@@ -6136,7 +6171,7 @@
         "revertPolicy": {
           "label": "Reverting review decisions",
           "modeAria": "Revert policy mode",
-          "modeNone": "Projects decide ({hours}h by default)",
+          "modeNone": "Projects decide ({duration} by default)",
           "modeDisabled": "Reverting disabled everywhere",
           "modeMax": "Allow reverting for up to",
           "minutesUnit": "{minutes, plural, one {minute} other {minutes}}",

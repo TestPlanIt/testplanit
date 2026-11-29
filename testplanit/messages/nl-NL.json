@@ -1918,33 +1918,21 @@
         "availableModelsDescription": "Kies voor dit project een standaard AI-model uit de modellen die door uw systeembeheerder zijn geconfigureerd.",
         "noModelsAvailable": "Er zijn momenteel geen AI-modellen beschikbaar. Neem contact op met uw systeembeheerder om AI-modellen voor uw organisatie te configureren.",
         "monthlyBudget": "Maandelijks budget",
-        "model": "Model",
-        "budget": "Begroting",
-        "streamingTooltip": "Realtime responsstreaming ingeschakeld",
         "systemDefault": "Systeemstandaard",
-        "setAsDefault": "Instellen als standaard",
-        "clearDefault": "Standaardwaarde wissen",
-        "removeModel": "Standaardwaarde wissen",
-        "removeWarningTitle": "Door het standaard AI-model te wissen, wordt het volgende bereikt:",
-        "removeWarning1": "Schakel AI-gestuurde functies uit, tenzij er per functie uitzonderingen zijn geconfigureerd.",
-        "removeWarning2": "Verwijder het fallback-model dat wordt gebruikt voor het genereren en analyseren van testgevallen.",
-        "switchModel": "Standaardwaarde wijzigen",
-        "switchWarningTitle": "Het wijzigen van het standaard AI-model zal het volgende teweegbrengen:",
-        "switchWarning1": "Wijzig hoe AI-functies zich in dit project gedragen",
-        "switchWarning2": "Kan de kwaliteit en stijl van gegenereerde content beïnvloeden",
         "modelAssigned": "Standaard AI-modelset voor dit project",
         "modelAssignError": "Het instellen van het standaard AI-model is mislukt.",
-        "modelRemoved": "Standaard AI-model gewist",
-        "modelRemoveError": "Het standaard AI-model kon niet worden gewist.",
-        "confirmRemove": "Weet je zeker dat je \"{name}\" als standaardwaarde voor dit project wilt wissen?",
         "confirmSwitch": "Weet je zeker dat je de standaardwaarde wilt wijzigen van \"{from}\" naar \"{to}\"?",
-        "currency": {
-          "dollar": "$",
-          "perMonth": "/maand"
-        },
         "promptConfig": "Promptconfiguratie",
         "promptConfigDescription": "Selecteer welke AI-promptconfiguratie u voor dit project wilt gebruiken.",
         "useSystemDefault": "Gebruik de systeemstandaard",
+        "defaultModel": "Standaard AI-model",
+        "noModelChosen": "Er is nog geen model gekozen. Kies er één om AI-acties op de schermen van dit project mogelijk te maken.",
+        "aiFeatures": {
+          "label": "AI-functies",
+          "description": "Wanneer dit uitgeschakeld is, worden geen AI-functies in dit project uitgevoerd en zijn de AI-acties verborgen. De modelinstellingen blijven behouden.",
+          "turnedOn": "AI-functies zijn ingeschakeld voor dit project",
+          "turnedOff": "AI-functies zijn uitgeschakeld voor dit project"
+        },
         "promptConfigChanged": "De promptconfiguratie is succesvol bijgewerkt.",
         "featureOverrides": {
           "title": "LLM-overrides per functie",
@@ -1959,6 +1947,7 @@
           "projectOverride": "Projectoverride",
           "promptConfig": "Promptconfiguratie",
           "noLlmConfigured": "Geen LLM geconfigureerd",
+          "aiOff": "AI is uit",
           "selectIntegration": "Selecteer integratie...",
           "overrideSaved": "Functie-override opgeslagen",
           "overrideCleared": "Functie-override gewist",
@@ -2066,7 +2055,6 @@
           "assignedLabel": "Toegewezen sjablonen",
           "selectPlaceholder": "Selecteer sjablonen om toe te wijzen...",
           "defaultLabel": "Standaardsjabloon",
-          "defaultPlaceholder": "Geen (gebruik de globale standaardinstelling)",
           "assigned": "Toegewezen",
           "save": "Sjabloonopdrachten opslaan",
           "saved": "Sjabloonopdrachten opgeslagen",
@@ -2225,7 +2213,7 @@
         "editWindow": {
           "label": "Resultaatbewerkingsvenster",
           "description": "Een resultaat kan nog steeds direct na het vastleggen worden bewerkt. Na het sluiten van het venster is een nieuwe poging nodig om een correctie door te voeren. Systeembeheerders kunnen de resultaten altijd bewerken.",
-          "modeInheritMinutes": "Systeemstandaard overnemen ({minutes, plural, one {# minuut} other {# minuten}})",
+          "modeInheritMinutes": "Systeemstandaard overnemen ({duration})",
           "modeInheritNoLimit": "Systeemstandaard overnemen (geen limiet)",
           "modeDisable": "Bewerken voor dit project uitschakelen",
           "modeCustom": "Aangepast venster",
@@ -2243,7 +2231,7 @@
         "abandonedRuns": {
           "label": "Opschonen van verlaten automatisering",
           "description": "Hoe lang gewacht moet worden op het volgende resultaat voordat een geautomatiseerde run als verlaten wordt gesloten. Handmatige runs worden nooit beïnvloed.",
-          "modeInheritMinutes": "Systeemstandaard overnemen ({minutes, plural, one {# minuut} other {# minuten}})",
+          "modeInheritMinutes": "Systeemstandaard overnemen ({duration})",
           "modeInheritOff": "Systeemstandaard overnemen (uit)",
           "modeDisable": "Uitschakelen voor dit project",
           "modeCustom": "Aangepaste inactiviteitsdrempel",
@@ -2262,7 +2250,7 @@
           "description": "Hoe lang een beoordelaar de tijd heeft om zijn eigen beslissing op dit project ongedaan te maken. Systeembeheerders zijn niet gebonden aan deze limiet.",
           "systemLockedTitle": "Terugdraaien is systeembreed uitgeschakeld",
           "systemLockedDescription": "Een beheerder heeft het terugdraaien van beoordelingsbeslissingen voor elk project uitgeschakeld. Deze instelling kan hier niet worden gewijzigd.",
-          "modeInheritMinutes": "Systeemstandaard overnemen ({minutes, plural, one {# minuut} other {# minuten}})",
+          "modeInheritMinutes": "Systeemstandaard overnemen ({duration})",
           "modeDisable": "Terugdraaien voor dit project uitschakelen",
           "modeCustom": "Aangepast venster",
           "minutesBefore": "Limiet",
@@ -5631,14 +5619,55 @@
       },
       "wizard": {
         "title": "Nieuw project maken",
-        "description": "Een nieuw project opzetten met alle benodigde configuraties",
-        "steps": {
-          "details": "Projectdetails",
-          "workflows": "Workflows, statussen en mijlpaaltypen",
-          "permissions": "Gebruikers en machtigingen"
+        "description": "Geef het project een naam en maak het aan, of open een sectie om te wijzigen waarmee het begint.",
+        "sectionsLabel": "Secties voor projectinstelling",
+        "sections": {
+          "details": "Details",
+          "rules": "Regels",
+          "features": "Functies"
+        },
+        "intro": {
+          "details": "Alleen de naam is vereist. Alle andere secties hebben al een standaard, dus u kunt het project nu maken en later alles aanpassen in de instellingen.",
+          "templates": "Sjablonen bepalen welke velden een testcase heeft. Kies de sjablonen die dit project kan gebruiken en welk sjabloon nieuwe testcases gebruiken.",
+          "workflows": "Alle statussen en mijnstenentypen zijn in het begin geselecteerd. Verwijder wat dit project niet nodig heeft; u kunt het later terug toevoegen. Configuraties beginnen zonder enkele.",
+          "integrations": "Optioneel. Verbind een issue tracker zodat resultaten kunnen worden gekoppeld aan issues, en een AI-model voor de AI-functies.",
+          "rules": "Regels voor beoordelingen, testruns en resultaten. Deze zijn allemaal uit, of volgen het systeembeleid, tenzij u ze hier wijzigt.",
+          "features": "Optionele functies voor dit project. Deze kunnen later in de projectinstellingen worden in- of uitgeschakeld.",
+          "access": "Bepaal wie dit project kan openen en met welke rol."
+        },
+        "summaries": {
+          "detailsEmpty": "Naam vereist",
+          "templates": "{count, plural, one {# sjabloon} other {# sjablonen}}",
+          "workflowsAll": "Alle statussen en statuswaarden",
+          "workflowsSome": "{workflows, plural, one {# status} other {# statussen}}, {statuses, plural, one {# statuswaarde} other {# statuswaarden}}",
+          "integrationsNone": "Geen verbonden",
+          "aiOff": "AI uit",
+          "rulesDefault": "Geen extra regels",
+          "rulesChanged": "{count, plural, one {# regel gewijzigd} other {# regels gewijzigd}}",
+          "featuresOn": "{on} van {total} aan",
+          "accessGlobalRole": "{count, plural, one {Globale rol, # gebruiker} other {Globale rol, # gebruikers}}",
+          "accessNoAccess": "{count, plural, one {Geen toegang, # gebruiker} other {Geen toegang, # gebruikers}}",
+          "accessSpecificRole": "{count, plural, one {{role}, # gebruiker} other {{role}, # gebruikers}}"
+        },
+        "selection": {
+          "count": "{selected} van {total} geselecteerd"
+        },
+        "groups": {
+          "caseWorkflows": "Testcase-statussen",
+          "caseWorkflowsDescription": "De statussen die een testcase doorloopt, van eerste concept tot voltooid.",
+          "runWorkflows": "Testruns-statussen",
+          "runWorkflowsDescription": "De statussen die een testrun doorloopt, van gepland tot voltooid.",
+          "sessionWorkflows": "Sessiestatus",
+          "sessionWorkflowsDescription": "De statussen die een verkennende sessie doorloopt.",
+          "statusesDescription": "De resultaten die een tester kan registreren voor een resultaat, zoals Geslaagd of Mislukt.",
+          "issueTrackersDescription": "Problemen die tijdens het testen worden gevonden, worden in deze tracker aangemaakt en ervan gekoppeld. Een project gebruikt één tracker.",
+          "noIssueTrackers": "Er is nog geen issue tracker ingesteld. Een beheerder kan deze toevoegen in Beheer en u kunt deze later met dit project verbinden.",
+          "noAiModels": "Er is nog geen AI-model ingesteld. Een beheerder kan deze toevoegen in Beheer en u kunt deze later met dit project verbinden.",
+          "issueOnFailureNeedsTracker": "Kies een issue tracker in de sectie Integraties om deze regel te gebruiken.",
+          "aiRootCausesNeedsAi": "Schakel AI-functies in de sectie Integraties in om dit te gebruiken.",
+          "exportTemplatesDescription": "Laat dit leeg om elk exportsjabloon aan te bieden. Wijs sjablonen toe om het exportdialoogvenster tot die sjablonen te beperken."
         },
         "labels": {
-          "selected": "Gekozen",
           "statuses": "Teststatussen",
           "issueTrackers": "Probleemtrackers"
         },
@@ -5647,12 +5676,7 @@
           "selectDefaultAccess": "Selecteer standaardtoegangstype"
         },
         "descriptions": {
-          "templates": "Selecteer minimaal één sjabloon om de structuur van testcases in dit project te definiëren.",
-          "workflows": "Configureer workflows, statussen en mijlpaaltypen voor het beheren van projectactiviteiten.",
-          "integrations": "Optioneel: sluit externe issue trackers en AI-modellen aan voor verbeterde functionaliteit.",
-          "noIntegrations": "Er zijn momenteel geen integraties geconfigureerd. U kunt deze stap overslaan of later integraties configureren.",
-          "aiModels": "Schakel AI-modellen in voor het genereren van testcases en intelligente suggesties.",
-          "permissions": "Configureer gebruikers- en groepsmachtigingen voor dit project.",
+          "aiModels": "Kies het standaard AI-model voor de AI-functies van dit project, zoals testcase-generatie.",
           "milestoneTypes": "Selecteer mijlpaaltypen om de voortgang en deadlines van het project bij te houden.",
           "configurations": "Selecteer welke configuraties beschikbaar zijn in dit project. Projecten beginnen zonder configuraties en kunnen vervolgens de gewenste configuraties toevoegen.",
           "noConfigurations": "Er zijn momenteel geen configuraties gedefinieerd. U kunt deze later toevoegen in het beheerderspaneel."
@@ -6147,7 +6171,7 @@
         "revertPolicy": {
           "label": "Beoordelingen terugdraaien",
           "modeAria": "Modus terugdraaibeleid",
-          "modeNone": "Projecten bepalen ({hours}u standaard)",
+          "modeNone": "Projecten bepalen ({duration} standaard)",
           "modeDisabled": "Terugdraaien overal uitgeschakeld",
           "modeMax": "Terugdraaien toestaan tot",
           "minutesUnit": "{minutes, plural, one {minuut} other {minuten}}",
@@ -11129,6 +11153,7 @@
       "enableDescription": "Groepeer elke geautomatiseerde fout in dit project op uitzondering, bericht en stackframes naarmate resultaten binnenkomen.",
       "autoClassifyLabel": "Hoofdoorzaken voorstellen met AI",
       "autoClassifyDescription": "Vraag het AI-model van het project om een hoofdoorzaak voor elk nieuw foutpatroon uit de Hoofdoorzaken-catalogus te kiezen. Vereist dat een AI-model is toegewezen aan de functie Foutpatronen: Hoofdoorzaak.",
+      "autoClassifyNeedsAi": "AI-functies zijn voor dit project uitgeschakeld. Schakel deze in de AI Model-instellingen van het project in om dit te gebruiken.",
       "backfillLabel": "Bestaande resultaten analyseren",
       "backfillDescription": "Groepeer elke geautomatiseerde fout die al in dit project is opgenomen. Wordt op de achtergrond uitgevoerd.",
       "backfillStarted": "Analyse gestart",

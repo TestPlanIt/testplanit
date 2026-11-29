@@ -1918,33 +1918,21 @@
         "availableModelsDescription": "Vyberte výchozí AI model pro tento projekt z těch, které nakonfiguroval váš systémový administrátor.",
         "noModelsAvailable": "Momentálně nejsou k dispozici žádné AI modely. Kontaktujte svého systémového administrátora pro konfiguraci AI modelů pro vaši organizaci.",
         "monthlyBudget": "Měsíční rozpočet",
-        "model": "Model",
-        "budget": "Rozpočet",
-        "streamingTooltip": "Streamování odpovědí v reálném čase povoleno",
         "systemDefault": "Systémové výchozí nastavení",
-        "setAsDefault": "Nastavit jako výchozí",
-        "clearDefault": "Vymazat výchozí",
-        "removeModel": "Vymazat výchozí",
-        "removeWarningTitle": "Vymazáním výchozího AI modelu dojde k:",
-        "removeWarning1": "Zakázání funkcí s AI, pokud nejsou nakonfigurována přepsání pro jednotlivé funkce",
-        "removeWarning2": "Odebrání záložního modelu používaného pro generování a analýzu testovacích případů",
-        "switchModel": "Změnit výchozí",
-        "switchWarningTitle": "Změnou výchozího AI modelu dojde k:",
-        "switchWarning1": "Změní chování AI funkcí v tomto projektu",
-        "switchWarning2": "Může ovlivnit kvalitu a styl generovaného obsahu",
         "modelAssigned": "Výchozí AI model nastaven pro tento projekt",
         "modelAssignError": "Nepodařilo se nastavit výchozí AI model",
-        "modelRemoved": "Výchozí AI model vymazán",
-        "modelRemoveError": "Nepodařilo se vymazat výchozí AI model",
-        "confirmRemove": "Opravdu chcete vymazat „{name}“ jako výchozí pro tento projekt?",
         "confirmSwitch": "Opravdu chcete změnit výchozí nastavení z „{from}“ na „{to}“?",
-        "currency": {
-          "dollar": "$",
-          "perMonth": "/měs"
-        },
         "promptConfig": "Konfigurace promptu",
         "promptConfigDescription": "Vyberte, kterou konfiguraci AI promptu použít pro tento projekt",
         "useSystemDefault": "Použít systémové výchozí nastavení",
+        "defaultModel": "Výchozí model AI",
+        "noModelChosen": "Zatím není vybrán žádný model. Vyberte si jeden, abyste mohli používat akce AI na obrazovkách tohoto projektu.",
+        "aiFeatures": {
+          "label": "Funkce AI",
+          "description": "Když je vypnuto, v tomto projektu se nespouštějí žádné funkce AI a jeho akce AI jsou skryté. Nastavení modelu je zachováno.",
+          "turnedOn": "Funkce AI zapnuty pro tento projekt",
+          "turnedOff": "Funkce AI vypnuty pro tento projekt"
+        },
         "promptConfigChanged": "Konfigurace promptu byla úspěšně aktualizována.",
         "featureOverrides": {
           "title": "Přepsání LLM pro jednotlivé funkce",
@@ -1959,6 +1947,7 @@
           "projectOverride": "Přepsání projektu",
           "promptConfig": "Konfigurace promptu",
           "noLlmConfigured": "Není nakonfigurováno žádné LLM",
+          "aiOff": "AI je vypnuto",
           "selectIntegration": "Vyberte integraci...",
           "overrideSaved": "Přepsání funkce uloženo",
           "overrideCleared": "Přepsání funkce zrušeno",
@@ -2066,7 +2055,6 @@
           "assignedLabel": "Přiřazené šablony",
           "selectPlaceholder": "Vyberte šablony k přiřazení...",
           "defaultLabel": "Výchozí šablona",
-          "defaultPlaceholder": "Žádná (použít globální výchozí)",
           "assigned": "Přiřazeno",
           "save": "Uložit přiřazení šablon",
           "saved": "Přiřazení šablon uložena",
@@ -2225,7 +2213,7 @@
         "editWindow": {
           "label": "Okno úprav výsledku",
           "description": "Jak dlouho po zaznamenání výsledku lze tento výsledek stále upravovat na místě. Po uzavření okna vyžadují opravy nový pokus. Systémoví administrátoři mohou vždy upravovat.",
-          "modeInheritMinutes": "Zdědit systémovou výchozí hodnotu ({minutes, plural, one {# minuta} few {# minuty} many {# minuty} other {# minut}})",
+          "modeInheritMinutes": "Zdědit výchozí hodnotu systému ({duration})",
           "modeInheritNoLimit": "Zdědit systémovou výchozí hodnotu (bez limitu)",
           "modeDisable": "Zakázat úpravy pro tento projekt",
           "modeCustom": "Vlastní okno",
@@ -2243,7 +2231,7 @@
         "abandonedRuns": {
           "label": "Úklid opuštěné automatizace",
           "description": "Jak dlouho čekat na další výsledek, než bude automatizovaný běh uzavřen jako opuštěný. Manuální běhy nejsou nikdy ovlivněny.",
-          "modeInheritMinutes": "Zdědit systémovou výchozí hodnotu ({minutes, plural, one {# minuta} few {# minuty} many {# minuty} other {# minut}})",
+          "modeInheritMinutes": "Zdědit výchozí hodnotu systému ({duration})",
           "modeInheritOff": "Zdědit systémovou výchozí hodnotu (vypnuto)",
           "modeDisable": "Zakázat pro tento projekt",
           "modeCustom": "Vlastní práh nečinnosti",
@@ -2262,7 +2250,7 @@
           "description": "Jak dlouho má recenzent čas vrátit své vlastní rozhodnutí v tomto projektu. Správci systému nejsou tímto limitem vázáni.",
           "systemLockedTitle": "Vrácení je zakázáno v celém systému",
           "systemLockedDescription": "Správce vypnul vracení rozhodnutí při kontrole pro všechny projekty. Toto nastavení zde nelze změnit.",
-          "modeInheritMinutes": "Zdědit systémový výchozí ({minutes, plural, one {# minuta} few {# minuty} many {# minut} other {# minut}})",
+          "modeInheritMinutes": "Zdědit výchozí hodnotu systému ({duration})",
           "modeDisable": "Zakázat vracení pro tento projekt",
           "modeCustom": "Vlastní období",
           "minutesBefore": "Omezení",
@@ -5631,14 +5619,55 @@
       },
       "wizard": {
         "title": "Vytvořit nový projekt",
-        "description": "Nastavte nový projekt se všemi potřebnými konfiguracemi",
-        "steps": {
-          "details": "Podrobnosti projektu",
-          "workflows": "Pracovní postupy, stavy a typy milníků",
-          "permissions": "Uživatelé a oprávnění"
+        "description": "Pojmenujte projekt a vytvořte jej, nebo otevřete libovolnou sekci a změňte jeho počáteční nastavení.",
+        "sectionsLabel": "Sekce nastavení projektu",
+        "sections": {
+          "details": "Podrobnosti",
+          "rules": "Pravidla",
+          "features": "Funkce"
+        },
+        "intro": {
+          "details": "Vyžaduje se pouze název. Všechny ostatní sekce již mají výchozí hodnotu, takže projekt můžete vytvořit hned a cokoli Later v jeho nastavení.",
+          "templates": "Šablony určují, která pole má testovací případ. Vyberte šablony, které může tento projekt používat, a tu, kterou začínají nové testovací případy.",
+          "workflows": "Na začátku jsou vybrany všechny stavy, statusy a typy milníků. Vymažte to, co projekt nepotřebuje; později to můžete znovu přidat. Konfigurace začínají bez obsahu.",
+          "integrations": "Volitelné. Připojte sledovací systém problémů, aby se výsledky mohly propojit s problémy, a model AI pro funkce AI.",
+          "rules": "Pravidla pro recenze, testovací běhy a výsledky. Jsou všechna vypnuta nebo následují systémovou politiku, pokud je zde nezměníte.",
+          "features": "Volitelné funkce pro tento projekt. Každá z nich se dá později zapnout nebo vypnout v nastavení projektu.",
+          "access": "Rozhodněte, kdo může otevřít tento projekt a v jaké roli."
+        },
+        "summaries": {
+          "detailsEmpty": "Je vyžadován název",
+          "templates": "{count, plural, one {# šablona} few {# šablony} many {# šablon} other {# šablon}}",
+          "workflowsAll": "Všechny stavy a statusy",
+          "workflowsSome": "{workflows, plural, one {# stav} few {# stavy} many {# stavů} other {# stavů}}, {statuses, plural, one {# status} few {# statusy} many {# statusů} other {# statusů}}",
+          "integrationsNone": "Žádné není připojeno",
+          "aiOff": "AI vypnuto",
+          "rulesDefault": "Žádná další pravidla",
+          "rulesChanged": "{count, plural, one {# pravidlo změněno} few {# pravidla změněna} many {# pravidel změněno} other {# pravidel změněno}}",
+          "featuresOn": "{on} z {total} zapnuto",
+          "accessGlobalRole": "{count, plural, one {Globální role, # uživatel} few {Globální role, # uživatelé} many {Globální role, # uživatelů} other {Globální role, # uživatelů}}",
+          "accessNoAccess": "{count, plural, one {Bez přístupu, # uživatel} few {Bez přístupu, # uživatelé} many {Bez přístupu, # uživatelů} other {Bez přístupu, # uživatelů}}",
+          "accessSpecificRole": "{count, plural, one {{role}, # uživatel} few {{role}, # uživatelé} many {{role}, # uživatelů} other {{role}, # uživatelů}}"
+        },
+        "selection": {
+          "count": "{selected} z {total} vybráno"
+        },
+        "groups": {
+          "caseWorkflows": "Stavy testovacího případu",
+          "caseWorkflowsDescription": "Stavy, kterými prochází testovací případ, od prvního návrhu až po dokončení.",
+          "runWorkflows": "Stavy testovacího běhu",
+          "runWorkflowsDescription": "Stavy, kterými prochází testovací běh, od plánování až po dokončení.",
+          "sessionWorkflows": "Stavy relace",
+          "sessionWorkflowsDescription": "Stavy, kterými prochází explorativní relace.",
+          "statusesDescription": "Výsledky, které může tester zaznamenat, jako je Úspěch nebo Selhání.",
+          "issueTrackersDescription": "Problémy nalezené během testování se vytváří v tomto sledovacím systému a jsou z něj propojeny. Projekt používá jeden sledovací systém.",
+          "noIssueTrackers": "Sledovací systém problémů zatím není nastaven. Správce jej může přidat v sekci Správa a vy jej později připojíte k tomuto projektu.",
+          "noAiModels": "Model AI zatím není nastaven. Správce jej může přidat v sekci Správa a vy jej později připojíte k tomuto projektu.",
+          "issueOnFailureNeedsTracker": "Vyberte sledovací systém problémů v sekci Integrace, abyste mohli použít toto pravidlo.",
+          "aiRootCausesNeedsAi": "Zapněte funkce AI v sekci Integrace, abyste mohli toto použít.",
+          "exportTemplatesDescription": "Nechte toto pole prázdné, abyste nabídli každou šablonu exportu. Přiřaďte šablony, abyste omezili dialog exportu pouze na ty."
         },
         "labels": {
-          "selected": "Vybráno",
           "statuses": "Stavy testů",
           "issueTrackers": "Sledování problémů"
         },
@@ -5647,12 +5676,7 @@
           "selectDefaultAccess": "Vyberte typ výchozího přístupu"
         },
         "descriptions": {
-          "templates": "Vyberte alespoň jednu šablonu pro definování struktury testovacích případů v tomto projektu.",
-          "workflows": "Nakonfigurujte pracovní postupy, stavy a typy milníků pro správu činností projektu.",
-          "integrations": "Volitelné: Propojte externí nástroje pro sledování problémů a AI modely pro rozšířenou funkčnost.",
-          "noIntegrations": "V současné době nejsou nakonfigurovány žádné integrace. Tento krok můžete přeskočit nebo integrace nakonfigurovat později.",
-          "aiModels": "Povolte AI modely pro generování testovacích případů a inteligentní návrhy.",
-          "permissions": "Nakonfigurujte přístup uživatelů a oprávnění skupin pro tento projekt.",
+          "aiModels": "Vyberte výchozí model AI pro funkce AI tohoto projektu, jako je generování testovacích případů.",
           "milestoneTypes": "Vyberte typy milníků pro sledování postupu projektu a termínů.",
           "configurations": "Vyberte, které konfigurace jsou v tomto projektu dostupné. Projekty začínají bez žádné a přihlašují se ke konfiguracím, které potřebují.",
           "noConfigurations": "Momentálně nejsou definovány žádné konfigurace. Můžete je přidat později v Administraci."
@@ -6147,7 +6171,7 @@
         "revertPolicy": {
           "label": "Vrácení rozhodnutí při kontrole",
           "modeAria": "Režim zásad vracení",
-          "modeNone": "Projekty se rozhodují ({hours}h ve výchozím nastavení)",
+          "modeNone": "Projekty se rozhodují ({duration} standardně)",
           "modeDisabled": "Vracení je všude zakázáno",
           "modeMax": "Povolte vracení po dobu až",
           "minutesUnit": "{minutes, plural, one {minuta} few {minuty} many {minut} other {minut}}",
@@ -11129,6 +11153,7 @@
       "enableDescription": "Seskupte každé automatizované selhání v tomto projektu podle výjimky, zprávy a stack frames, když dorazí výsledky.",
       "autoClassifyLabel": "Navrhnout hlavní příčiny s AI",
       "autoClassifyDescription": "Požádejte model AI projektu, aby si vybral hlavní příčinu pro každý nový vzor selhání z katalogu Root Causes. Vyžaduje model AI přiřazený funkci Failure Patterns: Root Cause.",
+      "autoClassifyNeedsAi": "Funkce AI jsou pro tento projekt vypnuty. Zapněte je v nastavení AI Models projektu, abyste je mohli používat.",
       "backfillLabel": "Analyzovat existující výsledky",
       "backfillDescription": "Seskupte všechna automatizovaná selhání již zaznamenána v tomto projektu. Běží na pozadí.",
       "backfillStarted": "Analýza zahájena",

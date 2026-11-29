@@ -1918,33 +1918,21 @@
         "availableModelsDescription": "시스템 관리자가 구성한 기본 AI 모델 중에서 이 프로젝트에 사용할 모델을 선택하세요.",
         "noModelsAvailable": "현재 사용 가능한 AI 모델이 없습니다. 조직에 맞는 AI 모델을 구성하려면 시스템 관리자에게 문의하십시오.",
         "monthlyBudget": "월간 예산",
-        "model": "모델",
-        "budget": "예산",
-        "streamingTooltip": "실시간 응답 스트리밍 가능",
         "systemDefault": "시스템 기본값",
-        "setAsDefault": "기본값으로 설정",
-        "clearDefault": "기본값 지우기",
-        "removeModel": "기본값 지우기",
-        "removeWarningTitle": "기본 AI 모델을 초기화하면 다음과 같은 결과가 나타납니다.",
-        "removeWarning1": "기능별 재정의 설정이 되어 있지 않으면 AI 기반 기능을 비활성화하십시오.",
-        "removeWarning2": "테스트 케이스 생성 및 분석에 사용되는 대체 모델을 제거합니다.",
-        "switchModel": "기본값 변경",
-        "switchWarningTitle": "기본 AI 모델을 변경하면 다음과 같은 결과가 나타납니다.",
-        "switchWarning1": "이 프로젝트에서 AI 기능의 동작 방식을 변경합니다.",
-        "switchWarning2": "생성된 콘텐츠의 품질 및 스타일에 영향을 미칠 수 있습니다.",
         "modelAssigned": "이 프로젝트에 설정된 기본 AI 모델",
         "modelAssignError": "기본 AI 모델 설정에 실패했습니다.",
-        "modelRemoved": "기본 AI 모델이 초기화되었습니다.",
-        "modelRemoveError": "기본 AI 모델을 지우는 데 실패했습니다.",
-        "confirmRemove": "이 프로젝트의 기본값으로 \"{name}\"을 지우시겠습니까?",
         "confirmSwitch": "기본값을 \"{from}\"에서 \"{to} \"로 변경하시겠습니까?",
-        "currency": {
-          "dollar": "달러",
-          "perMonth": "월"
-        },
         "promptConfig": "프롬프트 구성",
         "promptConfigDescription": "이 프로젝트에 사용할 AI 프롬프트 구성을 선택하세요.",
         "useSystemDefault": "시스템 기본값을 사용합니다",
+        "defaultModel": "기본 AI 모델",
+        "noModelChosen": "아직 선택한 모델이 없습니다. 이 프로젝트의 화면에서 AI 작업을 제공하도록 하나를 선택하세요.",
+        "aiFeatures": {
+          "label": "AI 기능",
+          "description": "꺼져 있으면 이 프로젝트에서 AI 기능이 실행되지 않고 AI 작업이 숨겨집니다. 모델 설정은 유지됩니다.",
+          "turnedOn": "이 프로젝트에 대해 AI 기능이 켜져 있습니다",
+          "turnedOff": "이 프로젝트에 대해 AI 기능이 꺼져 있습니다"
+        },
         "promptConfigChanged": "프롬프트 구성이 성공적으로 업데이트되었습니다.",
         "featureOverrides": {
           "title": "기능별 LLM 재정의",
@@ -1959,6 +1947,7 @@
           "projectOverride": "프로젝트 재정의",
           "promptConfig": "프롬프트 구성",
           "noLlmConfigured": "LLM이 구성되지 않았습니다.",
+          "aiOff": "AI가 꺼져 있습니다",
           "selectIntegration": "통합 방식을 선택하세요...",
           "overrideSaved": "기능 재정의가 저장되었습니다",
           "overrideCleared": "기능 재정의가 해제되었습니다.",
@@ -2066,7 +2055,6 @@
           "assignedLabel": "할당된 템플릿",
           "selectPlaceholder": "할당할 템플릿을 선택하세요...",
           "defaultLabel": "기본 템플릿",
-          "defaultPlaceholder": "없음(전역 기본값 사용)",
           "assigned": "할당된",
           "save": "템플릿 할당 저장",
           "saved": "템플릿 할당이 저장되었습니다",
@@ -2225,7 +2213,7 @@
         "editWindow": {
           "label": "결과 편집 창",
           "description": "결과가 기록된 후에도 수정이 가능한 시간은 얼마나 됩니까? 수정 가능 시간이 지나면 수정하려면 다시 시도해야 합니다. 시스템 관리자는 언제든지 수정할 수 있습니다.",
-          "modeInheritMinutes": "시스템 기본값 상속 ({minutes, plural, other {#분}})",
+          "modeInheritMinutes": "시스템 기본값 상속 ({duration})",
           "modeInheritNoLimit": "시스템 기본값 상속(제한 없음)",
           "modeDisable": "이 프로젝트의 편집 기능을 비활성화합니다.",
           "modeCustom": "사용자 정의 창",
@@ -2243,7 +2231,7 @@
         "abandonedRuns": {
           "label": "자동화 방치 정리",
           "description": "자동화된 실행이 방치됨으로 종료 처리되기까지 다음 결과를 기다리는 시간입니다. 수동 실행에는 영향을 미치지 않습니다.",
-          "modeInheritMinutes": "시스템 기본값 상속 ({minutes, plural, other {#분}})",
+          "modeInheritMinutes": "시스템 기본값 상속 ({duration})",
           "modeInheritOff": "시스템 기본값 상속 (꺼짐)",
           "modeDisable": "이 프로젝트에서는 비활성화",
           "modeCustom": "사용자 지정 유휴 임계값",
@@ -2262,7 +2250,7 @@
           "description": "검토자가 이 프로젝트에서 자신의 결정을 실행 취소해야 하는 시간입니다. 시스템 관리자는 이 제한을 받지 않습니다.",
           "systemLockedTitle": "시스템 전체적으로 되돌리기가 비활성화됨",
           "systemLockedDescription": "관리자가 모든 프로젝트에 대해 검토 결정 되돌리기를 비활성화했습니다. 이 설정은 여기에서 변경할 수 없습니다.",
-          "modeInheritMinutes": "시스템 기본값 상속 ({minutes, plural, other {#분}})",
+          "modeInheritMinutes": "시스템 기본값 상속 ({duration})",
           "modeDisable": "이 프로젝트의 되돌리기를 비활성화합니다",
           "modeCustom": "사용자 정의 창",
           "minutesBefore": "제한",
@@ -5631,14 +5619,55 @@
       },
       "wizard": {
         "title": "새 프로젝트 생성",
-        "description": "필요한 모든 설정을 완료하여 새 프로젝트를 설정하세요.",
-        "steps": {
-          "details": "프로젝트 세부 정보",
-          "workflows": "워크플로, 상태 및 마일스톤 유형",
-          "permissions": "사용자 및 권한"
+        "description": "프로젝트 이름을 지정하고 생성하거나 아무 섹션이나 열어서 시작 설정을 변경하세요.",
+        "sectionsLabel": "프로젝트 설정 섹션",
+        "sections": {
+          "details": "세부 정보",
+          "rules": "규칙",
+          "features": "기능"
+        },
+        "intro": {
+          "details": "이름만 필수입니다. 다른 모든 섹션에는 이미 기본값이 있으므로 지금 프로젝트를 생성한 후 나중에 설정에서 모든 것을 변경할 수 있습니다.",
+          "templates": "템플릿은 테스트 케이스가 가진 필드를 결정합니다. 이 프로젝트가 사용할 수 있는 템플릿과 새 테스트 케이스가 시작할 템플릿을 선택하세요.",
+          "workflows": "모든 상태, 상태 및 마일스톤 유형이 처음부터 선택됩니다. 이 프로젝트에 필요 없는 것을 지우세요. 나중에 다시 추가할 수 있습니다. 구성은 없음으로 시작합니다.",
+          "integrations": "선택 사항입니다. 이슈 트래커를 연결하여 결과를 이슈에 연결할 수 있으며, AI 기능을 위한 AI 모델을 연결합니다.",
+          "rules": "리뷰, 테스트 실행 및 결과에 대한 규칙입니다. 여기서 변경하지 않으면 모두 꺼져 있거나 시스템 정책을 따릅니다.",
+          "features": "이 프로젝트에 대한 선택 사항 기능입니다. 각각은 나중에 프로젝트 설정에서 켜거나 끌 수 있습니다.",
+          "access": "이 프로젝트를 열 수 있는 사람과 사용할 역할을 결정하세요."
+        },
+        "summaries": {
+          "detailsEmpty": "이름 필요",
+          "templates": "{count, plural, one {# 템플릿} other {# 템플릿}}",
+          "workflowsAll": "모든 상태 및 상태",
+          "workflowsSome": "{workflows, plural, one {# 상태} other {# 상태}}, {statuses, plural, one {# 상태} other {# 상태}}",
+          "integrationsNone": "연결된 것 없음",
+          "aiOff": "AI 꺼짐",
+          "rulesDefault": "추가 규칙 없음",
+          "rulesChanged": "{count, plural, one {# 규칙 변경됨} other {# 규칙 변경됨}}",
+          "featuresOn": "{on} / {total} 켜짐",
+          "accessGlobalRole": "{count, plural, one {전역 역할, # 사용자} other {전역 역할, # 사용자}}",
+          "accessNoAccess": "{count, plural, one {액세스 없음, # 사용자} other {액세스 없음, # 사용자}}",
+          "accessSpecificRole": "{count, plural, one {{role}, # 사용자} other {{role}, # 사용자}}"
+        },
+        "selection": {
+          "count": "{selected} / {total} 선택됨"
+        },
+        "groups": {
+          "caseWorkflows": "테스트 케이스 상태",
+          "caseWorkflowsDescription": "테스트 케이스가 처음 초안부터 완료까지 이동하는 상태입니다.",
+          "runWorkflows": "테스트 실행 상태",
+          "runWorkflowsDescription": "테스트 실행이 계획됨부터 완료까지 이동하는 상태입니다.",
+          "sessionWorkflows": "세션 상태",
+          "sessionWorkflowsDescription": "탐색적 세션이 이동하는 상태입니다.",
+          "statusesDescription": "테스터가 결과에 대해 기록할 수 있는 결과(예: 통과 또는 실패).",
+          "issueTrackersDescription": "테스트 중에 발견된 이슈는 이 추적기에서 생성되고 연결됩니다. 프로젝트는 하나의 추적기를 사용합니다.",
+          "noIssueTrackers": "아직 이슈 트래커가 설정되지 않았습니다. 관리자가 관리 센터에서 추가할 수 있으며, 나중에 이 프로젝트에 연결할 수 있습니다.",
+          "noAiModels": "아직 AI 모델이 설정되지 않았습니다. 관리자가 관리 센터에서 추가할 수 있으며, 나중에 이 프로젝트에 연결할 수 있습니다.",
+          "issueOnFailureNeedsTracker": "이 규칙을 사용하려면 통합 섹션에서 이슈 트래커를 선택하세요.",
+          "aiRootCausesNeedsAi": "이 기능을 사용하려면 통합 섹션에서 AI 기능을 켜세요.",
+          "exportTemplatesDescription": "이 필드를 비워두면 모든 내보내기 템플릿을 제공합니다. 내보내기 대화를 해당 템플릿으로만 제한하려면 템플릿을 할당하세요."
         },
         "labels": {
-          "selected": "선택된",
           "statuses": "테스트 상태",
           "issueTrackers": "이슈 트래커"
         },
@@ -5647,12 +5676,7 @@
           "selectDefaultAccess": "기본 액세스 유형을 선택하세요"
         },
         "descriptions": {
-          "templates": "이 프로젝트에서 테스트 케이스 구조를 정의하는 데 사용할 템플릿을 하나 이상 선택하세요.",
-          "workflows": "프로젝트 활동 관리를 위한 워크플로, 상태 및 마일스톤 유형을 구성합니다.",
-          "integrations": "선택 사항: 기능 향상을 위해 외부 이슈 추적 도구 및 AI 모델을 연결할 수 있습니다.",
-          "noIntegrations": "현재 구성된 연동 기능이 없습니다. 이 단계를 건너뛰거나 나중에 연동 기능을 구성할 수 있습니다.",
-          "aiModels": "테스트 케이스 생성 및 지능형 제안을 위해 AI 모델을 활성화하세요.",
-          "permissions": "이 프로젝트에 대한 사용자 액세스 및 그룹 권한을 구성하십시오.",
+          "aiModels": "이 프로젝트의 테스트 케이스 생성과 같은 AI 기능을 위한 기본 AI 모델을 선택하세요.",
           "milestoneTypes": "프로젝트 진행 상황 및 마감일을 추적하려면 마일스톤 유형을 선택하세요.",
           "configurations": "이 프로젝트에서 사용할 수 있는 구성을 선택하십시오. 프로젝트는 구성 없이 시작하며 필요한 구성을 선택적으로 추가할 수 있습니다.",
           "noConfigurations": "현재 정의된 구성이 없습니다. 나중에 관리 페이지에서 추가할 수 있습니다."
@@ -6147,7 +6171,7 @@
         "revertPolicy": {
           "label": "검토 결정 되돌리기",
           "modeAria": "정책 모드 되돌리기",
-          "modeNone": "프로젝트에서 결정 (기본값 {hours}시간)",
+          "modeNone": "프로젝트가 결정 ({duration} 기본값)",
           "modeDisabled": "모든 곳에서 되돌리기 비활성화됨",
           "modeMax": "최대 다음 기간 동안 되돌리기 허용",
           "minutesUnit": "{minutes, plural, other {분}}",
@@ -11129,6 +11153,7 @@
       "enableDescription": "결과가 도착하면서 이 프로젝트의 모든 자동화된 장애를 예외, 메시지 및 스택 프레임별로 그룹화합니다.",
       "autoClassifyLabel": "AI로 근본 원인 제안",
       "autoClassifyDescription": "프로젝트의 AI 모델에 근본 원인 카탈로그에서 각 새 실패 패턴의 근본 원인을 선택하도록 요청하세요. 실패 패턴: 근본 원인 기능에 할당된 AI 모델이 필요합니다.",
+      "autoClassifyNeedsAi": "이 프로젝트에 대해 AI 기능이 꺼져 있습니다. 이 기능을 사용하려면 프로젝트의 AI 모델 설정에서 켜세요.",
       "backfillLabel": "기존 결과 분석",
       "backfillDescription": "이 프로젝트에 이미 기록된 모든 자동화된 장애를 그룹화합니다. 백그라운드에서 실행됩니다.",
       "backfillStarted": "분석 시작됨",

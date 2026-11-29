@@ -28,8 +28,8 @@ import {
 import { WarningAlert } from "@/components/ui/warning-alert";
 import { WorkflowStateDisplay } from "@/components/WorkflowStateDisplay";
 import type { IconName } from "~/types/globals";
-import { Asterisk, Loader2, Save, Star, TriangleAlert } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { Loader2, Save, Star, TriangleAlert } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
 import { useSession } from "next-auth/react";
 import { ApplicationArea } from "~/zenstack/models";
 import { useProjectPermissions } from "~/hooks/useProjectPermissions";
@@ -50,15 +50,27 @@ import {
   sanitizeKeyInput,
   suggestProjectKey,
 } from "~/lib/recordKey";
-import { useDebounce } from "@/components/Debounce";
+import {
+  SettingLabel,
+  SettingsSection,
+  SwitchSetting,
+} from "@/components/project-settings/SettingRow";
+import { WindowPolicyField } from "@/components/project-settings/WindowPolicyField";
+import { useProjectKeyAvailability } from "~/hooks/useProjectKeyAvailability";
+import {
+  storedValueToWindowPolicy,
+  systemDefaultLabelValues,
+  windowPolicyToStoredValue,
+  type WindowPolicyMode,
+} from "~/utils/windowPolicy";
 import { DefaultTemplateCard } from "./DefaultTemplateCard";
-import { SettingLabel, SettingsSection, SwitchSetting } from "./SettingRow";
 
 export default function AdvancedPage() {
   const params = useParams();
   const projectId = parseInt(params.projectId as string);
   const { data: session, status } = useSession();
   const t = useTranslations("projects.settings.advanced");
+  const locale = useLocale();
   const tActions = useTranslations("common.actions");
   const tCommon = useTranslations("common");
 
@@ -352,9 +364,8 @@ export default function AdvancedPage() {
 
   // Edit-window override controls. The persisted value is seconds (null =
   // inherit system, 0 = disable for this project, N = custom window).
-  const [editWindowMode, setEditWindowMode] = useState<
-    "inherit" | "disable" | "custom"
-  >("inherit");
+  const [editWindowMode, setEditWindowMode] =
+    useState<WindowPolicyMode>("inherit");
   const [customMinutes, setCustomMinutes] = useState("");
   const [savingKey, setSavingKey] = useState(false);
   const [savingEditWindow, setSavingEditWindow] = useState(false);
@@ -362,58 +373,36 @@ export default function AdvancedPage() {
   useEffect(() => {
     const seconds = project?.editResultsDurationSeconds;
     if (seconds === undefined) return;
-    if (seconds === null) {
-      setEditWindowMode("inherit");
-      setCustomMinutes("");
-    } else if (seconds === 0) {
-      setEditWindowMode("disable");
-      setCustomMinutes("");
-    } else {
-      setEditWindowMode("custom");
-      setCustomMinutes(String(Math.max(1, Math.round(seconds / 60))));
-    }
+    const policy = storedValueToWindowPolicy(seconds, "seconds");
+    setEditWindowMode(policy.mode);
+    setCustomMinutes(policy.minutes);
   }, [project?.editResultsDurationSeconds]);
 
   // Revert-window override. Persisted value is seconds (null = inherit the
   // system policy, 0 = disable for this project, N = custom window).
-  const [revertWindowMode, setRevertWindowMode] = useState<
-    "inherit" | "disable" | "custom"
-  >("inherit");
+  const [revertWindowMode, setRevertWindowMode] =
+    useState<WindowPolicyMode>("inherit");
   const [revertCustomMinutes, setRevertCustomMinutes] = useState("");
   const [savingRevertWindow, setSavingRevertWindow] = useState(false);
 
   useEffect(() => {
     const seconds = project?.revertDecisionDurationSeconds;
     if (seconds === undefined) return;
-    if (seconds === null) {
-      setRevertWindowMode("inherit");
-      setRevertCustomMinutes("");
-    } else if (seconds === 0) {
-      setRevertWindowMode("disable");
-      setRevertCustomMinutes("");
-    } else {
-      setRevertWindowMode("custom");
-      setRevertCustomMinutes(String(Math.max(1, Math.round(seconds / 60))));
-    }
+    const policy = storedValueToWindowPolicy(seconds, "seconds");
+    setRevertWindowMode(policy.mode);
+    setRevertCustomMinutes(policy.minutes);
   }, [project?.revertDecisionDurationSeconds]);
 
   const handleSaveRevertWindow = async () => {
-    let nextSeconds: number | null;
-    if (revertWindowMode === "inherit") {
-      nextSeconds = null;
-    } else if (revertWindowMode === "disable") {
-      nextSeconds = 0;
-    } else {
-      const minutes = Number(revertCustomMinutes);
-      if (!Number.isFinite(minutes) || minutes <= 0) {
-        toast.error(t("revertWindow.invalidMinutes"));
-        return;
-      }
-      const capped =
-        systemRevertMaxMinutes !== null
-          ? Math.min(minutes, systemRevertMaxMinutes)
-          : minutes;
-      nextSeconds = Math.round(capped * 60);
+    const nextSeconds = windowPolicyToStoredValue({
+      mode: revertWindowMode,
+      minutes: revertCustomMinutes,
+      unit: "seconds",
+      maxMinutes: systemRevertMaxMinutes,
+    });
+    if (nextSeconds !== null && typeof nextSeconds === "object") {
+      toast.error(t("revertWindow.invalidMinutes"));
+      return;
     }
     setSavingRevertWindow(true);
     try {
@@ -430,22 +419,15 @@ export default function AdvancedPage() {
   };
 
   const handleSaveEditWindow = async () => {
-    let nextSeconds: number | null;
-    if (editWindowMode === "inherit") {
-      nextSeconds = null;
-    } else if (editWindowMode === "disable") {
-      nextSeconds = 0;
-    } else {
-      const minutes = Number(customMinutes);
-      if (!Number.isFinite(minutes) || minutes <= 0) {
-        toast.error(t("editWindow.invalidMinutes"));
-        return;
-      }
-      const capped =
-        systemMaxMinutes !== null
-          ? Math.min(minutes, systemMaxMinutes)
-          : minutes;
-      nextSeconds = Math.round(capped * 60);
+    const nextSeconds = windowPolicyToStoredValue({
+      mode: editWindowMode,
+      minutes: customMinutes,
+      unit: "seconds",
+      maxMinutes: systemMaxMinutes,
+    });
+    if (nextSeconds !== null && typeof nextSeconds === "object") {
+      toast.error(t("editWindow.invalidMinutes"));
+      return;
     }
     setSavingEditWindow(true);
     try {
@@ -464,9 +446,8 @@ export default function AdvancedPage() {
   // Abandoned automated-run override controls. The persisted threshold is
   // minutes (null = inherit system, 0 = disable for this project, N = custom)
   // plus an optional target RUNS state (null = automatic DONE fallback).
-  const [abandonedMode, setAbandonedMode] = useState<
-    "inherit" | "disable" | "custom"
-  >("inherit");
+  const [abandonedMode, setAbandonedMode] =
+    useState<WindowPolicyMode>("inherit");
   const [abandonedMinutes, setAbandonedMinutes] = useState("");
   const [abandonedStateId, setAbandonedStateId] = useState<string>("");
   const [savingAbandoned, setSavingAbandoned] = useState(false);
@@ -474,16 +455,9 @@ export default function AdvancedPage() {
   useEffect(() => {
     const minutes = project?.abandonedRunIdleMinutes;
     if (minutes === undefined) return;
-    if (minutes === null) {
-      setAbandonedMode("inherit");
-      setAbandonedMinutes("");
-    } else if (minutes === 0) {
-      setAbandonedMode("disable");
-      setAbandonedMinutes("");
-    } else {
-      setAbandonedMode("custom");
-      setAbandonedMinutes(String(minutes));
-    }
+    const policy = storedValueToWindowPolicy(minutes, "minutes");
+    setAbandonedMode(policy.mode);
+    setAbandonedMinutes(policy.minutes);
   }, [project?.abandonedRunIdleMinutes]);
 
   // Seed the target-state picker: the saved override, else the automatic
@@ -503,25 +477,19 @@ export default function AdvancedPage() {
   }, [project?.abandonedRunStateId, automaticFallbackStateId]);
 
   const handleSaveAbandonedRuns = async () => {
-    let nextMinutes: number | null;
-    if (abandonedMode === "inherit") {
-      nextMinutes = null;
-    } else if (abandonedMode === "disable") {
-      nextMinutes = 0;
-    } else {
-      const minutes = Number(abandonedMinutes);
-      if (
-        !Number.isFinite(minutes) ||
-        minutes < ABANDONED_RUN_MIN_IDLE_MINUTES
-      ) {
-        toast.error(
-          t("abandonedRuns.invalidMinutes", {
-            min: ABANDONED_RUN_MIN_IDLE_MINUTES,
-          })
-        );
-        return;
-      }
-      nextMinutes = Math.round(minutes);
+    const nextMinutes = windowPolicyToStoredValue({
+      mode: abandonedMode,
+      minutes: abandonedMinutes,
+      unit: "minutes",
+      minMinutes: ABANDONED_RUN_MIN_IDLE_MINUTES,
+    });
+    if (nextMinutes !== null && typeof nextMinutes === "object") {
+      toast.error(
+        t("abandonedRuns.invalidMinutes", {
+          min: ABANDONED_RUN_MIN_IDLE_MINUTES,
+        })
+      );
+      return;
     }
     setSavingAbandoned(true);
     try {
@@ -561,32 +529,13 @@ export default function AdvancedPage() {
   // Recommended code derived from the project name (e.g. "Web" → "WEB").
   const suggestedProjectKey = suggestProjectKey(project?.name);
 
-  // Live uniqueness check: as the user types a valid, changed code, ask whether
-  // another project already uses it. Codes are stored uppercase, so this is
-  // case-insensitive. Debounced to avoid a query per keystroke and scoped to
-  // projects the user can see; the DB unique index is the ultimate backstop.
-  const debouncedProjectKey = useDebounce(normalizedProjectKey ?? "", 300);
-  const shouldCheckUniqueness =
-    recordKeyFeatureEnabled &&
-    projectKeyValid &&
-    debouncedProjectKey !== "" &&
-    debouncedProjectKey !== (project?.key ?? "");
-  const { data: conflictingProject, isFetching: checkingUniqueness } =
-    useClientQueries(schema).projects.useFindFirst(
-      {
-        where: { key: debouncedProjectKey, id: { not: projectId } },
-        select: { id: true },
-      },
-      { enabled: shouldCheckUniqueness }
-    );
-  const debounceCaughtUp = debouncedProjectKey === (normalizedProjectKey ?? "");
-  const uniquenessPending =
-    shouldCheckUniqueness && (!debounceCaughtUp || checkingUniqueness);
-  const projectKeyTaken =
-    shouldCheckUniqueness &&
-    debounceCaughtUp &&
-    !checkingUniqueness &&
-    !!conflictingProject;
+  const { taken: projectKeyTaken, pending: uniquenessPending } =
+    useProjectKeyAvailability({
+      key: normalizedProjectKey,
+      enabled: recordKeyFeatureEnabled && projectKeyValid,
+      excludeProjectId: projectId,
+      currentKey: project?.key,
+    });
 
   const projectKeyPreview =
     normalizedProjectKey && projectKeyValid && !projectKeyTaken
@@ -791,97 +740,60 @@ export default function AdvancedPage() {
                   </AlertDescription>
                 </WarningAlert>
               ) : (
-                <>
-                  <div className="flex flex-wrap items-center gap-3">
-                    <Select
-                      value={revertWindowMode}
-                      onValueChange={(value) =>
-                        setRevertWindowMode(
-                          value as "inherit" | "disable" | "custom"
-                        )
-                      }
-                      disabled={projectLoading || updateProject.isPending}
-                    >
-                      <SelectTrigger
-                        id="revert-window-mode-select"
-                        className="w-80 max-w-full"
-                        data-testid="revert-window-mode-select"
-                      >
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="inherit">
-                          {t("revertWindow.modeInheritMinutes", {
-                            minutes:
-                              systemRevertMaxMinutes ?? defaultRevertMinutes,
-                          })}
-                        </SelectItem>
-                        <SelectItem value="disable">
-                          {t("revertWindow.modeDisable")}
-                        </SelectItem>
-                        <SelectItem value="custom">
-                          {t("revertWindow.modeCustom")}
-                        </SelectItem>
-                      </SelectContent>
-                    </Select>
-                    {revertWindowMode === "custom" && (
-                      <div className="flex items-center gap-2 text-sm">
-                        <Label
-                          htmlFor="revert-window-minutes"
-                          className="flex items-center font-normal"
-                        >
-                          {t("revertWindow.minutesBefore")}
-                          <sup>
-                            <Asterisk className="h-3 w-3 text-destructive" />
-                          </sup>
-                        </Label>
-                        <Input
-                          id="revert-window-minutes"
-                          data-testid="revert-window-minutes-input"
-                          type="number"
-                          min={1}
-                          max={systemRevertMaxMinutes ?? undefined}
-                          value={revertCustomMinutes}
-                          onChange={(event) =>
-                            setRevertCustomMinutes(event.target.value)
-                          }
-                          className="w-24"
-                          aria-label={t("revertWindow.minutesAriaLabel")}
-                        />
-                        <span>
-                          {t("revertWindow.minutesUnit", {
-                            minutes: Number(revertCustomMinutes) || 0,
-                          })}
-                        </span>
-                      </div>
-                    )}
-                    <Button
-                      type="button"
-                      onClick={handleSaveRevertWindow}
-                      disabled={projectLoading || updateProject.isPending}
-                      data-testid="revert-window-save"
-                      aria-label={t("revertWindow.save")}
-                      className="group gap-0 transition-all duration-200 hover:gap-2"
-                    >
-                      {savingRevertWindow ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                      ) : (
-                        <Save className="h-4 w-4" />
-                      )}
-                      <span className="max-w-0 overflow-hidden whitespace-nowrap transition-all duration-200 group-hover:max-w-40">
-                        {t("revertWindow.save")}
-                      </span>
-                    </Button>
-                  </div>
-                  {revertWindowMode === "custom" &&
+                <WindowPolicyField
+                  idPrefix="revert-window"
+                  mode={revertWindowMode}
+                  onModeChange={setRevertWindowMode}
+                  minutes={revertCustomMinutes}
+                  onMinutesChange={setRevertCustomMinutes}
+                  labels={{
+                    inherit: t(
+                      "revertWindow.modeInheritMinutes",
+                      systemDefaultLabelValues(
+                        systemRevertMaxMinutes ?? defaultRevertMinutes,
+                        locale
+                      )
+                    ),
+                    disable: t("revertWindow.modeDisable"),
+                    custom: t("revertWindow.modeCustom"),
+                    minutesBefore: t("revertWindow.minutesBefore"),
+                    minutesUnit: t("revertWindow.minutesUnit", {
+                      minutes: Number(revertCustomMinutes) || 0,
+                    }),
+                    minutesAria: t("revertWindow.minutesAriaLabel"),
+                  }}
+                  min={1}
+                  max={systemRevertMaxMinutes ?? undefined}
+                  disabled={projectLoading || updateProject.isPending}
+                  hint={
+                    revertWindowMode === "custom" &&
                     systemRevertMaxMinutes !== null && (
                       <Text variant="caption">
                         {t("revertWindow.systemMaxHint", {
                           minutes: String(systemRevertMaxMinutes),
                         })}
                       </Text>
+                    )
+                  }
+                >
+                  <Button
+                    type="button"
+                    onClick={handleSaveRevertWindow}
+                    disabled={projectLoading || updateProject.isPending}
+                    data-testid="revert-window-save"
+                    aria-label={t("revertWindow.save")}
+                    className="group gap-0 transition-all duration-200 hover:gap-2"
+                  >
+                    {savingRevertWindow ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Save className="h-4 w-4" />
                     )}
-                </>
+                    <span className="max-w-0 overflow-hidden whitespace-nowrap transition-all duration-200 group-hover:max-w-40">
+                      {t("revertWindow.save")}
+                    </span>
+                  </Button>
+                </WindowPolicyField>
               )}
             </div>
           </SettingsSection>
@@ -926,68 +838,35 @@ export default function AdvancedPage() {
                 label={t("abandonedRuns.label")}
                 description={t("abandonedRuns.description")}
               />
-              <div className="flex flex-wrap items-center gap-3">
-                <Select
-                  value={abandonedMode}
-                  onValueChange={(value) =>
-                    setAbandonedMode(value as "inherit" | "disable" | "custom")
-                  }
-                  disabled={projectLoading || updateProject.isPending}
-                >
-                  <SelectTrigger
-                    id="abandoned-runs-mode-select"
-                    className="w-80 max-w-full"
-                    data-testid="abandoned-runs-mode-select"
-                  >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="inherit">
-                      {systemAbandonedMinutes !== null
-                        ? t("abandonedRuns.modeInheritMinutes", {
-                            minutes: systemAbandonedMinutes,
-                          })
-                        : t("abandonedRuns.modeInheritOff")}
-                    </SelectItem>
-                    <SelectItem value="disable">
-                      {t("abandonedRuns.modeDisable")}
-                    </SelectItem>
-                    <SelectItem value="custom">
-                      {t("abandonedRuns.modeCustom")}
-                    </SelectItem>
-                  </SelectContent>
-                </Select>
-                {abandonedMode === "custom" && (
-                  <div className="flex items-center gap-2 text-sm">
-                    <Label
-                      htmlFor="abandoned-runs-minutes"
-                      className="flex items-center font-normal"
-                    >
-                      {t("abandonedRuns.minutesBefore")}
-                      <sup>
-                        <Asterisk className="h-3 w-3 text-destructive" />
-                      </sup>
-                    </Label>
-                    <Input
-                      id="abandoned-runs-minutes"
-                      data-testid="abandoned-runs-minutes-input"
-                      type="number"
-                      min={ABANDONED_RUN_MIN_IDLE_MINUTES}
-                      placeholder="1440"
-                      value={abandonedMinutes}
-                      onChange={(event) =>
-                        setAbandonedMinutes(event.target.value)
-                      }
-                      className="w-24"
-                      aria-label={t("abandonedRuns.minutesAriaLabel")}
-                    />
-                    <span>
-                      {t("abandonedRuns.minutesUnit", {
-                        minutes: Number(abandonedMinutes) || 0,
-                      })}
-                    </span>
-                  </div>
-                )}
+              <WindowPolicyField
+                idPrefix="abandoned-runs"
+                mode={abandonedMode}
+                onModeChange={setAbandonedMode}
+                minutes={abandonedMinutes}
+                onMinutesChange={setAbandonedMinutes}
+                labels={{
+                  inherit:
+                    systemAbandonedMinutes !== null
+                      ? t(
+                          "abandonedRuns.modeInheritMinutes",
+                          systemDefaultLabelValues(
+                            systemAbandonedMinutes,
+                            locale
+                          )
+                        )
+                      : t("abandonedRuns.modeInheritOff"),
+                  disable: t("abandonedRuns.modeDisable"),
+                  custom: t("abandonedRuns.modeCustom"),
+                  minutesBefore: t("abandonedRuns.minutesBefore"),
+                  minutesUnit: t("abandonedRuns.minutesUnit", {
+                    minutes: Number(abandonedMinutes) || 0,
+                  }),
+                  minutesAria: t("abandonedRuns.minutesAriaLabel"),
+                }}
+                min={ABANDONED_RUN_MIN_IDLE_MINUTES}
+                placeholder="1440"
+                disabled={projectLoading || updateProject.isPending}
+              >
                 {abandonedMode !== "disable" && (
                   <div className="flex items-center gap-2 text-sm">
                     <Label
@@ -1063,7 +942,7 @@ export default function AdvancedPage() {
                     {t("abandonedRuns.save")}
                   </span>
                 </Button>
-              </div>
+              </WindowPolicyField>
             </div>
           </SettingsSection>
 
@@ -1122,97 +1001,60 @@ export default function AdvancedPage() {
                   </AlertDescription>
                 </WarningAlert>
               ) : (
-                <>
-                  <div className="flex flex-wrap items-center gap-3">
-                    <Select
-                      value={editWindowMode}
-                      onValueChange={(value) =>
-                        setEditWindowMode(
-                          value as "inherit" | "disable" | "custom"
-                        )
-                      }
-                      disabled={projectLoading || updateProject.isPending}
-                    >
-                      <SelectTrigger
-                        id="edit-window-mode-select"
-                        className="w-80 max-w-full"
-                        data-testid="edit-window-mode-select"
-                      >
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="inherit">
-                          {systemMaxMinutes !== null
-                            ? t("editWindow.modeInheritMinutes", {
-                                minutes: systemMaxMinutes,
-                              })
-                            : t("editWindow.modeInheritNoLimit")}
-                        </SelectItem>
-                        <SelectItem value="disable">
-                          {t("editWindow.modeDisable")}
-                        </SelectItem>
-                        <SelectItem value="custom">
-                          {t("editWindow.modeCustom")}
-                        </SelectItem>
-                      </SelectContent>
-                    </Select>
-                    {editWindowMode === "custom" && (
-                      <div className="flex items-center gap-2 text-sm">
-                        <Label
-                          htmlFor="edit-window-minutes"
-                          className="flex items-center font-normal"
-                        >
-                          {t("editWindow.minutesBefore")}
-                          <sup>
-                            <Asterisk className="h-3 w-3 text-destructive" />
-                          </sup>
-                        </Label>
-                        <Input
-                          id="edit-window-minutes"
-                          data-testid="edit-window-minutes-input"
-                          type="number"
-                          min={1}
-                          max={systemMaxMinutes ?? undefined}
-                          value={customMinutes}
-                          onChange={(event) =>
-                            setCustomMinutes(event.target.value)
-                          }
-                          className="w-24"
-                          aria-label={t("editWindow.minutesAriaLabel")}
-                        />
-                        <span>
-                          {t("editWindow.minutesUnit", {
-                            minutes: Number(customMinutes) || 0,
-                          })}
-                        </span>
-                      </div>
+                <WindowPolicyField
+                  idPrefix="edit-window"
+                  mode={editWindowMode}
+                  onModeChange={setEditWindowMode}
+                  minutes={customMinutes}
+                  onMinutesChange={setCustomMinutes}
+                  labels={{
+                    inherit:
+                      systemMaxMinutes !== null
+                        ? t(
+                            "editWindow.modeInheritMinutes",
+                            systemDefaultLabelValues(systemMaxMinutes, locale)
+                          )
+                        : t("editWindow.modeInheritNoLimit"),
+                    disable: t("editWindow.modeDisable"),
+                    custom: t("editWindow.modeCustom"),
+                    minutesBefore: t("editWindow.minutesBefore"),
+                    minutesUnit: t("editWindow.minutesUnit", {
+                      minutes: Number(customMinutes) || 0,
+                    }),
+                    minutesAria: t("editWindow.minutesAriaLabel"),
+                  }}
+                  min={1}
+                  max={systemMaxMinutes ?? undefined}
+                  disabled={projectLoading || updateProject.isPending}
+                  hint={
+                    editWindowMode === "custom" &&
+                    systemMaxMinutes !== null && (
+                      <Text variant="caption">
+                        {t("editWindow.systemMaxHint", {
+                          minutes: String(systemMaxMinutes),
+                        })}
+                      </Text>
+                    )
+                  }
+                >
+                  <Button
+                    type="button"
+                    onClick={handleSaveEditWindow}
+                    disabled={projectLoading || updateProject.isPending}
+                    data-testid="edit-window-save"
+                    aria-label={t("editWindow.save")}
+                    className="group gap-0 transition-all duration-200 hover:gap-2"
+                  >
+                    {savingEditWindow ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Save className="h-4 w-4" />
                     )}
-                    <Button
-                      type="button"
-                      onClick={handleSaveEditWindow}
-                      disabled={projectLoading || updateProject.isPending}
-                      data-testid="edit-window-save"
-                      aria-label={t("editWindow.save")}
-                      className="group gap-0 transition-all duration-200 hover:gap-2"
-                    >
-                      {savingEditWindow ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                      ) : (
-                        <Save className="h-4 w-4" />
-                      )}
-                      <span className="max-w-0 overflow-hidden whitespace-nowrap transition-all duration-200 group-hover:max-w-40">
-                        {t("editWindow.save")}
-                      </span>
-                    </Button>
-                  </div>
-                  {editWindowMode === "custom" && systemMaxMinutes !== null && (
-                    <Text variant="caption">
-                      {t("editWindow.systemMaxHint", {
-                        minutes: String(systemMaxMinutes),
-                      })}
-                    </Text>
-                  )}
-                </>
+                    <span className="max-w-0 overflow-hidden whitespace-nowrap transition-all duration-200 group-hover:max-w-40">
+                      {t("editWindow.save")}
+                    </span>
+                  </Button>
+                </WindowPolicyField>
               )}
             </div>
           </SettingsSection>

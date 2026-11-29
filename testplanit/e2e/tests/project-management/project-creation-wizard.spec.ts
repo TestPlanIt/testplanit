@@ -1,262 +1,283 @@
+import type { APIRequestContext, Page } from "@playwright/test";
+
 import { expect, test } from "../../fixtures";
 import { pickSelectOption } from "../../utils/select-option";
 
 /**
- * Project Creation Wizard E2E Tests (PROJ-01)
+ * The Create New Project dialog on /admin/projects.
  *
- * Tests the 5-step CreateProjectWizard dialog accessed from /admin/projects.
- * Steps:
- *   0 - Project Details (name, description, icon, access)
- *   1 - Templates (select at least one)
- *   2 - Workflows & Statuses (select at least one of each)
- *   3 - Integrations (optional, includes QuickScript toggle)
- *   4 - Permissions (user/group assignments)
- *
- * Notes:
- * - The "Next" button text is rendered via translation key "common.actions.next"
- * - The "Create" button appears on the final (Permissions) step
- * - Name validation calls /api/admin/validate-project-name before proceeding
+ * One dialog with seven sections listed down the left (Details, Templates,
+ * Workflows, Integrations, Rules, Features, Access). Each section shows a
+ * one-line summary of its current choice. Only the name is required: Create
+ * Project is available from any section once the project has a name.
  */
 
+const SECTIONS = [
+  "details",
+  "templates",
+  "workflows",
+  "integrations",
+  "rules",
+  "features",
+  "access",
+] as const;
+
+const uniqueName = (label: string) =>
+  `E2E Wizard ${label} ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+
+async function openWizard(page: Page) {
+  await page.goto("/en-US/admin/projects");
+  await page.waitForLoadState("networkidle");
+  await page.getByRole("button", { name: /add/i }).first().click();
+  const dialog = page.getByTestId("create-project-wizard");
+  await expect(dialog).toBeVisible({ timeout: 10000 });
+  return dialog;
+}
+
+async function openWizardWithName(page: Page, projectName: string) {
+  const dialog = await openWizard(page);
+  const nameInput = dialog.getByTestId("wizard-project-name-input");
+  const createButton = dialog.getByTestId("project-wizard-create");
+  await expect(async () => {
+    if ((await nameInput.inputValue()) !== projectName) {
+      await nameInput.fill(projectName);
+    }
+    await expect(nameInput).toHaveValue(projectName);
+    await expect(createButton).toBeEnabled();
+  }).toPass({ timeout: 30000 });
+  return dialog;
+}
+
+async function createAndClose(page: Page) {
+  const dialog = page.getByTestId("create-project-wizard");
+  await dialog.getByTestId("project-wizard-create").click();
+  await expect(dialog).not.toBeVisible({ timeout: 30000 });
+}
+
+async function findProject(
+  request: APIRequestContext,
+  baseURL: string | undefined,
+  projectName: string,
+  select: Record<string, unknown>
+) {
+  const response = await request.get(
+    `${baseURL}/api/model/projects/findFirst`,
+    {
+      params: { q: JSON.stringify({ where: { name: projectName }, select }) },
+    }
+  );
+  expect(response.ok()).toBe(true);
+  return (await response.json()).data;
+}
+
 test.describe("Project Creation Wizard", () => {
-  test("opens the wizard dialog from admin projects page", async ({ page }) => {
-    const dialog = page.getByRole("dialog");
+  test("lists its sections with a summary each and waits for a name", async ({
+    page,
+  }) => {
+    const dialog = await openWizard(page);
 
-    await test.step("Open the project creation wizard from admin projects page", async () => {
-      await page.goto("/en-US/admin/projects");
-      await page.waitForLoadState("networkidle");
-
-      // The add project button triggers the wizard
-      const addButton = page.getByRole("button", { name: /add/i });
-      await expect(addButton.first()).toBeVisible({ timeout: 15000 });
-      await addButton.first().click();
-
-      // Dialog should appear with the wizard title
-      await expect(dialog).toBeVisible({ timeout: 10000 });
+    await test.step("Every section is listed with a summary of its default", async () => {
+      for (const section of SECTIONS) {
+        await expect(
+          dialog.getByTestId(`project-wizard-section-${section}`)
+        ).toBeVisible();
+        await expect(
+          dialog.getByTestId(`project-wizard-summary-${section}`)
+        ).not.toBeEmpty();
+      }
+      await expect(
+        dialog.getByTestId("project-wizard-summary-details")
+      ).toHaveText("Name needed");
+      await expect(
+        dialog.getByTestId("project-wizard-summary-workflows")
+      ).toHaveText("All states and statuses", { timeout: 15000 });
     });
 
-    await test.step("Verify the Project Details step shows the name input", async () => {
-      // Verify step 1 (Project Details) is shown — the name input is present
-      const nameInput = dialog.getByRole("textbox").first();
-      await expect(nameInput).toBeVisible({ timeout: 10000 });
+    await test.step("Details is open and Create Project is off until there is a name", async () => {
+      await expect(
+        dialog.getByTestId("project-wizard-section-details")
+      ).toHaveAttribute("aria-current", "step");
+      await expect(
+        dialog.getByTestId("wizard-project-name-input")
+      ).toBeVisible();
+      await expect(dialog.getByTestId("project-wizard-create")).toBeDisabled();
+      await expect(
+        dialog.getByTestId("project-wizard-previous")
+      ).toBeDisabled();
     });
   });
 
-  test("validates that project name is required to proceed", async ({
+  test("creates a project from a name alone, with the defaults", async ({
     page,
+    request,
+    baseURL,
   }) => {
-    const dialog = page.getByRole("dialog");
+    const projectName = uniqueName("Defaults");
+    const dialog = await openWizardWithName(page, projectName);
 
-    await test.step("Open the project creation wizard", async () => {
-      await page.goto("/en-US/admin/projects");
-      await page.waitForLoadState("networkidle");
-
-      const addButton = page.getByRole("button", { name: /add/i });
-      await expect(addButton.first()).toBeVisible({ timeout: 15000 });
-      await addButton.first().click();
-
-      await expect(dialog).toBeVisible({ timeout: 10000 });
+    await test.step("The summary follows the name", async () => {
+      await expect(
+        dialog.getByTestId("project-wizard-summary-details")
+      ).toHaveText(projectName);
     });
 
-    await test.step("Verify Next is disabled while the project name is empty", async () => {
-      // The Next button should be disabled when name is empty
-      // canProceed() returns false when name.length === 0 on step 0
-      const nextButton = dialog.getByRole("button", { name: /next/i });
-      await expect(nextButton).toBeVisible({ timeout: 10000 });
-      await expect(nextButton).toBeDisabled();
-    });
-  });
-
-  test("navigates through all 5 wizard steps and creates a project", async ({
-    page,
-  }) => {
-    const ts = Date.now();
-    const projectName = `E2E Wizard Full ${ts}`;
-
-    const dialog = page.getByRole("dialog");
-    const nextButton = dialog.getByRole("button", { name: /next/i });
-
-    await test.step("Open the project creation wizard", async () => {
-      await page.goto("/en-US/admin/projects");
-      await page.waitForLoadState("networkidle");
-
-      // Open wizard
-      const addButton = page.getByRole("button", { name: /add/i });
-      await expect(addButton.first()).toBeVisible({ timeout: 15000 });
-      await addButton.first().click();
-
-      await expect(dialog).toBeVisible({ timeout: 10000 });
+    await test.step("Create without opening another section", async () => {
+      await createAndClose(page);
     });
 
-    await test.step("Step 1: Enter the project name and advance", async () => {
-      // Step 1: Project Details — enter project name
-      // The wizard loads data (templates, workflows, etc.) asynchronously.
-      // When data finishes loading, the form resets via useEffect, which can clear
-      // a previously filled input. The Next button is disabled while data loads
-      // OR while the name is empty. We need to keep re-filling the name until
-      // the Next button stays enabled, which proves all async data has loaded
-      // AND the name field survived without being reset.
-      const nameInput = dialog.getByRole("textbox").first();
-      await expect(nameInput).toBeVisible({ timeout: 10000 });
-
-      await expect(nextButton).toBeVisible({ timeout: 10000 });
-
-      // Retry filling the name until the value SURVIVES with Next enabled.
-      // Multiple async data loads can each trigger a form reset — including
-      // AFTER Next first turns enabled — so a fill-then-break loop can still
-      // hand an emptied input to the assertions below. Poll the whole
-      // sequence (re-fill if cleared, then both conditions) as one unit.
-      await expect(async () => {
-        if ((await nameInput.inputValue()) !== projectName) {
-          await nameInput.fill(projectName);
-        }
-        await expect(nameInput).toHaveValue(projectName);
-        await expect(nextButton).toBeEnabled();
-      }).toPass({ timeout: 30000 });
-
-      await nextButton.click();
-    });
-
-    await test.step("Step 2: Confirm Templates step and advance", async () => {
-      // Step 2: Templates — wait for step content to load (template list)
-      // The step title changes to "Templates" after advancing
-      await expect(dialog.getByText(/templates/i).first()).toBeVisible({
-        timeout: 15000,
+    await test.step("The project has the default settings and assignments", async () => {
+      const project = await findProject(request, baseURL, projectName, {
+        requirementsEnabled: true,
+        reviewWorkflowEnabled: true,
+        excludeNotStartedFromRuns: true,
+        requireResultFlipJustification: true,
+        requireIssueOnFailure: true,
+        editResultsDurationSeconds: true,
+        revertDecisionDurationSeconds: true,
+        abandonedRunIdleMinutes: true,
+        failureTriageEnabled: true,
+        failureTriageAutoClassify: true,
+        quarantineAutoRelease: true,
+        quarantineAutoReleasePasses: true,
+        riskScoringEnabled: true,
+        quickScriptEnabled: true,
+        defaultTemplateId: true,
+        promptConfigId: true,
+        aiEnabled: true,
+        aiUseSystemDefault: true,
+        projectLlmIntegrations: { select: { id: true } },
+        assignedTemplates: { select: { templateId: true } },
+        assignedWorkflows: { select: { workflowId: true } },
+        assignedStatuses: { select: { statusId: true } },
+        repositories: { select: { id: true } },
       });
-      await expect(nextButton).toBeEnabled({ timeout: 10000 });
-      await nextButton.click();
+      expect(project).toMatchObject({
+        requirementsEnabled: false,
+        reviewWorkflowEnabled: false,
+        excludeNotStartedFromRuns: false,
+        requireResultFlipJustification: false,
+        requireIssueOnFailure: false,
+        editResultsDurationSeconds: null,
+        revertDecisionDurationSeconds: null,
+        abandonedRunIdleMinutes: null,
+        failureTriageEnabled: true,
+        failureTriageAutoClassify: true,
+        quarantineAutoRelease: true,
+        quarantineAutoReleasePasses: 5,
+        riskScoringEnabled: true,
+        quickScriptEnabled: true,
+        defaultTemplateId: null,
+        promptConfigId: null,
+        aiEnabled: true,
+        aiUseSystemDefault: true,
+        projectLlmIntegrations: [],
+      });
+      expect(project.assignedTemplates.length).toBeGreaterThan(0);
+      expect(project.assignedWorkflows.length).toBeGreaterThan(0);
+      expect(project.assignedStatuses.length).toBeGreaterThan(0);
+      expect(project.repositories).toHaveLength(1);
     });
 
-    await test.step("Step 3: Confirm Workflows & Statuses step and advance", async () => {
-      // Step 3: Workflows & Statuses — wait for step content
-      await expect(dialog.getByText(/workflows/i).first()).toBeVisible({
-        timeout: 15000,
-      });
-      await expect(nextButton).toBeEnabled({ timeout: 10000 });
-      await nextButton.click();
-    });
-
-    await test.step("Step 4: Skip the optional Integrations step", async () => {
-      // Step 4: Integrations (optional — skip to next)
-      await expect(dialog.getByText(/integrations/i).first()).toBeVisible({
-        timeout: 15000,
-      });
-      await expect(nextButton).toBeVisible({ timeout: 10000 });
-      await nextButton.click();
-    });
-
-    await test.step("Step 5: Create the project from the Permissions step", async () => {
-      // Step 5: Permissions — the final step shows "Create Project" button instead of Next
-      // Wait for the permissions step content to appear
-      await expect(dialog.getByText(/permissions/i).first()).toBeVisible({
-        timeout: 15000,
-      });
-      const createButton = dialog.getByRole("button", {
-        name: /create project/i,
-      });
-      await expect(createButton).toBeVisible({ timeout: 10000 });
-      await expect(createButton).toBeEnabled({ timeout: 5000 });
-      await createButton.click();
-
-      // Dialog should close after successful creation
-      await expect(dialog).not.toBeVisible({ timeout: 30000 });
-    });
-
-    await test.step("Verify the new project appears in the filtered list", async () => {
-      // Wait for the page to settle after project creation
-      await page.waitForLoadState("networkidle");
-
-      // The admin project list is paginated and sorted alphabetically.
-      // Use the filter input to search for the newly created project.
-      await page.waitForLoadState("networkidle");
+    await test.step("The project is in the list", async () => {
       const filterInput = page.getByPlaceholder(/filter projects/i);
-      await expect(filterInput).toBeVisible({ timeout: 10000 });
+      await expect(filterInput).toBeVisible({ timeout: 15000 });
       await filterInput.fill(projectName);
-
-      // Verify the new project appears in the filtered list
       await expect(page.getByText(projectName).first()).toBeVisible({
-        timeout: 20000,
+        timeout: 15000,
       });
     });
   });
 
-  test("saves the default template chosen on the Templates step", async ({
+  test("opens sections in any order and keeps what was entered", async ({
+    page,
+  }) => {
+    const projectName = uniqueName("Sections");
+    const dialog = await openWizardWithName(page, projectName);
+    const title = dialog.getByTestId("project-wizard-section-title");
+
+    await test.step("Next and Previous walk the sections in order", async () => {
+      await dialog.getByTestId("project-wizard-next").click();
+      await expect(
+        dialog.getByTestId("project-wizard-panel-templates")
+      ).toBeVisible();
+      await expect(title).toHaveText("Templates");
+      await dialog.getByTestId("project-wizard-previous").click();
+      await expect(
+        dialog.getByTestId("project-wizard-panel-details")
+      ).toBeVisible();
+    });
+
+    await test.step("Any section opens straight from the list", async () => {
+      for (const section of [...SECTIONS].reverse()) {
+        await dialog.getByTestId(`project-wizard-section-${section}`).click();
+        await expect(
+          dialog.getByTestId(`project-wizard-panel-${section}`)
+        ).toBeVisible();
+        await expect(
+          dialog.getByTestId(`project-wizard-section-${section}`)
+        ).toHaveAttribute("aria-current", "step");
+      }
+    });
+
+    await test.step("The last section has no Next, and the name is still there", async () => {
+      await dialog.getByTestId("project-wizard-section-access").click();
+      await expect(dialog.getByTestId("project-wizard-next")).toBeDisabled();
+      await dialog.getByTestId("project-wizard-section-details").click();
+      await expect(dialog.getByTestId("wizard-project-name-input")).toHaveValue(
+        projectName
+      );
+    });
+  });
+
+  test("saves the default template chosen in Templates", async ({
     api,
     page,
     request,
     baseURL,
   }) => {
-    // Unique per run: --repeat-each starts copies in the same millisecond.
-    const ts = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-    const projectName = `E2E Wizard Default Template ${ts}`;
-    const templateName = `E2E Wizard Template ${ts}`;
+    const projectName = uniqueName("Default Template");
+    const templateName = `${projectName} template`;
     const templateId = await api.createTemplate({ name: templateName });
-
-    const dialog = page.getByRole("dialog");
-    const nextButton = dialog.getByRole("button", { name: /next/i });
-
-    await test.step("Open the wizard and enter the project name", async () => {
-      await page.goto("/en-US/admin/projects");
-      await page.waitForLoadState("networkidle");
-      await page.getByRole("button", { name: /add/i }).first().click();
-      await expect(dialog).toBeVisible({ timeout: 10000 });
-
-      // Async data loads can reset the form; re-fill until the name sticks.
-      const nameInput = dialog.getByRole("textbox").first();
-      await expect(async () => {
-        if ((await nameInput.inputValue()) !== projectName) {
-          await nameInput.fill(projectName);
-        }
-        await expect(nameInput).toHaveValue(projectName);
-        await expect(nextButton).toBeEnabled();
-        await nextButton.click({ timeout: 3000 });
-      }).toPass({ timeout: 30000 });
-    });
+    const dialog = await openWizardWithName(page, projectName);
 
     await test.step("Pick the template as the default without ticking it first", async () => {
+      await dialog.getByTestId("project-wizard-section-templates").click();
       const defaultSelect = dialog.getByTestId(
         "wizard-default-template-select"
       );
       await expect(defaultSelect).toBeVisible({ timeout: 15000 });
       await expect(defaultSelect).toHaveText(/use system default/i);
-
       await pickSelectOption(page, defaultSelect, templateName);
+      await expect(
+        dialog.getByTestId(`wizard-template-${templateId}`)
+      ).toBeChecked();
+      await expect(
+        dialog.getByTestId("project-wizard-summary-templates")
+      ).toHaveText("2 templates");
     });
 
-    await test.step("Finish the wizard", async () => {
-      await nextButton.click();
-      await expect(dialog.getByText(/workflows/i).first()).toBeVisible({
-        timeout: 15000,
-      });
-      await nextButton.click();
-      await expect(dialog.getByText(/integrations/i).first()).toBeVisible({
-        timeout: 15000,
-      });
-      await nextButton.click();
-      const createButton = dialog.getByRole("button", {
-        name: /create project/i,
-      });
-      await expect(createButton).toBeEnabled({ timeout: 15000 });
-      await createButton.click();
-      await expect(dialog).not.toBeVisible({ timeout: 30000 });
+    await test.step("Resting on a field count lists that template's fields", async () => {
+      const fieldCount = dialog
+        .locator('[data-testid^="wizard-template-fields-"]')
+        .first();
+      await expect(fieldCount).toBeVisible({ timeout: 15000 });
+      await expect(fieldCount).toHaveText(/\d+ case fields?/);
+      await fieldCount.hover();
+      await expect(
+        page.locator(
+          '[data-testid^="wizard-template-fields-"][data-testid$="-list"]'
+        )
+      ).toBeVisible();
+      await dialog.getByTestId("project-wizard-section-title").hover();
     });
+
+    await createAndClose(page);
 
     await test.step("The new project has the template assigned and as its default", async () => {
-      const q = encodeURIComponent(
-        JSON.stringify({
-          where: { name: projectName },
-          select: {
-            id: true,
-            defaultTemplateId: true,
-            assignedTemplates: { select: { templateId: true } },
-          },
-        })
-      );
-      const response = await request.get(
-        `${baseURL}/api/model/projects/findFirst?q=${q}`
-      );
-      expect(response.ok()).toBeTruthy();
-      const project = (await response.json()).data;
+      const project = await findProject(request, baseURL, projectName, {
+        defaultTemplateId: true,
+        assignedTemplates: { select: { templateId: true } },
+      });
       expect(project.defaultTemplateId).toBe(templateId);
       expect(
         project.assignedTemplates.map(
@@ -271,9 +292,8 @@ test.describe("Project Creation Wizard", () => {
     request,
     baseURL,
   }) => {
-    const ts = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-    const projectName = `E2E Wizard AI State ${ts}`;
-    const stateName = `Switched-off AI drafts ${ts}`;
+    const projectName = uniqueName("AI State");
+    const stateName = `${projectName} drafts`;
     const findFirst = async (model: string, args: Record<string, unknown>) => {
       const response = await request.get(
         `${baseURL}/api/model/${model}/findFirst`,
@@ -307,63 +327,24 @@ test.describe("Project Creation Wizard", () => {
     expect(created.ok()).toBe(true);
     const workflowId = (await created.json()).data.id as number;
 
-    const dialog = page.getByRole("dialog");
-    const nextButton = dialog.getByRole("button", { name: /next/i });
-
     try {
-      await test.step("Open the wizard and enter the project name", async () => {
-        await page.goto("/en-US/admin/projects");
-        await page.waitForLoadState("networkidle");
-        await page.getByRole("button", { name: /add/i }).first().click();
-        await expect(dialog).toBeVisible({ timeout: 10000 });
+      const dialog = await openWizardWithName(page, projectName);
 
-        // Async data loads can reset the form; re-fill until the name sticks.
-        const nameInput = dialog.getByRole("textbox").first();
-        await expect(async () => {
-          if ((await nameInput.inputValue()) !== projectName) {
-            await nameInput.fill(projectName);
-          }
-          await expect(nameInput).toHaveValue(projectName);
-          await expect(nextButton).toBeEnabled();
-          await nextButton.click({ timeout: 3000 });
-        }).toPass({ timeout: 30000 });
-      });
-
-      await test.step("The Workflows step does not offer the switched-off state", async () => {
+      await test.step("Workflows does not offer the switched-off state", async () => {
+        await dialog.getByTestId("project-wizard-section-workflows").click();
+        const caseStates = dialog.getByTestId("wizard-case-workflows-group");
+        await expect(caseStates).toBeVisible({ timeout: 15000 });
         await expect(
-          dialog.getByTestId("wizard-default-template-select")
-        ).toBeVisible({ timeout: 15000 });
-        await nextButton.click();
-        await expect(dialog.getByText(/workflows/i).first()).toBeVisible({
-          timeout: 15000,
-        });
-        await expect(
-          dialog.getByText("Draft", { exact: true }).first()
+          caseStates.getByText("Draft", { exact: true }).first()
         ).toBeVisible();
         await expect(dialog.getByText(stateName)).toHaveCount(0);
       });
 
-      await test.step("Finish the wizard", async () => {
-        await nextButton.click();
-        await expect(dialog.getByText(/integrations/i).first()).toBeVisible({
-          timeout: 15000,
-        });
-        await nextButton.click();
-        const createButton = dialog.getByRole("button", {
-          name: /create project/i,
-        });
-        await expect(createButton).toBeEnabled({ timeout: 15000 });
-        await createButton.click();
-        await expect(dialog).not.toBeVisible({ timeout: 30000 });
-      });
+      await createAndClose(page);
 
       await test.step("The new project has the switched-off state assigned", async () => {
-        const project = await findFirst("projects", {
-          where: { name: projectName },
-          select: {
-            id: true,
-            assignedWorkflows: { select: { workflowId: true } },
-          },
+        const project = await findProject(request, baseURL, projectName, {
+          assignedWorkflows: { select: { workflowId: true } },
         });
         const assigned: number[] = project.assignedWorkflows.map(
           (assignment: { workflowId: number }) => assignment.workflowId
@@ -380,125 +361,228 @@ test.describe("Project Creation Wizard", () => {
     }
   });
 
-  test("can navigate back through wizard steps using Previous button", async ({
+  test("clears and restores a list of states in one click", async ({
     page,
   }) => {
-    // Unique per run: copies in other browsers start in the same millisecond,
-    // and a name that is already taken keeps Next disabled.
-    const ts = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-    const projectName = `E2E Wizard Back ${ts}`;
+    const dialog = await openWizardWithName(page, uniqueName("Lists"));
+    await dialog.getByTestId("project-wizard-section-workflows").click();
 
-    const dialog = page.getByRole("dialog");
+    const statuses = dialog.getByTestId("wizard-statuses-group");
+    await expect(statuses).toBeVisible({ timeout: 15000 });
+    const boxes = statuses.getByRole("checkbox");
+    const total = await boxes.count();
+    expect(total).toBeGreaterThan(1);
 
-    await test.step("Open the project creation wizard", async () => {
-      await page.goto("/en-US/admin/projects");
-      await page.waitForLoadState("networkidle");
-
-      const addButton = page.getByRole("button", { name: /add/i });
-      await expect(addButton.first()).toBeVisible({ timeout: 15000 });
-      await addButton.first().click();
-
-      await expect(dialog).toBeVisible({ timeout: 10000 });
+    await test.step("Clear unticks every status and the summary stops saying All", async () => {
+      await dialog.getByTestId("wizard-statuses-clear").click();
+      await expect(
+        statuses.getByRole("checkbox", { checked: true })
+      ).toHaveCount(0);
+      await expect(
+        dialog.getByTestId("project-wizard-summary-workflows")
+      ).toContainText("0 statuses");
     });
 
-    await test.step("Fill the project name and advance to step 2", async () => {
-      // Fill name and go to step 2
-      // The wizard loads data asynchronously and resets the form when data arrives.
-      // Retry filling the name until the Next button stays enabled.
-      const nameInput = dialog.getByRole("textbox").first();
-      await expect(nameInput).toBeVisible({ timeout: 10000 });
-
-      const nextButton = dialog.getByRole("button", { name: /next/i });
-      await expect(nextButton).toBeVisible({ timeout: 10000 });
-
-      const previousButton = dialog.getByRole("button", { name: /previous/i });
-      await expect(async () => {
-        if (!(await previousButton.isVisible())) {
-          if ((await nameInput.inputValue()) !== projectName) {
-            await nameInput.fill(projectName);
-          }
-          await nextButton.click({ timeout: 3000 });
-        }
-        await expect(previousButton).toBeVisible({ timeout: 3000 });
-      }).toPass({ timeout: 45000 });
+    await test.step("Create is refused and Workflows is marked", async () => {
+      await dialog.getByTestId("project-wizard-section-details").click();
+      await dialog.getByTestId("project-wizard-create").click();
+      await expect(
+        dialog.getByTestId("project-wizard-panel-workflows")
+      ).toBeVisible({ timeout: 15000 });
+      await expect(
+        statuses.getByText("At least one status must be selected")
+      ).toBeVisible();
     });
 
-    await test.step("Click Previous to return to step 1", async () => {
-      // Now on step 2 — the Previous button should appear
-      const previousButton = dialog.getByRole("button", { name: /previous/i });
-      await expect(previousButton).toBeVisible({ timeout: 10000 });
-
-      // Click Previous to go back to step 1
-      await previousButton.click();
-    });
-
-    await test.step("Verify step 1 retained the entered project name", async () => {
-      // Should be back on step 1 — the name input should still be visible
-      const nameInputAgain = dialog.getByRole("textbox").first();
-      await expect(nameInputAgain).toBeVisible({ timeout: 5000 });
-      await expect(nameInputAgain).toHaveValue(projectName);
+    await test.step("Select All ticks them again", async () => {
+      await dialog.getByTestId("wizard-statuses-select-all").click();
+      await expect(
+        statuses.getByRole("checkbox", { checked: true })
+      ).toHaveCount(total);
+      await expect(
+        dialog.getByTestId("project-wizard-summary-workflows")
+      ).toHaveText("All states and statuses");
     });
   });
 
-  test("can cancel the wizard dialog", async ({ page }) => {
-    const dialog = page.getByRole("dialog");
-
-    await test.step("Open the project creation wizard", async () => {
-      await page.goto("/en-US/admin/projects");
-      await page.waitForLoadState("networkidle");
-
-      const addButton = page.getByRole("button", { name: /add/i });
-      await expect(addButton.first()).toBeVisible({ timeout: 15000 });
-      await addButton.first().click();
-
-      await expect(dialog).toBeVisible({ timeout: 10000 });
-    });
-
-    await test.step("Click Cancel and confirm the dialog closes", async () => {
-      // Click Cancel button
-      const cancelButton = dialog.getByRole("button", { name: /cancel/i });
-      await expect(cancelButton).toBeVisible({ timeout: 5000 });
-      await cancelButton.click();
-
-      // Dialog should close
-      await expect(dialog).not.toBeVisible({ timeout: 5000 });
-    });
-  });
-
-  test("shows 5 step indicator icons in the wizard header", async ({
+  test("saves the rules and features that were changed", async ({
     page,
+    request,
+    baseURL,
   }) => {
-    const dialog = page.getByRole("dialog");
+    const projectName = uniqueName("Settings");
+    const dialog = await openWizardWithName(page, projectName);
 
-    await test.step("Open the project creation wizard", async () => {
-      await page.goto("/en-US/admin/projects");
-      await page.waitForLoadState("networkidle");
+    await test.step("Change rules", async () => {
+      await dialog.getByTestId("project-wizard-section-rules").click();
+      await expect(
+        dialog.getByTestId("project-wizard-summary-rules")
+      ).toHaveText("No extra rules");
+      await dialog.getByTestId("wizard-exclude-not-started-toggle").click();
+      await dialog.getByTestId("wizard-flip-justification-toggle").click();
+      await expect(
+        dialog.getByTestId("wizard-issue-on-failure-toggle")
+      ).toBeDisabled();
 
-      const addButton = page.getByRole("button", { name: /add/i });
-      await expect(addButton.first()).toBeVisible({ timeout: 15000 });
-      await addButton.first().click();
-
-      await expect(dialog).toBeVisible({ timeout: 10000 });
-    });
-
-    await test.step("Verify the header shows at least 5 step indicator icons", async () => {
-      // The step indicator renders 5 round buttons (one per step)
-      // They're type="button" elements in a flex row
-      const _stepButtons = dialog.locator('button[type="button"]').filter({
-        hasNot: dialog.getByRole("button", { name: /next|previous|cancel/i }),
-      });
-
-      // Verify there are at least 5 step indicator buttons visible
-      // (steps 0-4: Details, Templates, Workflows, Integrations, Permissions)
-      // The step indicators are <button> elements with type="button" inside the progress indicator row
-      // With Tailwind CSS v4, class selectors may not work reliably, so we target
-      // the button elements inside the step indicator flex container
-      const stepIndicators = dialog.locator(
-        '.flex.items-center.gap-2 button[type="button"]'
+      await pickSelectOption(
+        page,
+        dialog.getByTestId("wizard-revert-window-mode-select"),
+        "Custom window"
       );
-      await expect(stepIndicators.first()).toBeVisible({ timeout: 10000 });
-      const stepIndicatorCount = await stepIndicators.count();
-      expect(stepIndicatorCount).toBeGreaterThanOrEqual(5);
+      await dialog.getByTestId("wizard-revert-window-minutes-input").fill("30");
+      await expect(
+        dialog.getByTestId("project-wizard-summary-rules")
+      ).toHaveText("3 rules changed");
     });
+
+    await test.step("Change features", async () => {
+      await dialog.getByTestId("project-wizard-section-features").click();
+      await expect(
+        dialog.getByTestId("project-wizard-summary-features")
+      ).toHaveText("3 of 4 on");
+      await dialog.getByTestId("wizard-requirements-toggle").click();
+      await dialog.getByTestId("wizard-risk-enabled-toggle").click();
+      await dialog.getByTestId("wizard-triage-auto-release-passes").fill("3");
+      await expect(
+        dialog.getByTestId("project-wizard-summary-features")
+      ).toHaveText("3 of 4 on");
+    });
+
+    await createAndClose(page);
+
+    await test.step("The project was created with those settings", async () => {
+      const project = await findProject(request, baseURL, projectName, {
+        excludeNotStartedFromRuns: true,
+        requireResultFlipJustification: true,
+        revertDecisionDurationSeconds: true,
+        requirementsEnabled: true,
+        riskScoringEnabled: true,
+        quarantineAutoReleasePasses: true,
+        reviewWorkflowEnabled: true,
+        failureTriageEnabled: true,
+      });
+      expect(project).toMatchObject({
+        excludeNotStartedFromRuns: true,
+        requireResultFlipJustification: true,
+        revertDecisionDurationSeconds: 1800,
+        requirementsEnabled: true,
+        riskScoringEnabled: false,
+        quarantineAutoReleasePasses: 3,
+        reviewWorkflowEnabled: false,
+        failureTriageEnabled: true,
+      });
+    });
+  });
+
+  test("turns AI off for the new project", async ({
+    page,
+    request,
+    baseURL,
+  }) => {
+    const projectName = uniqueName("AI Off");
+    const dialog = await openWizardWithName(page, projectName);
+
+    await test.step("Integrations starts with AI on and the system default model", async () => {
+      await dialog.getByTestId("project-wizard-section-integrations").click();
+      await expect(
+        dialog.getByTestId("wizard-ai-enabled-switch")
+      ).toHaveAttribute("data-state", "checked");
+    });
+
+    await test.step("Switching AI off disables the prompt configuration and says so in the list", async () => {
+      await dialog.getByTestId("wizard-ai-enabled-switch").click();
+      await expect(
+        dialog.getByTestId("wizard-prompt-config-select")
+      ).toBeDisabled();
+      await expect(
+        dialog.getByTestId("project-wizard-summary-integrations")
+      ).toHaveText("AI off");
+    });
+
+    await test.step("Features cannot suggest root causes with AI while it is off", async () => {
+      await dialog.getByTestId("project-wizard-section-features").click();
+      const rootCauses = dialog.getByTestId(
+        "wizard-triage-auto-classify-toggle"
+      );
+      await expect(rootCauses).toBeDisabled();
+      await expect(rootCauses).toHaveAttribute("data-state", "unchecked");
+      await expect(
+        dialog.getByTestId("wizard-triage-auto-classify-needs-ai")
+      ).toBeVisible();
+    });
+
+    await test.step("The project is created with AI switched off", async () => {
+      await createAndClose(page);
+      const project = await findProject(request, baseURL, projectName, {
+        aiEnabled: true,
+        aiUseSystemDefault: true,
+        failureTriageAutoClassify: true,
+      });
+      expect(project).toMatchObject({
+        aiEnabled: false,
+        aiUseSystemDefault: true,
+        failureTriageAutoClassify: true,
+      });
+    });
+  });
+
+  test("sends the admin to the section that still needs an answer", async ({
+    page,
+  }) => {
+    const dialog = await openWizardWithName(page, uniqueName("Invalid"));
+
+    await test.step("Leave a custom time limit without minutes", async () => {
+      await dialog.getByTestId("project-wizard-section-rules").click();
+      await pickSelectOption(
+        page,
+        dialog.getByTestId("wizard-revert-window-mode-select"),
+        "Custom window"
+      );
+      await dialog.getByTestId("project-wizard-section-details").click();
+    });
+
+    await test.step("Create opens Rules and says what is wrong", async () => {
+      await dialog.getByTestId("project-wizard-create").click();
+      await expect(
+        dialog.getByTestId("project-wizard-panel-rules")
+      ).toBeVisible({ timeout: 15000 });
+      await expect(
+        dialog.getByText("Enter a number of minutes greater than zero")
+      ).toBeVisible();
+      await expect(dialog).toBeVisible();
+    });
+  });
+
+  test("refuses a name another project already has", async ({ api, page }) => {
+    const projectName = uniqueName("Taken");
+    await api.createProject(projectName);
+    const dialog = await openWizardWithName(page, projectName);
+
+    await dialog.getByTestId("project-wizard-create").click();
+
+    await expect(
+      dialog.getByTestId("project-wizard-panel-details")
+    ).toBeVisible();
+    await expect(dialog.getByTestId("wizard-project-name-error")).toBeVisible({
+      timeout: 15000,
+    });
+    await expect(dialog).toBeVisible();
+  });
+
+  test("closes on Cancel without creating anything", async ({
+    page,
+    request,
+    baseURL,
+  }) => {
+    const projectName = uniqueName("Cancelled");
+    const dialog = await openWizardWithName(page, projectName);
+
+    await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(dialog).not.toBeVisible({ timeout: 10000 });
+
+    const project = await findProject(request, baseURL, projectName, {
+      id: true,
+    });
+    expect(project).toBeNull();
   });
 });

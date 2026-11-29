@@ -100,8 +100,8 @@ Test cases and runs are organized within Projects.
 1. Navigate to **Administration > Projects**.
 2. Click the **Add Project** button.
 3. Give your project a **Name** (e.g., "My First Project").
-4. Optionally add a description.
-5. Click **Submit**.
+4. Optionally add a description, or open any other section of the dialog to change what the project starts with.
+5. Click **Create Project**.
 
 See [Managing Projects](./user-guide/projects.md) for more.
 

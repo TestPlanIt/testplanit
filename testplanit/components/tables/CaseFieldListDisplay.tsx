@@ -8,16 +8,45 @@ import {
 } from "@/components/ui/popover";
 import type { CaseFields } from "~/zenstack/models";
 import { LayoutList } from "lucide-react";
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
+
+const HOVER_OPEN_DELAY_MS = 200;
+const HOVER_CLOSE_DELAY_MS = 100;
+
 interface CaseFieldListProps {
   caseFields: { caseFieldId: number }[];
   usePopover?: boolean;
+  /** Open the list when the pointer rests on the badge, not only on click. */
+  openOnHover?: boolean;
+  /** Badge text for the count; the bare number when omitted. */
+  label?: (count: number) => string;
+  "data-testid"?: string;
 }
 
 export const CaseFieldListDisplay: React.FC<CaseFieldListProps> = ({
   caseFields,
   usePopover = true,
+  openOnHover = false,
+  label,
+  "data-testid": testId,
 }) => {
+  const [open, setOpen] = useState(false);
+  const hoverTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearHoverTimeout = () => {
+    if (hoverTimeoutRef.current) {
+      clearTimeout(hoverTimeoutRef.current);
+      hoverTimeoutRef.current = null;
+    }
+  };
+
+  const setOpenAfter = (next: boolean, delay: number) => {
+    clearHoverTimeout();
+    hoverTimeoutRef.current = setTimeout(() => setOpen(next), delay);
+  };
+
+  useEffect(() => clearHoverTimeout, []);
+
   const { data: allCaseFields } = useClientQueries(
     schema
   ).caseFields.useFindMany({
@@ -57,14 +86,35 @@ export const CaseFieldListDisplay: React.FC<CaseFieldListProps> = ({
 
   if (usePopover) {
     return (
-      <Popover>
-        <PopoverTrigger>
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger
+          data-testid={testId}
+          {...(openOnHover && {
+            onMouseEnter: () => setOpenAfter(true, HOVER_OPEN_DELAY_MS),
+            onMouseLeave: () => setOpenAfter(false, HOVER_CLOSE_DELAY_MS),
+            onClick: (event: React.MouseEvent) => {
+              event.preventDefault();
+              clearHoverTimeout();
+              setOpen(true);
+            },
+          })}
+        >
           <Badge>
             <LayoutList className="me-1 h-4 w-4" />
-            {allCaseFields.length}
+            {label ? label(allCaseFields.length) : allCaseFields.length}
           </Badge>
         </PopoverTrigger>
-        <PopoverContent>{renderContent()}</PopoverContent>
+        <PopoverContent
+          data-testid={testId ? `${testId}-list` : undefined}
+          onWheel={(event) => event.stopPropagation()}
+          {...(openOnHover && {
+            onOpenAutoFocus: (event: Event) => event.preventDefault(),
+            onMouseEnter: clearHoverTimeout,
+            onMouseLeave: () => setOpenAfter(false, HOVER_CLOSE_DELAY_MS),
+          })}
+        >
+          {renderContent()}
+        </PopoverContent>
       </Popover>
     );
   } else {

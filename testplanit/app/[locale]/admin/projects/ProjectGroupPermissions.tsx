@@ -49,6 +49,8 @@ interface ProjectGroupPermissionsProps {
   isLoading?: boolean; // Optional loading state for groups/roles
   defaultProjectAccessType: ProjectAccessType;
   defaultProjectRoleId: string | null; // "NONE" or roleId string
+  /** Leave the heading out where the surrounding section already names the table. */
+  hideHeading?: boolean;
 }
 
 export function ProjectGroupPermissions({
@@ -62,6 +64,7 @@ export function ProjectGroupPermissions({
   isLoading,
   defaultProjectAccessType,
   defaultProjectRoleId,
+  hideHeading = false,
 }: ProjectGroupPermissionsProps) {
   const t = useTranslations("admin.projects.edit");
   const tGlobal = useTranslations();
@@ -123,7 +126,7 @@ export function ProjectGroupPermissions({
 
   return (
     <div className="space-y-4">
-      <Label>{t("labels.groupProjectAccess")}</Label>
+      {!hideHeading && <Label>{t("labels.groupProjectAccess")}</Label>}
       {/* List of Groups */}
       <div className="max-h-[55vh] overflow-y-auto rounded-md border">
         <table className="w-full caption-bottom text-sm">
@@ -243,7 +246,7 @@ export function ProjectGroupPermissions({
                         </SelectContent>
                       </Select>
                       {/* Display the effective access based on selection */}
-                      <p className="flex items-center text-xs whitespace-nowrap text-muted-foreground">
+                      <div className="flex items-center text-xs whitespace-nowrap text-muted-foreground">
                         {" "}
                         {/* Removed pt-1, added whitespace-nowrap */}
                         <span className="me-1">
@@ -292,7 +295,7 @@ export function ProjectGroupPermissions({
                               : t("labels.noEffect")}
                           </span>
                         )}
-                      </p>
+                      </div>
                     </div>
                   </td>
                 </tr>

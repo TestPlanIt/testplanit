@@ -82,7 +82,7 @@ const integrationTypes: { type: IntegrationProvider; icon: ReactNode }[] = [
   },
 ];
 
-function typeKeyFor(type: IntegrationProvider): string {
+export function typeKeyFor(type: IntegrationProvider): string {
   return type === IntegrationProvider.AZURE_DEVOPS
     ? "azureDevops"
     : type.toLowerCase();

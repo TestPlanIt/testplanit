@@ -14,7 +14,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Save } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -22,6 +22,7 @@ import {
   REVERT_DECISION_DURATION_KEY,
   REVERT_DECISION_WINDOW_SECONDS_DEFAULT,
 } from "~/lib/services/reviewRevertWindow";
+import { systemDefaultLabelValues } from "~/utils/windowPolicy";
 
 type PolicyMode = "none" | "disabled" | "max";
 
@@ -46,6 +47,7 @@ export function ReviewRevertPolicyRow({
   disabled?: boolean;
 }) {
   const t = useTranslations("admin.workflows.systemFeatureCard.revertPolicy");
+  const locale = useLocale();
   const tCommon = useTranslations("common");
   const { data: config, isLoading } = useClientQueries(
     schema
@@ -155,7 +157,10 @@ export function ReviewRevertPolicyRow({
         </SelectTrigger>
         <SelectContent>
           <SelectItem value="none">
-            {t("modeNone", { hours: DEFAULT_HOURS })}
+            {t("modeNone", {
+              hours: DEFAULT_HOURS,
+              ...systemDefaultLabelValues(DEFAULT_MINUTES, locale),
+            })}
           </SelectItem>
           <SelectItem value="disabled">{t("modeDisabled")}</SelectItem>
           <SelectItem value="max">{t("modeMax")}</SelectItem>

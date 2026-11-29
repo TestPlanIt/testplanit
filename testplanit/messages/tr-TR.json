@@ -1918,33 +1918,21 @@
         "availableModelsDescription": "Bu proje için sistem yöneticiniz tarafından yapılandırılmış varsayılan bir yapay zeka modeli seçin.",
         "noModelsAvailable": "Şu anda kullanılabilir yapay zeka modeli bulunmamaktadır. Kuruluşunuz için yapay zeka modellerini yapılandırmak üzere sistem yöneticinizle iletişime geçin.",
         "monthlyBudget": "Aylık Bütçe",
-        "model": "Model",
-        "budget": "Bütçe",
-        "streamingTooltip": "Gerçek zamanlı yanıt akışı etkinleştirildi",
         "systemDefault": "Sistem Varsayılanı",
-        "setAsDefault": "Varsayılan olarak ayarla",
-        "clearDefault": "Varsayılanı Temizle",
-        "removeModel": "Varsayılanı Temizle",
-        "removeWarningTitle": "Varsayılan yapay zeka modelini sıfırlamak şu sonuçlara yol açacaktır:",
-        "removeWarning1": "Özellik bazında geçersiz kılma ayarları yapılandırılmadığı sürece yapay zeka destekli özellikleri devre dışı bırakın.",
-        "removeWarning2": "Test senaryosu oluşturma ve analizinde kullanılan yedek modeli kaldırın.",
-        "switchModel": "Varsayılanı Değiştir",
-        "switchWarningTitle": "Varsayılan yapay zeka modelini değiştirmek şunlara yol açacaktır:",
-        "switchWarning1": "Bu projede yapay zeka özelliklerinin davranış biçimini değiştirin.",
-        "switchWarning2": "Oluşturulan içeriğin kalitesini ve stilini etkileyebilir.",
         "modelAssigned": "Bu proje için varsayılan yapay zeka modeli ayarlanmıştır.",
         "modelAssignError": "Varsayılan yapay zeka modelini ayarlama başarısız oldu.",
-        "modelRemoved": "Varsayılan yapay zeka modeli temizlendi.",
-        "modelRemoveError": "Varsayılan yapay zeka modelini temizleme başarısız oldu.",
-        "confirmRemove": "\"{name}\" değerini bu proje için varsayılan değer olarak kaldırmak istediğinizden emin misiniz?",
         "confirmSwitch": "Varsayılan değeri \"{from}\"'dan \"{to} \"'a değiştirmek istediğinizden emin misiniz?",
-        "currency": {
-          "dollar": "$",
-          "perMonth": "/ay"
-        },
         "promptConfig": "İstemi Yapılandırması",
         "promptConfigDescription": "Bu proje için hangi yapay zeka komut istemi yapılandırmasının kullanılacağını seçin.",
         "useSystemDefault": "Sistem Varsayılanını Kullan",
+        "defaultModel": "Varsayılan AI Modeli",
+        "noModelChosen": "Henüz bir model seçilmedi. Bu projenin ekranlarında AI eylemlerini sunmak için birini seçin.",
+        "aiFeatures": {
+          "label": "AI özellikleri",
+          "description": "Kapalı olduğunda, bu projede hiçbir AI özelliği çalışmaz ve AI eylemleri gizlenir. Model ayarları korunur.",
+          "turnedOn": "Bu proje için AI özellikleri açık",
+          "turnedOff": "Bu proje için AI özellikleri kapalı"
+        },
         "promptConfigChanged": "Komut istemi yapılandırması başarıyla güncellendi.",
         "featureOverrides": {
           "title": "Özellik Başına LLM Geçersiz Kılmaları",
@@ -1959,6 +1947,7 @@
           "projectOverride": "Proje Geçersiz Kılma",
           "promptConfig": "İstemi Yapılandırması",
           "noLlmConfigured": "LLM yapılandırılmamış.",
+          "aiOff": "AI kapalı",
           "selectIntegration": "Entegrasyonu seçin...",
           "overrideSaved": "Özellik geçersiz kılma kaydedildi",
           "overrideCleared": "Özellik geçersiz kılma işlemi temizlendi",
@@ -2066,7 +2055,6 @@
           "assignedLabel": "Atanmış Şablonlar",
           "selectPlaceholder": "Atamak istediğiniz şablonları seçin...",
           "defaultLabel": "Varsayılan Şablon",
-          "defaultPlaceholder": "Yok (genel varsayılanı kullan)",
           "assigned": "Atandı",
           "save": "Şablon Atamalarını Kaydet",
           "saved": "Şablon atamaları kaydedildi",
@@ -2225,7 +2213,7 @@
         "editWindow": {
           "label": "Sonuç düzenleme penceresi",
           "description": "Sonuç kaydedildikten ne kadar süre sonra hala yerinde düzenleme yapılabilir? Pencere kapandıktan sonra düzeltmeler için yeni bir deneme gerekir. Sistem yöneticileri her zaman düzenleme yapabilir.",
-          "modeInheritMinutes": "Sistem varsayılanını devral ({minutes, plural, one {# dakika} other {# dakika}})",
+          "modeInheritMinutes": "Sistem varsayılanını devral ({duration})",
           "modeInheritNoLimit": "Sistem varsayılanını devral (sınır yok)",
           "modeDisable": "Bu proje için düzenlemeyi devre dışı bırak.",
           "modeCustom": "Özel pencere",
@@ -2243,7 +2231,7 @@
         "abandonedRuns": {
           "label": "Terk edilmiş otomasyon temizliği",
           "description": "Otomatik bir çalıştırmanın terk edilmiş olarak kapatılmasından önce bir sonraki sonucun beklenme süresi. Manuel çalıştırmalar bundan hiçbir zaman etkilenmez.",
-          "modeInheritMinutes": "Sistem varsayılanını devral ({minutes, plural, one {# dakika} other {# dakika}})",
+          "modeInheritMinutes": "Sistem varsayılanını devral ({duration})",
           "modeInheritOff": "Sistem varsayılanını devral (kapalı)",
           "modeDisable": "Bu proje için devre dışı bırak",
           "modeCustom": "Özel boşta kalma eşiği",
@@ -2262,7 +2250,7 @@
           "description": "Bir inceleyicinin bu projede kendi kararını geri almak için ne kadar süresi olduğu. Sistem yöneticileri bu sınırla bağlı değildir.",
           "systemLockedTitle": "Geri alma sistem genelinde devre dışı bırakıldı",
           "systemLockedDescription": "Bir yönetici her proje için inceleme kararlarının geri alınmasını kapattı. Bu ayar burada değiştirilemez.",
-          "modeInheritMinutes": "Sistem varsayılanını devral ({minutes, plural, one {# dakika} other {# dakika}})",
+          "modeInheritMinutes": "Sistem varsayılanını devral ({duration})",
           "modeDisable": "Bu proje için geri almayı devre dışı bırak",
           "modeCustom": "Özel pencere",
           "minutesBefore": "Sınır",
@@ -5631,14 +5619,55 @@
       },
       "wizard": {
         "title": "Yeni Proje Oluştur",
-        "description": "Gerekli tüm yapılandırmalarla yeni bir proje oluşturun.",
-        "steps": {
-          "details": "Proje Detayları",
-          "workflows": "İş Akışları, Durumlar ve Dönüm Noktası Türleri",
-          "permissions": "Kullanıcılar ve İzinler"
+        "description": "Projeyi adlandırın ve oluşturun veya başlangıç ayarlarını değiştirmek için herhangi bir bölümü açın.",
+        "sectionsLabel": "Proje kurulum bölümleri",
+        "sections": {
+          "details": "Ayrıntılar",
+          "rules": "Kurallar",
+          "features": "Özellikler"
+        },
+        "intro": {
+          "details": "Yalnızca ad gereklidir. Diğer tüm bölümlerin zaten bir varsayılanı vardır, bu nedenle projeyi şimdi oluşturabilir ve daha sonra ayarlarında herhangi bir şeyi değiştirebilirsiniz.",
+          "templates": "Şablonlar, test durumunun hangi alanlara sahip olacağını belirler. Bu projenin kullanabileceği şablonları ve yeni test durumlarının başladığı şablonu seçin.",
+          "workflows": "Her durum, statü ve kilometre taşı türü başlangıçta seçilidir. Bu projenin ihtiyaç duymadığı öğeleri temizleyin; daha sonra geri ekleyebilirsiniz. Konfigürasyonlar hiçbir şeyle başlar.",
+          "integrations": "İsteğe bağlı. Sonuçların sorunlara bağlanabilmesi için bir sorun izleyicisi ve AI özellikleri için bir AI modeli bağlayın.",
+          "rules": "İncelemeler, test çalıştırmaları ve sonuçlar için kurallar. Burada değiştirmediğiniz sürece hepsi kapalı veya sistem ilkesini izler.",
+          "features": "Bu proje için isteğe bağlı özellikler. Her biri daha sonra projenin ayarlarında açılıp kapatılabilir.",
+          "access": "Bu projeyi kimin açabileceğini ve hangi rolle açabileceğini belirleyin."
+        },
+        "summaries": {
+          "detailsEmpty": "Ad gerekli",
+          "templates": "{count, plural, one {# şablon} other {# şablon}}",
+          "workflowsAll": "Tüm durumlar ve statüler",
+          "workflowsSome": "{workflows, plural, one {# durum} other {# durum}}, {statuses, plural, one {# statü} other {# statü}}",
+          "integrationsNone": "Hiçbiri bağlı değil",
+          "aiOff": "AI kapalı",
+          "rulesDefault": "Ek kural yok",
+          "rulesChanged": "{count, plural, one {# kural değiştirildi} other {# kural değiştirildi}}",
+          "featuresOn": "{on} / {total} açık",
+          "accessGlobalRole": "{count, plural, one {Küresel rol, # kullanıcı} other {Küresel rol, # kullanıcı}}",
+          "accessNoAccess": "{count, plural, one {Erişim yok, # kullanıcı} other {Erişim yok, # kullanıcı}}",
+          "accessSpecificRole": "{count, plural, one {{role}, # kullanıcı} other {{role}, # kullanıcı}}"
+        },
+        "selection": {
+          "count": "{selected} / {total} seçili"
+        },
+        "groups": {
+          "caseWorkflows": "Test durumu durumları",
+          "caseWorkflowsDescription": "Bir test durumunun ilk taslağından tamamlanmış durumuna kadar geçtiği durumlar.",
+          "runWorkflows": "Test çalıştırması durumları",
+          "runWorkflowsDescription": "Bir test çalıştırmasının planlanan durumdan tamamlandı durumuna kadar geçtiği durumlar.",
+          "sessionWorkflows": "Oturum durumları",
+          "sessionWorkflowsDescription": "Keşifsel bir oturumun geçtiği durumlar.",
+          "statusesDescription": "Bir test görevlisinin bir sonuç için kaydedebileceği sonuçlar (örneğin Geçti veya Başarısız).",
+          "issueTrackersDescription": "Test sırasında bulunan sorunlar bu izleyicide oluşturulur ve buradan bağlanır. Bir proje bir izleyici kullanır.",
+          "noIssueTrackers": "Henüz hiçbir sorun izleyicisi ayarlanmadı. Bir yönetici bunu Yönetim bölümünde ekleyebilir ve siz bunu daha sonra bu projeye bağlayabilirsiniz.",
+          "noAiModels": "Henüz hiçbir AI modeli ayarlanmadı. Bir yönetici bunu Yönetim bölümünde ekleyebilir ve siz bunu daha sonra bu projeye bağlayabilirsiniz.",
+          "issueOnFailureNeedsTracker": "Bu kuralı kullanmak için Tümleştirmeler bölümünde bir sorun izleyicisi seçin.",
+          "aiRootCausesNeedsAi": "Bunu kullanmak için Tümleştirmeler bölümünde AI özelliklerini açın.",
+          "exportTemplatesDescription": "Her dışa aktarma şablonunu sunmak için bunu boş bırakın. Dışa aktarma iletişim kutusunu bunlarla sınırlandırmak için şablonları atayın."
         },
         "labels": {
-          "selected": "Seçildi",
           "statuses": "Test Durumları",
           "issueTrackers": "Sorun Takip Sistemleri"
         },
@@ -5647,12 +5676,7 @@
           "selectDefaultAccess": "Varsayılan erişim türünü seçin"
         },
         "descriptions": {
-          "templates": "Bu projede test senaryolarının yapısını tanımlamak için en az bir şablon seçin.",
-          "workflows": "Proje faaliyetlerini yönetmek için iş akışlarını, durumları ve kilometre taşı türlerini yapılandırın.",
-          "integrations": "İsteğe bağlı: Gelişmiş işlevsellik için harici sorun takip sistemlerini ve yapay zeka modellerini bağlayın.",
-          "noIntegrations": "Şu anda hiçbir entegrasyon yapılandırılmamış. Bu adımı atlayabilir veya entegrasyonları daha sonra yapılandırabilirsiniz.",
-          "aiModels": "Test senaryosu oluşturma ve akıllı öneriler sunma amacıyla yapay zeka modellerini etkinleştirin.",
-          "permissions": "Bu proje için kullanıcı erişimini ve grup izinlerini yapılandırın.",
+          "aiModels": "Bu projenin test durumu üretimi gibi AI özellikleri için varsayılan AI modelini seçin.",
           "milestoneTypes": "Proje ilerlemesini ve son teslim tarihlerini takip etmek için kilometre taşı türlerini seçin.",
           "configurations": "Bu projede hangi yapılandırmaların mevcut olduğunu seçin. Projeler \"hiçbiri\" ile başlar ve ihtiyaç duydukları yapılandırmaları seçerler.",
           "noConfigurations": "Şu anda hiçbir yapılandırma tanımlanmamıştır. Bunları daha sonra Yönetim bölümünden ekleyebilirsiniz."
@@ -6147,7 +6171,7 @@
         "revertPolicy": {
           "label": "İnceleme kararlarının geri alınması",
           "modeAria": "Geri alma politikası modu",
-          "modeNone": "Projeler karar verir (varsayılan olarak {hours}s)",
+          "modeNone": "Projeler karar verir (varsayılan olarak {duration})",
           "modeDisabled": "Her yerde geri alma devre dışı bırakıldı",
           "modeMax": "Şu kadar süre için geri almaya izin ver",
           "minutesUnit": "{minutes, plural, one {dakika} other {dakika}}",
@@ -11129,6 +11153,7 @@
       "enableDescription": "Bu projede her otomatik hatayı istisna, mesaj ve yığın çerçevelerine göre sonuçlar geldikçe gruplandırın.",
       "autoClassifyLabel": "AI ile temel nedenleri öner",
       "autoClassifyDescription": "Projenin AI modelinin her yeni başarısızlık deseni için Temel Nedenler kataloğundan bir temel neden seçmesini isteyin. Başarısızlık Desenleri: Temel Neden özelliğine atanan bir AI modeli gerektirir.",
+      "autoClassifyNeedsAi": "Bu proje için AI özellikleri kapalı. Bunu kullanmak için projenin AI Modelleri ayarlarında açın.",
       "backfillLabel": "Mevcut sonuçları analiz et",
       "backfillDescription": "Bu projede zaten kaydedilmiş olan her otomatik hatayı gruplandırın. Arka planda çalışır.",
       "backfillStarted": "Analiz başlatıldı",

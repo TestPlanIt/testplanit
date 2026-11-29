@@ -1918,33 +1918,21 @@
         "availableModelsDescription": "Hãy chọn một mô hình AI mặc định cho dự án này từ những mô hình đã được quản trị viên hệ thống cấu hình.",
         "noModelsAvailable": "Hiện tại chưa có mô hình AI nào khả dụng. Vui lòng liên hệ với quản trị viên hệ thống của bạn để cấu hình các mô hình AI cho tổ chức của bạn.",
         "monthlyBudget": "Ngân sách hàng tháng",
-        "model": "Người mẫu",
-        "budget": "Ngân sách",
-        "streamingTooltip": "Đã kích hoạt tính năng truyền phát phản hồi thời gian thực.",
         "systemDefault": "Mặc định hệ thống",
-        "setAsDefault": "Đặt làm mặc định",
-        "clearDefault": "Xóa cài đặt mặc định",
-        "removeModel": "Xóa cài đặt mặc định",
-        "removeWarningTitle": "Việc xóa mô hình AI mặc định sẽ:",
-        "removeWarning1": "Vô hiệu hóa các tính năng được hỗ trợ bởi AI trừ khi có thiết lập ghi đè riêng cho từng tính năng.",
-        "removeWarning2": "Loại bỏ mô hình dự phòng được sử dụng để tạo và phân tích trường hợp thử nghiệm.",
-        "switchModel": "Thay đổi mặc định",
-        "switchWarningTitle": "Việc thay đổi mô hình AI mặc định sẽ:",
-        "switchWarning1": "Thay đổi cách các tính năng AI hoạt động trong dự án này",
-        "switchWarning2": "Có thể ảnh hưởng đến chất lượng và phong cách của nội dung được tạo ra.",
         "modelAssigned": "Bộ mô hình AI mặc định cho dự án này",
         "modelAssignError": "Không thể thiết lập mô hình AI mặc định",
-        "modelRemoved": "Mô hình AI mặc định đã được xóa",
-        "modelRemoveError": "Không thể xóa mô hình AI mặc định",
-        "confirmRemove": "Bạn có chắc chắn muốn xóa \"{name}\" làm mặc định cho dự án này không?",
         "confirmSwitch": "Bạn có chắc chắn muốn thay đổi giá trị mặc định từ \"{from}\" thành \"{to} \" không?",
-        "currency": {
-          "dollar": "$",
-          "perMonth": "/tháng"
-        },
         "promptConfig": "Cấu hình nhắc nhở",
         "promptConfigDescription": "Chọn cấu hình nhắc nhở AI mà bạn muốn sử dụng cho dự án này.",
         "useSystemDefault": "Sử dụng cài đặt mặc định của hệ thống",
+        "defaultModel": "Mô hình AI mặc định",
+        "noModelChosen": "Chưa chọn mô hình nào. Hãy chọn một để cung cấp các hành động AI trên các màn hình của dự án này.",
+        "aiFeatures": {
+          "label": "Các tính năng AI",
+          "description": "Khi tắt, không có tính năng AI nào chạy trong dự án này và các hành động AI của nó bị ẩn. Cài đặt mô hình được giữ lại.",
+          "turnedOn": "Các tính năng AI được bật cho dự án này",
+          "turnedOff": "Các tính năng AI được tắt cho dự án này"
+        },
         "promptConfigChanged": "Cấu hình nhắc nhở đã được cập nhật thành công.",
         "featureOverrides": {
           "title": "Ghi đè LLM theo từng tính năng",
@@ -1959,6 +1947,7 @@
           "projectOverride": "Ghi đè dự án",
           "promptConfig": "Cấu hình nhắc nhở",
           "noLlmConfigured": "Không có LLM nào được cấu hình",
+          "aiOff": "AI đã tắt",
           "selectIntegration": "Chọn tích hợp...",
           "overrideSaved": "Tính năng ghi đè đã được lưu",
           "overrideCleared": "Tính năng ghi đè đã được xóa",
@@ -2066,7 +2055,6 @@
           "assignedLabel": "Mẫu được chỉ định",
           "selectPlaceholder": "Chọn các mẫu để gán...",
           "defaultLabel": "Mẫu mặc định",
-          "defaultPlaceholder": "Không có (sử dụng giá trị mặc định toàn cục)",
           "assigned": "Được chỉ định",
           "save": "Lưu bài tập mẫu",
           "saved": "Bài tập mẫu đã được lưu",
@@ -2225,7 +2213,7 @@
         "editWindow": {
           "label": "Cửa sổ chỉnh sửa kết quả",
           "description": "Bạn vẫn có thể chỉnh sửa kết quả ngay tại chỗ sau một thời gian nhất định. Sau khi cửa sổ chỉnh sửa đóng lại, việc sửa lỗi yêu cầu phải thực hiện lại. Quản trị viên hệ thống luôn có thể chỉnh sửa.",
-          "modeInheritMinutes": "Kế thừa mặc định hệ thống ({minutes, plural, other {# phút}})",
+          "modeInheritMinutes": "Kế thừa mặc định của hệ thống ({duration})",
           "modeInheritNoLimit": "Kế thừa mặc định hệ thống (không giới hạn)",
           "modeDisable": "Vô hiệu hóa chế độ chỉnh sửa cho dự án này.",
           "modeCustom": "Cửa sổ tùy chỉnh",
@@ -2243,7 +2231,7 @@
         "abandonedRuns": {
           "label": "Dọn dẹp tự động hóa bị bỏ dở",
           "description": "Thời gian chờ kết quả tiếp theo trước khi một lượt chạy tự động bị đóng do bỏ dở. Các lượt chạy thủ công không bao giờ bị ảnh hưởng.",
-          "modeInheritMinutes": "Kế thừa mặc định hệ thống ({minutes, plural, other {# phút}})",
+          "modeInheritMinutes": "Kế thừa mặc định của hệ thống ({duration})",
           "modeInheritOff": "Kế thừa mặc định hệ thống (tắt)",
           "modeDisable": "Tắt cho dự án này",
           "modeCustom": "Ngưỡng thời gian nhàn rỗi tùy chỉnh",
@@ -2262,7 +2250,7 @@
           "description": "Khoảng thời gian một người xem xét phải hoàn tác quyết định của riêng họ trên dự án này. Quản trị viên hệ thống không bị ràng buộc bởi giới hạn này.",
           "systemLockedTitle": "Hoàn tác đã bị vô hiệu hóa trên toàn hệ thống",
           "systemLockedDescription": "Một quản trị viên đã tắt tính năng hoàn tác quyết định xem xét cho mọi dự án. Không thể thay đổi cài đặt này tại đây.",
-          "modeInheritMinutes": "Kế thừa mặc định hệ thống ({minutes, plural, other {# phút}})",
+          "modeInheritMinutes": "Kế thừa mặc định của hệ thống ({duration})",
           "modeDisable": "Vô hiệu hóa hoàn tác cho dự án này",
           "modeCustom": "Cửa sổ tùy chỉnh",
           "minutesBefore": "Giới hạn",
@@ -5631,14 +5619,55 @@
       },
       "wizard": {
         "title": "Tạo dự án mới",
-        "description": "Thiết lập một dự án mới với tất cả các cấu hình cần thiết.",
-        "steps": {
-          "details": "Chi tiết dự án",
-          "workflows": "Quy trình làm việc, trạng thái và các loại mốc quan trọng",
-          "permissions": "Người dùng & Quyền hạn"
+        "description": "Đặt tên cho dự án và tạo nó, hoặc mở bất kỳ phần nào để thay đổi những gì nó bắt đầu.",
+        "sectionsLabel": "Các phần thiết lập dự án",
+        "sections": {
+          "details": "Chi tiết",
+          "rules": "Quy tắc",
+          "features": "Các tính năng"
+        },
+        "intro": {
+          "details": "Chỉ cần tên là bắt buộc. Mọi phần khác đã có mặc định, vì vậy bạn có thể tạo dự án ngay bây giờ và thay đổi bất kỳ điều gì sau này trong cài đặt của nó.",
+          "templates": "Các mẫu quyết định trường nào mà một trường hợp kiểm thử có. Hãy chọn các mẫu mà dự án này có thể sử dụng và mẫu mà các trường hợp kiểm thử mới bắt đầu.",
+          "workflows": "Mỗi trạng thái, trạng thái và loại cột mốc được chọn từ đầu. Xóa những gì dự án này không cần; bạn có thể thêm nó lại sau. Các cấu hình bắt đầu không có.",
+          "integrations": "Tùy chọn. Kết nối một trình theo dõi vấn đề để kết quả có thể liên kết đến các vấn đề, và một mô hình AI cho các tính năng AI.",
+          "rules": "Quy tắc cho các bài kiểm tra, chạy kiểm thử và kết quả. Chúng được tắt hoặc tuân theo chính sách hệ thống, trừ khi bạn thay đổi chúng ở đây.",
+          "features": "Các tính năng tùy chọn cho dự án này. Mỗi cái có thể được bật hoặc tắt sau trong cài đặt của dự án.",
+          "access": "Quyết định ai có thể mở dự án này và với vai trò nào."
+        },
+        "summaries": {
+          "detailsEmpty": "Cần có tên",
+          "templates": "{count, plural, one {# mẫu} other {# mẫu}}",
+          "workflowsAll": "Tất cả các trạng thái và trạng thái",
+          "workflowsSome": "{workflows, plural, one {# trạng thái} other {# trạng thái}}, {statuses, plural, one {# trạng thái} other {# trạng thái}}",
+          "integrationsNone": "Không có kết nối nào",
+          "aiOff": "AI tắt",
+          "rulesDefault": "Không có quy tắc bổ sung",
+          "rulesChanged": "{count, plural, one {# quy tắc đã thay đổi} other {# quy tắc đã thay đổi}}",
+          "featuresOn": "{on} trong {total} được bật",
+          "accessGlobalRole": "{count, plural, one {Vai trò toàn cầu, # người dùng} other {Vai trò toàn cầu, # người dùng}}",
+          "accessNoAccess": "{count, plural, one {Không có quyền truy cập, # người dùng} other {Không có quyền truy cập, # người dùng}}",
+          "accessSpecificRole": "{count, plural, one {{role}, # người dùng} other {{role}, # người dùng}}"
+        },
+        "selection": {
+          "count": "{selected} trong {total} được chọn"
+        },
+        "groups": {
+          "caseWorkflows": "Trạng thái trường hợp kiểm thử",
+          "caseWorkflowsDescription": "Các trạng thái mà một trường hợp kiểm thử trải qua, từ bản nháp đầu tiên đến hoàn thành.",
+          "runWorkflows": "Trạng thái chạy kiểm thử",
+          "runWorkflowsDescription": "Các trạng thái mà một lần chạy kiểm thử trải qua, từ có kế hoạch đến hoàn thành.",
+          "sessionWorkflows": "Trạng thái phiên",
+          "sessionWorkflowsDescription": "Các trạng thái mà một phiên khám phá trải qua.",
+          "statusesDescription": "Các kết quả mà một người kiểm thử có thể ghi lại cho một kết quả, chẳng hạn như Đã vượt hoặc Không vượt.",
+          "issueTrackersDescription": "Các vấn đề được tìm thấy trong quá trình kiểm thử được tạo trong trình theo dõi này và được liên kết từ đó. Một dự án sử dụng một trình theo dõi.",
+          "noIssueTrackers": "Chưa thiết lập trình theo dõi vấn đề nào. Một quản trị viên có thể thêm một trong Quản trị, và bạn có thể kết nối nó với dự án này sau.",
+          "noAiModels": "Chưa thiết lập mô hình AI nào. Một quản trị viên có thể thêm một trong Quản trị, và bạn có thể kết nối nó với dự án này sau.",
+          "issueOnFailureNeedsTracker": "Chọn một trình theo dõi vấn đề trong phần Tích hợp để sử dụng quy tắc này.",
+          "aiRootCausesNeedsAi": "Bật các tính năng AI trong phần Tích hợp để sử dụng điều này.",
+          "exportTemplatesDescription": "Để trống để cung cấp mọi mẫu xuất. Gán các mẫu để giới hạn hộp thoại xuất cho các mẫu đó."
         },
         "labels": {
-          "selected": "Đã chọn",
           "statuses": "Trạng thái kiểm thử",
           "issueTrackers": "Công cụ theo dõi sự cố"
         },
@@ -5647,12 +5676,7 @@
           "selectDefaultAccess": "Chọn loại truy cập mặc định"
         },
         "descriptions": {
-          "templates": "Hãy chọn ít nhất một mẫu để định nghĩa cấu trúc các trường hợp kiểm thử trong dự án này.",
-          "workflows": "Thiết lập quy trình làm việc, trạng thái và loại mốc thời gian để quản lý các hoạt động dự án.",
-          "integrations": "Tùy chọn: Kết nối các công cụ theo dõi sự cố bên ngoài và mô hình AI để tăng cường chức năng.",
-          "noIntegrations": "Hiện tại chưa có tích hợp nào được cấu hình. Bạn có thể bỏ qua bước này hoặc cấu hình tích hợp sau.",
-          "aiModels": "Kích hoạt các mô hình AI để tạo trường hợp thử nghiệm và đưa ra các đề xuất thông minh.",
-          "permissions": "Cấu hình quyền truy cập người dùng và quyền nhóm cho dự án này.",
+          "aiModels": "Chọn mô hình AI mặc định cho các tính năng AI của dự án này, chẳng hạn như tạo trường hợp kiểm thử.",
           "milestoneTypes": "Chọn các loại mốc quan trọng để theo dõi tiến độ dự án và thời hạn.",
           "configurations": "Hãy chọn các cấu hình có sẵn trong dự án này. Các dự án bắt đầu với không có cấu hình nào và sẽ tự động chọn các cấu hình cần thiết.",
           "noConfigurations": "Hiện tại chưa có cấu hình nào được thiết lập. Bạn có thể thêm chúng sau trong phần Quản trị."
@@ -6147,7 +6171,7 @@
         "revertPolicy": {
           "label": "Hoàn tác quyết định xem xét",
           "modeAria": "Chế độ chính sách hoàn tác",
-          "modeNone": "Các dự án quyết định ({hours}h theo mặc định)",
+          "modeNone": "Các dự án quyết định ({duration} theo mặc định)",
           "modeDisabled": "Hoàn tác bị vô hiệu hóa ở mọi nơi",
           "modeMax": "Cho phép hoàn tác trong",
           "minutesUnit": "{minutes, plural, other {phút}}",
@@ -11129,6 +11153,7 @@
       "enableDescription": "Nhóm mọi lỗi tự động trong dự án này theo ngoại lệ, thông báo và khung ngăn xếp khi kết quả đến.",
       "autoClassifyLabel": "Gợi ý nguyên nhân gốc bằng AI",
       "autoClassifyDescription": "Yêu cầu mô hình AI của dự án chọn nguyên nhân gốc cho mỗi mẫu lỗi mới từ danh mục Nguyên nhân gốc. Cần một mô hình AI được gán cho tính năng Các mẫu lỗi: Nguyên nhân gốc.",
+      "autoClassifyNeedsAi": "Các tính năng AI bị tắt cho dự án này. Bật chúng trong cài đặt Mô hình AI của dự án để sử dụng điều này.",
       "backfillLabel": "Phân tích kết quả hiện tại",
       "backfillDescription": "Nhóm mọi lỗi tự động đã được ghi lại trong dự án này. Chạy trong nền.",
       "backfillStarted": "Đã bắt đầu phân tích",

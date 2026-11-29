@@ -1918,33 +1918,21 @@
         "availableModelsDescription": "Scegli un modello di intelligenza artificiale predefinito per questo progetto tra quelli configurati dall'amministratore di sistema.",
         "noModelsAvailable": "Al momento non sono disponibili modelli di intelligenza artificiale. Contatta l'amministratore di sistema per configurare i modelli di intelligenza artificiale per la tua organizzazione.",
         "monthlyBudget": "Budget mensile",
-        "model": "Modello",
-        "budget": "Bilancio",
-        "streamingTooltip": "Streaming di risposta in tempo reale abilitato",
         "systemDefault": "Predefinito del sistema",
-        "setAsDefault": "Imposta come predefinito",
-        "clearDefault": "Cancella le impostazioni predefinite",
-        "removeModel": "Cancella le impostazioni predefinite",
-        "removeWarningTitle": "La cancellazione del modello AI predefinito consentirà di:",
-        "removeWarning1": "Disabilita le funzionalità basate sull'IA a meno che non siano configurate delle eccezioni per ciascuna funzionalità.",
-        "removeWarning2": "Rimuovere il modello di fallback utilizzato per la generazione e l'analisi dei casi di test",
-        "switchModel": "Modifica predefinito",
-        "switchWarningTitle": "La modifica del modello di IA predefinito comporterà:",
-        "switchWarning1": "Cambia il comportamento delle funzionalità AI in questo progetto",
-        "switchWarning2": "Può influenzare la qualità e lo stile del contenuto generato",
         "modelAssigned": "Modello di intelligenza artificiale predefinito impostato per questo progetto",
         "modelAssignError": "Impossibile impostare il modello IA predefinito",
-        "modelRemoved": "Modello IA predefinito cancellato",
-        "modelRemoveError": "Impossibile cancellare il modello IA predefinito",
-        "confirmRemove": "Sei sicuro di voler cancellare \"{name}\" come impostazione predefinita per questo progetto?",
         "confirmSwitch": "Sei sicuro di voler cambiare l'impostazione predefinita da \"{from}\" a \"{to}\"?",
-        "currency": {
-          "dollar": "$",
-          "perMonth": "/mese"
-        },
         "promptConfig": "Configurazione rapida",
         "promptConfigDescription": "Seleziona la configurazione dei prompt di IA da utilizzare per questo progetto.",
         "useSystemDefault": "Usa le impostazioni predefinite del sistema",
+        "defaultModel": "Modello IA predefinito",
+        "noModelChosen": "Nessun modello è stato scelto ancora. Scegline uno per offrire azioni IA sugli schermi di questo progetto.",
+        "aiFeatures": {
+          "label": "Funzioni IA",
+          "description": "Se disattivate, nessuna funzione IA viene eseguita in questo progetto e le sue azioni IA sono nascoste. Le impostazioni del modello vengono conservate.",
+          "turnedOn": "Funzioni IA attivate per questo progetto",
+          "turnedOff": "Funzioni IA disattivate per questo progetto"
+        },
         "promptConfigChanged": "Configurazione del prompt aggiornata correttamente.",
         "featureOverrides": {
           "title": "Sovrascritture LLM per singola funzionalità",
@@ -1959,6 +1947,7 @@
           "projectOverride": "Sovrascrittura del progetto",
           "promptConfig": "Configurazione richiesta",
           "noLlmConfigured": "Nessun LLM configurato",
+          "aiOff": "IA disattivata",
           "selectIntegration": "Seleziona l'integrazione...",
           "overrideSaved": "Sovrascrittura della funzione salvata",
           "overrideCleared": "Funzione di override cancellata",
@@ -2066,7 +2055,6 @@
           "assignedLabel": "Modelli assegnati",
           "selectPlaceholder": "Seleziona i modelli da assegnare...",
           "defaultLabel": "Modello predefinito",
-          "defaultPlaceholder": "Nessuno (usa l'impostazione predefinita globale)",
           "assigned": "Assegnato",
           "save": "Salva le assegnazioni del modello",
           "saved": "Assegnazioni modello salvate",
@@ -2225,7 +2213,7 @@
         "editWindow": {
           "label": "Finestra di modifica dei risultati",
           "description": "Per quanto tempo dopo la registrazione di un risultato è ancora possibile modificarlo direttamente. Una volta chiusa la finestra, per apportare correzioni è necessario un nuovo tentativo. Gli amministratori di sistema possono sempre effettuare modifiche.",
-          "modeInheritMinutes": "Eredita l'impostazione predefinita del sistema ({minutes, plural, one {# minuto} other {# minuti}})",
+          "modeInheritMinutes": "Eredita impostazione predefinita del sistema ({duration})",
           "modeInheritNoLimit": "Eredita l'impostazione predefinita del sistema (nessun limite)",
           "modeDisable": "Disabilita la modifica per questo progetto",
           "modeCustom": "Finestra personalizzata",
@@ -2243,7 +2231,7 @@
         "abandonedRuns": {
           "label": "Pulizia automazione abbandonata",
           "description": "Quanto tempo attendere per il risultato successivo prima che un'esecuzione automatizzata venga chiusa come abbandonata. Le esecuzioni manuali non vengono mai influenzate.",
-          "modeInheritMinutes": "Eredita l'impostazione predefinita del sistema ({minutes, plural, one {# minuto} other {# minuti}})",
+          "modeInheritMinutes": "Eredita impostazione predefinita del sistema ({duration})",
           "modeInheritOff": "Eredita l'impostazione predefinita del sistema (disattivata)",
           "modeDisable": "Disabilita per questo progetto",
           "modeCustom": "Soglia di inattività personalizzata",
@@ -2262,7 +2250,7 @@
           "description": "Per quanto tempo un revisore ha la possibilità di annullare la propria decisione su questo progetto. Gli amministratori di sistema non sono vincolati da questo limite.",
           "systemLockedTitle": "L'annullamento è disabilitato a livello di sistema",
           "systemLockedDescription": "Un amministratore ha disattivato l'annullamento delle decisioni di revisione per ogni progetto. Questa impostazione non può essere modificata qui.",
-          "modeInheritMinutes": "Eredita l'impostazione predefinita del sistema ({minutes, plural, one {# minuto} other {# minuti}})",
+          "modeInheritMinutes": "Eredita impostazione predefinita del sistema ({duration})",
           "modeDisable": "Disabilita l'annullamento per questo progetto",
           "modeCustom": "Finestra personalizzata",
           "minutesBefore": "Limite",
@@ -5631,14 +5619,55 @@
       },
       "wizard": {
         "title": "Crea nuovo progetto",
-        "description": "Imposta un nuovo progetto con tutte le configurazioni necessarie",
-        "steps": {
-          "details": "Dettagli del progetto",
-          "workflows": "Flussi di lavoro, stati e tipi di milestone",
-          "permissions": "Utenti e permessi"
+        "description": "Assegna un nome al progetto e crealo, oppure apri una sezione qualsiasi per modificare con cosa inizia.",
+        "sectionsLabel": "Sezioni di configurazione del progetto",
+        "sections": {
+          "details": "Dettagli",
+          "rules": "Regole",
+          "features": "Funzioni"
+        },
+        "intro": {
+          "details": "Solo il nome è obbligatorio. Ogni altra sezione ha già un valore predefinito, quindi puoi creare il progetto ora e modificare qualsiasi cosa in seguito nelle sue impostazioni.",
+          "templates": "I modelli decidono quali campi ha un caso di test. Seleziona i modelli che questo progetto può utilizzare e quello con cui iniziano i nuovi casi di test.",
+          "workflows": "Ogni stato, risultato e tipo di milestone è selezionato all'inizio. Deseleziona ciò che questo progetto non necessita; puoi aggiungerlo di nuovo in seguito. Le configurazioni iniziano vuote.",
+          "integrations": "Facoltativo. Collega un tracker di problemi in modo che i risultati possano collegarsi ai problemi, e un modello IA per le funzioni IA.",
+          "rules": "Regole per revisioni, esecuzioni di test e risultati. Sono tutte disattivate o seguono la politica di sistema, a meno che non le modifichi qui.",
+          "features": "Funzioni facoltative per questo progetto. Ognuna può essere attivata o disattivata in seguito nelle impostazioni del progetto.",
+          "access": "Decidi chi può aprire questo progetto e con quale ruolo."
+        },
+        "summaries": {
+          "detailsEmpty": "Nome obbligatorio",
+          "templates": "{count, plural, one {# modello} other {# modelli}}",
+          "workflowsAll": "Tutti gli stati e i risultati",
+          "workflowsSome": "{workflows, plural, one {# stato} other {# stati}}, {statuses, plural, one {# risultato} other {# risultati}}",
+          "integrationsNone": "Nessuno collegato",
+          "aiOff": "IA disattivata",
+          "rulesDefault": "Nessuna regola aggiuntiva",
+          "rulesChanged": "{count, plural, one {# regola modificata} other {# regole modificate}}",
+          "featuresOn": "{on} di {total} attivati",
+          "accessGlobalRole": "{count, plural, one {Ruolo globale, # utente} other {Ruolo globale, # utenti}}",
+          "accessNoAccess": "{count, plural, one {Nessun accesso, # utente} other {Nessun accesso, # utenti}}",
+          "accessSpecificRole": "{count, plural, one {{role}, # utente} other {{role}, # utenti}}"
+        },
+        "selection": {
+          "count": "{selected} di {total} selezionati"
+        },
+        "groups": {
+          "caseWorkflows": "Stati dei casi di test",
+          "caseWorkflowsDescription": "Gli stati attraverso i quali si muove un caso di test, dalla prima bozza al completamento.",
+          "runWorkflows": "Stati dell'esecuzione di test",
+          "runWorkflowsDescription": "Gli stati attraverso i quali si muove un'esecuzione di test, da pianificata a completata.",
+          "sessionWorkflows": "Stati della sessione",
+          "sessionWorkflowsDescription": "Gli stati attraverso i quali si muove una sessione esplorativa.",
+          "statusesDescription": "I risultati che un tester può registrare per un risultato, come Superato o Non superato.",
+          "issueTrackersDescription": "I problemi trovati durante il test vengono creati in questo tracker e collegati da esso. Un progetto utilizza un tracker.",
+          "noIssueTrackers": "Nessun tracker di problemi è stato configurato ancora. Un amministratore può aggiungerne uno in Amministrazione e puoi collegarlo a questo progetto in seguito.",
+          "noAiModels": "Nessun modello IA è stato configurato ancora. Un amministratore può aggiungerne uno in Amministrazione e puoi collegarlo a questo progetto in seguito.",
+          "issueOnFailureNeedsTracker": "Seleziona un tracker di problemi nella sezione Integrazioni per utilizzare questa regola.",
+          "aiRootCausesNeedsAi": "Attiva le funzioni IA nella sezione Integrazioni per utilizzarla.",
+          "exportTemplatesDescription": "Lascia vuoto per offrire ogni modello di esportazione. Assegna modelli per limitare la finestra di esportazione a quelli."
         },
         "labels": {
-          "selected": "Selezionato",
           "statuses": "Stati dei test",
           "issueTrackers": "Tracker dei problemi"
         },
@@ -5647,12 +5676,7 @@
           "selectDefaultAccess": "Seleziona il tipo di accesso predefinito"
         },
         "descriptions": {
-          "templates": "Selezionare almeno un modello per definire la struttura dei casi di test in questo progetto.",
-          "workflows": "Configura flussi di lavoro, stati e tipi di milestone per la gestione delle attività del progetto.",
-          "integrations": "Facoltativo: collega tracker di problemi esterni e modelli di intelligenza artificiale per funzionalità avanzate.",
-          "noIntegrations": "Al momento non è configurata alcuna integrazione. Puoi saltare questo passaggio o configurare le integrazioni in seguito.",
-          "aiModels": "Abilita modelli di intelligenza artificiale per la generazione di casi di test e suggerimenti intelligenti.",
-          "permissions": "Configura l'accesso utente e le autorizzazioni di gruppo per questo progetto.",
+          "aiModels": "Scegli il modello IA predefinito per le funzioni IA di questo progetto, come la generazione di casi di test.",
           "milestoneTypes": "Seleziona i tipi di milestone per monitorare l'avanzamento e le scadenze del progetto.",
           "configurations": "Seleziona le configurazioni disponibili per questo progetto. I progetti iniziano senza alcuna configurazione e possono essere configurati in seguito, a seconda delle necessità.",
           "noConfigurations": "Al momento non sono definite configurazioni. È possibile aggiungerle in seguito nella sezione Amministrazione."
@@ -6147,7 +6171,7 @@
         "revertPolicy": {
           "label": "Annullamento delle decisioni di revisione",
           "modeAria": "Modalità criteri di annullamento",
-          "modeNone": "I progetti decidono ({hours}h per impostazione predefinita)",
+          "modeNone": "I progetti decidono ({duration} per impostazione predefinita)",
           "modeDisabled": "Annullamento disabilitato ovunque",
           "modeMax": "Consenti l'annullamento per un massimo di",
           "minutesUnit": "{minutes, plural, one {minuto} other {minuti}}",
@@ -11129,6 +11153,7 @@
       "enableDescription": "Raggruppa ogni fallimento automatizzato in questo progetto per eccezione, messaggio e frame di stack mentre arrivano i risultati.",
       "autoClassifyLabel": "Suggerisci cause principali con l'IA",
       "autoClassifyDescription": "Chiedi al modello di IA del progetto di scegliere una causa principale per ogni nuovo schema di errori dal catalogo Cause principali. Richiede un modello di IA assegnato alla funzione Schemi di errori: Causa principale.",
+      "autoClassifyNeedsAi": "Le funzioni IA sono disattivate per questo progetto. Attivale nelle impostazioni Modelli IA del progetto per utilizzarla.",
       "backfillLabel": "Analizza risultati esistenti",
       "backfillDescription": "Raggruppa ogni fallimento automatizzato già registrato in questo progetto. Viene eseguito in background.",
       "backfillStarted": "Analisi avviata",

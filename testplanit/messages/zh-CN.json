@@ -1918,33 +1918,21 @@
         "availableModelsDescription": "从系统管理员配置的模型中选择一个默认的 AI 模型用于此项目。",
         "noModelsAvailable": "目前没有可用的AI模型。请联系您的系统管理员，为您的组织配置AI模型。",
         "monthlyBudget": "每月预算",
-        "model": "模型",
-        "budget": "预算",
-        "streamingTooltip": "启用实时响应流",
         "systemDefault": "系统默认设置",
-        "setAsDefault": "设置为默认值",
-        "clearDefault": "清除默认设置",
-        "removeModel": "清除默认设置",
-        "removeWarningTitle": "清除默认AI模型将：",
-        "removeWarning1": "除非已配置每个功能的单独设置，否则禁用 AI 驱动的功能。",
-        "removeWarning2": "移除用于测试用例生成和分析的备用模型",
-        "switchModel": "更改默认值",
-        "switchWarningTitle": "更改默认AI模型将：",
-        "switchWarning1": "改变本项目中人工智能功能的行为方式",
-        "switchWarning2": "可能会影响生成内容的质量和风格。",
         "modelAssigned": "本项目默认AI模型集",
         "modelAssignError": "设置默认AI模型失败",
-        "modelRemoved": "默认AI模型已清除",
-        "modelRemoveError": "清除默认AI模型失败",
-        "confirmRemove": "您确定要将“{name}”清除为该项目的默认值吗？",
         "confirmSwitch": "您确定要将默认值从“{from}”更改为“{to}”吗？",
-        "currency": {
-          "dollar": "$",
-          "perMonth": "/月"
-        },
         "promptConfig": "提示配置",
         "promptConfigDescription": "选择此项目要使用的 AI 提示配置。",
         "useSystemDefault": "使用系统默认值",
+        "defaultModel": "默认AI模型",
+        "noModelChosen": "尚未选择模型。选择一个以在此项目的屏幕上提供AI操作。",
+        "aiFeatures": {
+          "label": "AI功能",
+          "description": "关闭后，此项目中不会运行任何AI功能，其AI操作将被隐藏。模型设置会保留。",
+          "turnedOn": "此项目已启用AI功能",
+          "turnedOff": "此项目已禁用AI功能"
+        },
         "promptConfigChanged": "提示符配置已成功更新。",
         "featureOverrides": {
           "title": "每个特征的 LLM 覆盖",
@@ -1959,6 +1947,7 @@
           "projectOverride": "项目覆盖",
           "promptConfig": "提示配置",
           "noLlmConfigured": "未配置LLM",
+          "aiOff": "AI已关闭",
           "selectIntegration": "选择集成方式...",
           "overrideSaved": "功能覆盖已保存",
           "overrideCleared": "功能覆盖已清除",
@@ -2066,7 +2055,6 @@
           "assignedLabel": "已分配模板",
           "selectPlaceholder": "选择要分配的模板……",
           "defaultLabel": "默认模板",
-          "defaultPlaceholder": "无（使用全局默认值）",
           "assigned": "已分配",
           "save": "保存模板作业",
           "saved": "模板分配已保存",
@@ -2225,7 +2213,7 @@
         "editWindow": {
           "label": "结果编辑窗口",
           "description": "结果记录后，仍可在一段时间内进行编辑。窗口关闭后，修改需要重新尝试。系统管理员始终可以进行编辑。",
-          "modeInheritMinutes": "继承系统默认值（{minutes, plural, other {# 分钟}}）",
+          "modeInheritMinutes": "继承系统默认值({duration})",
           "modeInheritNoLimit": "继承系统默认值（无限制）",
           "modeDisable": "禁用此项目的编辑功能",
           "modeCustom": "自定义窗口",
@@ -2243,7 +2231,7 @@
         "abandonedRuns": {
           "label": "废弃自动化清理",
           "description": "在自动化运行因废弃而关闭之前，等待下一个结果的时长。手动运行不受影响。",
-          "modeInheritMinutes": "继承系统默认值（{minutes, plural, other {# 分钟}}）",
+          "modeInheritMinutes": "继承系统默认值({duration})",
           "modeInheritOff": "继承系统默认值（关闭）",
           "modeDisable": "为此项目禁用",
           "modeCustom": "自定义空闲阈值",
@@ -2262,7 +2250,7 @@
           "description": "审核人有多长时间可以在此项目中撤销自己的决定。系统管理员不受此限制的约束。",
           "systemLockedTitle": "系统范围内已禁用恢复功能",
           "systemLockedDescription": "管理员已为每个项目关闭恢复审核决定的功能。此设置无法在此处更改。",
-          "modeInheritMinutes": "继承系统默认值（{minutes, plural, other {# 分钟}}）",
+          "modeInheritMinutes": "继承系统默认值({duration})",
           "modeDisable": "禁用此项目的恢复功能",
           "modeCustom": "自定义窗口",
           "minutesBefore": "限制",
@@ -5631,14 +5619,55 @@
       },
       "wizard": {
         "title": "创建新项目",
-        "description": "创建一个包含所有必要配置的新项目",
-        "steps": {
-          "details": "项目详情",
-          "workflows": "工作流程、状态和里程碑类型",
-          "permissions": "用户与权限"
+        "description": "命名项目并创建它，或打开任何部分以更改其起始配置。",
+        "sectionsLabel": "项目设置部分",
+        "sections": {
+          "details": "详情",
+          "rules": "规则",
+          "features": "功能"
+        },
+        "intro": {
+          "details": "仅需要名称。每个其他部分都已有默认值，因此您可以立即创建项目，稍后在其设置中更改任何内容。",
+          "templates": "模板决定测试用例包含哪些字段。选择此项目可以使用的模板以及新测试用例开始使用的模板。",
+          "workflows": "每个状态、结果状态和里程碑类型最初都被选中。清除此项目不需要的内容；您可以稍后添加回来。配置开始时为空。",
+          "integrations": "可选。连接问题跟踪器以便结果可以链接到问题，以及连接AI模型以使用AI功能。",
+          "rules": "有关审查、测试运行和结果的规则。除非您在此处更改它们，否则它们都处于关闭状态或遵循系统策略。",
+          "features": "此项目的可选功能。每个功能稍后都可以在项目的设置中打开或关闭。",
+          "access": "决定谁可以打开此项目以及使用哪个角色。"
+        },
+        "summaries": {
+          "detailsEmpty": "需要名称",
+          "templates": "{count, plural, one {# 个模板} other {# 个模板}}",
+          "workflowsAll": "所有状态和结果状态",
+          "workflowsSome": "{workflows, plural, one {# 个状态} other {# 个状态}},{statuses, plural, one {# 个结果状态} other {# 个结果状态}}",
+          "integrationsNone": "未连接",
+          "aiOff": "AI已关闭",
+          "rulesDefault": "无额外规则",
+          "rulesChanged": "{count, plural, one {# 个规则已更改} other {# 个规则已更改}}",
+          "featuresOn": "{on} of {total} on",
+          "accessGlobalRole": "{count, plural, one {全局角色, # 个用户} other {全局角色, # 个用户}}",
+          "accessNoAccess": "{count, plural, one {无访问权限, # 个用户} other {无访问权限, # 个用户}}",
+          "accessSpecificRole": "{count, plural, one {{role}, # 个用户} other {{role}, # 个用户}}"
+        },
+        "selection": {
+          "count": "{selected} of {total} selected"
+        },
+        "groups": {
+          "caseWorkflows": "测试用例状态",
+          "caseWorkflowsDescription": "测试用例经历的状态，从初稿到完成。",
+          "runWorkflows": "测试运行状态",
+          "runWorkflowsDescription": "测试运行经历的状态，从计划到完成。",
+          "sessionWorkflows": "探索性会话状态",
+          "sessionWorkflowsDescription": "探索性会话经历的状态。",
+          "statusesDescription": "测试人员可以为结果记录的结果，例如通过或失败。",
+          "issueTrackersDescription": "在测试期间发现的问题在此跟踪器中创建并从中链接。一个项目使用一个跟踪器。",
+          "noIssueTrackers": "尚未设置问题跟踪器。管理员可以在管理中添加一个，您可以稍后将其连接到此项目。",
+          "noAiModels": "尚未设置AI模型。管理员可以在管理中添加一个，您可以稍后将其连接到此项目。",
+          "issueOnFailureNeedsTracker": "在集成部分中选择问题跟踪器以使用此规则。",
+          "aiRootCausesNeedsAi": "在集成部分中启用AI功能以使用此功能。",
+          "exportTemplatesDescription": "将其留空以提供每个导出模板。分配模板以将导出对话框限制为这些模板。"
         },
         "labels": {
-          "selected": "已选",
           "statuses": "测试状态",
           "issueTrackers": "问题跟踪器"
         },
@@ -5647,12 +5676,7 @@
           "selectDefaultAccess": "选择默认访问类型"
         },
         "descriptions": {
-          "templates": "请选择至少一个模板来定义本项目中的测试用例结构。",
-          "workflows": "配置工作流程、状态和里程碑类型，以管理项目活动。",
-          "integrations": "可选：连接外部问题跟踪器和人工智能模型，以增强功能。",
-          "noIntegrations": "目前尚未配置任何集成。您可以跳过此步骤或稍后配置集成。",
-          "aiModels": "启用人工智能模型，用于生成测试用例和提供智能建议。",
-          "permissions": "配置此项目的用户访问权限和组权限。",
+          "aiModels": "为此项目的AI功能选择默认AI模型，例如测试用例生成。",
           "milestoneTypes": "选择里程碑类型以跟踪项目进度和截止日期。",
           "configurations": "请选择此项目中可用的配置。项目初始状态下不包含任何配置，然后根据需要选择启用哪些配置。",
           "noConfigurations": "目前尚未定义任何配置。您可以稍后在管理后台添加配置。"
@@ -6147,7 +6171,7 @@
         "revertPolicy": {
           "label": "恢复审核决定",
           "modeAria": "恢复策略模式",
-          "modeNone": "由项目决定（默认为 {hours}h）",
+          "modeNone": "项目决定(默认为 {duration})",
           "modeDisabled": "在任何地方禁用恢复",
           "modeMax": "允许恢复最长",
           "minutesUnit": "{minutes, plural, other {分钟}}",
@@ -11129,6 +11153,7 @@
       "enableDescription": "在结果到达时，按异常、消息和堆栈帧对此项目中的每个自动化失败进行分组。",
       "autoClassifyLabel": "使用 AI 建议根本原因",
       "autoClassifyDescription": "要求项目的 AI 模型从根本原因目录中为每个新失败模式选择根本原因。需要为失败模式指定 AI 模型：根本原因功能。",
+      "autoClassifyNeedsAi": "此项目禁用了AI功能。在项目的AI模型设置中启用它们以使用此功能。",
       "backfillLabel": "分析现有结果",
       "backfillDescription": "对此项目中已记录的每个自动化失败进行分组。在后台运行。",
       "backfillStarted": "分析已开始",

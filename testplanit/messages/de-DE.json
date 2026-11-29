@@ -1918,33 +1918,21 @@
         "availableModelsDescription": "Wählen Sie für dieses Projekt ein Standard-KI-Modell aus den von Ihrem Systemadministrator konfigurierten Modellen aus.",
         "noModelsAvailable": "Es sind derzeit keine KI-Modelle verfügbar. Wenden Sie sich an Ihren Systemadministrator, um KI-Modelle für Ihre Organisation zu konfigurieren.",
         "monthlyBudget": "Monatliches Budget",
-        "model": "Modell",
-        "budget": "Budget",
-        "streamingTooltip": "Echtzeit-Antwortstreaming aktiviert",
         "systemDefault": "Systemvorgabe",
-        "setAsDefault": "Als Standard festlegen",
-        "clearDefault": "Standardeinstellungen löschen",
-        "removeModel": "Standardeinstellungen löschen",
-        "removeWarningTitle": "Durch das Löschen des Standard-KI-Modells wird Folgendes bewirkt:",
-        "removeWarning1": "Deaktivieren Sie KI-gestützte Funktionen, es sei denn, es sind individuelle Funktionsüberschreibungen konfiguriert.",
-        "removeWarning2": "Entfernen Sie das für die Testfallgenerierung und -analyse verwendete Ausweichmodell.",
-        "switchModel": "Standardeinstellung ändern",
-        "switchWarningTitle": "Die Änderung des Standard-KI-Modells hat folgende Auswirkungen:",
-        "switchWarning1": "Ändern Sie das Verhalten der KI-Funktionen in diesem Projekt.",
-        "switchWarning2": "Kann die Qualität und den Stil der generierten Inhalte beeinträchtigen.",
         "modelAssigned": "Standard-KI-Modell für dieses Projekt festgelegt",
         "modelAssignError": "Fehler beim Festlegen des Standard-KI-Modells",
-        "modelRemoved": "Standard-KI-Modell gelöscht",
-        "modelRemoveError": "Fehler beim Löschen des Standard-KI-Modells",
-        "confirmRemove": "Möchten Sie \"{name}\" wirklich als Standard für dieses Projekt löschen?",
         "confirmSwitch": "Möchten Sie die Standardeinstellung wirklich von \"{from}\" auf \"{to} \" ändern?",
-        "currency": {
-          "dollar": "$",
-          "perMonth": "/mo"
-        },
         "promptConfig": "Eingabeaufforderungskonfiguration",
         "promptConfigDescription": "Wählen Sie die für dieses Projekt zu verwendende KI-Prompt-Konfiguration aus.",
         "useSystemDefault": "Systemstandard verwenden",
+        "defaultModel": "Standard-KI-Modell",
+        "noModelChosen": "Es ist noch kein Modell ausgewählt. Wählen Sie eines aus, um KI-Aktionen auf den Bildschirmen dieses Projekts anzubieten.",
+        "aiFeatures": {
+          "label": "KI-Funktionen",
+          "description": "Wenn diese Option deaktiviert ist, werden keine KI-Funktionen in diesem Projekt ausgeführt und die KI-Aktionen sind verborgen. Die Modelleinstellungen werden beibehalten.",
+          "turnedOn": "KI-Funktionen für dieses Projekt aktiviert",
+          "turnedOff": "KI-Funktionen für dieses Projekt deaktiviert"
+        },
         "promptConfigChanged": "Die Konfiguration der Eingabeaufforderung wurde erfolgreich aktualisiert.",
         "featureOverrides": {
           "title": "LLM-Überschreibungen pro Funktion",
@@ -1959,6 +1947,7 @@
           "projectOverride": "Projektüberschreibung",
           "promptConfig": "Prompt-Konfiguration",
           "noLlmConfigured": "Kein LLM konfiguriert",
+          "aiOff": "KI ist aus",
           "selectIntegration": "Integration auswählen...",
           "overrideSaved": "Funktionsüberschreibung gespeichert",
           "overrideCleared": "Funktionsüberschreibung gelöscht",
@@ -2066,7 +2055,6 @@
           "assignedLabel": "Zugewiesene Vorlagen",
           "selectPlaceholder": "Wählen Sie die zuzuweisenden Vorlagen aus...",
           "defaultLabel": "Standardvorlage",
-          "defaultPlaceholder": "Keine (globalen Standardwert verwenden)",
           "assigned": "Zugewiesen",
           "save": "Vorlagenzuweisungen speichern",
           "saved": "Vorlagenzuweisungen gespeichert",
@@ -2225,7 +2213,7 @@
         "editWindow": {
           "label": "Ergebnisbearbeitungsfenster",
           "description": "Wie lange nach der Ergebnisspeicherung kann ein Ergebnis noch direkt bearbeitet werden? Nach Ablauf des Bearbeitungszeitraums ist für Korrekturen ein neuer Versuch erforderlich. Systemadministratoren können jederzeit Änderungen vornehmen.",
-          "modeInheritMinutes": "Systemstandard übernehmen ({minutes, plural, one {# Minute} other {# Minuten}})",
+          "modeInheritMinutes": "Systemstandard erben ({duration})",
           "modeInheritNoLimit": "Systemstandard übernehmen (kein Limit)",
           "modeDisable": "Bearbeitung für dieses Projekt deaktivieren",
           "modeCustom": "Benutzerdefiniertes Fenster",
@@ -2243,7 +2231,7 @@
         "abandonedRuns": {
           "label": "Bereinigung verwaister Automatisierungen",
           "description": "Wie lange auf das nächste Ergebnis gewartet wird, bevor ein automatisierter Lauf als verwaist geschlossen wird. Manuelle Läufe sind davon nie betroffen.",
-          "modeInheritMinutes": "Systemstandard übernehmen ({minutes, plural, one {# Minute} other {# Minuten}})",
+          "modeInheritMinutes": "Systemstandard erben ({duration})",
           "modeInheritOff": "Systemstandard übernehmen (aus)",
           "modeDisable": "Für dieses Projekt deaktivieren",
           "modeCustom": "Benutzerdefinierter Inaktivitätsschwellenwert",
@@ -2262,7 +2250,7 @@
           "description": "Wie lange ein Reviewer seine eigene Entscheidung für dieses Projekt rückgängig machen kann. Systemadministratoren sind nicht an diese Beschränkung gebunden.",
           "systemLockedTitle": "Rückgängigmachen ist systemweit deaktiviert",
           "systemLockedDescription": "Ein Administrator hat das Rückgängigmachen von Überprüfungsentscheidungen für alle Projekte deaktiviert. Diese Einstellung kann hier nicht geändert werden.",
-          "modeInheritMinutes": "Systemstandard übernehmen ({minutes, plural, one {# Minute} other {# Minuten}})",
+          "modeInheritMinutes": "Systemstandard erben ({duration})",
           "modeDisable": "Rückgängigmachen für dieses Projekt deaktivieren",
           "modeCustom": "Benutzerdefiniertes Fenster",
           "minutesBefore": "Begrenzung",
@@ -5631,14 +5619,55 @@
       },
       "wizard": {
         "title": "Neues Projekt erstellen",
-        "description": "Richten Sie ein neues Projekt mit allen erforderlichen Konfigurationen ein.",
-        "steps": {
-          "details": "Projektdetails",
-          "workflows": "Workflows, Status und Meilensteintypen",
-          "permissions": "Benutzer und Berechtigungen"
+        "description": "Benennen Sie das Projekt und erstellen Sie es, oder öffnen Sie einen beliebigen Abschnitt, um zu ändern, womit es beginnt.",
+        "sectionsLabel": "Projekteinrichtungsabschnitte",
+        "sections": {
+          "details": "Details",
+          "rules": "Regeln",
+          "features": "Funktionen"
+        },
+        "intro": {
+          "details": "Nur der Name ist erforderlich. Jeder andere Abschnitt hat bereits einen Standard, sodass Sie das Projekt jetzt erstellen und später alles in seinen Einstellungen ändern können.",
+          "templates": "Vorlagen bestimmen, welche Felder ein Testfall hat. Wählen Sie die Vorlagen aus, die dieses Projekt verwenden kann, und diejenige, mit der neue Testfälle beginnen.",
+          "workflows": "Jeder Status und jeder Meilensteintyp ist anfangs ausgewählt. Löschen Sie, was dieses Projekt nicht benötigt. Sie können es später wieder hinzufügen. Konfigurationen beginnen mit keiner.",
+          "integrations": "Optional. Verbinden Sie einen Issue-Tracker, damit Ergebnisse auf Probleme verweisen können, und ein KI-Modell für die KI-Funktionen.",
+          "rules": "Regeln für Bewertungen, Testläufe und Ergebnisse. Sie sind alle deaktiviert oder folgen der Systemrichtlinie, es sei denn, Sie ändern sie hier.",
+          "features": "Optionale Funktionen für dieses Projekt. Jede kann später in den Einstellungen des Projekts ein- oder ausgeschaltet werden.",
+          "access": "Entscheiden Sie, wer dieses Projekt öffnen kann und mit welcher Rolle."
+        },
+        "summaries": {
+          "detailsEmpty": "Name erforderlich",
+          "templates": "{count, plural, one {# Vorlage} other {# Vorlagen}}",
+          "workflowsAll": "Alle Status und Statustypen",
+          "workflowsSome": "{workflows, plural, one {# Status} other {# Status}}, {statuses, plural, one {# Statustyp} other {# Statustypen}}",
+          "integrationsNone": "Keine verbunden",
+          "aiOff": "KI aus",
+          "rulesDefault": "Keine zusätzlichen Regeln",
+          "rulesChanged": "{count, plural, one {# Regel geändert} other {# Regeln geändert}}",
+          "featuresOn": "{on} von {total} an",
+          "accessGlobalRole": "{count, plural, one {Globale Rolle, # Benutzer} other {Globale Rolle, # Benutzer}}",
+          "accessNoAccess": "{count, plural, one {Kein Zugriff, # Benutzer} other {Kein Zugriff, # Benutzer}}",
+          "accessSpecificRole": "{count, plural, one {{role}, # Benutzer} other {{role}, # Benutzer}}"
+        },
+        "selection": {
+          "count": "{selected} von {total} ausgewählt"
+        },
+        "groups": {
+          "caseWorkflows": "Testfall-Status",
+          "caseWorkflowsDescription": "Die Status, die ein Testfall durchläuft, vom ersten Entwurf bis zur Fertigstellung.",
+          "runWorkflows": "Testlauf-Status",
+          "runWorkflowsDescription": "Die Status, die ein Testlauf durchläuft, von geplant bis abgeschlossen.",
+          "sessionWorkflows": "Sitzungsstatus",
+          "sessionWorkflowsDescription": "Die Status, die eine explorative Sitzung durchläuft.",
+          "statusesDescription": "Die Ergebnisse, die ein Tester aufzeichnen kann, wie z. B. Bestanden oder Fehlgeschlagen.",
+          "issueTrackersDescription": "Während des Testens gefundene Probleme werden in diesem Tracker erstellt und von ihm verlinkt. Ein Projekt verwendet einen Tracker.",
+          "noIssueTrackers": "Es ist noch kein Issue-Tracker eingerichtet. Ein Administrator kann einen in der Verwaltung hinzufügen und Sie können ihn später mit diesem Projekt verbinden.",
+          "noAiModels": "Es ist noch kein KI-Modell eingerichtet. Ein Administrator kann eines in der Verwaltung hinzufügen und Sie können es später mit diesem Projekt verbinden.",
+          "issueOnFailureNeedsTracker": "Wählen Sie einen Issue-Tracker im Abschnitt Integrationen aus, um diese Regel zu verwenden.",
+          "aiRootCausesNeedsAi": "Aktivieren Sie KI-Funktionen im Abschnitt Integrationen, um dies zu verwenden.",
+          "exportTemplatesDescription": "Lassen Sie diesen Bereich leer, um jede Exportvorlage anzubieten. Weisen Sie Vorlagen zu, um den Exportdialog auf diese zu beschränken."
         },
         "labels": {
-          "selected": "Ausgewählt",
           "statuses": "Teststatus",
           "issueTrackers": "Ticket-Verfolgung"
         },
@@ -5647,12 +5676,7 @@
           "selectDefaultAccess": "Standardzugriffstyp auswählen"
         },
         "descriptions": {
-          "templates": "Wählen Sie mindestens eine Vorlage aus, um die Struktur der Testfälle in diesem Projekt zu definieren.",
-          "workflows": "Konfigurieren Sie Arbeitsabläufe, Status und Meilensteintypen zur Verwaltung von Projektaktivitäten.",
-          "integrations": "Optional: Verbinden Sie externe Issue-Tracker und KI-Modelle für erweiterte Funktionalität.",
-          "noIntegrations": "Es sind derzeit keine Integrationen konfiguriert. Sie können diesen Schritt überspringen oder die Integrationen später konfigurieren.",
-          "aiModels": "Aktivieren Sie KI-Modelle zur Generierung von Testfällen und intelligenten Vorschlägen.",
-          "permissions": "Konfigurieren Sie Benutzerzugriffs- und Gruppenberechtigungen für dieses Projekt.",
+          "aiModels": "Wählen Sie das Standard-KI-Modell für die KI-Funktionen dieses Projekts, z. B. Testfallerzeugung.",
           "milestoneTypes": "Wählen Sie Meilensteintypen aus, um den Projektfortschritt und die Termine zu verfolgen.",
           "configurations": "Wählen Sie die in diesem Projekt verfügbaren Konfigurationen aus. Projekte beginnen ohne Konfigurationen und können die benötigten Konfigurationen auswählen.",
           "noConfigurations": "Es sind derzeit keine Konfigurationen definiert. Sie können diese später in der Administration hinzufügen."
@@ -6147,7 +6171,7 @@
         "revertPolicy": {
           "label": "Überprüfungsentscheidungen rückgängig machen",
           "modeAria": "Rückgängigmachen-Richtlinienmodus",
-          "modeNone": "Projekte entscheiden ({hours}h standardmäßig)",
+          "modeNone": "Projekte entscheiden ({duration} standardmäßig)",
           "modeDisabled": "Rückgängigmachen überall deaktiviert",
           "modeMax": "Rückgängigmachen erlauben für bis zu",
           "minutesUnit": "{minutes, plural, one {Minute} other {Minuten}}",
@@ -11129,6 +11153,7 @@
       "enableDescription": "Gruppieren Sie jeden automatisierten Fehler in diesem Projekt nach Ausnahme, Nachricht und Stack-Frames, wenn Ergebnisse ankommen.",
       "autoClassifyLabel": "Grundursachen mit KI vorschlagen",
       "autoClassifyDescription": "Bitten Sie das KI-Modell des Projekts, eine Grundursache für jedes neue Fehlermuster aus dem Katalog \"Grundursachen\" auszuwählen. Erfordert ein KI-Modell, das der Funktion \"Fehlermuster: Grundursache\" zugewiesen ist.",
+      "autoClassifyNeedsAi": "KI-Funktionen sind für dieses Projekt deaktiviert. Aktivieren Sie sie in den KI-Modelle-Einstellungen des Projekts, um dies zu verwenden.",
       "backfillLabel": "Vorhandene Ergebnisse analysieren",
       "backfillDescription": "Gruppieren Sie jeden automatisierten Fehler, der bereits in diesem Projekt aufgezeichnet ist. Läuft im Hintergrund.",
       "backfillStarted": "Analyse gestartet",

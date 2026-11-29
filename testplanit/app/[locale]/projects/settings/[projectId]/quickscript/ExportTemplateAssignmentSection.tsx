@@ -2,7 +2,11 @@
 
 import { useClientQueries } from "@zenstackhq/tanstack-query/react";
 import { schema } from "~/zenstack/schema";
-import { Badge } from "@/components/ui/badge";
+import {
+  defaultAfterSelectionChange,
+  ExportTemplatePicker,
+  type ExportTemplateOption,
+} from "@/components/project-settings/ExportTemplatePicker";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -11,15 +15,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Label } from "@/components/ui/label";
-import { MultiAsyncCombobox } from "@/components/ui/multi-async-combobox";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Loader2, Save } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -36,14 +31,6 @@ export function ExportTemplateAssignmentSection({
 }: ExportTemplateAssignmentSectionProps) {
   const t = useTranslations("projects.settings.quickScript");
   const tCommon = useTranslations("common");
-
-  type TemplateOption = {
-    id: number;
-    name: string;
-    category: string;
-    framework: string;
-    language: string;
-  };
 
   const { data: templates, isLoading: templatesLoading } = useClientQueries(
     schema
@@ -75,9 +62,9 @@ export function ExportTemplateAssignmentSection({
     ).caseExportTemplateProjectAssignment.useCreateMany();
   const updateProject = useClientQueries(schema).projects.useUpdate();
 
-  const [selectedTemplates, setSelectedTemplates] = useState<TemplateOption[]>(
-    []
-  );
+  const [selectedTemplates, setSelectedTemplates] = useState<
+    ExportTemplateOption[]
+  >([]);
   const [selectedDefaultId, setSelectedDefaultId] = useState<number | null>(
     currentDefaultId
   );
@@ -104,40 +91,19 @@ export function ExportTemplateAssignmentSection({
   );
 
   const handleTemplatesChange = useCallback(
-    (newSelected: TemplateOption[]) => {
+    (newSelected: ExportTemplateOption[]) => {
       setSelectedTemplates(newSelected);
       // Clear default if it's no longer in the selected set
-      const newIds = new Set(newSelected.map((t) => t.id));
-      if (selectedDefaultId != null && !newIds.has(selectedDefaultId)) {
-        setSelectedDefaultId(null);
-      }
+      setSelectedDefaultId(
+        defaultAfterSelectionChange(selectedDefaultId, newSelected)
+      );
       setIsDirty(true);
     },
     [selectedDefaultId]
   );
 
-  const sortedTemplates = useMemo(
-    () => [...(templates ?? [])].sort((a, b) => a.name.localeCompare(b.name)),
-    [templates]
-  );
-
-  const fetchTemplateOptions = useCallback(
-    async (query: string) => {
-      if (!query) return sortedTemplates;
-      const lower = query.toLowerCase();
-      return sortedTemplates.filter(
-        (tpl) =>
-          tpl.name.toLowerCase().includes(lower) ||
-          tpl.category.toLowerCase().includes(lower) ||
-          tpl.framework.toLowerCase().includes(lower) ||
-          tpl.language.toLowerCase().includes(lower)
-      );
-    },
-    [sortedTemplates]
-  );
-
-  const handleDefaultChange = (value: string) => {
-    setSelectedDefaultId(value === "none" ? null : parseInt(value));
+  const handleDefaultChange = (id: number | null) => {
+    setSelectedDefaultId(id);
     setIsDirty(true);
   };
 
@@ -195,72 +161,13 @@ export function ExportTemplateAssignmentSection({
           </p>
         ) : (
           <>
-            <div className="space-y-2">
-              <Label className="text-sm font-medium">
-                {t("exportTemplates.assignedLabel")}
-              </Label>
-              <MultiAsyncCombobox<TemplateOption>
-                value={selectedTemplates}
-                onValueChange={handleTemplatesChange}
-                fetchOptions={fetchTemplateOptions}
-                getOptionValue={(tpl) => tpl.id}
-                getOptionLabel={(tpl) => tpl.name}
-                renderOption={(tpl) => (
-                  <span className="flex w-full items-center">
-                    <span>{tpl.name}</span>
-                    <span className="ms-auto me-2 flex items-center gap-1.5">
-                      {tpl.category && (
-                        <Badge
-                          variant="secondary"
-                          className="border-primary-foreground text-xs"
-                        >
-                          {tpl.category}
-                        </Badge>
-                      )}
-                      {tpl.language && (
-                        <Badge
-                          variant="secondary"
-                          className="border-primary-foreground text-xs"
-                        >
-                          {tpl.language}
-                        </Badge>
-                      )}
-                    </span>
-                  </span>
-                )}
-                placeholder={t("exportTemplates.selectPlaceholder")}
-              />
-            </div>
-
-            {/* Default template selector */}
-            <div className="space-y-2">
-              <Label className="text-sm font-medium">
-                {t("exportTemplates.defaultLabel")}
-              </Label>
-              <Select
-                value={
-                  selectedDefaultId != null ? String(selectedDefaultId) : "none"
-                }
-                onValueChange={handleDefaultChange}
-                disabled={selectedTemplates.length === 0}
-              >
-                <SelectTrigger aria-label={t("exportTemplates.defaultLabel")}>
-                  <SelectValue
-                    placeholder={t("exportTemplates.defaultPlaceholder")}
-                  />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">
-                    {t("exportTemplates.defaultPlaceholder")}
-                  </SelectItem>
-                  {selectedTemplates.map((template) => (
-                    <SelectItem key={template.id} value={String(template.id)}>
-                      {template.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+            <ExportTemplatePicker
+              templates={templates}
+              selected={selectedTemplates}
+              onSelectedChange={handleTemplatesChange}
+              defaultId={selectedDefaultId}
+              onDefaultChange={handleDefaultChange}
+            />
 
             <div className="flex justify-end">
               <Button

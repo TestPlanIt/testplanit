@@ -1918,33 +1918,21 @@
         "availableModelsDescription": "Wybierz domyślny model AI dla tego projektu spośród modeli skonfigurowanych przez administratora systemu.",
         "noModelsAvailable": "Obecnie nie ma dostępnych modeli AI. Skontaktuj się z administratorem systemu, aby skonfigurować modele AI dla swojej organizacji.",
         "monthlyBudget": "Miesięczny budżet",
-        "model": "Model",
-        "budget": "Budżet",
-        "streamingTooltip": "Włączono strumieniowanie odpowiedzi w czasie rzeczywistym",
         "systemDefault": "Domyślne ustawienia systemu",
-        "setAsDefault": "Ustaw jako domyślne",
-        "clearDefault": "Wyczyść domyślne",
-        "removeModel": "Wyczyść domyślne",
-        "removeWarningTitle": "Wyczyszczenie domyślnego modelu AI spowoduje:",
-        "removeWarning1": "Wyłącz funkcje oparte na sztucznej inteligencji, chyba że skonfigurowano nadpisywanie poszczególnych funkcji",
-        "removeWarning2": "Usuń model zapasowy używany do generowania i analizy przypadków testowych",
-        "switchModel": "Zmień domyślne",
-        "switchWarningTitle": "Zmiana domyślnego modelu sztucznej inteligencji spowoduje:",
-        "switchWarning1": "Zmień sposób działania funkcji sztucznej inteligencji w tym projekcie",
-        "switchWarning2": "Może mieć wpływ na jakość i styl generowanych treści",
         "modelAssigned": "Domyślny model AI ustawiony dla tego projektu",
         "modelAssignError": "Nie udało się ustawić domyślnego modelu AI",
-        "modelRemoved": "Domyślny model AI został wyczyszczony",
-        "modelRemoveError": "Nie udało się wyczyścić domyślnego modelu AI",
-        "confirmRemove": "Czy na pewno chcesz wyczyścić „{name}” jako domyślną wartość dla tego projektu?",
         "confirmSwitch": "Czy na pewno chcesz zmienić wartość domyślną z „{from}” na „{to}”?",
-        "currency": {
-          "dollar": "$",
-          "perMonth": "/miesiąc"
-        },
         "promptConfig": "Szybka konfiguracja",
         "promptConfigDescription": "Wybierz konfigurację monitu AI, której chcesz użyć w tym projekcie",
         "useSystemDefault": "Użyj domyślnych ustawień systemowych",
+        "defaultModel": "Domyślny model AI",
+        "noModelChosen": "Żaden model nie został jeszcze wybrany. Wybierz jeden, aby oferować akcje AI na ekranach tego projektu.",
+        "aiFeatures": {
+          "label": "Funkcje AI",
+          "description": "Po wyłączeniu żadna funkcja AI nie będzie działać w tym projekcie, a jego akcje AI będą ukryte. Ustawienia modelu są zachowywane.",
+          "turnedOn": "Funkcje AI włączone dla tego projektu",
+          "turnedOff": "Funkcje AI wyłączone dla tego projektu"
+        },
         "promptConfigChanged": "Konfiguracja komunikatu została pomyślnie zaktualizowana.",
         "featureOverrides": {
           "title": "Nadpisania LLM dla poszczególnych funkcji",
@@ -1959,6 +1947,7 @@
           "projectOverride": "Nadpisanie projektu",
           "promptConfig": "Szybka konfiguracja",
           "noLlmConfigured": "Brak skonfigurowanego LLM",
+          "aiOff": "AI jest wyłączone",
           "selectIntegration": "Wybierz integrację...",
           "overrideSaved": "Zapisano nadpisanie funkcji",
           "overrideCleared": "Nadpisanie funkcji zostało usunięte",
@@ -2066,7 +2055,6 @@
           "assignedLabel": "Przypisane szablony",
           "selectPlaceholder": "Wybierz szablony, które chcesz przypisać...",
           "defaultLabel": "Szablon domyślny",
-          "defaultPlaceholder": "Brak (użyj domyślnego ustawienia globalnego)",
           "assigned": "Przydzielony",
           "save": "Zapisz zadania szablonów",
           "saved": "Zapisano zadania szablonów",
@@ -2225,7 +2213,7 @@
         "editWindow": {
           "label": "Okno edycji wyników",
           "description": "Jak długo po zarejestrowaniu wyniku można go nadal edytować. Po zamknięciu okna poprawki wymagają ponownej próby. Administratorzy systemu zawsze mogą edytować.",
-          "modeInheritMinutes": "Dziedzicz domyślne ustawienia systemu ({minutes, plural, one {# minuta} few {# minuty} many {# minut} other {# minuty}})",
+          "modeInheritMinutes": "Odziedzicz domyślne ustawienie systemowe ({duration})",
           "modeInheritNoLimit": "Dziedzicz domyślne ustawienia systemu (bez limitu)",
           "modeDisable": "Wyłącz edycję tego projektu",
           "modeCustom": "Okno niestandardowe",
@@ -2243,7 +2231,7 @@
         "abandonedRuns": {
           "label": "Czyszczenie porzuconej automatyzacji",
           "description": "Jak długo czekać na kolejny wynik, zanim automatyczne uruchomienie zostanie zamknięte jako porzucone. Uruchomienia ręczne nigdy nie są objęte tą regułą.",
-          "modeInheritMinutes": "Dziedzicz domyślne ustawienia systemu ({minutes, plural, one {# minuta} few {# minuty} many {# minut} other {# minuty}})",
+          "modeInheritMinutes": "Odziedzicz domyślne ustawienie systemowe ({duration})",
           "modeInheritOff": "Dziedzicz domyślne ustawienia systemu (wyłączone)",
           "modeDisable": "Wyłącz dla tego projektu",
           "modeCustom": "Niestandardowy próg bezczynności",
@@ -2262,7 +2250,7 @@
           "description": "Jak długo recenzent ma na cofnięcie własnej decyzji w tym projekcie. Administratorzy systemu nie są związani tym ograniczeniem.",
           "systemLockedTitle": "Cofanie jest wyłączone w całym systemie",
           "systemLockedDescription": "Administrator wyłączył cofanie decyzji przeglądu dla każdego projektu. Tego ustawienia nie można tutaj zmienić.",
-          "modeInheritMinutes": "Dziedzicz domyślne ustawienia systemu ({minutes, plural, one {# minuta} few {# minuty} many {# minut} other {# minuty}})",
+          "modeInheritMinutes": "Odziedzicz domyślne ustawienie systemowe ({duration})",
           "modeDisable": "Wyłącz cofanie dla tego projektu",
           "modeCustom": "Okno niestandardowe",
           "minutesBefore": "Limit",
@@ -5631,14 +5619,55 @@
       },
       "wizard": {
         "title": "Utwórz nowy projekt",
-        "description": "Skonfiguruj nowy projekt ze wszystkimi niezbędnymi konfiguracjami",
-        "steps": {
-          "details": "Szczegóły projektu",
-          "workflows": "Przepływy pracy, statusy i typy kamieni milowych",
-          "permissions": "Użytkownicy i uprawnienia"
+        "description": "Nazwij projekt i utwórz go, lub otwórz dowolną sekcję, aby zmienić jego początkową konfigurację.",
+        "sectionsLabel": "Sekcje konfiguracji projektu",
+        "sections": {
+          "details": "Szczegóły",
+          "rules": "Reguły",
+          "features": "Funkcje"
+        },
+        "intro": {
+          "details": "Wymagana jest tylko nazwa. Każda inna sekcja ma już domyślną konfigurację, więc możesz teraz utworzyć projekt i zmienić cokolwiek później w jego ustawieniach.",
+          "templates": "Szablony decydują, które pola ma przypadek testowy. Wybierz szablony, których może używać ten projekt, oraz ten, z którym zaczynają się nowe przypadki testowe.",
+          "workflows": "Wszystkie stany, statusy i typy kamieni milowych są wybrane na początek. Wyczyść to, czego ten projekt nie potrzebuje; możesz to dodać ponownie później. Konfiguracje zaczynają się bez czegokolwiek.",
+          "integrations": "Opcjonalnie. Połącz tracker problemów, aby wyniki mogły być linkowane do problemów, oraz model AI do funkcji AI.",
+          "rules": "Reguły dla recenzji, przebiegów testowych i wyników. Wszystkie są wyłączone lub podlegają polityce systemowej, chyba że tutaj je zmienisz.",
+          "features": "Opcjonalne funkcje dla tego projektu. Każda może być włączona lub wyłączona później w ustawieniach projektu.",
+          "access": "Zdecyduj, kto może otworzyć ten projekt i z jaką rolą."
+        },
+        "summaries": {
+          "detailsEmpty": "Wymagana jest nazwa",
+          "templates": "{count, plural, one {# szablon} few {# szablony} many {# szablonów} other {# szablonów}}",
+          "workflowsAll": "Wszystkie stany i statusy",
+          "workflowsSome": "{workflows, plural, one {# stan} few {# stany} many {# stanów} other {# stanów}}, {statuses, plural, one {# status} few {# statusy} many {# statusów} other {# statusów}}",
+          "integrationsNone": "Brak połączeń",
+          "aiOff": "AI wyłączone",
+          "rulesDefault": "Brak dodatkowych reguł",
+          "rulesChanged": "{count, plural, one {# zmieniona reguła} few {# zmienione reguły} many {# zmienionych reguł} other {# zmienionych reguł}}",
+          "featuresOn": "{on} z {total} włączonych",
+          "accessGlobalRole": "{count, plural, one {Rola globalna, # użytkownik} few {Rola globalna, # użytkowników} many {Rola globalna, # użytkowników} other {Rola globalna, # użytkowników}}",
+          "accessNoAccess": "{count, plural, one {Brak dostępu, # użytkownik} few {Brak dostępu, # użytkowników} many {Brak dostępu, # użytkowników} other {Brak dostępu, # użytkowników}}",
+          "accessSpecificRole": "{count, plural, one {{role}, # użytkownik} few {{role}, # użytkowników} many {{role}, # użytkowników} other {{role}, # użytkowników}}"
+        },
+        "selection": {
+          "count": "{selected} z {total} wybranych"
+        },
+        "groups": {
+          "caseWorkflows": "Stany przypadku testowego",
+          "caseWorkflowsDescription": "Stany, przez które przechodzi przypadek testowy, od pierwszego projektu do ukończenia.",
+          "runWorkflows": "Stany przebiegu testowego",
+          "runWorkflowsDescription": "Stany, przez które przechodzi przebieg testowy, od zaplanowanego do ukończonego.",
+          "sessionWorkflows": "Stany sesji",
+          "sessionWorkflowsDescription": "Stany, przez które przechodzi sesja eksploracyjna.",
+          "statusesDescription": "Wyniki, które tester może zarejestrować dla wyniku, takie jak Zdany lub Niezalany.",
+          "issueTrackersDescription": "Problemy znalezione podczas testowania są tworzone w tym trackerze i łączone z niego. Projekt używa jednego trackera.",
+          "noIssueTrackers": "Żaden tracker problemów nie został jeszcze skonfigurowany. Administrator może go dodać w Administracji i możesz połączyć go z tym projektem później.",
+          "noAiModels": "Żaden model AI nie został jeszcze skonfigurowany. Administrator może go dodać w Administracji i możesz połączyć go z tym projektem później.",
+          "issueOnFailureNeedsTracker": "Wybierz tracker problemów w sekcji Integracje, aby użyć tej reguły.",
+          "aiRootCausesNeedsAi": "Włącz funkcje AI w sekcji Integracje, aby to użyć.",
+          "exportTemplatesDescription": "Pozostaw to puste, aby oferować każdy szablon eksportu. Przypisz szablony, aby ograniczyć okno dialogowe eksportu do tych."
         },
         "labels": {
-          "selected": "Wybrany",
           "statuses": "Statusy testów",
           "issueTrackers": "Śledzenie problemów"
         },
@@ -5647,12 +5676,7 @@
           "selectDefaultAccess": "Wybierz domyślny typ dostępu"
         },
         "descriptions": {
-          "templates": "Wybierz co najmniej jeden szablon, aby zdefiniować strukturę przypadków testowych w tym projekcie.",
-          "workflows": "Konfiguruj przepływy pracy, statusy i typy kamieni milowych w celu zarządzania działaniami projektu.",
-          "integrations": "Opcjonalnie: Podłącz zewnętrzne systemy śledzenia problemów i modele sztucznej inteligencji, aby zwiększyć funkcjonalność.",
-          "noIntegrations": "Obecnie nie skonfigurowano żadnych integracji. Możesz pominąć ten krok lub skonfigurować integracje później.",
-          "aiModels": "Włącz modele AI do generowania przypadków testowych i inteligentnych sugestii.",
-          "permissions": "Skonfiguruj dostęp użytkowników i uprawnienia grupy dla tego projektu.",
+          "aiModels": "Wybierz domyślny model AI dla funkcji AI tego projektu, takich jak generowanie przypadków testowych.",
           "milestoneTypes": "Wybierz typy kamieni milowych, aby śledzić postęp projektu i terminy.",
           "configurations": "Wybierz konfiguracje dostępne w tym projekcie. Projekty zaczynają bez konfiguracji i wybierają konfiguracje, których potrzebują.",
           "noConfigurations": "Obecnie nie zdefiniowano żadnych konfiguracji. Możesz je dodać później w Administracji."
@@ -6147,7 +6171,7 @@
         "revertPolicy": {
           "label": "Cofanie decyzji przeglądu",
           "modeAria": "Tryb polityki cofania",
-          "modeNone": "Projekty decydują (domyślnie {hours}h)",
+          "modeNone": "Projekty decydują ({duration} domyślnie)",
           "modeDisabled": "Cofanie wyłączone wszędzie",
           "modeMax": "Zezwól na cofanie przez maksymalnie",
           "minutesUnit": "{minutes, plural, one {minuta} few {minuty} many {minut} other {minuty}}",
@@ -11129,6 +11153,7 @@
       "enableDescription": "Pogrupuj każdą zautomatyzowaną awarię w tym projekcie według wyjątku, wiadomości i ramek stosu, gdy wyniki się pojawią.",
       "autoClassifyLabel": "Zasugeruj przyczyny główne za pomocą sztucznej inteligencji",
       "autoClassifyDescription": "Poproś model sztucznej inteligencji projektu, aby wybrał przyczynę główną dla każdego nowego wzorca awarii z katalogu Przyczyn głównych. Wymaga modelu sztucznej inteligencji przypisanego do funkcji Wzorce awarii: Przyczyna główna.",
+      "autoClassifyNeedsAi": "Funkcje AI są wyłączone dla tego projektu. Włącz je w ustawieniach AI Models projektu, aby to użyć.",
       "backfillLabel": "Przeanalizuj istniejące wyniki",
       "backfillDescription": "Pogrupuj każdą zautomatyzowaną awarię już zarejestrowaną w tym projekcie. Uruchamia się w tle.",
       "backfillStarted": "Analiza rozpoczęta",

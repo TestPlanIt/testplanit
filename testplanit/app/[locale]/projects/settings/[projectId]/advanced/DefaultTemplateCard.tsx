@@ -14,7 +14,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { WarningAlert } from "@/components/ui/warning-alert";
-import { SettingLabel } from "./SettingRow";
+import { SettingLabel } from "@/components/project-settings/SettingRow";
 import { TriangleAlert } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";

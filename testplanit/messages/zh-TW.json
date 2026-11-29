@@ -1918,33 +1918,21 @@
         "availableModelsDescription": "從系統管理員配置的模型中選擇一個預設的 AI 模型用於此專案。",
         "noModelsAvailable": "目前沒有可用的AI模型。請聯絡您的系統管理員，為您的組織配置AI模型。",
         "monthlyBudget": "每月預算",
-        "model": "模型",
-        "budget": "預算",
-        "streamingTooltip": "啟用即時響應流",
         "systemDefault": "系統預設設定",
-        "setAsDefault": "設定為預設值",
-        "clearDefault": "清除預設設定",
-        "removeModel": "清除預設設定",
-        "removeWarningTitle": "清除預設AI模型將：",
-        "removeWarning1": "除非已配置每個功能的單獨設置，否則禁用 AI 驅動的功能。",
-        "removeWarning2": "移除用於測試用例產生和分析的備用模型",
-        "switchModel": "更改預設值",
-        "switchWarningTitle": "更改預設AI模型將：",
-        "switchWarning1": "改變本項目中人工智慧功能的行為方式",
-        "switchWarning2": "可能會影響生成內容的品質和風格。",
         "modelAssigned": "本項目預設AI模型集",
         "modelAssignError": "設定預設AI模型失敗",
-        "modelRemoved": "預設AI模型已清除",
-        "modelRemoveError": "清除預設AI模型失敗",
-        "confirmRemove": "您確定要將「{name}」清除為該專案的預設值嗎？",
         "confirmSwitch": "您確定要將預設值從“{from}”變更為“{to}”嗎？",
-        "currency": {
-          "dollar": "$",
-          "perMonth": "/月"
-        },
         "promptConfig": "提示配置",
         "promptConfigDescription": "選擇此項目要使用的 AI 提示配置。",
         "useSystemDefault": "使用系統預設值",
+        "defaultModel": "預設AI模型",
+        "noModelChosen": "尚未選擇模型。請選擇一個以在此專案的畫面上提供AI動作。",
+        "aiFeatures": {
+          "label": "AI功能",
+          "description": "關閉時，此專案中不會執行任何AI功能，其AI動作將被隱藏。模型設定將被保留。",
+          "turnedOn": "此專案已啟用AI功能",
+          "turnedOff": "此專案已關閉AI功能"
+        },
         "promptConfigChanged": "提示符號配置已成功更新。",
         "featureOverrides": {
           "title": "每個特徵的 LLM 覆蓋",
@@ -1959,6 +1947,7 @@
           "projectOverride": "項目覆蓋",
           "promptConfig": "提示配置",
           "noLlmConfigured": "未配置LLM",
+          "aiOff": "AI已關閉",
           "selectIntegration": "選擇集成方式...",
           "overrideSaved": "功能覆蓋已儲存",
           "overrideCleared": "功能覆蓋已清除",
@@ -2066,7 +2055,6 @@
           "assignedLabel": "已指派模板",
           "selectPlaceholder": "選擇要分配的模板…",
           "defaultLabel": "預設模板",
-          "defaultPlaceholder": "無（使用全域預設值）",
           "assigned": "已分配",
           "save": "儲存範本作業",
           "saved": "模板分配已儲存",
@@ -2225,7 +2213,7 @@
         "editWindow": {
           "label": "結果編輯視窗",
           "description": "結果記錄後，仍可在一段時間內進行編輯。視窗關閉後，修改需要重新嘗試。系統管理員始終可以進行編輯。",
-          "modeInheritMinutes": "繼承系統預設值（{minutes, plural, other {# 分鐘}}）",
+          "modeInheritMinutes": "繼承系統預設值({duration})",
           "modeInheritNoLimit": "繼承系統預設值（無限制）",
           "modeDisable": "停用此項目的編輯功能",
           "modeCustom": "自訂視窗",
@@ -2243,7 +2231,7 @@
         "abandonedRuns": {
           "label": "廢棄自動化清理",
           "description": "在自動化執行被關閉為廢棄之前，等待下一個結果的時長。手動執行不受影響。",
-          "modeInheritMinutes": "繼承系統預設值（{minutes, plural, other {# 分鐘}}）",
+          "modeInheritMinutes": "繼承系統預設值({duration})",
           "modeInheritOff": "繼承系統預設值（關閉）",
           "modeDisable": "停用此項目的此功能",
           "modeCustom": "自訂閒置門檻",
@@ -2262,7 +2250,7 @@
           "description": "審查者在此項目上撤銷自己決定的時間長度。系統管理員不受此限制的約束。",
           "systemLockedTitle": "系統範圍內已停用撤銷功能",
           "systemLockedDescription": "管理員已為每個項目關閉復審決定的撤銷功能。無法在此處變更此設定。",
-          "modeInheritMinutes": "繼承系統預設值（{minutes, plural, other {# 分鐘}}）",
+          "modeInheritMinutes": "繼承系統預設值({duration})",
           "modeDisable": "停用此項目的決定撤銷功能",
           "modeCustom": "自訂視窗",
           "minutesBefore": "限制",
@@ -5631,14 +5619,55 @@
       },
       "wizard": {
         "title": "建立新專案",
-        "description": "建立一個包含所有必要配置的新項目",
-        "steps": {
-          "details": "項目詳情",
-          "workflows": "工作流程、狀態和里程碑類型",
-          "permissions": "使用者與權限"
+        "description": "為專案命名並建立它，或開啟任何部分以變更其開始設定。",
+        "sectionsLabel": "專案設定部分",
+        "sections": {
+          "details": "詳細資料",
+          "rules": "規則",
+          "features": "功能"
+        },
+        "intro": {
+          "details": "只需要名稱。每個其他部分都已有預設值，因此您可以立即建立專案，稍後在其設定中變更任何內容。",
+          "templates": "範本決定測試案例具有哪些欄位。選擇此專案可以使用的範本和新測試案例開始使用的範本。",
+          "workflows": "每個狀態、狀況和里程碑類型最初都被選中。清除此專案不需要的內容；您可以稍後將其加回。設定開始時不包含任何內容。",
+          "integrations": "選擇性。連接問題追蹤器以便結果可以連結到問題，以及連接AI模型以使用AI功能。",
+          "rules": "評論、測試執行和結果的規則。除非您在此處變更它們，否則它們都已關閉或遵循系統原則。",
+          "features": "此專案的選擇性功能。每個功能稍後都可以在專案的設定中開啟或關閉。",
+          "access": "決定誰可以開啟此專案以及以什麼角色。"
+        },
+        "summaries": {
+          "detailsEmpty": "需要名稱",
+          "templates": "{count, plural, one {# 個範本} other {# 個範本}}",
+          "workflowsAll": "所有狀態和狀況",
+          "workflowsSome": "{workflows, plural, one {# 個狀態} other {# 個狀態}}，{statuses, plural, one {# 個狀況} other {# 個狀況}}",
+          "integrationsNone": "未連接任何內容",
+          "aiOff": "AI已關閉",
+          "rulesDefault": "無額外規則",
+          "rulesChanged": "{count, plural, one {# 個規則已變更} other {# 個規則已變更}}",
+          "featuresOn": "{on} of {total} on",
+          "accessGlobalRole": "{count, plural, one {全域角色，# 名使用者} other {全域角色，# 名使用者}}",
+          "accessNoAccess": "{count, plural, one {無存取權，# 名使用者} other {無存取權，# 名使用者}}",
+          "accessSpecificRole": "{count, plural, one {{role}，# 名使用者} other {{role}，# 名使用者}}"
+        },
+        "selection": {
+          "count": "{selected} of {total} selected"
+        },
+        "groups": {
+          "caseWorkflows": "測試案例狀態",
+          "caseWorkflowsDescription": "測試案例從初稿到完成所經過的狀態。",
+          "runWorkflows": "測試執行狀態",
+          "runWorkflowsDescription": "測試執行從計畫到完成所經過的狀態。",
+          "sessionWorkflows": "探索式測試工作階段狀態",
+          "sessionWorkflowsDescription": "探索式測試工作階段所經過的狀態。",
+          "statusesDescription": "測試人員可以針對結果記錄的結果，例如通過或失敗。",
+          "issueTrackersDescription": "測試期間發現的問題在此追蹤器中建立並從中連結。一個專案使用一個追蹤器。",
+          "noIssueTrackers": "尚未設定任何問題追蹤器。管理員可以在管理中新增一個，之後您可以將其連接到此專案。",
+          "noAiModels": "尚未設定任何AI模型。管理員可以在管理中新增一個，之後您可以將其連接到此專案。",
+          "issueOnFailureNeedsTracker": "在整合部分選擇問題追蹤器以使用此規則。",
+          "aiRootCausesNeedsAi": "在整合部分開啟AI功能以使用此功能。",
+          "exportTemplatesDescription": "將其保留為空以提供每個匯出範本。指派範本以將匯出對話方塊限制為這些範本。"
         },
         "labels": {
-          "selected": "已選",
           "statuses": "測試狀態",
           "issueTrackers": "問題追蹤器"
         },
@@ -5647,12 +5676,7 @@
           "selectDefaultAccess": "選擇預設存取類型"
         },
         "descriptions": {
-          "templates": "請選擇至少一個範本來定義本項目中的測試案例結構。",
-          "workflows": "配置工作流程、狀態和里程碑類型，以管理專案活動。",
-          "integrations": "可選：連接外部問題追蹤器和人工智慧模型，以增強功能。",
-          "noIntegrations": "目前尚未配置任何整合。您可以跳過此步驟或稍後配置整合。",
-          "aiModels": "啟用人工智慧模型，用於產生測試用例和提供智慧建議。",
-          "permissions": "配置此項目的使用者存取權限和群組權限。",
+          "aiModels": "為此專案的AI功能(如測試案例產生)選擇預設AI模型。",
           "milestoneTypes": "選擇里程碑類型以追蹤專案進度和截止日期。",
           "configurations": "請選擇此項目中可用的配置。專案初始狀態下不包含任何配置，然後根據需要選擇啟用哪些配置。",
           "noConfigurations": "目前尚未定義任何配置。您可以稍後在管理背景新增配置。"
@@ -6147,7 +6171,7 @@
         "revertPolicy": {
           "label": "復審決定的撤銷",
           "modeAria": "撤銷策略模式",
-          "modeNone": "由項目決定（預設 {hours}h）",
+          "modeNone": "專案決定(預設為 {duration})",
           "modeDisabled": "在所有地方都停用撤銷",
           "modeMax": "允許撤銷長達",
           "minutesUnit": "{minutes, plural, other {分鐘}}",
@@ -11129,6 +11153,7 @@
       "enableDescription": "當結果到達時，按例外、訊息和堆疊框架將此專案中的每個自動化失敗分組。",
       "autoClassifyLabel": "使用 AI 建議根本原因",
       "autoClassifyDescription": "要求專案的 AI 模型從根本原因目錄中為每個新故障模式選擇一個根本原因。需要將 AI 模型指派給故障模式：根本原因功能。",
+      "autoClassifyNeedsAi": "此專案的AI功能已關閉。在專案的AI模型設定中開啟它們以使用此功能。",
       "backfillLabel": "分析現有結果",
       "backfillDescription": "對此專案中已記錄的每個自動化失敗進行分組。在背景中執行。",
       "backfillStarted": "分析已啟動",

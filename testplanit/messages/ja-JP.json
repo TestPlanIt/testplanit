@@ -1918,33 +1918,21 @@
         "availableModelsDescription": "システム管理者が設定したAIモデルの中から、このプロジェクトのデフォルトAIモデルを選択してください。",
         "noModelsAvailable": "現在利用可能な AI モデルはありません。組織の AI モデルを構成するには、システム管理者にお問い合わせください。",
         "monthlyBudget": "月間予算",
-        "model": "モデル",
-        "budget": "予算",
-        "streamingTooltip": "リアルタイム応答ストリーミングが有効",
         "systemDefault": "システムのデフォルト",
-        "setAsDefault": "デフォルトとして設定",
-        "clearDefault": "デフォルトをクリア",
-        "removeModel": "デフォルトをクリア",
-        "removeWarningTitle": "デフォルトのAIモデルをクリアすると、以下のようになります。",
-        "removeWarning1": "機能ごとのオーバーライドが設定されていない限り、AI搭載機能は無効にします。",
-        "removeWarning2": "テストケースの生成と分析に使用されるフォールバックモデルを削除します。",
-        "switchModel": "デフォルトを変更する",
-        "switchWarningTitle": "デフォルトのAIモデルを変更すると、次のようになります。",
-        "switchWarning1": "このプロジェクトでの AI 機能の動作を変更する",
-        "switchWarning2": "生成されるコンテンツの品質とスタイルに影響を与える可能性があります",
         "modelAssigned": "このプロジェクトに設定されているデフォルトのAIモデル",
         "modelAssignError": "デフォルトのAIモデルの設定に失敗しました",
-        "modelRemoved": "デフォルトのAIモデルがクリアされました",
-        "modelRemoveError": "デフォルトのAIモデルをクリアできませんでした",
-        "confirmRemove": "このプロジェクトのデフォルト設定を「{name}」から解除してもよろしいですか？",
         "confirmSwitch": "デフォルトを「{from}」から「{to}」に変更してもよろしいですか？",
-        "currency": {
-          "dollar": "$",
-          "perMonth": "/月"
-        },
         "promptConfig": "プロンプト設定",
         "promptConfigDescription": "このプロジェクトで使用するAIプロンプト構成を選択してください。",
         "useSystemDefault": "システムデフォルトを使用する",
+        "defaultModel": "デフォルトAIモデル",
+        "noModelChosen": "モデルがまだ選択されていません。このプロジェクトの画面でAIアクションを提供するために選択してください。",
+        "aiFeatures": {
+          "label": "AI機能",
+          "description": "オフにすると、このプロジェクトではAI機能が実行されず、AIアクションは非表示になります。モデル設定は保持されます。",
+          "turnedOn": "このプロジェクトではAI機能がオンになっています",
+          "turnedOff": "このプロジェクトではAI機能がオフになっています"
+        },
         "promptConfigChanged": "プロンプトの設定が正常に更新されました。",
         "featureOverrides": {
           "title": "機能ごとのLLMオーバーライド",
@@ -1959,6 +1947,7 @@
           "projectOverride": "プロジェクトオーバーライド",
           "promptConfig": "プロンプト設定",
           "noLlmConfigured": "LLMが設定されていません",
+          "aiOff": "AIはオフです",
           "selectIntegration": "統合を選択してください...",
           "overrideSaved": "機能の上書きが保存されました",
           "overrideCleared": "機能オーバーライドがクリアされました",
@@ -2066,7 +2055,6 @@
           "assignedLabel": "割り当てられたテンプレート",
           "selectPlaceholder": "割り当てるテンプレートを選択してください...",
           "defaultLabel": "デフォルトテンプレート",
-          "defaultPlaceholder": "なし（グローバルデフォルトを使用）",
           "assigned": "割り当てられた",
           "save": "テンプレート割り当てを保存する",
           "saved": "テンプレートの割り当てが保存されました",
@@ -2225,7 +2213,7 @@
         "editWindow": {
           "label": "結果編集ウィンドウ",
           "description": "結果が記録されてから一定期間内であれば、その場で編集できます。期間が終了すると、修正には再入力が必要になります。システム管理者はいつでも編集できます。",
-          "modeInheritMinutes": "システムデフォルトを継承する（{minutes, plural, other {#分}}）",
+          "modeInheritMinutes": "システムのデフォルトを継承({duration})",
           "modeInheritNoLimit": "システムデフォルトを継承する（無制限）",
           "modeDisable": "このプロジェクトの編集を無効にする",
           "modeCustom": "カスタムウィンドウ",
@@ -2243,7 +2231,7 @@
         "abandonedRuns": {
           "label": "放置された自動化のクリーンアップ",
           "description": "自動実行が放置されたものとしてクローズされるまでに、次の結果をどのくらい待つかを設定します。手動実行には影響しません。",
-          "modeInheritMinutes": "システムデフォルトを継承する（{minutes, plural, other {#分}}）",
+          "modeInheritMinutes": "システムのデフォルトを継承({duration})",
           "modeInheritOff": "システムデフォルトを継承する（オフ）",
           "modeDisable": "このプロジェクトでは無効にする",
           "modeCustom": "カスタムアイドルしきい値",
@@ -2262,7 +2250,7 @@
           "description": "レビュアーがこのプロジェクトで自分の決定を取り消すことができる期間。システム管理者はこの制限の対象外です。",
           "systemLockedTitle": "取り消しがシステム全体で無効になっています",
           "systemLockedDescription": "管理者がすべてのプロジェクトのレビュー決定の取り消しをオフにしています。この設定はここで変更できません。",
-          "modeInheritMinutes": "システムデフォルトを継承する（{minutes, plural, other {# 分}}）",
+          "modeInheritMinutes": "システムのデフォルトを継承({duration})",
           "modeDisable": "このプロジェクトの取り消しを無効にする",
           "modeCustom": "カスタムウィンドウ",
           "minutesBefore": "制限",
@@ -5631,14 +5619,55 @@
       },
       "wizard": {
         "title": "新しいプロジェクトを作成する",
-        "description": "必要なすべての設定を含む新しいプロジェクトをセットアップする",
-        "steps": {
-          "details": "プロジェクトの詳細",
-          "workflows": "ワークフロー、ステータス、マイルストーンの種類",
-          "permissions": "ユーザーと権限"
+        "description": "プロジェクトに名前を付けて作成するか、任意のセクションを開いて初期設定を変更できます。",
+        "sectionsLabel": "プロジェクトセットアップセクション",
+        "sections": {
+          "details": "詳細",
+          "rules": "ルール",
+          "features": "機能"
+        },
+        "intro": {
+          "details": "必須は名前のみです。その他のセクションはすべてデフォルト値を持っているため、今すぐプロジェクトを作成して、後で設定で何でも変更できます。",
+          "templates": "テンプレートはテストケースが持つフィールドを決定します。このプロジェクトが使用できるテンプレートと、新しいテストケースが開始するテンプレートを選択します。",
+          "workflows": "すべての状態、ステータス、マイルストーンタイプは最初は選択されています。このプロジェクトが必要としないものをクリアしてください。後で追加し直すことができます。構成は最初は何もありません。",
+          "integrations": "オプション。イシュートラッカーを接続して結果がイシューにリンクでき、AIアクション用のAIモデルを接続できます。",
+          "rules": "レビュー、テスト実行、結果のルール。ここで変更しない限り、すべてオフまたはシステムポリシーに従います。",
+          "features": "このプロジェクトのオプション機能。各機能は後でプロジェクトの設定で、オンまたはオフに切り替えられます。",
+          "access": "このプロジェクトを開くことができるユーザーとその役割を決定します。"
+        },
+        "summaries": {
+          "detailsEmpty": "名前が必要です",
+          "templates": "{count, plural, one {# テンプレート} other {# テンプレート}}",
+          "workflowsAll": "すべての状態とステータス",
+          "workflowsSome": "{workflows, plural, one {# 状態} other {# 状態}}、{statuses, plural, one {# ステータス} other {# ステータス}}",
+          "integrationsNone": "接続されていません",
+          "aiOff": "AIオフ",
+          "rulesDefault": "追加ルールなし",
+          "rulesChanged": "{count, plural, one {# ルールが変更されました} other {# ルールが変更されました}}",
+          "featuresOn": "{on} / {total} がオン",
+          "accessGlobalRole": "{count, plural, one {グローバルロール、# ユーザー} other {グローバルロール、# ユーザー}}",
+          "accessNoAccess": "{count, plural, one {アクセスなし、# ユーザー} other {アクセスなし、# ユーザー}}",
+          "accessSpecificRole": "{count, plural, one {{role}、# ユーザー} other {{role}、# ユーザー}}"
+        },
+        "selection": {
+          "count": "{selected} / {total} が選択されています"
+        },
+        "groups": {
+          "caseWorkflows": "テストケースの状態",
+          "caseWorkflowsDescription": "テストケースが最初のドラフトから完了まで移動する状態。",
+          "runWorkflows": "テスト実行の状態",
+          "runWorkflowsDescription": "テスト実行が計画から完了まで移動する状態。",
+          "sessionWorkflows": "セッションの状態",
+          "sessionWorkflowsDescription": "探索的セッションが移動する状態。",
+          "statusesDescription": "テスターがテスト結果として記録できる成果。例：合格または不合格。",
+          "issueTrackersDescription": "テスト中に見つかったイシューはこのトラッカーで作成され、そこからリンクされます。プロジェクトはトラッカーを使用します。",
+          "noIssueTrackers": "イシュートラッカーはまだ設定されていません。管理者は管理画面で追加でき、後でこのプロジェクトに接続できます。",
+          "noAiModels": "AIモデルはまだ設定されていません。管理者は管理画面で追加でき、後でこのプロジェクトに接続できます。",
+          "issueOnFailureNeedsTracker": "このルールを使用するには、統合セクションでイシュートラッカーを選択してください。",
+          "aiRootCausesNeedsAi": "これを使用するには、統合セクションでAI機能をオンにしてください。",
+          "exportTemplatesDescription": "これを空のままにすると、すべてのエクスポートテンプレートが提供されます。テンプレートを割り当てると、エクスポートダイアログをそのテンプレートに限定できます。"
         },
         "labels": {
-          "selected": "選択済み",
           "statuses": "テストステータス",
           "issueTrackers": "問題追跡"
         },
@@ -5647,12 +5676,7 @@
           "selectDefaultAccess": "デフォルトのアクセスタイプを選択"
         },
         "descriptions": {
-          "templates": "このプロジェクトのテスト ケースの構造を定義するには、少なくとも 1 つのテンプレートを選択します。",
-          "workflows": "プロジェクト アクティビティを管理するためのワークフロー、ステータス、マイルストーンの種類を構成します。",
-          "integrations": "オプション: 外部の問題追跡ツールと AI モデルを接続して機能を強化します。",
-          "noIntegrations": "現在、統合が設定されていません。この手順をスキップするか、後で統合を設定することもできます。",
-          "aiModels": "テストケースの生成とインテリジェントな提案のための AI モデルを有効にします。",
-          "permissions": "このプロジェクトのユーザー アクセスとグループ権限を構成します。",
+          "aiModels": "このプロジェクトのAI機能（テストケース生成など）のデフォルトAIモデルを選択してください。",
           "milestoneTypes": "プロジェクトの進捗状況と期限を追跡するには、マイルストーンの種類を選択します。",
           "configurations": "このプロジェクトで使用可能な構成を選択してください。プロジェクトは最初は何も構成されていない状態で開始し、必要な構成を選択して追加していきます。",
           "noConfigurations": "現在、設定は何も定義されていません。設定は後で管理画面から追加できます。"
@@ -6147,7 +6171,7 @@
         "revertPolicy": {
           "label": "レビュー決定の取り消し",
           "modeAria": "ポリシーモードを取り消す",
-          "modeNone": "プロジェクトが決定します（デフォルトでは {hours}h）",
+          "modeNone": "プロジェクトが決定({duration} デフォルト)",
           "modeDisabled": "取り消しがすべての場所で無効です",
           "modeMax": "最大で次の期間は取り消しを許可する",
           "minutesUnit": "{minutes, plural, other {分}}",
@@ -11129,6 +11153,7 @@
       "enableDescription": "結果が到着すると、このプロジェクトのすべての自動失敗を例外、メッセージ、スタックフレーム別にグループ化します。",
       "autoClassifyLabel": "AIで根本原因を提案",
       "autoClassifyDescription": "プロジェクトのAIモデルに、根本原因カタログから各新しい障害パターンの根本原因を選択するよう求めます。障害パターン：根本原因機能に割り当てられたAIモデルが必要です。",
+      "autoClassifyNeedsAi": "このプロジェクトではAI機能がオフになっています。これを使用するには、プロジェクトのAIモデル設定でオンにしてください。",
       "backfillLabel": "既存の結果を分析",
       "backfillDescription": "このプロジェクトに既に記録されているすべての自動失敗をグループ化します。バックグラウンドで実行されます。",
       "backfillStarted": "分析が開始されました",

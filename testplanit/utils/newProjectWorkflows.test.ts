@@ -38,10 +38,11 @@ describe("the project wizard assigns them", () => {
     );
   });
 
-  it("assigns workflowIdsForNewProject, not the picked states alone", () => {
-    expect(source).toContain(
-      "workflowIdsForNewProject(\n        data.selectedWorkflows,\n        switchedOffAiDraftStates\n      )"
+  it("hands them to the create plan and assigns the plan's states, not the picked ones alone", () => {
+    expect(source).toMatch(
+      /buildProjectCreatePlan\(submitted, \{[^}]*switchedOffAiDraftStates,/
     );
-    expect(source).not.toContain("data: data.selectedWorkflows.map(");
+    expect(source).toContain("data: plan.workflowIds.map(");
+    expect(source).not.toContain("selectedWorkflows.map(");
   });
 });
