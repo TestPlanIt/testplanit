@@ -1,3 +1,11 @@
+## [1.3.0-beta.16](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.15...v1.3.0-beta.16) (2026-11-29)
+
+### Features
+
+* **ai:** a project switch that turns every AI feature off ([03a887e](https://github.com/TestPlanIt/testplanit/commit/03a887e44614e73038b476bd1e1b60d206854725))
+* **projects:** a leaner Admin > Projects table with access, counts and features ([818cc07](https://github.com/TestPlanIt/testplanit/commit/818cc07f431b13f4dc2a26a72a1efb61a6b506fd))
+* **projects:** one dialog with every setting for creating a project ([c25522e](https://github.com/TestPlanIt/testplanit/commit/c25522eb7d669b5a59434eb5cab1e02d27bdb755))
+
 ## [1.3.0-beta.15](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.14...v1.3.0-beta.15) (2026-11-28)
 
 ### Features
