@@ -140,6 +140,7 @@ import { ImportCasesWizard } from "./ImportCasesWizard";
 import type { FolderNode } from "./TreeView";
 import TreeView from "./TreeView";
 import { apiFetch } from "~/lib/basePath";
+import { useProjectAi } from "~/hooks/useProjectAi";
 
 // Conditional wrapper to avoid nested DndProviders.
 // When skipDndProvider is true, we skip both the DndProvider and UnifiedDragPreview
@@ -755,18 +756,10 @@ const ProjectRepository: React.FC<ProjectRepositoryProps> = ({
   // Whether the project has an active AI model integration. The Generate Test
   // Cases wizard requires one — without it the wizard renders nothing — so the
   // toolbar button is gated on this to avoid a button that does nothing.
-  const { data: activeLlmIntegrations } = useClientQueries(
-    schema
-  ).projectLlmIntegration.useFindMany(
-    {
-      where: { projectId: numericProjectId, isActive: true },
-      select: { id: true },
-      take: 1,
-    },
-    { enabled: isValidProjectId }
-  );
-  const hasActiveLlm =
-    !!activeLlmIntegrations && activeLlmIntegrations.length > 0;
+  const { model: aiModel } = useProjectAi(numericProjectId, {
+    enabled: isValidProjectId,
+  });
+  const hasActiveLlm = aiModel !== null;
 
   // Multi-dimension filter state (FilterBar chips). Run dims only exist in run
   // view mode; selection mode keeps predicates in memory so the dialog never

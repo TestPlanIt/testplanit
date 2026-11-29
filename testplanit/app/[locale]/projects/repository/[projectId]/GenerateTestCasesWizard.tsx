@@ -135,6 +135,7 @@ import FieldValueRenderer, {
   hasLabelableControl,
 } from "./[caseId]/FieldValueRenderer";
 import { apiFetch } from "~/lib/basePath";
+import { useProjectAi } from "~/hooks/useProjectAi";
 
 interface ExternalIssue {
   id: string;
@@ -1797,7 +1798,7 @@ export function GenerateTestCasesWizard({
 
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [hasActiveIntegrations, setHasActiveIntegrations] = useState(false);
-  const [hasActiveLlm, setHasActiveLlm] = useState(false);
+  const hasActiveLlm = useProjectAi(projectId).model !== null;
   const [selectedFieldIds, setSelectedFieldIds] = useState<Set<number>>(
     new Set()
   );
@@ -1830,12 +1831,6 @@ export function GenerateTestCasesWizard({
         where: { isActive: true },
         include: {
           integration: true,
-        },
-      },
-      projectLlmIntegrations: {
-        where: { isActive: true },
-        include: {
-          llmIntegration: true,
         },
       },
     },
@@ -2008,7 +2003,6 @@ export function GenerateTestCasesWizard({
     if (project) {
       const hasIntegrations = project.projectIntegrations.length > 0;
       setHasActiveIntegrations(hasIntegrations);
-      setHasActiveLlm(project.projectLlmIntegrations.length > 0);
 
       // If no external integrations, default to URL source type
       if (!hasIntegrations) {

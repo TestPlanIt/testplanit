@@ -305,6 +305,8 @@ Project admins can override which LLM integration is used for specific AI featur
 | Disabled (Override) | Orange  | The feature is explicitly disabled for this project via override |
 | Prompt Config       | Gray    | The prompt configuration has a per-prompt LLM assignment         |
 | Project Default     | Outline | The project's default LLM integration is being used              |
+| System Default      | Outline | The project uses the system default LLM integration              |
+| AI is off           | Gray    | AI features are switched off for this project                    |
 | No LLM configured   | Red     | No integration is available at any level                         |
 
 ### Use Cases
@@ -315,15 +317,19 @@ Project admins can override which LLM integration is used for specific AI featur
 
 ## LLM Resolution Chain {#llm-resolution-chain}
 
-When an AI feature is invoked, TestPlanIt resolves which LLM integration to use by checking three levels in order of priority:
+When an AI feature is invoked in a project whose **AI features** switch is off, the feature is unavailable. Otherwise TestPlanIt resolves which LLM integration to use by checking three levels in order of priority:
 
 1. **Project Feature Override** (highest priority) — If the project has a per-feature LLM override configured for this specific feature (via the **Per-Feature LLM Overrides** table), that integration is used.
 2. **Prompt Configuration Assignment** — If the resolved prompt configuration has a per-prompt LLM integration assigned to this feature, that integration is used (along with the model override, if one is set).
-3. **Project Default Integration** (lowest priority) — The project's default LLM integration is used as the final fallback.
+3. **Project Default Integration** (lowest priority) — The project's default LLM integration is used as the final fallback: the specific integration chosen for the project, or the system default.
 
 ```text
 Feature invoked
   |
+  v
+AI features switched off for the project? --> YES --> Feature unavailable
+  |
+  NO
   v
 Project Feature Override set? --> YES (integration) --> Use override integration
   |                           \-> YES (disabled)    --> Feature unavailable

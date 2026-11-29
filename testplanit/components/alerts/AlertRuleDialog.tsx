@@ -16,6 +16,7 @@ import {
   MilestoneSelect,
   transformMilestones,
 } from "@/components/forms/MilestoneSelect";
+import { AiModelSelect } from "@/components/AiModelSelect";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -253,7 +254,7 @@ export function AlertRuleDialog({
     {
       where: { isDeleted: false },
       orderBy: { name: "asc" },
-      select: { id: true, name: true },
+      select: { id: true, name: true, provider: true },
     },
     { enabled: open && scopeType === AlertScopeType.LLM_INTEGRATION }
   );
@@ -1273,30 +1274,15 @@ export function AlertRuleDialog({
                                 <Asterisk className="h-3 w-3 text-destructive" />
                               </sup>
                             </FormLabel>
-                            <Select
-                              value={field.value || ""}
-                              onValueChange={field.onChange}
-                            >
-                              <FormControl>
-                                <SelectTrigger data-testid="alert-rule-scope-llm-integration">
-                                  <SelectValue
-                                    placeholder={tForm(
-                                      "scopePickLlmIntegration"
-                                    )}
-                                  />
-                                </SelectTrigger>
-                              </FormControl>
-                              <SelectContent>
-                                {(llmIntegrations ?? []).map((integration) => (
-                                  <SelectItem
-                                    key={integration.id}
-                                    value={String(integration.id)}
-                                  >
-                                    {integration.name}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
+                            <FormControl>
+                              <AiModelSelect
+                                data-testid="alert-rule-scope-llm-integration"
+                                value={field.value || ""}
+                                onValueChange={field.onChange}
+                                models={llmIntegrations ?? []}
+                                placeholder={tForm("scopePickLlmIntegration")}
+                              />
+                            </FormControl>
                             <FieldError name="scopeId" />
                           </FormItem>
                         )}

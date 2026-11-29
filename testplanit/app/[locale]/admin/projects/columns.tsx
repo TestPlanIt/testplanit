@@ -24,6 +24,7 @@ import { ColumnDef } from "@/components/tables/tableFeatures";
 import { Bug, SquarePen, Trash } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useMemo } from "react";
+import { Badge } from "@/components/ui/badge";
 import { LlmProviderBadge } from "~/lib/llm/provider-styles";
 
 export interface ExtendedProjects extends Projects {
@@ -58,6 +59,8 @@ export const useColumns = (
   tCommon: ReturnType<typeof useTranslations<"common">>,
   onDeleteProject?: (project: ExtendedProjects) => void
 ): ColumnDef<ExtendedProjects>[] => {
+  const tAi = useTranslations("projects.settings.aiModels");
+
   return useMemo(
     () => [
       {
@@ -210,6 +213,28 @@ export const useColumns = (
             (i) => i.isActive
           );
           const hasActive = activeModels && activeModels.length > 0;
+          if (!row.original.aiEnabled) {
+            return (
+              <span
+                className="text-sm text-muted-foreground"
+                data-testid="ai-model-indicator"
+                data-active={false}
+              >
+                {tCommon("status.disabled")}
+              </span>
+            );
+          }
+          if (!hasActive && row.original.aiUseSystemDefault) {
+            return (
+              <Badge
+                variant="outline"
+                data-testid="ai-model-indicator"
+                data-active={true}
+              >
+                {tAi("systemDefault")}
+              </Badge>
+            );
+          }
           if (!hasActive) {
             return (
               <span
@@ -340,6 +365,7 @@ export const useColumns = (
       handleToggleCompleted,
       handleOpenEditModal,
       tCommon,
+      tAi,
       onDeleteProject,
     ]
   );

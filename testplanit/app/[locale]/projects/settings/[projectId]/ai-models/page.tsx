@@ -3,6 +3,7 @@
 import { useClientQueries } from "@zenstackhq/tanstack-query/react";
 import { schema } from "~/zenstack/schema";
 import { Loading } from "@/components/Loading";
+import { SwitchSetting } from "@/components/project-settings/SettingRow";
 import { ProjectIcon } from "@/components/ProjectIcon";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -35,7 +36,7 @@ import { ApplicationArea } from "~/zenstack/models";
 import { useProjectPermissions } from "~/hooks/useProjectPermissions";
 import { useRequireAuth } from "~/hooks/useRequireAuth";
 import { FeatureOverrides } from "./feature-overrides";
-import { LlmIntegrationsList } from "./llm-integrations-list";
+import { ProjectAiModelSetting } from "./project-ai-model-setting";
 
 export default function ProjectAiModelsPage() {
   const params = useParams();
@@ -57,6 +58,8 @@ export default function ProjectAiModelsPage() {
         name: true,
         iconUrl: true,
         promptConfigId: true,
+        aiEnabled: true,
+        aiUseSystemDefault: true,
         assignedUsers: {
           where: {
             user: {
@@ -126,6 +129,24 @@ export default function ProjectAiModelsPage() {
   const { mutateAsync: updateProject } =
     useClientQueries(schema).projects.useUpdate();
   const [updatingPromptConfig, setUpdatingPromptConfig] = useState(false);
+  const [updatingAiEnabled, setUpdatingAiEnabled] = useState(false);
+
+  const handleAiEnabledChange = async (aiEnabled: boolean) => {
+    setUpdatingAiEnabled(true);
+    try {
+      await updateProject({ where: { id: projectId }, data: { aiEnabled } });
+      toast.success(
+        t(aiEnabled ? "aiFeatures.turnedOn" : "aiFeatures.turnedOff")
+      );
+    } catch (error: any) {
+      console.error("Error updating the project AI switch:", error);
+      toast.error(tCommon("errors.error"), {
+        description: error?.info?.message || error?.message,
+      });
+    } finally {
+      setUpdatingAiEnabled(false);
+    }
+  };
 
   const handlePromptConfigChange = async (value: string) => {
     setUpdatingPromptConfig(true);
@@ -212,6 +233,16 @@ export default function ProjectAiModelsPage() {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
+          <SwitchSetting
+            id="project-ai-enabled"
+            data-testid="project-ai-enabled-switch"
+            checked={project.aiEnabled}
+            onCheckedChange={handleAiEnabledChange}
+            disabled={updatingAiEnabled}
+            label={t("aiFeatures.label")}
+            description={t("aiFeatures.description")}
+          />
+
           <Card>
             <CardHeader>
               <CardTitle>{tCommon("labels.access.projectDefault")}</CardTitle>
@@ -221,10 +252,18 @@ export default function ProjectAiModelsPage() {
             </CardHeader>
             <CardContent>
               {llmIntegrations && llmIntegrations.length > 0 ? (
-                <LlmIntegrationsList
-                  integrations={llmIntegrations}
+                <ProjectAiModelSetting
                   projectId={projectId}
-                  currentIntegration={currentIntegration}
+                  models={llmIntegrations.map((integration) => ({
+                    id: integration.id,
+                    name: integration.name,
+                    provider: integration.provider,
+                    isSystemDefault:
+                      integration.llmProviderConfig?.isDefault ?? false,
+                  }))}
+                  currentModel={currentIntegration}
+                  usesSystemDefault={project.aiUseSystemDefault}
+                  disabled={!project.aiEnabled}
                 />
               ) : (
                 <div className="py-8 text-center text-muted-foreground">
@@ -243,7 +282,7 @@ export default function ProjectAiModelsPage() {
               <Select
                 value={project.promptConfigId || "system-default"}
                 onValueChange={handlePromptConfigChange}
-                disabled={updatingPromptConfig}
+                disabled={updatingPromptConfig || !project.aiEnabled}
               >
                 <SelectTrigger
                   className="w-full md:w-100"
@@ -281,6 +320,14 @@ export default function ProjectAiModelsPage() {
             projectId={projectId}
             integrations={llmIntegrations ?? []}
             projectDefaultIntegration={currentIntegration}
+            systemDefaultIntegration={
+              project.aiUseSystemDefault
+                ? (llmIntegrations?.find(
+                    (integration) => integration.llmProviderConfig?.isDefault
+                  ) ?? null)
+                : null
+            }
+            aiEnabled={project.aiEnabled}
             promptConfigId={project.promptConfigId ?? null}
           />
         </CardContent>

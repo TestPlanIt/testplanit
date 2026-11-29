@@ -15,15 +15,12 @@ vi.mock("next-intl", () => ({
   useTranslations: vi.fn(),
 }));
 
-const {
-  useFindManyTemplates,
-  useFindManyRepositoryFolders,
-  useFindManyProjectLlmIntegration,
-} = vi.hoisted(() => ({
-  useFindManyTemplates: vi.fn(),
-  useFindManyRepositoryFolders: vi.fn(),
-  useFindManyProjectLlmIntegration: vi.fn(),
-}));
+const { useFindManyTemplates, useFindManyRepositoryFolders } = vi.hoisted(
+  () => ({
+    useFindManyTemplates: vi.fn(),
+    useFindManyRepositoryFolders: vi.fn(),
+  })
+);
 vi.mock("@zenstackhq/tanstack-query/react", () => ({
   useClientQueries: () => ({
     templates: { useFindMany: useFindManyTemplates },
@@ -31,8 +28,11 @@ vi.mock("@zenstackhq/tanstack-query/react", () => ({
       useFindUnique: () => ({ data: { defaultTemplateId: null } }),
     },
     repositoryFolders: { useFindMany: useFindManyRepositoryFolders },
-    projectLlmIntegration: { useFindMany: useFindManyProjectLlmIntegration },
   }),
+}));
+
+vi.mock("~/hooks/useProjectAi", () => ({
+  useProjectAi: () => ({ isLoading: false, enabled: true, model: null }),
 }));
 
 vi.mock("@/components/import/SavedImportMappings", () => ({
@@ -315,9 +315,6 @@ describe("ImportCasesWizard", () => {
     (useFindManyTemplates as any).mockReturnValue({ data: mockTemplates });
     (useFindManyRepositoryFolders as any).mockReturnValue({
       data: mockFolders,
-    });
-    (useFindManyProjectLlmIntegration as any).mockReturnValue({
-      data: [],
     });
   });
 

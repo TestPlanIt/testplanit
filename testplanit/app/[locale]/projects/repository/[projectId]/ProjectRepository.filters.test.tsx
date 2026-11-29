@@ -192,9 +192,6 @@ vi.mock("@zenstackhq/tanstack-query/react", () => ({
     repositories: {
       useFindFirst: () => ({ data: { id: 7 }, isLoading: false }),
     },
-    projectLlmIntegration: {
-      useFindMany: () => ({ data: [], isLoading: false }),
-    },
     testRunCases: {
       useFindMany: () => ({ data: [], isLoading: false }),
     },
@@ -219,6 +216,10 @@ vi.mock("@zenstackhq/tanstack-query/react", () => ({
       useDelete: () => ({ mutateAsync: vi.fn() }),
     },
   }),
+}));
+
+vi.mock("~/hooks/useProjectAi", () => ({
+  useProjectAi: () => ({ isLoading: false, enabled: true, model: null }),
 }));
 
 vi.mock("~/lib/useFolderStats", () => ({

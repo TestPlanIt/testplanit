@@ -50,6 +50,12 @@ vi.mock("~/lib/utils/errors", () => ({
   isAccessPolicyError: vi.fn(),
 }));
 
+const getProjectAiGate = vi.hoisted(() => vi.fn());
+vi.mock("~/lib/db", () => ({ baseDb: {} }));
+vi.mock("~/lib/llm/services/llm-manager.service", () => ({
+  LlmManager: { getInstance: () => ({ getProjectAiGate }) },
+}));
+
 import { getCurrentTenantId } from "@/lib/multiTenantDb";
 import { getServerSession } from "next-auth";
 import { getEnhancedDb } from "~/lib/auth/utils";
@@ -149,6 +155,10 @@ describe("POST /api/projects/[projectId]/impact/analyses", () => {
     (getImpactAnalysisQueue as any).mockReturnValue(queue);
     (getCurrentTenantId as any).mockReturnValue(undefined);
     (isAccessPolicyError as any).mockReturnValue(false);
+    getProjectAiGate.mockResolvedValue({
+      enabled: true,
+      systemDefaultModelId: null,
+    });
   });
 
   it("returns 401 without a session", async () => {
@@ -400,6 +410,32 @@ describe("POST /api/projects/[projectId]/impact/analyses", () => {
       where: { id: 77 },
       data: { status: "FAILED", error: "redis gone" },
     });
+  });
+
+  it("reports AI as unavailable when the project's AI switch is off, even with a model", async () => {
+    getProjectAiGate.mockResolvedValue({
+      enabled: false,
+      systemDefaultModelId: null,
+    });
+    db.projectLlmIntegration.findFirst.mockResolvedValue({ id: 1 });
+
+    const res = await POST(postRequest(validBody), makeParams());
+
+    expect(res.status).toBe(202);
+    expect((await res.json()).aiAvailable).toBe(false);
+  });
+
+  it("reports AI as available for a project that uses the system default model", async () => {
+    getProjectAiGate.mockResolvedValue({
+      enabled: true,
+      systemDefaultModelId: 4,
+    });
+    db.projectLlmIntegration.findFirst.mockResolvedValue(null);
+
+    const res = await POST(postRequest(validBody), makeParams());
+
+    expect(res.status).toBe(202);
+    expect((await res.json()).aiAvailable).toBe(true);
   });
 
   it("returns 202 with jobId impact-<id> and enqueues the job with that jobId", async () => {

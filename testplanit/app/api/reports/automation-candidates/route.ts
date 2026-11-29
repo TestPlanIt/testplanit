@@ -228,7 +228,12 @@ async function handlePOST(req: NextRequest) {
   // rather than erroring. The heuristic ranks by the selection strategy's
   // own metric (most_executed → executionCount, longest_first →
   // forecastManual, etc.) and emits a metric-grounded rationale per case.
-  const useHeuristic = !projectLlm;
+  const aiGate =
+    await LlmManager.getInstance(baseDb).getProjectAiGate(projectId);
+  const llmIntegrationId = aiGate.enabled
+    ? (projectLlm?.llmIntegrationId ?? aiGate.systemDefaultModelId)
+    : null;
+  const useHeuristic = llmIntegrationId === null;
 
   let context;
   try {
@@ -281,7 +286,7 @@ async function handlePOST(req: NextRequest) {
         // strategy off the snapshot's output JSON later regardless of
         // origin, so all the downstream code paths (UI, share, history)
         // stay identical.
-        llmIntegrationId: projectLlm ? projectLlm.llmIntegrationId : null,
+        llmIntegrationId,
         generatedById: session.user.id,
       },
       select: { id: true },
@@ -464,7 +469,7 @@ async function handlePOST(req: NextRequest) {
         let finishReason: string | undefined;
         try {
           for await (const chunk of manager.chatStream(
-            projectLlm!.llmIntegrationId,
+            llmIntegrationId!,
             llmRequest!
           )) {
             if (chunk.finishReason) finishReason = chunk.finishReason;

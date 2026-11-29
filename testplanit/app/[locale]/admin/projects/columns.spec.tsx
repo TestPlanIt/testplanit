@@ -151,6 +151,8 @@ const testProject: ExtendedProjects = {
   defaultTemplateId: null,
   quickScriptEnabled: false,
   impactEnabled: false,
+  aiEnabled: true,
+  aiUseSystemDefault: false,
   failureTriageEnabled: true,
   failureTriageAutoClassify: true,
   quarantineAutoRelease: true,
@@ -329,6 +331,26 @@ describe("Projects columns", () => {
 
       const indicator = screen.getByTestId("ai-model-indicator");
       expect(indicator).toHaveAttribute("data-active", "false");
+    });
+
+    test("shows a project with AI switched off as disabled, whatever model it has", () => {
+      renderCell(columns, "aiModels", { ...testProject, aiEnabled: false });
+
+      const indicator = screen.getByTestId("ai-model-indicator");
+      expect(indicator).toHaveAttribute("data-active", "false");
+      expect(indicator).toHaveTextContent("status.disabled");
+      expect(screen.queryByTestId("llm-badge-OPENAI")).not.toBeInTheDocument();
+    });
+
+    test("shows a project that uses the system default model", () => {
+      renderCell(columns, "aiModels", {
+        ...projectWithNoIntegrations,
+        aiUseSystemDefault: true,
+      });
+
+      const indicator = screen.getByTestId("ai-model-indicator");
+      expect(indicator).toHaveAttribute("data-active", "true");
+      expect(indicator).toHaveTextContent("systemDefault");
     });
 
     test("renders provider badge when active", () => {

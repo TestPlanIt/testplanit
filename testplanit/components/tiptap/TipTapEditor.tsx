@@ -1,7 +1,5 @@
 "use client";
 
-import { useClientQueries } from "@zenstackhq/tanstack-query/react";
-import { schema } from "~/zenstack/schema";
 import { Button } from "@/components/ui/button";
 import { ButtonGroup } from "@/components/ui/button-group";
 import { Color } from "@tiptap/extension-color";
@@ -117,6 +115,7 @@ import { InsertParameterToolbarButton } from "./InsertParameterToolbarButton";
 import { UndeclaredParameterWarning } from "./UndeclaredParameterWarning";
 import { readToolbarState, type ToolbarState } from "./toolbarState";
 import { apiFetch } from "~/lib/basePath";
+import { useProjectAi } from "~/hooks/useProjectAi";
 
 /**
  * Extensions that take no per-instance options. Extension instances carry no
@@ -223,22 +222,9 @@ const TipTapEditor: React.FC<TipTapEditorProps> = ({
   const projectIdNumber = projectId ? parseInt(projectId) : NaN;
   const isValidProjectId = !isNaN(projectIdNumber) && projectIdNumber > 0;
 
-  const { data: llmIntegrations } = useClientQueries(
-    schema
-  ).projectLlmIntegration.useFindMany(
-    {
-      where: {
-        projectId: projectIdNumber,
-        isActive: true,
-      },
-      include: {
-        llmIntegration: true,
-      },
-    },
-    {
-      enabled: isValidProjectId, // Only run query if projectId is valid
-    }
-  );
+  const { model: aiModel } = useProjectAi(projectIdNumber, {
+    enabled: isValidProjectId,
+  });
   const [linkUrl, setLinkUrl] = useState("");
   const [isLinkPopoverOpen, setIsLinkPopoverOpen] = useState(false);
   const [isEmojiPopoverOpen, setIsEmojiPopoverOpen] = useState(false);
@@ -640,22 +626,20 @@ const TipTapEditor: React.FC<TipTapEditorProps> = ({
   };
 
   const processAiRequest = async (prompt: string, text: string) => {
-    if (!llmIntegrations?.length || !isValidProjectId) return;
+    if (!aiModel || !isValidProjectId) return;
 
     setIsAiLoading(true);
     setAiResponse("");
     setAiHasError(false);
 
     try {
-      const activeLlm = llmIntegrations[0]; // Use first active LLM
-
       const response = await apiFetch(`/api/llm/chat`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          llmIntegrationId: activeLlm.llmIntegrationId,
+          llmIntegrationId: aiModel.id,
           message: `${prompt}\n\n"${text}"`,
           projectId: projectIdNumber,
           feature: "editor-assistant",
@@ -1131,114 +1115,110 @@ const TipTapEditor: React.FC<TipTapEditorProps> = ({
           </ButtonGroup>
 
           <ButtonGroup>
-            {isValidProjectId &&
-              llmIntegrations &&
-              llmIntegrations.length > 0 && (
-                <DropdownMenu
-                  onOpenChange={(open) => {
-                    if (open) {
-                      // Always capture content fresh when opening dropdown
-                      // This ensures we get current selection state
-                      const content = captureEditorContent();
-                      setCapturedContent(content);
-                    } else {
-                      // Reset captured content when dropdown closes
-                      // This ensures fresh capture on next interaction
-                      setCapturedContent(null);
-                    }
-                  }}
-                >
-                  <DropdownMenuTrigger asChild>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className="p-2"
-                      title={tAi("title")}
-                    >
-                      <Wand2 className="h-4 w-4" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent className="w-56">
-                    <DropdownMenuItem
-                      onClick={() => handleAiPrompt("improveWriting")}
-                    >
-                      {tAi("improveWriting")}
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      onClick={() => handleAiPrompt("makeShorter")}
-                    >
-                      {tAi("makeShorter")}
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      onClick={() => handleAiPrompt("makeLonger")}
-                    >
-                      {tAi("makeLonger")}
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      onClick={() => handleAiPrompt("fixGrammar")}
-                    >
-                      {tAi("fixGrammar")}
-                    </DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuSub>
-                      <DropdownMenuSubTrigger>
-                        {tAi("changeTone")}
-                      </DropdownMenuSubTrigger>
-                      <DropdownMenuSubContent>
-                        <DropdownMenuItem
-                          onClick={() => handleAiPrompt("professional")}
-                        >
-                          {tAi("professional")}
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          onClick={() => handleAiPrompt("casual")}
-                        >
-                          {tAi("casual")}
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          onClick={() => handleAiPrompt("formal")}
-                        >
-                          {tAi("formal")}
-                        </DropdownMenuItem>
-                      </DropdownMenuSubContent>
-                    </DropdownMenuSub>
-                    <DropdownMenuSub>
-                      <DropdownMenuSubTrigger>
-                        {tAi("translate")}
-                      </DropdownMenuSubTrigger>
-                      <DropdownMenuSubContent>
-                        <DropdownMenuItem
-                          onClick={() => handleAiPrompt("translate", "English")}
-                        >
-                          {tAi("english")}
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          onClick={() => handleAiPrompt("translate", "Spanish")}
-                        >
-                          {tAi("spanish")}
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          onClick={() => handleAiPrompt("translate", "French")}
-                        >
-                          {tAi("french")}
-                        </DropdownMenuItem>
-                      </DropdownMenuSubContent>
-                    </DropdownMenuSub>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem
-                      onClick={() => handleAiPrompt("summarize")}
-                    >
-                      {tAi("summarize")}
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      onClick={() => handleAiPrompt("addExamples")}
-                    >
-                      {tAi("addExamples")}
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              )}
+            {isValidProjectId && aiModel && (
+              <DropdownMenu
+                onOpenChange={(open) => {
+                  if (open) {
+                    // Always capture content fresh when opening dropdown
+                    // This ensures we get current selection state
+                    const content = captureEditorContent();
+                    setCapturedContent(content);
+                  } else {
+                    // Reset captured content when dropdown closes
+                    // This ensures fresh capture on next interaction
+                    setCapturedContent(null);
+                  }
+                }}
+              >
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="p-2"
+                    title={tAi("title")}
+                  >
+                    <Wand2 className="h-4 w-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent className="w-56">
+                  <DropdownMenuItem
+                    onClick={() => handleAiPrompt("improveWriting")}
+                  >
+                    {tAi("improveWriting")}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => handleAiPrompt("makeShorter")}
+                  >
+                    {tAi("makeShorter")}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => handleAiPrompt("makeLonger")}
+                  >
+                    {tAi("makeLonger")}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => handleAiPrompt("fixGrammar")}
+                  >
+                    {tAi("fixGrammar")}
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuSub>
+                    <DropdownMenuSubTrigger>
+                      {tAi("changeTone")}
+                    </DropdownMenuSubTrigger>
+                    <DropdownMenuSubContent>
+                      <DropdownMenuItem
+                        onClick={() => handleAiPrompt("professional")}
+                      >
+                        {tAi("professional")}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onClick={() => handleAiPrompt("casual")}
+                      >
+                        {tAi("casual")}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onClick={() => handleAiPrompt("formal")}
+                      >
+                        {tAi("formal")}
+                      </DropdownMenuItem>
+                    </DropdownMenuSubContent>
+                  </DropdownMenuSub>
+                  <DropdownMenuSub>
+                    <DropdownMenuSubTrigger>
+                      {tAi("translate")}
+                    </DropdownMenuSubTrigger>
+                    <DropdownMenuSubContent>
+                      <DropdownMenuItem
+                        onClick={() => handleAiPrompt("translate", "English")}
+                      >
+                        {tAi("english")}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onClick={() => handleAiPrompt("translate", "Spanish")}
+                      >
+                        {tAi("spanish")}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onClick={() => handleAiPrompt("translate", "French")}
+                      >
+                        {tAi("french")}
+                      </DropdownMenuItem>
+                    </DropdownMenuSubContent>
+                  </DropdownMenuSub>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={() => handleAiPrompt("summarize")}>
+                    {tAi("summarize")}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => handleAiPrompt("addExamples")}
+                  >
+                    {tAi("addExamples")}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
 
             <Popover
               open={isLinkPopoverOpen}

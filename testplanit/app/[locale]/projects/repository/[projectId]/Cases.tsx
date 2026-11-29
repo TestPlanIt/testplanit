@@ -41,6 +41,7 @@ import type {
   TestRunCasesWhereInput,
 } from "~/zenstack/input";
 import type { Tags as TagModel, Issue as IssueModel } from "~/zenstack/models";
+import { useProjectAi } from "~/hooks/useProjectAi";
 
 // The repositoryCases/testRunCases query results are typed loosely for the
 // list (the select's relations aren't fully reflected), but at runtime they
@@ -863,16 +864,8 @@ export default function Cases({
   );
 
   // Check if project has an active LLM integration (for auto-tag)
-  const { data: projectLlmIntegrations } = useClientQueries(
-    schema
-  ).projectLlmIntegration.useFindMany(
-    {
-      where: { projectId },
-    },
-    { enabled: isValidProjectId }
-  );
   const hasLlmIntegration =
-    projectLlmIntegrations && projectLlmIntegrations.length > 0;
+    useProjectAi(projectId, { enabled: isValidProjectId }).model !== null;
 
   // Lightweight project-wide template field discovery
   const { data: projectTemplates, isLoading: isTemplatesLoading } =

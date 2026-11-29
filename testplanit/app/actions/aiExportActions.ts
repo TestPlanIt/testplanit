@@ -2,6 +2,7 @@
 
 import { baseDb } from "~/lib/db";
 import { CodeContextService } from "~/lib/llm/services/code-context.service";
+import { LlmManager } from "~/lib/llm/services/llm-manager.service";
 import {
   generateQuickScript,
   type QuickScriptCaseData,
@@ -25,12 +26,17 @@ export async function checkAiExportAvailable(args: {
     return { available: false, reason: "not_authenticated" };
   }
 
-  // Active LLM integration is the only hard requirement
-  const llmIntegration = await baseDb.projectLlmIntegration.findFirst({
-    where: { projectId: args.projectId, isActive: true },
-  });
+  // A model the project may use is the only hard requirement
+  const aiGate = await LlmManager.getInstance(baseDb).getProjectAiGate(
+    args.projectId
+  );
+  const llmIntegration = aiGate.enabled
+    ? await baseDb.projectLlmIntegration.findFirst({
+        where: { projectId: args.projectId, isActive: true },
+      })
+    : null;
 
-  if (!llmIntegration) {
+  if (!llmIntegration && aiGate.systemDefaultModelId === null) {
     return { available: false, reason: "no_llm" };
   }
 

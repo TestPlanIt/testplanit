@@ -191,6 +191,23 @@ describe("getQuickScriptReadiness", () => {
     });
   });
 
+  it("reports no LLM for a project with AI switched off, whatever is configured", async () => {
+    mockDb.projects.findUnique.mockResolvedValue({
+      quickScriptEnabled: true,
+      aiEnabled: false,
+    });
+    mockDb.projectLlmIntegration.count.mockResolvedValue(1);
+    mockDb.llmIntegration.count.mockResolvedValue(2);
+    mockCheckProjectHasCodeContext.mockResolvedValue(true);
+
+    const result = await getQuickScriptReadiness(1);
+    expect(result).toEqual({
+      quickScriptEnabled: true,
+      hasActiveLlm: false,
+      hasCodeContext: true,
+    });
+  });
+
   it("uses a global LLM integration as a fallback", async () => {
     mockDb.projects.findUnique.mockResolvedValue({ quickScriptEnabled: false });
     mockDb.projectLlmIntegration.count.mockResolvedValue(0);

@@ -70,8 +70,11 @@ vi.mock("@zenstackhq/tanstack-query/react", () => ({
       useFindUnique: () => ({ data: { defaultTemplateId: null } }),
     },
     repositoryFolders: { useFindMany: () => ({ data: [] }) },
-    projectLlmIntegration: { useFindMany: () => ({ data: [] }) },
   }),
+}));
+
+vi.mock("~/hooks/useProjectAi", () => ({
+  useProjectAi: () => ({ isLoading: false, enabled: true, model: null }),
 }));
 
 vi.mock("papaparse", () => ({ default: { parse: mocks.parse } }));

@@ -109,12 +109,6 @@ vi.mock("@zenstackhq/tanstack-query/react", () => ({
       useFindMany: vi.fn(() => ({ data: [], isLoading: false })),
     },
     templates: { useFindMany: vi.fn(() => ({ data: [], isLoading: false })) },
-    projectLlmIntegration: {
-      useFindMany: vi.fn(() => ({
-        data: [],
-        isLoading: false,
-      })),
-    },
     testRuns: { useFindFirst: vi.fn(() => ({ data: null, isLoading: false })) },
     testRunCases: {
       useCount: vi.fn(() => ({ data: 0, isLoading: false })),
@@ -138,6 +132,10 @@ vi.mock("@zenstackhq/tanstack-query/react", () => ({
       useFindMany: vi.fn(() => ({ data: [], isLoading: false })),
     },
   }),
+}));
+
+vi.mock("~/hooks/useProjectAi", () => ({
+  useProjectAi: () => ({ isLoading: false, enabled: true, model: null }),
 }));
 
 vi.mock("~/hooks/useLatestTestResults", () => ({

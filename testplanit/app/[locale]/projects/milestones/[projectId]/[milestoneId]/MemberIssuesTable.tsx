@@ -43,6 +43,7 @@ import {
   MemberIssueRowActions,
   MilestoneIssueManager,
 } from "@/components/issues/MilestoneIssueManager";
+import { useProjectAi } from "~/hooks/useProjectAi";
 
 // Lazy-load the (large) generation wizard so it's only fetched when a user
 // actually launches it — keeps it out of the milestone page's initial bundle.
@@ -147,12 +148,7 @@ export function MemberIssuesTable({
   const tcRepoCanAddEdit = tcRepoPermissions?.canAddEdit ?? false;
   // Same lightweight project-default LLM check the Generate wizard uses, so the
   // icon and the wizard never disagree about availability.
-  const { data: projectLlmIntegrations } = useClientQueries(
-    schema
-  ).projectLlmIntegration.useFindMany({
-    where: { projectId, isActive: true },
-  });
-  const hasLlm = (projectLlmIntegrations?.length ?? 0) > 0;
+  const hasLlm = useProjectAi(projectId).model !== null;
   const canGenerateCases = tcRepoCanAddEdit && hasLlm;
 
   const [generateSeed, setGenerateSeed] =

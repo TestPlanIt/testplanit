@@ -414,6 +414,37 @@ export class LlmManager {
     return config?.llmIntegrationId || null;
   }
 
+  /** False only when the project's AI switch is off. */
+  async isProjectAiEnabled(projectId: number): Promise<boolean> {
+    const project = await this.db.projects.findUnique({
+      where: { id: projectId },
+      select: { aiEnabled: true },
+    });
+    return project?.aiEnabled !== false;
+  }
+
+  /**
+   * What decides whether a project's screens may offer AI, beyond the
+   * project's own model: the project's AI switch, and the system default
+   * model when the project uses it.
+   */
+  async getProjectAiGate(
+    projectId: number
+  ): Promise<{ enabled: boolean; systemDefaultModelId: number | null }> {
+    const project = await this.db.projects.findUnique({
+      where: { id: projectId },
+      select: { aiEnabled: true, aiUseSystemDefault: true },
+    });
+    const enabled = project?.aiEnabled !== false;
+    return {
+      enabled,
+      systemDefaultModelId:
+        enabled && project?.aiUseSystemDefault
+          ? await this.getDefaultIntegration()
+          : null,
+    };
+  }
+
   /**
    * Get the LLM integration configured for a specific project.
    * Falls back to the system default if no project-level integration is set.
@@ -444,8 +475,8 @@ export class LlmManager {
   }
 
   /**
-   * Resolve which LLM integration to use for a feature call.
-   * Three-level resolution chain:
+   * Resolve which LLM integration to use for a feature call. A project with
+   * AI switched off resolves to nothing. Otherwise a three-level chain:
    *   1. Project LlmFeatureConfig override (highest priority)
    *   2. Per-prompt PromptConfigPrompt.llmIntegrationId
    *   3. Project default integration (getProjectIntegration)
@@ -457,6 +488,8 @@ export class LlmManager {
     projectId: number,
     resolvedPrompt?: { llmIntegrationId?: number; modelOverride?: string }
   ): Promise<{ integrationId: number; model?: string } | null> {
+    if (!(await this.isProjectAiEnabled(projectId))) return null;
+
     // Level 1: Project LlmFeatureConfig override
     const featureConfig = await this.db.llmFeatureConfig.findUnique({
       where: {

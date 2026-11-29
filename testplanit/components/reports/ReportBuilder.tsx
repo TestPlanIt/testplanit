@@ -196,6 +196,7 @@ import {
   parsePerTypeReportParams,
 } from "./reportShareParams";
 import { apiFetch, withBasePath } from "~/lib/basePath";
+import { useProjectAi } from "~/hooks/useProjectAi";
 
 interface ReportBuilderProps {
   mode: "project" | "cross-project";
@@ -1786,16 +1787,13 @@ function ReportBuilderContent({
     projectId ?? 0,
     ApplicationArea.TestCaseRepository
   );
-  const { data: gapLlmIntegrations } = useClientQueries(
-    schema
-  ).projectLlmIntegration.useFindMany(
-    { where: { projectId: Number(projectId), isActive: true } },
-    { enabled: gapGenerationEligible }
-  );
+  const { model: gapAiModel } = useProjectAi(Number(projectId), {
+    enabled: gapGenerationEligible,
+  });
   const canGenerateFromGap =
     gapGenerationEligible &&
     (tcRepoPermissions?.canAddEdit ?? false) &&
-    (gapLlmIntegrations?.length ?? 0) > 0;
+    gapAiModel !== null;
   const [gapGenerateRow, setGapGenerateRow] =
     useState<RequirementCoverageGapReportRow | null>(null);
   // Stable identity — this feeds the column hook's useMemo; an inline arrow

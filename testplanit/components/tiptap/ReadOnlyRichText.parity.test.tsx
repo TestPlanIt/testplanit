@@ -14,12 +14,8 @@ vi.mock("next-intl", () => ({
     params ? `${key}:${JSON.stringify(params)}` : key,
 }));
 
-vi.mock("@zenstackhq/tanstack-query/react", () => ({
-  useClientQueries: () => ({
-    projectLlmIntegration: {
-      useFindMany: () => ({ data: [], isLoading: false, error: null }),
-    },
-  }),
+vi.mock("~/hooks/useProjectAi", () => ({
+  useProjectAi: () => ({ isLoading: false, enabled: true, model: null }),
 }));
 
 vi.mock("~/styles/TipTapEditor.module.css", () => ({

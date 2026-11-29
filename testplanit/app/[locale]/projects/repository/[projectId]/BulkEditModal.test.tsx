@@ -158,14 +158,11 @@ vi.mock("@zenstackhq/tanstack-query/react", () => ({
     },
     repositoryCaseVersions: { useCreate: useCreateRepositoryCaseVersions },
     caseFieldVersionValues: { useCreate: useCreateCaseFieldVersionValues },
-    projectLlmIntegration: {
-      useFindMany: () => ({
-        data: [], // No LLM integrations by default
-        isLoading: false,
-        error: null,
-      }),
-    },
   }),
+}));
+
+vi.mock("~/hooks/useProjectAi", () => ({
+  useProjectAi: () => ({ isLoading: false, enabled: true, model: null }),
 }));
 
 // The strict-transitive bulk gate hook fans out to `useReviewFeatureEnabled`

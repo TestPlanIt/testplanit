@@ -46,11 +46,12 @@ vi.mock("@zenstackhq/tanstack-query/react", () => ({
     status: {
       useFindMany: () => ({ data: [] }),
     },
-    // Drives the "project has an LLM" check behind the Generate Test Cases icon.
-    projectLlmIntegration: {
-      useFindMany: () => ({ data: [] }),
-    },
   }),
+}));
+
+// Drives the "project has an LLM" check behind the Generate Test Cases icon.
+vi.mock("~/hooks/useProjectAi", () => ({
+  useProjectAi: () => ({ isLoading: false, enabled: true, model: null }),
 }));
 
 vi.mock("@/components/iterations/IterationStatusLegendPopover", () => ({

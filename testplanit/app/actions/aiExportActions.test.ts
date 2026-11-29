@@ -1,15 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // vi.hoisted runs before vi.mock hoisting — safe to reference in factories
-const { mockDb, mockGetServerAuthSession, mockCheckProjectHasCodeContext } =
-  vi.hoisted(() => ({
-    mockDb: {
-      projectLlmIntegration: { findFirst: vi.fn() },
-      projectCodeRepositoryConfig: { findUnique: vi.fn() },
-    },
-    mockGetServerAuthSession: vi.fn(),
-    mockCheckProjectHasCodeContext: vi.fn(),
-  }));
+const {
+  mockDb,
+  mockGetServerAuthSession,
+  mockCheckProjectHasCodeContext,
+  mockGetProjectAiGate,
+} = vi.hoisted(() => ({
+  mockDb: {
+    projectLlmIntegration: { findFirst: vi.fn() },
+    projectCodeRepositoryConfig: { findUnique: vi.fn() },
+  },
+  mockGetServerAuthSession: vi.fn(),
+  mockCheckProjectHasCodeContext: vi.fn(),
+  mockGetProjectAiGate: vi.fn(),
+}));
 
 // Mock all server-side dependencies to prevent env var access errors
 vi.mock("~/lib/db", () => ({ baseDb: mockDb }));
@@ -17,7 +22,9 @@ vi.mock("~/server/auth", () => ({
   getServerAuthSession: mockGetServerAuthSession,
 }));
 vi.mock("~/lib/llm/services/llm-manager.service", () => ({
-  LlmManager: { getInstance: vi.fn() },
+  LlmManager: {
+    getInstance: () => ({ getProjectAiGate: mockGetProjectAiGate }),
+  },
 }));
 vi.mock("~/lib/llm/services/prompt-resolver.service", () => ({
   PromptResolver: vi.fn(),
@@ -126,6 +133,10 @@ describe("formatAiError", () => {
 describe("checkAiExportAvailable", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockGetProjectAiGate.mockResolvedValue({
+      enabled: true,
+      systemDefaultModelId: null,
+    });
   });
 
   it("returns unavailable when not authenticated", async () => {
@@ -144,6 +155,34 @@ describe("checkAiExportAvailable", () => {
 
     const result = await checkAiExportAvailable({ projectId: 1 });
     expect(result).toEqual({ available: false, reason: "no_llm" });
+  });
+
+  it("returns unavailable when the project's AI switch is off, even with a model", async () => {
+    mockGetServerAuthSession.mockResolvedValue({ user: { id: "u1" } });
+    mockGetProjectAiGate.mockResolvedValue({
+      enabled: false,
+      systemDefaultModelId: null,
+    });
+    mockDb.projectLlmIntegration.findFirst.mockResolvedValue({
+      llmIntegrationId: 10,
+    });
+
+    const result = await checkAiExportAvailable({ projectId: 1 });
+    expect(result).toEqual({ available: false, reason: "no_llm" });
+    expect(mockDb.projectLlmIntegration.findFirst).not.toHaveBeenCalled();
+  });
+
+  it("returns available for a project that uses the system default model", async () => {
+    mockGetServerAuthSession.mockResolvedValue({ user: { id: "u1" } });
+    mockGetProjectAiGate.mockResolvedValue({
+      enabled: true,
+      systemDefaultModelId: 3,
+    });
+    mockDb.projectLlmIntegration.findFirst.mockResolvedValue(null);
+    mockCheckProjectHasCodeContext.mockResolvedValue(false);
+
+    const result = await checkAiExportAvailable({ projectId: 1 });
+    expect(result).toEqual({ available: true, hasCodeContext: false });
   });
 
   it("returns available with hasCodeContext=true when LLM and repo exist", async () => {

@@ -12,6 +12,7 @@ const { mockDb } = vi.hoisted(() => ({
 vi.mock("@/lib/db", () => ({ baseDb: mockDb }));
 
 import {
+  getProjectReadiness,
   listGenerationProjects,
   listProjectTemplates,
   loadTemplateData,
@@ -21,6 +22,33 @@ import {
 describe("jira-panel-generation", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  describe("getProjectReadiness", () => {
+    const readinessDb = (aiEnabled: boolean) =>
+      ({
+        repositories: { findFirst: vi.fn().mockResolvedValue({ id: 1 }) },
+        workflows: { findFirst: vi.fn().mockResolvedValue({ id: 2 }) },
+        projectLlmIntegration: { count: vi.fn().mockResolvedValue(1) },
+        llmIntegration: { count: vi.fn().mockResolvedValue(3) },
+        projects: { findUnique: vi.fn().mockResolvedValue({ aiEnabled }) },
+      }) as unknown as Parameters<typeof getProjectReadiness>[1];
+
+    it("reports a reachable LLM for a project with AI on", async () => {
+      expect(await getProjectReadiness(10, readinessDb(true))).toEqual({
+        hasRepository: true,
+        hasDefaultWorkflow: true,
+        hasActiveLlm: true,
+      });
+    });
+
+    it("reports no LLM for a project with AI switched off, whatever is configured", async () => {
+      expect(await getProjectReadiness(10, readinessDb(false))).toEqual({
+        hasRepository: true,
+        hasDefaultWorkflow: true,
+        hasActiveLlm: false,
+      });
+    });
   });
 
   describe("listGenerationProjects", () => {

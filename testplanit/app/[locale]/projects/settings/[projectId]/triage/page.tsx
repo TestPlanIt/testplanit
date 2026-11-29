@@ -59,6 +59,7 @@ export default function TriageSettingsPage() {
         iconUrl: true,
         failureTriageEnabled: true,
         failureTriageAutoClassify: true,
+        aiEnabled: true,
         quarantineAutoRelease: true,
         quarantineAutoReleasePasses: true,
       },
@@ -261,12 +262,16 @@ export default function TriageSettingsPage() {
               <div className="flex items-center gap-3">
                 <Switch
                   id="triage-auto-classify-toggle"
-                  checked={project.failureTriageAutoClassify}
+                  checked={
+                    project.failureTriageAutoClassify && project.aiEnabled
+                  }
                   onCheckedChange={(value) =>
                     void toggle("failureTriageAutoClassify", value)
                   }
                   disabled={
-                    updateProject.isPending || !project.failureTriageEnabled
+                    updateProject.isPending ||
+                    !project.failureTriageEnabled ||
+                    !project.aiEnabled
                   }
                   data-testid="triage-auto-classify-toggle"
                 />
@@ -277,6 +282,14 @@ export default function TriageSettingsPage() {
               <p className="text-sm text-muted-foreground">
                 {t("autoClassifyDescription")}
               </p>
+              {!project.aiEnabled && (
+                <p
+                  className="text-sm text-muted-foreground"
+                  data-testid="triage-auto-classify-needs-ai"
+                >
+                  {t("autoClassifyNeedsAi")}
+                </p>
+              )}
             </CardContent>
           </Card>
 

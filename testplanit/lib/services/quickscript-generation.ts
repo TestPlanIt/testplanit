@@ -559,7 +559,7 @@ export async function getQuickScriptReadiness(
     await Promise.all([
       baseDb.projects.findUnique({
         where: { id: projectId },
-        select: { quickScriptEnabled: true },
+        select: { quickScriptEnabled: true, aiEnabled: true },
       }),
       baseDb.projectLlmIntegration.count({
         where: {
@@ -576,7 +576,9 @@ export async function getQuickScriptReadiness(
 
   return {
     quickScriptEnabled: project?.quickScriptEnabled ?? false,
-    hasActiveLlm: projectLlmCount > 0 || globalLlmCount > 0,
+    hasActiveLlm:
+      project?.aiEnabled !== false &&
+      (projectLlmCount > 0 || globalLlmCount > 0),
     hasCodeContext,
   };
 }

@@ -429418,6 +429418,12 @@
           "impactEnabled": {
             "type": "boolean"
           },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
+            "type": "boolean"
+          },
           "failureTriageEnabled": {
             "type": "boolean"
           },
@@ -429607,6 +429613,8 @@
           "defaultAccessType",
           "quickScriptEnabled",
           "impactEnabled",
+          "aiEnabled",
+          "aiUseSystemDefault",
           "failureTriageEnabled",
           "failureTriageAutoClassify",
           "quarantineAutoRelease",
@@ -430136,6 +430144,12 @@
             "type": "boolean"
           },
           "impactEnabled": {
+            "type": "boolean"
+          },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
             "type": "boolean"
           },
           "failureTriageEnabled": {
@@ -431506,6 +431520,26 @@
               }
             ]
           },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/BoolFilter"
+              },
+              {
+                "type": "boolean"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/BoolFilter"
+              },
+              {
+                "type": "boolean"
+              }
+            ]
+          },
           "failureTriageEnabled": {
             "oneOf": [
               {
@@ -432191,6 +432225,26 @@
               }
             ]
           },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/BoolFilter"
+              },
+              {
+                "type": "boolean"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/BoolFilter"
+              },
+              {
+                "type": "boolean"
+              }
+            ]
+          },
           "failureTriageEnabled": {
             "oneOf": [
               {
@@ -432718,6 +432772,26 @@
               }
             ]
           },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/BoolFilter"
+              },
+              {
+                "type": "boolean"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/BoolFilter"
+              },
+              {
+                "type": "boolean"
+              }
+            ]
+          },
           "failureTriageEnabled": {
             "oneOf": [
               {
@@ -433186,6 +433260,26 @@
             ]
           },
           "impactEnabled": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/BoolWithAggregatesFilter"
+              },
+              {
+                "type": "boolean"
+              }
+            ]
+          },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/BoolWithAggregatesFilter"
+              },
+              {
+                "type": "boolean"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
             "oneOf": [
               {
                 "$ref": "#/components/schemas/BoolWithAggregatesFilter"
@@ -433719,6 +433813,12 @@
           "impactEnabled": {
             "$ref": "#/components/schemas/SortOrder"
           },
+          "aiEnabled": {
+            "$ref": "#/components/schemas/SortOrder"
+          },
+          "aiUseSystemDefault": {
+            "$ref": "#/components/schemas/SortOrder"
+          },
           "failureTriageEnabled": {
             "$ref": "#/components/schemas/SortOrder"
           },
@@ -433892,6 +433992,8 @@
           "defaultCaseExportTemplateId",
           "quickScriptEnabled",
           "impactEnabled",
+          "aiEnabled",
+          "aiUseSystemDefault",
           "failureTriageEnabled",
           "failureTriageAutoClassify",
           "quarantineAutoRelease",
@@ -434016,6 +434118,12 @@
             "type": "boolean"
           },
           "impactEnabled": {
+            "type": "boolean"
+          },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
             "type": "boolean"
           },
           "failureTriageEnabled": {
@@ -434149,6 +434257,12 @@
           "impactEnabled": {
             "type": "integer"
           },
+          "aiEnabled": {
+            "type": "integer"
+          },
+          "aiUseSystemDefault": {
+            "type": "integer"
+          },
           "failureTriageEnabled": {
             "type": "integer"
           },
@@ -434235,6 +434349,8 @@
           "defaultCaseExportTemplateId",
           "quickScriptEnabled",
           "impactEnabled",
+          "aiEnabled",
+          "aiUseSystemDefault",
           "failureTriageEnabled",
           "failureTriageAutoClassify",
           "quarantineAutoRelease",
@@ -434322,6 +434438,12 @@
             "type": "boolean"
           },
           "impactEnabled": {
+            "type": "boolean"
+          },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
             "type": "boolean"
           },
           "failureTriageEnabled": {
@@ -434593,6 +434715,26 @@
               }
             ]
           },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "boolean"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "boolean"
+              }
+            ]
+          },
           "failureTriageEnabled": {
             "oneOf": [
               {
@@ -434829,6 +434971,12 @@
             "type": "boolean"
           },
           "impactEnabled": {
+            "type": "boolean"
+          },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
             "type": "boolean"
           },
           "failureTriageEnabled": {
@@ -435091,6 +435239,26 @@
             ]
           },
           "impactEnabled": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "boolean"
+              }
+            ]
+          },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "boolean"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
             "oneOf": [
               {
                 "type": "null"
@@ -435753,6 +435921,12 @@
           "impactEnabled": {
             "type": "boolean"
           },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
+            "type": "boolean"
+          },
           "failureTriageEnabled": {
             "type": "boolean"
           },
@@ -435930,6 +436104,8 @@
           "defaultAccessType",
           "quickScriptEnabled",
           "impactEnabled",
+          "aiEnabled",
+          "aiUseSystemDefault",
           "failureTriageEnabled",
           "failureTriageAutoClassify",
           "quarantineAutoRelease",
@@ -436042,6 +436218,12 @@
             "type": "boolean"
           },
           "impactEnabled": {
+            "type": "boolean"
+          },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
             "type": "boolean"
           },
           "failureTriageEnabled": {
@@ -436478,6 +436660,26 @@
             ]
           },
           "impactEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
             "oneOf": [
               {
                 "type": "boolean"
@@ -437019,6 +437221,26 @@
               }
             ]
           },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "failureTriageEnabled": {
             "oneOf": [
               {
@@ -437355,6 +437577,12 @@
           "impactEnabled": {
             "type": "boolean"
           },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
+            "type": "boolean"
+          },
           "failureTriageEnabled": {
             "type": "boolean"
           },
@@ -437574,6 +437802,12 @@
             "type": "boolean"
           },
           "impactEnabled": {
+            "type": "boolean"
+          },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
             "type": "boolean"
           },
           "failureTriageEnabled": {
@@ -437979,6 +438213,12 @@
             "type": "boolean"
           },
           "impactEnabled": {
+            "type": "boolean"
+          },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
             "type": "boolean"
           },
           "failureTriageEnabled": {
@@ -438413,6 +438653,26 @@
             ]
           },
           "impactEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
             "oneOf": [
               {
                 "type": "boolean"
@@ -439013,6 +439273,26 @@
               }
             ]
           },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "failureTriageEnabled": {
             "oneOf": [
               {
@@ -439536,6 +439816,12 @@
             "type": "boolean"
           },
           "impactEnabled": {
+            "type": "boolean"
+          },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
             "type": "boolean"
           },
           "failureTriageEnabled": {
@@ -440101,6 +440387,26 @@
             ]
           },
           "impactEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
             "oneOf": [
               {
                 "type": "boolean"
@@ -440720,6 +441026,12 @@
           "impactEnabled": {
             "type": "boolean"
           },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
+            "type": "boolean"
+          },
           "failureTriageEnabled": {
             "type": "boolean"
           },
@@ -441127,6 +441439,12 @@
             "type": "boolean"
           },
           "impactEnabled": {
+            "type": "boolean"
+          },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
             "type": "boolean"
           },
           "failureTriageEnabled": {
@@ -441559,6 +441877,26 @@
             ]
           },
           "impactEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
             "oneOf": [
               {
                 "type": "boolean"
@@ -442169,6 +442507,26 @@
               }
             ]
           },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "failureTriageEnabled": {
             "oneOf": [
               {
@@ -442759,6 +443117,12 @@
           "impactEnabled": {
             "type": "boolean"
           },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
+            "type": "boolean"
+          },
           "failureTriageEnabled": {
             "type": "boolean"
           },
@@ -443166,6 +443530,12 @@
             "type": "boolean"
           },
           "impactEnabled": {
+            "type": "boolean"
+          },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
             "type": "boolean"
           },
           "failureTriageEnabled": {
@@ -443598,6 +443968,26 @@
             ]
           },
           "impactEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
             "oneOf": [
               {
                 "type": "boolean"
@@ -444208,6 +444598,26 @@
               }
             ]
           },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "failureTriageEnabled": {
             "oneOf": [
               {
@@ -444798,6 +445208,12 @@
           "impactEnabled": {
             "type": "boolean"
           },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
+            "type": "boolean"
+          },
           "failureTriageEnabled": {
             "type": "boolean"
           },
@@ -445205,6 +445621,12 @@
             "type": "boolean"
           },
           "impactEnabled": {
+            "type": "boolean"
+          },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
             "type": "boolean"
           },
           "failureTriageEnabled": {
@@ -445637,6 +446059,26 @@
             ]
           },
           "impactEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
             "oneOf": [
               {
                 "type": "boolean"
@@ -446247,6 +446689,26 @@
               }
             ]
           },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "failureTriageEnabled": {
             "oneOf": [
               {
@@ -446837,6 +447299,12 @@
           "impactEnabled": {
             "type": "boolean"
           },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
+            "type": "boolean"
+          },
           "failureTriageEnabled": {
             "type": "boolean"
           },
@@ -447244,6 +447712,12 @@
             "type": "boolean"
           },
           "impactEnabled": {
+            "type": "boolean"
+          },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
             "type": "boolean"
           },
           "failureTriageEnabled": {
@@ -447676,6 +448150,26 @@
             ]
           },
           "impactEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
             "oneOf": [
               {
                 "type": "boolean"
@@ -448286,6 +448780,26 @@
               }
             ]
           },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "failureTriageEnabled": {
             "oneOf": [
               {
@@ -448876,6 +449390,12 @@
           "impactEnabled": {
             "type": "boolean"
           },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
+            "type": "boolean"
+          },
           "failureTriageEnabled": {
             "type": "boolean"
           },
@@ -449273,6 +449793,12 @@
             "type": "boolean"
           },
           "impactEnabled": {
+            "type": "boolean"
+          },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
             "type": "boolean"
           },
           "failureTriageEnabled": {
@@ -449708,6 +450234,26 @@
             ]
           },
           "impactEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
             "oneOf": [
               {
                 "type": "boolean"
@@ -450305,6 +450851,26 @@
               }
             ]
           },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "failureTriageEnabled": {
             "oneOf": [
               {
@@ -450821,6 +451387,12 @@
             "type": "boolean"
           },
           "impactEnabled": {
+            "type": "boolean"
+          },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
             "type": "boolean"
           },
           "failureTriageEnabled": {
@@ -451384,6 +451956,26 @@
             ]
           },
           "impactEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
             "oneOf": [
               {
                 "type": "boolean"
@@ -452003,6 +452595,12 @@
           "impactEnabled": {
             "type": "boolean"
           },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
+            "type": "boolean"
+          },
           "failureTriageEnabled": {
             "type": "boolean"
           },
@@ -452410,6 +453008,12 @@
             "type": "boolean"
           },
           "impactEnabled": {
+            "type": "boolean"
+          },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
             "type": "boolean"
           },
           "failureTriageEnabled": {
@@ -452842,6 +453446,26 @@
             ]
           },
           "impactEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
             "oneOf": [
               {
                 "type": "boolean"
@@ -453452,6 +454076,26 @@
               }
             ]
           },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "failureTriageEnabled": {
             "oneOf": [
               {
@@ -454042,6 +454686,12 @@
           "impactEnabled": {
             "type": "boolean"
           },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
+            "type": "boolean"
+          },
           "failureTriageEnabled": {
             "type": "boolean"
           },
@@ -454449,6 +455099,12 @@
             "type": "boolean"
           },
           "impactEnabled": {
+            "type": "boolean"
+          },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
             "type": "boolean"
           },
           "failureTriageEnabled": {
@@ -454881,6 +455537,26 @@
             ]
           },
           "impactEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
             "oneOf": [
               {
                 "type": "boolean"
@@ -455491,6 +456167,26 @@
               }
             ]
           },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "failureTriageEnabled": {
             "oneOf": [
               {
@@ -456081,6 +456777,12 @@
           "impactEnabled": {
             "type": "boolean"
           },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
+            "type": "boolean"
+          },
           "failureTriageEnabled": {
             "type": "boolean"
           },
@@ -456488,6 +457190,12 @@
             "type": "boolean"
           },
           "impactEnabled": {
+            "type": "boolean"
+          },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
             "type": "boolean"
           },
           "failureTriageEnabled": {
@@ -456920,6 +457628,26 @@
             ]
           },
           "impactEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
             "oneOf": [
               {
                 "type": "boolean"
@@ -457530,6 +458258,26 @@
               }
             ]
           },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "failureTriageEnabled": {
             "oneOf": [
               {
@@ -458120,6 +458868,12 @@
           "impactEnabled": {
             "type": "boolean"
           },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
+            "type": "boolean"
+          },
           "failureTriageEnabled": {
             "type": "boolean"
           },
@@ -458527,6 +459281,12 @@
             "type": "boolean"
           },
           "impactEnabled": {
+            "type": "boolean"
+          },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
             "type": "boolean"
           },
           "failureTriageEnabled": {
@@ -458959,6 +459719,26 @@
             ]
           },
           "impactEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
             "oneOf": [
               {
                 "type": "boolean"
@@ -459569,6 +460349,26 @@
               }
             ]
           },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "failureTriageEnabled": {
             "oneOf": [
               {
@@ -460159,6 +460959,12 @@
           "impactEnabled": {
             "type": "boolean"
           },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
+            "type": "boolean"
+          },
           "failureTriageEnabled": {
             "type": "boolean"
           },
@@ -460566,6 +461372,12 @@
             "type": "boolean"
           },
           "impactEnabled": {
+            "type": "boolean"
+          },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
             "type": "boolean"
           },
           "failureTriageEnabled": {
@@ -460998,6 +461810,26 @@
             ]
           },
           "impactEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
             "oneOf": [
               {
                 "type": "boolean"
@@ -461608,6 +462440,26 @@
               }
             ]
           },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "failureTriageEnabled": {
             "oneOf": [
               {
@@ -462198,6 +463050,12 @@
           "impactEnabled": {
             "type": "boolean"
           },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
+            "type": "boolean"
+          },
           "failureTriageEnabled": {
             "type": "boolean"
           },
@@ -462605,6 +463463,12 @@
             "type": "boolean"
           },
           "impactEnabled": {
+            "type": "boolean"
+          },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
             "type": "boolean"
           },
           "failureTriageEnabled": {
@@ -463037,6 +463901,26 @@
             ]
           },
           "impactEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
             "oneOf": [
               {
                 "type": "boolean"
@@ -463647,6 +464531,26 @@
               }
             ]
           },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "failureTriageEnabled": {
             "oneOf": [
               {
@@ -464237,6 +465141,12 @@
           "impactEnabled": {
             "type": "boolean"
           },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
+            "type": "boolean"
+          },
           "failureTriageEnabled": {
             "type": "boolean"
           },
@@ -464644,6 +465554,12 @@
             "type": "boolean"
           },
           "impactEnabled": {
+            "type": "boolean"
+          },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
             "type": "boolean"
           },
           "failureTriageEnabled": {
@@ -465076,6 +465992,26 @@
             ]
           },
           "impactEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
             "oneOf": [
               {
                 "type": "boolean"
@@ -465686,6 +466622,26 @@
               }
             ]
           },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "failureTriageEnabled": {
             "oneOf": [
               {
@@ -466276,6 +467232,12 @@
           "impactEnabled": {
             "type": "boolean"
           },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
+            "type": "boolean"
+          },
           "failureTriageEnabled": {
             "type": "boolean"
           },
@@ -466683,6 +467645,12 @@
             "type": "boolean"
           },
           "impactEnabled": {
+            "type": "boolean"
+          },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
             "type": "boolean"
           },
           "failureTriageEnabled": {
@@ -467115,6 +468083,26 @@
             ]
           },
           "impactEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
             "oneOf": [
               {
                 "type": "boolean"
@@ -467725,6 +468713,26 @@
               }
             ]
           },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "failureTriageEnabled": {
             "oneOf": [
               {
@@ -468315,6 +469323,12 @@
           "impactEnabled": {
             "type": "boolean"
           },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
+            "type": "boolean"
+          },
           "failureTriageEnabled": {
             "type": "boolean"
           },
@@ -468722,6 +469736,12 @@
             "type": "boolean"
           },
           "impactEnabled": {
+            "type": "boolean"
+          },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
             "type": "boolean"
           },
           "failureTriageEnabled": {
@@ -469154,6 +470174,26 @@
             ]
           },
           "impactEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
             "oneOf": [
               {
                 "type": "boolean"
@@ -469764,6 +470804,26 @@
               }
             ]
           },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "failureTriageEnabled": {
             "oneOf": [
               {
@@ -470354,6 +471414,12 @@
           "impactEnabled": {
             "type": "boolean"
           },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
+            "type": "boolean"
+          },
           "failureTriageEnabled": {
             "type": "boolean"
           },
@@ -470761,6 +471827,12 @@
             "type": "boolean"
           },
           "impactEnabled": {
+            "type": "boolean"
+          },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
             "type": "boolean"
           },
           "failureTriageEnabled": {
@@ -471193,6 +472265,26 @@
             ]
           },
           "impactEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
             "oneOf": [
               {
                 "type": "boolean"
@@ -471803,6 +472895,26 @@
               }
             ]
           },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "failureTriageEnabled": {
             "oneOf": [
               {
@@ -472393,6 +473505,12 @@
           "impactEnabled": {
             "type": "boolean"
           },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
+            "type": "boolean"
+          },
           "failureTriageEnabled": {
             "type": "boolean"
           },
@@ -472790,6 +473908,12 @@
             "type": "boolean"
           },
           "impactEnabled": {
+            "type": "boolean"
+          },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
             "type": "boolean"
           },
           "failureTriageEnabled": {
@@ -473225,6 +474349,26 @@
             ]
           },
           "impactEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
             "oneOf": [
               {
                 "type": "boolean"
@@ -473822,6 +474966,26 @@
               }
             ]
           },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "failureTriageEnabled": {
             "oneOf": [
               {
@@ -474338,6 +475502,12 @@
             "type": "boolean"
           },
           "impactEnabled": {
+            "type": "boolean"
+          },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
             "type": "boolean"
           },
           "failureTriageEnabled": {
@@ -474901,6 +476071,26 @@
             ]
           },
           "impactEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
             "oneOf": [
               {
                 "type": "boolean"
@@ -475520,6 +476710,12 @@
           "impactEnabled": {
             "type": "boolean"
           },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
+            "type": "boolean"
+          },
           "failureTriageEnabled": {
             "type": "boolean"
           },
@@ -475927,6 +477123,12 @@
             "type": "boolean"
           },
           "impactEnabled": {
+            "type": "boolean"
+          },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
             "type": "boolean"
           },
           "failureTriageEnabled": {
@@ -476359,6 +477561,26 @@
             ]
           },
           "impactEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
             "oneOf": [
               {
                 "type": "boolean"
@@ -476969,6 +478191,26 @@
               }
             ]
           },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "failureTriageEnabled": {
             "oneOf": [
               {
@@ -477559,6 +478801,12 @@
           "impactEnabled": {
             "type": "boolean"
           },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
+            "type": "boolean"
+          },
           "failureTriageEnabled": {
             "type": "boolean"
           },
@@ -477966,6 +479214,12 @@
             "type": "boolean"
           },
           "impactEnabled": {
+            "type": "boolean"
+          },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
             "type": "boolean"
           },
           "failureTriageEnabled": {
@@ -478398,6 +479652,26 @@
             ]
           },
           "impactEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
             "oneOf": [
               {
                 "type": "boolean"
@@ -479008,6 +480282,26 @@
               }
             ]
           },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "failureTriageEnabled": {
             "oneOf": [
               {
@@ -479598,6 +480892,12 @@
           "impactEnabled": {
             "type": "boolean"
           },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
+            "type": "boolean"
+          },
           "failureTriageEnabled": {
             "type": "boolean"
           },
@@ -480005,6 +481305,12 @@
             "type": "boolean"
           },
           "impactEnabled": {
+            "type": "boolean"
+          },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
             "type": "boolean"
           },
           "failureTriageEnabled": {
@@ -480437,6 +481743,26 @@
             ]
           },
           "impactEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
             "oneOf": [
               {
                 "type": "boolean"
@@ -481047,6 +482373,26 @@
               }
             ]
           },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "failureTriageEnabled": {
             "oneOf": [
               {
@@ -481637,6 +482983,12 @@
           "impactEnabled": {
             "type": "boolean"
           },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
+            "type": "boolean"
+          },
           "failureTriageEnabled": {
             "type": "boolean"
           },
@@ -482044,6 +483396,12 @@
             "type": "boolean"
           },
           "impactEnabled": {
+            "type": "boolean"
+          },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
             "type": "boolean"
           },
           "failureTriageEnabled": {
@@ -482476,6 +483834,26 @@
             ]
           },
           "impactEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
             "oneOf": [
               {
                 "type": "boolean"
@@ -483086,6 +484464,26 @@
               }
             ]
           },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "failureTriageEnabled": {
             "oneOf": [
               {
@@ -483676,6 +485074,12 @@
           "impactEnabled": {
             "type": "boolean"
           },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
+            "type": "boolean"
+          },
           "failureTriageEnabled": {
             "type": "boolean"
           },
@@ -484083,6 +485487,12 @@
             "type": "boolean"
           },
           "impactEnabled": {
+            "type": "boolean"
+          },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
             "type": "boolean"
           },
           "failureTriageEnabled": {
@@ -484515,6 +485925,26 @@
             ]
           },
           "impactEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
             "oneOf": [
               {
                 "type": "boolean"
@@ -485125,6 +486555,26 @@
               }
             ]
           },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "failureTriageEnabled": {
             "oneOf": [
               {
@@ -485715,6 +487165,12 @@
           "impactEnabled": {
             "type": "boolean"
           },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
+            "type": "boolean"
+          },
           "failureTriageEnabled": {
             "type": "boolean"
           },
@@ -486122,6 +487578,12 @@
             "type": "boolean"
           },
           "impactEnabled": {
+            "type": "boolean"
+          },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
             "type": "boolean"
           },
           "failureTriageEnabled": {
@@ -486554,6 +488016,26 @@
             ]
           },
           "impactEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
             "oneOf": [
               {
                 "type": "boolean"
@@ -487164,6 +488646,26 @@
               }
             ]
           },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "failureTriageEnabled": {
             "oneOf": [
               {
@@ -487754,6 +489256,12 @@
           "impactEnabled": {
             "type": "boolean"
           },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
+            "type": "boolean"
+          },
           "failureTriageEnabled": {
             "type": "boolean"
           },
@@ -488161,6 +489669,12 @@
             "type": "boolean"
           },
           "impactEnabled": {
+            "type": "boolean"
+          },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
             "type": "boolean"
           },
           "failureTriageEnabled": {
@@ -488593,6 +490107,26 @@
             ]
           },
           "impactEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
             "oneOf": [
               {
                 "type": "boolean"
@@ -489203,6 +490737,26 @@
               }
             ]
           },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "failureTriageEnabled": {
             "oneOf": [
               {
@@ -489793,6 +491347,12 @@
           "impactEnabled": {
             "type": "boolean"
           },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
+            "type": "boolean"
+          },
           "failureTriageEnabled": {
             "type": "boolean"
           },
@@ -490200,6 +491760,12 @@
             "type": "boolean"
           },
           "impactEnabled": {
+            "type": "boolean"
+          },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
             "type": "boolean"
           },
           "failureTriageEnabled": {
@@ -490632,6 +492198,26 @@
             ]
           },
           "impactEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
             "oneOf": [
               {
                 "type": "boolean"
@@ -491242,6 +492828,26 @@
               }
             ]
           },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "failureTriageEnabled": {
             "oneOf": [
               {
@@ -491832,6 +493438,12 @@
           "impactEnabled": {
             "type": "boolean"
           },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
+            "type": "boolean"
+          },
           "failureTriageEnabled": {
             "type": "boolean"
           },
@@ -492239,6 +493851,12 @@
             "type": "boolean"
           },
           "impactEnabled": {
+            "type": "boolean"
+          },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
             "type": "boolean"
           },
           "failureTriageEnabled": {
@@ -492671,6 +494289,26 @@
             ]
           },
           "impactEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
             "oneOf": [
               {
                 "type": "boolean"
@@ -493281,6 +494919,26 @@
               }
             ]
           },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "failureTriageEnabled": {
             "oneOf": [
               {
@@ -493871,6 +495529,12 @@
           "impactEnabled": {
             "type": "boolean"
           },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
+            "type": "boolean"
+          },
           "failureTriageEnabled": {
             "type": "boolean"
           },
@@ -494278,6 +495942,12 @@
             "type": "boolean"
           },
           "impactEnabled": {
+            "type": "boolean"
+          },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
             "type": "boolean"
           },
           "failureTriageEnabled": {
@@ -494710,6 +496380,26 @@
             ]
           },
           "impactEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
             "oneOf": [
               {
                 "type": "boolean"
@@ -495320,6 +497010,26 @@
               }
             ]
           },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "failureTriageEnabled": {
             "oneOf": [
               {
@@ -495910,6 +497620,12 @@
           "impactEnabled": {
             "type": "boolean"
           },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
+            "type": "boolean"
+          },
           "failureTriageEnabled": {
             "type": "boolean"
           },
@@ -496317,6 +498033,12 @@
             "type": "boolean"
           },
           "impactEnabled": {
+            "type": "boolean"
+          },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
             "type": "boolean"
           },
           "failureTriageEnabled": {
@@ -496749,6 +498471,26 @@
             ]
           },
           "impactEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
             "oneOf": [
               {
                 "type": "boolean"
@@ -497359,6 +499101,26 @@
               }
             ]
           },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "failureTriageEnabled": {
             "oneOf": [
               {
@@ -497949,6 +499711,12 @@
           "impactEnabled": {
             "type": "boolean"
           },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
+            "type": "boolean"
+          },
           "failureTriageEnabled": {
             "type": "boolean"
           },
@@ -498356,6 +500124,12 @@
             "type": "boolean"
           },
           "impactEnabled": {
+            "type": "boolean"
+          },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
             "type": "boolean"
           },
           "failureTriageEnabled": {
@@ -498788,6 +500562,26 @@
             ]
           },
           "impactEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
             "oneOf": [
               {
                 "type": "boolean"
@@ -499398,6 +501192,26 @@
               }
             ]
           },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "failureTriageEnabled": {
             "oneOf": [
               {
@@ -499988,6 +501802,12 @@
           "impactEnabled": {
             "type": "boolean"
           },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
+            "type": "boolean"
+          },
           "failureTriageEnabled": {
             "type": "boolean"
           },
@@ -500395,6 +502215,12 @@
             "type": "boolean"
           },
           "impactEnabled": {
+            "type": "boolean"
+          },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
             "type": "boolean"
           },
           "failureTriageEnabled": {
@@ -500827,6 +502653,26 @@
             ]
           },
           "impactEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
             "oneOf": [
               {
                 "type": "boolean"
@@ -501437,6 +503283,26 @@
               }
             ]
           },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "failureTriageEnabled": {
             "oneOf": [
               {
@@ -502027,6 +503893,12 @@
           "impactEnabled": {
             "type": "boolean"
           },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
+            "type": "boolean"
+          },
           "failureTriageEnabled": {
             "type": "boolean"
           },
@@ -502434,6 +504306,12 @@
             "type": "boolean"
           },
           "impactEnabled": {
+            "type": "boolean"
+          },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
             "type": "boolean"
           },
           "failureTriageEnabled": {
@@ -502866,6 +504744,26 @@
             ]
           },
           "impactEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
             "oneOf": [
               {
                 "type": "boolean"
@@ -503476,6 +505374,26 @@
               }
             ]
           },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "failureTriageEnabled": {
             "oneOf": [
               {
@@ -504066,6 +505984,12 @@
           "impactEnabled": {
             "type": "boolean"
           },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
+            "type": "boolean"
+          },
           "failureTriageEnabled": {
             "type": "boolean"
           },
@@ -504463,6 +506387,12 @@
             "type": "boolean"
           },
           "impactEnabled": {
+            "type": "boolean"
+          },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
             "type": "boolean"
           },
           "failureTriageEnabled": {
@@ -504898,6 +506828,26 @@
             ]
           },
           "impactEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
             "oneOf": [
               {
                 "type": "boolean"
@@ -505495,6 +507445,26 @@
               }
             ]
           },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "failureTriageEnabled": {
             "oneOf": [
               {
@@ -506011,6 +507981,12 @@
             "type": "boolean"
           },
           "impactEnabled": {
+            "type": "boolean"
+          },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
             "type": "boolean"
           },
           "failureTriageEnabled": {
@@ -506574,6 +508550,26 @@
             ]
           },
           "impactEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
             "oneOf": [
               {
                 "type": "boolean"
@@ -507193,6 +509189,12 @@
           "impactEnabled": {
             "type": "boolean"
           },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
+            "type": "boolean"
+          },
           "failureTriageEnabled": {
             "type": "boolean"
           },
@@ -507600,6 +509602,12 @@
             "type": "boolean"
           },
           "impactEnabled": {
+            "type": "boolean"
+          },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
             "type": "boolean"
           },
           "failureTriageEnabled": {
@@ -508032,6 +510040,26 @@
             ]
           },
           "impactEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
             "oneOf": [
               {
                 "type": "boolean"
@@ -508633,6 +510661,26 @@
             ]
           },
           "impactEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
             "oneOf": [
               {
                 "type": "boolean"
@@ -509252,6 +511300,12 @@
           "impactEnabled": {
             "type": "boolean"
           },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
+            "type": "boolean"
+          },
           "failureTriageEnabled": {
             "type": "boolean"
           },
@@ -509659,6 +511713,12 @@
             "type": "boolean"
           },
           "impactEnabled": {
+            "type": "boolean"
+          },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
             "type": "boolean"
           },
           "failureTriageEnabled": {
@@ -510091,6 +512151,26 @@
             ]
           },
           "impactEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
             "oneOf": [
               {
                 "type": "boolean"
@@ -510701,6 +512781,26 @@
               }
             ]
           },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "failureTriageEnabled": {
             "oneOf": [
               {
@@ -511291,6 +513391,12 @@
           "impactEnabled": {
             "type": "boolean"
           },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
+            "type": "boolean"
+          },
           "failureTriageEnabled": {
             "type": "boolean"
           },
@@ -511698,6 +513804,12 @@
             "type": "boolean"
           },
           "impactEnabled": {
+            "type": "boolean"
+          },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
             "type": "boolean"
           },
           "failureTriageEnabled": {
@@ -512130,6 +514242,26 @@
             ]
           },
           "impactEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
             "oneOf": [
               {
                 "type": "boolean"
@@ -512731,6 +514863,26 @@
             ]
           },
           "impactEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
             "oneOf": [
               {
                 "type": "boolean"
@@ -513350,6 +515502,12 @@
           "impactEnabled": {
             "type": "boolean"
           },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
+            "type": "boolean"
+          },
           "failureTriageEnabled": {
             "type": "boolean"
           },
@@ -513757,6 +515915,12 @@
             "type": "boolean"
           },
           "impactEnabled": {
+            "type": "boolean"
+          },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
             "type": "boolean"
           },
           "failureTriageEnabled": {
@@ -514189,6 +516353,26 @@
             ]
           },
           "impactEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
             "oneOf": [
               {
                 "type": "boolean"
@@ -514799,6 +516983,26 @@
               }
             ]
           },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "failureTriageEnabled": {
             "oneOf": [
               {
@@ -515389,6 +517593,12 @@
           "impactEnabled": {
             "type": "boolean"
           },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
+            "type": "boolean"
+          },
           "failureTriageEnabled": {
             "type": "boolean"
           },
@@ -515796,6 +518006,12 @@
             "type": "boolean"
           },
           "impactEnabled": {
+            "type": "boolean"
+          },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
             "type": "boolean"
           },
           "failureTriageEnabled": {
@@ -516228,6 +518444,26 @@
             ]
           },
           "impactEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
             "oneOf": [
               {
                 "type": "boolean"
@@ -516829,6 +519065,26 @@
             ]
           },
           "impactEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
             "oneOf": [
               {
                 "type": "boolean"
@@ -517448,6 +519704,12 @@
           "impactEnabled": {
             "type": "boolean"
           },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
+            "type": "boolean"
+          },
           "failureTriageEnabled": {
             "type": "boolean"
           },
@@ -517855,6 +520117,12 @@
             "type": "boolean"
           },
           "impactEnabled": {
+            "type": "boolean"
+          },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
             "type": "boolean"
           },
           "failureTriageEnabled": {
@@ -518287,6 +520555,26 @@
             ]
           },
           "impactEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
             "oneOf": [
               {
                 "type": "boolean"
@@ -518897,6 +521185,26 @@
               }
             ]
           },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "failureTriageEnabled": {
             "oneOf": [
               {
@@ -519487,6 +521795,12 @@
           "impactEnabled": {
             "type": "boolean"
           },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
+            "type": "boolean"
+          },
           "failureTriageEnabled": {
             "type": "boolean"
           },
@@ -519894,6 +522208,12 @@
             "type": "boolean"
           },
           "impactEnabled": {
+            "type": "boolean"
+          },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
             "type": "boolean"
           },
           "failureTriageEnabled": {
@@ -520326,6 +522646,26 @@
             ]
           },
           "impactEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
             "oneOf": [
               {
                 "type": "boolean"
@@ -520936,6 +523276,26 @@
               }
             ]
           },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "failureTriageEnabled": {
             "oneOf": [
               {
@@ -521526,6 +523886,12 @@
           "impactEnabled": {
             "type": "boolean"
           },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
+            "type": "boolean"
+          },
           "failureTriageEnabled": {
             "type": "boolean"
           },
@@ -521933,6 +524299,12 @@
             "type": "boolean"
           },
           "impactEnabled": {
+            "type": "boolean"
+          },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
             "type": "boolean"
           },
           "failureTriageEnabled": {
@@ -522365,6 +524737,26 @@
             ]
           },
           "impactEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
             "oneOf": [
               {
                 "type": "boolean"
@@ -522975,6 +525367,26 @@
               }
             ]
           },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "failureTriageEnabled": {
             "oneOf": [
               {
@@ -523565,6 +525977,12 @@
           "impactEnabled": {
             "type": "boolean"
           },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
+            "type": "boolean"
+          },
           "failureTriageEnabled": {
             "type": "boolean"
           },
@@ -523972,6 +526390,12 @@
             "type": "boolean"
           },
           "impactEnabled": {
+            "type": "boolean"
+          },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
             "type": "boolean"
           },
           "failureTriageEnabled": {
@@ -524404,6 +526828,26 @@
             ]
           },
           "impactEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
             "oneOf": [
               {
                 "type": "boolean"
@@ -525005,6 +527449,26 @@
             ]
           },
           "impactEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
             "oneOf": [
               {
                 "type": "boolean"
@@ -525624,6 +528088,12 @@
           "impactEnabled": {
             "type": "boolean"
           },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
+            "type": "boolean"
+          },
           "failureTriageEnabled": {
             "type": "boolean"
           },
@@ -526031,6 +528501,12 @@
             "type": "boolean"
           },
           "impactEnabled": {
+            "type": "boolean"
+          },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
             "type": "boolean"
           },
           "failureTriageEnabled": {
@@ -526463,6 +528939,26 @@
             ]
           },
           "impactEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
             "oneOf": [
               {
                 "type": "boolean"
@@ -527064,6 +529560,26 @@
             ]
           },
           "impactEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
             "oneOf": [
               {
                 "type": "boolean"
@@ -527683,6 +530199,12 @@
           "impactEnabled": {
             "type": "boolean"
           },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
+            "type": "boolean"
+          },
           "failureTriageEnabled": {
             "type": "boolean"
           },
@@ -528090,6 +530612,12 @@
             "type": "boolean"
           },
           "impactEnabled": {
+            "type": "boolean"
+          },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
             "type": "boolean"
           },
           "failureTriageEnabled": {
@@ -528522,6 +531050,26 @@
             ]
           },
           "impactEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
             "oneOf": [
               {
                 "type": "boolean"
@@ -529123,6 +531671,26 @@
             ]
           },
           "impactEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
             "oneOf": [
               {
                 "type": "boolean"
@@ -529742,6 +532310,12 @@
           "impactEnabled": {
             "type": "boolean"
           },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
+            "type": "boolean"
+          },
           "failureTriageEnabled": {
             "type": "boolean"
           },
@@ -530149,6 +532723,12 @@
             "type": "boolean"
           },
           "impactEnabled": {
+            "type": "boolean"
+          },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
             "type": "boolean"
           },
           "failureTriageEnabled": {
@@ -530581,6 +533161,26 @@
             ]
           },
           "impactEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
             "oneOf": [
               {
                 "type": "boolean"
@@ -531191,6 +533791,26 @@
               }
             ]
           },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "failureTriageEnabled": {
             "oneOf": [
               {
@@ -531781,6 +534401,12 @@
           "impactEnabled": {
             "type": "boolean"
           },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
+            "type": "boolean"
+          },
           "failureTriageEnabled": {
             "type": "boolean"
           },
@@ -532178,6 +534804,12 @@
             "type": "boolean"
           },
           "impactEnabled": {
+            "type": "boolean"
+          },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
             "type": "boolean"
           },
           "failureTriageEnabled": {
@@ -532613,6 +535245,26 @@
             ]
           },
           "impactEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
             "oneOf": [
               {
                 "type": "boolean"
@@ -533210,6 +535862,26 @@
               }
             ]
           },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "failureTriageEnabled": {
             "oneOf": [
               {
@@ -533726,6 +536398,12 @@
             "type": "boolean"
           },
           "impactEnabled": {
+            "type": "boolean"
+          },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
             "type": "boolean"
           },
           "failureTriageEnabled": {
@@ -534289,6 +536967,26 @@
             ]
           },
           "impactEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
             "oneOf": [
               {
                 "type": "boolean"
@@ -534908,6 +537606,12 @@
           "impactEnabled": {
             "type": "boolean"
           },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
+            "type": "boolean"
+          },
           "failureTriageEnabled": {
             "type": "boolean"
           },
@@ -535315,6 +538019,12 @@
             "type": "boolean"
           },
           "impactEnabled": {
+            "type": "boolean"
+          },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
             "type": "boolean"
           },
           "failureTriageEnabled": {
@@ -535740,6 +538450,26 @@
             ]
           },
           "impactEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
             "oneOf": [
               {
                 "type": "boolean"
@@ -536350,6 +539080,26 @@
               }
             ]
           },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "failureTriageEnabled": {
             "oneOf": [
               {
@@ -536863,6 +539613,12 @@
             "type": "boolean"
           },
           "impactEnabled": {
+            "type": "boolean"
+          },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
             "type": "boolean"
           },
           "failureTriageEnabled": {
@@ -537429,6 +540185,26 @@
             ]
           },
           "impactEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
             "oneOf": [
               {
                 "type": "boolean"
@@ -538035,6 +540811,12 @@
           "impactEnabled": {
             "type": "boolean"
           },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
+            "type": "boolean"
+          },
           "failureTriageEnabled": {
             "type": "boolean"
           },
@@ -538442,6 +541224,12 @@
             "type": "boolean"
           },
           "impactEnabled": {
+            "type": "boolean"
+          },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
             "type": "boolean"
           },
           "failureTriageEnabled": {
@@ -538867,6 +541655,26 @@
             ]
           },
           "impactEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
             "oneOf": [
               {
                 "type": "boolean"
@@ -539477,6 +542285,26 @@
               }
             ]
           },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "failureTriageEnabled": {
             "oneOf": [
               {
@@ -539990,6 +542818,12 @@
             "type": "boolean"
           },
           "impactEnabled": {
+            "type": "boolean"
+          },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
             "type": "boolean"
           },
           "failureTriageEnabled": {
@@ -540556,6 +543390,26 @@
             ]
           },
           "impactEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
             "oneOf": [
               {
                 "type": "boolean"
@@ -541162,6 +544016,12 @@
           "impactEnabled": {
             "type": "boolean"
           },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
+            "type": "boolean"
+          },
           "failureTriageEnabled": {
             "type": "boolean"
           },
@@ -541569,6 +544429,12 @@
             "type": "boolean"
           },
           "impactEnabled": {
+            "type": "boolean"
+          },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
             "type": "boolean"
           },
           "failureTriageEnabled": {
@@ -542001,6 +544867,26 @@
             ]
           },
           "impactEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
             "oneOf": [
               {
                 "type": "boolean"
@@ -542611,6 +545497,26 @@
               }
             ]
           },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "failureTriageEnabled": {
             "oneOf": [
               {
@@ -543201,6 +546107,12 @@
           "impactEnabled": {
             "type": "boolean"
           },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
+            "type": "boolean"
+          },
           "failureTriageEnabled": {
             "type": "boolean"
           },
@@ -543608,6 +546520,12 @@
             "type": "boolean"
           },
           "impactEnabled": {
+            "type": "boolean"
+          },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
             "type": "boolean"
           },
           "failureTriageEnabled": {
@@ -544040,6 +546958,26 @@
             ]
           },
           "impactEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
             "oneOf": [
               {
                 "type": "boolean"
@@ -544650,6 +547588,26 @@
               }
             ]
           },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "failureTriageEnabled": {
             "oneOf": [
               {
@@ -545240,6 +548198,12 @@
           "impactEnabled": {
             "type": "boolean"
           },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
+            "type": "boolean"
+          },
           "failureTriageEnabled": {
             "type": "boolean"
           },
@@ -545647,6 +548611,12 @@
             "type": "boolean"
           },
           "impactEnabled": {
+            "type": "boolean"
+          },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
             "type": "boolean"
           },
           "failureTriageEnabled": {
@@ -546079,6 +549049,26 @@
             ]
           },
           "impactEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
             "oneOf": [
               {
                 "type": "boolean"
@@ -546689,6 +549679,26 @@
               }
             ]
           },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "failureTriageEnabled": {
             "oneOf": [
               {
@@ -547279,6 +550289,12 @@
           "impactEnabled": {
             "type": "boolean"
           },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
+            "type": "boolean"
+          },
           "failureTriageEnabled": {
             "type": "boolean"
           },
@@ -547686,6 +550702,12 @@
             "type": "boolean"
           },
           "impactEnabled": {
+            "type": "boolean"
+          },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
             "type": "boolean"
           },
           "failureTriageEnabled": {
@@ -548118,6 +551140,26 @@
             ]
           },
           "impactEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
             "oneOf": [
               {
                 "type": "boolean"
@@ -548728,6 +551770,26 @@
               }
             ]
           },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "failureTriageEnabled": {
             "oneOf": [
               {
@@ -549318,6 +552380,12 @@
           "impactEnabled": {
             "type": "boolean"
           },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
+            "type": "boolean"
+          },
           "failureTriageEnabled": {
             "type": "boolean"
           },
@@ -549725,6 +552793,12 @@
             "type": "boolean"
           },
           "impactEnabled": {
+            "type": "boolean"
+          },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
             "type": "boolean"
           },
           "failureTriageEnabled": {
@@ -550157,6 +553231,26 @@
             ]
           },
           "impactEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
             "oneOf": [
               {
                 "type": "boolean"
@@ -550767,6 +553861,26 @@
               }
             ]
           },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "failureTriageEnabled": {
             "oneOf": [
               {
@@ -551357,6 +554471,12 @@
           "impactEnabled": {
             "type": "boolean"
           },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
+            "type": "boolean"
+          },
           "failureTriageEnabled": {
             "type": "boolean"
           },
@@ -551764,6 +554884,12 @@
             "type": "boolean"
           },
           "impactEnabled": {
+            "type": "boolean"
+          },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
             "type": "boolean"
           },
           "failureTriageEnabled": {
@@ -552196,6 +555322,26 @@
             ]
           },
           "impactEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
             "oneOf": [
               {
                 "type": "boolean"
@@ -552806,6 +555952,26 @@
               }
             ]
           },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "failureTriageEnabled": {
             "oneOf": [
               {
@@ -553396,6 +556562,12 @@
           "impactEnabled": {
             "type": "boolean"
           },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
+            "type": "boolean"
+          },
           "failureTriageEnabled": {
             "type": "boolean"
           },
@@ -553803,6 +556975,12 @@
             "type": "boolean"
           },
           "impactEnabled": {
+            "type": "boolean"
+          },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
             "type": "boolean"
           },
           "failureTriageEnabled": {
@@ -554235,6 +557413,26 @@
             ]
           },
           "impactEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
             "oneOf": [
               {
                 "type": "boolean"
@@ -554836,6 +558034,26 @@
             ]
           },
           "impactEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
             "oneOf": [
               {
                 "type": "boolean"
@@ -555455,6 +558673,12 @@
           "impactEnabled": {
             "type": "boolean"
           },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
+            "type": "boolean"
+          },
           "failureTriageEnabled": {
             "type": "boolean"
           },
@@ -555862,6 +559086,12 @@
             "type": "boolean"
           },
           "impactEnabled": {
+            "type": "boolean"
+          },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "aiUseSystemDefault": {
             "type": "boolean"
           },
           "failureTriageEnabled": {
@@ -556294,6 +559524,26 @@
             ]
           },
           "impactEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
             "oneOf": [
               {
                 "type": "boolean"
@@ -556895,6 +560145,26 @@
             ]
           },
           "impactEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "aiUseSystemDefault": {
             "oneOf": [
               {
                 "type": "boolean"

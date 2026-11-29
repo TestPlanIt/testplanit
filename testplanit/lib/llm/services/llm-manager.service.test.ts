@@ -152,6 +152,9 @@ const createMockDb = () => ({
   projectLlmIntegration: {
     findFirst: vi.fn(),
   },
+  projects: {
+    findUnique: vi.fn(),
+  },
 });
 
 describe("LlmManager", () => {
@@ -1056,6 +1059,113 @@ describe("LlmManager", () => {
         1
       );
       expect(result).toBeNull();
+    });
+
+    it("returns null for a project with AI switched off, before any level is read", async () => {
+      resolveDb.projects.findUnique.mockResolvedValue({ aiEnabled: false });
+      resolveDb.llmFeatureConfig.findUnique.mockResolvedValue({
+        enabled: true,
+        llmIntegrationId: 10,
+        llmIntegration: { isDeleted: false, status: "ACTIVE" },
+      });
+      resolveDb.projectLlmIntegration.findFirst.mockResolvedValue({
+        llmIntegrationId: 5,
+      });
+      resolveDb.llmProviderConfig.findFirst.mockResolvedValue({
+        llmIntegrationId: 1,
+      });
+
+      const result = await resolveManager.resolveIntegration(
+        "test_case_generation",
+        1,
+        { llmIntegrationId: 7 }
+      );
+
+      expect(result).toBeNull();
+      expect(resolveDb.llmFeatureConfig.findUnique).not.toHaveBeenCalled();
+      expect(resolveDb.projectLlmIntegration.findFirst).not.toHaveBeenCalled();
+    });
+
+    it("still falls back to the system default for a project with AI on and no model of its own", async () => {
+      resolveDb.projects.findUnique.mockResolvedValue({ aiEnabled: true });
+      resolveDb.llmFeatureConfig.findUnique.mockResolvedValue(null);
+      resolveDb.projectLlmIntegration.findFirst.mockResolvedValue(null);
+      resolveDb.llmProviderConfig.findFirst.mockResolvedValue({
+        llmIntegrationId: 1,
+      });
+
+      const result = await resolveManager.resolveIntegration(
+        "failure_triage",
+        1
+      );
+
+      expect(result).toEqual({ integrationId: 1 });
+    });
+  });
+
+  describe("getProjectAiGate", () => {
+    let gateManager: LlmManager;
+    let gateDb: ReturnType<typeof createMockDb>;
+
+    beforeEach(() => {
+      gateDb = createMockDb();
+      gateManager = LlmManager.createForWorker(gateDb as unknown as DbClient);
+    });
+
+    it("is closed when AI is switched off, and offers no system default", async () => {
+      gateDb.projects.findUnique.mockResolvedValue({
+        aiEnabled: false,
+        aiUseSystemDefault: true,
+      });
+      gateDb.llmProviderConfig.findFirst.mockResolvedValue({
+        llmIntegrationId: 1,
+      });
+
+      expect(await gateManager.getProjectAiGate(1)).toEqual({
+        enabled: false,
+        systemDefaultModelId: null,
+      });
+      expect(await gateManager.isProjectAiEnabled(1)).toBe(false);
+    });
+
+    it("does not offer the system default to a project that never chose it", async () => {
+      gateDb.projects.findUnique.mockResolvedValue({
+        aiEnabled: true,
+        aiUseSystemDefault: false,
+      });
+      gateDb.llmProviderConfig.findFirst.mockResolvedValue({
+        llmIntegrationId: 1,
+      });
+
+      expect(await gateManager.getProjectAiGate(1)).toEqual({
+        enabled: true,
+        systemDefaultModelId: null,
+      });
+      expect(gateDb.llmProviderConfig.findFirst).not.toHaveBeenCalled();
+    });
+
+    it("offers the system default to a project that uses it", async () => {
+      gateDb.projects.findUnique.mockResolvedValue({
+        aiEnabled: true,
+        aiUseSystemDefault: true,
+      });
+      gateDb.llmProviderConfig.findFirst.mockResolvedValue({
+        llmIntegrationId: 1,
+      });
+
+      expect(await gateManager.getProjectAiGate(1)).toEqual({
+        enabled: true,
+        systemDefaultModelId: 1,
+      });
+    });
+
+    it("stays open when the project row cannot be read", async () => {
+      gateDb.projects.findUnique.mockResolvedValue(null);
+
+      expect(await gateManager.getProjectAiGate(1)).toEqual({
+        enabled: true,
+        systemDefaultModelId: null,
+      });
     });
   });
 });

@@ -101,6 +101,7 @@ import { fetchSignedUrl } from "~/utils/fetchSignedUrl";
 import { ensureTipTapJSON } from "~/utils/tiptapConversion";
 import { generateHTMLFallback } from "~/utils/tiptapToHtml";
 import { apiFetch } from "~/lib/basePath";
+import { useProjectAi } from "~/hooks/useProjectAi";
 
 interface ImportCasesWizardProps {
   onImportComplete?: () => void;
@@ -545,13 +546,7 @@ export function ImportCasesWizard({
   }, [currentPage, effectiveImportRows, fieldMappings, projectId]);
 
   // Check if project has an active LLM integration (for markdown parsing)
-  const { data: projectLlmIntegrations } = useClientQueries(
-    schema
-  ).projectLlmIntegration.useFindMany({
-    where: { projectId, isActive: true },
-  });
-  const hasLlmIntegration =
-    projectLlmIntegrations && projectLlmIntegrations.length > 0;
+  const hasLlmIntegration = useProjectAi(projectId).model !== null;
 
   // Get template fields for mapping
   const selectedTemplate = templates?.find(

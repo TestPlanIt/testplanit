@@ -762,6 +762,10 @@ model Projects {
     defaultCaseExportTemplate        CaseExportTemplate?                   @relation("ProjectDefaultExportTemplate", fields: [defaultCaseExportTemplateId], references: [id], onDelete: SetNull)
     quickScriptEnabled               Boolean                               @default(false)
     impactEnabled                    Boolean                               @default(false)
+    /// Off stops every AI feature in the project, whatever model is configured.
+    aiEnabled                        Boolean                               @default(true) @deny('update', auth().access != 'ADMIN' && !(id in auth().adminProjectIds) && creator.id != auth().id)
+    /// With no model of its own, the project's screens use the system default model.
+    aiUseSystemDefault               Boolean                               @default(false) @deny('update', auth().access != 'ADMIN' && !(id in auth().adminProjectIds) && creator.id != auth().id)
     /// Group automated failures into signatures (deterministic, no LLM cost).
     failureTriageEnabled             Boolean                               @default(true) @deny('update', auth().access != 'ADMIN' && !(id in auth().adminProjectIds) && creator.id != auth().id)
     /// Ask the project's LLM to classify new signatures as they appear.

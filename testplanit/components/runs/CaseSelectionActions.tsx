@@ -16,6 +16,7 @@ import { useTranslations } from "next-intl";
 import { useCallback, useMemo, useState } from "react";
 import { schema } from "~/zenstack/schema";
 import { MagicSelectDialog } from "./MagicSelectDialog";
+import { useProjectAi } from "~/hooks/useProjectAi";
 
 type SelectionSource = "magic" | "impact" | "risk";
 
@@ -60,7 +61,7 @@ export function CaseSelectionActions({
     null
   );
 
-  // One query for all three gates; each button used to ask on its own.
+  // One query for the impact and risk gates; each button used to ask on its own.
   const { data: project, isLoading } = useClientQueries(
     schema
   ).projects.useFindFirst({
@@ -68,11 +69,6 @@ export function CaseSelectionActions({
     select: {
       impactEnabled: true,
       riskScoringEnabled: true,
-      projectLlmIntegrations: {
-        where: { isActive: true },
-        take: 1,
-        select: { id: true },
-      },
       codeRepositoryConfigs: {
         where: { purpose: "IMPACT" },
         orderBy: { id: "asc" },
@@ -118,7 +114,7 @@ export function CaseSelectionActions({
     [merge, onAnalysisAccepted]
   );
 
-  const hasLlm = (project?.projectLlmIntegrations?.length ?? 0) > 0;
+  const hasLlm = useProjectAi(projectId).model !== null;
 
   const actions = useMemo<OverflowAction[]>(
     () => [

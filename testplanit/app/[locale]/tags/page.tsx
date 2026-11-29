@@ -31,6 +31,8 @@ import { cn } from "~/utils";
 import { useTagColumns } from "./columns";
 import { apiFetch } from "~/lib/basePath";
 import { CountsLoadingProvider } from "@/components/tables/CountsLoading";
+import { useSystemDefaultAiModel } from "~/hooks/useProjectAi";
+import { projectAiModelId } from "~/utils/projectAi";
 
 const PAGE_SIZE = 50;
 
@@ -64,12 +66,13 @@ function Tags() {
     include: {
       projectLlmIntegrations: {
         where: { isActive: true },
-        select: { id: true },
+        select: { llmIntegrationId: true },
         take: 1,
       },
     },
     orderBy: [{ isCompleted: "asc" }, { name: "asc" }],
   });
+  const { model: systemDefaultAiModel } = useSystemDefaultAiModel();
 
   const [searchString, setSearchString] = useState("");
   const debouncedSearchString = useDebounce(searchString, 500);
@@ -375,8 +378,13 @@ function Tags() {
                   <CommandGroup className="max-h-[600px] overflow-y-auto">
                     {(projects || []).map((p) => {
                       const hasLlm =
-                        p.projectLlmIntegrations &&
-                        p.projectLlmIntegrations.length > 0;
+                        projectAiModelId({
+                          aiEnabled: p.aiEnabled,
+                          aiUseSystemDefault: p.aiUseSystemDefault,
+                          ownModelId:
+                            p.projectLlmIntegrations[0]?.llmIntegrationId,
+                          systemDefaultModelId: systemDefaultAiModel?.id,
+                        }) !== null;
                       return (
                         <CommandItem
                           key={p.id}

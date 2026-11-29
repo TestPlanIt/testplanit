@@ -5,6 +5,8 @@ import { z } from "zod/v4";
 import { getEnhancedDb } from "~/lib/auth/utils";
 import { updateAuditContext } from "~/lib/auditContext";
 import { withAuditContext } from "~/lib/auditContextWrappers";
+import { baseDb } from "~/lib/db";
+import { LlmManager } from "~/lib/llm/services/llm-manager.service";
 import { getImpactAnalysisQueue } from "~/lib/queues";
 import {
   loadRepoConfigForUser,
@@ -150,16 +152,21 @@ const handlePOST = withAuditContext(
         );
       }
 
-      const aiAvailable = Boolean(
-        await db.projectLlmIntegration.findFirst({
-          where: {
-            projectId,
-            isActive: true,
-            llmIntegration: { status: "ACTIVE", isDeleted: false },
-          },
-          select: { id: true },
-        })
-      );
+      const aiGate =
+        await LlmManager.getInstance(baseDb).getProjectAiGate(projectId);
+      const aiAvailable =
+        aiGate.enabled &&
+        (aiGate.systemDefaultModelId !== null ||
+          Boolean(
+            await db.projectLlmIntegration.findFirst({
+              where: {
+                projectId,
+                isActive: true,
+                llmIntegration: { status: "ACTIVE", isDeleted: false },
+              },
+              select: { id: true },
+            })
+          ));
 
       const started = await startImpactAnalysis(
         db,

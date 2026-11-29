@@ -14,6 +14,7 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
+import { AiModelSelect } from "@/components/AiModelSelect";
 import { HelpPopover } from "@/components/ui/help-popover";
 import { Input } from "@/components/ui/input";
 import {
@@ -111,46 +112,32 @@ export function PromptFeatureSection({ feature }: PromptFeatureSectionProps) {
             render={({ field }) => (
               <FormItem>
                 <FormLabel>{t("llmIntegration")}</FormLabel>
-                <Select
-                  value={field.value ? String(field.value) : ""}
-                  onValueChange={(value) => {
-                    if (value === "__clear__") {
-                      setValue(`prompts.${feature}.llmIntegrationId`, null, {
-                        shouldDirty: true,
-                      });
-                      setValue(`prompts.${feature}.modelOverride`, null, {
-                        shouldDirty: true,
-                      });
-                    } else {
-                      setValue(
-                        `prompts.${feature}.llmIntegrationId`,
-                        parseInt(value),
-                        { shouldDirty: true }
-                      );
-                    }
-                  }}
-                >
-                  <FormControl>
-                    <SelectTrigger>
-                      <SelectValue
-                        placeholder={tCommon("labels.access.projectDefault")}
-                      />
-                    </SelectTrigger>
-                  </FormControl>
-                  <SelectContent>
-                    <SelectItem value="__clear__">
-                      {t("projectDefault")}
-                    </SelectItem>
-                    {integrations?.map((integration: any) => (
-                      <SelectItem
-                        key={integration.id}
-                        value={String(integration.id)}
-                      >
-                        {integration.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <FormControl>
+                  <AiModelSelect
+                    value={field.value ? String(field.value) : ""}
+                    onValueChange={(value) => {
+                      if (value === "__clear__") {
+                        setValue(`prompts.${feature}.llmIntegrationId`, null, {
+                          shouldDirty: true,
+                        });
+                        setValue(`prompts.${feature}.modelOverride`, null, {
+                          shouldDirty: true,
+                        });
+                      } else {
+                        setValue(
+                          `prompts.${feature}.llmIntegrationId`,
+                          parseInt(value),
+                          { shouldDirty: true }
+                        );
+                      }
+                    }}
+                    models={integrations ?? []}
+                    extraOptions={[
+                      { value: "__clear__", label: t("projectDefault") },
+                    ]}
+                    placeholder={tCommon("labels.access.projectDefault")}
+                  />
+                </FormControl>
                 <FormMessage />
               </FormItem>
             )}

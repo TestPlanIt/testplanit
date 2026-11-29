@@ -79,6 +79,15 @@ async function handlePOST(request: NextRequest) {
       );
     }
 
+    const manager = LlmManager.getInstance(baseDb);
+    const aiGate = await manager.getProjectAiGate(parseInt(projectId));
+    if (!aiGate.enabled) {
+      return NextResponse.json(
+        { error: "AI features are turned off for this project" },
+        { status: 403 }
+      );
+    }
+
     // Then verify the LLM integration exists for this project and get config
     const projectLlmIntegration = await baseDb.projectLlmIntegration.findFirst({
       where: {
@@ -95,14 +104,16 @@ async function handlePOST(request: NextRequest) {
       },
     });
 
-    if (!projectLlmIntegration) {
+    const usesSystemDefault =
+      !projectLlmIntegration &&
+      aiGate.systemDefaultModelId === parseInt(llmIntegrationId);
+
+    if (!projectLlmIntegration && !usesSystemDefault) {
       return NextResponse.json(
         { error: "LLM integration not found for this project" },
         { status: 404 }
       );
     }
-
-    const manager = LlmManager.getInstance(baseDb);
 
     // Resolve prompt from database (falls back to hard-coded default)
     const resolver = new PromptResolver(baseDb);
@@ -112,8 +123,11 @@ async function handlePOST(request: NextRequest) {
     );
 
     // Get the configured token limits from the LLM integration
-    const llmProviderConfig =
-      projectLlmIntegration.llmIntegration.llmProviderConfig;
+    const llmProviderConfig = projectLlmIntegration
+      ? projectLlmIntegration.llmIntegration.llmProviderConfig
+      : await baseDb.llmProviderConfig.findFirst({
+          where: { llmIntegrationId: parseInt(llmIntegrationId) },
+        });
     const maxTokens =
       llmProviderConfig?.defaultMaxTokens || resolvedPrompt.maxOutputTokens;
 

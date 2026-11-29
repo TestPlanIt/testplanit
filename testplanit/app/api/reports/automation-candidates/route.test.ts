@@ -18,6 +18,7 @@ vi.mock("~/server/auth", () => ({ authOptions: {} }));
 vi.mock("~/lib/db", () => ({
   baseDb: {
     projectLlmIntegration: { findFirst: vi.fn() },
+    llmProviderConfig: { findFirst: vi.fn() },
     projects: { findUnique: vi.fn() },
     repositoryCases: { findMany: vi.fn() },
     testRunCases: { groupBy: vi.fn().mockResolvedValue([]) },
@@ -48,6 +49,8 @@ function reqWithBody(
 const findLlm = baseDb.projectLlmIntegration.findFirst as unknown as ReturnType<
   typeof vi.fn
 >;
+const findSystemDefault = baseDb.llmProviderConfig
+  .findFirst as unknown as ReturnType<typeof vi.fn>;
 const findProject = baseDb.projects.findUnique as unknown as ReturnType<
   typeof vi.fn
 >;
@@ -158,6 +161,65 @@ describe("POST /api/reports/automation-candidates (pre-stream gates)", () => {
     expect(res.status).toBe(403);
     const body = await res.json();
     expect(body.code).toBe("forbidden");
+  });
+
+  describe("which model the snapshot is recorded against", () => {
+    const manualCase = {
+      id: 100,
+      name: "A",
+      className: null,
+      source: "MANUAL",
+      automated: false,
+      hasParameters: false,
+      createdAt: new Date("2026-01-01T00:00:00Z"),
+      steps: [{ id: 1 }],
+      caseFieldValues: [],
+      caseIssues: [],
+      _count: { testRunCases: 0 },
+    };
+
+    async function snapshotModelFor(project: Record<string, unknown>) {
+      vi.mocked(getServerSession).mockResolvedValue({
+        user: { id: "u1" },
+      } as never);
+      findProject.mockResolvedValue({ id: 7, name: "Demo", ...project });
+      findCases.mockResolvedValue([manualCase]);
+      const create = vi.fn().mockRejectedValue(new Error("stop here"));
+      vi.mocked(getEnhancedDb).mockResolvedValue({
+        llmReportSnapshot: { create },
+      } as never);
+
+      await POST(reqWithBody({ projectId: 7 }));
+
+      return create.mock.calls[0][0].data.llmIntegrationId;
+    }
+
+    it("uses no model for a project with AI switched off, even with a model of its own", async () => {
+      findLlm.mockResolvedValue({ llmIntegrationId: 1 });
+      findSystemDefault.mockResolvedValue({ llmIntegrationId: 4 });
+
+      expect(
+        await snapshotModelFor({ aiEnabled: false, aiUseSystemDefault: true })
+      ).toBeNull();
+    });
+
+    it("uses the system default for a project that uses it", async () => {
+      findLlm.mockResolvedValue(null);
+      findSystemDefault.mockResolvedValue({ llmIntegrationId: 4 });
+
+      expect(
+        await snapshotModelFor({ aiEnabled: true, aiUseSystemDefault: true })
+      ).toBe(4);
+    });
+
+    it("uses no model for a project with none of its own that never chose the system default", async () => {
+      findLlm.mockResolvedValue(null);
+      findSystemDefault.mockResolvedValue({ llmIntegrationId: 4 });
+
+      expect(
+        await snapshotModelFor({ aiEnabled: true, aiUseSystemDefault: false })
+      ).toBeNull();
+    });
   });
 });
 

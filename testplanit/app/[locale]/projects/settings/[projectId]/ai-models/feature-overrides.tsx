@@ -2,6 +2,8 @@
 
 import { useClientQueries } from "@zenstackhq/tanstack-query/react";
 import { schema } from "~/zenstack/schema";
+import { AiModelNameDisplay } from "@/components/AiModelNameDisplay";
+import { AiModelSelect } from "@/components/AiModelSelect";
 import { Badge } from "@/components/ui/badge";
 import {
   Card,
@@ -10,13 +12,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import {
   Table,
   TableBody,
@@ -34,7 +29,6 @@ import type {
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { LLM_FEATURE_LABELS, LLM_FEATURES } from "~/lib/llm/constants";
-import { getProviderIcon, LlmProviderBadge } from "~/lib/llm/provider-styles";
 
 type LlmIntegrationWithConfig = LlmIntegration & {
   llmProviderConfig: LlmProviderConfig | null;
@@ -48,14 +42,19 @@ interface FeatureOverridesProps {
   projectId: number;
   integrations: LlmIntegrationWithConfig[];
   projectDefaultIntegration?: ProjectLlmIntegrationWithLlm;
+  /** The system default model, for a project that uses it. */
+  systemDefaultIntegration: LlmIntegrationWithConfig | null;
+  aiEnabled: boolean;
   promptConfigId: string | null;
 }
 
 type SourceType =
+  | "aiOff"
   | "projectOverride"
   | "projectOverrideDisabled"
   | "promptConfig"
   | "projectDefault"
+  | "systemDefault"
   | "noLlmConfigured";
 
 interface EffectiveResolution {
@@ -67,9 +66,12 @@ export function FeatureOverrides({
   projectId,
   integrations,
   projectDefaultIntegration,
+  systemDefaultIntegration,
+  aiEnabled,
   promptConfigId,
 }: FeatureOverridesProps) {
   const t = useTranslations("projects.settings.aiModels.featureOverrides");
+  const tAi = useTranslations("projects.settings.aiModels");
   const tCommon = useTranslations("common");
 
   const { data: featureConfigs } = useClientQueries(
@@ -105,6 +107,8 @@ export function FeatureOverrides({
     useClientQueries(schema).llmFeatureConfig.useDelete();
 
   const getEffectiveResolution = (feature: string): EffectiveResolution => {
+    if (!aiEnabled) return { integration: null, source: "aiOff" };
+
     const featureConfig = featureConfigs?.find((c) => c.feature === feature) as
       | (LlmFeatureConfig & {
           llmIntegration?: LlmIntegrationWithConfig | null;
@@ -152,6 +156,10 @@ export function FeatureOverrides({
         integration: projectDefaultIntegration.llmIntegration,
         source: "projectDefault",
       };
+    }
+
+    if (!projectDefaultIntegration && systemDefaultIntegration) {
+      return { integration: systemDefaultIntegration, source: "systemDefault" };
     }
 
     return { integration: null, source: "noLlmConfigured" };
@@ -234,6 +242,14 @@ export function FeatureOverrides({
             {tCommon("labels.access.projectDefault")}
           </Badge>
         );
+      case "systemDefault":
+        return (
+          <Badge variant="outline" className="text-muted-foreground">
+            {tAi("systemDefault")}
+          </Badge>
+        );
+      case "aiOff":
+        return <Badge variant="secondary">{t("aiOff")}</Badge>;
       case "noLlmConfigured":
         return <Badge variant="destructive">{t("noLlmConfigured")}</Badge>;
     }
@@ -282,53 +298,31 @@ export function FeatureOverrides({
                   </TableCell>
                   <TableCell>
                     <div className="flex items-center gap-2">
-                      <Select
+                      <AiModelSelect
+                        className="w-48"
+                        aria-label={LLM_FEATURE_LABELS[feature]}
                         value={selectValue}
                         onValueChange={(val) =>
                           handleOverrideChange(feature, val)
                         }
-                      >
-                        <SelectTrigger
-                          className="w-48"
-                          aria-label={LLM_FEATURE_LABELS[feature]}
-                        >
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="default">
-                            {t("noOverride")}
-                          </SelectItem>
-                          <SelectItem value="none">{t("noLlm")}</SelectItem>
-                          {integrations.map((integration) => (
-                            <SelectItem
-                              key={integration.id}
-                              value={integration.id.toString()}
-                            >
-                              <div className="flex items-center gap-2">
-                                {getProviderIcon(integration.provider)}
-                                <span>{integration.name}</span>
-                              </div>
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                        models={integrations}
+                        extraOptions={[
+                          { value: "default", label: t("noOverride") },
+                          { value: "none", label: t("noLlm") },
+                        ]}
+                        disabled={!aiEnabled}
+                      />
                     </div>
                   </TableCell>
                   <TableCell>
                     {effectiveIntegration ? (
-                      <div className="flex items-center gap-2">
-                        {getProviderIcon(effectiveIntegration.provider)}
-                        <span>{effectiveIntegration.name}</span>
-                        {effectiveIntegration.llmProviderConfig && (
-                          <LlmProviderBadge
-                            provider={effectiveIntegration.provider}
-                            className="text-xs"
-                          />
-                        )}
-                      </div>
+                      <AiModelNameDisplay
+                        name={effectiveIntegration.name}
+                        provider={effectiveIntegration.provider}
+                      />
                     ) : (
                       <span className="text-sm text-muted-foreground">
-                        {t("noLlmConfigured")}
+                        {aiEnabled ? t("noLlmConfigured") : t("aiOff")}
                       </span>
                     )}
                   </TableCell>
