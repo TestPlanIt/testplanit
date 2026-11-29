@@ -1,11 +1,10 @@
 "use client";
 
-import { IntegrationIcon } from "@/components/admin/integrations/integration-icon";
-import { typeKeyFor } from "@/components/admin/integrations/IntegrationTypeSelector";
 import {
   DefaultAiModelSelect,
   type AiModelOption,
 } from "@/components/AiModelSelect";
+import { IssueTrackerNameDisplay } from "@/components/IssueTrackerNameDisplay";
 import { SwitchSetting } from "@/components/project-settings/SettingRow";
 import { Label } from "@/components/ui/label";
 import {
@@ -15,15 +14,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
 import { Text } from "@/components/ui/typography";
 import { useTranslations } from "next-intl";
 
-import { providerDisplayName } from "~/lib/integrations/providerDisplayName";
 import type { IntegrationProvider } from "~/zenstack/models";
 
 import {
@@ -48,13 +41,6 @@ interface IntegrationsSectionProps extends WizardSectionProps {
   promptConfigs: { id: string; name: string }[];
 }
 
-function platformOf(integration: WizardIntegration): string | undefined {
-  const { settings } = integration;
-  if (typeof settings !== "object" || settings === null) return undefined;
-  const platform = (settings as Record<string, unknown>).platform;
-  return typeof platform === "string" && platform ? platform : undefined;
-}
-
 export function IntegrationsSection({
   form,
   integrations,
@@ -63,7 +49,6 @@ export function IntegrationsSection({
 }: IntegrationsSectionProps) {
   const t = useTranslations("admin.projects.wizard");
   const tAi = useTranslations("projects.settings.aiModels");
-  const tTypes = useTranslations("admin.integrations.add");
   const tCommon = useTranslations("common");
   const { watch, setValue } = form;
 
@@ -107,44 +92,21 @@ export function IntegrationsSection({
               <SelectItem value={NONE} data-testid="wizard-integration-none">
                 {tCommon("access.none")}
               </SelectItem>
-              {integrations.map((integration) => {
-                const platform = platformOf(integration);
-                const typeName =
-                  integration.provider === "GITEA" && platform
-                    ? providerDisplayName(platform)
-                    : tTypes(
-                        `${typeKeyFor(integration.provider)}.name` as "jira.name"
-                      );
-                return (
-                  <SelectItem
-                    key={integration.id}
-                    value={String(integration.id)}
-                    textValue={integration.name}
-                    data-testid={`wizard-integration-${integration.id}`}
-                  >
-                    <span className="flex min-w-0 items-center gap-2">
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <span
-                            role="img"
-                            aria-label={typeName}
-                            className="flex shrink-0"
-                            data-testid={`wizard-integration-type-${integration.id}`}
-                          >
-                            <IntegrationIcon
-                              provider={integration.provider}
-                              platform={platform}
-                              className="h-6 w-6"
-                            />
-                          </span>
-                        </TooltipTrigger>
-                        <TooltipContent side="left">{typeName}</TooltipContent>
-                      </Tooltip>
-                      <span className="truncate">{integration.name}</span>
-                    </span>
-                  </SelectItem>
-                );
-              })}
+              {integrations.map((integration) => (
+                <SelectItem
+                  key={integration.id}
+                  value={String(integration.id)}
+                  textValue={integration.name}
+                  data-testid={`wizard-integration-${integration.id}`}
+                >
+                  <IssueTrackerNameDisplay
+                    name={integration.name}
+                    provider={integration.provider}
+                    settings={integration.settings}
+                    tooltipSide="left"
+                  />
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
         )}

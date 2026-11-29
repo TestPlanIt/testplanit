@@ -411,7 +411,6 @@
       "updatedAt": "Обновлено в",
       "tools": "Инструменты",
       "codeRepository": "Репозиторий кода",
-      "aiModels": "По умолчанию LLM",
       "configKeys": {
         "edit_results_duration": "Редактировать результаты Продолжительность",
         "project_docs_default": "Документация проекта (по умолчанию)",

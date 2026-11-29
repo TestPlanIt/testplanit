@@ -11,21 +11,27 @@ To access this page, enter the Administration area and select **Projects** from 
 
 ## Viewing Projects
 
-The main view displays a table of all existing projects in the system. The table includes the following columns:
+The main view displays a table of all existing projects in the system. It shows these columns to begin with:
 
-- **Name:** The unique name of the project.
-- **Members:** A list or count of users assigned to the project.
-- **Groups:** The groups with access to the project.
-- **Milestone Types:** Associated types of milestones used within the project.
-- **Milestones:** A list or count of milestones defined for the project.
-- **Issue Tracker:** The issue integration assigned to the project.
-- **Code Repo:** The code repository connected to the project.
-- **Default LLM:** The default AI model assigned to the project.
-- **Created:** The date and time the project was created.
-- **Completed:** Indicates if the project is marked as complete (e.g., a checkbox or status label).
-- **Completed On:** The date and time the project was marked as complete.
-- **Created By:** The user who originally created the project.
+- **Name:** The project's name, with its description underneath.
+- **Default Project Access:** What every user gets without being added to the project: **User's Global Role**, **No Access**, or the name of a specific role.
+- **Members:** The users with access to the project.
+- **Issue Tracker:** The issue tracker assigned to the project. Rest the pointer on its icon to see the tracker's type.
+- **Default AI Model:** The project's own AI model (rest the pointer on its icon to see the provider), **System Default** for a project that uses the system default model, or **Disabled** when AI features are switched off for the project.
+- **Completed:** A switch that marks the project as complete.
 - **Actions:** Buttons to edit or delete the project.
+
+Use the **Columns** button to show more:
+
+- **Groups:** The groups given access to the project.
+- **Test Cases**, **Test Runs** and **Sessions:** How many of each the project holds. Click a count to list them.
+- **Milestone Types** and **Milestones:** The milestone types and milestones of the project.
+- **Code Repo:** The code repository connected to the project.
+- **Features:** One icon for each feature switched on for the project: Requirements, Reviews, Failure Patterns, Risk Scoring, QuickScript and Impact Analysis. Rest the pointer on an icon to see its name.
+- **Completed On:** The date the project was marked as complete.
+- **Created** and **Created By:** When the project was created, and by whom.
+
+Your choice of columns is remembered in your browser.
 
 You can usually sort the table by clicking on column headers and may use a search or filter bar (if available) to find specific projects.
 

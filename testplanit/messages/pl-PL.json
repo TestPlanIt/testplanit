@@ -411,7 +411,6 @@
       "updatedAt": "Zaktualizowano w",
       "tools": "Narzędzia",
       "codeRepository": "Repozytorium kodu",
-      "aiModels": "Domyślny LLM",
       "configKeys": {
         "edit_results_duration": "Edytuj czas trwania wyników",
         "project_docs_default": "Domyślne dokumenty projektu",

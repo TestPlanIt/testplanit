@@ -411,7 +411,6 @@
       "updatedAt": "更新于",
       "tools": "工具",
       "codeRepository": "代码库",
-      "aiModels": "默认LLM",
       "configKeys": {
         "edit_results_duration": "编辑结果持续时间",
         "project_docs_default": "项目文档默认",

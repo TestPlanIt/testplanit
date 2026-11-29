@@ -411,7 +411,6 @@
       "updatedAt": "Aktualisiert am",
       "tools": "Werkzeuge",
       "codeRepository": "Code-Repository",
-      "aiModels": "Standard-LLM",
       "configKeys": {
         "edit_results_duration": "Bearbeitungsdauer der Ergebnisse",
         "project_docs_default": "Standardeinstellungen für Projektdokumente",

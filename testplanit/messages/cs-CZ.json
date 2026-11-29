@@ -411,7 +411,6 @@
       "updatedAt": "Aktualizováno",
       "tools": "Nástroje",
       "codeRepository": "Úložiště kódu",
-      "aiModels": "Výchozí LLM",
       "configKeys": {
         "edit_results_duration": "Doba úprav výsledků",
         "project_docs_default": "Výchozí dokumentace projektu",

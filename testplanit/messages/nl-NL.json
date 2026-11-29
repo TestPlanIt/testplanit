@@ -411,7 +411,6 @@
       "updatedAt": "Bijgewerkt op",
       "tools": "Hulpmiddelen",
       "codeRepository": "Coderepo",
-      "aiModels": "Standaard LLM",
       "configKeys": {
         "edit_results_duration": "Bewerken Resultaten Duur",
         "project_docs_default": "Projectdocumenten Standaard",

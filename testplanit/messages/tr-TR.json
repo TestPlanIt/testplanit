@@ -411,7 +411,6 @@
       "updatedAt": "Güncellenme Tarihi:",
       "tools": "Aletler",
       "codeRepository": "Kod Deposu",
-      "aiModels": "Varsayılan LLM",
       "configKeys": {
         "edit_results_duration": "Sonuçları Düzenle Süre",
         "project_docs_default": "Proje Belgeleri Varsayılan",

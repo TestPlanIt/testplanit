@@ -411,7 +411,6 @@
       "updatedAt": "Aggiornato alle",
       "tools": "Utensili",
       "codeRepository": "Repository del codice",
-      "aiModels": "LLM predefinito",
       "configKeys": {
         "edit_results_duration": "Modifica durata risultati",
         "project_docs_default": "Documenti di progetto predefiniti",

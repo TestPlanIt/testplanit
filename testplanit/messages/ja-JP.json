@@ -411,7 +411,6 @@
       "updatedAt": "更新日時",
       "tools": "ツール",
       "codeRepository": "コードリポジトリ",
-      "aiModels": "デフォルトLLM",
       "configKeys": {
         "edit_results_duration": "結果の期間を編集",
         "project_docs_default": "プロジェクトドキュメントのデフォルト",

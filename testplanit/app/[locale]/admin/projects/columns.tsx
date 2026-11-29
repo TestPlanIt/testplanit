@@ -1,14 +1,21 @@
+import { AiModelNameDisplay } from "@/components/AiModelNameDisplay";
 import { CodeRepositoryName } from "@/components/CodeRepositoryName";
 import { DateFormatter } from "@/components/DateFormatter";
+import { IssueTrackerNameDisplay } from "@/components/IssueTrackerNameDisplay";
 import { RelativeTimeTooltip } from "@/components/RelativeTimeTooltip";
 import { ProjectIcon } from "@/components/ProjectIcon";
+import { CasesListDisplay } from "@/components/tables/CaseListDisplay";
 import { GroupListDisplay } from "@/components/tables/GroupListDisplay";
 import {
   MilestoneListDisplay,
   MilestonesWithTypes,
 } from "@/components/tables/MilestoneListDisplay";
 import { MilestoneTypeListDisplay } from "@/components/tables/MilestoneTypeListDisplay";
+import { ProjectDefaultAccessDisplay } from "@/components/tables/ProjectDefaultAccessDisplay";
+import { ProjectFeaturesDisplay } from "@/components/tables/ProjectFeaturesDisplay";
 import { ProjectNameCell } from "@/components/tables/ProjectNameCell";
+import { SessionsListDisplay } from "@/components/tables/SessionListDisplay";
+import { TestRunsListDisplay } from "@/components/tables/TestRunsListDisplay";
 import { UserListDisplay } from "@/components/tables/UserListDisplay";
 import { UserNameCell } from "@/components/tables/UserNameCell";
 import { Button } from "@/components/ui/button";
@@ -21,11 +28,10 @@ import type {
   User,
 } from "~/zenstack/models";
 import { ColumnDef } from "@/components/tables/tableFeatures";
-import { Bug, SquarePen, Trash } from "lucide-react";
+import { SquarePen, Trash } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useMemo } from "react";
 import { Badge } from "@/components/ui/badge";
-import { LlmProviderBadge } from "~/lib/llm/provider-styles";
 
 export interface ExtendedProjects extends Projects {
   creator: User;
@@ -49,6 +55,8 @@ export interface ExtendedProjects extends Projects {
     isActive: boolean;
     llmIntegration: { name: string; provider: string };
   }[];
+  defaultRole?: { id: number; name: string } | null;
+  _count?: { repositoryCases: number; testRuns: number; sessions: number };
   effectiveUserIds: string[];
 }
 
@@ -60,6 +68,7 @@ export const useColumns = (
   onDeleteProject?: (project: ExtendedProjects) => void
 ): ColumnDef<ExtendedProjects>[] => {
   const tAi = useTranslations("projects.settings.aiModels");
+  const tWizard = useTranslations("admin.projects.wizard");
 
   return useMemo(
     () => [
@@ -91,6 +100,20 @@ export const useColumns = (
         ),
       },
       {
+        id: "defaultAccessType",
+        accessorKey: "defaultAccessType",
+        header: tCommon("labels.defaultProjectAccess"),
+        enableSorting: true,
+        enableResizing: true,
+        size: 230,
+        cell: ({ row }) => (
+          <ProjectDefaultAccessDisplay
+            accessType={row.original.defaultAccessType}
+            role={row.original.defaultRole}
+          />
+        ),
+      },
+      {
         id: "users",
         accessorKey: "users",
         header: tCommon("fields.members"),
@@ -114,9 +137,64 @@ export const useColumns = (
         enableSorting: false,
         enableResizing: true,
         size: 100,
+        meta: { isVisible: false },
         cell: ({ row }) => (
           <div className="text-center">
             <GroupListDisplay groups={row.original.groupPermissions} />
+          </div>
+        ),
+      },
+      {
+        id: "repositoryCases",
+        accessorKey: "repositoryCases",
+        accessorFn: (row) => row._count?.repositoryCases ?? 0,
+        header: tCommon("fields.testCases"),
+        enableSorting: true,
+        enableResizing: true,
+        size: 140,
+        meta: { isVisible: false },
+        cell: ({ row }) => (
+          <div className="text-center">
+            <CasesListDisplay
+              count={row.original._count?.repositoryCases ?? 0}
+              filter={{ projectId: row.original.id }}
+            />
+          </div>
+        ),
+      },
+      {
+        id: "testRuns",
+        accessorKey: "testRuns",
+        accessorFn: (row) => row._count?.testRuns ?? 0,
+        header: tCommon("fields.testRuns"),
+        enableSorting: true,
+        enableResizing: true,
+        size: 140,
+        meta: { isVisible: false },
+        cell: ({ row }) => (
+          <div className="text-center">
+            <TestRunsListDisplay
+              count={row.original._count?.testRuns ?? 0}
+              filter={{ projectId: row.original.id }}
+            />
+          </div>
+        ),
+      },
+      {
+        id: "sessions",
+        accessorKey: "sessions",
+        accessorFn: (row) => row._count?.sessions ?? 0,
+        header: tCommon("fields.sessions"),
+        enableSorting: true,
+        enableResizing: true,
+        size: 140,
+        meta: { isVisible: false },
+        cell: ({ row }) => (
+          <div className="text-center">
+            <SessionsListDisplay
+              count={row.original._count?.sessions ?? 0}
+              filter={{ projectId: row.original.id }}
+            />
           </div>
         ),
       },
@@ -127,6 +205,7 @@ export const useColumns = (
         enableSorting: true,
         enableResizing: true,
         size: 100,
+        meta: { isVisible: false },
         cell: ({ row }) => (
           <div className="text-center">
             <MilestoneTypeListDisplay
@@ -142,6 +221,7 @@ export const useColumns = (
         enableSorting: true,
         enableResizing: true,
         size: 100,
+        meta: { isVisible: false },
         cell: ({ row }) => (
           <div className="text-center">
             <MilestoneListDisplay milestones={row.original.milestones} />
@@ -159,15 +239,20 @@ export const useColumns = (
           const activeIntegration = row.original.projectIntegrations?.find(
             (pi) => pi.isActive
           );
+          if (!activeIntegration) {
+            return (
+              <span className="text-sm text-muted-foreground">
+                {tCommon("status.notApplicable")}
+              </span>
+            );
+          }
           return (
-            <div className="flex items-center gap-1">
-              <div className="whitespace-nowrap">
-                <Bug className="h-4 w-4 opacity-50" />
-              </div>
-              <div className="whitespace-nowrap">
-                {activeIntegration?.integration.name ??
-                  tCommon("status.notApplicable")}
-              </div>
+            <div className="whitespace-nowrap">
+              <IssueTrackerNameDisplay
+                name={activeIntegration.integration.name}
+                provider={activeIntegration.integration.provider}
+                settings={activeIntegration.integration.settings}
+              />
             </div>
           );
         },
@@ -179,6 +264,7 @@ export const useColumns = (
         enableSorting: false,
         enableResizing: true,
         size: 150,
+        meta: { isVisible: false },
         cell: ({ row }) => {
           const config = row.original.codeRepositoryConfigs?.[0];
           return (
@@ -204,10 +290,10 @@ export const useColumns = (
         id: "aiModels",
         accessorKey: "projectLlmIntegrations",
         accessorFn: (row) => row.projectLlmIntegrations,
-        header: tCommon("fields.aiModels"),
+        header: tAi("defaultModel"),
         enableSorting: false,
         enableResizing: true,
-        size: 150,
+        size: 190,
         cell: ({ row }) => {
           const activeModels = row.original.projectLlmIntegrations?.filter(
             (i) => i.isActive
@@ -248,16 +334,15 @@ export const useColumns = (
           }
           return (
             <div
-              className="flex flex-wrap gap-1"
+              className="flex flex-wrap gap-x-3 gap-y-1 whitespace-nowrap"
               data-testid="ai-model-indicator"
               data-active={true}
             >
               {activeModels.map((m) => (
-                <LlmProviderBadge
+                <AiModelNameDisplay
                   key={m.llmIntegration.name}
-                  provider={m.llmIntegration.provider}
                   name={m.llmIntegration.name}
-                  showIcon
+                  provider={m.llmIntegration.provider}
                 />
               ))}
             </div>
@@ -265,20 +350,15 @@ export const useColumns = (
         },
       },
       {
-        id: "createdAt",
-        accessorKey: "createdAt",
-        header: tCommon("fields.created"),
-        enableSorting: true,
+        id: "features",
+        accessorKey: "features",
+        accessorFn: (row) => row.id,
+        header: tWizard("sections.features"),
+        enableSorting: false,
         enableResizing: true,
-        size: 100,
-        cell: ({ getValue }) => {
-          const date = getValue() as Date | string;
-          return date ? (
-            <div className="whitespace-nowrap">
-              <RelativeTimeTooltip date={date} />
-            </div>
-          ) : null;
-        },
+        size: 170,
+        meta: { isVisible: false },
+        cell: ({ row }) => <ProjectFeaturesDisplay project={row.original} />,
       },
       {
         id: "isCompleted",
@@ -306,6 +386,7 @@ export const useColumns = (
         enableSorting: true,
         enableResizing: true,
         size: 100,
+        meta: { isVisible: false },
         cell: ({ getValue }) => (
           <div className="whitespace-nowrap">
             <DateFormatter
@@ -320,12 +401,30 @@ export const useColumns = (
         ),
       },
       {
+        id: "createdAt",
+        accessorKey: "createdAt",
+        header: tCommon("fields.created"),
+        enableSorting: true,
+        enableResizing: true,
+        size: 100,
+        meta: { isVisible: false },
+        cell: ({ getValue }) => {
+          const date = getValue() as Date | string;
+          return date ? (
+            <div className="whitespace-nowrap">
+              <RelativeTimeTooltip date={date} />
+            </div>
+          ) : null;
+        },
+      },
+      {
         id: "createdBy",
         accessorKey: "createdBy",
         header: tCommon("fields.createdBy"),
         enableSorting: true,
         enableResizing: true,
         size: 150,
+        meta: { isVisible: false },
         cell: (info) => <UserNameCell userId={info.row.original.creator.id} />,
       },
       {
@@ -366,6 +465,7 @@ export const useColumns = (
       handleOpenEditModal,
       tCommon,
       tAi,
+      tWizard,
       onDeleteProject,
     ]
   );

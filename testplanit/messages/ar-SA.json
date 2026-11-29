@@ -411,7 +411,6 @@
       "updatedAt": "تاريخ التحديث",
       "tools": "الأدوات",
       "codeRepository": "مستودع الكود",
-      "aiModels": "النموذج اللغوي الكبير الافتراضي",
       "configKeys": {
         "edit_results_duration": "مدة تعديل النتائج",
         "project_docs_default": "الوثائق الافتراضية للمشروع",

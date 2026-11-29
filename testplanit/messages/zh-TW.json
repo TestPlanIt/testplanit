@@ -411,7 +411,6 @@
       "updatedAt": "更新於",
       "tools": "工具",
       "codeRepository": "程式碼庫",
-      "aiModels": "預設LLM",
       "configKeys": {
         "edit_results_duration": "編輯結果持續時間",
         "project_docs_default": "專案文件預設",

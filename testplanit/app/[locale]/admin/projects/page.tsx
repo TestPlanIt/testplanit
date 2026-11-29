@@ -189,6 +189,9 @@ function ProjectAdmin() {
     "milestoneTypes",
     "milestones",
     "integration",
+    "repositoryCases",
+    "testRuns",
+    "sessions",
   ]);
   const isCountSort = clientSortColumns.has(sortConfig.column);
   const debouncedSearchString = useDebounce(searchString, 500);
@@ -297,6 +300,13 @@ function ProjectAdmin() {
           name: true,
         },
       },
+      _count: {
+        select: {
+          repositoryCases: { where: { isDeleted: false } },
+          testRuns: { where: { isDeleted: false } },
+          sessions: { where: { isDeleted: false } },
+        },
+      },
     }),
     []
   );
@@ -397,6 +407,12 @@ function ProjectAdmin() {
         case "integration":
           aValue = a.projectIntegrations?.length ?? 0;
           bValue = b.projectIntegrations?.length ?? 0;
+          break;
+        case "repositoryCases":
+        case "testRuns":
+        case "sessions":
+          aValue = a._count?.[sortConfig.column] ?? 0;
+          bValue = b._count?.[sortConfig.column] ?? 0;
           break;
         default:
           return 0;
