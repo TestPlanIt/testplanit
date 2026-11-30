@@ -6596,8 +6596,10 @@
         },
         "loadedSelected": "{shown, plural, =1 {Het geladen bestand is geselecteerd} other {Alle # geladen bestanden zijn geselecteerd}}.",
         "confirmDelete": "{count, plural, =0 {Geen van de geselecteerde bestanden kan worden verwijderd.} =1 {Dit bestand ({size}) uit de opslag verwijderen? Dit kan niet ongedaan worden gemaakt.} other {# bestanden ({size}) uit de opslag verwijderen? Dit kan niet ongedaan worden gemaakt.}}",
-        "skipped": "{count, plural, one {# geselecteerd bestand wordt met rust gelaten omdat het in gebruik is.} other {# geselecteerde bestanden worden met rust gelaten omdat ze in gebruik zijn.}}",
-        "deleted": "{count, plural, one {# bestand verwijderd uit opslag} other {# bestanden verwijderd uit opslag}}"
+        "skipped": "{count, plural, one {# geselecteerde bestand wordt niet verwijderd omdat de laatste scan het niet als wees heeft gevonden.} other {# geselecteerde bestanden worden niet verwijderd omdat de laatste scan ze niet als wees heeft gevonden.}}",
+        "deleted": "{count, plural, one {# bestand verwijderd uit opslag} other {# bestanden verwijderd uit opslag}}",
+        "scanNotReady": "Er wordt momenteel een opslag-scan uitgevoerd of de laatste is niet voltooid, dus er kan niets worden verwijderd totdat een scan is voltooid.",
+        "staleScan": "De laatste scan is voltooid op {date}. Bestanden kunnen sindsdien in gebruik zijn genomen, en verwijderen controleert niet opnieuw. Overweeg om een nieuwe scan uit te voeren voordat u verwijdert."
       },
       "columns": {
         "sharedFile": "Gedeeld bestand"

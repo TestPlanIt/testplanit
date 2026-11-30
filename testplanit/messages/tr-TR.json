@@ -6596,8 +6596,10 @@
         },
         "loadedSelected": "{shown, plural, =1 {Yüklenen dosya seçildi} other {Yüklenen tüm # dosya seçildi}}.",
         "confirmDelete": "{count, plural, =0 {Seçilen dosyalardan hiçbiri silinemez.} =1 {Bu dosya ({size}) depodan silinsin mi? Bu işlem geri alınamaz.} other {# dosya ({size}) depodan silinsin mi? Bu işlem geri alınamaz.}}",
-        "skipped": "{count, plural, one {# seçilen dosya kullanımda olduğu için yalnız bırakılmıştır.} other {# seçilen dosya kullanımda olduğu için yalnız bırakılmıştır.}}",
-        "deleted": "{count, plural, one {# dosya depodan silindi} other {# dosya depodan silindi}}"
+        "skipped": "{count, plural, one {# seçili dosya, son tarama tarafından yetim bulunmadığı için yalnız bırakılmıştır.} other {# seçili dosya, son tarama tarafından yetim bulunmadığı için yalnız bırakılmıştır.}}",
+        "deleted": "{count, plural, one {# dosya depodan silindi} other {# dosya depodan silindi}}",
+        "scanNotReady": "Bir depolama taraması çalışıyor veya son tarama tamamlanmadı, bu nedenle tarama tamamlanana kadar hiçbir şey silinemez.",
+        "staleScan": "Son tarama {date} tarihinde tamamlandı. Dosyalar o zamandan beri kullanıma girmiş olabilir ve silme işlemi yeniden kontrol etmez. Silmeden önce yeni bir tarama çalıştırmayı düşünün."
       },
       "columns": {
         "sharedFile": "Paylaşılan dosya"

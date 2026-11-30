@@ -6596,8 +6596,10 @@
         },
         "loadedSelected": "{shown, plural, =1 {O arquivo carregado está selecionado} other {Todos os # arquivos carregados estão selecionados}}.",
         "confirmDelete": "{count, plural, =0 {Nenhum dos arquivos selecionados pode ser excluído.} =1 {Excluir este arquivo ({size}) do armazenamento? Isto não pode ser desfeito.} other {Excluir # arquivos ({size}) do armazenamento? Isto não pode ser desfeito.}}",
-        "skipped": "{count, plural, one {# arquivo selecionado é deixado intacto porque está em uso.} other {# arquivos selecionados são deixados intactos porque estão em uso.}}",
-        "deleted": "{count, plural, one {# arquivo excluído do armazenamento} other {# arquivos excluídos do armazenamento}}"
+        "skipped": "{count, plural, one {# arquivo selecionado é deixado intacto porque a última verificação não o encontrou órfão.} other {# arquivos selecionados são deixados intactos porque a última verificação não os encontrou órfãos.}}",
+        "deleted": "{count, plural, one {# arquivo excluído do armazenamento} other {# arquivos excluídos do armazenamento}}",
+        "scanNotReady": "Uma verificação de armazenamento está em execução ou a última não foi concluída, portanto nada pode ser excluído até que uma verificação seja concluída.",
+        "staleScan": "A última verificação foi concluída em {date}. Os arquivos podem ter entrado em uso desde então, e a exclusão não verifica novamente. Considere executar uma nova verificação antes de excluir."
       },
       "columns": {
         "sharedFile": "Arquivo compartilhado"

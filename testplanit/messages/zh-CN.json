@@ -6596,8 +6596,10 @@
         },
         "loadedSelected": "{shown, plural, =1 {已加载的文件已选中} other {所有 # 个已加载的文件已选中}}。",
         "confirmDelete": "{count, plural, =0 {所有选定的文件都无法删除。} =1 {从存储中删除此文件（{size}）？此操作无法撤销。} other {从存储中删除 # 个文件（{size}）？此操作无法撤销。}}",
-        "skipped": "{count, plural, one {# 个选定的文件保持不变，因为它正在使用。} other {# 个选定的文件保持不变，因为它们正在使用。}}",
-        "deleted": "{count, plural, one {# 个文件已从存储中删除} other {# 个文件已从存储中删除}}"
+        "skipped": "{count, plural, one {# 个选定文件被保留，因为上次扫描未发现它是孤立的。} other {# 个选定文件被保留，因为上次扫描未发现它们是孤立的。}}",
+        "deleted": "{count, plural, one {# 个文件已从存储中删除} other {# 个文件已从存储中删除}}",
+        "scanNotReady": "存储扫描正在运行或上次扫描未完成，在扫描完成前无法删除任何内容。",
+        "staleScan": "上次扫描完成于 {date}。自那以后文件可能已被使用，删除操作不会再次检查。建议在删除前运行新的扫描。"
       },
       "columns": {
         "sharedFile": "共享文件"

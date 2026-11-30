@@ -6596,8 +6596,10 @@
         },
         "loadedSelected": "{shown, plural, =1 {Načtený soubor je vybrán} few {Všechny # načtené soubory jsou vybrány} many {Všech # načtených souborů je vybráno} other {Všech # načtených souborů je vybráno}}.",
         "confirmDelete": "{count, plural, =0 {Žádný z vybraných souborů nelze smazat.} =1 {Smazat tento soubor ({size}) z úložiště? Tuto akci nelze vrátit zpět.} few {Smazat # soubory ({size}) z úložiště? Tuto akci nelze vrátit zpět.} many {Smazat # souborů ({size}) z úložiště? Tuto akci nelze vrátit zpět.} other {Smazat # souborů ({size}) z úložiště? Tuto akci nelze vrátit zpět.}}",
-        "skipped": "{count, plural, one {# vybraný soubor je ponechán, protože se používá.} few {# vybrané soubory jsou ponechány, protože se používají.} many {# vybraných souborů je ponecháno, protože se používají.} other {# vybraných souborů je ponecháno, protože se používají.}}",
-        "deleted": "{count, plural, one {# soubor smazán z úložiště} few {# soubory smazány z úložiště} many {# souborů smazáno z úložiště} other {# souborů smazáno z úložiště}}"
+        "skipped": "{count, plural, one {# vybraný soubor je ponechán, protože poslední skenování ho nenašlo jako osiřelý.} few {# vybrané soubory jsou ponechány, protože poslední skenování je nenašlo jako osiřelé.} many {# vybraných souborů je ponecháno, protože poslední skenování je nenašlo jako osiřelé.} other {# vybraných souborů je ponecháno, protože poslední skenování je nenašlo jako osiřelé.}}",
+        "deleted": "{count, plural, one {# soubor smazán z úložiště} few {# soubory smazány z úložiště} many {# souborů smazáno z úložiště} other {# souborů smazáno z úložiště}}",
+        "scanNotReady": "Probíhá skenování úložiště nebo poslední skenování nebylo dokončeno, takže nic nelze smazat, dokud se skenování nedokončí.",
+        "staleScan": "Poslední skenování bylo dokončeno {date}. Soubory mohly být během té doby uvedeny do provozu a mazání znovu nekontroluje. Zvažte spuštění nového skenování před smazáním."
       },
       "columns": {
         "sharedFile": "Sdílený soubor"

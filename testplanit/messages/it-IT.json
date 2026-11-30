@@ -6596,8 +6596,10 @@
         },
         "loadedSelected": "{shown, plural, =1 {Il file caricato è selezionato} other {Tutti i # file caricati sono selezionati}}.",
         "confirmDelete": "{count, plural, =0 {Nessuno dei file selezionati può essere eliminato.} =1 {Eliminare questo file ({size}) dall'archiviazione? Questa operazione non può essere annullata.} other {Eliminare # file ({size}) dall'archiviazione? Questa operazione non può essere annullata.}}",
-        "skipped": "{count, plural, one {# file selezionato viene lasciato da parte perché è in uso.} other {# file selezionati vengono lasciati da parte perché sono in uso.}}",
-        "deleted": "{count, plural, one {# file eliminato dall'archiviazione} other {# file eliminati dall'archiviazione}}"
+        "skipped": "{count, plural, one {# file selezionato viene lasciato inalterato perché l'ultima scansione non lo ha trovato orfano.} other {# file selezionati vengono lasciati inalterati perché l'ultima scansione non li ha trovati orfani.}}",
+        "deleted": "{count, plural, one {# file eliminato dall'archiviazione} other {# file eliminati dall'archiviazione}}",
+        "scanNotReady": "Una scansione dell'archiviazione è in corso oppure l'ultima non è terminata, quindi niente può essere eliminato finché la scansione non si completa.",
+        "staleScan": "L'ultima scansione è terminata {date}. I file potrebbero essere stati utilizzati da allora e l'eliminazione non esegue un nuovo controllo. Considera l'esecuzione di una nuova scansione prima dell'eliminazione."
       },
       "columns": {
         "sharedFile": "File condiviso"

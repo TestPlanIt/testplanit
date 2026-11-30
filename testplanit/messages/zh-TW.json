@@ -6596,8 +6596,10 @@
         },
         "loadedSelected": "{shown, plural, =1 {已選取已載入的檔案} other {已選取所有 # 個已載入的檔案}}。",
         "confirmDelete": "{count, plural, =0 {選定的檔案都無法刪除。} =1 {從儲存空間中刪除此檔案（{size}）？此操作無法復原。} other {從儲存空間中刪除 # 個檔案（{size}）？此操作無法復原。}}",
-        "skipped": "{count, plural, other {# 個選定檔案因正在使用而保留。}}",
-        "deleted": "{count, plural, other {已從儲存空間中刪除 # 個檔案}}"
+        "skipped": "{count, plural, one {# 個選定的檔案因為上次掃描未發現其孤立而保持不變。} other {# 個選定的檔案因為上次掃描未發現其孤立而保持不變。}}",
+        "deleted": "{count, plural, other {已從儲存空間中刪除 # 個檔案}}",
+        "scanNotReady": "儲存空間掃描正在執行中或上次掃描未完成，因此在掃描完成前無法刪除任何內容。",
+        "staleScan": "上次掃描完成於 {date}。自那時以來，檔案可能已被使用，刪除操作不會重新檢查。建議在刪除前執行新的掃描。"
       },
       "columns": {
         "sharedFile": "共享檔案"

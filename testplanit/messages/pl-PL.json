@@ -6596,8 +6596,10 @@
         },
         "loadedSelected": "{shown, plural, =1 {Załadowany plik jest wybrany} few {Wszystkie # załadowane pliki są wybrane} many {Wszystkie # załadowanych plików jest wybranych} other {Wszystkie # załadowanych plików jest wybranych}}.",
         "confirmDelete": "{count, plural, =0 {Żaden z wybranych plików nie może być usunięty.} =1 {Usunąć ten plik ({size}) z magazynu? Tej operacji nie można cofnąć.} few {Usunąć # pliki ({size}) z magazynu? Tej operacji nie można cofnąć.} many {Usunąć # plików ({size}) z magazynu? Tej operacji nie można cofnąć.} other {Usunąć # plików ({size}) z magazynu? Tej operacji nie można cofnąć.}}",
-        "skipped": "{count, plural, one {# wybrany plik jest pozostawiony, ponieważ jest w użyciu.} few {# wybrane pliki są pozostawione, ponieważ są w użyciu.} many {# wybranych plików jest pozostawionych, ponieważ są w użyciu.} other {# wybranych plików jest pozostawionych, ponieważ są w użyciu.}}",
-        "deleted": "{count, plural, one {# plik usunięty z magazynu} few {# pliki usunięte z magazynu} many {# plików usuniętych z magazynu} other {# plików usuniętych z magazynu}}"
+        "skipped": "{count, plural, one {# wybrany plik pozostaje nietkn​ięty, ponieważ ostatnie skanowanie nie znalazło go jako osierocony.} few {# wybrane pliki pozostają nietknięte, ponieważ ostatnie skanowanie nie znalazło ich jako osierocone.} many {# wybranych plików pozostaje nietknięte, ponieważ ostatnie skanowanie nie znalazło ich jako osierocone.} other {# wybranych plików pozostaje nietknięte, ponieważ ostatnie skanowanie nie znalazło ich jako osierocone.}}",
+        "deleted": "{count, plural, one {# plik usunięty z magazynu} few {# pliki usunięte z magazynu} many {# plików usuniętych z magazynu} other {# plików usuniętych z magazynu}}",
+        "scanNotReady": "Skanowanie magazynu jest w trakcie lub ostatnie nie zostało ukończone, dlatego nic nie może być usunięte do czasu zakończenia skanowania.",
+        "staleScan": "Ostatnie skanowanie zostało ukończone {date}. Pliki mogły być używane od tego czasu, a usuwanie nie sprawdza ponownie. Rozważ uruchomienie nowego skanowania przed usunięciem."
       },
       "columns": {
         "sharedFile": "Plik udostępniony"

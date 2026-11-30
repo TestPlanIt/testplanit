@@ -6596,8 +6596,10 @@
         },
         "loadedSelected": "{shown, plural, =1 {Die geladene Datei ist ausgewählt} other {Alle # geladenen Dateien sind ausgewählt}}.",
         "confirmDelete": "{count, plural, =0 {Keine der ausgewählten Dateien kann gelöscht werden.} =1 {Diese Datei ({size}) aus dem Speicher löschen? Dies kann nicht rückgängig gemacht werden.} other {# Dateien ({size}) aus dem Speicher löschen? Dies kann nicht rückgängig gemacht werden.}}",
-        "skipped": "{count, plural, one {# ausgewählte Datei wird in Ruhe gelassen, da sie in Verwendung ist.} other {# ausgewählte Dateien werden in Ruhe gelassen, da sie in Verwendung sind.}}",
-        "deleted": "{count, plural, one {# Datei aus dem Speicher gelöscht} other {# Dateien aus dem Speicher gelöscht}}"
+        "skipped": "{count, plural, one {# ausgewählte Datei wird ignoriert, da die letzte Überprüfung sie nicht als verwaist erkannt hat.} other {# ausgewählte Dateien werden ignoriert, da die letzte Überprüfung sie nicht als verwaist erkannt hat.}}",
+        "deleted": "{count, plural, one {# Datei aus dem Speicher gelöscht} other {# Dateien aus dem Speicher gelöscht}}",
+        "scanNotReady": "Eine Speicherüberprüfung wird gerade ausgeführt oder die letzte ist nicht abgeschlossen. Es können keine Dateien gelöscht werden, bis eine Überprüfung abgeschlossen ist.",
+        "staleScan": "Die letzte Überprüfung wurde am {date} abgeschlossen. Dateien könnten seitdem in Verwendung genommen worden sein, und das Löschen führt keine neue Überprüfung durch. Erwägen Sie, vor dem Löschen eine neue Überprüfung durchzuführen."
       },
       "columns": {
         "sharedFile": "Gemeinsame Datei"

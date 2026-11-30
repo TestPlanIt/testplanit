@@ -6596,8 +6596,10 @@
         },
         "loadedSelected": "{shown, plural, =1 {El archivo cargado está seleccionado} other {Todos los # archivos cargados están seleccionados}}.",
         "confirmDelete": "{count, plural, =0 {Ninguno de los archivos seleccionados puede ser eliminado.} =1 {¿Eliminar este archivo ({size}) del almacenamiento? Esto no se puede deshacer.} other {¿Eliminar # archivos ({size}) del almacenamiento? Esto no se puede deshacer.}}",
-        "skipped": "{count, plural, one {# archivo seleccionado se deja sin modificar porque está en uso.} other {# archivos seleccionados se dejan sin modificar porque están en uso.}}",
-        "deleted": "{count, plural, one {# archivo eliminado del almacenamiento} other {# archivos eliminados del almacenamiento}}"
+        "skipped": "{count, plural, one {# archivo seleccionado se deja solo porque el último escaneo no encontró que estuviera huérfano.} other {# archivos seleccionados se dejan solos porque el último escaneo no encontró que estuvieran huérfanos.}}",
+        "deleted": "{count, plural, one {# archivo eliminado del almacenamiento} other {# archivos eliminados del almacenamiento}}",
+        "scanNotReady": "Un escaneo de almacenamiento está en ejecución o el último no se completó, por lo que no se puede eliminar nada hasta que se complete un escaneo.",
+        "staleScan": "El último escaneo finalizó {date}. Es posible que los archivos hayan entrado en uso desde entonces, y la eliminación no vuelve a comprobar. Considere ejecutar un nuevo escaneo antes de eliminar."
       },
       "columns": {
         "sharedFile": "Archivo compartido"

@@ -6596,8 +6596,10 @@
         },
         "loadedSelected": "{shown, plural, =1 {Tập tin đã tải được chọn} other {Tất cả # tập tin đã tải được chọn}}.",
         "confirmDelete": "{count, plural, =0 {Không thể xóa bất kỳ tập tin được chọn nào.} =1 {Xóa tập tin này ({size}) khỏi lưu trữ? Không thể hoàn tác.} other {Xóa # tập tin ({size}) khỏi lưu trữ? Không thể hoàn tác.}}",
-        "skipped": "{count, plural, other {# tập tin được chọn bị bỏ qua vì chúng đang được sử dụng.}}",
-        "deleted": "{count, plural, other {# tập tin đã xóa khỏi lưu trữ}}"
+        "skipped": "{count, plural, one {# tệp được chọn được bỏ qua vì lần quét cuối cùng không tìm thấy nó là tệp không được sử dụng.} other {# tệp được chọn được bỏ qua vì lần quét cuối cùng không tìm thấy chúng là tệp không được sử dụng.}}",
+        "deleted": "{count, plural, other {# tập tin đã xóa khỏi lưu trữ}}",
+        "scanNotReady": "Một lần quét bộ nhớ đang chạy hoặc lần quét cuối cùng chưa kết thúc, vì vậy không thể xóa bất cứ điều gì cho đến khi quét hoàn tất.",
+        "staleScan": "Lần quét cuối cùng kết thúc {date}. Các tệp có thể đã được sử dụng kể từ đó, và xóa không kiểm tra lại. Hãy cân nhắc chạy một lần quét mới trước khi xóa."
       },
       "columns": {
         "sharedFile": "Tệp được chia sẻ"

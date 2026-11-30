@@ -6596,8 +6596,10 @@
         },
         "loadedSelected": "{shown, plural, =1 {Le fichier chargé est sélectionné} other {Tous les # fichiers chargés sont sélectionnés}}.",
         "confirmDelete": "{count, plural, =0 {Aucun des fichiers sélectionnés ne peut être supprimé.} =1 {Supprimer ce fichier ({size}) du stockage ? Cette action ne peut pas être annulée.} other {Supprimer # fichiers ({size}) du stockage ? Cette action ne peut pas être annulée.}}",
-        "skipped": "{count, plural, one {# fichier sélectionné est conservé car il est en utilisation.} other {# fichiers sélectionnés sont conservés car ils sont en utilisation.}}",
-        "deleted": "{count, plural, one {# fichier supprimé du stockage} other {# fichiers supprimés du stockage}}"
+        "skipped": "{count, plural, one {# fichier sélectionné est laissé seul car la dernière analyse ne l'a pas trouvé orphelin.} other {# fichiers sélectionnés sont laissés seuls car la dernière analyse ne les a pas trouvés orphelins.}}",
+        "deleted": "{count, plural, one {# fichier supprimé du stockage} other {# fichiers supprimés du stockage}}",
+        "scanNotReady": "Une analyse de stockage est en cours ou la dernière n'a pas été terminée, donc rien ne peut être supprimé jusqu'à la fin d'une analyse.",
+        "staleScan": "La dernière analyse s'est terminée {date}. Les fichiers peuvent avoir été réutilisés depuis, et la suppression ne vérifie pas à nouveau. Pensez à exécuter une nouvelle analyse avant de supprimer."
       },
       "columns": {
         "sharedFile": "Fichier partagé"
