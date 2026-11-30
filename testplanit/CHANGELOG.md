@@ -1,3 +1,9 @@
+## [1.2.22](https://github.com/TestPlanIt/testplanit/compare/v1.2.21...v1.2.22) (2026-11-30)
+
+### Bug Fixes
+
+* keep repository file paths inside the repository, save signed-in OAuth integrations, bump effect ([#784](https://github.com/TestPlanIt/testplanit/issues/784)) ([f807ab9](https://github.com/TestPlanIt/testplanit/commit/f807ab9f58d737cf40c8b99a031a563bf80601c6))
+
 ## [1.2.21](https://github.com/TestPlanIt/testplanit/compare/v1.2.20...v1.2.21) (2026-11-30)
 
 ### Bug Fixes
