@@ -65,6 +65,9 @@ async function postJson<T>(url: string, body?: unknown): Promise<T> {
   return (await response.json()) as T;
 }
 
+/** A scan older than this earns a warning before its orphans are deleted. */
+const STALE_SCAN_MS = 24 * 60 * 60 * 1000;
+
 /** Says what deleting the chosen objects will do, then does it. */
 function DeleteObjectsDialog({
   keys,
@@ -77,6 +80,7 @@ function DeleteObjectsDialog({
 }) {
   const t = useTranslations("admin.attachments.storage");
   const tCommon = useTranslations("common");
+  const locale = useLocale();
   const queryClient = useQueryClient();
   const [running, setRunning] = useState(false);
 
@@ -134,8 +138,25 @@ function DeleteObjectsDialog({
                 </p>
               ) : !preview ? (
                 <p>{tCommon("loading")}</p>
+              ) : !preview.scanFinishedAt ? (
+                <p data-testid="storage-delete-not-ready">
+                  {t("scanNotReady")}
+                </p>
               ) : (
                 <>
+                  {Date.now() - new Date(preview.scanFinishedAt).getTime() >
+                    STALE_SCAN_MS && (
+                    <p
+                      className="text-warning-text"
+                      data-testid="storage-delete-stale-scan"
+                    >
+                      {t("staleScan", {
+                        date: new Date(preview.scanFinishedAt).toLocaleString(
+                          locale
+                        ),
+                      })}
+                    </p>
+                  )}
                   <p data-testid="storage-delete-summary">
                     {t("confirmDelete", {
                       count: preview.deleted,

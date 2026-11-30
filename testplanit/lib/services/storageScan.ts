@@ -308,40 +308,21 @@ export interface OrphanDeleteResult {
   skipped: number;
   /** Objects storage would not delete. */
   failed: number;
-}
-
-/** The orphans among `keys` that an attachment has come to refer to. */
-async function keysUsedByAttachments(
-  db: DbClient,
-  keys: string[]
-): Promise<Set<string>> {
-  const used = new Set<string>();
-  const wanted = new Set(keys);
-  for (const batch of batches(keys, 500)) {
-    // Every storage URL shape ends in the object key, so a suffix match
-    // finds the candidates; the URL parser then confirms each.
-    const patterns = batch.map(
-      (key) => `%${key.replace(/[\\%_]/g, (char) => `\\${char}`)}%`
-    );
-    const { rows } = await sql<{ url: string }>`
-      SELECT DISTINCT a."url"
-      FROM "Attachments" a
-      WHERE a."url" LIKE ANY (ARRAY[${sql.join(patterns)}])
-    `.execute(db.$qb);
-    for (const row of rows) {
-      const key = storageKeyForSrc(row.url);
-      if (key && wanted.has(key)) used.add(key);
-    }
-  }
-  return used;
+  /**
+   * When the scan the decision rests on finished, or null when the latest
+   * scan has not completed, in which case nothing is deleted.
+   */
+  scanFinishedAt: string | null;
 }
 
 /**
- * Delete orphaned objects from storage. Each key must be an orphan from the
- * last scan in a folder whose orphans may be deleted, and is checked against
- * the database again before it is deleted, since the scan may be old. A dry
- * run skips that second check, so the delete can leave more alone than the
- * dry run said.
+ * Delete orphaned objects from storage, as the latest scan found them: each
+ * key must be an orphan in that scan, under `uploads/`. The database is not
+ * searched again, which would take as long as a scan; the delete dialog warns
+ * when the scan is old, and the administrator decides whether to scan first.
+ *
+ * Nothing is deleted unless the latest scan completed: while a scan runs, or
+ * after one dies partway, objects it has not reached yet read as orphans.
  */
 export async function deleteOrphanObjects(
   db: DbClient,
@@ -349,54 +330,46 @@ export async function deleteOrphanObjects(
   dryRun: boolean
 ): Promise<OrphanDeleteResult> {
   const unique = [...new Set(keys)];
-  const orphans: { key: string; size: bigint; folder: string }[] = [];
+  const result: OrphanDeleteResult = {
+    dryRun,
+    deleted: 0,
+    bytes: 0,
+    skipped: unique.length,
+    failed: 0,
+    scanFinishedAt: null,
+  };
+
+  const scan = await db.storageScan.findFirst({
+    orderBy: { id: "desc" },
+    select: { id: true, status: true, finishedAt: true },
+  });
+  if (scan?.status !== "COMPLETED" || !scan.finishedAt) return result;
+  result.scanFinishedAt = scan.finishedAt.toISOString();
+
+  const orphans: { key: string; size: bigint }[] = [];
   for (const batch of batches(unique, DB_BATCH)) {
     orphans.push(
       ...(await db.storageObject.findMany({
-        where: { key: { in: batch }, status: "ORPHAN" },
-        select: { key: true, size: true, folder: true },
+        where: { key: { in: batch }, status: "ORPHAN", scanId: scan.id },
+        select: { key: true, size: true },
       }))
     );
   }
   const candidates = orphans.filter((object) =>
     object.key.startsWith(STORAGE_ROOT)
   );
-
-  // Searching the whole database takes a while, so a dry run reports from
-  // the scan and only the delete itself looks again.
-  const inUse = new Set<string>();
-  if (!dryRun && candidates.length > 0) {
-    const used = await keysUsedByAttachments(
-      db,
-      candidates.map((object) => object.key)
-    );
-    for (const key of used) inUse.add(key);
-    for (const key of await keysNamedInText(db)) inUse.add(key);
-  }
-  const remove = candidates.filter((object) => !inUse.has(object.key));
-
-  const result: OrphanDeleteResult = {
-    dryRun,
-    deleted: remove.length,
-    bytes: remove.reduce((sum, object) => sum + Number(object.size), 0),
-    skipped: unique.length - remove.length,
-    failed: 0,
-  };
-  if (dryRun) return result;
-
-  // An object found in use again is no longer an orphan, whatever happens next.
-  for (const batch of batches([...inUse], DB_BATCH)) {
-    await db.storageObject.updateMany({
-      where: { key: { in: batch }, status: "ORPHAN" },
-      data: { status: "REFERENCED" },
-    });
-  }
-  if (remove.length === 0) return result;
+  result.deleted = candidates.length;
+  result.bytes = candidates.reduce(
+    (sum, object) => sum + Number(object.size),
+    0
+  );
+  result.skipped = unique.length - candidates.length;
+  if (dryRun || candidates.length === 0) return result;
 
   const bucket = bucketName();
   const s3 = getS3Client();
   const gone: string[] = [];
-  for (const batch of batches(remove, STORAGE_BATCH)) {
+  for (const batch of batches(candidates, STORAGE_BATCH)) {
     try {
       const response = await s3.send(
         new DeleteObjectsCommand({
@@ -432,9 +405,9 @@ export async function deleteOrphanObjects(
   }
 
   const goneKeys = new Set(gone);
-  result.failed = remove.length - gone.length;
+  result.failed = candidates.length - gone.length;
   result.deleted = gone.length;
-  result.bytes = remove
+  result.bytes = candidates
     .filter((object) => goneKeys.has(object.key))
     .reduce((sum, object) => sum + Number(object.size), 0);
 

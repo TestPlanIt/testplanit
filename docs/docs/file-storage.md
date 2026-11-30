@@ -411,7 +411,7 @@ A scan looks at everything under `uploads/` and gives each file a status:
 
 The tab shows how many files storage holds, how much of that is orphaned, and when the last scan ran. The list can be searched by key and filtered by status and folder, and opens on every file, largest first.
 
-Orphaned files can be deleted: tick them and select **Delete**. Before a file is deleted it is checked against the database again, so a file that came into use after the scan is kept. A file uploaded to a form that has not been saved yet is an orphan until it is, so deleting very recent orphans can remove an upload someone is still working with.
+Orphaned files can be deleted: tick them and select **Delete**. The delete goes by the last scan and does not search the database again, so a file that came into use after the scan would be deleted with the rest. When the last scan is more than a day old, the dialog says so; run a new scan first if that matters. Nothing can be deleted while a scan is running or after one that did not finish. A file uploaded to a form that has not been saved yet is an orphan until it is, so deleting very recent orphans can remove an upload someone is still working with.
 
 A scan also finds attachments whose file is not in the configured storage. The tab shows how many there are, and **Show** lists them on the Attachments tab, where they carry a **File missing** status that can also be chosen in the Status filter.
 

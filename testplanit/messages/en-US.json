@@ -6596,8 +6596,10 @@
         },
         "loadedSelected": "{shown, plural, =1 {The loaded file is selected} other {All # loaded files are selected}}.",
         "confirmDelete": "{count, plural, =0 {None of the selected files can be deleted.} =1 {Delete this file ({size}) from storage? This cannot be undone.} other {Delete # files ({size}) from storage? This cannot be undone.}}",
-        "skipped": "{count, plural, one {# selected file is left alone because it is in use.} other {# selected files are left alone because they are in use.}}",
-        "deleted": "{count, plural, one {# file deleted from storage} other {# files deleted from storage}}"
+        "skipped": "{count, plural, one {# selected file is left alone because the last scan did not find it orphaned.} other {# selected files are left alone because the last scan did not find them orphaned.}}",
+        "deleted": "{count, plural, one {# file deleted from storage} other {# files deleted from storage}}",
+        "scanNotReady": "A storage scan is running or the last one did not finish, so nothing can be deleted until a scan completes.",
+        "staleScan": "The last scan finished {date}. Files may have come into use since then, and deleting does not check again. Consider running a new scan before deleting."
       },
       "columns": {
         "sharedFile": "Shared file"

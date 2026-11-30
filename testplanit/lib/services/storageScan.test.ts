@@ -9,7 +9,6 @@ const { send, audit, executed, canned, stored } = vi.hoisted(() => ({
   canned: {
     columns: [] as { table: string; column: string }[],
     text: [] as { text: string }[],
-    urls: [] as { url: string }[],
   },
   /** StorageObject as the scan's raw statements leave it: key → row. */
   stored: new Map<string, { size: number; status: string }>(),
@@ -35,7 +34,6 @@ class CannedDriver extends DummyDriver {
         if (compiled.sql.includes("information_schema")) {
           return { rows: canned.columns };
         }
-        if (compiled.sql.includes("LIKE ANY")) return { rows: canned.urls };
         if (compiled.sql.includes('INSERT INTO "StorageObject"')) {
           const p = compiled.parameters;
           for (let i = 0; i < p.length; i += 6) {
@@ -84,6 +82,13 @@ function fakeDb() {
       deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
       updateMany: vi.fn().mockResolvedValue({ count: 0 }),
     },
+    storageScan: {
+      findFirst: vi.fn().mockResolvedValue({
+        id: 7,
+        status: "COMPLETED",
+        finishedAt: SCANNED,
+      }),
+    },
     storageMissingFile: {
       deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
       createMany: vi.fn().mockResolvedValue({ count: 0 }),
@@ -100,6 +105,7 @@ function fakeDb() {
 }
 
 const OLD = new Date("2026-01-01T00:00:00Z");
+const SCANNED = new Date("2026-11-30T12:00:00Z");
 const object = (key: string, size = 10, lastModified = OLD) => ({
   Key: key,
   Size: size,
@@ -112,7 +118,6 @@ beforeEach(() => {
   stored.clear();
   canned.columns = [{ table: "Projects", column: "docs" }];
   canned.text = [];
-  canned.urls = [];
   vi.stubEnv("AWS_BUCKET_NAME", "bucket");
 });
 
@@ -332,10 +337,12 @@ describe("deleteOrphanObjects", () => {
       bytes: 1029,
       skipped: 1,
       failed: 0,
+      scanFinishedAt: SCANNED.toISOString(),
     });
+    // Only what the latest scan found orphaned.
     expect(db.storageObject.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: expect.objectContaining({ status: "ORPHAN" }),
+        where: expect.objectContaining({ status: "ORPHAN", scanId: 7 }),
       })
     );
     expect(send).toHaveBeenCalledTimes(1);
@@ -366,39 +373,68 @@ describe("deleteOrphanObjects", () => {
     );
   });
 
-  it("keeps an orphan that an attachment or a document has come to use", async () => {
+  it("trusts the scan rather than searching the database again", async () => {
     const db = fakeDb();
     db.storageObject.findMany.mockResolvedValue([
-      orphan("uploads/attachments/reused.png", "uploads/attachments"),
-      orphan(
-        "uploads/document-images/1/embedded.png",
-        "uploads/document-images"
-      ),
-      orphan("uploads/attachments/free.png", "uploads/attachments"),
+      orphan("uploads/attachments/a.png", "uploads/attachments"),
     ]);
-    canned.urls = [{ url: "/api/storage/uploads/attachments/reused.png" }];
-    canned.text = [
-      { text: '"/api/storage/uploads/document-images/1/embedded.png"' },
-    ];
     send.mockResolvedValue({});
 
     const result = await deleteOrphanObjects(
       db as any,
-      [
-        "uploads/attachments/reused.png",
-        "uploads/document-images/1/embedded.png",
-        "uploads/attachments/free.png",
-      ],
+      ["uploads/attachments/a.png"],
       false
     );
 
-    expect(result).toMatchObject({ deleted: 1, skipped: 2 });
-    expect(send.mock.calls[0]![0].input.Delete.Objects).toEqual([
-      { Key: "uploads/attachments/free.png" },
-    ]);
-    expect(db.storageObject.updateMany).toHaveBeenCalledWith(
-      expect.objectContaining({ data: { status: "REFERENCED" } })
+    expect(result.deleted).toBe(1);
+    expect(executed).toEqual([]);
+    expect(db.attachments.findMany).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["is running", { id: 8, status: "RUNNING", finishedAt: null }],
+    ["failed", { id: 8, status: "FAILED", finishedAt: SCANNED }],
+    ["was never run", null],
+  ])(
+    "deletes nothing while the latest scan %s, whose orphans may not be",
+    async (_label, scan) => {
+      const db = fakeDb();
+      db.storageScan.findFirst.mockResolvedValue(scan);
+      db.storageObject.findMany.mockResolvedValue([
+        orphan("uploads/attachments/a.png", "uploads/attachments"),
+      ]);
+
+      const result = await deleteOrphanObjects(
+        db as any,
+        ["uploads/attachments/a.png"],
+        false
+      );
+
+      expect(result).toEqual({
+        dryRun: false,
+        deleted: 0,
+        bytes: 0,
+        skipped: 1,
+        failed: 0,
+        scanFinishedAt: null,
+      });
+      expect(db.storageObject.findMany).not.toHaveBeenCalled();
+      expect(send).not.toHaveBeenCalled();
+      expect(audit).not.toHaveBeenCalled();
+    }
+  );
+
+  it("tells the dialog when the scan finished, for its warning", async () => {
+    const db = fakeDb();
+    db.storageObject.findMany.mockResolvedValue([]);
+
+    const result = await deleteOrphanObjects(
+      db as any,
+      ["uploads/attachments/a.png"],
+      true
     );
+
+    expect(result.scanFinishedAt).toBe(SCANNED.toISOString());
   });
 
   it("changes nothing on a dry run", async () => {
@@ -416,7 +452,6 @@ describe("deleteOrphanObjects", () => {
     expect(result).toMatchObject({ dryRun: true, deleted: 1, bytes: 10 });
     expect(send).not.toHaveBeenCalled();
     expect(db.storageObject.deleteMany).not.toHaveBeenCalled();
-    expect(db.storageObject.updateMany).not.toHaveBeenCalled();
     expect(audit).not.toHaveBeenCalled();
   });
 
