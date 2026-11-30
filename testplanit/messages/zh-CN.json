@@ -2313,7 +2313,7 @@
           "summaryCommits": " {commits, plural, one {# 个提交} other {# 个提交}}已读{cached, plural, =0 {} other {（{cached, number} 来自提交缓存）}} · {naming, number} 个提及了工单 · {tickets, plural, one {# 个不同的工单} other {# 个不同的工单}}",
           "summaryPins": "代码固定：{created, number} 个已创建 · {updated, number} 个已更新 · {removed, number} 个已删除",
           "noLinkedHint": "工单仅在测试用例与其关联后才会固定测试用例。将用例关联到导入的工单，然后重新扫描。",
-          "importFailuresTitle": "跟踪器中未找到的键（{shown} of {total}）：",
+          "importFailuresTitle": "跟踪器中未找到的键（{shown} 个，共 {total} 个）：",
           "windowCapped": "仅读取了最新的 {count, number} 个提交（最近窗口限制）。使用扫描完整历史来读取较早的提交。",
           "runningWalk": " {commits, number} 个提交已读到目前为止{cached, plural, =0 {} other {（{cached, number} 来自提交缓存）}} — 工单将在步行完成后进行查询",
           "runningImport": "{commits, number} 个提交已读 · 正在导入工单：{lookups, number} 在跟踪器中查询 · {imported, number} 个已导入",
@@ -5643,13 +5643,13 @@
           "aiOff": "AI已关闭",
           "rulesDefault": "无额外规则",
           "rulesChanged": "{count, plural, one {# 个规则已更改} other {# 个规则已更改}}",
-          "featuresOn": "{on} of {total} on",
+          "featuresOn": "已启用 {on} 项（共 {total} 项）",
           "accessGlobalRole": "{count, plural, one {全局角色, # 个用户} other {全局角色, # 个用户}}",
           "accessNoAccess": "{count, plural, one {无访问权限, # 个用户} other {无访问权限, # 个用户}}",
           "accessSpecificRole": "{count, plural, one {{role}, # 个用户} other {{role}, # 个用户}}"
         },
         "selection": {
-          "count": "{selected} of {total} selected"
+          "count": "已选择 {selected} 项（共 {total} 项）"
         },
         "groups": {
           "caseWorkflows": "测试用例状态",

@@ -2286,7 +2286,7 @@
         "cache": {
           "description": "檔案在 Valkey 中快取，因此代碼釘選檔案選擇器和儲存庫標記保持快速。",
           "disabledWarning": "檔案快取已停用。儲存庫標記不會被掃描，代碼釘選檔案選擇器在每次開啟時都會從提供者實時列出檔案。",
-          "contentsIncomplete": "僅快取了 {cached} 個檔案中的 {total} 個內容。請再次重新整理以完成。"
+          "contentsIncomplete": "僅快取了 {total} 個檔案內容中的 {cached} 個。請再次重新整理以完成。"
         },
         "tickets": {
           "title": "連結的工單",
@@ -5643,13 +5643,13 @@
           "aiOff": "AI已關閉",
           "rulesDefault": "無額外規則",
           "rulesChanged": "{count, plural, one {# 個規則已變更} other {# 個規則已變更}}",
-          "featuresOn": "{on} of {total} on",
+          "featuresOn": "已啟用 {on} 項（共 {total} 項）",
           "accessGlobalRole": "{count, plural, one {全域角色，# 名使用者} other {全域角色，# 名使用者}}",
           "accessNoAccess": "{count, plural, one {無存取權，# 名使用者} other {無存取權，# 名使用者}}",
           "accessSpecificRole": "{count, plural, one {{role}，# 名使用者} other {{role}，# 名使用者}}"
         },
         "selection": {
-          "count": "{selected} of {total} selected"
+          "count": "已選取 {selected} 項（共 {total} 項）"
         },
         "groups": {
           "caseWorkflows": "測試案例狀態",
