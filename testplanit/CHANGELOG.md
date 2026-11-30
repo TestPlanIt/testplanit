@@ -1,3 +1,9 @@
+## [1.3.0-beta.17](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.16...v1.3.0-beta.17) (2026-11-30)
+
+### Bug Fixes
+
+* **translations:** update Chinese (Simplified and Traditional) messages for clarity and consistency ([7ba65bc](https://github.com/TestPlanIt/testplanit/commit/7ba65bc7f811887aae1f6128796bc143938a5855))
+
 ## [1.3.0-beta.16](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.15...v1.3.0-beta.16) (2026-11-29)
 
 ### Features
