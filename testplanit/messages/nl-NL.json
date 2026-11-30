@@ -10926,7 +10926,7 @@
       },
       "RUN_NOT_PROGRESSING": {
         "label": "Run is niet voortgaand",
-        "description": "Een open run heeft {idleHours, plural, one {# uur} other {# uren}} lang geen nieuw resultaat gehad. Elk uur gecontroleerd.",
+        "description": "Een open run heeft gedurende een bepaald aantal uren geen nieuw resultaat gehad. Elk uur gecontroleerd.",
         "summary": "Een open run heeft meer dan {threshold, plural, one {# uur} other {# uren}} lang geen nieuw resultaat gehad"
       },
       "AUTOMATED_EXECUTION_FAILED": {

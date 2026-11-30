@@ -8960,7 +8960,7 @@
         "atLeastOneMetricRequired": "Należy określić co najmniej jedną metrykę.",
         "invalidCombinationDateLastActive": "Metryki „Data ostatniej aktywności” nie można łączyć z wymiarem „Data aktywności”.",
         "lastActiveDateOnlyWithUser": "Metrykę „Data ostatniej aktywności” można stosować wyłącznie w połączeniu z wymiarem „Użytkownik”.",
-        "invalidDimensionCombination": "Wymiarów „{dim1}” i „{dim2}” nie można używać razem w raportach wykonania testów.",
+        "invalidDimensionCombination": "Wymiarów „'{dim1}'” i „'{dim2}'” nie można używać razem w raportach wykonania testów.",
         "startDateRequiredWithEndDate": "Data rozpoczęcia jest wymagana, jeśli określono datę zakończenia.",
         "endDateMustBeAfterStartDate": "Data zakończenia musi być późniejsza lub równa dacie rozpoczęcia."
       },

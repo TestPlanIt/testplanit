@@ -3323,7 +3323,7 @@
       "move": "移动",
       "copying": "正在复制…",
       "copyComplete": "{count, plural, =1 {已复制 1 个案例至 {folder}} other {已复制 # 个案例至 {folder}}}{dest, select, samename {} crossProject { 位于 {projectName}} other {}}",
-      "moveComplete": "将 1 个案例移至 {count, plural, =1 {{folder}} other {将 # 个案例移至 {folder}}}{dest, select, samename {} crossProject { 中 {projectName}} other {}}",
+      "moveComplete": "{count, plural, =1 {已移动 1 个案例至 {folder}} other {已移动 # 个案例至 {folder}}}{dest, select, samename {} crossProject { 位于 {projectName}} other {}}",
       "copyError": "{count, plural, =1 {无法将 1 个案例复制到 {folder}} other {无法将 # 个案例复制到 {folder}}}{dest, select, samename {} crossProject { 中 {projectName}} other {}}",
       "copyAlreadyRunning": "另一份拷贝正在制作中，请稍候。",
       "currentSuffix": "（当前的）",
@@ -4576,7 +4576,7 @@
           "join": "被复制的测试运行及所有副本将加入同一个配置组"
         }
       },
-      "successMessage": "测试运行“{name}”已成功复制。",
+      "successMessage": "测试运行“'{name}'”已成功复制。",
       "errorMessage": "测试运行失败。错误： {error}"
     },
     "removeCasesDialog": {
@@ -8960,7 +8960,7 @@
         "atLeastOneMetricRequired": "至少需要指定一个指标。",
         "invalidCombinationDateLastActive": "“上次活动日期”指标不能与“活动日期”维度合并。",
         "lastActiveDateOnlyWithUser": "“上次活动日期”指标只能与“用户”维度一起使用。",
-        "invalidDimensionCombination": "在测试执行报告中，不能同时使用“{dim1}”和“{dim2}”维度。",
+        "invalidDimensionCombination": "在测试执行报告中，不能同时使用“'{dim1}'”和“'{dim2}'”维度。",
         "startDateRequiredWithEndDate": "当指定结束日期时，必须同时指定开始日期。",
         "endDateMustBeAfterStartDate": "结束日期必须晚于或等于开始日期。"
       },

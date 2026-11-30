@@ -3322,9 +3322,9 @@
     "dragDrop": {
       "move": "動く",
       "copying": "… をコピーしています",
-      "copyComplete": "{count, plural, =1 {1件のケースを {folder}にコピーしました} other {#件のケースを {folder}にコピーしました}}{dest, select, samename {} crossProject { を {projectName}} other {}} にコピーしました",
-      "moveComplete": "{count, plural, =1 {1件のケースを {folder}に移動しました。} other {#件のケースを {folder}に移動しました。}}{dest, select, samename {} crossProject { を {projectName}} other {}}に移動しました。",
-      "copyError": "{count, plural, =1 {1 つのケースを {folder}にコピーできませんでした} other {# つのケースを {folder}}}{dest, select, samename {} crossProject { にコピーできませんでした {projectName}} other {}} にコピーできませんでした",
+      "copyComplete": "{count, plural, =1 {1件のケースを {folder}} other {#件のケースを {folder}}}{dest, select, samename {} crossProject {（プロジェクト：{projectName}）} other {}}にコピーしました",
+      "moveComplete": "{count, plural, =1 {1件のケースを {folder}} other {#件のケースを {folder}}}{dest, select, samename {} crossProject {（プロジェクト：{projectName}）} other {}}に移動しました",
+      "copyError": "{count, plural, =1 {1件のケースを {folder}} other {#件のケースを {folder}}}{dest, select, samename {} crossProject {（プロジェクト：{projectName}）} other {}}にコピーできませんでした",
       "copyAlreadyRunning": "別のコピーの作成が既に始まっています。完成までしばらくお待ちください。",
       "currentSuffix": "（現在）",
       "moveDisabledSameFolder": "ケースは既にこのフォルダにあります",

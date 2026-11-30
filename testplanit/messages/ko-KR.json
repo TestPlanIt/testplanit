@@ -3322,8 +3322,8 @@
     "dragDrop": {
       "move": "이동하다",
       "copying": "… 복사 중",
-      "copyComplete": "{count, plural, =1 {케이스 1개를 {folder}} other {에 복사했습니다. #개의 케이스를 {folder}}}{dest, select, samename {} crossProject { 에 {projectName}} other {}}에 복사했습니다.",
-      "moveComplete": "{count, plural, =1 {1개의 케이스를 {folder}} other {로 이동했습니다. #개의 케이스를 {folder}}}{dest, select, samename {} crossProject { {projectName}} other {}}로 이동했습니다.",
+      "copyComplete": "{count, plural, =1 {케이스 1개를 {folder} 폴더} other {케이스 #개를 {folder} 폴더}}{dest, select, samename {} crossProject {({projectName} 프로젝트)} other {}}에 복사했습니다",
+      "moveComplete": "{count, plural, =1 {케이스 1개를 {folder} 폴더} other {케이스 #개를 {folder} 폴더}}{dest, select, samename {} crossProject {({projectName} 프로젝트)} other {}}로 이동했습니다",
       "copyError": "{count, plural, =1 {{folder}(으)로 케이스 1개를 복사하지 못했습니다} other {{folder}(으)로 케이스 #개를 복사하지 못했습니다}}{dest, select, samename {} crossProject { ({projectName})} other {}}",
       "copyAlreadyRunning": "다른 복사본 제작이 이미 진행 중입니다. 완료될 때까지 잠시 기다려 주십시오.",
       "currentSuffix": "(현재의)",

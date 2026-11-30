@@ -4576,7 +4576,7 @@
           "join": "正在複製的測試運行與每個複本會加入相同的配置群組"
         }
       },
-      "successMessage": "測試運行“{name}”已成功複製。",
+      "successMessage": "測試運行“'{name}'”已成功複製。",
       "errorMessage": "測試運行失敗。錯誤： {error}"
     },
     "removeCasesDialog": {
@@ -8960,7 +8960,7 @@
         "atLeastOneMetricRequired": "至少需要指定一個指標。",
         "invalidCombinationDateLastActive": "「上次活動日期」指標不能與「活動日期」維度合併。",
         "lastActiveDateOnlyWithUser": "「上次活動日期」指標只能與「使用者」維度一起使用。",
-        "invalidDimensionCombination": "在測試執行報告中，不能同時使用「{dim1}」和「{dim2}」維度。",
+        "invalidDimensionCombination": "在測試執行報告中，不能同時使用「'{dim1}'」和「'{dim2}'」維度。",
         "startDateRequiredWithEndDate": "當指定結束日期時，必須同時指定開始日期。",
         "endDateMustBeAfterStartDate": "結束日期必須晚於或等於開始日期。"
       },

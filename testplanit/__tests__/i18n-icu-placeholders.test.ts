@@ -15,23 +15,14 @@ import { describe, expect, it, vi } from "vitest";
  * number just silently vanishes from the UI. Both paths now use the AI method,
  * which preserves placeholders, but this guard keeps that honest.
  *
- * Checks are deliberately restricted to patterns that cannot be confused with a
- * plural branch body. `{minutes}` in `{count, plural, =1 {minute} other
- * {minutes}}` is body text, not an argument, so a naive `\{(\w+)\}` sweep
- * reports hundreds of false positives; only the forms below are unambiguous.
+ * Arguments are found by reading the ICU syntax, not with a `\{(\w+)\}` sweep:
+ * `{minutes}` in `{count, plural, =1 {minute} other {minutes}}` is branch text,
+ * and `'{issueId}'` is quoted literal text, neither of them an argument.
  */
 
 const ROOT = process.cwd();
 const MESSAGES = path.join(ROOT, "messages");
 const SOURCE_LOCALE = "en-US";
-
-/** `{name, plural|select|…}` — a comma plus a known keyword marks a real argument. */
-const TYPED_ARG =
-  /\{\s*([a-zA-Z_]\w*)\s*,\s*(?:plural|selectordinal|select|number|date|time)\b/g;
-/** Any plural-style argument, used to tell structured messages from flat ones. */
-const PLURAL_ARG = /\{\s*\w+\s*,\s*(?:plural|selectordinal|select)\b/;
-/** `{name}` — only unambiguous in a message with no branches to be confused with. */
-const SIMPLE_ARG = /\{\s*([a-zA-Z_]\w*)\s*\}/g;
 
 type Flat = Record<string, string>;
 
@@ -54,8 +45,86 @@ function readCatalog(locale: string): Flat {
   );
 }
 
-function matchAll(message: string, re: RegExp): Set<string> {
-  return new Set([...message.matchAll(re)].map((m) => m[1]));
+/**
+ * Names of every argument in an ICU message, at any depth. Follows ICU quoting:
+ * an apostrophe before `{`, `}`, `<`, `>` (or `#` in a plural branch) starts
+ * literal text that runs to the next apostrophe, and `''` is one apostrophe.
+ */
+function argumentNames(message: string): Set<string> {
+  const names = new Set<string>();
+  let i = 0;
+
+  const skipSpace = () => {
+    while (i < message.length && /\s/.test(message[i])) i++;
+  };
+  const readWord = () => {
+    const start = i;
+    while (i < message.length && !/[\s,{}]/.test(message[i])) i++;
+    return message.slice(start, i);
+  };
+
+  function readText(inPlural: boolean) {
+    while (i < message.length && message[i] !== "}") {
+      const char = message[i];
+      const next = message[i + 1];
+      if (char === "{") {
+        i++;
+        readArgument();
+      } else if (char === "'" && next === "'") {
+        i += 2;
+      } else if (
+        char === "'" &&
+        (next === "{" ||
+          next === "}" ||
+          next === "<" ||
+          next === ">" ||
+          (inPlural && next === "#"))
+      ) {
+        i++;
+        while (i < message.length) {
+          if (message[i] === "'" && message[i + 1] === "'") i += 2;
+          else if (message[i++] === "'") break;
+        }
+      } else {
+        i++;
+      }
+    }
+  }
+
+  function readArgument() {
+    skipSpace();
+    names.add(readWord());
+    skipSpace();
+    if (message[i] === ",") {
+      i++;
+      skipSpace();
+      const type = readWord();
+      skipSpace();
+      if (type === "plural" || type === "selectordinal" || type === "select") {
+        i++;
+        while (i < message.length) {
+          skipSpace();
+          if (message[i] === "}") break;
+          if (message[i] === "{") {
+            i++;
+            readText(type !== "select");
+            i++;
+          } else if (!readWord()) {
+            i++;
+          }
+        }
+      } else {
+        while (i < message.length && message[i] !== "}") i++;
+      }
+    }
+    i++;
+  }
+
+  while (i < message.length) {
+    readText(false);
+    i++;
+  }
+  return names;
 }
 
 /** Extracts the body of `{...}` starting at `open`, honouring nesting. */
@@ -207,42 +276,31 @@ describe("i18n ICU placeholders", () => {
       ).toEqual([]);
     });
 
-    it("keeps every typed ICU argument", () => {
-      const dropped = shared.flatMap((key) => {
-        const expected = matchAll(source[key], TYPED_ARG);
-        if (expected.size === 0) return [];
-        const actual = matchAll(translated[key], TYPED_ARG);
+    it("uses the same ICU arguments as the source", () => {
+      const mismatched = shared.flatMap((key) => {
+        const expected = argumentNames(source[key]);
+        const actual = argumentNames(translated[key]);
         const missing = [...expected].filter((name) => !actual.has(name));
-        if (missing.length === 0) return [];
+        const added = [...actual].filter((name) => !expected.has(name));
+        if (missing.length === 0 && added.length === 0) return [];
+        const detail = [
+          missing.length > 0 ? `missing: ${missing.join(", ")}` : "",
+          added.length > 0
+            ? `not in ${SOURCE_LOCALE}: ${added.join(", ")}`
+            : "",
+        ]
+          .filter(Boolean)
+          .join("; ");
         return [
-          `${key} (missing: ${missing.join(", ")})\n    ${SOURCE_LOCALE}: ${source[key]}\n    ${locale}: ${translated[key]}`,
+          `${key} (${detail})\n    ${SOURCE_LOCALE}: ${source[key]}\n    ${locale}: ${translated[key]}`,
         ];
       });
 
       expect(
-        dropped,
-        `${locale} dropped typed ICU argument(s) in ${dropped.length} message(s).`
-      ).toEqual([]);
-    });
-
-    it("keeps every simple {argument} in messages without plural branches", () => {
-      const dropped = shared
-        .filter((key) => !PLURAL_ARG.test(source[key]))
-        .flatMap((key) => {
-          const expected = matchAll(source[key], SIMPLE_ARG);
-          if (expected.size === 0) return [];
-          const actual = matchAll(translated[key], SIMPLE_ARG);
-          const missing = [...expected].filter((name) => !actual.has(name));
-          if (missing.length === 0) return [];
-          return [
-            `${key} (missing: ${missing.join(", ")})\n    ${SOURCE_LOCALE}: ${source[key]}\n    ${locale}: ${translated[key]}`,
-          ];
-        });
-
-      expect(
-        dropped,
-        `${locale} dropped simple ICU argument(s) in ${dropped.length} message(s). ` +
-          `A missing argument renders as literal text instead of the value.`
+        mismatched,
+        `${locale} has ${mismatched.length} message(s) whose ICU arguments differ from ${SOURCE_LOCALE}. ` +
+          `A missing argument leaves its value out of the text. An argument the source ` +
+          `does not have is never passed, so the message shows raw ICU text or its key.`
       ).toEqual([]);
     });
   });
