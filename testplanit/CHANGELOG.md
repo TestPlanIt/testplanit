@@ -1,3 +1,9 @@
+## [1.3.0-beta.20](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.19...v1.3.0-beta.20) (2026-11-30)
+
+### Bug Fixes
+
+* **attachments:** deleting orphaned files takes seconds and trusts the scan ([eb4c5ea](https://github.com/TestPlanIt/testplanit/commit/eb4c5eacdf404690b0a79a3f867d877ccfe60d8b))
+
 ## [1.3.0-beta.19](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.18...v1.3.0-beta.19) (2026-11-30)
 
 ### Bug Fixes
