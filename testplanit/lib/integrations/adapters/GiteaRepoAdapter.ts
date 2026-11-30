@@ -142,7 +142,7 @@ export class GiteaRepoAdapter extends GitRepoAdapter {
   async getFileContent(path: string, branch: string): Promise<string> {
     // Gitea raw endpoint returns file content directly as text
     return this.makeTextRequest(
-      `${this.baseUrl}/api/v1/repos/${encodeURIComponent(this.owner)}/${encodeURIComponent(this.repo)}/raw/${path}?ref=${encodeURIComponent(branch)}`,
+      `${this.baseUrl}/api/v1/repos/${encodeURIComponent(this.owner)}/${encodeURIComponent(this.repo)}/raw/${this.encodeRepoPath(path)}?ref=${encodeURIComponent(branch)}`,
       { headers: this.authHeaders }
     );
   }

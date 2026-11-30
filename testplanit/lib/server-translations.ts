@@ -224,7 +224,7 @@ export async function getServerTranslation(
 
     return text;
   } catch (error) {
-    console.error(`Failed to get translation for ${key}:`, error);
+    console.error("Failed to get translation for %s:", key, error);
     return key;
   }
 }

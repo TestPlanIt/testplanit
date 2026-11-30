@@ -201,6 +201,10 @@ describe("isSafeRepoPath", () => {
     ["src//index.ts", "empty segment"],
     ["src/", "trailing slash (empty segment)"],
     ["", "empty path"],
+    ["src/%2e%2e/admin", "percent-encoded parent segment"],
+    ["src/%2E%2e/admin", "mixed-case percent-encoded parent segment"],
+    ["src/.%2e/admin", "half-encoded parent segment"],
+    ["src/%2e/index.ts", "percent-encoded current segment"],
   ])("rejects %s (%s)", (path) => {
     expect(isSafeRepoPath(path)).toBe(false);
   });

@@ -309,6 +309,23 @@ describe("GiteaRepoAdapter", () => {
         expect.any(Object)
       );
     });
+
+    it("keeps an encoded dot segment, query or fragment inside the repository path", async () => {
+      mockFetch.mockResolvedValueOnce(makeResponse(""));
+
+      await adapter.getFileContent("src/%2e%2e/%2E%2E/x?y#z", "main");
+
+      expect(mockFetch.mock.calls[0][0]).toMatch(
+        /\/raw\/src\/%252e%252e\/%252E%252E\/x%3Fy%23z\?ref=main$/
+      );
+    });
+
+    it("refuses a parent segment", async () => {
+      await expect(
+        adapter.getFileContent("src/../../../../admin/users", "main")
+      ).rejects.toThrow("Invalid repository path");
+      expect(mockFetch).not.toHaveBeenCalled();
+    });
   });
 
   describe("testConnection", () => {

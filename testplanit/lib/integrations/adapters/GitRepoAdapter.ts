@@ -339,6 +339,22 @@ export abstract class GitRepoAdapter {
   }
 
   /**
+   * A repository path for a URL path, one segment at a time. A ".." segment
+   * cannot be encoded (URLs resolve "%2e%2e" as ".." too), so it is refused.
+   */
+  protected encodeRepoPath(path: string): string {
+    return path
+      .split("/")
+      .map((segment) => {
+        if (segment === "..") {
+          throw new Error(`Invalid repository path: ${path}`);
+        }
+        return encodeURIComponent(segment);
+      })
+      .join("/");
+  }
+
+  /**
    * Shared fallback for providers whose compare endpoint returns changed paths
    * but no patch text: fetch both sides of each file and diff locally.
    */
