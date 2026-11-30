@@ -1,3 +1,9 @@
+## [1.2.21](https://github.com/TestPlanIt/testplanit/compare/v1.2.20...v1.2.21) (2026-11-30)
+
+### Bug Fixes
+
+* **i18n:** translations that dropped or invented ICU placeholders ([#783](https://github.com/TestPlanIt/testplanit/issues/783)) ([4deb394](https://github.com/TestPlanIt/testplanit/commit/4deb394283b2fedbb3d4ae0fcfd81fa0b5bd440d)), closes [#782](https://github.com/TestPlanIt/testplanit/issues/782)
+
 ## [1.2.20](https://github.com/TestPlanIt/testplanit/compare/v1.2.19...v1.2.20) (2026-11-28)
 
 ### Bug Fixes
