@@ -10,9 +10,16 @@ import {
 import { SectionTitle } from "@/components/ui/typography";
 import { IntegrationProvider } from "~/zenstack/models";
 import { Link } from "lucide-react";
-import { useTranslations } from "next-intl";
-import type { ReactNode } from "react";
-import { siClickup, siGithub, siGitlab, siJira, siRedmine } from "simple-icons";
+import { useLocale, useTranslations } from "next-intl";
+import { useMemo, type ReactNode } from "react";
+import {
+  siClickup,
+  siGithub,
+  siGitlab,
+  siJira,
+  siOpenproject,
+  siRedmine,
+} from "simple-icons";
 import { GiteaPlatformIcon } from "@/components/shared/gitea-family-icon";
 import { MantisBTIcon } from "@/components/shared/mantisbt-icon";
 import { cn } from "~/utils";
@@ -80,7 +87,21 @@ const integrationTypes: { type: IntegrationProvider; icon: ReactNode }[] = [
     type: IntegrationProvider.CLICKUP,
     icon: <BrandIcon path={siClickup.path} className="text-[#7B68EE]" />,
   },
+  {
+    type: IntegrationProvider.OPENPROJECT,
+    icon: <BrandIcon path={siOpenproject.path} className="text-[#0770B8]" />,
+  },
 ];
+
+/** The items in the order their names sort in the viewer's language. */
+export function sortByName<T extends { name: string }>(
+  items: T[],
+  locale: string
+): T[] {
+  return [...items].sort((a, b) =>
+    a.name.localeCompare(b.name, locale, { sensitivity: "base" })
+  );
+}
 
 export function typeKeyFor(type: IntegrationProvider): string {
   return type === IntegrationProvider.AZURE_DEVOPS
@@ -93,7 +114,19 @@ export function IntegrationTypeSelector({
   onSelectType,
 }: IntegrationTypeSelectorProps) {
   const t = useTranslations("admin.integrations.add");
+  const locale = useLocale();
   const selected = integrationTypes.find((i) => i.type === selectedType);
+  const sortedTypes = useMemo(
+    () =>
+      sortByName(
+        integrationTypes.map((item) => ({
+          ...item,
+          name: t(`${typeKeyFor(item.type)}.name` as any),
+        })),
+        locale
+      ),
+    [t, locale]
+  );
 
   return (
     <div className="space-y-2">
@@ -107,11 +140,11 @@ export function IntegrationTypeSelector({
           <SelectValue placeholder={t("typeDescription")} />
         </SelectTrigger>
         <SelectContent>
-          {integrationTypes.map(({ type, icon }) => (
+          {sortedTypes.map(({ type, icon, name }) => (
             <SelectItem key={type} value={type}>
               <span className="flex items-center gap-2">
                 {icon}
-                <span>{t(`${typeKeyFor(type)}.name` as any)}</span>
+                <span>{name}</span>
               </span>
             </SelectItem>
           ))}

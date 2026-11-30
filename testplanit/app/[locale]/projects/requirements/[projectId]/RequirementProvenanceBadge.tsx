@@ -24,14 +24,16 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { ClipboardX, ExternalLink, Unlink } from "lucide-react";
+import { ClipboardX, ExternalLink, Plug, Unlink } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "~/lib/navigation";
 import { toast } from "sonner";
+import { useIntegrationProvider } from "~/hooks/useIntegrationProvider";
 import { useProjectPermissions } from "~/hooks/useProjectPermissions";
+import { providerDisplayName } from "~/lib/integrations/providerDisplayName";
 import { isRequirementLocked } from "~/lib/services/linkedIssueUpsert";
 import { safeExternalUrl } from "~/utils/externalUrl";
-import { JiraGlyph } from "@/components/MilestoneSourceBadge";
+import { TrackerGlyph } from "@/components/MilestoneSourceBadge";
 import { apiFetch } from "~/lib/basePath";
 
 /**
@@ -98,11 +100,18 @@ export function RequirementProvenanceBadge({
   className,
 }: RequirementProvenanceBadgeProps) {
   const t = useTranslations("requirements.provenance");
-  // Reuse the provider label the milestone sync badge already ships
-  // (`milestones.sync.providerJira`) rather than adding a second key that
-  // just says "Jira".
-  const provider = useTranslations("milestones")("sync.providerJira");
   const tCommon = useTranslations("common");
+  // The tracker the requirement came from. Until its type is known the badge
+  // names no tracker in particular.
+  const providerKey = useIntegrationProvider(requirement.integrationId);
+  const provider = providerKey
+    ? providerDisplayName(providerKey)
+    : tCommon("fields.issueTracker");
+  const glyph = providerKey ? (
+    <TrackerGlyph provider={providerKey} />
+  ) : (
+    <Plug className="h-3 w-3" />
+  );
   const router = useRouter();
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [excludeConfirmOpen, setExcludeConfirmOpen] = useState(false);
@@ -110,7 +119,7 @@ export function RequirementProvenanceBadge({
   const { isProjectAdmin } = useProjectPermissions(projectId);
   const wrapRef = useRef<HTMLSpanElement>(null);
   const measureRef = useRef<HTMLSpanElement>(null);
-  // Highest visible segment: 0 = the Jira mark alone, 1 = + provider name,
+  // Highest visible segment: 0 = the tracker mark alone, 1 = + provider name,
   // 2 = + the state word. Starts fully expanded; the layout effect below
   // collapses it to fit before paint.
   const [level, setLevel] = useState(2);
@@ -193,7 +202,8 @@ export function RequirementProvenanceBadge({
     : "requirement-provenance-detached";
 
   // Progressive collapse: as the row squeezes this badge it drops the state
-  // word first, then the provider name, bottoming out at the bare Jira mark.
+  // word first, then the provider name, bottoming out at the bare tracker
+  // mark.
   //
   // The measuring copy rendered by `collapsible` below is what makes this
   // work, and it has to stay IN FLOW (`h-0`, not `position: absolute`) for
@@ -292,7 +302,7 @@ export function RequirementProvenanceBadge({
       aria-label={`${provider} · ${label}`}
       // min-w-0 + overflow-hidden let the wrapper shrink this badge (it
       // carries an overwhelming shrink weight) so the requirement's name
-      // keeps its room. The Jira mark stays shrink-0 inside, so the badge
+      // keeps its room. The tracker mark stays shrink-0 inside, so the badge
       // degrades toward icon-only rather than vanishing.
       // `bg-background` + `text-foreground` rather than the outline variant's
       // transparent fill: on a selected tree row the row's own accent
@@ -313,16 +323,14 @@ export function RequirementProvenanceBadge({
       {/* No lock glyph: the badge itself carries the state word ("Synced" vs
           "Detached"), which is the lock signal PROV-01 needs. A separate lock
           icon in front of it said the same thing twice. */}
-      {/* Same shape a Jira-synced milestone's badge uses: the Jira mark, the
+      {/* Same shape a synced milestone's badge uses: the tracker's mark, the
           provider name, and a hover-revealed link out to the item. The
           tracker key is deliberately NOT repeated here — both surfaces that
           render this badge already lead with the shared "KEY: Title" label,
           so echoing it printed the key twice on one line. This badge carries
           provenance and the way out to the tracker; the label carries
           identity. */}
-      <span className="flex shrink-0 items-center">
-        <JiraGlyph />
-      </span>
+      <span className="flex shrink-0 items-center">{glyph}</span>
       {level >= 1 && <span>{provider}</span>}
       {level >= 2 && <span>{`· ${label}`}</span>}
       {trackerUrl && (
@@ -364,7 +372,7 @@ export function RequirementProvenanceBadge({
       >
         <Badge variant="outline" className="gap-1 text-xs whitespace-nowrap">
           <span data-seg="icon" className="flex items-center">
-            <JiraGlyph />
+            {glyph}
           </span>
           <span data-seg="provider">{provider}</span>
           <span data-seg="label">{`· ${label}`}</span>
@@ -404,9 +412,7 @@ export function RequirementProvenanceBadge({
             data-testid="requirement-provenance-menu-open"
           >
             <ExternalLink className="h-4 w-4" />
-            {tCommon("ui.issues.openInExternalSystem", {
-              provider: tCommon("fields.issueTracker"),
-            })}
+            {tCommon("ui.issues.openInExternalSystem", { provider })}
           </DropdownMenuItem>
           {/* FORCE_OFF classification override, behind the shared
               conversion confirmation. */}

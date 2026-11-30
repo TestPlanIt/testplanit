@@ -3606,12 +3606,12 @@ export class ApiHelper {
 
   /**
    * Create an admin-level Issue Integration record (Jira / GitHub /
-   * Azure DevOps). Uses fake credentials — webhook E2E specs only need
+   * Azure DevOps / ClickUp / OpenProject). Uses fake credentials — webhook E2E specs only need
    * the integration to *exist* and be ACTIVE so the webhook config form
    * unlocks the matching inbound adapter; no real upstream calls are made.
    */
   async createIssueIntegration(
-    provider: "JIRA" | "GITHUB" | "AZURE_DEVOPS" | "CLICKUP",
+    provider: "JIRA" | "GITHUB" | "AZURE_DEVOPS" | "CLICKUP" | "OPENPROJECT",
     name?: string
   ): Promise<number> {
     const integrationName =
@@ -3630,12 +3630,14 @@ export class ApiHelper {
                 clientId: "fake-clickup-client-id",
                 clientSecret: "fake-clickup-client-secret",
               }
-            : {
-                personalAccessToken: "fake-azure-pat-for-e2e-testing",
-                organizationUrl: "https://dev.azure.com/fakeorg",
-              };
+            : provider === "OPENPROJECT"
+              ? { apiToken: "fake-openproject-token-for-e2e" }
+              : {
+                  personalAccessToken: "fake-azure-pat-for-e2e-testing",
+                  organizationUrl: "https://dev.azure.com/fakeorg",
+                };
     const authType =
-      provider === "JIRA"
+      provider === "JIRA" || provider === "OPENPROJECT"
         ? "API_KEY"
         : provider === "CLICKUP"
           ? "OAUTH2"
@@ -3643,7 +3645,11 @@ export class ApiHelper {
     // ClickUp keeps its workspace id in the clear-text settings, next to
     // the encrypted OAuth client credentials.
     const settings =
-      provider === "CLICKUP" ? { teamId: "9013456789" } : undefined;
+      provider === "CLICKUP"
+        ? { teamId: "9013456789" }
+        : provider === "OPENPROJECT"
+          ? { baseUrl: "https://openproject.example.com" }
+          : undefined;
 
     const response = await this.request.post(
       `${this.baseURL}/api/integrations`,
@@ -3701,7 +3707,7 @@ export class ApiHelper {
    */
   async setupProjectIssueIntegration(
     projectId: number,
-    provider: "JIRA" | "GITHUB" | "AZURE_DEVOPS" | "CLICKUP"
+    provider: "JIRA" | "GITHUB" | "AZURE_DEVOPS" | "CLICKUP" | "OPENPROJECT"
   ): Promise<number> {
     const integrationId = await this.createIssueIntegration(provider);
     await this.assignIssueIntegrationToProject(projectId, integrationId);

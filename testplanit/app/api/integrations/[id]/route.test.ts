@@ -188,3 +188,70 @@ describe("PUT for a Jira integration whose credentials change", () => {
     });
   });
 });
+
+describe("PUT for an OAuth integration someone has signed in to", () => {
+  const stored = {
+    baseUrl: "https://openproject.example.com",
+    connected: true,
+    connectedAt: "2026-11-30T17:17:36.892Z",
+    oauthState: { abc: { userId: "user-1", expiresAt: "2026-11-30" } },
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    getServerSessionMock.mockResolvedValue({ user: { id: "user-1" } });
+    userFindUniqueMock.mockResolvedValue({ access: "ADMIN" });
+    integrationUpdateMock.mockResolvedValue({ id: 3 });
+    integrationFindUniqueMock.mockResolvedValue({
+      provider: "OPENPROJECT",
+      credentials: null,
+      settings: stored,
+    });
+  });
+
+  const put = (settings: Record<string, unknown>) =>
+    PUT(
+      new NextRequest("http://localhost:3000/api/integrations/3", {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ name: "Renamed", settings }),
+      }),
+      params
+    );
+
+  it("keeps the sign-in bookkeeping the form does not send", async () => {
+    const response = await put({ baseUrl: "https://op.example.org" });
+
+    expect(response.status).toBe(200);
+    const { data } = integrationUpdateMock.mock.calls[0]![0];
+    expect(data.settings).toEqual({
+      ...stored,
+      baseUrl: "https://op.example.org",
+    });
+  });
+
+  it("does not take the sign-in bookkeeping from the request", async () => {
+    await put({
+      baseUrl: "https://openproject.example.com",
+      connected: false,
+      connectedAt: "1999-01-01T00:00:00.000Z",
+      oauthState: { forged: { userId: "someone-else" } },
+    });
+
+    const { data } = integrationUpdateMock.mock.calls[0]![0];
+    expect(data.settings).toEqual(stored);
+  });
+
+  it("adds no bookkeeping to an integration that has none", async () => {
+    integrationFindUniqueMock.mockResolvedValue({
+      provider: "OPENPROJECT",
+      credentials: null,
+      settings: { baseUrl: "https://openproject.example.com" },
+    });
+
+    await put({ baseUrl: "https://op.example.org", connected: true });
+
+    const { data } = integrationUpdateMock.mock.calls[0]![0];
+    expect(data.settings).toEqual({ baseUrl: "https://op.example.org" });
+  });
+});

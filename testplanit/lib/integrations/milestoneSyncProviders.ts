@@ -16,6 +16,7 @@ export const MILESTONE_KINDS_BY_PROVIDER: Record<string, MilestoneSyncKind[]> =
     REDMINE: ["RELEASE"],
     MANTISBT: ["RELEASE"],
     AZURE_DEVOPS: ["ITERATION"],
+    OPENPROJECT: ["RELEASE", "ITERATION"],
   };
 
 export const MILESTONE_SYNC_PROVIDERS: string[] = Object.keys(

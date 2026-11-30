@@ -19,6 +19,7 @@ import { GitLabAdapter } from "./adapters/GitLabAdapter";
 import { IssueAdapter } from "./adapters/IssueAdapter";
 import { JiraAdapter } from "./adapters/JiraAdapter";
 import { MantisBTAdapter } from "./adapters/MantisBTAdapter";
+import { OpenProjectAdapter } from "./adapters/OpenProjectAdapter";
 import { RedmineAdapter } from "./adapters/RedmineAdapter";
 import { SimpleUrlAdapter } from "./adapters/SimpleUrlAdapter";
 import { getAppUrl } from "~/lib/appUrl";
@@ -96,6 +97,7 @@ export class IntegrationManager {
     this.registerAdapter("REDMINE", RedmineAdapter);
     this.registerAdapter("MANTISBT", MantisBTAdapter);
     this.registerAdapter("CLICKUP", ClickUpAdapter);
+    this.registerAdapter("OPENPROJECT", OpenProjectAdapter);
   }
 
   /**

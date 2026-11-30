@@ -164,6 +164,13 @@ vi.mock("~/hooks/useProjectPermissions", () => ({
   }),
 }));
 
+// The source badge looks its tracker's type up through a model this file's
+// issue-only useClientQueries mock does not expose.
+vi.mock("~/hooks/useIntegrationProvider", () => ({
+  useIntegrationProvider: (integrationId: number | null | undefined) =>
+    integrationId == null ? undefined : "JIRA",
+}));
+
 const { useRequirementCoverageMock } = vi.hoisted(() => ({
   useRequirementCoverageMock: vi.fn(() => ({
     data: undefined as unknown,

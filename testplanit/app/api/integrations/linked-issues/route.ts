@@ -25,7 +25,9 @@ async function handleGET(request: NextRequest) {
   if (!issueKey) {
     return Response.json({ error: "Missing issueKey" }, { status: 400 });
   }
-  if (issueKey.length > 200 || /[?#&\s]/.test(issueKey)) {
+  // A `#` is allowed only where it introduces the trailing number, as in
+  // `#38` or `owner/repo#12`.
+  if (issueKey.length > 200 || /[?&\s]|#(?!\d+$)/.test(issueKey)) {
     return Response.json({ error: "Invalid issueKey format" }, { status: 400 });
   }
   const projectId = parseInt(projectIdParam, 10);

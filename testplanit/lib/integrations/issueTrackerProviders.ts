@@ -14,4 +14,5 @@ export const ISSUE_TRACKING_PROVIDERS = [
   IntegrationProvider.REDMINE,
   IntegrationProvider.MANTISBT,
   IntegrationProvider.CLICKUP,
+  IntegrationProvider.OPENPROJECT,
 ];

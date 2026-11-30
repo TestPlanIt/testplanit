@@ -512,9 +512,11 @@ export const IssuesDisplay: React.FC<IssueDisplayProps> = ({
                   ? "MantisBT"
                   : integrationProvider === "CLICKUP"
                     ? "ClickUp"
-                    : integrationProvider === "SIMPLE_URL"
-                      ? "External"
-                      : integrationProvider;
+                    : integrationProvider === "OPENPROJECT"
+                      ? "OpenProject"
+                      : integrationProvider === "SIMPLE_URL"
+                        ? "External"
+                        : integrationProvider;
 
     return (
       <div

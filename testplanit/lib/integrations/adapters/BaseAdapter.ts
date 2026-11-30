@@ -299,6 +299,9 @@ export abstract class BaseAdapter implements IssueAdapter {
             // MantisBT sends the raw API token in the Authorization header
             // (no "Bearer"/"token" prefix).
             headers["Authorization"] = this.authData.apiKey;
+          } else if (this.config.provider === "OPENPROJECT") {
+            // OpenProject takes a user's API token as a Bearer token
+            headers["Authorization"] = `Bearer ${this.authData.apiKey}`;
           } else {
             // Default to X-API-Key header
             headers["X-API-Key"] = this.authData.apiKey;

@@ -108,6 +108,46 @@ describe("GET /api/integrations/linked-issues", () => {
     expect(String(data.error)).toMatch(/issueKey/i);
   });
 
+  it.each(["PROJ-1%23fragment", "%2338%3Fx", "a%23b%2312x"])(
+    "returns 400 when a # in issueKey does not introduce the trailing number (%s)",
+    async (issueKey) => {
+      (getServerSession as any).mockResolvedValue(mockSession);
+
+      const response = await GET(
+        buildRequest(`projectId=42&issueKey=${issueKey}`)
+      );
+      const data = await response.json();
+
+      expect(response.status).toBe(400);
+      expect(String(data.error)).toMatch(/issueKey/i);
+    }
+  );
+
+  it.each([
+    ["%2338", "#38"],
+    ["owner%2Frepo%2312", "owner/repo#12"],
+  ])(
+    "accepts a key that names its issue by #number (%s)",
+    async (encoded, issueKey) => {
+      (getServerSession as any).mockResolvedValue(mockSession);
+      mockDb.projectIntegration.findFirst.mockResolvedValue({
+        id: "pi-cuid",
+        projectId: 42,
+        integrationId: 7,
+        isActive: true,
+      });
+      const getLinkedIssues = vi.fn().mockResolvedValueOnce([]);
+      mockGetAdapter.mockResolvedValue({ getLinkedIssues });
+
+      const response = await GET(
+        buildRequest(`projectId=42&issueKey=${encoded}`)
+      );
+
+      expect(response.status).toBe(200);
+      expect(getLinkedIssues).toHaveBeenCalledWith(issueKey);
+    }
+  );
+
   it("returns 400 when issueKey is suspiciously long", async () => {
     (getServerSession as any).mockResolvedValue(mockSession);
 

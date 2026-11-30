@@ -9,7 +9,8 @@ export type IssueInboundAdapterType =
   | "GITEA"
   | "REDMINE"
   | "MANTISBT"
-  | "CLICKUP";
+  | "CLICKUP"
+  | "OPENPROJECT";
 
 const ISSUE_ADAPTERS: Record<string, IssueInboundAdapterType> = {
   JIRA: "JIRA",
@@ -20,6 +21,7 @@ const ISSUE_ADAPTERS: Record<string, IssueInboundAdapterType> = {
   REDMINE: "REDMINE",
   MANTISBT: "MANTISBT",
   CLICKUP: "CLICKUP",
+  OPENPROJECT: "OPENPROJECT",
 };
 
 /**
@@ -40,7 +42,8 @@ export type IssueAdapterSlug =
   | "gitea"
   | "redmine"
   | "mantisbt"
-  | "clickup";
+  | "clickup"
+  | "openproject";
 
 const SLUGS: Record<IssueInboundAdapterType, IssueAdapterSlug> = {
   JIRA: "jira",
@@ -51,6 +54,7 @@ const SLUGS: Record<IssueInboundAdapterType, IssueAdapterSlug> = {
   REDMINE: "redmine",
   MANTISBT: "mantisbt",
   CLICKUP: "clickup",
+  OPENPROJECT: "openproject",
 };
 
 export function adapterSlug(adapterType: IssueInboundAdapterType) {
@@ -76,6 +80,8 @@ export function adapterLabelKey(adapterType: string): string | null {
       return "inboundChooserMantisbt";
     case "CLICKUP":
       return "inboundChooserClickup";
+    case "OPENPROJECT":
+      return "inboundChooserOpenproject";
     case "BITBUCKET":
       return "inboundChooserBitbucket";
     case "SLACK":
@@ -96,6 +102,7 @@ const TITLE_KEYS: Record<IssueInboundAdapterType, string> = {
   REDMINE: "inboundRedmineTitle",
   MANTISBT: "inboundMantisbtTitle",
   CLICKUP: "inboundClickupTitle",
+  OPENPROJECT: "inboundOpenprojectTitle",
 };
 
 export function adapterTitleKey(adapterType: IssueInboundAdapterType) {
@@ -115,6 +122,7 @@ export const ISSUE_SCOPE_HINT: Record<
   REDMINE: { key: "inboundRedmineScopeHint", rich: false },
   MANTISBT: { key: "inboundMantisbtScopeHint", rich: false },
   CLICKUP: { key: "inboundClickupScopeHint", rich: true },
+  OPENPROJECT: { key: "inboundOpenprojectScopeHint", rich: false },
 };
 
 /** Per-adapter setup steps shown beside a freshly minted URL and secret. */
@@ -175,6 +183,12 @@ export const ISSUE_SETUP_STEP_KEYS: Record<IssueInboundAdapterType, string[]> =
       "setupStepsClickupStep2",
       "setupStepsClickupStep3",
     ],
+    OPENPROJECT: [
+      "setupStepsOpenprojectStep1",
+      "setupStepsOpenprojectStep2",
+      "setupStepsOpenprojectStep3",
+      "setupStepsOpenprojectStep4",
+    ],
   };
 
 /** Setup hint for a repository webhook, keyed by the verifying adapter. */
@@ -195,7 +209,8 @@ export function hasRotatableSecret(adapterType: string): boolean {
     adapterType === "GITEA" ||
     adapterType === "BITBUCKET" ||
     adapterType === "CLICKUP" ||
-    adapterType === "REDMINE"
+    adapterType === "REDMINE" ||
+    adapterType === "OPENPROJECT"
   );
 }
 
@@ -207,6 +222,7 @@ export function hasRotatableSecret(adapterType: string): boolean {
 export function unsignedDeliveriesHelpKey(adapterType: string): string | null {
   if (adapterType === "JIRA") return "webhookAllowUnsigned";
   if (adapterType === "REDMINE") return "webhookAllowUnsignedRedmine";
+  if (adapterType === "OPENPROJECT") return "webhookAllowUnsignedOpenproject";
   return null;
 }
 

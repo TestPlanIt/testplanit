@@ -169,6 +169,18 @@ const SYNTHETIC_CLICKUP_PAYLOAD = JSON.stringify({
   ],
 });
 
+// OpenProject: `sha1=<hex HMAC-SHA1>` in `x-op-signature`, the way a webhook
+// with a signature secret signs. work_package.id === 0 is the non-forgeable
+// synthetic sentinel — real work package ids are >= 1.
+const SYNTHETIC_OPENPROJECT_PAYLOAD = JSON.stringify({
+  action: "work_package:updated",
+  work_package: {
+    id: 0,
+    subject: "Synthetic test",
+    _links: { status: { title: "New" } },
+  },
+});
+
 // Repository webhooks are tested with a pull request instead of an issue:
 // number 0 (real pull requests start at 1) is the sentinel the code-change
 // handler recognises, and the signature proves the secret matches.
@@ -211,6 +223,7 @@ const ISSUE_SYNTHETIC_REQUESTS: Partial<Record<AdapterType, SyntheticRequest>> =
     REDMINE: { body: SYNTHETIC_REDMINE_PAYLOAD },
     MANTISBT: { body: SYNTHETIC_MANTISBT_PAYLOAD },
     CLICKUP: { body: SYNTHETIC_CLICKUP_PAYLOAD },
+    OPENPROJECT: { body: SYNTHETIC_OPENPROJECT_PAYLOAD },
   };
 
 /**
@@ -329,6 +342,11 @@ function signSyntheticRequest(
         request.body
       );
       break;
+    case "OPENPROJECT":
+      headers["x-op-signature"] =
+        "sha1=" +
+        createHmac("sha1", plainSecret).update(request.body).digest("hex");
+      break;
     case "MANTISBT":
       // Its webhook plugins send no signature; the URL token is the
       // credential, so the synthetic request is posted unsigned.
@@ -366,8 +384,8 @@ export interface CreateOrRotateResult {
 /**
  * Adapter-specific secret input for inbound webhook create/rotate.
  *
- * - JIRA / GITHUB / REDMINE: server mints a random HMAC secret. `secretInput`
- *   is unused.
+ * - JIRA / GITHUB / REDMINE / OPENPROJECT: server mints a random HMAC
+ *   secret. `secretInput` is unused.
  * - AZURE_DEVOPS: admin types a Basic-Auth credential pair. The action
  *   JSON-encodes `{ username, password }` and stores the JSON string as the
  *   encrypted secret (overloads `secret` semantics, mirroring the Slack-URL-
@@ -407,7 +425,8 @@ function mintInboundSecret(
     adapterType === "GITLAB" ||
     adapterType === "GITEA" ||
     adapterType === "BITBUCKET" ||
-    adapterType === "REDMINE"
+    adapterType === "REDMINE" ||
+    adapterType === "OPENPROJECT"
   ) {
     return { plaintext: generateSecret(), reveal: true };
   }
@@ -1096,13 +1115,15 @@ export async function setWebhookAllowUnsigned(
           return { success: false, error: "Forbidden" };
         }
         if (
-          (config.adapterType !== "JIRA" && config.adapterType !== "REDMINE") ||
+          (config.adapterType !== "JIRA" &&
+            config.adapterType !== "REDMINE" &&
+            config.adapterType !== "OPENPROJECT") ||
           config.direction !== "INBOUND"
         ) {
           return {
             success: false,
             error:
-              "Only inbound Jira and Redmine webhooks can accept unsigned deliveries",
+              "Only inbound Jira, Redmine and OpenProject webhooks can accept unsigned deliveries",
           };
         }
         await baseDb.webhookConfig.update({
@@ -1160,6 +1181,8 @@ export interface SendTestWebhookResult {
  *     `authorization: Basic <base64>` header; SYNTHETIC_ADO_PAYLOAD body.
  *   - REDMINE: HMAC-SHA256 over SYNTHETIC_REDMINE_PAYLOAD;
  *     `x-redmine-signature-256` header.
+ *   - OPENPROJECT: HMAC-SHA1 over SYNTHETIC_OPENPROJECT_PAYLOAD as
+ *     `sha1=<hex>` in `x-op-signature`.
  *   - MANTISBT: unsigned (a Mantis webhook plugin cannot sign); the URL token
  *     is the credential. SYNTHETIC_MANTISBT_PAYLOAD body.
  *   - CLICKUP: HMAC-SHA256 over SYNTHETIC_CLICKUP_PAYLOAD as a bare hex

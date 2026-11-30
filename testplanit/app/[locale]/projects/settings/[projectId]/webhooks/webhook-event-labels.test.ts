@@ -32,6 +32,9 @@ describe("eventLabelKey", () => {
     expect(eventLabelKey("jira:issue_updated", "JIRA")).toBe(
       "events.jiraIssueUpdated"
     );
+    expect(
+      eventLabelKey("openproject:work_package_updated", "OPENPROJECT")
+    ).toBe("events.openprojectWorkPackageUpdated");
     expect(eventLabelKey("test_run.completed", "GENERIC_HMAC")).toBe(
       "events.testRunCompleted"
     );

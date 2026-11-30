@@ -76,6 +76,9 @@ const constructExternalUrl = (
       if (match) return `${cleanBaseUrl}/${match[1]}/issues/${match[2]}`;
       return null;
     }
+    case IntegrationProvider.OPENPROJECT:
+      // OpenProject key format: "#number", or "PROJ-number" with project-based ids
+      return `${cleanBaseUrl}/work_packages/${encodeURIComponent(externalKey.replace(/^#/, ""))}`;
     case IntegrationProvider.SIMPLE_URL:
       // For simple URL, use the baseUrl as a template if it contains {issueId}
       if (baseUrl.includes("{issueId}")) {

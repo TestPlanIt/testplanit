@@ -12,6 +12,7 @@ export const ISSUE_ATTACHMENT_PROVIDERS: ReadonlySet<string> = new Set([
   "REDMINE",
   "MANTISBT",
   "CLICKUP",
+  "OPENPROJECT",
 ]);
 
 export function takesIssueAttachments(provider: string | null | undefined) {

@@ -12,6 +12,7 @@ vi.mock("sonner", () => ({
   toast: {
     success: vi.fn(),
     error: vi.fn(),
+    info: vi.fn(),
   },
 }));
 
@@ -268,6 +269,31 @@ describe("IntegrationModal", () => {
     });
   });
 
+  it("does not report success for OAuth, where the test checks nothing", async () => {
+    (global.fetch as any).mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ success: true, requiresUserAuth: true }),
+    });
+    render(
+      <IntegrationModal isOpen={true} onClose={vi.fn()} integration={null} />
+    );
+    fireEvent.click(screen.getByTestId("select-jira"));
+    fireEvent.click(
+      await screen.findByRole("button", { name: /testConnection/i })
+    );
+
+    await waitFor(() => {
+      expect(toast.info).toHaveBeenCalledWith("testCredentialsSaved", {
+        description: "testCredentialsSavedDescription",
+      });
+    });
+    expect(toast.success).not.toHaveBeenCalledWith(
+      "testCredentialsSaved",
+      expect.anything()
+    );
+  });
+
   // These saves must go through the admin API routes, not a direct model
   // write: the routes are what encrypt `credentials` at rest, merge partial
   // credential edits over what is stored, and evict the cached adapter. A
@@ -318,6 +344,49 @@ describe("IntegrationModal", () => {
       // Nothing was retyped, so credentials are omitted entirely and the
       // stored (encrypted) values are left alone.
       expect(bodyOf(call)).not.toHaveProperty("credentials");
+    });
+  });
+
+  it("saves an OAuth integration someone has signed in to", async () => {
+    // A sign-in leaves its own bookkeeping in the settings: a flag and the
+    // pending sign-in state. Neither is text, and neither is the form's.
+    const existingIntegration: any = {
+      id: 9,
+      name: "OpenProject OAuth",
+      provider: "OPENPROJECT",
+      authType: "OAUTH2",
+      status: "ACTIVE",
+      settings: {
+        baseUrl: "https://openproject.example.com",
+        connected: true,
+        connectedAt: "2026-11-30T17:17:36.892Z",
+        oauthState: { abc: { userId: "user-1", expiresAt: "2026-11-30" } },
+      },
+      credentials: {},
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+
+    render(
+      <IntegrationModal
+        isOpen={true}
+        onClose={vi.fn()}
+        onSuccess={vi.fn()}
+        integration={existingIntegration}
+      />
+    );
+
+    fireEvent.submit(document.querySelector("form")!);
+
+    await waitFor(() => {
+      const call = saveCall();
+      expect(call).toBeTruthy();
+      expect(call[0]).toBe("/api/integrations/9");
+      expect(call[1].method).toBe("PUT");
+      expect(bodyOf(call).settings).toEqual({
+        baseUrl: "https://openproject.example.com",
+        connectedAt: "2026-11-30T17:17:36.892Z",
+      });
     });
   });
 

@@ -180955,7 +180955,8 @@
           "GITEA",
           "REDMINE",
           "MANTISBT",
-          "CLICKUP"
+          "CLICKUP",
+          "OPENPROJECT"
         ]
       },
       "EnumIntegrationProviderFilter": {
@@ -183931,7 +183932,8 @@
           "REDMINE",
           "MANTISBT",
           "BITBUCKET",
-          "CLICKUP"
+          "CLICKUP",
+          "OPENPROJECT"
         ]
       },
       "EnumAdapterTypeFilter": {

@@ -168,7 +168,13 @@ function IntegrationList() {
 
         const data = await response.json();
 
-        if (data.success) {
+        if (data.success && data.requiresUserAuth) {
+          // OAuth 2.0: the route contacted nothing; see IntegrationModal.
+          toast.info(t("testCredentialsSaved"), {
+            id: toastId,
+            description: t("testCredentialsSavedDescription"),
+          });
+        } else if (data.success) {
           toast.success(t("testSuccess"), {
             id: toastId,
             description: t("testSuccessDescription"),

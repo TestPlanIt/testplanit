@@ -39,6 +39,7 @@ import {
   MAX_ISSUE_FORM_ATTACHMENTS,
   takesIssueAttachments,
 } from "~/lib/integrations/issueAttachmentProviders";
+import { providerDisplayName } from "~/lib/integrations/providerDisplayName";
 import {
   NO_ISSUE_TYPE,
   type CreateIssueField,
@@ -109,8 +110,19 @@ interface TrackerCreateMetadata {
 /** Trackers whose create form offers labels, assignees, milestone and type. */
 const METADATA_PROVIDERS = new Set(["GITHUB", "GITLAB", "GITEA"]);
 
-/** Trackers with no priority field; they are not sent one. */
-const PRIORITY_LESS_PROVIDERS = new Set(["GITHUB", "GITEA", "GITLAB"]);
+/**
+ * Trackers that are not sent the form's own priority: those with no priority
+ * field, and OpenProject, whose priorities are one of its tracker fields.
+ */
+const PRIORITY_LESS_PROVIDERS = new Set([
+  "GITHUB",
+  "GITEA",
+  "GITLAB",
+  "OPENPROJECT",
+]);
+
+/** Trackers that switch issue types on per project. */
+const PROJECT_SCOPED_TYPE_PROVIDERS = new Set(["OPENPROJECT"]);
 
 /** Trackers that refuse an issue without a description. */
 const DESCRIPTION_REQUIRED_PROVIDERS = new Set(["MANTISBT"]);
@@ -591,8 +603,12 @@ export function CreateIssueDialog({
       if (!activeIntegration) return [];
 
       try {
+        const projectScope =
+          PROJECT_SCOPED_TYPE_PROVIDERS.has(provider) && effectiveProjectKey
+            ? `?projectKey=${encodeURIComponent(effectiveProjectKey)}`
+            : "";
         const response = await apiFetch(
-          `/api/integrations/${activeIntegration.integrationId}/issue-types`
+          `/api/integrations/${activeIntegration.integrationId}/issue-types${projectScope}`
         );
         if (response.ok) {
           const data = await response.json();
@@ -621,7 +637,7 @@ export function CreateIssueDialog({
       }
       return { results: [], total: 0 };
     },
-    [activeIntegration]
+    [activeIntegration, provider, effectiveProjectKey]
   );
 
   // Check authentication on mount for external integrations
@@ -1195,7 +1211,9 @@ export function CreateIssueDialog({
           description:
             useIntegration && activeIntegration
               ? t("issues.createdInExternal", {
-                  provider: activeIntegration.integration.provider,
+                  provider: providerDisplayName(
+                    activeIntegration.integration.provider
+                  ),
                 })
               : isSimpleUrlIntegration
                 ? t("issues.createdInternalSimpleUrl")

@@ -33,6 +33,9 @@ const EVENT_LABEL_KEYS: Record<string, string> = {
   "workitem.created": "events.adoWorkitemCreated",
   "workitem.updated": "events.adoWorkitemUpdated",
   "workitem.deleted": "events.adoWorkitemDeleted",
+  // Inbound: OpenProject
+  "openproject:work_package_created": "events.openprojectWorkPackageCreated",
+  "openproject:work_package_updated": "events.openprojectWorkPackageUpdated",
   // Synthetic test event ("Send test webhook" / "Send test event")
   "webhook.test": "events.webhookTest",
 };

@@ -81,6 +81,8 @@ export function DeferredIssueManager({
         return "Linear";
       case "mantisbt":
         return "MantisBT";
+      case "openproject":
+        return "OpenProject";
       case "simple_url":
         return ""; // Empty string to avoid "Link Issue Issue"
       default:

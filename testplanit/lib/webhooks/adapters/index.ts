@@ -8,6 +8,7 @@ import { gitlabAdapter } from "./gitlab";
 import { githubAdapter } from "./github";
 import { jiraAdapter } from "./jira";
 import { mantisbtAdapter } from "./mantisbt";
+import { openProjectAdapter } from "./openproject";
 import { redmineAdapter } from "./redmine";
 import { slackAdapter } from "./slack";
 import type { OutboundWebhookAdapter, WebhookAdapter } from "./types";
@@ -37,6 +38,7 @@ export const ADAPTER_REGISTRY: Record<AdapterType, WebhookAdapter | null> = {
   MANTISBT: mantisbtAdapter,
   BITBUCKET: bitbucketAdapter,
   CLICKUP: clickupAdapter,
+  OPENPROJECT: openProjectAdapter,
   SLACK: null,
   GENERIC_HMAC: null,
 };
@@ -80,6 +82,7 @@ export const OUTBOUND_ADAPTER_REGISTRY: Record<
   MANTISBT: null,
   BITBUCKET: null,
   CLICKUP: null,
+  OPENPROJECT: null,
   SLACK: slackAdapter,
   GENERIC_HMAC: genericHmacAdapter,
 };
@@ -102,7 +105,8 @@ export function getOutboundAdapter(
       adapterType === "GITEA" ||
       adapterType === "REDMINE" ||
       adapterType === "MANTISBT" ||
-      adapterType === "CLICKUP"
+      adapterType === "CLICKUP" ||
+      adapterType === "OPENPROJECT"
     ) {
       throw new Error(
         `Adapter ${adapterType} is INBOUND-only — call getAdapter() instead`

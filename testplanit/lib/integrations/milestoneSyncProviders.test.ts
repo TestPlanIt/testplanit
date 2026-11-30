@@ -15,6 +15,7 @@ describe("milestoneSyncProviders", () => {
       "REDMINE",
       "MANTISBT",
       "AZURE_DEVOPS",
+      "OPENPROJECT",
     ]);
     expect(isMilestoneSyncProvider("GITHUB")).toBe(true);
     expect(isMilestoneSyncProvider("CLICKUP")).toBe(false);
@@ -26,6 +27,7 @@ describe("milestoneSyncProviders", () => {
     expect(milestoneKindsFor("GITHUB")).toEqual(["RELEASE", "ITERATION"]);
     expect(milestoneKindsFor("GITLAB")).toEqual(["RELEASE"]);
     expect(milestoneKindsFor("AZURE_DEVOPS")).toEqual(["ITERATION"]);
+    expect(milestoneKindsFor("OPENPROJECT")).toEqual(["RELEASE", "ITERATION"]);
   });
 
   it("returns a stable array for an unknown provider so hook deps do not churn", () => {

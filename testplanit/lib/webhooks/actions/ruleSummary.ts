@@ -190,4 +190,5 @@ const ADAPTER_TITLE: Partial<Record<AdapterType, string>> = {
   REDMINE: "Redmine",
   MANTISBT: "Mantisbt",
   CLICKUP: "Clickup",
+  OPENPROJECT: "Openproject",
 };

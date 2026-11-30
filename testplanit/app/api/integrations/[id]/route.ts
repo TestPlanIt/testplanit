@@ -13,6 +13,25 @@ import { IntegrationManager } from "~/lib/integrations/IntegrationManager";
 import { authOptions } from "~/server/auth";
 import { withRequestRouting } from "~/lib/db/requestRouting";
 
+/**
+ * Settings an OAuth sign-in writes for itself: whether anyone has connected,
+ * when, and the sign-ins in progress. They are kept as stored on every edit
+ * and never taken from the request.
+ */
+const SIGN_IN_SETTINGS = ["connected", "connectedAt", "oauthState"] as const;
+
+function withStoredSignInSettings(
+  incoming: Record<string, unknown>,
+  stored: Record<string, unknown>
+): Record<string, unknown> {
+  const settings = { ...incoming };
+  for (const key of SIGN_IN_SETTINGS) {
+    delete settings[key];
+    if (key in stored) settings[key] = stored[key];
+  }
+  return settings;
+}
+
 const handleGET = withAuditContext(
   async (
     request: NextRequest,
@@ -149,6 +168,13 @@ const handlePUT = withAuditContext(
       // whole credential object and silently drop the rest: re-entering only a
       // clientSecret would take clientId with it and break the integration.
       // Merge over what is already stored instead.
+      if (updateData.settings !== undefined) {
+        updateData.settings = withStoredSignInSettings(
+          updateData.settings,
+          storedSettings
+        );
+      }
+
       if (credentials !== undefined) {
         let stored: Record<string, string> = {};
         try {

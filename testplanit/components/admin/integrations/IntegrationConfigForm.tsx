@@ -206,6 +206,21 @@ const authTypeFields: Record<string, FieldConfig[]> = {
     OAUTH_CLIENT_FIELDS,
   [`${IntegrationProvider.CLICKUP}_${IntegrationAuthType.OAUTH2}`]:
     OAUTH_CLIENT_FIELDS,
+  [`${IntegrationProvider.OPENPROJECT}_${IntegrationAuthType.API_KEY}`]: [
+    {
+      // Stored under `apiToken` so IntegrationManager plumbs it into the
+      // adapter's API-key auth path.
+      name: "apiToken",
+      label: "config.openProjectApiToken",
+      placeholder: "config.openProjectApiTokenPlaceholder",
+      help: "config.openProjectApiTokenHelp",
+      type: "password",
+      isCredential: true,
+      required: true,
+    },
+  ],
+  [`${IntegrationProvider.OPENPROJECT}_${IntegrationAuthType.OAUTH2}`]:
+    OAUTH_CLIENT_FIELDS,
 };
 
 const providerFields: Record<IntegrationProvider, FieldConfig[]> = {
@@ -371,6 +386,16 @@ const providerFields: Record<IntegrationProvider, FieldConfig[]> = {
       help: "config.clickupListIdHelp",
       isCredential: false,
       required: false,
+    },
+  ],
+  [IntegrationProvider.OPENPROJECT]: [
+    {
+      name: "baseUrl",
+      label: "config.openProjectUrl",
+      placeholder: "config.openProjectUrlPlaceholder",
+      help: "config.openProjectUrlHelp",
+      isCredential: false,
+      required: true,
     },
   ],
 };

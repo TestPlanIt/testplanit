@@ -34,6 +34,12 @@ vi.mock("~/hooks/useProjectPermissions", () => ({
   }),
 }));
 
+let mockProvider: string | undefined = "JIRA";
+vi.mock("~/hooks/useIntegrationProvider", () => ({
+  useIntegrationProvider: (integrationId: number | null | undefined) =>
+    integrationId == null ? undefined : mockProvider,
+}));
+
 import {
   COLLAPSE_HYSTERESIS_PX,
   RequirementProvenanceBadge,
@@ -154,6 +160,7 @@ describe("RequirementProvenanceBadge", () => {
   beforeEach(() => {
     mockRouterRefresh.mockReset();
     mockIsProjectAdmin = true;
+    mockProvider = "JIRA";
     global.fetch = vi.fn().mockResolvedValue({ ok: true }) as any;
   });
 
@@ -181,6 +188,32 @@ describe("RequirementProvenanceBadge", () => {
     // label, so the key was printing twice on one row. This mirrors a synced
     // milestone's badge.
     expect(badge).toHaveTextContent("Jira");
+  });
+
+  it("names the tracker the requirement was synced from", () => {
+    mockProvider = "OPENPROJECT";
+    render(
+      <RequirementProvenanceBadge requirement={lockedRow} projectId={7} />
+    );
+    const badge = screen.getByTestId("requirement-provenance-locked");
+    expect(badge).toHaveTextContent("OpenProject");
+    expect(badge).not.toHaveTextContent("Jira");
+    expect(badge).toHaveAttribute("aria-label", "OpenProject · syncedLabel");
+
+    openMenu(badge);
+    expect(
+      screen.getByTestId("requirement-provenance-menu-open")
+    ).toHaveTextContent("ui.issues.openInExternalSystem:OpenProject");
+  });
+
+  it("names no tracker in particular until the tracker's type is known", () => {
+    mockProvider = undefined;
+    render(
+      <RequirementProvenanceBadge requirement={lockedRow} projectId={7} />
+    );
+    const badge = screen.getByTestId("requirement-provenance-locked");
+    expect(badge).toHaveTextContent("fields.issueTracker");
+    expect(badge).not.toHaveTextContent("Jira");
   });
 
   it("renders the detached badge, keeping the tracker reference, for a detached requirement", () => {
@@ -343,7 +376,7 @@ describe("RequirementProvenanceBadge", () => {
         FakeResizeObserver.instances.length - 1
       ]!.trigger();
 
-      expect(badge).toHaveTextContent("sync.providerJira");
+      expect(badge).toHaveTextContent("Jira");
       expect(badge).toHaveTextContent("syncedLabel");
     });
 
@@ -359,7 +392,7 @@ describe("RequirementProvenanceBadge", () => {
         FakeResizeObserver.instances.length - 1
       ]!.trigger();
 
-      expect(badge).not.toHaveTextContent("sync.providerJira");
+      expect(badge).not.toHaveTextContent("Jira");
       expect(badge).not.toHaveTextContent("syncedLabel");
     });
 
@@ -393,12 +426,11 @@ describe("RequirementProvenanceBadge", () => {
       const aboveThreshold = 34.6;
 
       let transitions = 0;
-      let last = badge.textContent?.includes("sync.providerJira") ?? false;
+      let last = badge.textContent?.includes("Jira") ?? false;
       for (let i = 0; i < 20; i++) {
         setRectWidth(h.wrap, i % 2 === 0 ? belowThreshold : aboveThreshold);
         ro.trigger();
-        const current =
-          badge.textContent?.includes("sync.providerJira") ?? false;
+        const current = badge.textContent?.includes("Jira") ?? false;
         if (current !== last) {
           transitions += 1;
           last = current;
@@ -421,24 +453,24 @@ describe("RequirementProvenanceBadge", () => {
       // Start comfortably wide (level 2).
       setRectWidth(h.wrap, FULL_WIDTH + 20);
       ro.trigger();
-      expect(badge).toHaveTextContent("sync.providerJira");
+      expect(badge).toHaveTextContent("Jira");
 
       // Sweep down past the level 0/1 boundary (35) -- drops immediately.
       setRectWidth(h.wrap, 20);
       ro.trigger();
-      expect(badge).not.toHaveTextContent("sync.providerJira");
+      expect(badge).not.toHaveTextContent("Jira");
 
       // Sweep back up, but only just past the (pre-hysteresis) boundary --
       // must NOT return yet.
       setRectWidth(h.wrap, 36);
       ro.trigger();
-      expect(badge).not.toHaveTextContent("sync.providerJira");
+      expect(badge).not.toHaveTextContent("Jira");
 
       // Clear the full hysteresis band (35 + COLLAPSE_HYSTERESIS_PX) -- now
       // it returns.
       setRectWidth(h.wrap, 35 + COLLAPSE_HYSTERESIS_PX + 1);
       ro.trigger();
-      expect(badge).toHaveTextContent("sync.providerJira");
+      expect(badge).toHaveTextContent("Jira");
     });
   });
 });

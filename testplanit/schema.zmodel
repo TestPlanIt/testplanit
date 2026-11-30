@@ -3957,6 +3957,7 @@ enum IntegrationProvider {
     REDMINE
     MANTISBT
     CLICKUP
+    OPENPROJECT
 
     @@deny('all', auth() == null)
     @@allow('update', auth().access == 'ADMIN')
@@ -3993,6 +3994,7 @@ enum AdapterType {
     MANTISBT
     BITBUCKET
     CLICKUP
+    OPENPROJECT
 
     @@deny('all', auth() == null)
     @@allow('update', auth().access == 'ADMIN')

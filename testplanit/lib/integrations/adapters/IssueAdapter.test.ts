@@ -11,6 +11,7 @@ import type {
 } from "./IssueAdapter";
 import { JiraAdapter } from "./JiraAdapter";
 import { MantisBTAdapter } from "./MantisBTAdapter";
+import { OpenProjectAdapter } from "./OpenProjectAdapter";
 import { RedmineAdapter } from "./RedmineAdapter";
 import { SimpleUrlAdapter } from "./SimpleUrlAdapter";
 
@@ -81,6 +82,11 @@ describe("IssueAdapter contract: milestones capability", () => {
       webhooks: false,
       instance: new AzureDevOpsAdapter(baseConfig),
     },
+    {
+      provider: "OPENPROJECT",
+      webhooks: false,
+      instance: new OpenProjectAdapter(baseConfig),
+    },
   ];
 
   it.each(milestoneAdapters)(
@@ -128,10 +134,10 @@ describe("IssueAdapter contract: milestones capability", () => {
     expect(milestone.state).toBe("CLOSED");
   });
 
-  it("covers exactly the 9 concrete adapters known to implement getCapabilities", () => {
+  it("covers exactly the 10 concrete adapters known to implement getCapabilities", () => {
     // Guards against a new adapter landing without declaring `milestones`.
     // If this fails, a new adapter file exists: add it to
     // nonMilestoneAdapters or milestoneAdapters and update this count.
-    expect(nonMilestoneAdapters.length + milestoneAdapters.length + 1).toBe(9);
+    expect(nonMilestoneAdapters.length + milestoneAdapters.length + 1).toBe(10);
   });
 });

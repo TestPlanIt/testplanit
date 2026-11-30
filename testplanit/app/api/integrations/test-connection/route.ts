@@ -734,6 +734,61 @@ async function testRedmineConnection(
   };
 }
 
+async function testOpenProjectConnection(
+  credentials: Record<string, string>,
+  settings: Record<string, string>
+): Promise<TestConnectionResult> {
+  const apiToken = credentials.apiToken || credentials.personalAccessToken;
+  const { baseUrl } = settings;
+
+  if (!apiToken || !baseUrl) {
+    return {
+      success: false,
+      error: "Missing required OpenProject configuration (API token, URL)",
+    };
+  }
+
+  const root = `${baseUrl.replace(/\/$/, "")}/api/v3`;
+  const headers = {
+    Authorization: `Bearer ${apiToken}`,
+    "Content-Type": "application/json",
+    Accept: "application/json",
+  };
+
+  // Auth probe — /users/me returns the token's owner.
+  const connection = await probe(`${root}/users/me`, { headers });
+  if (!connection.ok) {
+    return {
+      success: false,
+      error: summarizeProbeFailures("OpenProject", { connection }),
+      capabilities: { connection },
+    };
+  }
+
+  // Search probe — listing work packages proves the account may view them.
+  const searchIssues = await probe(
+    `${root}/work_packages?pageSize=1&filters=${encodeURIComponent("[]")}`,
+    { headers }
+  );
+
+  // Read probe — listing projects proves project read scope (needed to pick a
+  // project when creating or linking work packages).
+  const readIssue = await probe(`${root}/projects?pageSize=1`, { headers });
+
+  const success = connection.ok && searchIssues.ok && readIssue.ok;
+  return {
+    success,
+    error: success
+      ? undefined
+      : summarizeProbeFailures("OpenProject", {
+          connection,
+          searchIssues,
+          readIssue,
+        }),
+    capabilities: { connection, searchIssues, readIssue },
+  };
+}
+
 async function testMantisBTConnection(
   credentials: Record<string, string>,
   settings: Record<string, string>
@@ -983,6 +1038,12 @@ const handlePOST = withAuditContext(async (req: NextRequest) => {
         break;
       case IntegrationProvider.SIMPLE_URL:
         result = await testSimpleUrlConnection(testCredentials, testSettings);
+        break;
+      case IntegrationProvider.OPENPROJECT:
+        result =
+          authType === "OAUTH2"
+            ? checkOAuthClientConfig(testCredentials)
+            : await testOpenProjectConnection(testCredentials, testSettings);
         break;
       case IntegrationProvider.CLICKUP:
         // ClickUp is OAuth-only — same "credentials present, user

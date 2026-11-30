@@ -105,12 +105,12 @@ TestPlanIt is a comprehensive test management platform designed to help teams pl
 - **Due dates** - Set target dates and monitor timeline adherence
 - **Alerts** - Receive notifications when milestone due dates are approaching
 - **Milestone types** - Define custom milestone categories (releases, sprints, etc.)
-- **Milestone sync from your tracker** - Import Jira Fix Versions and Sprints, GitHub, GitLab and Gitea milestones, Redmine and MantisBT versions, and Azure DevOps iterations as Milestones, kept fresh via webhooks and periodic refresh, with synced issue membership and per-issue test coverage
+- **Milestone sync from your tracker** - Import Azure DevOps iterations, Gitea, GitHub and GitLab milestones, Jira Fix Versions and Sprints, MantisBT versions, OpenProject versions and sprints, and Redmine versions as Milestones, kept fresh via webhooks and periodic refresh, with synced issue membership and per-issue test coverage
 
 ### Requirements
 
 - **Requirement hierarchies** - Model what the system should do as requirement trees — multiple independent hierarchies per project, nested to any depth (opt-in per project)
-- **Tracker-synced requirements** - Designate which issue types count as requirements and mirror them, hierarchy included, as live read-only requirements; supported for Jira, Azure DevOps, GitLab, Redmine, MantisBT, and ClickUp, with GitHub classifying by label
+- **Tracker-synced requirements** - Designate which issue types count as requirements and mirror them, hierarchy included, as live read-only requirements; supported for Azure DevOps, ClickUp, GitLab, Jira, MantisBT, OpenProject, and Redmine, with GitHub classifying by label
 - **Three ownership modes** - Keep a requirement synced and locked to the tracker, detach it to local ownership while keeping its tracker reference, or author it natively in TestPlanIt
 - **Rich documentation** - Every requirement carries rich-text documentation and attachments, editable even on synced requirements
 - **Many-to-many test linkage** - Link test cases to requirements from either side, including cases in other projects
@@ -122,15 +122,16 @@ TestPlanIt is a comprehensive test management platform designed to help teams pl
 
 ### Issue Tracking Integration
 
-- **Jira integration** - Link test cases and results to Jira issues
+- **Azure DevOps integration** - Sync with Azure Boards work items
+- **ClickUp integration** - Create and sync ClickUp tasks, with custom fields, attachments and task links
+- **Gitea / Forgejo / Gogs integration** - Connect to self-hosted Gitea-family issue trackers
 - **GitHub integration** - Connect with GitHub Issues for defect tracking; supports GitHub Enterprise Server via configurable API base URL
 - **GitLab integration** - Link to GitLab.com or self-hosted GitLab issues
-- **Gitea / Forgejo / Gogs integration** - Connect to self-hosted Gitea-family issue trackers
-- **Azure DevOps integration** - Sync with Azure Boards work items
-- **Redmine integration** - Connect to a self-hosted Redmine instance for issue tracking
+- **Jira integration** - Link test cases and results to Jira issues
 - **MantisBT integration** - Connect to a self-hosted MantisBT instance for issue tracking
-- **ClickUp integration** - Create and sync ClickUp tasks, with custom fields, attachments and task links
-- **OAuth 2.0 authentication** - Use OAuth for Jira, GitHub, GitLab, and Gitea/Forgejo connections (no personal access token required)
+- **OpenProject integration** - Create and sync OpenProject work packages, cloud or self-hosted, with custom fields, attachments and relations
+- **Redmine integration** - Connect to a self-hosted Redmine instance for issue tracking
+- **OAuth 2.0 authentication** - Use OAuth for ClickUp, Gitea/Forgejo, GitHub, GitLab, Jira, and OpenProject connections (no personal access token required)
 - **Two-way sync** - Optional outbound notifications and inbound webhook updates between TestPlanIt and the issue tracker
 - **Linked-issue context for AI** - Auto-tag and test case generation pull labels, components, and metadata from linked issues
 - **Bi-directional linking** - Navigate seamlessly between tests and issues
@@ -262,7 +263,7 @@ TestPlanIt is a comprehensive test management platform designed to help teams pl
 
 ### Inbound Webhooks
 
-- **Issue-tracker sync** - Configure inbound webhooks from Jira / GitHub / GitLab / Gitea / Azure DevOps / Redmine / MantisBT / ClickUp so issue updates flow back into TestPlanIt
+- **Issue-tracker sync** - Configure inbound webhooks from Azure DevOps / ClickUp / Gitea / GitHub / GitLab / Jira / MantisBT / OpenProject / Redmine so issue updates flow back into TestPlanIt
 - **Adapter-aware** - The inbound config is keyed to the issue integration so swapping providers cleanly resets the webhook
 
 ### Agent Integrations

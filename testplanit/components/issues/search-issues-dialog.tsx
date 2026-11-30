@@ -703,12 +703,14 @@ export function SearchIssuesDialog({
                 </Badge>
                 <Badge
                   variant={searchExternal ? "default" : "outline"}
-                  className="max-w-40 cursor-pointer truncate"
+                  className="max-w-40 cursor-pointer"
                   data-testid="issue-source-external"
                   onClick={() => setSearchExternal(true)}
                   title={activeIntegration.integration.name}
                 >
-                  {activeIntegration.integration.name}
+                  <span className="truncate">
+                    {activeIntegration.integration.name}
+                  </span>
                 </Badge>
               </div>
             )}

@@ -123,7 +123,8 @@ describe("IntegrationManager", () => {
       expect(types).toContain("REDMINE");
       expect(types).toContain("MANTISBT");
       expect(types).toContain("CLICKUP");
-      expect(types).toHaveLength(9);
+      expect(types).toContain("OPENPROJECT");
+      expect(types).toHaveLength(10);
     });
   });
 

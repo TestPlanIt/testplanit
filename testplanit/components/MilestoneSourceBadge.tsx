@@ -24,7 +24,13 @@ import {
 import { ExternalLink, RefreshCw, Unlink } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "~/lib/navigation";
-import { siGithub, siGitlab, siJira, siRedmine } from "simple-icons";
+import {
+  siGithub,
+  siGitlab,
+  siJira,
+  siOpenproject,
+  siRedmine,
+} from "simple-icons";
 import { toast } from "sonner";
 import { GiteaPlatformIcon } from "@/components/shared/gitea-family-icon";
 import { MantisBTIcon } from "@/components/shared/mantisbt-icon";
@@ -160,6 +166,7 @@ const SIMPLE_ICON_GLYPHS: Record<string, { path: string; color: string }> = {
   GITHUB: { path: siGithub.path, color: "text-foreground" },
   GITLAB: { path: siGitlab.path, color: "text-[#FC6D26]" },
   REDMINE: { path: siRedmine.path, color: "text-[#B32024]" },
+  OPENPROJECT: { path: siOpenproject.path, color: "text-[#0770B8]" },
 };
 
 /** The tracker's mark; a provider without one of its own shows Jira's. */
@@ -204,11 +211,8 @@ export function TrackerGlyph({
   return <JiraGlyph className={className} />;
 }
 
-/**
- * Exported so the requirements provenance badge renders the same Jira mark
- * rather than keeping a second copy of the path data.
- */
-export function JiraGlyph({ className = "h-3 w-3" }: { className?: string }) {
+/** Jira's mark, also drawn for a provider that has none of its own. */
+function JiraGlyph({ className = "h-3 w-3" }: { className?: string }) {
   return (
     <svg
       viewBox="0 0 24 24"

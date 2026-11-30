@@ -5,7 +5,7 @@ title: 'Issue Tracking and External Integrations'
 
 # Issue Tracking and External Integrations
 
-TestPlanIt provides comprehensive issue tracking capabilities, allowing you to track bugs, tasks, and other issues directly within the platform or integrate with external issue tracking systems like Jira, GitHub Issues, GitLab, Gitea/Forgejo/Gogs, Azure DevOps, Redmine, MantisBT, ClickUp, and more.
+TestPlanIt provides comprehensive issue tracking capabilities, allowing you to track bugs, tasks, and other issues directly within the platform or integrate with external issue tracking systems like Azure DevOps, ClickUp, Gitea/Forgejo/Gogs, GitHub Issues, GitLab, Jira, MantisBT, OpenProject, Redmine, and more.
 
 ## Internal Issue Management
 
@@ -59,7 +59,7 @@ TestPlanIt's powerful integration system allows you to connect with external iss
 #### Personal Access Tokens
 
 - Similar to API keys but user-specific
-- Used by GitHub, GitLab, Gitea/Forgejo/Gogs, and Azure DevOps
+- Used by Azure DevOps, Gitea/Forgejo/Gogs, GitHub, and GitLab
 - Best for: Developer tools, CI/CD integration
 
 #### GitHub App
@@ -70,22 +70,56 @@ TestPlanIt's powerful integration system allows you to connect with external iss
 
 ## Supported Integration Types
 
-### 1. **Jira Integration**
+### 1. **Azure DevOps Integration**
 
-Full bi-directional integration with Atlassian Jira, supporting both Cloud and Server/Data Center deployments.
+Connect to Azure DevOps Boards for work item tracking.
 
 **Features:**
 
-- Create Jira issues directly from TestPlanIt
-- Rich text formatting preserved using Atlassian Document Format (ADF)
-- Images and videos embedded in the issue description are uploaded to the created Jira issue as attachments
-- Automatic user matching between TestPlanIt and Jira
-- Support for custom fields and issue types
-- The **Sprint** field lists the active and future sprints from the project's Jira Software boards
-- Real-time status synchronization
-- Both OAuth 2.0 and API Key authentication
+- Create work items (bugs, tasks, user stories) from TestPlanIt
+- Support for all work item types defined in your Azure DevOps process
+- Search work items by text or by exact ID (e.g., `42`)
+- Priority field supported (maps to work item priority)
+- Custom fields of the selected work item type are offered on the create form (text, rich text, number, date, boolean, and picklist fields)
+- Files added on the create form are uploaded to the created work item as attachments
+- Iterations (sprints) sync as sprint [Milestones](./projects/milestones.md)
+- Personal Access Token authentication
+- Inbound webhook support for real-time status sync
+- Works with both Azure DevOps Services (cloud) and Azure DevOps Server (on-premises)
 
-### 2. **GitHub Integration**
+### 2. **ClickUp Integration**
+
+Connect to ClickUp for task tracking.
+
+**Features:**
+
+- Create ClickUp tasks directly from TestPlanIt, choosing the task type (ClickUp custom task types) and priority
+- Search tasks by name or by exact task ID or custom task ID (e.g., `PROJ-42`)
+- Custom fields of the linked List are offered on the create form (text, number, currency, URL, email, phone, date, dropdown, labels, and checkbox fields) and read back on every synced task
+- Files added on the create form are uploaded to the created task as attachments
+- Task links and dependencies surfaced as linked issues
+- Rich text converted to Markdown for the task description
+- OAuth 2.0 authentication (per user; ClickUp tokens never expire)
+- Inbound webhook support for real-time status sync, registered in ClickUp by TestPlanIt
+
+### 3. **Gitea / Forgejo / Gogs Integration**
+
+Connect to self-hosted Gitea, Forgejo, or Gogs instances for lightweight issue tracking.
+
+**Features:**
+
+- Create issues in any repository on your instance
+- Labels, assignees and a milestone can be chosen on the create form
+- Files added on the create form are uploaded to the created issue as attachments
+- Search issues by text or by exact key format (e.g., `owner/repo#7`)
+- Issue dependencies surfaced as linked issues
+- Images attached to an issue or its comments are offered as context for [AI test case generation](./llm-test-generation.md#images-as-generation-context)
+- Repository milestones sync as release [Milestones](./projects/milestones.md)
+- Personal Access Token authentication, or OAuth 2.0 on Gitea/Forgejo (OAuth attributes issues to the individual user). Creating issues needs a token with the `write:issue` scope
+- Inbound webhook support for real-time status sync
+- Configurable instance URL — works with any self-hosted deployment
+
+### 4. **GitHub Integration**
 
 Connect to GitHub for issue tracking and repository integration.
 
@@ -106,7 +140,7 @@ Connect to GitHub for issue tracking and repository integration.
 - Inbound webhook support for real-time status sync
 - Works with both github.com and **GitHub Enterprise Server** — set the integration's optional **API Base URL** to your GHES API root (typically `https://<your-host>/api/v3`) to point the adapter, scope probes, and repository sync at your enterprise instance instead of github.com
 
-### 3. **GitLab Integration**
+### 5. **GitLab Integration**
 
 Connect to GitLab for issue tracking across GitLab.com and self-managed GitLab instances.
 
@@ -125,57 +159,20 @@ Connect to GitLab for issue tracking across GitLab.com and self-managed GitLab i
 - Inbound webhook support for real-time status and milestone sync
 - Works with both GitLab.com and self-managed instances
 
-### 4. **Gitea / Forgejo / Gogs Integration**
+### 6. **Jira Integration**
 
-Connect to self-hosted Gitea, Forgejo, or Gogs instances for lightweight issue tracking.
-
-**Features:**
-
-- Create issues in any repository on your instance
-- Labels, assignees and a milestone can be chosen on the create form
-- Files added on the create form are uploaded to the created issue as attachments
-- Search issues by text or by exact key format (e.g., `owner/repo#7`)
-- Issue dependencies surfaced as linked issues
-- Images attached to an issue or its comments are offered as context for [AI test case generation](./llm-test-generation.md#images-as-generation-context)
-- Repository milestones sync as release [Milestones](./projects/milestones.md)
-- Personal Access Token authentication, or OAuth 2.0 on Gitea/Forgejo (OAuth attributes issues to the individual user). Creating issues needs a token with the `write:issue` scope
-- Inbound webhook support for real-time status sync
-- Configurable instance URL — works with any self-hosted deployment
-
-### 5. **Azure DevOps Integration**
-
-Connect to Azure DevOps Boards for work item tracking.
+Full bi-directional integration with Atlassian Jira, supporting both Cloud and Server/Data Center deployments.
 
 **Features:**
 
-- Create work items (bugs, tasks, user stories) from TestPlanIt
-- Support for all work item types defined in your Azure DevOps process
-- Search work items by text or by exact ID (e.g., `42`)
-- Priority field supported (maps to work item priority)
-- Custom fields of the selected work item type are offered on the create form (text, rich text, number, date, boolean, and picklist fields)
-- Files added on the create form are uploaded to the created work item as attachments
-- Iterations (sprints) sync as sprint [Milestones](./projects/milestones.md)
-- Personal Access Token authentication
-- Inbound webhook support for real-time status sync
-- Works with both Azure DevOps Services (cloud) and Azure DevOps Server (on-premises)
-
-### 6. **Redmine Integration**
-
-Connect to a self-hosted Redmine instance for issue tracking.
-
-**Features:**
-
-- Create Redmine issues directly from TestPlanIt, choosing the tracker and priority
-- Search issues by text (subject) or by exact reference (e.g., `#42`)
-- Maps Redmine **trackers** to issue types; statuses and priorities are discovered from your instance
-- Custom fields of the selected tracker and project are offered on the create form (text, long text, integer, float, date, boolean, list, key/value list, version, and user fields) and read back on every synced issue
-- Files added on the create form are uploaded to the created issue as attachments
-- Linked-issue (relations) support
-- Images attached to an issue are offered as context for [AI test case generation](./llm-test-generation.md#images-as-generation-context)
-- Versions, including those other projects share with the project, sync as release [Milestones](./projects/milestones.md)
-- API key authentication (Redmine has no OAuth)
-- Inbound webhook support for status and version sync: Redmine's own signed webhooks on 7.0 and later, the `redmine_webhook` plugin on 6 and older
-- Configurable instance URL — works with any self-hosted Redmine deployment
+- Create Jira issues directly from TestPlanIt
+- Rich text formatting preserved using Atlassian Document Format (ADF)
+- Images and videos embedded in the issue description are uploaded to the created Jira issue as attachments
+- Automatic user matching between TestPlanIt and Jira
+- Support for custom fields and issue types
+- The **Sprint** field lists the active and future sprints from the project's Jira Software boards
+- Real-time status synchronization
+- Both OAuth 2.0 and API Key authentication
 
 ### 7. **MantisBT Integration**
 
@@ -195,22 +192,43 @@ Connect to a self-hosted MantisBT instance for issue tracking.
 - Inbound webhook support for status sync via a MantisBT webhook plugin
 - Configurable instance URL — works with any self-hosted MantisBT deployment
 
-### 8. **ClickUp Integration**
+### 8. **OpenProject Integration**
 
-Connect to ClickUp for task tracking.
+Connect to OpenProject, cloud or self-hosted, for work package tracking. OpenProject 17.5 and later is supported.
 
 **Features:**
 
-- Create ClickUp tasks directly from TestPlanIt, choosing the task type (ClickUp custom task types) and priority
-- Search tasks by name or by exact task ID or custom task ID (e.g., `PROJ-42`)
-- Custom fields of the linked List are offered on the create form (text, number, currency, URL, email, phone, date, dropdown, labels, and checkbox fields) and read back on every synced task
-- Files added on the create form are uploaded to the created task as attachments
-- Task links and dependencies surfaced as linked issues
-- Rich text converted to Markdown for the task description
-- OAuth 2.0 authentication (per user; ClickUp tokens never expire)
-- Inbound webhook support for real-time status sync, registered in ClickUp by TestPlanIt
+- Create work packages directly from TestPlanIt, choosing the type and priority
+- Search work packages by text (subject) or by exact reference (e.g., `#42`, or `PROJ-42` on an instance that uses project-based identifiers)
+- Maps OpenProject **types** to issue types; statuses and priorities are discovered from your instance
+- Assignee, version, and the custom fields of the selected type and project are offered on the create form (text, long text, integer, float, date, boolean, list, user, and version fields) and read back on every synced work package
+- Files added on the create form are uploaded to the created work package as attachments
+- Relations surfaced as linked issues
+- Images attached to a work package are offered as context for [AI test case generation](./llm-test-generation.md#images-as-generation-context)
+- Versions, including those other projects share with the project, sync as release [Milestones](./projects/milestones.md), and sprints sync as sprint Milestones
+- API token authentication, or OAuth 2.0 (OAuth attributes work packages to the individual user)
+- Inbound webhook support for real-time status sync
+- Configurable instance URL — works with OpenProject cloud and any self-hosted deployment
 
-### 9. **Simple URL Integration**
+### 9. **Redmine Integration**
+
+Connect to a self-hosted Redmine instance for issue tracking.
+
+**Features:**
+
+- Create Redmine issues directly from TestPlanIt, choosing the tracker and priority
+- Search issues by text (subject) or by exact reference (e.g., `#42`)
+- Maps Redmine **trackers** to issue types; statuses and priorities are discovered from your instance
+- Custom fields of the selected tracker and project are offered on the create form (text, long text, integer, float, date, boolean, list, key/value list, version, and user fields) and read back on every synced issue
+- Files added on the create form are uploaded to the created issue as attachments
+- Linked-issue (relations) support
+- Images attached to an issue are offered as context for [AI test case generation](./llm-test-generation.md#images-as-generation-context)
+- Versions, including those other projects share with the project, sync as release [Milestones](./projects/milestones.md)
+- API key authentication (Redmine has no OAuth)
+- Inbound webhook support for status and version sync: Redmine's own signed webhooks on 7.0 and later, the `redmine_webhook` plugin on 6 and older
+- Configurable instance URL — works with any self-hosted Redmine deployment
+
+### 10. **Simple URL Integration**
 
 A flexible integration for any issue tracking system that uses URL-based linking.
 
@@ -233,7 +251,7 @@ A flexible integration for any issue tracking system that uses URL-based linking
 
 1. Navigate to **Administration** → **Issue Integrations**
 2. Click **Add Issue Integration**
-3. Select your integration type (Jira, GitHub, GitLab, Gitea/Forgejo/Gogs, Azure DevOps, Redmine, MantisBT, ClickUp, or Simple URL)
+3. Select your integration type (Azure DevOps, ClickUp, Gitea/Forgejo/Gogs, GitHub, GitLab, Jira, MantisBT, OpenProject, Redmine, or Simple URL)
 4. Fill in the integration details:
 
 ```yaml
@@ -244,6 +262,172 @@ Status: ACTIVE
 ```
 
 ### Configuration by Provider
+
+#### Azure DevOps
+
+1. Generate a Personal Access Token in **Azure DevOps** → **User Settings** → **Personal Access Tokens**
+2. Required scopes:
+   - `Work Items (Read & Write)` — Create and update work items
+   - `Project and Team (Read)` — Read project and team information
+3. Configure in TestPlanIt:
+
+```text
+Personal Access Token: Generated from Azure DevOps settings
+Organization URL: https://dev.azure.com/your-organization
+```
+
+**Notes:**
+
+- The Organization URL is required (e.g., `https://dev.azure.com/myorg` or `https://myserver/tfs/DefaultCollection` for on-premises)
+- Work item types are discovered dynamically from your Azure DevOps process template
+- Priority values (1–4) map directly to Azure DevOps priority field values
+- The create form shows the fields your organization added to the selected work item type (every field outside the built-in `System.` and `Microsoft.` namespaces). Built-in fields other than title, description, priority, and tags are not offered.
+- Work items are always created as the account that owns the personal access token, regardless of which TestPlanIt user created them — Azure DevOps populates `System.CreatedBy` from the authenticating identity and does not allow setting it on another user's behalf
+
+#### ClickUp with OAuth 2.0
+
+ClickUp integrations are OAuth-only — ClickUp has no personal API token mode in TestPlanIt. Each user authorizes individually and tasks are created as that user.
+
+1. In ClickUp, open **Settings → Apps** (`https://app.clickup.com/settings/apps`) and create a new app.
+2. Set the app's **Redirect URL** to:
+
+   ```text
+   <your-testplanit-url>/api/integrations/oauth/clickup/callback
+   ```
+
+   TestPlanIt shows this exact URL (with a copy button) in the integration dialog when you choose ClickUp.
+3. Copy the app's **Client ID** and **Client Secret**.
+4. In TestPlanIt, add a ClickUp integration and enter the **Client ID** and **Client Secret**, plus:
+
+```text
+ClickUp Team (Workspace) ID: Required — the number after app.clickup.com/ in any ClickUp URL
+Default ClickUp List ID: Optional — the List tasks are created in when a project has no linked List
+```
+
+5. Finish the shared steps in [Completing the OAuth setup](#completing-the-oauth-setup-all-providers). The **external project** you link to a TestPlanIt project is a ClickUp **List**; the picker shows every List in the workspace as `Space / Folder / List`.
+
+**Notes:**
+
+- ClickUp has no OAuth scopes. Access is granted per workspace on ClickUp's consent screen.
+- ClickUp access tokens do not expire and are never refreshed. To cut off access, remove the app under **Settings → Apps** in ClickUp, or deauthorize it in TestPlanIt.
+- ClickUp has no flat project concept: the Workspace ID is required so TestPlanIt can walk the Space → Folder → List hierarchy, and issue types are the workspace's **custom task types** (the plain Task is always offered).
+- Custom task IDs (available on some ClickUp plans) are used as the issue key when a task has one; otherwise the ClickUp task ID is used.
+- Statuses are defined per List in ClickUp and are passed through as-is; priorities map to ClickUp's Urgent / High / Normal / Low.
+- ClickUp limits API calls per token (100 requests per minute on most plans). Bulk imports and large List pickers back off automatically.
+
+#### Gitea / Forgejo / Gogs with Personal Access Token
+
+1. Generate a Personal Access Token in your instance's **Settings** → **Applications**
+2. No specific scopes required — the token inherits your user's repository permissions
+3. Configure in TestPlanIt:
+
+```text
+Personal Access Token: Generated from your Gitea/Forgejo/Gogs settings
+Instance URL: https://your-gitea-instance.com
+```
+
+**Note:** The instance URL is required for Gitea/Forgejo/Gogs. TestPlanIt uses it to
+construct all API calls to your self-hosted instance.
+
+With Personal Access Token authentication, issues are always created as the account that owns the token, regardless of which TestPlanIt user created them. For per-user attribution, use OAuth 2.0 below.
+
+#### Gitea / Forgejo with OAuth 2.0
+
+OAuth 2.0 gives **per-user attribution**: each user authorizes individually and issues are created as that user. Supported on Gitea and Forgejo (Gogs has limited OAuth support — use a Personal Access Token there).
+
+1. In Gitea/Forgejo, create an OAuth2 application under **Settings → Applications** (or **Site Administration → Applications** for an instance-wide app).
+2. Set the **Redirect URI** to:
+
+   ```text
+   <your-testplanit-url>/api/integrations/oauth/gitea/callback
+   ```
+
+3. In TestPlanIt, add a Gitea integration, choose **OAuth 2.0**, and enter the **Client ID** and **Client Secret** along with the instance URL.
+4. Finish the shared steps in [Completing the OAuth setup](#completing-the-oauth-setup-all-providers) — the integration must be activated, assigned to a project, and have a linked repository before issues can be created.
+
+#### GitHub with Personal Access Token
+
+1. Create Personal Access Token in GitHub Settings
+2. Required scopes:
+   - `repo` - Full repository access
+   - `write:issues` - Create and update issues
+   - `read:org` - Optional. Lets the create form follow the issue fields pinned to each issue type
+   - `read:project` - Optional. Lets milestone sync read the iterations of the Projects linked to the repository
+3. Configure in TestPlanIt:
+
+```text
+Personal Access Token: Generated from GitHub settings
+```
+
+**Note:** With Personal Access Token authentication, issues are always created as the account that owns the token, regardless of which TestPlanIt user created them — the GitHub API does not allow setting the issue author on another user's behalf. For per-user attribution, use OAuth 2.0 below.
+
+#### GitHub with OAuth 2.0
+
+OAuth 2.0 gives **per-user attribution**: each user authorizes individually and issues are created as that user. Works with github.com and GitHub Enterprise Server.
+
+1. In GitHub, create an OAuth App under **Settings → Developer settings → OAuth Apps** (for an org, **Organization settings → Developer settings**).
+2. Set the **Authorization callback URL** to:
+
+   ```text
+   <your-testplanit-url>/api/integrations/oauth/github/callback
+   ```
+
+3. In TestPlanIt, add a GitHub integration, choose **OAuth 2.0**, and enter the **Client ID** and **Client Secret** from the OAuth App. For GitHub Enterprise Server, also set the optional API Base URL to your GHES API root. TestPlanIt requests the `repo` and `read:user` scopes. They do not cover GitHub Projects, so an OAuth connection syncs repository milestones but not Project iterations.
+4. Finish the shared steps in [Completing the OAuth setup](#completing-the-oauth-setup-all-providers) — the integration must be activated, assigned to a project, and have a linked repository before issues can be created.
+
+#### GitHub with a GitHub App
+
+A GitHub App authenticates as itself, so no personal access token is involved. Issues are created by the App's bot account (`<app name>[bot]`), regardless of which TestPlanIt user created them. Works with github.com and GitHub Enterprise Server.
+
+1. In GitHub, create a GitHub App under **Settings → Developer settings → GitHub Apps** (for an organization, **Organization settings → Developer settings → GitHub Apps**). Enter a name and a homepage URL. No callback URL is needed, and the App's own webhook can be switched off (**Webhook → Active**).
+2. Give the App these permissions:
+   - Repository permissions → **Issues**: Read and write
+   - Repository permissions → **Contents**: Read-only (issue templates and issue forms)
+   - Repository permissions → **Metadata**: Read-only (GitHub selects it)
+   - Organization permissions → **Issue Types** and **Issue Fields**: Read-only, to offer them on the create form
+   - Organization permissions → **Projects**: Read-only, to sync the iterations of the organization's Projects as Sprint milestones
+3. Create the App and note its **App ID**. Under **Private keys**, generate a private key; GitHub downloads a `.pem` file.
+4. Install the App (**Install App**) on the organization or account, and choose the repositories it may use. The **Installation ID** is the number at the end of the installation's settings URL (`…/settings/installations/<id>`).
+5. In TestPlanIt, add a GitHub integration, choose **GitHub App**, and enter the **App ID**, the **Installation ID** and the whole contents of the `.pem` file as the **Private Key**. For GitHub Enterprise Server, also set the optional API Base URL to your GHES API root.
+6. Click **Test Connection**. TestPlanIt exchanges the key for an installation access token, lists the repositories the App was installed on, and runs an issue search.
+
+Only the repositories the App is installed on can be linked to a project. TestPlanIt renews the installation access token by itself; the private key is stored encrypted and is never shown again.
+
+#### GitLab with Personal Access Token
+
+1. Generate a Personal Access Token in **GitLab** → **User Settings** → **Access Tokens**
+2. Required scopes:
+   - `api` — Full API access (create/update issues)
+   - `read_user` — Read user information for auth verification
+3. Configure in TestPlanIt:
+
+```text
+Personal Access Token: Generated from GitLab settings
+GitLab URL: https://gitlab.com (or your self-managed instance URL)
+```
+
+**Notes:**
+
+- Leave GitLab URL blank to default to `https://gitlab.com`
+- For self-managed instances, enter the full base URL (e.g., `https://gitlab.yourcompany.com`)
+- The **Issue Type** field supports `Issue` and `Incident` types
+- Priority is not a native GitLab concept and is not shown in the Create Issue form
+- With Personal Access Token authentication, issues are always created as the account that owns the token, regardless of which TestPlanIt user created them. For per-user attribution, use OAuth 2.0 below.
+
+#### GitLab with OAuth 2.0
+
+OAuth 2.0 gives **per-user attribution**: each user authorizes individually and issues are created as that user. Works with GitLab.com and self-managed instances.
+
+1. In GitLab, create an OAuth application under **User Settings → Applications** (or **Admin → Applications** for an instance-wide app).
+2. Set the **Redirect URI** to:
+
+   ```text
+   <your-testplanit-url>/api/integrations/oauth/gitlab/callback
+   ```
+
+3. Select the `api` scope.
+4. In TestPlanIt, add a GitLab integration, choose **OAuth 2.0**, and enter the **Client ID** (Application ID) and **Client Secret**, plus the instance URL for self-managed deployments.
+5. Finish the shared steps in [Completing the OAuth setup](#completing-the-oauth-setup-all-providers) — the integration must be activated, assigned to a project, and have a linked project before issues can be created.
 
 #### Jira with API Key
 
@@ -342,201 +526,6 @@ The Atlassian 3LO OAuth flow used here routes through the `api.atlassian.com` ga
 4. In TestPlanIt, add a Jira integration, choose **OAuth 2.0**, and enter the **Client ID** and **Client Secret** from the app, plus your Jira site URL (e.g. `https://your-domain.atlassian.net`).
 5. Finish the shared steps in [Completing the OAuth setup](#completing-the-oauth-setup-all-providers) — the integration must be authorized, activated, assigned to a project, and have a linked project before issues can be created.
 
-#### GitHub with Personal Access Token
-
-1. Create Personal Access Token in GitHub Settings
-2. Required scopes:
-   - `repo` - Full repository access
-   - `write:issues` - Create and update issues
-   - `read:org` - Optional. Lets the create form follow the issue fields pinned to each issue type
-   - `read:project` - Optional. Lets milestone sync read the iterations of the Projects linked to the repository
-3. Configure in TestPlanIt:
-
-```text
-Personal Access Token: Generated from GitHub settings
-```
-
-**Note:** With Personal Access Token authentication, issues are always created as the account that owns the token, regardless of which TestPlanIt user created them — the GitHub API does not allow setting the issue author on another user's behalf. For per-user attribution, use OAuth 2.0 below.
-
-#### GitHub with OAuth 2.0
-
-OAuth 2.0 gives **per-user attribution**: each user authorizes individually and issues are created as that user. Works with github.com and GitHub Enterprise Server.
-
-1. In GitHub, create an OAuth App under **Settings → Developer settings → OAuth Apps** (for an org, **Organization settings → Developer settings**).
-2. Set the **Authorization callback URL** to:
-
-   ```text
-   <your-testplanit-url>/api/integrations/oauth/github/callback
-   ```
-
-3. In TestPlanIt, add a GitHub integration, choose **OAuth 2.0**, and enter the **Client ID** and **Client Secret** from the OAuth App. For GitHub Enterprise Server, also set the optional API Base URL to your GHES API root. TestPlanIt requests the `repo` and `read:user` scopes. They do not cover GitHub Projects, so an OAuth connection syncs repository milestones but not Project iterations.
-4. Finish the shared steps in [Completing the OAuth setup](#completing-the-oauth-setup-all-providers) — the integration must be activated, assigned to a project, and have a linked repository before issues can be created.
-
-#### GitHub with a GitHub App
-
-A GitHub App authenticates as itself, so no personal access token is involved. Issues are created by the App's bot account (`<app name>[bot]`), regardless of which TestPlanIt user created them. Works with github.com and GitHub Enterprise Server.
-
-1. In GitHub, create a GitHub App under **Settings → Developer settings → GitHub Apps** (for an organization, **Organization settings → Developer settings → GitHub Apps**). Enter a name and a homepage URL. No callback URL is needed, and the App's own webhook can be switched off (**Webhook → Active**).
-2. Give the App these permissions:
-   - Repository permissions → **Issues**: Read and write
-   - Repository permissions → **Contents**: Read-only (issue templates and issue forms)
-   - Repository permissions → **Metadata**: Read-only (GitHub selects it)
-   - Organization permissions → **Issue Types** and **Issue Fields**: Read-only, to offer them on the create form
-   - Organization permissions → **Projects**: Read-only, to sync the iterations of the organization's Projects as Sprint milestones
-3. Create the App and note its **App ID**. Under **Private keys**, generate a private key; GitHub downloads a `.pem` file.
-4. Install the App (**Install App**) on the organization or account, and choose the repositories it may use. The **Installation ID** is the number at the end of the installation's settings URL (`…/settings/installations/<id>`).
-5. In TestPlanIt, add a GitHub integration, choose **GitHub App**, and enter the **App ID**, the **Installation ID** and the whole contents of the `.pem` file as the **Private Key**. For GitHub Enterprise Server, also set the optional API Base URL to your GHES API root.
-6. Click **Test Connection**. TestPlanIt exchanges the key for an installation access token, lists the repositories the App was installed on, and runs an issue search.
-
-Only the repositories the App is installed on can be linked to a project. TestPlanIt renews the installation access token by itself; the private key is stored encrypted and is never shown again.
-
-#### GitLab with Personal Access Token
-
-1. Generate a Personal Access Token in **GitLab** → **User Settings** → **Access Tokens**
-2. Required scopes:
-   - `api` — Full API access (create/update issues)
-   - `read_user` — Read user information for auth verification
-3. Configure in TestPlanIt:
-
-```text
-Personal Access Token: Generated from GitLab settings
-GitLab URL: https://gitlab.com (or your self-managed instance URL)
-```
-
-**Notes:**
-
-- Leave GitLab URL blank to default to `https://gitlab.com`
-- For self-managed instances, enter the full base URL (e.g., `https://gitlab.yourcompany.com`)
-- The **Issue Type** field supports `Issue` and `Incident` types
-- Priority is not a native GitLab concept and is not shown in the Create Issue form
-- With Personal Access Token authentication, issues are always created as the account that owns the token, regardless of which TestPlanIt user created them. For per-user attribution, use OAuth 2.0 below.
-
-#### GitLab with OAuth 2.0
-
-OAuth 2.0 gives **per-user attribution**: each user authorizes individually and issues are created as that user. Works with GitLab.com and self-managed instances.
-
-1. In GitLab, create an OAuth application under **User Settings → Applications** (or **Admin → Applications** for an instance-wide app).
-2. Set the **Redirect URI** to:
-
-   ```text
-   <your-testplanit-url>/api/integrations/oauth/gitlab/callback
-   ```
-
-3. Select the `api` scope.
-4. In TestPlanIt, add a GitLab integration, choose **OAuth 2.0**, and enter the **Client ID** (Application ID) and **Client Secret**, plus the instance URL for self-managed deployments.
-5. Finish the shared steps in [Completing the OAuth setup](#completing-the-oauth-setup-all-providers) — the integration must be activated, assigned to a project, and have a linked project before issues can be created.
-
-#### Gitea / Forgejo / Gogs with Personal Access Token
-
-1. Generate a Personal Access Token in your instance's **Settings** → **Applications**
-2. No specific scopes required — the token inherits your user's repository permissions
-3. Configure in TestPlanIt:
-
-```text
-Personal Access Token: Generated from your Gitea/Forgejo/Gogs settings
-Instance URL: https://your-gitea-instance.com
-```
-
-**Note:** The instance URL is required for Gitea/Forgejo/Gogs. TestPlanIt uses it to
-construct all API calls to your self-hosted instance.
-
-With Personal Access Token authentication, issues are always created as the account that owns the token, regardless of which TestPlanIt user created them. For per-user attribution, use OAuth 2.0 below.
-
-#### Gitea / Forgejo with OAuth 2.0
-
-OAuth 2.0 gives **per-user attribution**: each user authorizes individually and issues are created as that user. Supported on Gitea and Forgejo (Gogs has limited OAuth support — use a Personal Access Token there).
-
-1. In Gitea/Forgejo, create an OAuth2 application under **Settings → Applications** (or **Site Administration → Applications** for an instance-wide app).
-2. Set the **Redirect URI** to:
-
-   ```text
-   <your-testplanit-url>/api/integrations/oauth/gitea/callback
-   ```
-
-3. In TestPlanIt, add a Gitea integration, choose **OAuth 2.0**, and enter the **Client ID** and **Client Secret** along with the instance URL.
-4. Finish the shared steps in [Completing the OAuth setup](#completing-the-oauth-setup-all-providers) — the integration must be activated, assigned to a project, and have a linked repository before issues can be created.
-
-#### ClickUp with OAuth 2.0
-
-ClickUp integrations are OAuth-only — ClickUp has no personal API token mode in TestPlanIt. Each user authorizes individually and tasks are created as that user.
-
-1. In ClickUp, open **Settings → Apps** (`https://app.clickup.com/settings/apps`) and create a new app.
-2. Set the app's **Redirect URL** to:
-
-   ```text
-   <your-testplanit-url>/api/integrations/oauth/clickup/callback
-   ```
-
-   TestPlanIt shows this exact URL (with a copy button) in the integration dialog when you choose ClickUp.
-3. Copy the app's **Client ID** and **Client Secret**.
-4. In TestPlanIt, add a ClickUp integration and enter the **Client ID** and **Client Secret**, plus:
-
-```text
-ClickUp Team (Workspace) ID: Required — the number after app.clickup.com/ in any ClickUp URL
-Default ClickUp List ID: Optional — the List tasks are created in when a project has no linked List
-```
-
-5. Finish the shared steps in [Completing the OAuth setup](#completing-the-oauth-setup-all-providers). The **external project** you link to a TestPlanIt project is a ClickUp **List**; the picker shows every List in the workspace as `Space / Folder / List`.
-
-**Notes:**
-
-- ClickUp has no OAuth scopes. Access is granted per workspace on ClickUp's consent screen.
-- ClickUp access tokens do not expire and are never refreshed. To cut off access, remove the app under **Settings → Apps** in ClickUp, or deauthorize it in TestPlanIt.
-- ClickUp has no flat project concept: the Workspace ID is required so TestPlanIt can walk the Space → Folder → List hierarchy, and issue types are the workspace's **custom task types** (the plain Task is always offered).
-- Custom task IDs (available on some ClickUp plans) are used as the issue key when a task has one; otherwise the ClickUp task ID is used.
-- Statuses are defined per List in ClickUp and are passed through as-is; priorities map to ClickUp's Urgent / High / Normal / Low.
-- ClickUp limits API calls per token (100 requests per minute on most plans). Bulk imports and large List pickers back off automatically.
-
-#### Completing the OAuth setup (all providers)
-
-Creating the OAuth app and entering the Client ID/Secret is only half the setup. Issue creation stays blocked until an administrator (or project manager) finishes these steps **in order**:
-
-1. **Activate the integration by authorizing it.** A new OAuth 2.0 integration shows **Awaiting authorization** — this is expected, not an error. (Running **Test Connection** only confirms the Client ID/Secret are well-formed; OAuth has no client-credentials grant, so it cannot mark the integration Active on its own.) In **Administration → Issue Integrations**, click **Authorize** on the integration row, and grant access on the provider's consent screen. This connects your account and flips the integration to **Active**. An integration that is not yet Active does not appear when assigning to a project.
-2. **Assign it to a project.** In **Project Settings → Issue Integrations**, click **Assign** on the integration.
-3. **Link an external project (repository).** In the integration's settings panel, use **Linked External Projects → Add Projects**, select the target repository (e.g. `owner/repo`), click **Add Selected**, then **Save Settings**. This step is required — without a linked external project the Create Issue dialog reports **"Integration Not Configured"** and the **Create** button stays disabled.
-4. **Authorize the remaining users — once per user.** Authorization is per-user, so each *additional* person who will create issues clicks **Authenticate** in the Create Issue or Link Issue dialog (project administrators can also authorize from **Project Settings → Issue Integrations**) and grants access on the provider's consent screen. (The admin who activated the integration in step 1 is already authorized.) Every issue is then attributed to the individual who created it.
-
-#### Azure DevOps
-
-1. Generate a Personal Access Token in **Azure DevOps** → **User Settings** → **Personal Access Tokens**
-2. Required scopes:
-   - `Work Items (Read & Write)` — Create and update work items
-   - `Project and Team (Read)` — Read project and team information
-3. Configure in TestPlanIt:
-
-```text
-Personal Access Token: Generated from Azure DevOps settings
-Organization URL: https://dev.azure.com/your-organization
-```
-
-**Notes:**
-
-- The Organization URL is required (e.g., `https://dev.azure.com/myorg` or `https://myserver/tfs/DefaultCollection` for on-premises)
-- Work item types are discovered dynamically from your Azure DevOps process template
-- Priority values (1–4) map directly to Azure DevOps priority field values
-- The create form shows the fields your organization added to the selected work item type (every field outside the built-in `System.` and `Microsoft.` namespaces). Built-in fields other than title, description, priority, and tags are not offered.
-- Work items are always created as the account that owns the personal access token, regardless of which TestPlanIt user created them — Azure DevOps populates `System.CreatedBy` from the authenticating identity and does not allow setting it on another user's behalf
-
-#### Redmine
-
-1. Enable the REST API in Redmine: **Administration → Settings → API → Enable REST web service**
-2. Copy your API key from **My account → API access key**
-3. Configure in TestPlanIt:
-
-```text
-Redmine API Key: Your API access key
-Redmine URL: https://your-redmine-instance.com
-```
-
-**Notes:**
-
-- The Redmine URL is required — TestPlanIt uses it for all API calls.
-- The API key inherits the permissions of the user it belongs to. Use a dedicated **service account** for shared integrations so issue creation and reads are not tied to one person's account.
-- Redmine **trackers** (Bug, Feature, Support, …) are used as the issue type; statuses and priorities are read from your instance.
-- The create form shows the custom fields that apply to the selected tracker in the linked project. Redmine only describes custom fields (their format, choices, and whether they are required) to **administrators**. With a non-administrator API key the form shows the project's custom fields as plain text inputs (Redmine 4.2 and later): enter a date as `YYYY-MM-DD`, a boolean as `1` or `0`, and a version, user, or key/value choice by its numeric ID.
-- Redmine has no OAuth — issues are always created as the account that owns the API key.
-- The linked Redmine project must have **trackers enabled** and the **Issue tracking** module active, or issue creation will fail with a "Tracker cannot be blank" error.
-
 #### MantisBT
 
 1. Create an API token in MantisBT under **My Account → API Tokens**
@@ -560,6 +549,63 @@ MantisBT URL: https://your-mantisbt-instance.com
 - A custom field whose values come from a custom function added to your MantisBT installation is shown as a text input; type the value exactly as MantisBT lists it.
 - MantisBT ignores a value for a custom field that the API token's account is not allowed to edit.
 
+#### OpenProject with API Token
+
+1. In OpenProject, open **Account settings → Access tokens** and add an **API token**
+2. Copy the generated token (it is shown only once)
+3. Configure in TestPlanIt:
+
+```text
+OpenProject API Token: Your API token
+OpenProject URL: https://your-openproject-instance.com
+```
+
+**Notes:**
+
+- OpenProject 17.5 or later is required.
+- The OpenProject URL is required — TestPlanIt appends `/api/v3` to it for all API calls.
+- The API token has the permissions of the user it belongs to. Use a dedicated **service account** for shared integrations so work package creation and reads are not tied to one person's account.
+- With API token authentication, work packages are always created as the account that owns the token, regardless of which TestPlanIt user created them. For per-user attribution, use OAuth 2.0 below.
+- OpenProject **types** (Task, Bug, Feature, …) are used as the issue type; statuses and priorities are read from your instance.
+- API tokens must be enabled in OpenProject: **Administration → API and webhooks → API → Enable API tokens**, which is on by default.
+- A work package is shown by the identifier OpenProject displays: `#42`, or `PROJ-42` when project-based identifiers are turned on (**Administration → Work packages → Identifiers**). Either way, searching for a number such as `#42` finds the work package with that instance-wide number.
+- The create form shows the assignee, the version, and the custom fields that apply to the selected type in the linked project, and marks the ones OpenProject requires. Link (URL), hierarchy, weighted item list, and calculated value custom fields are not offered.
+
+#### OpenProject with OAuth 2.0
+
+OAuth 2.0 gives **per-user attribution**: each user authorizes individually and work packages are created as that user.
+
+1. In OpenProject, an administrator adds an OAuth application under **Administration → Authentication → OAuth applications**.
+2. Set the **Redirect URI** to:
+
+   ```text
+   <your-testplanit-url>/api/integrations/oauth/openproject/callback
+   ```
+
+3. Select the **api_v3** scope and keep the application **confidential**.
+4. In TestPlanIt, add an OpenProject integration, choose **OAuth 2.0**, and enter the **Client ID** and **Client Secret** along with the OpenProject URL.
+5. Finish the shared steps in [Completing the OAuth setup](#completing-the-oauth-setup-all-providers) — the integration must be activated, assigned to a project, and have a linked OpenProject project before work packages can be created.
+
+#### Redmine
+
+1. Enable the REST API in Redmine: **Administration → Settings → API → Enable REST web service**
+2. Copy your API key from **My account → API access key**
+3. Configure in TestPlanIt:
+
+```text
+Redmine API Key: Your API access key
+Redmine URL: https://your-redmine-instance.com
+```
+
+**Notes:**
+
+- The Redmine URL is required — TestPlanIt uses it for all API calls.
+- The API key inherits the permissions of the user it belongs to. Use a dedicated **service account** for shared integrations so issue creation and reads are not tied to one person's account.
+- Redmine **trackers** (Bug, Feature, Support, …) are used as the issue type; statuses and priorities are read from your instance.
+- The create form shows the custom fields that apply to the selected tracker in the linked project. Redmine only describes custom fields (their format, choices, and whether they are required) to **administrators**. With a non-administrator API key the form shows the project's custom fields as plain text inputs (Redmine 4.2 and later): enter a date as `YYYY-MM-DD`, a boolean as `1` or `0`, and a version, user, or key/value choice by its numeric ID.
+- Redmine has no OAuth — issues are always created as the account that owns the API key.
+- The linked Redmine project must have **trackers enabled** and the **Issue tracking** module active, or issue creation will fail with a "Tracker cannot be blank" error.
+
 #### Simple URL
 
 ```text
@@ -573,6 +619,15 @@ The `{issueId}` placeholder will be replaced with the actual issue ID when creat
 - No API Key or authentication credentials are required
 - The **Test Connection** action is not available
 - **Sync** is not supported (issues are entered manually and do not pull data from the external system)
+
+#### Completing the OAuth setup (all providers)
+
+Creating the OAuth app and entering the Client ID/Secret is only half the setup. Issue creation stays blocked until an administrator (or project manager) finishes these steps **in order**:
+
+1. **Activate the integration by authorizing it.** A new OAuth 2.0 integration shows **Awaiting authorization** — this is expected, not an error. (**Test Connection** cannot check an OAuth Client ID and Secret and reports **OAuth credentials not checked**; they are checked when someone authorizes and signs in.) In **Administration → Issue Integrations**, click **Authorize** on the integration row, and grant access on the provider's consent screen. This connects your account and flips the integration to **Active**. An integration that is not yet Active does not appear when assigning to a project.
+2. **Assign it to a project.** In **Project Settings → Issue Integrations**, click **Assign** on the integration.
+3. **Link an external project (repository).** In the integration's settings panel, use **Linked External Projects → Add Projects**, select the target repository (e.g. `owner/repo`), click **Add Selected**, then **Save Settings**. This step is required — without a linked external project the Create Issue dialog reports **"Integration Not Configured"** and the **Create** button stays disabled.
+4. **Authorize the remaining users — once per user.** Authorization is per-user, so each *additional* person who will create issues clicks **Authenticate** in the Create Issue or Link Issue dialog (project administrators can also authorize from **Project Settings → Issue Integrations**) and grants access on the provider's consent screen. (The admin who activated the integration in step 1 is already authorized.) Every issue is then attributed to the individual who created it.
 
 ### Editing Integrations
 
@@ -648,7 +703,7 @@ For OAuth integrations, users must:
 
 ### Token Refresh and Re-authorization
 
-When an OAuth access token is expired — or within a few minutes of expiring — TestPlanIt refreshes it automatically the next time the integration is used, including from background issue and milestone syncs, as long as a refresh token is on record (Jira, GitLab, Gitea/Forgejo, and GitHub OAuth apps with expiring user tokens issue these; a GitHub OAuth app without token expiration issues tokens that never expire and need no refresh). The refreshed token is saved transparently, so users normally never notice expiration.
+When an OAuth access token is expired — or within a few minutes of expiring — TestPlanIt refreshes it automatically the next time the integration is used, including from background issue and milestone syncs, as long as a refresh token is on record (Gitea/Forgejo, GitLab, Jira, OpenProject, and GitHub OAuth apps with expiring user tokens issue these; a GitHub OAuth app without token expiration issues tokens that never expire and need no refresh). The refreshed token is saved transparently, so users normally never notice expiration.
 
 Re-authorization is only required when there is no usable refresh token — for example, the refresh token was revoked, expired from inactivity, or the OAuth app was not granted offline access. When that happens, the connection's owner receives a notification (bell and, depending on their notification preferences, email) with a **Reconnect** link that starts the consent flow directly. They can also re-authorize from anywhere the connection is used:
 
@@ -727,7 +782,7 @@ When enabled, TestPlanIt can:
 
 ### Real-time updates via inbound webhooks
 
-For Jira, GitHub, GitLab, Gitea/Forgejo/Gogs, Azure DevOps, Redmine, MantisBT, and ClickUp integrations, TestPlanIt can also subscribe to events emitted by the external tracker so issue changes appear in TestPlanIt without waiting for a manual refresh. When an inbound webhook is configured for a project:
+For Azure DevOps, ClickUp, Gitea/Forgejo/Gogs, GitHub, GitLab, Jira, MantisBT, OpenProject, and Redmine integrations, TestPlanIt can also subscribe to events emitted by the external tracker so issue changes appear in TestPlanIt without waiting for a manual refresh. When an inbound webhook is configured for a project:
 
 - Status, assignee, and other supported fields on linked issues update within seconds of the change in the external tracker.
 - New issues filed directly in the external tracker are imported into TestPlanIt's Issues list automatically the first time they are referenced by a webhook event.
@@ -742,14 +797,15 @@ Inbound webhooks are configured per project from **Project Settings** → **Webh
 TestPlanIt automatically discovers fields from external systems. The level of dynamic
 field support varies by provider:
 
-- **Jira**: Full dynamic discovery — issue types, required fields, and custom fields
-  are fetched per-project and per-issue-type from the create metadata API
 - **Azure DevOps**: Work item types are discovered per-project; the fields your organization added to a type are discovered per type
+- **ClickUp**: Custom task types are discovered as issue types; the linked List's custom fields are discovered per List (ClickUp scopes fields to Lists rather than task types)
 - **GitHub**: The issue fields of the repository's owner are discovered per repository, together with the issue types each field is pinned to
 - **GitLab / Gitea**: Fixed field set (title, description, labels); no custom fields
-- **Redmine**: Trackers are discovered as issue types; statuses, priorities, and custom fields are read from the instance
+- **Jira**: Full dynamic discovery — issue types, required fields, and custom fields
+  are fetched per-project and per-issue-type from the create metadata API
 - **MantisBT**: Categories are discovered as issue types; statuses, priorities, and the linked project's custom fields are read from the instance
-- **ClickUp**: Custom task types are discovered as issue types; the linked List's custom fields are discovered per List (ClickUp scopes fields to Lists rather than task types)
+- **OpenProject**: Types are discovered per project as issue types; statuses and priorities are read from the instance, and the fields of the selected type, custom fields included, are read from OpenProject's own create form
+- **Redmine**: Trackers are discovered as issue types; statuses, priorities, and custom fields are read from the instance
 
 ### Custom Field Support
 
@@ -781,7 +837,7 @@ TestPlanIt preserves rich text formatting when creating external issues:
 TestPlanIt automatically converts between:
 
 - TipTap Editor JSON → Atlassian Document Format (Jira)
-- TipTap Editor JSON → Markdown (GitHub, GitLab, Gitea/Forgejo/Gogs, Redmine, MantisBT, ClickUp)
+- TipTap Editor JSON → Markdown (ClickUp, Gitea/Forgejo/Gogs, GitHub, GitLab, MantisBT, OpenProject, Redmine)
 - TipTap Editor JSON → HTML (Azure DevOps)
 - User references → Account IDs
 - Dates → ISO 8601 format
@@ -801,7 +857,7 @@ For Jira specifically, applying the matched user as the reporter requires the AP
 
 ### OAuth Benefits
 
-OAuth integrations (available for Jira, GitHub, GitLab, Gitea/Forgejo, and ClickUp) provide:
+OAuth integrations (available for ClickUp, Gitea/Forgejo, GitHub, GitLab, Jira, and OpenProject) provide:
 
 - Individual user authentication — each user authorizes their own access
 - Accurate reporter/author attribution — issues are created as the actual TestPlanIt user, not a shared service account
@@ -881,6 +937,26 @@ Respect external API limits:
 ### Connection Issues
 
 ```bash
+# Test Azure DevOps connection
+curl -u ":YOUR_PAT" \
+  "https://dev.azure.com/your-org/_apis/projects?api-version=7.0"
+
+# Test ClickUp connection (OAuth access token, no "Bearer" prefix)
+curl -H "Authorization: YOUR_ACCESS_TOKEN" \
+  https://api.clickup.com/api/v2/user
+
+# Test Gitea connection
+curl -H "Authorization: token YOUR_PAT" \
+  https://your-gitea-instance.com/api/v1/user
+
+# Test GitHub connection
+curl -H "Authorization: token YOUR_PAT" \
+  https://api.github.com/user
+
+# Test GitLab connection
+curl -H "PRIVATE-TOKEN: YOUR_PAT" \
+  https://gitlab.com/api/v4/user
+
 # Test Jira connection
 curl -u email@company.com:api_token \
   https://company.atlassian.net/rest/api/3/myself
@@ -889,36 +965,17 @@ curl -u email@company.com:api_token \
 curl -H "Authorization: Bearer YOUR_PAT" \
   https://jira.mycompany.domain/rest/api/2/myself
 
-# Test GitHub connection
-curl -H "Authorization: token YOUR_PAT" \
-  https://api.github.com/user
-
-```
-
-```bash
-# Test GitLab connection
-curl -H "PRIVATE-TOKEN: YOUR_PAT" \
-  https://gitlab.com/api/v4/user
-
-# Test Gitea connection
-curl -H "Authorization: token YOUR_PAT" \
-  https://your-gitea-instance.com/api/v1/user
-
-# Test Azure DevOps connection
-curl -u ":YOUR_PAT" \
-  "https://dev.azure.com/your-org/_apis/projects?api-version=7.0"
-
-# Test Redmine connection
-curl -H "X-Redmine-API-Key: YOUR_API_KEY" \
-  https://your-redmine-instance.com/users/current.json
-
 # Test MantisBT connection
 curl -H "Authorization: YOUR_API_TOKEN" \
   https://your-mantisbt-instance.com/api/rest/users/me
 
-# Test ClickUp connection (OAuth access token, no "Bearer" prefix)
-curl -H "Authorization: YOUR_ACCESS_TOKEN" \
-  https://api.clickup.com/api/v2/user
+# Test OpenProject connection
+curl -H "Authorization: Bearer YOUR_API_TOKEN" \
+  https://your-openproject-instance.com/api/v3/users/me
+
+# Test Redmine connection
+curl -H "X-Redmine-API-Key: YOUR_API_KEY" \
+  https://your-redmine-instance.com/users/current.json
 ```
 
 ### Common Issues
@@ -987,7 +1044,7 @@ curl -H "Authorization: YOUR_ACCESS_TOKEN" \
 
 ## Best Practices
 
-1. **Prefer OAuth 2.0** when possible — for Jira, GitHub, GitLab, Gitea/Forgejo, and ClickUp it provides per-user attribution (issues are reported as the actual user) and granular scoping. Personal Access Tokens create every issue as a single shared account.
+1. **Prefer OAuth 2.0** when possible — for ClickUp, Gitea/Forgejo, GitHub, GitLab, Jira, and OpenProject it provides per-user attribution (issues are reported as the actual user) and granular scoping. Personal Access Tokens create every issue as a single shared account.
 2. **Standardize naming** between TestPlanIt and external systems
 3. **Configure field mappings** to capture all relevant data
 4. **Enable status sync** for automated workflow
@@ -1010,12 +1067,20 @@ curl -H "Authorization: YOUR_ACCESS_TOKEN" \
 
 ### Required Permissions by Provider
 
-**Jira:**
+**Azure DevOps:**
 
-- Browse Projects
-- Create Issues
-- Edit Issues (optional)
-- Add Comments
+- `Work Items (Read & Write)` — Create and update work items
+- `Project and Team (Read)` — List projects and teams
+
+**ClickUp:**
+
+- An OAuth app created under **Settings → Apps** in ClickUp, with TestPlanIt's callback as its Redirect URL
+- Each authorizing user must be a member of the workspace with permission to view and create tasks in the linked List; inbound webhooks are registered with that user's authorization and stop when it is revoked
+
+**Gitea / Forgejo / Gogs:**
+
+- Personal Access Token with repository read/write access (inherited from user permissions)
+- No specific scope configuration — access is governed by repository membership
 
 **GitHub:**
 
@@ -1027,29 +1092,26 @@ curl -H "Authorization: YOUR_ACCESS_TOKEN" \
 - `api` scope — Full API access (create/update issues, read user)
 - `read_user` scope — Verify authentication
 
-**Gitea / Forgejo / Gogs:**
+**Jira:**
 
-- Personal Access Token with repository read/write access (inherited from user permissions)
-- No specific scope configuration — access is governed by repository membership
-
-**Azure DevOps:**
-
-- `Work Items (Read & Write)` — Create and update work items
-- `Project and Team (Read)` — List projects and teams
-
-**Redmine:**
-
-- REST API enabled on the instance (**Administration → Settings → API**)
-- An API key belonging to a user with permission to view and add issues in the linked project(s)
+- Browse Projects
+- Create Issues
+- Edit Issues (optional)
+- Add Comments
 
 **MantisBT:**
 
 - An API token belonging to a user with permission to view and report issues in the linked project(s)
 
-**ClickUp:**
+**OpenProject:**
 
-- An OAuth app created under **Settings → Apps** in ClickUp, with TestPlanIt's callback as its Redirect URL
-- Each authorizing user must be a member of the workspace with permission to view and create tasks in the linked List; inbound webhooks are registered with that user's authorization and stop when it is revoked
+- API token: a token belonging to a user who may view and add work packages in the linked project(s)
+- OAuth 2.0: an OAuth application with the `api_v3` scope and TestPlanIt's callback as its Redirect URI; each authorizing user needs the same project permissions
+
+**Redmine:**
+
+- REST API enabled on the instance (**Administration → Settings → API**)
+- An API key belonging to a user with permission to view and add issues in the linked project(s)
 
 ## API Reference
 

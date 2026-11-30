@@ -5,6 +5,7 @@ import {
   siGithub,
   siGitlab,
   siJira,
+  siOpenproject,
   siRedmine,
 } from "simple-icons";
 import { GiteaPlatformIcon } from "@/components/shared/gitea-family-icon";
@@ -96,6 +97,14 @@ export function WebhookAdapterIcon({
         <div className={cn(baseClass, "bg-[#7B68EE] text-white")}>
           <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor">
             <path d={siClickup.path} />
+          </svg>
+        </div>
+      );
+    case "OPENPROJECT":
+      return (
+        <div className={cn(baseClass, "bg-[#0770B8] text-white")}>
+          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor">
+            <path d={siOpenproject.path} />
           </svg>
         </div>
       );

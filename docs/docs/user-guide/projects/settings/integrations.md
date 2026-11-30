@@ -25,7 +25,7 @@ Only system administrators and project administrators can open this page.
 | | The **linked external projects** and which one is the **default** |
 | | The **default issue type** (Jira and GitHub) for each linked project |
 
-Only integrations a system administrator has created and activated appear here. Supported providers are Jira, GitHub, GitLab, Gitea, Azure DevOps, Redmine, MantisBT, ClickUp, and Simple URL. If none exist, the page shows a **No issue integration assigned** empty state and an admin must configure one first.
+Only integrations a system administrator has created and activated appear here. Supported providers are Azure DevOps, ClickUp, Gitea, GitHub, GitLab, Jira, MantisBT, OpenProject, Redmine, and Simple URL. If none exist, the page shows a **No issue integration assigned** empty state and an admin must configure one first.
 
 ## Assigning an integration
 
@@ -75,7 +75,7 @@ Imported issues are created **in this project** and behave like any other linked
 - They are removed only by **manual** delete — there is no automatic pruning. Hide ones you don't need with the filters on the [Issues list](../issues.md).
 
 :::note
-Which filtering happens at the tracker depends on the provider. Jira, GitHub, Azure DevOps, and ClickUp apply the recency window in the tracker query; other providers fetch pages and apply the window afterward, so a windowed import there may scan more issues before it reaches the cap. **Simple URL** integrations have no tracker API and do not offer import.
+Which filtering happens at the tracker depends on the provider. Azure DevOps, ClickUp, GitHub, Jira, and OpenProject apply the recency window in the tracker query; other providers fetch pages and apply the window afterward, so a windowed import there may scan more issues before it reaches the cap. **Simple URL** integrations have no tracker API and do not offer import.
 :::
 
 :::info
@@ -84,22 +84,23 @@ Only system administrators and project administrators can import issues — the 
 
 ## Milestone Sync
 
-For milestone-capable providers (Jira, GitHub, GitLab, Gitea/Forgejo, Redmine, MantisBT and Azure DevOps), a **Milestone Sync** card appears below **Linked External Projects** once the active integration supports it:
+For milestone-capable providers (Azure DevOps, Gitea/Forgejo, GitHub, GitLab, Jira, MantisBT, OpenProject and Redmine), a **Milestone Sync** card appears below **Linked External Projects** once the active integration supports it:
 
 - **Enable milestone sync** — turns sync on. Once enabled, the project's [Milestones](../milestones.md) page gains an **Import from** button named after the tracker, such as **Import from Jira**, that previews the tracker's artifacts across all of this integration's linked external projects.
 - **Kinds to sync** — choose which of the tracker's time-based artifacts to sync as Milestones: **Releases** and/or **Sprints**. The card offers only the kinds the tracker has:
 
   | Tracker | Releases | Sprints |
   | --- | --- | --- |
-  | Jira | Fix Versions | Sprints |
+  | Azure DevOps | | Iterations |
+  | Gitea / Forgejo | Repository milestones | |
   | GitHub | Repository milestones | Iterations of the Projects linked to the repository |
   | GitLab | Project milestones, and those of the project's parent groups | |
-  | Gitea / Forgejo | Repository milestones | |
-  | Redmine | Versions, including those other projects share with the project | |
+  | Jira | Fix Versions | Sprints |
   | MantisBT | Versions | |
-  | Azure DevOps | | Iterations |
+  | OpenProject | Versions, including those other projects share with the project | Sprints |
+  | Redmine | Versions, including those other projects share with the project | |
 
-  A GitLab milestone has a start and a due date; GitHub milestones and Gitea, Redmine and MantisBT artifacts carry a single date, which becomes the milestone's due date. An Azure DevOps iteration has no state of its own: it is shown as started from its start date and completed once its finish date has passed. A GitHub iteration likewise: it has a first day and a length in days, is shown as started from its first day, and is completed once its last day is over or GitHub lists it as completed.
+  A GitLab milestone and an OpenProject version have a start and a due date; GitHub milestones and Gitea, Redmine and MantisBT artifacts carry a single date, which becomes the milestone's due date. An Azure DevOps iteration has no state of its own: it is shown as started from its start date and completed once its finish date has passed. A GitHub iteration likewise: it has a first day and a length in days, is shown as started from its first day, and is completed once its last day is over or GitHub lists it as completed.
 
   GitHub iterations belong to a Project, not to a repository. TestPlanIt reads the iteration fields of the Projects linked to the repository (the repository's **Projects** tab → **Link a project**); the iterations of a closed Project count as completed. A Project can hold issues from several repositories, so an iteration is imported once per linked repository, and each milestone holds that repository's issues. Reading Projects needs access that issues do not: see the GitHub setup sections under [Integrations](../../integrations.md#github-with-personal-access-token).
 - **Automatically add new ones** (auto-track) — when on, newly created unreleased versions and active/future sprints are imported automatically as they appear, without anyone opening the Import dialog. Only artifacts created **after** auto-track is enabled are imported — anything that already existed at that moment is left alone (use the Import dialog to pick those explicitly). When auto-track is on, a checkbox list of the project's connected tracker projects appears — all are scanned by default, and unchecking one stops new milestones from being created from it (explicit imports and already-synced milestones are unaffected; changing the selection re-baselines so re-included projects don't backfill). Auto-tracked imports are attributed to the admin who enabled sync (or auto-track), not to whoever's page load happens to trigger the pass.
@@ -116,7 +117,7 @@ Enabling or changing milestone sync settings, running **Sync now**, and importin
 
 ## Requirement Sync
 
-For requirement-capable providers (Jira, Azure DevOps, GitLab, Redmine, MantisBT, ClickUp, GitHub, and Gitea), a **Requirement Sync** section appears on the active integration's settings. It chooses which tracker issue types count as requirements in this project — existing issues are reclassified to match whenever you change the selection:
+For requirement-capable providers (Azure DevOps, ClickUp, Gitea, GitHub, GitLab, Jira, MantisBT, OpenProject, and Redmine), a **Requirement Sync** section appears on the active integration's settings. It chooses which tracker issue types count as requirements in this project — existing issues are reclassified to match whenever you change the selection:
 
 - **Enable requirement classification** — turns classification on; the picker below stays disabled until it is.
 - **Issue types** — a multi-select of the issue types across all of this integration's linked external projects (for example Epic, Story, or a custom Requirement type).

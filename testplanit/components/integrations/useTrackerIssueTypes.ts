@@ -81,6 +81,7 @@ const ISSUE_TYPE_CAPABLE_PROVIDERS = new Set([
   "GITHUB",
   "GITEA",
   "CLICKUP",
+  "OPENPROJECT",
 ]);
 
 /** Providers whose designation vocabulary is labels, not issue types. Also

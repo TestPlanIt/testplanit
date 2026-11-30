@@ -2666,6 +2666,8 @@ export function GenerateTestCasesWizard({
         return "MantisBT";
       case "CLICKUP":
         return "ClickUp";
+      case "OPENPROJECT":
+        return "OpenProject";
       case "SIMPLE_URL":
         return externalSystem;
       default:

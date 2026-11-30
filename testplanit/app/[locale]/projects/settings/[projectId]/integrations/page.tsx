@@ -96,6 +96,7 @@ export default function ProjectIntegrationsPage() {
             "MANTISBT",
             "SIMPLE_URL",
             "CLICKUP",
+            "OPENPROJECT",
           ],
         },
       },
@@ -118,6 +119,7 @@ export default function ProjectIntegrationsPage() {
         "MANTISBT",
         "SIMPLE_URL",
         "CLICKUP",
+        "OPENPROJECT",
       ].includes(pi.integration.provider)
   );
 

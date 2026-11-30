@@ -1544,6 +1544,115 @@ describe("CreateIssueDialog", () => {
     });
   });
 
+  describe("OpenProject fields", () => {
+    const fields = [
+      {
+        key: "priority",
+        name: "Priority",
+        required: true,
+        hasDefaultValue: true,
+        schema: { type: "option" },
+        allowedValues: [
+          { id: "/api/v3/priorities/8", name: "Normal" },
+          { id: "/api/v3/priorities/9", name: "High" },
+        ],
+        defaultValue: "/api/v3/priorities/8",
+      },
+      { key: "customField1", name: "Browser", schema: { type: "string" } },
+    ];
+
+    let requests: string[];
+    let createBody: Record<string, any> | undefined;
+
+    beforeEach(() => {
+      class StubIntersectionObserver {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+        takeRecords() {
+          return [];
+        }
+      }
+      (global as any).IntersectionObserver = StubIntersectionObserver;
+
+      mockUseFindManyProjectIntegration.mockReturnValue({
+        data: [
+          {
+            id: "pi-70",
+            integrationId: 70,
+            isActive: true,
+            config: {
+              externalProjectKey: "your-scrum-project",
+              defaultIssueType: "7",
+              defaultIssueTypeName: "Bug",
+            },
+            integration: {
+              id: 70,
+              name: "OpenProject",
+              provider: "OPENPROJECT",
+            },
+          },
+        ],
+      });
+      mockUseFindManyIntegrationProject.mockReturnValue({ data: [] });
+
+      requests = [];
+      createBody = undefined;
+      global.fetch = vi.fn(async (url: string, init?: RequestInit) => {
+        requests.push(url);
+        if (url.includes("/issue-type-fields")) {
+          return { ok: true, status: 200, json: async () => ({ fields }) };
+        }
+        if (url.includes("/create-issue")) {
+          createBody = JSON.parse(String(init?.body));
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({ id: 1, key: "#1" }),
+          };
+        }
+        if (url.includes("/auth")) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({ authenticated: true }),
+          };
+        }
+        return { ok: true, status: 200, json: async () => ({}) };
+      }) as any;
+    });
+
+    it("sends OpenProject's own priority as a tracker field and no generic priority", async () => {
+      render(<CreateIssueDialog {...defaultProps} />);
+
+      await waitFor(() => {
+        expect(screen.getByLabelText(/Browser/)).toBeTruthy();
+      });
+      expect(
+        requests.find((url) => url.includes("/issue-type-fields"))
+      ).toContain(
+        "/api/integrations/70/issue-type-fields?issueTypeId=7&projectKey=your-scrum-project"
+      );
+
+      fireEvent.change(screen.getAllByRole("textbox")[0], {
+        target: { value: "Checkout fails" },
+      });
+      const form = document.querySelector("form");
+      if (form) {
+        fireEvent.submit(form);
+      }
+
+      await waitFor(() => {
+        expect(createBody).toBeDefined();
+      });
+      expect(createBody?.priority).toBeUndefined();
+      expect(createBody?.issueType).toBe("7");
+      expect(createBody?.customFields).toEqual({
+        priority: "/api/v3/priorities/8",
+      });
+    });
+  });
+
   describe("Attachments", () => {
     let createBody: Record<string, any> | undefined;
     let createResponse: Record<string, unknown>;

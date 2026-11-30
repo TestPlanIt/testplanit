@@ -16,6 +16,7 @@ const ADAPTER_FILES: Record<string, string> = {
   REDMINE: "RedmineAdapter.ts",
   MANTISBT: "MantisBTAdapter.ts",
   CLICKUP: "ClickUpAdapter.ts",
+  OPENPROJECT: "OpenProjectAdapter.ts",
 };
 
 describe("issueAttachmentProviders", () => {

@@ -110,6 +110,7 @@ const providerLabel = (provider: string): string => {
     MANTISBT: "MantisBT",
     BITBUCKET: "Bitbucket",
     CLICKUP: "ClickUp",
+    OPENPROJECT: "OpenProject",
   };
   return known[provider.toUpperCase()] ?? provider;
 };

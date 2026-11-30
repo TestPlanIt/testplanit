@@ -538,6 +538,36 @@ describe("BaseAdapter", () => {
       );
     });
 
+    it("should send an OpenProject API token as a Bearer token", async () => {
+      const openProjectAdapter = new TestAdapter({
+        provider: "OPENPROJECT",
+        baseUrl: "https://openproject.example.com",
+      });
+      await openProjectAdapter.authenticate({
+        type: "api_key",
+        apiKey: "op-test-token",
+        baseUrl: "https://openproject.example.com",
+      });
+
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve({ data: "test" }),
+      });
+
+      await openProjectAdapter.testMakeRequest(
+        "https://openproject.example.com/api/v3/users/me"
+      );
+
+      expect(mockFetch).toHaveBeenCalledWith(
+        "https://openproject.example.com/api/v3/users/me",
+        expect.objectContaining({
+          headers: expect.objectContaining({
+            Authorization: "Bearer op-test-token",
+          }),
+        })
+      );
+    });
+
     it("should send the raw OAuth token with no Bearer prefix for ClickUp", async () => {
       const clickupAdapter = new TestAdapter({
         provider: "CLICKUP",

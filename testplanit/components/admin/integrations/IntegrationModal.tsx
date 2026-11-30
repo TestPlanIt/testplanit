@@ -49,6 +49,26 @@ const formSchema = z.object({
 
 type FormData = z.infer<typeof formSchema>;
 
+/**
+ * The settings an administrator edits, which are all text. An OAuth sign-in
+ * keeps its own bookkeeping beside them (a flag, the sign-ins in progress);
+ * the server holds on to that, and the form neither shows nor validates it.
+ */
+function editableSettings(settings: unknown): Record<string, string> {
+  if (
+    typeof settings !== "object" ||
+    settings === null ||
+    Array.isArray(settings)
+  ) {
+    return {};
+  }
+  return Object.fromEntries(
+    Object.entries(settings).filter(
+      (entry): entry is [string, string] => typeof entry[1] === "string"
+    )
+  );
+}
+
 // Map providers to their available auth types
 const providerAuthTypes: Record<IntegrationProvider, IntegrationAuthType[]> = {
   [IntegrationProvider.JIRA]: [
@@ -75,6 +95,10 @@ const providerAuthTypes: Record<IntegrationProvider, IntegrationAuthType[]> = {
   [IntegrationProvider.REDMINE]: [IntegrationAuthType.API_KEY],
   [IntegrationProvider.MANTISBT]: [IntegrationAuthType.API_KEY],
   [IntegrationProvider.CLICKUP]: [IntegrationAuthType.OAUTH2],
+  [IntegrationProvider.OPENPROJECT]: [
+    IntegrationAuthType.API_KEY,
+    IntegrationAuthType.OAUTH2,
+  ],
 };
 
 export function IntegrationModal({
@@ -112,12 +136,7 @@ export function IntegrationModal({
       provider: integration?.provider || undefined,
       authType: integration?.authType || undefined,
       credentials: {},
-      settings:
-        typeof integration?.settings === "object" &&
-        integration.settings !== null &&
-        !Array.isArray(integration.settings)
-          ? (integration.settings as Record<string, string>)
-          : {},
+      settings: editableSettings(integration?.settings),
     },
   });
 
@@ -136,12 +155,7 @@ export function IntegrationModal({
       return;
     }
     if (integration) {
-      const settings =
-        typeof integration.settings === "object" &&
-        integration.settings !== null &&
-        !Array.isArray(integration.settings)
-          ? (integration.settings as Record<string, string>)
-          : {};
+      const settings = editableSettings(integration.settings);
       form.reset({
         name: integration.name,
         provider: integration.provider,
@@ -196,12 +210,11 @@ export function IntegrationModal({
       const data = await response.json();
 
       if (data.success) {
-        // OAuth 2.0 (3LO): a passing test only confirms the client
-        // credentials are well-formed — the integration isn't connected
-        // until a user completes the authorization flow. Tell the admin
-        // that's the expected next step rather than implying it's live.
+        // OAuth 2.0 (3LO): the test only confirms the client ID and secret
+        // were entered. Nothing checks them until a user completes the
+        // authorization flow, so this says so instead of reporting success.
         if (data.requiresUserAuth) {
-          toast.success(t("testCredentialsSaved"), {
+          toast.info(t("testCredentialsSaved"), {
             description: t("testCredentialsSavedDescription"),
           });
         } else {
