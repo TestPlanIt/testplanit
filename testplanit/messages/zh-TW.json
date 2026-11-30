@@ -2354,7 +2354,7 @@
         "cache": {
           "description": "檔案在 Valkey 中快取，因此代碼釘選檔案選擇器和儲存庫標記保持快速。",
           "disabledWarning": "檔案快取已停用。儲存庫標記不會被掃描，代碼釘選檔案選擇器在每次開啟時都會從提供者實時列出檔案。",
-          "contentsIncomplete": "僅快取了 {cached} 個檔案中的 {total} 個內容。請再次重新整理以完成。"
+          "contentsIncomplete": "僅快取了 {total} 個檔案內容中的 {cached} 個。請再次重新整理以完成。"
         },
         "tickets": {
           "title": "連結的工單",
