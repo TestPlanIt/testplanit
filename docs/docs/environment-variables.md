@@ -221,6 +221,8 @@ Memory ceilings, applied by the process manager in the workers image. Each worke
 | `ELASTICSEARCH_REINDEX_MAX_OLD_SPACE_MB`   | 75% of the ceiling | Node heap for the reindex worker.                                                             |
 | `REPO_CACHE_MAX_MEMORY_RESTART`            | `512M`             | Restart the repo cache worker above this resident size. Raise it for very large repositories. |
 | `REPO_CACHE_MAX_OLD_SPACE_MB`              | 75% of the ceiling | Node heap for the repo cache worker.                                                          |
+| `STORAGE_SCAN_MAX_MEMORY_RESTART`          | `1G`               | Restart the storage scan worker above this resident size.                                     |
+| `STORAGE_SCAN_MAX_OLD_SPACE_MB`            | 75% of the ceiling | Node heap for the storage scan worker.                                                        |
 
 ## Testmo Import
 

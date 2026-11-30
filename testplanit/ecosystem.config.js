@@ -401,7 +401,9 @@ module.exports = {
       instances: 1,
       autorestart: true,
       watch: false,
-      ...memoryLimits("512M", { shared: true }),
+      // Checks every attachment against the bucket in batches; the churn
+      // pushes a 512M worker over its ceiling on ~1M attachments.
+      ...memoryLimits("1G", { prefix: "STORAGE_SCAN" }),
       env: {
         NODE_ENV: "production",
       },

@@ -352,6 +352,7 @@ Every worker's `--max-old-space-size` is 75% of its `max_memory_restart` ceiling
 | Dataset Lease Sweep Worker     | 3G                   | 2304M                  | Sweeps every configured tenant's database on a ~60s loop to reap lapsed dataset-row leases; the per-tenant client footprint is the same as the retention workers'                                                                                                                                                                                                                                                                                |
 | Execution Dispatch Worker      | 3G                   | 2304M                  | Dispatches automated-execution jobs and polls active executions per tenant each minute, caching one client per tenant in multi-tenant mode                                                                                                                                                                                                                                                                                                       |
 | Audit Log Retention Worker     | 3G                   | 2304M                  | Holds one 25,000-row batch and its compressed file in memory while uploading and verifying it; headroom mirrors the retention workers.                                                                                                                                                                                                                                                                                                           |
+| Storage Scan Worker            | 1G (configurable)    | 768M (configurable)    | Checks every attachment against the bucket listing, 2,000 at a time, for the storage scan on Admin > Attachments; on ~1M attachments the allocation churn pushed the default 512 MB tier over its ceiling. Override via `STORAGE_SCAN_MAX_MEMORY_RESTART`, host RAM permitting |
 
 Every other worker runs on the default 512 MB tier, including the newer Alert, Webhook Actions and Failure Triage workers.
 
@@ -421,8 +422,8 @@ You can monitor worker health and performance using:
 
 ### Memory issues
 
-- Most workers run with a 512 MB ceiling; the sync and Qase import workers run with a 1 GB ceiling; the forecast, SCIM access recompute, and Elasticsearch reindex workers run with a 2 GB ceiling; the audit log worker, the three webhook workers (dispatch, outbox, retention), and the DataChangeLog retention, audit log retention, dataset lease sweep, and execution dispatch workers run with a 3 GB ceiling; the Testmo import worker runs with a 4 GB ceiling. See the **Worker memory tiers** table above for the rationale on each elevated tier.
-- If a worker is being killed and restarted by PM2 in a tight loop (visible as repeated `restart` events in `pm2 status`), raise its ceiling before assuming there is a real leak: `TESTMO_IMPORT_MAX_MEMORY_RESTART`, `ELASTICSEARCH_REINDEX_MAX_MEMORY_RESTART` or `REPO_CACHE_MAX_MEMORY_RESTART` for those workers, or `WORKER_MAX_MEMORY_RESTART` for the 512 MB tier. Other elevated workers are set in `ecosystem.config.js`.
+- Most workers run with a 512 MB ceiling; the sync, Qase import and storage scan workers run with a 1 GB ceiling; the forecast, SCIM access recompute, and Elasticsearch reindex workers run with a 2 GB ceiling; the audit log worker, the three webhook workers (dispatch, outbox, retention), and the DataChangeLog retention, audit log retention, dataset lease sweep, and execution dispatch workers run with a 3 GB ceiling; the Testmo import worker runs with a 4 GB ceiling. See the **Worker memory tiers** table above for the rationale on each elevated tier.
+- If a worker is being killed and restarted by PM2 in a tight loop (visible as repeated `restart` events in `pm2 status`), raise its ceiling before assuming there is a real leak: `TESTMO_IMPORT_MAX_MEMORY_RESTART`, `ELASTICSEARCH_REINDEX_MAX_MEMORY_RESTART`, `REPO_CACHE_MAX_MEMORY_RESTART` or `STORAGE_SCAN_MAX_MEMORY_RESTART` for those workers, or `WORKER_MAX_MEMORY_RESTART` for the 512 MB tier. Other elevated workers are set in `ecosystem.config.js`.
 - Monitor with `pm2 monit`
 
 ## Environment Variables
@@ -495,6 +496,10 @@ ELASTICSEARCH_REINDEX_CONCURRENCY=2
 # Repo Cache Worker memory ceiling (default 512M; heap follows at 75%).
 # Raise it when caching very large repositories, host RAM permitting.
 # REPO_CACHE_MAX_MEMORY_RESTART=2G
+
+# Storage Scan Worker memory ceiling (default 1G; heap follows at 75%).
+# Raise it for instances with millions of attachments, host RAM permitting.
+# STORAGE_SCAN_MAX_MEMORY_RESTART=2G
 
 # Audit Log Worker (lightweight independent writes, default: 10)
 # Can safely be set higher on powerful machines
