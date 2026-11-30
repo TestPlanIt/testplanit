@@ -1538,6 +1538,9 @@
           },
           "clickup": {
             "description": "Görev takibi ve proje yönetimi için ClickUp'a bağlanın."
+          },
+          "openproject": {
+            "description": "İş paketi izleme için OpenProject'e bağlanın."
           }
         }
       },
@@ -1648,6 +1651,8 @@
           "adoWorkitemCreated": "Azure DevOps iş öğesi oluşturuldu",
           "adoWorkitemUpdated": "Azure DevOps iş öğesi güncellendi",
           "adoWorkitemDeleted": "Azure DevOps iş öğesi silindi",
+          "openprojectWorkPackageCreated": "OpenProject iş paketi oluşturuldu",
+          "openprojectWorkPackageUpdated": "OpenProject iş paketi güncellendi",
           "webhookTest": "Test etkinliği"
         },
         "outboundSubsIssues": "Sorunlar",
@@ -1818,6 +1823,13 @@
         "setupStepsClickupStep1": "Gizli anahtarı boş bıraktıysanız, TestPlanIt zaten bu web kancasını ClickUp'ta bağlantılı Liste için kaydettmiştir — ClickUp'ta yapılandırılacak bir şey yoktur.",
         "setupStepsClickupStep2": "ClickUp'ın Create Webhook API'si aracılığıyla web kancasını kendiniz kaydettiyseniz, bitiş noktasının aşağıdaki URL olduğundan ve taskStatusUpdated olayına abone olduğundan emin olun.",
         "setupStepsClickupStep3": "İşlem hattını doğrulamak için aşağıdaki \"Test web kancası gönder\" seçeneğini kullanın. Gizli anahtarı döndürmek, ClickUp'ta yeni bir web kancası kaydeder.",
+        "inboundChooserOpenproject": "OpenProject",
+        "inboundOpenprojectTitle": "OpenProject gelen webhook",
+        "inboundOpenprojectScopeHint": "Bir OpenProject yöneticisi, her proje veya seçilen projeler için webhook ekler. Webhook'un bir imza sırrı varsa OpenProject her teslimatı imzalar ve toplama dönemi geçtikten sonra bir değişiklik gönderir: varsayılan olarak 5 dakika, bir yönetici bunu değiştirmediyse.",
+        "setupStepsOpenprojectStep1": "OpenProject'te yönetici Yönetim → API ve webhook'lar → Webhook'lar açar ve bir webhook ekler.",
+        "setupStepsOpenprojectStep2": "Aşağıdaki URL'yi Payload URL alanına ve sırrı Signature secret alanına yapıştırın.",
+        "setupStepsOpenprojectStep3": "Enabled events altında iş paketi \"Created\" ve \"Updated\" etkinliklerini seçin. Webhook'u tüm projeler için veya bu webhook'un ait olduğu proje için etkinleştirin.",
+        "setupStepsOpenprojectStep4": "Webhook'u kaydedin. İşlem hattını doğrulamak için aşağıda \"Send test webhook\" kullanın.",
         "actions": {
           "description": "Bu web kancası bir olay aldığında TestPlanIt'in ne yapacağı. Eylemler listelenen sırayla çalışır.",
           "empty": "Eylem yok. Olaylar kaydedilir, ancak hiçbir şey olmaz.",
@@ -2583,7 +2595,6 @@
     "sync": {
       "managedByJira": "{provider} tarafından yönetiliyor",
       "lastSynced": "Son senkronizasyon: {time}",
-      "providerJira": "Jira",
       "sourceBadge": "{provider} · {kind} · {state}",
       "unlinkMenuItem": "{provider} bağlantısını kaldır",
       "unlinkConfirmTitle": "Dönüm noktası bağlantısı kaldırılsın mı?",
@@ -6748,8 +6759,8 @@
       "testConnection": "Test Bağlantısı",
       "testSuccess": "Bağlantı başarılı",
       "testSuccessDescription": "Sorun entegrasyonu düzgün şekilde yapılandırılmış ve bağlanmıştır.",
-      "testCredentialsSaved": "Kimlik bilgileri uygun görünüyor",
-      "testCredentialsSavedDescription": "OAuth istemci kimliğiniz ve gizli anahtarınız geçerli. Entegrasyonu kaydedin, ardından hesabınızı bağlamak için Yetkilendir'e tıklayın — OAuth 2.0 kullanıcı başına bağlanır, bu nedenle en az bir kişi yetkilendirene kadar etkin olmaz.",
+      "testCredentialsSaved": "OAuth kimlik bilgileri kontrol edilmedi",
+      "testCredentialsSavedDescription": "Bu test, bir OAuth istemci kimliği ve sırrını kontrol edemez. Birisi kaydedilen entegrasyonda Authorize'a tıkladığında ve oturum açtığında kontrol edilirler. OAuth 2.0 kullanıcı başına bağlanır, bu nedenle entegrasyon en az bir kişi yetkilendirene kadar etkin kalır.",
       "testFailed": "Bağlantı başarısız oldu",
       "testFailedDescription": "Harici hizmete bağlanılamadı.",
       "testError": "Test Hatası",
@@ -6817,6 +6828,10 @@
         "clickup": {
           "name": "ClickUp",
           "description": "Görev takibi ve proje yönetimi için ClickUp'a bağlanın"
+        },
+        "openproject": {
+          "name": "OpenProject",
+          "description": "İş paketi izleme için bulut veya şirket içi OpenProject'e bağlanın"
         }
       },
       "filterPlaceholder": "Filtre entegrasyonları...",
@@ -6928,6 +6943,12 @@
         "mantisBTUrl": "MantisBT URL'si",
         "mantisBTUrlPlaceholder": "https://mantisbt.example.com",
         "mantisBTUrlHelp": "MantisBT örneğinizin temel URL'si",
+        "openProjectApiToken": "OpenProject API Token",
+        "openProjectApiTokenPlaceholder": "OpenProject API token'ınızı girin",
+        "openProjectApiTokenHelp": "Hesap ayarları → Access tokens → API token altında bir tane oluşturun",
+        "openProjectUrl": "OpenProject URL",
+        "openProjectUrlPlaceholder": "https://openproject.example.com",
+        "openProjectUrlHelp": "OpenProject örneğinizin temel URL'si",
         "clickupTeamId": "ClickUp Takım (Çalışma Alanı) Kimliği",
         "clickupTeamIdPlaceholder": "örn. 9013456789",
         "clickupTeamIdHelp": "ClickUp URL'sinde app.clickup.com/ sonrasında bulunur",
@@ -8143,7 +8164,7 @@
   },
   "help": {
     "webhookAction": {
-      "labels": "## Etiketler\nSorunun izleyicisinde taşıdığı etiketler. Eylem yalnızca bu etiketlerden en az birine sahip bir sorunu alır; etiketler ne olursa olsun sorunları almak için boş bırakın.\n\n- Jira, GitHub, GitLab ve Gitea: sorunun etiketleri\n- Azure DevOps, ClickUp ve MantisBT: sorunun etiketleri\n- Redmine: sorunun kategorisi\n- Eşleştirme büyük ve küçük harfleri yok sayar"
+      "labels": "## Etiketler\nSorunun izleyicinizde taşıdığı etiketler. İşlem yalnızca bunlardan en az birine sahip bir sorunu alır; hiçbir etiketi göz ardı ederek sorunları almak için boş bırakın.\n\n- Jira, GitHub, GitLab ve Gitea: sorunun etiketleri\n- Azure DevOps, ClickUp ve MantisBT: sorunun etiketleri\n- Redmine: sorunun kategorisi\n- OpenProject: iş paketinin kategorisi ve etiketleri\n- Eşleştirme büyük ve küçük harfi göz ardı eder"
     },
     "auditLogs": "## Denetim Kayıtları\nGüvenlik ve uyumluluk takibi için sistem genelindeki denetim kaydını görüntüleyin",
     "statuses": "## Durumlar\nTestçilerin bir test sonucu kaydederken atadıkları durumları yönetin, örneğin Başarılı, Başarısız ve Bloke.",
@@ -8174,6 +8195,7 @@
     "projectWebhooks": "## Web Kancaları\nBu proje için olay bildirimleri gönderin ve alın — gelen kancalar harici değişiklikleri içeri getirir, giden kancalar test olaylarını dışarı gönderir ve teslimatlar neyin gönderildiğini kaydeder.",
     "webhookAllowUnsigned": "## İmzasız teslimatları kabul et\nWebhook'ları için Gizli alan olmayan bir Jira Server veya Data Center sürümü için bunu açın. Webhook URL'si o zaman tek kimlik bilgisidir, bu nedenle onu gizli tutun. İmzalı teslimatlar yine de doğrulanır.",
     "webhookAllowUnsignedRedmine": "## İmzasız teslimleri kabul et\nRedmine 6 veya daha eski sürüm için bunu açın; burada redmine_webhook eklentisi imzalayamadığı teslimleri gönderir. Bu durumda webhook URL'si tek kimlik bilgisidir, bu nedenle gizli tutun. İmzalanan teslimatlar yine de doğrulanır.",
+    "webhookAllowUnsignedOpenproject": "## İmzasız teslimatları kabul edin\nOpenProject webhook'un imza sırrı yoksa bunu açın. Webhook URL'si daha sonra tek kimlik bilgisidir, bu nedenle onu gizli tutun. İmzalı teslimatlar yine de doğrulanır.",
     "projectAiModels": "## Yapay Zeka Modelleri\nBu projenin, test senaryosu oluşturma ve otomatik etiketleme gibi yapay zeka destekli özellikleri için kullandığı yapay zeka modelini ve istem yapılandırmasını seçin.",
     "projectQuickScript": "## QuickScript\nBu projenin otomatik test dosyalarınızdan test senaryoları oluşturabilmesi için bir kod deposu bağlayın; hangi dal ve yolların dahil edileceğini seçin.",
     "projectParameters": "## Test Senaryosu Parametreleri\nBu projenin veri odaklı testini yapılandırın — içe aktarılan sonuçlar için JUnit yineleme özellik adları ve parametreli senaryolar için yeniden kullanılabilir veri kümeleri.",
@@ -8394,7 +8416,9 @@
       "redmineUrl": "## Redmine URL\nRedmine örneğinizin temel URL'si.\n\n- Biçim: https://redmine.example.com\n- /issues veya diğer yolları içermeyin\n- Bu sunucudan erişilebilir olmalıdır",
       "mantisBTApiKey": "## MantisBT API Belirteci\nKişisel REST API belirteciniz.\n\n- MantisBT hesap ayarlarınız → API Belirteçleri altında bir tane oluşturun\n- Kullanıcınızın izinleriyle sınırlıdır; paylaşılan entegrasyonlar için bir servis hesabı kullanın",
       "mantisBTUrl": "## MantisBT URL\nMantisBT örneğinizin temel URL'si.\n\n- Biçim: https://mantisbt.example.com\n- /api/rest veya diğer yolları içermeyin\n- Bu sunucudan erişilebilir olmalıdır",
-      "clickupTeamId": "## ClickUp Takımı (Çalışma Alanı) ID\nGorevlerin ait olduğu ClickUp Takımının (ayrıca Çalışma Alanı olarak da adlandırılır) sayısal ID'si.\n\n- ClickUp URL'sinde bulunur: app.clickup.com/'{teamId}'/...\n- Proje seçerken Boşlukları/Klasörleri/Listeleri taramak için gereklidir",
+      "openProjectApiToken": "## OpenProject API Token\nTestPlanIt'in davrandığı OpenProject kullanıcısının bir API token'ı.\n\n- Hesap ayarları → Access tokens → API token altında bir tane oluşturun\n- OpenProject bunu bir kez gösterir, bu nedenle oluşturulduğunda kopyalayın\n- API token'ları Yönetim → API ve webhook'lar → API altında etkinleştirilmelidir\n- O kullanıcının izinleri ile kapsamlandırılmış; paylaşılan entegrasyonlar için bir hizmet hesabı kullanın",
+      "openProjectUrl": "## OpenProject URL\nOpenProject örneğinizin temel URL'si.\n\n- Format: https://openproject.example.com\n- /projects veya diğer yolları eklemeyin\n- Bu sunucudan erişilebilir olmalıdır",
+      "clickupTeamId": "## ClickUp Takım (Çalışma Alanı) Kimliği\nClickUp Takımının (Çalışma Alanı da denenir) görevlerin ait olduğu sayısal kimliği.\n\n- ClickUp URL'sinde bulunur: app.clickup.com/'{teamId}'/...\n- Proje seçerken Spaces/Folders/Lists'te göz atmak için gereklidir",
       "clickupListId": "## Varsayılan ClickUp Liste ID'si\nYeni görevlerin varsayılan olarak oluşturulduğu Liste.\n\n- ClickUp URL'sinde bulunur veya Liste'nin \"Bağlantıyı Kopyala\" seçeneği aracılığıyla\n- İsteğe bağlı — bunun yerine soruna göre belirli bir Liste seçilebilir",
       "githubBaseUrl": "## API Temel URL'si\nGitHub Enterprise Server için tam GitHub API kök dizini.\n\n- Genellikle /api/v3 ile biter\n- api.github.com kullanmak için boş bırakın\n- Bu sunucudan erişilebilir olmalıdır",
       "githubAppId": "## Uygulama Kimliği\nGitHub Uygulamanızın sayısal Kimliği.\n\n- Uygulamanın ayarlar sayfasının en üstünde Genel bölümünde gösterilir\n- İstemci Kimliği değildir",

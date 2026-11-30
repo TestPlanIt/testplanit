@@ -1538,6 +1538,9 @@
           },
           "clickup": {
             "description": "Maak verbinding met ClickUp voor taakbeheer en projectbeheer."
+          },
+          "openproject": {
+            "description": "Verbind met OpenProject voor het bijhouden van werkpakketten."
           }
         }
       },
@@ -1648,6 +1651,8 @@
           "adoWorkitemCreated": "Azure DevOps-werkitem aangemaakt",
           "adoWorkitemUpdated": "Azure DevOps-werkitem bijgewerkt",
           "adoWorkitemDeleted": "Azure DevOps-werkitem verwijderd",
+          "openprojectWorkPackageCreated": "OpenProject-werkpakket gemaakt",
+          "openprojectWorkPackageUpdated": "OpenProject-werkpakket bijgewerkt",
           "webhookTest": "Testevenement"
         },
         "outboundSubsIssues": "Problemen",
@@ -1818,6 +1823,13 @@
         "setupStepsClickupStep1": "Als u het geheim leeg hebt gelaten, heeft TestPlanIt deze webhook al geregistreerd in ClickUp voor de gekoppelde Lijst — er is niets in te stellen in ClickUp.",
         "setupStepsClickupStep2": "Als u de webhook zelf hebt geregistreerd via ClickUp's Create Webhook API, zorg er dan voor dat het eindpunt de onderstaande URL is en abonneer het op de taskStatusUpdated-gebeurtenis.",
         "setupStepsClickupStep3": "Gebruik \"Testwebhook verzenden\" hieronder om de pijplijn te verifiëren. Het draaien van het geheim registreert een verse webhook in ClickUp.",
+        "inboundChooserOpenproject": "OpenProject",
+        "inboundOpenprojectTitle": "OpenProject inkomende webhook",
+        "inboundOpenprojectScopeHint": "Een OpenProject-beheerder voegt de webhook toe, voor elk project of voor gekozen projecten. OpenProject ondertekent elke levering wanneer de webhook een handtekeninggeheim heeft, en stuurt een wijziging zodra de aggregatieperiode is verstreken: 5 minuten tenzij een beheerder dit heeft gewijzigd.",
+        "setupStepsOpenprojectStep1": "In OpenProject opent een beheerder Administratie → API en webhooks → Webhooks en voegt een webhook toe.",
+        "setupStepsOpenprojectStep2": "Plak de onderstaande URL in het veld Payload URL en het geheim in het veld Handtekeninggeheim.",
+        "setupStepsOpenprojectStep3": "Selecteer onder Ingeschakelde gebeurtenissen de werkpakket-gebeurtenissen \"Gemaakt\" en \"Bijgewerkt\". Schakel de webhook in voor alle projecten of voor het project waar deze webhook bij hoort.",
+        "setupStepsOpenprojectStep4": "Sla de webhook op. Gebruik \"Webhook testen\" hieronder om de pijplijn te verifiëren.",
         "actions": {
           "description": "Wat TestPlanIt doet wanneer deze webhook een gebeurtenis ontvangt. Acties worden in de vermelde volgorde uitgevoerd.",
           "empty": "Geen acties. Gebeurtenissen worden vastgelegd, maar er gebeurt niets.",
@@ -2583,7 +2595,6 @@
     "sync": {
       "managedByJira": "Beheerd door {provider}",
       "lastSynced": "Laatst gesynchroniseerd {time}",
-      "providerJira": "Jira",
       "sourceBadge": "{provider} · {kind} · {state}",
       "unlinkMenuItem": "Ontkoppelen van {provider}",
       "unlinkConfirmTitle": "Mijlpaal ontkoppelen?",
@@ -6748,8 +6759,8 @@
       "testConnection": "Testverbinding",
       "testSuccess": "Verbinding succesvol",
       "testSuccessDescription": "De probleemintegratie is correct geconfigureerd en aangesloten",
-      "testCredentialsSaved": "Referenties zien er goed uit",
-      "testCredentialsSavedDescription": "Uw OAuth-client-ID en -secret zijn geldig. Sla de integratie op en klik daarna op Autoriseren om uw account te verbinden — OAuth 2.0 maakt verbinding per gebruiker, dus deze blijft inactief totdat minstens één persoon autoriseert.",
+      "testCredentialsSaved": "OAuth-inloggegevens niet gecontroleerd",
+      "testCredentialsSavedDescription": "Deze test kan geen OAuth-client-ID en geheim controleren. Deze worden gecontroleerd wanneer iemand op \"Autoriseren\" klikt op de opgeslagen integratie en zich aanmeldt. OAuth 2.0 maakt verbinding per gebruiker, dus de integratie blijft inactief totdat ten minste één persoon heeft geautoriseerd.",
       "testFailed": "Verbinding mislukt",
       "testFailedDescription": "Kan geen verbinding maken met de externe service",
       "testError": "Testfout",
@@ -6817,6 +6828,10 @@
         "clickup": {
           "name": "ClickUp",
           "description": "Maak verbinding met ClickUp voor taakbeheer en projectmanagement"
+        },
+        "openproject": {
+          "name": "OpenProject",
+          "description": "Verbind met OpenProject, cloud of zelf gehost, voor het bijhouden van werkpakketten"
         }
       },
       "filterPlaceholder": "Integraties filteren...",
@@ -6928,6 +6943,12 @@
         "mantisBTUrl": "MantisBT-URL",
         "mantisBTUrlPlaceholder": "https://mantisbt.example.com",
         "mantisBTUrlHelp": "De basis-URL van uw MantisBT-instantie",
+        "openProjectApiToken": "OpenProject API-token",
+        "openProjectApiTokenPlaceholder": "Voer uw OpenProject API-token in",
+        "openProjectApiTokenHelp": "Maak er een aan onder Accountinstellingen → Toegangstokens → API-token",
+        "openProjectUrl": "OpenProject-URL",
+        "openProjectUrlPlaceholder": "https://openproject.example.com",
+        "openProjectUrlHelp": "De basis-URL van uw OpenProject-exemplaar",
         "clickupTeamId": "ClickUp Team (Workspace)-ID",
         "clickupTeamIdPlaceholder": "bijv. 9013456789",
         "clickupTeamIdHelp": "Te vinden in de ClickUp URL na app.clickup.com/",
@@ -8143,7 +8164,7 @@
   },
   "help": {
     "webhookAction": {
-      "labels": "## Labels\nDe labels die het probleem in uw tracker draagt. De actie neemt alleen een probleem op dat ten minste één van deze heeft; laat het leeg om problemen op te nemen ongeacht hun labels.\n\n- Jira, GitHub, GitLab en Gitea: de labels van het probleem\n- Azure DevOps, ClickUp en MantisBT: de tags van het probleem\n- Redmine: de categorie van het probleem\n- Matching negeert hoofd- en kleine letters"
+      "labels": "## Labels\nDe tags die de issue in uw tracker draagt. De actie neemt alleen een issue die ten minste één hiervan heeft; laat het leeg om issues ongeacht hun labels te nemen.\n\n- Jira, GitHub, GitLab en Gitea: de labels van de issue\n- Azure DevOps, ClickUp en MantisBT: de tags van de issue\n- Redmine: de categorie van de issue\n- OpenProject: de categorie en labels van het werkpakket\n- Matching negeert hoofd- en kleine letters"
     },
     "auditLogs": "## Auditlogboeken\nBekijk het systeemwijde auditlogboek voor het bijhouden van beveiliging en naleving",
     "statuses": "## Statussen\nBeheer de statussen die testers toewijzen bij het registreren van een testresultaat, zoals Geslaagd, Mislukt en Geblokkeerd.",
@@ -8174,6 +8195,7 @@
     "projectWebhooks": "## Webhooks\nVerstuur en ontvang gebeurtenismeldingen voor dit project — inkomende hooks brengen externe wijzigingen binnen, uitgaande hooks sturen testgebeurtenissen naar buiten, en leveringen registreren wat er is verzonden.",
     "webhookAllowUnsigned": "## Niet-ondertekende leveringen accepteren\nSchakel dit in voor een Jira Server- of Data Center-versie waarvan de webhooks geen veld Geheim hebben. De webhook-URL is dan de enige referentie, dus keep het privé. Ondertekende leveringen worden nog steeds geverifieerd.",
     "webhookAllowUnsignedRedmine": "## Accepteer ongetekende bezorgingen\nZet dit aan voor Redmine 6 of ouder, waar de redmine_webhook-plugin bezorgingen verzendt die niet kunnen worden ondertekend. De webhook-URL is dan de enige referentie, dus houd deze privé. Ondertekende bezorgingen worden nog steeds geverifieerd.",
+    "webhookAllowUnsignedOpenproject": "## Accepteer onondertekende leveringen\nSchakel dit in wanneer de OpenProject-webhook geen handtekeninggeheim heeft. De webhook-URL is dan de enige inloggegeving, dus houd deze privé. Ondertekende leveringen worden nog steeds geverifieerd.",
     "projectAiModels": "## AI-modellen\nKies het AI-model en de promptconfiguratie die dit project gebruikt voor zijn AI-ondersteunde functies, zoals het genereren van testgevallen en automatisch taggen.",
     "projectQuickScript": "## QuickScript\nVerbind een coderepository, zodat dit project testgevallen kan genereren op basis van uw geautomatiseerde testbestanden, waarbij u kiest welke branch en paden moeten worden opgenomen.",
     "projectParameters": "## Testgevalparameters\nConfigureer de datagestuurde tests van dit project — JUnit-iteratie-eigenschapsnamen voor geïmporteerde resultaten en herbruikbare datasets voor geparametriseerde gevallen.",
@@ -8394,7 +8416,9 @@
       "redmineUrl": "## Redmine URL\nDe basis-URL van uw Redmine-instantie.\n\n- Formaat: https://redmine.example.com\n- Voeg geen /issues of andere paden toe\n- Moet toegankelijk zijn vanaf deze server",
       "mantisBTApiKey": "## MantisBT API-token\nUw persoonlijke REST API-token.\n\n- Maak er een aan bij uw MantisBT-accountinstellingen → API-tokens\n- Beperkt tot de rechten van uw gebruiker; gebruik een serviceaccount voor gedeelde integraties",
       "mantisBTUrl": "## MantisBT URL\nDe basis-URL van uw MantisBT-instantie.\n\n- Formaat: https://mantisbt.example.com\n- Voeg geen /api/rest of andere paden toe\n- Moet toegankelijk zijn vanaf deze server",
-      "clickupTeamId": "## ClickUp Team (Workspace) ID\nDe numerieke ID van het ClickUp Team (ook wel Workspace genoemd) waartoe taken behoren.\n\n- Te vinden in de ClickUp URL: app.clickup.com/'{teamId}'/...\n- Vereist om Spaces/Folders/Lists te doorzoeken bij het selecteren van een project",
+      "openProjectApiToken": "## OpenProject API-token\nEen API-token van de OpenProject-gebruiker waarvan TestPlanIt optreedt.\n\n- Maak er een aan onder Accountinstellingen → Toegangstokens → API-token\n- OpenProject geeft dit eenmaal weer, dus kopieer het wanneer het wordt aangemaakt\n- API-tokens moeten zijn ingeschakeld onder Administratie → API en webhooks → API\n- Beperkt tot de machtigingen van die gebruiker; gebruik een serviceaccount voor gedeelde integraties",
+      "openProjectUrl": "## OpenProject URL\nDe basis-URL van uw OpenProject-exemplaar.\n\n- Indeling: https://openproject.example.com\n- Neem geen /projects of andere paden op\n- Moet toegankelijk zijn vanaf deze server",
+      "clickupTeamId": "## ClickUp Team (Workspace) ID\nDe numerieke ID van het ClickUp Team (ook wel Workspace genoemd) waaraan taken behoren.\n\n- Gevonden in de ClickUp URL: app.clickup.com/'{teamId}'/...\n- Vereist om Spaces/Folders/Lists te bladeren bij het selecteren van een project",
       "clickupListId": "## Standaard ClickUp List ID\nDe List waarin nieuwe taken standaard worden gemaakt.\n\n- Te vinden in de ClickUp URL of via de optie \"Link kopiëren\" van de List\n- Optioneel — per probleem kan een specifieke List worden gekozen",
       "githubBaseUrl": "## API-basis-URL\nVolledige GitHub API-root voor GitHub Enterprise Server.\n\n- Eindigt doorgaans op /api/v3\n- Laat dit veld leeg om api.github.com te gebruiken\n- Moet toegankelijk zijn vanaf deze server",
       "githubAppId": "## App-ID\nDe numerieke ID van uw GitHub-app.\n\n- Weergegeven boven aan de instellingenpagina van de app onder Algemeen\n- Niet de client-ID",

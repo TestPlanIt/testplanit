@@ -1538,6 +1538,9 @@
           },
           "clickup": {
             "description": "Kết nối với ClickUp để theo dõi tác vụ và quản lý dự án."
+          },
+          "openproject": {
+            "description": "Kết nối với OpenProject để theo dõi gói công việc."
           }
         }
       },
@@ -1648,6 +1651,8 @@
           "adoWorkitemCreated": "Đã tạo mục công việc Azure DevOps",
           "adoWorkitemUpdated": "Mục công việc Azure DevOps đã được cập nhật",
           "adoWorkitemDeleted": "Mục công việc Azure DevOps đã bị xóa",
+          "openprojectWorkPackageCreated": "Gói công việc OpenProject được tạo",
+          "openprojectWorkPackageUpdated": "Gói công việc OpenProject được cập nhật",
           "webhookTest": "Sự kiện thử nghiệm"
         },
         "outboundSubsIssues": "Vấn đề",
@@ -1818,6 +1823,13 @@
         "setupStepsClickupStep1": "Nếu bạn để trống bí mật, TestPlanIt đã đăng ký webhook này với ClickUp cho Danh sách được liên kết — không có gì để cấu hình trong ClickUp.",
         "setupStepsClickupStep2": "Nếu bạn tự đăng ký webhook thông qua Create Webhook API của ClickUp, hãy đảm bảo điểm cuối của nó là URL dưới đây và đăng ký nó cho sự kiện taskStatusUpdated.",
         "setupStepsClickupStep3": "Sử dụng \"Gửi webhook kiểm thử\" dưới đây để xác minh đường ống. Xoay bí mật đăng ký một webhook mới trong ClickUp.",
+        "inboundChooserOpenproject": "OpenProject",
+        "inboundOpenprojectTitle": "Webhook nội bộ OpenProject",
+        "inboundOpenprojectScopeHint": "Một quản trị viên OpenProject thêm webhook cho mọi dự án hoặc các dự án đã chọn. OpenProject ký từng lần gửi khi webhook có bí mật chữ ký và gửi thay đổi sau khi khoảng thời gian tổng hợp đã qua: 5 phút trừ khi quản trị viên đã thay đổi nó.",
+        "setupStepsOpenprojectStep1": "Trong OpenProject, một quản trị viên mở Administration → API and webhooks → Webhooks và thêm webhook.",
+        "setupStepsOpenprojectStep2": "Dán URL bên dưới vào trường Payload URL và bí mật vào trường Signature secret.",
+        "setupStepsOpenprojectStep3": "Dưới Enabled events, chọn các sự kiện \"Created\" và \"Updated\" của gói công việc. Bật webhook cho tất cả dự án hoặc cho dự án mà webhook này thuộc về.",
+        "setupStepsOpenprojectStep4": "Lưu webhook. Sử dụng \"Send test webhook\" bên dưới để xác minh đường ống.",
         "actions": {
           "description": "Những gì TestPlanIt làm khi webhook này nhận được một sự kiện. Các hành động chạy theo thứ tự được liệt kê.",
           "empty": "Không có hành động. Các sự kiện được ghi lại, nhưng không có gì xảy ra.",
@@ -2583,7 +2595,6 @@
     "sync": {
       "managedByJira": "Được quản lý bởi {provider}",
       "lastSynced": "Đồng bộ lần cuối {time}",
-      "providerJira": "Jira",
       "sourceBadge": "{provider} · {kind} · {state}",
       "unlinkMenuItem": "Hủy liên kết từ {provider}",
       "unlinkConfirmTitle": "Hủy liên kết cột mốc?",
@@ -6748,8 +6759,8 @@
       "testConnection": "Kiểm tra kết nối",
       "testSuccess": "Kết nối thành công",
       "testSuccessDescription": "Việc tích hợp vấn đề đã được cấu hình và kết nối đúng cách.",
-      "testCredentialsSaved": "Thông tin xác thực hợp lệ",
-      "testCredentialsSavedDescription": "ID và bí mật của ứng dụng khách OAuth của bạn hợp lệ. Hãy lưu tích hợp, sau đó nhấp vào Ủy quyền để kết nối tài khoản của bạn — OAuth 2.0 kết nối theo từng người dùng, vì vậy nó vẫn ở trạng thái không hoạt động cho đến khi có ít nhất một người ủy quyền.",
+      "testCredentialsSaved": "Thông tin xác thực OAuth chưa được kiểm tra",
+      "testCredentialsSavedDescription": "Bài kiểm tra này không thể kiểm tra ID khách hàng OAuth và bí mật. Chúng được kiểm tra khi ai đó nhấp vào Authorize trên tích hợp đã lưu và đăng nhập. OAuth 2.0 kết nối từng người dùng, vì vậy tích hợp vẫn không hoạt động cho đến khi ít nhất một người đã phê chuẩn.",
       "testFailed": "Kết nối thất bại",
       "testFailedDescription": "Không thể kết nối với dịch vụ bên ngoài",
       "testError": "Lỗi kiểm thử",
@@ -6817,6 +6828,10 @@
         "clickup": {
           "name": "ClickUp",
           "description": "Kết nối với ClickUp để theo dõi tác vụ và quản lý dự án"
+        },
+        "openproject": {
+          "name": "OpenProject",
+          "description": "Kết nối với OpenProject, đám mây hoặc tự lưu trữ, để theo dõi gói công việc"
         }
       },
       "filterPlaceholder": "Tích hợp bộ lọc...",
@@ -6928,6 +6943,12 @@
         "mantisBTUrl": "URL MantisBT",
         "mantisBTUrlPlaceholder": "https://mantisbt.example.com",
         "mantisBTUrlHelp": "URL cơ sở của phiên bản MantisBT của bạn",
+        "openProjectApiToken": "Token API OpenProject",
+        "openProjectApiTokenPlaceholder": "Nhập token API OpenProject của bạn",
+        "openProjectApiTokenHelp": "Tạo một token dưới Account settings → Access tokens → API token",
+        "openProjectUrl": "URL OpenProject",
+        "openProjectUrlPlaceholder": "https://openproject.example.com",
+        "openProjectUrlHelp": "URL cơ sở của phiên bản OpenProject của bạn",
         "clickupTeamId": "ID Nhóm ClickUp (Workspace)",
         "clickupTeamIdPlaceholder": "ví dụ: 9013456789",
         "clickupTeamIdHelp": "Tìm thấy trong URL ClickUp sau app.clickup.com/",
@@ -8143,7 +8164,7 @@
   },
   "help": {
     "webhookAction": {
-      "labels": "## Nhãn\nCác thẻ mà vấn đề mang trong trình theo dõi của bạn. Hành động chỉ lấy một vấn đề có ít nhất một trong những điều này; để nó trống để lấy các vấn đề bất kể nhãn của chúng.\n\n- Jira, GitHub, GitLab và Gitea: nhãn của vấn đề\n- Azure DevOps, ClickUp và MantisBT: thẻ của vấn đề\n- Redmine: danh mục của vấn đề\n- Khớp bỏ qua hoa và chữ thường"
+      "labels": "## Nhãn\nCác thẻ mà vấn đề mang theo trong trình theo dõi của bạn. Hành động chỉ áp dụng cho vấn đề có ít nhất một trong số này; để trống để lấy vấn đề bất kể nhãn của chúng.\n\n- Jira, GitHub, GitLab và Gitea: nhãn của vấn đề\n- Azure DevOps, ClickUp và MantisBT: thẻ của vấn đề\n- Redmine: danh mục của vấn đề\n- OpenProject: danh mục và nhãn của gói công việc\n- Khớp bỏ qua chữ hoa và chữ thường"
     },
     "auditLogs": "## Nhật ký kiểm toán\nXem nhật ký kiểm toán toàn hệ thống để theo dõi bảo mật và tuân thủ",
     "statuses": "## Trạng thái\nQuản lý các trạng thái mà người kiểm thử gán khi ghi nhận kết quả kiểm thử, chẳng hạn như Đạt, Không đạt và Bị chặn.",
@@ -8174,6 +8195,7 @@
     "projectWebhooks": "## Webhooks\nGửi và nhận thông báo sự kiện cho dự án này — các hook đến mang các thay đổi bên ngoài vào, các hook đi đẩy các sự kiện kiểm thử ra ngoài và các lượt gửi ghi lại những gì đã được gửi.",
     "webhookAllowUnsigned": "## Chấp nhận các bản giao hàng không được ký\nBật tính năng này cho phiên bản Jira Server hoặc Data Center có webhook mà không có trường Secret. URL webhook khi đó là thông tin xác thực duy nhất, vì vậy hãy giữ nó ở chế độ riêng tư. Các bản giao hàng đã ký vẫn được xác minh.",
     "webhookAllowUnsignedRedmine": "## Chấp nhận các lần gửi không ký\nBật tính năng này cho Redmine 6 hoặc cũ hơn, nơi plugin redmine_webhook gửi các lần gửi không thể ký. URL webhook khi đó là thông tin xác thực duy nhất, vì vậy hãy giữ nó riêng tư. Các lần gửi đã ký vẫn được xác minh.",
+    "webhookAllowUnsignedOpenproject": "## Chấp nhận các lần gửi không ký\nBật chế độ này khi webhook OpenProject không có bí mật chữ ký. URL webhook là thông tin xác thực duy nhất, vì vậy giữ nó riêng tư. Các lần gửi đã ký vẫn được xác minh.",
     "projectAiModels": "## Mô hình AI\nChọn mô hình AI và cấu hình prompt mà dự án này sử dụng cho các tính năng hỗ trợ AI, chẳng hạn như tạo trường hợp kiểm thử và tự động gắn thẻ.",
     "projectQuickScript": "## QuickScript\nKết nối một kho mã nguồn để dự án này có thể tạo trường hợp kiểm thử từ các tệp kiểm thử tự động của bạn, chọn nhánh và đường dẫn cần bao gồm.",
     "projectParameters": "## Tham số trường hợp kiểm thử\nCấu hình kiểm thử hướng dữ liệu của dự án này — tên thuộc tính lặp JUnit cho kết quả đã nhập và bộ dữ liệu có thể tái sử dụng cho các trường hợp tham số hóa.",
@@ -8394,7 +8416,9 @@
       "redmineUrl": "## URL Redmine\nURL cơ sở của phiên bản Redmine của bạn.\n\n- Định dạng: https://redmine.example.com\n- Không bao gồm /issues hoặc các đường dẫn khác\n- Phải có thể truy cập được từ máy chủ này",
       "mantisBTApiKey": "## Mã thông báo API MantisBT\nMã thông báo REST API cá nhân của bạn.\n\n- Tạo một mã tại cài đặt tài khoản MantisBT của bạn → API Tokens\n- Được giới hạn theo quyền của người dùng của bạn; sử dụng tài khoản dịch vụ cho các tích hợp dùng chung",
       "mantisBTUrl": "## URL MantisBT\nURL cơ sở của phiên bản MantisBT của bạn.\n\n- Định dạng: https://mantisbt.example.com\n- Không bao gồm /api/rest hoặc các đường dẫn khác\n- Phải có thể truy cập được từ máy chủ này",
-      "clickupTeamId": "## ID nhóm ClickUp (Không gian làm việc)\nID số của Nhóm ClickUp (còn gọi là Không gian làm việc) mà các tác vụ thuộc về.\n\n- Tìm thấy trong URL ClickUp: app.clickup.com/'{teamId}'/...\n- Cần thiết để duyệt Khoảng không gian/Thư mục/Danh sách khi chọn một dự án",
+      "openProjectApiToken": "## Token API OpenProject\nMột token API của người dùng OpenProject mà TestPlanIt hoạt động như.\n\n- Tạo một token dưới Account settings → Access tokens → API token\n- OpenProject chỉ hiển thị nó một lần, vì vậy sao chép nó khi nó được tạo\n- Token API phải được bật dưới Administration → API and webhooks → API\n- Giới hạn trong các quyền của người dùng đó; sử dụng tài khoản dịch vụ cho các tích hợp được chia sẻ",
+      "openProjectUrl": "## URL OpenProject\nURL cơ sở của phiên bản OpenProject của bạn.\n\n- Định dạng: https://openproject.example.com\n- Không bao gồm /projects hoặc các đường dẫn khác\n- Phải có thể truy cập được từ máy chủ này",
+      "clickupTeamId": "## ID Nhóm ClickUp (Không gian làm việc)\nID số của Nhóm ClickUp (còn gọi là Không gian làm việc) mà các tác vụ thuộc về.\n\n- Tìm thấy trong URL ClickUp: app.clickup.com/'{teamId}'/...\n- Cần thiết để duyệt qua Spaces/Folders/Lists khi chọn một dự án",
       "clickupListId": "## ID danh sách ClickUp mặc định\nDanh sách mà các tác vụ mới được tạo theo mặc định.\n\n- Tìm thấy trong URL ClickUp hoặc thông qua tùy chọn \"Sao chép liên kết\" của Danh sách\n- Tùy chọn — một Danh sách cụ thể có thể được chọn cho mỗi vấn đề thay thế",
       "githubBaseUrl": "## URL cơ sở ở API\nĐường dẫn gốc API GitHub đầy đủ dành cho GitHub Enterprise Server.\n\n- Thường kết thúc bằng /api/v3\n- Để trống nếu muốn sử dụng api.github.com\n- Phải có thể truy cập được từ máy chủ này",
       "githubAppId": "## ID Ứng dụng\nID số của GitHub App của bạn.\n\n- Được hiển thị ở đầu trang cài đặt của Ứng dụng trong phần Tổng quát\n- Không phải ID Khách hàng",

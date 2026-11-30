@@ -1538,6 +1538,9 @@
           },
           "clickup": {
             "description": "Verbinden Sie sich mit ClickUp für Aufgabenverfolgung und Projektmanagement."
+          },
+          "openproject": {
+            "description": "Verbinden Sie sich mit OpenProject zur Nachverfolgung von Arbeitspaketen."
           }
         }
       },
@@ -1648,6 +1651,8 @@
           "adoWorkitemCreated": "Azure DevOps-Arbeitselement erstellt",
           "adoWorkitemUpdated": "Azure DevOps-Arbeitselement aktualisiert",
           "adoWorkitemDeleted": "Azure DevOps-Arbeitselement gelöscht",
+          "openprojectWorkPackageCreated": "OpenProject-Arbeitspaket erstellt",
+          "openprojectWorkPackageUpdated": "OpenProject-Arbeitspaket aktualisiert",
           "webhookTest": "Testereignis"
         },
         "outboundSubsIssues": "Tickets",
@@ -1818,6 +1823,13 @@
         "setupStepsClickupStep1": "Wenn Sie das Geheimnis leer gelassen haben, hat TestPlanIt diesen Webhook bereits bei ClickUp für die verknüpfte Liste registriert – es gibt nichts zu konfigurieren in ClickUp.",
         "setupStepsClickupStep2": "Wenn Sie den Webhook selbst über die ClickUp-API zum Erstellen von Webhooks registriert haben, stellen Sie sicher, dass sein Endpunkt die folgende URL ist und abonnieren Sie das Ereignis taskStatusUpdated.",
         "setupStepsClickupStep3": "Verwenden Sie \"Webhook testen\" unten, um die Pipeline zu überprüfen. Das Rotieren des Geheimnisses registriert einen neuen Webhook in ClickUp.",
+        "inboundChooserOpenproject": "OpenProject",
+        "inboundOpenprojectTitle": "OpenProject-Eingangs-Webhook",
+        "inboundOpenprojectScopeHint": "Ein OpenProject-Administrator fügt den Webhook für alle Projekte oder für ausgewählte hinzu. OpenProject signiert jede Zustellung, wenn der Webhook ein Geheimnisses für die Signatur hat, und sendet eine Änderung, nachdem der Aggregationszeitraum abgelaufen ist: 5 Minuten, es sei denn, ein Administrator hat dies geändert.",
+        "setupStepsOpenprojectStep1": "In OpenProject öffnet ein Administrator Administration → API und Webhooks → Webhooks und fügt einen Webhook hinzu.",
+        "setupStepsOpenprojectStep2": "Fügen Sie die untenstehende URL in das Feld Payload-URL und das Geheimnis in das Feld Signature secret ein.",
+        "setupStepsOpenprojectStep3": "Wählen Sie unter Aktivierte Ereignisse die Ereignisse „Erstellt",
+        "setupStepsOpenprojectStep4": "Speichern Sie den Webhook. Verwenden Sie \"Test-Webhook senden\" unten, um die Pipeline zu überprüfen.",
         "actions": {
           "description": "Was TestPlanIt tut, wenn dieser Webhook ein Ereignis erhält. Aktionen werden in der angegebenen Reihenfolge ausgeführt.",
           "empty": "Keine Aktionen. Ereignisse werden aufgezeichnet, aber es passiert nichts.",
@@ -2583,7 +2595,6 @@
     "sync": {
       "managedByJira": "Verwaltet von {provider}",
       "lastSynced": "Zuletzt synchronisiert {time}",
-      "providerJira": "Jira",
       "sourceBadge": "{provider} · {kind} · {state}",
       "unlinkMenuItem": "Von {provider} trennen",
       "unlinkConfirmTitle": "Meilenstein trennen?",
@@ -6748,8 +6759,8 @@
       "testConnection": "Testverbindung",
       "testSuccess": "Verbindung erfolgreich",
       "testSuccessDescription": "Die Problemintegration ist ordnungsgemäß konfiguriert und verbunden.",
-      "testCredentialsSaved": "Zugangsdaten sehen gut aus",
-      "testCredentialsSavedDescription": "Ihre OAuth-Client-ID und Ihr Client-Secret sind gültig. Speichern Sie die Integration und klicken Sie dann auf „Autorisieren“, um Ihr Konto zu verbinden — OAuth 2.0 verbindet pro Benutzer, daher bleibt sie inaktiv, bis mindestens eine Person autorisiert hat.",
+      "testCredentialsSaved": "OAuth-Anmeldedaten nicht überprüft",
+      "testCredentialsSavedDescription": "Dieser Test kann eine OAuth-Client-ID und ein Geheimnis nicht überprüfen. Sie werden überprüft, wenn jemand auf \"Autorisieren\" in der gespeicherten Integration klickt und sich anmeldet. OAuth 2.0 verbindet pro Benutzer, daher bleibt die Integration inaktiv, bis sich mindestens eine Person autorisiert hat.",
       "testFailed": "Verbindung fehlgeschlagen",
       "testFailedDescription": "Verbindung zum externen Dienst konnte nicht hergestellt werden.",
       "testError": "Testfehler",
@@ -6817,6 +6828,10 @@
         "clickup": {
           "name": "ClickUp",
           "description": "Verbinden Sie sich mit ClickUp für Aufgabenverfolgung und Projektmanagement"
+        },
+        "openproject": {
+          "name": "OpenProject",
+          "description": "Verbinden Sie sich mit OpenProject, Cloud oder selbst gehostet, für die Nachverfolgung von Arbeitspaketen"
         }
       },
       "filterPlaceholder": "Filterintegrationen...",
@@ -6928,6 +6943,12 @@
         "mantisBTUrl": "MantisBT-URL",
         "mantisBTUrlPlaceholder": "https://mantisbt.example.com",
         "mantisBTUrlHelp": "Die Basis-URL Ihrer MantisBT-Instanz",
+        "openProjectApiToken": "OpenProject-API-Token",
+        "openProjectApiTokenPlaceholder": "Geben Sie Ihr OpenProject-API-Token ein",
+        "openProjectApiTokenHelp": "Erstellen Sie eines unter Kontoeinstellungen → Zugriffstokens → API-Token",
+        "openProjectUrl": "OpenProject-URL",
+        "openProjectUrlPlaceholder": "https://openproject.example.com",
+        "openProjectUrlHelp": "Die Basis-URL Ihrer OpenProject-Instanz",
         "clickupTeamId": "ClickUp-Team-(Arbeitsbereich)-ID",
         "clickupTeamIdPlaceholder": "z.B. 9013456789",
         "clickupTeamIdHelp": "Befindet sich in der ClickUp-URL nach app.clickup.com/",
@@ -8143,7 +8164,7 @@
   },
   "help": {
     "webhookAction": {
-      "labels": "## Labels\nDie Tags, die das Ticket in Ihrem Tracker trägt. Die Aktion nimmt nur ein Ticket auf, das mindestens eines dieser Tags hat; lassen Sie es leer, um Tickets unabhängig von ihren Labels zu erfassen.\n\n- Jira, GitHub, GitLab und Gitea: die Labels des Tickets\n- Azure DevOps, ClickUp und MantisBT: die Tags des Tickets\n- Redmine: die Kategorie des Tickets\n- Der Abgleich ignoriert Groß- und Kleinschreibung"
+      "labels": "## Labels\nDie Tags, die das Problem in Ihrem Tracker trägt. Die Aktion nimmt nur ein Problem, das mindestens eines dieser Tags hat; lassen Sie es leer, um Probleme unabhängig von ihren Labels zu erfassen.\n\n- Jira, GitHub, GitLab und Gitea: die Labels des Problems\n- Azure DevOps, ClickUp und MantisBT: die Tags des Problems\n- Redmine: die Kategorie des Problems\n- OpenProject: die Kategorie und Labels des Arbeitspakets\n- Der Abgleich ignoriert Groß- und Kleinschreibung"
     },
     "auditLogs": "## Audit-Protokolle\nSystemweites Prüfprotokoll zur Überwachung von Sicherheit und Compliance anzeigen",
     "statuses": "## Status\nVerwalten Sie die Statuswerte, die Tester bei der Erfassung eines Testergebnisses zuweisen, wie z. B. Bestanden, Fehlgeschlagen und Blockiert.",
@@ -8174,6 +8195,7 @@
     "projectWebhooks": "## Webhooks\nSenden und empfangen Sie Ereignisbenachrichtigungen für dieses Projekt – eingehende Hooks bringen externe Änderungen herein, ausgehende Hooks senden Testereignisse hinaus, und Zustellungen protokollieren, was gesendet wurde.",
     "webhookAllowUnsigned": "## Unsignierte Lieferungen akzeptieren\nAktivieren Sie diese Option für eine Jira Server- oder Data Center-Version, deren Webhooks kein Secret-Feld haben. Die Webhook-URL ist dann die einzige Anmeldeinformation, daher halten Sie sie privat. Signierte Lieferungen werden weiterhin überprüft.",
     "webhookAllowUnsignedRedmine": "## Unsignierte Lieferungen akzeptieren\nAktivieren Sie dies für Redmine 6 oder älter, wobei das redmine_webhook-Plugin Lieferungen sendet, die es nicht signieren kann. Die Webhook-URL ist dann die einzige Anmeldeinformation, daher halten Sie sie privat. Signierte Lieferungen werden weiterhin überprüft.",
+    "webhookAllowUnsignedOpenproject": "## Unsignierte Lieferungen akzeptieren\nSchalten Sie dies ein, wenn der OpenProject-Webhook kein Signaturgeheimnis hat. Die Webhook-URL ist dann die einzige Anmeldedaten, also halten Sie sie privat. Signierte Lieferungen werden weiterhin überprüft.",
     "projectAiModels": "## KI-Modelle\nWählen Sie das KI-Modell und die Prompt-Konfiguration, die dieses Projekt für seine KI-gestützten Funktionen verwendet, wie z. B. die Testfallgenerierung und das automatische Taggen.",
     "projectQuickScript": "## QuickScript\nVerbinden Sie ein Code-Repository, damit dieses Projekt Testfälle aus Ihren automatisierten Testdateien generieren kann, wobei Sie auswählen können, welche Branches und Pfade einbezogen werden sollen.",
     "projectParameters": "## Testfallparameter\nKonfigurieren Sie die datengesteuerten Tests dieses Projekts – JUnit-Iterationseigenschaftsnamen für importierte Ergebnisse und wiederverwendbare Datensätze für parametrisierte Fälle.",
@@ -8394,7 +8416,9 @@
       "redmineUrl": "## Redmine-URL\nDie Basis-URL Ihrer Redmine-Instanz.\n\n- Format: https://redmine.example.com\n- Fügen Sie nicht /issues oder andere Pfade hinzu\n- Muss von diesem Server aus erreichbar sein",
       "mantisBTApiKey": "## MantisBT-API-Token\nIhr persönliches REST-API-Token.\n\n- Erstellen Sie eines unter Ihren MantisBT-Kontoeinstellungen → API-Token\n- Beschränkt auf die Berechtigungen Ihres Benutzers; verwenden Sie für gemeinsam genutzte Integrationen ein Dienstkonto",
       "mantisBTUrl": "## MantisBT-URL\nDie Basis-URL Ihrer MantisBT-Instanz.\n\n- Format: https://mantisbt.example.com\n- Fügen Sie nicht /api/rest oder andere Pfade hinzu\n- Muss von diesem Server aus erreichbar sein",
-      "clickupTeamId": "## ClickUp Team (Workspace) ID\nDie numerische ID des ClickUp Teams (auch Workspace genannt), zu dem die Aufgaben gehören.\n\n- Zu finden in der ClickUp-URL: app.clickup.com/'{teamId}'/...\n- Erforderlich zum Durchsuchen von Spaces/Ordnern/Listen bei der Projektauswahl",
+      "openProjectApiToken": "## OpenProject-API-Token\nEin API-Token des OpenProject-Benutzers, als den TestPlanIt fungiert.\n\n- Erstellen Sie eines unter Kontoeinstellungen → Zugriffstokens → API-Token\n- OpenProject zeigt es nur einmal, daher kopieren Sie es, wenn es erstellt wird\n- API-Tokens müssen unter Administration → API und Webhooks → API aktiviert sein\n- Begrenzt auf die Berechtigungen dieses Benutzers; verwenden Sie ein Dienstkonto für gemeinsame Integrationen",
+      "openProjectUrl": "## OpenProject-URL\nDie Basis-URL Ihrer OpenProject-Instanz.\n\n- Format: https://openproject.example.com\n- Schließen Sie nicht /projects oder andere Pfade ein\n- Muss von diesem Server aus erreichbar sein",
+      "clickupTeamId": "## ClickUp-Team-ID (Workspace)\nDie numerische ID des ClickUp-Teams (auch Workspace genannt), zu dem Aufgaben gehören.\n\n- In der ClickUp-URL zu finden: app.clickup.com/'{teamId}'/...\n- Erforderlich zum Durchsuchen von Spaces/Ordnern/Listen bei der Auswahl eines Projekts",
       "clickupListId": "## Standard-ClickUp-Listen-ID\nDie Liste, in der neue Aufgaben standardmäßig erstellt werden.\n\n- Zu finden in der ClickUp-URL oder über die Option \"Link kopieren\" der Liste\n- Optional – eine bestimmte Liste kann stattdessen pro Problem ausgewählt werden",
       "githubBaseUrl": "## API-Basis-URL\nVollständiges GitHub-API-Verzeichnis für GitHub Enterprise Server.\n\n- Endet üblicherweise auf /api/v3\n- Lassen Sie das Feld leer, um api.github.com zu verwenden\n- Muss von diesem Server aus erreichbar sein",
       "githubAppId": "## App-ID\nDie numerische ID deiner GitHub-App.\n\n- Wird oben auf der Einstellungsseite der App unter \"Allgemein\" angezeigt\n- Nicht die Client-ID",

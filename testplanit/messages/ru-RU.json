@@ -1538,6 +1538,9 @@
           },
           "clickup": {
             "description": "Подключитесь к ClickUp для отслеживания задач и управления проектами."
+          },
+          "openproject": {
+            "description": "Подключитесь к OpenProject для отслеживания рабочих пакетов."
           }
         }
       },
@@ -1648,6 +1651,8 @@
           "adoWorkitemCreated": "Создан элемент задачи Azure DevOps.",
           "adoWorkitemUpdated": "Обновлен рабочий элемент Azure DevOps.",
           "adoWorkitemDeleted": "Удалён элемент работы Azure DevOps",
+          "openprojectWorkPackageCreated": "Рабочий пакет OpenProject создан",
+          "openprojectWorkPackageUpdated": "Рабочий пакет OpenProject обновлён",
           "webhookTest": "Тестовое событие"
         },
         "outboundSubsIssues": "Проблемы",
@@ -1818,6 +1823,13 @@
         "setupStepsClickupStep1": "Если вы оставили секрет пустым, TestPlanIt уже зарегистрировал этот веб-хук в ClickUp для связанного списка — в ClickUp ничего настраивать не нужно.",
         "setupStepsClickupStep2": "Если вы зарегистрировали веб-хук самостоятельно через API Create Webhook ClickUp, убедитесь, что его конечная точка соответствует указанному ниже URL-адресу, и подпишитесь на событие taskStatusUpdated.",
         "setupStepsClickupStep3": "Используйте \"Отправить тестовый веб-хук\" ниже для проверки конвейера. Ротация секрета регистрирует новый веб-хук в ClickUp.",
+        "inboundChooserOpenproject": "OpenProject",
+        "inboundOpenprojectTitle": "Входящий webhook OpenProject",
+        "inboundOpenprojectScopeHint": "Администратор OpenProject добавляет webhook для каждого проекта или для выбранных проектов. OpenProject подписывает каждую доставку, если webhook имеет секрет подписи, и отправляет изменение после истечения периода агрегации: 5 минут, если администратор не изменил это значение.",
+        "setupStepsOpenprojectStep1": "В OpenProject администратор открывает Administration → API and webhooks → Webhooks и добавляет webhook.",
+        "setupStepsOpenprojectStep2": "Вставьте URL ниже в поле Payload URL и секрет в поле Signature secret.",
+        "setupStepsOpenprojectStep3": "В разделе Enabled events выберите события работы пакета \"Created\" и \"Updated\". Включите webhook для всех проектов или для проекта, к которому относится этот webhook.",
+        "setupStepsOpenprojectStep4": "Сохраните webhook. Используйте \"Send test webhook\" ниже, чтобы проверить конвейер.",
         "actions": {
           "description": "Что TestPlanIt делает, когда этот вебхук получает событие. Действия выполняются в указанном порядке.",
           "empty": "Без действий. События записываются, но ничего не происходит.",
@@ -2583,7 +2595,6 @@
     "sync": {
       "managedByJira": "Управляется {provider}",
       "lastSynced": "Последняя синхронизация: {time}",
-      "providerJira": "Джира",
       "sourceBadge": "{provider} · {kind} · {state}",
       "unlinkMenuItem": "Отвязать от {provider}",
       "unlinkConfirmTitle": "Отвязать этап?",
@@ -6748,8 +6759,8 @@
       "testConnection": "Проверить соединение",
       "testSuccess": "Соединение установлено успешно.",
       "testSuccessDescription": "Интеграция проблем настроена и подключена должным образом.",
-      "testCredentialsSaved": "Учётные данные в порядке",
-      "testCredentialsSavedDescription": "Идентификатор клиента OAuth и секрет действительны. Сохраните интеграцию, затем нажмите «Авторизовать», чтобы подключить свою учётную запись — OAuth 2.0 подключается для каждого пользователя отдельно, поэтому интеграция остаётся неактивной, пока хотя бы один человек не авторизуется.",
+      "testCredentialsSaved": "Учётные данные OAuth не проверены",
+      "testCredentialsSavedDescription": "Этот тест не может проверить ID клиента OAuth и секрет. Они проверяются, когда кто-то нажимает Authorize на сохранённой интеграции и входит. OAuth 2.0 подключается для каждого пользователя, поэтому интеграция остаётся неактивной, пока хотя бы один человек не авторизовался.",
       "testFailed": "Соединение не удалось.",
       "testFailedDescription": "Не удалось подключиться к внешнему сервису.",
       "testError": "Ошибка теста",
@@ -6817,6 +6828,10 @@
         "clickup": {
           "name": "ClickUp",
           "description": "Подключитесь к ClickUp для отслеживания задач и управления проектами"
+        },
+        "openproject": {
+          "name": "OpenProject",
+          "description": "Подключитесь к OpenProject, облачной или локальной, для отслеживания рабочих пакетов"
         }
       },
       "filterPlaceholder": "Интеграция фильтров...",
@@ -6928,6 +6943,12 @@
         "mantisBTUrl": "URL MantisBT",
         "mantisBTUrlPlaceholder": "https://mantisbt.example.com",
         "mantisBTUrlHelp": "Базовый URL вашего экземпляра MantisBT",
+        "openProjectApiToken": "API-токен OpenProject",
+        "openProjectApiTokenPlaceholder": "Введите ваш API-токен OpenProject",
+        "openProjectApiTokenHelp": "Создайте его в Account settings → Access tokens → API token",
+        "openProjectUrl": "URL OpenProject",
+        "openProjectUrlPlaceholder": "https://openproject.example.com",
+        "openProjectUrlHelp": "Базовый URL вашего экземпляра OpenProject",
         "clickupTeamId": "ID команды ClickUp (Workspace)",
         "clickupTeamIdPlaceholder": "например 9013456789",
         "clickupTeamIdHelp": "Находится в URL ClickUp после app.clickup.com/",
@@ -8143,7 +8164,7 @@
   },
   "help": {
     "webhookAction": {
-      "labels": "## Ярлыки\nТеги, которые проблема несет в вашем отслеживателе. Действие принимает только проблему, которая имеет по крайней мере один из них; оставьте его пустым, чтобы принять проблемы независимо от их ярлыков.\n\n- Jira, GitHub, GitLab и Gitea: ярлыки проблемы\n- Azure DevOps, ClickUp и MantisBT: теги проблемы\n- Redmine: категория проблемы\n- При сопоставлении игнорируется верхний и нижний регистр"
+      "labels": "## Метки\nТеги, которые имеет проблема в вашем трекере. Действие принимает только проблему, у которой есть хотя бы один из этих тегов; оставьте пусто, чтобы принимать проблемы независимо от их меток.\n\n- Jira, GitHub, GitLab и Gitea: метки проблемы\n- Azure DevOps, ClickUp и MantisBT: теги проблемы\n- Redmine: категория проблемы\n- OpenProject: категория и метки рабочего пакета\n- При сопоставлении игнорируется регистр"
     },
     "auditLogs": "## Журналы аудита\nПросматривайте общесистемный журнал аудита для отслеживания безопасности и соответствия требованиям",
     "statuses": "## Статусы\nУправляйте статусами, которые тестировщики присваивают при записи результата теста, такими как «Пройден», «Не пройден» и «Заблокирован».",
@@ -8174,6 +8195,7 @@
     "projectWebhooks": "## Веб-перехватчики\nОтправляйте и получайте уведомления о событиях для этого проекта — входящие перехватчики получают внешние изменения, исходящие перехватчики отправляют тестовые события, а доставки фиксируют, что было отправлено.",
     "webhookAllowUnsigned": "## Принимать неподписанные доставки\nВключите эту опцию для версии Jira Server или Data Center, чьи вебхуки не имеют поля Secret. URL вебхука становится единственным учетным данным, поэтому держите его в секрете. Подписанные доставки по-прежнему проверяются.",
     "webhookAllowUnsignedRedmine": "## Принять неподписанные доставки\nВключите эту опцию для Redmine 6 или более старых версий, где плагин redmine_webhook отправляет доставки, которые он не может подписать. URL вебхука является единственным учетным данным, поэтому держите его в приватности. Подписанные доставки по-прежнему проверяются.",
+    "webhookAllowUnsignedOpenproject": "## Принимать неподписанные доставки\nВключите это, если webhook OpenProject не имеет секрета подписи. URL webhook является единственным учётным данным, поэтому держите его в секрете. Подписанные доставки по-прежнему проверяются.",
     "projectAiModels": "## Модели ИИ\nВыберите модель ИИ и конфигурацию подсказок, которые этот проект использует для функций на основе ИИ, таких как генерация тестовых случаев и автоматическая расстановка тегов.",
     "projectQuickScript": "## QuickScript\nПодключите репозиторий кода, чтобы этот проект мог генерировать тестовые случаи на основе ваших файлов автоматизированных тестов, выбирая, какие ветки и пути включать.",
     "projectParameters": "## Параметры тестовых случаев\nНастройте тестирование на основе данных для этого проекта — имена свойств итераций JUnit для импортированных результатов и многократно используемые наборы данных для параметризованных случаев.",
@@ -8394,7 +8416,9 @@
       "redmineUrl": "## URL Redmine\nБазовый URL вашего экземпляра Redmine.\n\n- Формат: https://redmine.example.com\n- Не включайте /issues или другие пути\n- Должен быть доступен с этого сервера",
       "mantisBTApiKey": "## API-токен MantisBT\nВаш личный токен REST API.\n\n- Создайте его в настройках учётной записи MantisBT → API-токены\n- Ограничен правами вашего пользователя; для общих интеграций используйте служебную учётную запись",
       "mantisBTUrl": "## URL MantisBT\nБазовый URL вашего экземпляра MantisBT.\n\n- Формат: https://mantisbt.example.com\n- Не включайте /api/rest или другие пути\n- Должен быть доступен с этого сервера",
-      "clickupTeamId": "## ID команды ClickUp (рабочей области)\nЧисловой идентификатор команды ClickUp (также называемой рабочей областью), которой принадлежат задачи.\n\n- Находится в URL ClickUp: app.clickup.com/'{teamId}'/...\n- Требуется для просмотра пространств, папок и списков при выборе проекта",
+      "openProjectApiToken": "## API-токен OpenProject\nAPI-токен пользователя OpenProject, от имени которого действует TestPlanIt.\n\n- Создайте его в Account settings → Access tokens → API token\n- OpenProject показывает его один раз, поэтому скопируйте его при создании\n- API-токены должны быть включены в Administration → API and webhooks → API\n- Ограничен разрешениями этого пользователя; используйте учётную запись сервиса для общих интеграций",
+      "openProjectUrl": "## URL OpenProject\nБазовый URL вашего экземпляра OpenProject.\n\n- Формат: https://openproject.example.com\n- Не включайте /projects и другие пути\n- Должен быть доступен с этого сервера",
+      "clickupTeamId": "## ID ClickUp Team (Workspace)\nЧисловой ID ClickUp Team (также называемый Workspace), к которому принадлежат задачи.\n\n- Найдите в URL ClickUp: app.clickup.com/'{teamId}'/...\n- Требуется для просмотра Spaces/Folders/Lists при выборе проекта",
       "clickupListId": "## ID списка ClickUp по умолчанию\nСписок, в котором по умолчанию создаются новые задачи.\n\n- Находится в URL ClickUp или через опцию \"Копировать ссылку\" списка\n- Необязательно — вместо этого для каждой задачи можно выбрать конкретный список",
       "githubBaseUrl": "## Базовый URL API\nПолный корневой адрес GitHub API для GitHub Enterprise Server.\n\n- Обычно заканчивается на /api/v3\n- Оставьте поле пустым, чтобы использовать api.github.com\n- Должен быть доступен с этого сервера",
       "githubAppId": "## ID приложения\nЧисловой ID вашего приложения GitHub.\n\n- Отображается в верхней части страницы параметров приложения в разделе \"Общие\"\n- Это не Client ID",

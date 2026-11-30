@@ -1538,6 +1538,9 @@
           },
           "clickup": {
             "description": "الاتصال بـ ClickUp لتتبع المهام وإدارة المشاريع."
+          },
+          "openproject": {
+            "description": "الاتصال بـ OpenProject لتتبع حزم العمل."
           }
         }
       },
@@ -1648,6 +1651,8 @@
           "adoWorkitemCreated": "تم إنشاء عنصر عمل Azure DevOps",
           "adoWorkitemUpdated": "تم تحديث عنصر عمل Azure DevOps",
           "adoWorkitemDeleted": "تم حذف عنصر عمل Azure DevOps",
+          "openprojectWorkPackageCreated": "تم إنشاء حزمة العمل في OpenProject",
+          "openprojectWorkPackageUpdated": "تم تحديث حزمة العمل في OpenProject",
           "webhookTest": "حدث تجريبي"
         },
         "outboundSubsIssues": "المشكلات",
@@ -1818,6 +1823,13 @@
         "setupStepsClickupStep1": "إذا تركت السر فارغًا، فقد قام TestPlanIt بالفعل بتسجيل webhook هذا مع ClickUp للقائمة المرتبطة — لا توجد حاجة لتكوين أي شيء في ClickUp.",
         "setupStepsClickupStep2": "إذا قمت بتسجيل webhook بنفسك من خلال Create Webhook API الخاص بـ ClickUp، تأكد من أن نقطة نهايته هي العنوان أدناه واشترك فيه في حدث taskStatusUpdated.",
         "setupStepsClickupStep3": "استخدم \"إرسال webhook اختباري\" أدناه للتحقق من الخط الأنابيب. يؤدي تدوير السر إلى تسجيل webhook جديد في ClickUp.",
+        "inboundChooserOpenproject": "OpenProject",
+        "inboundOpenprojectTitle": "خطاف ويب وارد من OpenProject",
+        "inboundOpenprojectScopeHint": "يضيف مسؤول OpenProject خطاف الويب لكل مشروع أو لمشاريع محددة. يوقع OpenProject كل تسليم عندما يكون لخطاف الويب سر توقيع، ويرسل التغيير بمجرد انقضاء فترة التجميع: 5 دقائق ما لم يقم المسؤول بتغييرها.",
+        "setupStepsOpenprojectStep1": "في OpenProject، يفتح المسؤول الإدارة → واجهة برمجية التطبيقات وخطافات الويب → خطافات الويب ويضيف خطاف ويب.",
+        "setupStepsOpenprojectStep2": "الصق عنوان URL أدناه في حقل عنوان URL للحمل، والسر في حقل سر التوقيع.",
+        "setupStepsOpenprojectStep3": "ضمن الأحداث المفعلة، حدد أحداث حزم العمل \"تم الإنشاء\" و\"تم التحديث\". فعّل خطاف الويب لجميع المشاريع، أو للمشروع الذي ينتمي إليه خطاف الويب هذا.",
+        "setupStepsOpenprojectStep4": "احفظ خطاف الويب. استخدم \"إرسال خطاف ويب اختباري\" أدناه للتحقق من خط أنابيب.",
         "actions": {
           "description": "ما يفعله TestPlanIt عندما يتلقى هذا الخطاف الشبكي حدثًا. تعمل الإجراءات بالترتيب المدرج.",
           "empty": "لا توجد إجراءات. يتم تسجيل الأحداث ولكن لا يحدث شيء.",
@@ -2583,7 +2595,6 @@
     "sync": {
       "managedByJira": "تُدار بواسطة {provider}",
       "lastSynced": "آخر مزامنة {time}",
-      "providerJira": "Jira",
       "sourceBadge": "{provider} · {kind} · {state}",
       "unlinkMenuItem": "إلغاء الربط من {provider}",
       "unlinkConfirmTitle": "إلغاء ربط المعلم؟",
@@ -6748,8 +6759,8 @@
       "testConnection": "اختبار الاتصال",
       "testSuccess": "الاتصال ناجح",
       "testSuccessDescription": "تم تهيئة تكامل المشكلات بشكل صحيح وهو متصل",
-      "testCredentialsSaved": "بيانات الاعتماد تبدو جيدة",
-      "testCredentialsSavedDescription": "معرّف عميل OAuth والسرّ الخاص بك صالحان. احفظ التكامل، ثم انقر على \"تفويض\" لربط حسابك — يتصل OAuth 2.0 لكل مستخدم على حدة، لذا يبقى غير نشط حتى يقوم شخص واحد على الأقل بالتفويض.",
+      "testCredentialsSaved": "لم يتم التحقق من بيانات اعتماد OAuth",
+      "testCredentialsSavedDescription": "لا يمكن لهذا الاختبار التحقق من معرف عميل OAuth والسر. يتم التحقق منهما عندما ينقر شخص ما على \"تخويل\" في التكامل المحفوظ ويسجل الدخول. يتصل OAuth 2.0 لكل مستخدم، لذلك يبقى التكامل غير نشط حتى يصرح شخص واحد على الأقل به.",
       "testFailed": "فشل الاتصال",
       "testFailedDescription": "غير قادر على الاتصال بالخدمة الخارجية",
       "testError": "خطأ في الاختبار",
@@ -6817,6 +6828,10 @@
         "clickup": {
           "name": "كليك أب",
           "description": "الاتصال بـ ClickUp لتتبع المهام وإدارة المشاريع"
+        },
+        "openproject": {
+          "name": "OpenProject",
+          "description": "الاتصال بـ OpenProject، السحابة أو الخادم الذاتي، لتتبع حزم العمل"
         }
       },
       "filterPlaceholder": "تصفية التكاملات...",
@@ -6928,6 +6943,12 @@
         "mantisBTUrl": "عنوان URL لـ MantisBT",
         "mantisBTUrlPlaceholder": "https://mantisbt.example.com",
         "mantisBTUrlHelp": "عنوان URL الأساسي لمثيل MantisBT الخاص بك",
+        "openProjectApiToken": "رمز OpenProject API",
+        "openProjectApiTokenPlaceholder": "أدخل رمز OpenProject API",
+        "openProjectApiTokenHelp": "أنشئ واحد ضمن إعدادات الحساب → رموز الوصول → رمز API",
+        "openProjectUrl": "عنوان URL لـ OpenProject",
+        "openProjectUrlPlaceholder": "https://openproject.example.com",
+        "openProjectUrlHelp": "عنوان URL الأساسي لمثيل OpenProject الخاص بك",
         "clickupTeamId": "معرّف فريق ClickUp (مساحة العمل)",
         "clickupTeamIdPlaceholder": "على سبيل المثال: 9013456789",
         "clickupTeamIdHelp": "يوجد في عنوان URL الخاص بـ ClickUp بعد app.clickup.com/",
@@ -8143,7 +8164,7 @@
   },
   "help": {
     "webhookAction": {
-      "labels": "## التسميات\nالوسوم التي تحملها المشكلة في متتبعك. يأخذ الإجراء فقط المشكلة التي تحتوي على واحدة على الأقل من هذه؛ اتركها فارغة لأخذ المشاكل مهما كانت تسمياتها.\n\n- Jira و GitHub و GitLab و Gitea: تسميات المشكلة\n- Azure DevOps و ClickUp و MantisBT: وسوم المشكلة\n- Redmine: فئة المشكلة\n- يتجاهل المطابقة الحالات العليا والدنيا"
+      "labels": "## التسميات\nالوسوم التي تحملها المشكلة في متتبعك. تقبل الإجراء فقط المشكلة التي تحمل واحدة على الأقل من هذه؛ اتركه فارغاً لقبول المشاكل بغض النظر عن تسمياتها.\n\n- Jira و GitHub و GitLab و Gitea: تسميات المشكلة\n- Azure DevOps و ClickUp و MantisBT: وسوم المشكلة\n- Redmine: فئة المشكلة\n- OpenProject: فئة وتسميات حزمة العمل\n- المطابقة تتجاهل الأحرف الكبيرة والصغيرة"
     },
     "auditLogs": "## سجلات التدقيق\nعرض سجل التدقيق على مستوى النظام لتتبع الأمان والامتثال",
     "statuses": "## الحالات\nإدارة الحالات التي يعينها المختبرون عند تسجيل نتيجة اختبار، مثل ناجح، فاشل، ومحظور.",
@@ -8174,6 +8195,7 @@
     "projectWebhooks": "## الخطافات\nأرسل واستقبل إشعارات الأحداث لهذا المشروع - تجلب الخطافات الواردة التغييرات الخارجية، وتدفع الخطافات الصادرة أحداث الاختبار إلى الخارج، وتسجّل عمليات التسليم ما تم إرساله.",
     "webhookAllowUnsigned": "## قبول التسليمات غير الموقعة\nقم بتفعيل هذا الخيار لإصدار Jira Server أو Data Center الذي لا تحتوي webhooks فيه على حقل Secret. يكون عنوان URL للـ webhook هو بيانات الاعتماد الوحيدة، لذا حافظ عليه خاصًا. التسليمات الموقعة تظل قيد التحقق.",
     "webhookAllowUnsignedRedmine": "## قبول التسليمات غير الموقعة\nشغّل هذا لـ Redmine 6 أو إصدار أقدم، حيث يرسل المكون الإضافي redmine_webhook التسليمات التي لا يمكنه توقيعها. عنوان URL للخطاف هو إذن بيانات الاعتماد الوحيدة، لذا احفظها سرية. لا تزال التسليمات الموقعة يتم التحقق منها.",
+    "webhookAllowUnsignedOpenproject": "## قبول التسليمات غير الموقعة\nفعّل هذا عندما لا يكون لخطاف ويب OpenProject أي سر توقيع. يصبح عنوان URL لخطاف الويب بعد ذلك بيانات الاعتماد الوحيدة، لذا احفظها سرية. لا تزال التسليمات الموقعة يتم التحقق منها.",
     "projectAiModels": "## نماذج الذكاء الاصطناعي\nاختر نموذج الذكاء الاصطناعي وتكوين المطالبة التي يستخدمها هذا المشروع لميزاته المدعومة بالذكاء الاصطناعي، مثل إنشاء حالات الاختبار والوسم التلقائي.",
     "projectQuickScript": "## QuickScript\nاربط مستودع كود حتى يتمكن هذا المشروع من إنشاء حالات اختبار من ملفات الاختبار الآلي الخاصة بك، مع اختيار الفرع والمسارات المراد تضمينها.",
     "projectParameters": "## معاملات حالة الاختبار\nقم بتكوين الاختبار المعتمد على البيانات لهذا المشروع - أسماء خصائص التكرار في JUnit للنتائج المستوردة ومجموعات البيانات القابلة لإعادة الاستخدام للحالات ذات المعاملات.",
@@ -8394,7 +8416,9 @@
       "redmineUrl": "## عنوان URL لـ Redmine\nعنوان URL الأساسي لمثيل Redmine الخاص بك.\n\n- التنسيق: https://redmine.example.com\n- لا تُدرج /issues أو مسارات أخرى\n- يجب أن يكون قابلاً للوصول من هذا الخادم",
       "mantisBTApiKey": "## رمز API لـ MantisBT\nرمز REST API الشخصي الخاص بك.\n\n- أنشئ واحدًا ضمن إعدادات حساب MantisBT الخاص بك ← رموز API\n- محدد النطاق حسب صلاحيات مستخدمك؛ استخدم حساب خدمة للتكاملات المشتركة",
       "mantisBTUrl": "## عنوان URL لـ MantisBT\nعنوان URL الأساسي لمثيل MantisBT الخاص بك.\n\n- التنسيق: https://mantisbt.example.com\n- لا تُدرج /api/rest أو مسارات أخرى\n- يجب أن يكون قابلاً للوصول من هذا الخادم",
-      "clickupTeamId": "## معرّف فريق ClickUp (مساحة العمل)\nالمعرّف الرقمي لفريق ClickUp (يُسمى أيضاً مساحة العمل) التي تنتمي إليها المهام.\n\n- يوجد في عنوان URL لـ ClickUp: app.clickup.com/'{teamId}'/...\n- مطلوب لاستعراض المساحات/المجلدات/القوائم عند اختيار مشروع",
+      "openProjectApiToken": "## رمز OpenProject API\nرمز API لمستخدم OpenProject الذي يتصرف فيه TestPlanIt.\n\n- أنشئ واحد ضمن إعدادات الحساب → رموز الوصول → رمز API\n- يعرضه OpenProject مرة واحدة فقط، لذا انسخه عند إنشاؤه\n- يجب تفعيل رموز API ضمن الإدارة → واجهة برمجية التطبيقات وخطافات الويب → واجهة برمجية التطبيقات\n- محدود بأذونات ذلك المستخدم؛ استخدم حسابًا للخدمة للتكاملات المشتركة",
+      "openProjectUrl": "## عنوان URL لـ OpenProject\nعنوان URL الأساسي لمثيل OpenProject الخاص بك.\n\n- التنسيق: https://openproject.example.com\n- لا تضمّن /projects أو مسارات أخرى\n- يجب أن يكون قابلاً للوصول من هذا الخادم",
+      "clickupTeamId": "## معرّف فريق ClickUp (مساحة العمل)\nمعرّف ClickUp Team (يُسمى أيضًا Workspace) الذي تنتمي إليه المهام.\n\n- موجود في عنوان URL الخاص بـ ClickUp: app.clickup.com/'{teamId}'/...\n- مطلوب لاستعراض المساحات/المجلدات/القوائم عند اختيار مشروع",
       "clickupListId": "## معرّف قائمة ClickUp الافتراضي\nالقائمة التي يتم إنشاء المهام الجديدة فيها افتراضياً.\n\n- يوجد في عنوان URL لـ ClickUp، أو عبر خيار \"نسخ الرابط\" الخاص بالقائمة\n- اختياري — يمكن اختيار قائمة محددة لكل مشكلة بدلاً من ذلك",
       "githubBaseUrl": "## عنوان URL الأساسي لـ API\nجذر API الكامل لـ GitHub Enterprise Server.\n\n- ينتهي عادةً بـ /api/v3\n- اتركه فارغًا لاستخدام api.github.com\n- يجب أن يكون قابلاً للوصول من هذا الخادم",
       "githubAppId": "## معرّف التطبيق\nمعرّف التطبيق الرقمي لتطبيق GitHub الخاص بك.\n\n- يظهر في أعلى صفحة إعدادات التطبيق ضمن عام\n- ليس معرّف العميل",

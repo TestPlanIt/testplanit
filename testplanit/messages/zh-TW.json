@@ -1538,6 +1538,9 @@
           },
           "clickup": {
             "description": "連接到 ClickUp 進行任務追蹤和專案管理。"
+          },
+          "openproject": {
+            "description": "連接到 OpenProject 以進行工作包追蹤。"
           }
         }
       },
@@ -1648,6 +1651,8 @@
           "adoWorkitemCreated": "建立 Azure DevOps 工作項",
           "adoWorkitemUpdated": "Azure DevOps 工作項目已更新",
           "adoWorkitemDeleted": "Azure DevOps 工作項目已刪除",
+          "openprojectWorkPackageCreated": "OpenProject 工作包已建立",
+          "openprojectWorkPackageUpdated": "OpenProject 工作包已更新",
           "webhookTest": "測試活動"
         },
         "outboundSubsIssues": "問題",
@@ -1818,6 +1823,13 @@
         "setupStepsClickupStep1": "如果您將密鑰留空，TestPlanIt 已經為連結的清單在 ClickUp 中註冊了此 webhook — 無需在 ClickUp 中進行任何設定。",
         "setupStepsClickupStep2": "如果您透過 ClickUp 的建立 Webhook API 自己註冊了 webhook，請確保其端點是下面的 URL，並將其訂閱到 taskStatusUpdated 事件。",
         "setupStepsClickupStep3": "使用下方的「傳送測試 webhook」來驗證管道。輪換密鑰會在 ClickUp 中註冊新的 webhook。",
+        "inboundChooserOpenproject": "OpenProject",
+        "inboundOpenprojectTitle": "OpenProject 入站 webhook",
+        "inboundOpenprojectScopeHint": "OpenProject 管理員為每個專案或選定的專案新增 webhook。當 webhook 具有簽名密鑰時，OpenProject 會簽署每次交付，並在其彙總期間過後傳送變更：除非管理員變更，否則為 5 分鐘。",
+        "setupStepsOpenprojectStep1": "在 OpenProject 中，管理員開啟「管理」→「API 和 webhook」→「Webhook」並新增 webhook。",
+        "setupStepsOpenprojectStep2": "將下方 URL 貼到「Payload URL」欄位，將密鑰貼到「Signature secret」欄位。",
+        "setupStepsOpenprojectStep3": "在「Enabled events」下，選擇工作包「Created」和「Updated」事件。為所有專案或此 webhook 所屬的專案啟用 webhook。",
+        "setupStepsOpenprojectStep4": "儲存 webhook。使用下方「Send test webhook」來驗證管道。",
         "actions": {
           "description": "TestPlanIt 在此 Webhook 收到事件時所執行的操作。操作按列出的順序執行。",
           "empty": "無操作。事件已記錄，但不會發生任何事情。",
@@ -2583,7 +2595,6 @@
     "sync": {
       "managedByJira": "由 {provider} 管理",
       "lastSynced": "上次同步時間 {time}",
-      "providerJira": "吉拉",
       "sourceBadge": "{provider} · {kind} · {state}",
       "unlinkMenuItem": "取消與 {provider} 的連結",
       "unlinkConfirmTitle": "取消連結里程碑？",
@@ -6748,8 +6759,8 @@
       "testConnection": "測試連接",
       "testSuccess": "連線成功",
       "testSuccessDescription": "問題集成已正確配置並連接",
-      "testCredentialsSaved": "憑證看起來沒問題",
-      "testCredentialsSavedDescription": "您的 OAuth 客戶端 ID 和密鑰有效。請儲存整合，然後點按「授權」以連接您的帳戶 — OAuth 2.0 是按使用者連接的，因此在至少有一人授權之前，此整合將保持未啟用狀態。",
+      "testCredentialsSaved": "OAuth 認證資料未檢查",
+      "testCredentialsSavedDescription": "此測試無法檢查 OAuth 用戶端 ID 和密鑰。當有人點擊已儲存整合上的「Authorize」並登入時，系統會檢查它們。OAuth 2.0 按使用者連接，因此在至少一個人授權之前，整合保持非作用中。",
       "testFailed": "連線失敗",
       "testFailedDescription": "無法連線到外部服務",
       "testError": "測試錯誤",
@@ -6817,6 +6828,10 @@
         "clickup": {
           "name": "ClickUp",
           "description": "連接到 ClickUp 進行任務追蹤和專案管理"
+        },
+        "openproject": {
+          "name": "OpenProject",
+          "description": "連接到 OpenProject（雲端或自代管）以進行工作包追蹤"
         }
       },
       "filterPlaceholder": "過濾器整合…",
@@ -6928,6 +6943,12 @@
         "mantisBTUrl": "MantisBT URL",
         "mantisBTUrlPlaceholder": "https://mantisbt.example.com",
         "mantisBTUrlHelp": "您的 MantisBT 實例的基本 URL",
+        "openProjectApiToken": "OpenProject API Token",
+        "openProjectApiTokenPlaceholder": "輸入您的 OpenProject API token",
+        "openProjectApiTokenHelp": "在「Account settings」→「Access tokens」→「API token」下建立",
+        "openProjectUrl": "OpenProject URL",
+        "openProjectUrlPlaceholder": "https://openproject.example.com",
+        "openProjectUrlHelp": "您的 OpenProject 執行個體的基底 URL",
         "clickupTeamId": "ClickUp 團隊 (工作區) ID",
         "clickupTeamIdPlaceholder": "例如 9013456789",
         "clickupTeamIdHelp": "在 ClickUp URL 中 app.clickup.com/ 之後找到",
@@ -8143,7 +8164,7 @@
   },
   "help": {
     "webhookAction": {
-      "labels": "## 標籤\n問題在您的追蹤器中攜帶的標籤。操作僅採用至少具有其中一個的問題；將其留空以採用無論其標籤如何的問題。\n\n- Jira、GitHub、GitLab 和 Gitea：問題的標籤\n- Azure DevOps、ClickUp 和 MantisBT：問題的標籤\n- Redmine：問題的類別\n- 匹配忽略大小寫"
+      "labels": "## Labels\n問題在追蹤系統中擁有的標籤。該操作只會擷取至少有一個標籤的問題；保持空白可擷取任何標籤的問題。\n\n- Jira、GitHub、GitLab 和 Gitea：問題的標籤\n- Azure DevOps、ClickUp 和 MantisBT：問題的標籤\n- Redmine：問題的類別\n- OpenProject：工作包的類別和標籤\n- 比對忽略大小寫"
     },
     "auditLogs": "## 稽核記錄\n查看系統範圍內的稽核記錄，以進行安全性和合規性追蹤",
     "statuses": "## 狀態\n管理測試人員在記錄測試結果時指派的狀態，例如通過、失敗和已封鎖。",
@@ -8174,6 +8195,7 @@
     "projectWebhooks": "## Webhooks\n傳送並接收此專案的事件通知——傳入掛鉤會帶入外部變更，傳出掛鉤會推送測試事件，傳遞記錄則會記錄已傳送的內容。",
     "webhookAllowUnsigned": "## 接受未簽名的交付\n針對 Webhook 沒有「祕密」欄位的 Jira Server 或 Data Center 版本開啟此選項。Webhook URL 是唯一的憑證，因此請保持其隱私性。簽名交付仍會受到驗證。",
     "webhookAllowUnsignedRedmine": "## 接受未簽署的交付\n針對 Redmine 6 或更舊版本開啟此選項，其中 redmine_webhook 外掛程式傳送其無法簽署的交付。Webhook URL 則是唯一的憑證，因此請保持隱私。已簽署的交付仍會經過驗證。",
+    "webhookAllowUnsignedOpenproject": "## Accept unsigned deliveries\n當 OpenProject webhook 沒有簽名密鑰時，請開啟此功能。Webhook URL 則為唯一的認證資料，所以請保持私密。簽名交付仍會被驗證。",
     "projectAiModels": "## AI 模型\n選擇此專案 AI 輔助功能，例如測試案例產生和自動標記，所使用的 AI 模型與提示詞設定。",
     "projectQuickScript": "## QuickScript\n連接程式碼庫，讓此專案能夠從您的自動化測試檔案產生測試案例，並選擇要包含的分支與路徑。",
     "projectParameters": "## 測試案例參數\n設定此專案的資料驅動測試——包括匯入結果的 JUnit 迭代屬性名稱，以及用於參數化案例的可重複使用資料集。",
@@ -8394,7 +8416,9 @@
       "redmineUrl": "## Redmine URL\n您的 Redmine 實例的基本 URL。\n\n- 格式：https://redmine.example.com\n- 請勿包含 /issues 或其他路徑\n- 必須可從此伺服器存取",
       "mantisBTApiKey": "## MantisBT API 權杖\n您的個人 REST API 權杖。\n\n- 在您的 MantisBT 帳戶設定 →「API 權杖」下建立一個\n- 範圍限於您使用者的權限；共用整合請使用服務帳戶",
       "mantisBTUrl": "## MantisBT URL\n您的 MantisBT 實例的基本 URL。\n\n- 格式：https://mantisbt.example.com\n- 請勿包含 /api/rest 或其他路徑\n- 必須可從此伺服器存取",
-      "clickupTeamId": "## ClickUp 團隊（工作區）ID\n工作區中任務所屬的 ClickUp 團隊（也稱為工作區）的數字 ID。\n\n- 在 ClickUp URL 中找到：app.clickup.com/'{teamId}'/...\n- 選擇項目時需要瀏覽空間/資料夾/清單",
+      "openProjectApiToken": "## OpenProject API Token\nTestPlanIt 作為的 OpenProject 使用者的 API token。\n\n- 在「Account settings」→「Access tokens」→「API token」下建立\n- OpenProject 只顯示一次，所以在建立時複製它\n- 必須在「Administration」→「API and webhooks」→「API」下啟用 API token\n- 範圍限於該使用者的權限；請為共用整合使用服務帳戶",
+      "openProjectUrl": "## OpenProject URL\n您的 OpenProject 執行個體的基底 URL。\n\n- 格式：https://openproject.example.com\n- 不包括 /projects 或其他路徑\n- 必須可從此伺服器存取",
+      "clickupTeamId": "## ClickUp Team (Workspace) ID\nClickUp Team（也稱為 Workspace）工作所屬的數值 ID。\n\n- 位於 ClickUp URL：app.clickup.com/'{teamId}'/...\n- 在挑選專案時必須瀏覽 Spaces/Folders/Lists",
       "clickupListId": "## 預設 ClickUp 清單 ID\n預設情況下建立新工作的清單。\n\n- 在 ClickUp URL 中找到，或透過清單的「複製連結」選項\n- 可選 — 可以改為針對每個問題選擇特定清單",
       "githubBaseUrl": "## API 基本 URL\nGitHub Enterprise Server 的完整 GitHub API 根目錄。\n\n- 通常以 /api/v3 結尾\n- 留空則使用 api.github.com\n- 必須可從此伺服器存取",
       "githubAppId": "## 應用程式 ID\n您的 GitHub 應用程式的數字 ID。\n\n- 在應用程式設定頁面的「一般」下方的頂部顯示\n- 不是用戶端 ID",

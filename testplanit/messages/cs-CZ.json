@@ -1538,6 +1538,9 @@
           },
           "clickup": {
             "description": "Připojte se ke ClickUp pro sledování úkolů a správu projektů."
+          },
+          "openproject": {
+            "description": "Připojte se k OpenProjectu pro sledování pracovních balíčků."
           }
         }
       },
@@ -1648,6 +1651,8 @@
           "adoWorkitemCreated": "Pracovní položka Azure DevOps vytvořena",
           "adoWorkitemUpdated": "Pracovní položka Azure DevOps aktualizována",
           "adoWorkitemDeleted": "Pracovní položka Azure DevOps smazána",
+          "openprojectWorkPackageCreated": "Pracovní balíček OpenProjectu vytvořen",
+          "openprojectWorkPackageUpdated": "Pracovní balíček OpenProjectu aktualizován",
           "webhookTest": "Testovací událost"
         },
         "outboundSubsIssues": "Problémy",
@@ -1818,6 +1823,13 @@
         "setupStepsClickupStep1": "Pokud jste nechali tajemství prázdné, TestPlanIt již zaregistroval tento webhook s ClickUp pro propojený seznam — v ClickUp není co konfigurovat.",
         "setupStepsClickupStep2": "Pokud jste si webhook zaregistrovali sami prostřednictvím ClickUp API Create Webhook, ujistěte se, že jeho koncový bod je následující adresa URL a přihlaste se k události taskStatusUpdated.",
         "setupStepsClickupStep3": "Použijte níže \"Poslat testovací webhook\" k ověření kanálu. Rotace tajemství zaregistruje nový webhook v ClickUp.",
+        "inboundChooserOpenproject": "OpenProject",
+        "inboundOpenprojectTitle": "Příchozí webhook OpenProjectu",
+        "inboundOpenprojectScopeHint": "Správce OpenProjectu přidá webhook pro všechny projekty nebo pro vybrané. OpenProject podepíše každé doručení, pokud má webhook tajný klíč podpisu, a pošle změnu po uplynutí doby agregace: 5 minut, pokud správce nezměnil nastavení.",
+        "setupStepsOpenprojectStep1": "V OpenProjectu správce otevře Správa → API a webhooky → Webhooky a přidá webhook.",
+        "setupStepsOpenprojectStep2": "Vložte níže uvedenou adresu URL do pole Payload URL a tajný klíč do pole Signature secret.",
+        "setupStepsOpenprojectStep3": "V části Povolené události vyberte pracovní balíčky \"Vytvořeno\" a \"Aktualizováno\". Povolte webhook pro všechny projekty nebo pro projekt, ke kterému webhook patří.",
+        "setupStepsOpenprojectStep4": "Uložte webhook. Pomocí \"Poslat testovací webhook\" níže ověřte kanál.",
         "actions": {
           "description": "Co TestPlanIt dělá, když tento webhook obdrží událost. Akce se provádějí v uvedeném pořadí.",
           "empty": "Žádné akce. Události jsou zaznamenávány, ale nic se neděje.",
@@ -2583,7 +2595,6 @@
     "sync": {
       "managedByJira": "Spravováno poskytovatelem {provider}",
       "lastSynced": "Naposledy synchronizováno {time}",
-      "providerJira": "Jira",
       "sourceBadge": "{provider} · {kind} · {state}",
       "unlinkMenuItem": "Zrušit propojení s {provider}",
       "unlinkConfirmTitle": "Zrušit propojení milníku?",
@@ -6748,8 +6759,8 @@
       "testConnection": "Otestovat připojení",
       "testSuccess": "Připojení úspěšné",
       "testSuccessDescription": "Integrace problémů je správně nakonfigurována a připojena",
-      "testCredentialsSaved": "Přihlašovací údaje vypadají v pořádku",
-      "testCredentialsSavedDescription": "Vaše ID klienta a tajný klíč OAuth jsou platné. Uložte integraci a poté klikněte na Autorizovat pro připojení vašeho účtu — OAuth 2.0 se připojuje na úrovni uživatele, takže zůstává neaktivní, dokud jej alespoň jedna osoba neautorizuje.",
+      "testCredentialsSaved": "Přihlašovací údaje OAuth nebyly ověřeny",
+      "testCredentialsSavedDescription": "Tento test nemůže ověřit ID klienta OAuth a tajný klíč. Jsou ověřeny, když někdo klikne na Autorizovat na uloženou integraci a přihlásí se. OAuth 2.0 se připojuje pro jednotlivé uživatele, takže integrace zůstává neaktivní, dokud se alespoň jeden člověk neautorizuje.",
       "testFailed": "Připojení selhalo",
       "testFailedDescription": "Nelze se připojit k externí službě",
       "testError": "Chyba testu",
@@ -6817,6 +6828,10 @@
         "clickup": {
           "name": "ClickUp",
           "description": "Připojte se na ClickUp pro sledování úkolů a správu projektů"
+        },
+        "openproject": {
+          "name": "OpenProject",
+          "description": "Připojte se k OpenProjectu, cloudovému nebo vlastnímu, pro sledování pracovních balíčků"
         }
       },
       "filterPlaceholder": "Filtrovat integrace...",
@@ -6928,6 +6943,12 @@
         "mantisBTUrl": "URL adresa MantisBT",
         "mantisBTUrlPlaceholder": "https://mantisbt.example.com",
         "mantisBTUrlHelp": "Základní URL adresa vaší instance MantisBT",
+        "openProjectApiToken": "Token API OpenProjectu",
+        "openProjectApiTokenPlaceholder": "Zadejte váš token API OpenProjectu",
+        "openProjectApiTokenHelp": "Vytvořte jej v Nastavení účtu → Přístupové tokeny → Token API",
+        "openProjectUrl": "Adresa URL OpenProjectu",
+        "openProjectUrlPlaceholder": "https://openproject.example.com",
+        "openProjectUrlHelp": "Základní adresa URL vaší instance OpenProjectu",
         "clickupTeamId": "ID týmu ClickUp (pracovní prostor)",
         "clickupTeamIdPlaceholder": "např. 9013456789",
         "clickupTeamIdHelp": "Najdete v URL adrese ClickUp za app.clickup.com/",
@@ -8143,7 +8164,7 @@
   },
   "help": {
     "webhookAction": {
-      "labels": "## Štítky\nŠtítky, které problém v trackeru má. Akce vezme pouze problém, který má alespoň jeden z nich; ponechte prázdné, aby se problémy braly bez ohledu na štítky.\n\n- Jira, GitHub, GitLab a Gitea: štítky problému\n- Azure DevOps, ClickUp a MantisBT: značky problému\n- Redmine: kategorie problému\n- Porovnávání ignoruje velikost písmen"
+      "labels": "## Štítky\nŠtítky, které problém nese ve vašem nástroji sledování. Akce vezme pouze problém, který má alespoň jeden z těchto štítků; nechte prázdné, aby se braly problémy bez ohledu na jejich štítky.\n\n- Jira, GitHub, GitLab a Gitea: štítky problému\n- Azure DevOps, ClickUp a MantisBT: značky problému\n- Redmine: kategorie problému\n- OpenProject: kategorie a štítky pracovního balíčku\n- Porovnávání ignoruje velká a malá písmena"
     },
     "auditLogs": "## Protokoly auditu\nZobrazte celosystémovou stopu auditu pro sledování bezpečnosti a souladu s předpisy",
     "statuses": "## Stavy\nSpravujte stavy, které testeři přiřazují při zaznamenávání výsledku testu, jako Prošel, Neprošel a Blokováno.",
@@ -8174,6 +8195,7 @@
     "projectWebhooks": "## Webhooky\nOdesílejte a přijímejte oznámení o událostech pro tento projekt — příchozí háčky přinášejí externí změny dovnitř, odchozí háčky odesílají testovací události ven a doručení zaznamenávají, co bylo odesláno.",
     "webhookAllowUnsigned": "## Přijmout nepodepsaná doručení\nZapněte tuto možnost pro Jira Server nebo Data Center verzi, jejichž webhoky nemají pole Secret. URL webhooku je pak jedinou přihlašovací položkou, proto ji udržujte v soukromí. Podepsaná doručení jsou stále ověřena.",
     "webhookAllowUnsignedRedmine": "## Přijmout nepodepsaná doručení\nZapněte toto pro Redmine 6 nebo starší, kde plugin redmine_webhook odesílá doručení, která nemůže podepsat. Adresa URL webhooku je pak jedinou přihlašovací možností, proto ji chraňte. Podepsaná doručení se stále ověřují.",
+    "webhookAllowUnsignedOpenproject": "## Přijmout nepodepsaná doručení\nZapněte, pokud webhook OpenProjectu nemá tajný klíč podpisu. Adresa URL webhooku je pak jedinou pověřením, proto ji udržujte v soukromí. Podepsaná doručení jsou stále ověřena.",
     "projectAiModels": "## AI modely\nZvolte AI model a konfiguraci promptu, které tento projekt používá pro své funkce podporované AI, jako je generování testovacích případů a automatické štítkování.",
     "projectQuickScript": "## QuickScript\nPropojte úložiště kódu, aby tento projekt mohl generovat testovací případy z vašich automatizovaných testovacích souborů, s výběrem, kterou větev a cesty zahrnout.",
     "projectParameters": "## Parametry testovacích případů\nNakonfigurujte datově řízené testování tohoto projektu — názvy vlastností iterace JUnit pro importované výsledky a znovupoužitelné datové sady pro parametrizované případy.",
@@ -8394,7 +8416,9 @@
       "redmineUrl": "## URL adresa Redmine\nZákladní URL adresa vaší instance Redmine.\n\n- Formát: https://redmine.example.com\n- Nezahrnujte /issues ani jiné cesty\n- Musí být přístupná z tohoto serveru",
       "mantisBTApiKey": "## API token MantisBT\nVáš osobní token REST API.\n\n- Vytvořte jej v nastavení účtu MantisBT → API tokeny\n- Je omezen na oprávnění vašeho uživatele; pro sdílené integrace použijte servisní účet",
       "mantisBTUrl": "## URL adresa MantisBT\nZákladní URL adresa vaší instance MantisBT.\n\n- Formát: https://mantisbt.example.com\n- Nezahrnujte /api/rest ani jiné cesty\n- Musí být přístupná z tohoto serveru",
-      "clickupTeamId": "## ID týmu ClickUp (Workspace)\nNumerické ID týmu ClickUp (nazývaného také Workspace), ke kterému úkoly patří.\n\n- Najdete v adrese URL ClickUp: app.clickup.com/'{teamId}'/...\n- Vyžadováno pro procházení Spaces/Folders/Lists při výběru projektu",
+      "openProjectApiToken": "## Token API OpenProjectu\nToken API uživatele OpenProjectu, kterého testPlanIt zastupuje.\n\n- Vytvořte jej v Nastavení účtu → Přístupové tokeny → Token API\n- OpenProject jej zobrazí pouze jednou, proto jej zkopírujte po vytvoření\n- Tokeny API musí být povoleny v Správa → API a webhooky → API\n- Omezeno na oprávnění daného uživatele; pro sdílené integrace použijte servisní účet",
+      "openProjectUrl": "## Adresa URL OpenProjectu\nZákladní adresa URL vaší instance OpenProjectu.\n\n- Formát: https://openproject.example.com\n- Neuvádějte /projects ani další cesty\n- Musí být přístupná z tohoto serveru",
+      "clickupTeamId": "## ID týmu ClickUp (pracovní prostor)\nNumerické ID týmu ClickUp (také nazývaného Pracovní prostor), do kterého patří úkoly.\n\n- Najdete v adrese URL ClickUpu: app.clickup.com/'{teamId}'/...\n- Povinné pro procházení Spaces/Folders/Lists při výběru projektu",
       "clickupListId": "## Výchozí ID seznamu ClickUp\nSeznam, ve kterém se ve výchozím nastavení vytvářejí nové úkoly.\n\n- Najdete v adrese URL ClickUp nebo pomocí možnosti \"Kopírovat odkaz\" seznamu\n- Volitelné — konkrétní seznam lze zvolit jednotlivě pro každý problém",
       "githubBaseUrl": "## Základní URL adresa API\nÚplný kořen API GitHub pro GitHub Enterprise Server.\n\n- Obvykle končí na /api/v3\n- Ponechte prázdné pro použití api.github.com\n- Musí být přístupný z tohoto serveru",
       "githubAppId": "## ID aplikace\nNumerické ID vaší aplikace GitHub.\n\n- Zobrazeno v horní části stránky nastavení aplikace v sekci Obecné\n- Není to Client ID",

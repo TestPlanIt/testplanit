@@ -1538,6 +1538,9 @@
           },
           "clickup": {
             "description": "작업 추적 및 프로젝트 관리를 위해 ClickUp에 연결하세요."
+          },
+          "openproject": {
+            "description": "작업 패키지 추적을 위해 OpenProject에 연결합니다."
           }
         }
       },
@@ -1648,6 +1651,8 @@
           "adoWorkitemCreated": "Azure DevOps 작업 항목이 생성되었습니다.",
           "adoWorkitemUpdated": "Azure DevOps 작업 항목이 업데이트되었습니다.",
           "adoWorkitemDeleted": "Azure DevOps 작업 항목이 삭제되었습니다.",
+          "openprojectWorkPackageCreated": "OpenProject 작업 패키지 생성됨",
+          "openprojectWorkPackageUpdated": "OpenProject 작업 패키지 업데이트됨",
           "webhookTest": "테스트 이벤트"
         },
         "outboundSubsIssues": "문제점",
@@ -1818,6 +1823,13 @@
         "setupStepsClickupStep1": "보안 암호를 비워두면 TestPlanIt이 이미 연결된 목록에 대해 이 웹훅을 ClickUp에 등록했으므로 ClickUp에서 구성할 사항이 없습니다.",
         "setupStepsClickupStep2": "ClickUp의 Create Webhook API를 통해 웹훅을 직접 등록한 경우 해당 엔드포인트가 아래 URL이고 taskStatusUpdated 이벤트를 구독하는지 확인하세요.",
         "setupStepsClickupStep3": "아래의 \"테스트 웹훅 전송\"을 사용하여 파이프라인을 확인하세요. 보안 암호를 회전하면 ClickUp에 새로운 웹훅을 등록합니다.",
+        "inboundChooserOpenproject": "OpenProject",
+        "inboundOpenprojectTitle": "OpenProject 인바운드 웹훅",
+        "inboundOpenprojectScopeHint": "OpenProject 관리자가 모든 프로젝트 또는 선택한 프로젝트에 대해 웹훅을 추가합니다. 웹훅에 서명 비밀이 있으면 OpenProject는 각 전달에 서명하고 집계 기간이 경과한 후 변경 사항을 보냅니다: 관리자가 변경하지 않으면 5분입니다.",
+        "setupStepsOpenprojectStep1": "OpenProject에서 관리자가 관리 → API 및 웹훅 → 웹훅을 열고 웹훅을 추가합니다.",
+        "setupStepsOpenprojectStep2": "아래 URL을 페이로드 URL 필드에 붙여넣고 비밀을 서명 비밀 필드에 붙여넣습니다.",
+        "setupStepsOpenprojectStep3": "활성화된 이벤트에서 작업 패키지 \"생성됨\" 및 \"업데이트됨\" 이벤트를 선택합니다. 모든 프로젝트 또는 이 웹훅이 속한 프로젝트에 대해 웹훅을 활성화합니다.",
+        "setupStepsOpenprojectStep4": "웹훅을 저장합니다. 아래에서 \"테스트 웹훅 전송\"을 사용하여 파이프라인을 확인합니다.",
         "actions": {
           "description": "이 웹훅이 이벤트를 받을 때 TestPlanIt이 수행하는 작업입니다. 작업은 나열된 순서로 실행됩니다.",
           "empty": "작업 없음. 이벤트가 기록되지만 아무 일도 발생하지 않습니다.",
@@ -2583,7 +2595,6 @@
     "sync": {
       "managedByJira": "{provider}에서 관리됨",
       "lastSynced": "마지막 동기화: {time}",
-      "providerJira": "지라",
       "sourceBadge": "{provider} · {kind} · {state}",
       "unlinkMenuItem": "{provider}에서 연결 해제",
       "unlinkConfirmTitle": "마일스톤 연결을 해제하시겠습니까?",
@@ -6748,8 +6759,8 @@
       "testConnection": "테스트 연결",
       "testSuccess": "연결 성공",
       "testSuccessDescription": "이슈 통합이 올바르게 구성되고 연결되었습니다.",
-      "testCredentialsSaved": "자격 증명이 정상입니다",
-      "testCredentialsSavedDescription": "OAuth 클라이언트 ID와 시크릿이 유효합니다. 통합을 저장한 후 승인을 클릭하여 계정을 연결하세요 — OAuth 2.0은 사용자별로 연결되므로 최소 한 명이 승인할 때까지 비활성 상태로 유지됩니다.",
+      "testCredentialsSaved": "OAuth 자격 증명이 확인되지 않음",
+      "testCredentialsSavedDescription": "이 테스트는 OAuth 클라이언트 ID와 비밀을 확인할 수 없습니다. 사용자가 저장된 통합에서 \"승인\"을 클릭하고 로그인할 때 확인됩니다. OAuth 2.0은 사용자당 연결되므로 최소한 한 명이 승인할 때까지 통합이 비활성 상태로 유지됩니다.",
       "testFailed": "연결 실패",
       "testFailedDescription": "외부 서비스에 연결할 수 없습니다.",
       "testError": "테스트 오류",
@@ -6817,6 +6828,10 @@
         "clickup": {
           "name": "ClickUp",
           "description": "작업 추적 및 프로젝트 관리를 위해 ClickUp에 연결하세요"
+        },
+        "openproject": {
+          "name": "OpenProject",
+          "description": "작업 패키지 추적을 위해 클라우드 또는 자체 호스팅 OpenProject에 연결"
         }
       },
       "filterPlaceholder": "필터 통합...",
@@ -6928,6 +6943,12 @@
         "mantisBTUrl": "MantisBT URL",
         "mantisBTUrlPlaceholder": "https://mantisbt.example.com",
         "mantisBTUrlHelp": "MantisBT 인스턴스의 기본 URL",
+        "openProjectApiToken": "OpenProject API 토큰",
+        "openProjectApiTokenPlaceholder": "OpenProject API 토큰 입력",
+        "openProjectApiTokenHelp": "계정 설정 → 액세스 토큰 → API 토큰에서 생성합니다",
+        "openProjectUrl": "OpenProject URL",
+        "openProjectUrlPlaceholder": "https://openproject.example.com",
+        "openProjectUrlHelp": "OpenProject 인스턴스의 기본 URL입니다",
         "clickupTeamId": "ClickUp 팀(워크스페이스) ID",
         "clickupTeamIdPlaceholder": "예: 9013456789",
         "clickupTeamIdHelp": "app.clickup.com/ 이후의 ClickUp URL에서 찾을 수 있습니다",
@@ -8143,7 +8164,7 @@
   },
   "help": {
     "webhookAction": {
-      "labels": "## 레이블\n이슈가 추적 도구에서 보유한 태그입니다. 작업은 이 중 하나 이상을 가진 이슈만 처리합니다. 레이블을 비워두면 레이블에 관계없이 이슈를 처리합니다.\n\n- Jira, GitHub, GitLab 및 Gitea: 이슈의 레이블\n- Azure DevOps, ClickUp 및 MantisBT: 이슈의 태그\n- Redmine: 이슈의 카테고리\n- 매칭은 대소문자를 무시합니다"
+      "labels": "## 레이블\n추적기에서 문제가 포함하는 태그입니다. 작업은 이 중 적어도 하나를 가진 문제만 가져옵니다. 모든 문제를 가져오려면 비워 둡니다.\n\n- Jira, GitHub, GitLab 및 Gitea: 문제의 레이블\n- Azure DevOps, ClickUp 및 MantisBT: 문제의 태그\n- Redmine: 문제의 카테고리\n- OpenProject: 작업 패키지의 카테고리 및 레이블\n- 일치는 대소문자를 무시합니다"
     },
     "auditLogs": "## 감사 로그\n보안 및 규정 준수 추적을 위한 시스템 전반의 감사 기록을 확인하세요",
     "statuses": "## 상태\n테스터가 테스트 결과를 기록할 때 지정하는 통과, 실패, 차단됨과 같은 상태를 관리합니다.",
@@ -8174,6 +8195,7 @@
     "projectWebhooks": "## 웹훅\n이 프로젝트의 이벤트 알림을 주고받습니다. 인바운드 훅은 외부 변경 사항을 가져오고, 아웃바운드 훅은 테스트 이벤트를 내보내며, 전송 기록에는 전송된 내용이 기록됩니다.",
     "webhookAllowUnsigned": "## 서명되지 않은 배송 수락\n웹훅에 시크릿 필드가 없는 Jira Server 또는 Data Center 버전의 경우 이를 활성화하세요. 그러면 웹훅 URL이 유일한 자격 증명이므로 비공개로 유지하세요. 서명된 배송은 여전히 검증됩니다.",
     "webhookAllowUnsignedRedmine": "## 서명되지 않은 전달 수락\nRedmine 6 이하에서 redmine_webhook 플러그인이 서명할 수 없는 전달을 보낼 때 이를 켜세요. 웹훅 URL이 유일한 자격증명이므로 비공개로 유지하세요. 서명된 전달은 여전히 검증됩니다.",
+    "webhookAllowUnsignedOpenproject": "## 서명되지 않은 전달 허용\nOpenProject 웹훅에 서명 비밀이 없을 때 이를 켭니다. 웹훅 URL이 유일한 자격 증명이므로 비공개로 유지합니다. 서명된 전달은 여전히 확인됩니다.",
     "projectAiModels": "## AI 모델\n테스트 케이스 생성 및 자동 태깅과 같은 AI 지원 기능에 이 프로젝트가 사용할 AI 모델 및 프롬프트 구성을 선택합니다.",
     "projectQuickScript": "## QuickScript\n코드 저장소를 연결하여 이 프로젝트가 자동화된 테스트 파일로부터 테스트 케이스를 생성할 수 있도록 하며, 포함할 브랜치와 경로를 선택할 수 있습니다.",
     "projectParameters": "## 테스트 케이스 매개변수\n이 프로젝트의 데이터 기반 테스트를 구성합니다. 가져온 결과에 대한 JUnit 반복 속성 이름과 매개변수화된 케이스를 위한 재사용 가능한 데이터 세트를 설정할 수 있습니다.",
@@ -8394,7 +8416,9 @@
       "redmineUrl": "## Redmine URL\nRedmine 인스턴스의 기본 URL입니다.\n\n- 형식: https://redmine.example.com\n- /issues 또는 기타 경로를 포함하지 마세요\n- 이 서버에서 접근 가능해야 합니다",
       "mantisBTApiKey": "## MantisBT API 토큰\n개인 REST API 토큰입니다.\n\n- MantisBT 계정 설정 → API 토큰에서 생성하세요\n- 사용자의 권한 범위로 제한되므로 공유 통합에는 서비스 계정을 사용하세요",
       "mantisBTUrl": "## MantisBT URL\nMantisBT 인스턴스의 기본 URL입니다.\n\n- 형식: https://mantisbt.example.com\n- /api/rest 또는 기타 경로를 포함하지 마세요\n- 이 서버에서 접근 가능해야 합니다",
-      "clickupTeamId": "## ClickUp Team(Workspace) ID\nClickUp Team(Workspace)의 숫자 ID로, 작업이 속해 있습니다.\n\n- ClickUp URL에서 찾을 수 있습니다: app.clickup.com/'{teamId}'/...\n- 프로젝트를 선택할 때 Spaces/Folders/Lists를 탐색하는 데 필요합니다",
+      "openProjectApiToken": "## OpenProject API 토큰\nTestPlanIt가 역할을 하는 OpenProject 사용자의 API 토큰입니다.\n\n- 계정 설정 → 액세스 토큰 → API 토큰에서 생성합니다\n- OpenProject가 한 번만 표시하므로 생성할 때 복사합니다\n- API 토큰은 관리 → API 및 웹훅 → API에서 활성화해야 합니다\n- 해당 사용자의 권한으로 범위가 지정됩니다. 공유 통합에는 서비스 계정을 사용합니다",
+      "openProjectUrl": "## OpenProject URL\nOpenProject 인스턴스의 기본 URL입니다.\n\n- 형식: https://openproject.example.com\n- /projects 또는 다른 경로를 포함하지 마십시오\n- 이 서버에서 액세스할 수 있어야 합니다",
+      "clickupTeamId": "## ClickUp 팀(워크스페이스) ID\n작업이 속하는 ClickUp 팀(워크스페이스라고도 함)의 숫자 ID입니다.\n\n- ClickUp URL에서 찾을 수 있습니다: app.clickup.com/'{teamId}'/...\n- 프로젝트를 선택할 때 Spaces/Folders/Lists를 탐색하려면 필수입니다",
       "clickupListId": "## 기본 ClickUp List ID\n새 작업이 기본적으로 생성되는 List입니다.\n\n- ClickUp URL에서 찾거나 List의 \"링크 복사\" 옵션을 통해 찾을 수 있습니다\n- 선택 사항 — 대신 특정 List를 문제별로 선택할 수 있습니다",
       "githubBaseUrl": "## API 기본 URL\nGitHub Enterprise Server의 전체 GitHub API 루트 경로입니다.\n\n- 일반적으로 /api/v3으로 끝납니다\n- api.github.com을 사용하려면 비워 두세요\n- 이 서버에서 접근 가능해야 합니다",
       "githubAppId": "## 앱 ID\nGitHub 앱의 숫자 ID입니다.\n\n- 앱의 설정 페이지 상단의 일반 섹션에 표시됨\n- 클라이언트 ID가 아님",
