@@ -49,6 +49,26 @@ const formSchema = z.object({
 
 type FormData = z.infer<typeof formSchema>;
 
+/**
+ * The settings an administrator edits, which are all text. An OAuth sign-in
+ * keeps its own bookkeeping beside them (a flag, the sign-ins in progress);
+ * the server holds on to that, and the form neither shows nor validates it.
+ */
+function editableSettings(settings: unknown): Record<string, string> {
+  if (
+    typeof settings !== "object" ||
+    settings === null ||
+    Array.isArray(settings)
+  ) {
+    return {};
+  }
+  return Object.fromEntries(
+    Object.entries(settings).filter(
+      (entry): entry is [string, string] => typeof entry[1] === "string"
+    )
+  );
+}
+
 // Map providers to their available auth types
 const providerAuthTypes: Record<IntegrationProvider, IntegrationAuthType[]> = {
   [IntegrationProvider.JIRA]: [
@@ -111,12 +131,7 @@ export function IntegrationModal({
       provider: integration?.provider || undefined,
       authType: integration?.authType || undefined,
       credentials: {},
-      settings:
-        typeof integration?.settings === "object" &&
-        integration.settings !== null &&
-        !Array.isArray(integration.settings)
-          ? (integration.settings as Record<string, string>)
-          : {},
+      settings: editableSettings(integration?.settings),
     },
   });
 
@@ -135,12 +150,7 @@ export function IntegrationModal({
       return;
     }
     if (integration) {
-      const settings =
-        typeof integration.settings === "object" &&
-        integration.settings !== null &&
-        !Array.isArray(integration.settings)
-          ? (integration.settings as Record<string, string>)
-          : {};
+      const settings = editableSettings(integration.settings);
       form.reset({
         name: integration.name,
         provider: integration.provider,

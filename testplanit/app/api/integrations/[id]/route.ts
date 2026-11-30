@@ -12,6 +12,25 @@ import {
 import { IntegrationManager } from "~/lib/integrations/IntegrationManager";
 import { authOptions } from "~/server/auth";
 
+/**
+ * Settings an OAuth sign-in writes for itself: whether anyone has connected,
+ * when, and the sign-ins in progress. They are kept as stored on every edit
+ * and never taken from the request.
+ */
+const SIGN_IN_SETTINGS = ["connected", "connectedAt", "oauthState"] as const;
+
+function withStoredSignInSettings(
+  incoming: Record<string, unknown>,
+  stored: Record<string, unknown>
+): Record<string, unknown> {
+  const settings = { ...incoming };
+  for (const key of SIGN_IN_SETTINGS) {
+    delete settings[key];
+    if (key in stored) settings[key] = stored[key];
+  }
+  return settings;
+}
+
 export const GET = withAuditContext(
   async (
     request: NextRequest,
@@ -135,6 +154,13 @@ export const PUT = withAuditContext(
       ) {
         updateData.settings = withoutJiraDetectedSettings(
           settings ?? storedSettings
+        );
+      }
+
+      if (updateData.settings !== undefined) {
+        updateData.settings = withStoredSignInSettings(
+          updateData.settings,
+          storedSettings
         );
       }
 

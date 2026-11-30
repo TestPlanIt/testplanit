@@ -321,6 +321,49 @@ describe("IntegrationModal", () => {
     });
   });
 
+  it("saves an OAuth integration someone has signed in to", async () => {
+    // A sign-in leaves its own bookkeeping in the settings: a flag and the
+    // pending sign-in state. Neither is text, and neither is the form's.
+    const existingIntegration: any = {
+      id: 9,
+      name: "GitLab OAuth",
+      provider: "GITLAB",
+      authType: "OAUTH2",
+      status: "ACTIVE",
+      settings: {
+        instanceUrl: "https://gitlab.example.com",
+        connected: true,
+        connectedAt: "2026-11-30T17:17:36.892Z",
+        oauthState: { abc: { userId: "user-1", expiresAt: "2026-11-30" } },
+      },
+      credentials: {},
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+
+    render(
+      <IntegrationModal
+        isOpen={true}
+        onClose={vi.fn()}
+        onSuccess={vi.fn()}
+        integration={existingIntegration}
+      />
+    );
+
+    fireEvent.submit(document.querySelector("form")!);
+
+    await waitFor(() => {
+      const call = saveCall();
+      expect(call).toBeTruthy();
+      expect(call[0]).toBe("/api/integrations/9");
+      expect(call[1].method).toBe("PUT");
+      expect(bodyOf(call).settings).toEqual({
+        instanceUrl: "https://gitlab.example.com",
+        connectedAt: "2026-11-30T17:17:36.892Z",
+      });
+    });
+  });
+
   it("create mode saves through POST /api/integrations", async () => {
     render(
       <IntegrationModal
