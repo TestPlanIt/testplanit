@@ -1,3 +1,14 @@
+## [1.3.0-beta.18](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.17...v1.3.0-beta.18) (2026-11-30)
+
+### Features
+
+* **integrations:** OpenProject as an issue tracker ([c97a588](https://github.com/TestPlanIt/testplanit/commit/c97a5884d2dc7c1a289c0ee8da580e11d7647b45))
+
+### Bug Fixes
+
+* **i18n:** translations that dropped or invented ICU placeholders ([4723fb6](https://github.com/TestPlanIt/testplanit/commit/4723fb63252704cfa45f69be5ea71b8dfc222955)), closes [#782](https://github.com/TestPlanIt/testplanit/issues/782)
+* **integrations:** URL Pattern help showed its key instead of its text in Polish and Chinese ([42cb327](https://github.com/TestPlanIt/testplanit/commit/42cb3271741c2134a0743226bd019537ef2aaa87))
+
 ## [1.3.0-beta.17](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.16...v1.3.0-beta.17) (2026-11-30)
 
 ### Bug Fixes
