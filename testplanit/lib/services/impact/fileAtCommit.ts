@@ -41,5 +41,12 @@ export async function getFileAtCommit(
 export function isSafeRepoPath(path: string): boolean {
   if (!path || path.length > 4096) return false;
   if (path.startsWith("/") || path.includes("\\")) return false;
-  return !path.split("/").some((segment) => segment === "" || segment === "..");
+  return !path
+    .split("/")
+    .some(
+      (segment) =>
+        segment === "" ||
+        segment === ".." ||
+        (segment !== "." && /^(?:\.|%2e){1,2}$/i.test(segment))
+    );
 }

@@ -418,6 +418,25 @@ describe("BitbucketRepoAdapter", () => {
       const result = await adapter.getFileContent("src/index.ts", "main");
       expect(result).toBe("const x = 1;");
     });
+
+    it("keeps an encoded dot segment, query or fragment inside the repository path", async () => {
+      const resp = makeResponse({});
+      resp.text = () => Promise.resolve("");
+      mockFetch.mockResolvedValueOnce(resp);
+
+      await adapter.getFileContent("src/%2e%2e/%2E%2E/x?y#z", "main");
+
+      expect(mockFetch.mock.calls[0][0]).toBe(
+        "https://api.bitbucket.org/2.0/repositories/myworkspace/myrepo/src/main/src/%252e%252e/%252E%252E/x%3Fy%23z"
+      );
+    });
+
+    it("refuses a parent segment", async () => {
+      await expect(
+        adapter.getFileContent("src/../../other/repo", "main")
+      ).rejects.toThrow("Invalid repository path");
+      expect(mockFetch).not.toHaveBeenCalled();
+    });
   });
 
   describe("getAllFileContents (archive)", () => {
