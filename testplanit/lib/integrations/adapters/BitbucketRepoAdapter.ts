@@ -402,7 +402,7 @@ export class BitbucketRepoAdapter extends GitRepoAdapter {
         const path =
           rawPath === "." || rawPath === "./" || rawPath === "/" ? "" : rawPath;
         let url: string | null =
-          `https://api.bitbucket.org/2.0/repositories/${this.workspace}/${this.repoSlug}/src/${encodeURIComponent(branch)}/${path}?pagelen=100&max_depth=${depth}`;
+          `https://api.bitbucket.org/2.0/repositories/${this.workspace}/${this.repoSlug}/src/${encodeURIComponent(branch)}/${this.encodeRepoPath(path)}?pagelen=100&max_depth=${depth}`;
 
         while (url && files.length < MAX_FILES) {
           const data: any = await this.makeRequest<any>(url, {
@@ -448,7 +448,7 @@ export class BitbucketRepoAdapter extends GitRepoAdapter {
   }
 
   async getFileContent(path: string, branch: string): Promise<string> {
-    const url = `https://api.bitbucket.org/2.0/repositories/${this.workspace}/${this.repoSlug}/src/${encodeURIComponent(branch)}/${path}`;
+    const url = `https://api.bitbucket.org/2.0/repositories/${this.workspace}/${this.repoSlug}/src/${encodeURIComponent(branch)}/${this.encodeRepoPath(path)}`;
     return this.makeTextRequest(url, { headers: this.authHeaders });
   }
 
