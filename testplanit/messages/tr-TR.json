@@ -4721,7 +4721,7 @@
         "historyDetail": "{count, plural, one {# önceki çalıştırma} other {# önceki çalıştırma}} aynı dosyalardaki değişikliklerden sonra",
         "historyFailed": "Benzer değişikliklerden sonra önceki çalıştırmada başarısız",
         "linkedDetail": "{caseId} senaryosuna bağlı",
-        "issueDetail": "{key} ile bağlantılı, {count, plural, one {commit {sha}} other {# commit}} içinde adlandırıldı"
+        "issueDetail": "{key} ile bağlantılı, {count, plural, =1 {commit {sha}} other {# commit}} içinde adlandırıldı"
       },
       "stale": {
         "badge": "Bayat",

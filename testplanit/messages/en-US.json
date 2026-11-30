@@ -4721,7 +4721,7 @@
         "historyDetail": "{count, plural, one {# earlier run} other {# earlier runs}} after changes to the same files",
         "historyFailed": "Failed in an earlier run after similar changes",
         "linkedDetail": "Linked to case {caseId}",
-        "issueDetail": "Linked to {key}, named in {count, plural, one {commit {sha}} other {# commits}}"
+        "issueDetail": "Linked to {key}, named in {count, plural, =1 {commit {sha}} other {# commits}}"
       },
       "stale": {
         "badge": "Stale",

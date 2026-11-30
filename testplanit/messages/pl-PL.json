@@ -4721,7 +4721,7 @@
         "historyDetail": "{count, plural, one {# wcześniejszy przebieg} many {# wcześniejszych przebiegów} other {# wcześniejsze przebiegi}} po zmianach do tych samych plików",
         "historyFailed": "Nie powiodło się w wcześniejszym przebiegu po podobnych zmianach",
         "linkedDetail": "Powiązane z przypadkiem {caseId}",
-        "issueDetail": "Powiązane z {key}, nazwane w {count, plural, one {commicie {sha}} other {# commitach}}"
+        "issueDetail": "Powiązane z {key}, nazwane w {count, plural, =1 {commicie {sha}} other {# commitach}}"
       },
       "stale": {
         "badge": "Zabytek",
@@ -8200,7 +8200,7 @@
       "clientId": "## Identyfikator klienta OAuth\nIdentyfikator klienta z konfiguracji aplikacji OAuth.\n\n— Utworzono w konsoli programisty usługi zewnętrznej\n— Służy do identyfikacji aplikacji podczas przepływu OAuth\n— Można go bezpiecznie udostępniać w plikach konfiguracyjnych",
       "clientSecret": "## Tajny klucz klienta OAuth\nTajny klucz klienta z konfiguracji aplikacji OAuth.\n\n— Tworzony wraz z identyfikatorem klienta\n— Musi być zachowany w tajemnicy i bezpieczny\n— Służy do uwierzytelniania aplikacji",
       "personalAccessToken": "## Osobisty token dostępu\nOsobisty token dostępu z odpowiednimi uprawnieniami do usługi zewnętrznej.\n\n— Generowany w ustawieniach konta\n— Powinien zawierać uprawnienia do odczytu i zapisu\n— Bezpieczniejszy niż uwierzytelnianie hasłem",
-      "baseUrl": "## Wzorzec adresu URL\nWzorzec adresu URL do linkowania do problemów zewnętrznych.\n\n- Użyj „{issueId}” jako symbolu zastępczego dla identyfikatora problemu\n- Przykład: https://example.com/issues/'{issueId}'\n- Używany w przypadku prostych integracji opartych na adresie URL",
+      "baseUrl": "## Wzorzec adresu URL\nWzorzec adresu URL do linkowania do problemów zewnętrznych.\n\n- Użyj '{issueId}' jako symbolu zastępczego dla identyfikatora problemu\n- Przykład: https://example.com/issues/'{issueId}'\n- Używany w przypadku prostych integracji opartych na adresie URL",
       "organizationUrl": "## Adres URL organizacji\nAdres URL organizacji Azure DevOps.\n\n— Format: https://dev.azure.com/your-org\n— Musi być dostępny z tego serwera\n— Służy do uzyskiwania dostępu do interfejsów API Azure DevOps",
       "apiKey": "## Klucz API\nKlucz API do uwierzytelniania w usłudze zewnętrznej.\n\n— Generowany w ustawieniach API usługi\n— Zapewnia programowy dostęp do usługi\n— Przechowuj w bezpiecznym miejscu i regularnie zmieniaj klucz API",
       "forgeApiKey": "## Klucz API Forge\nSłuży do uwierzytelniania aplikacji Atlassian Forge podczas pobierania danych testowych z Twoich zgłoszeń Jira.\n\n— Kliknij Wygeneruj, aby utworzyć nowy klucz\n— Skopiuj klucz i wklej go w ustawieniach aplikacji Forge w Jira (Zarządzaj aplikacjami → Ustawienia TestPlanIt)\n— Ponowne wygenerowanie unieważni poprzedni klucz",
@@ -8826,7 +8826,7 @@
         "atLeastOneMetricRequired": "Należy określić co najmniej jedną metrykę.",
         "invalidCombinationDateLastActive": "Metryki „Data ostatniej aktywności” nie można łączyć z wymiarem „Data aktywności”.",
         "lastActiveDateOnlyWithUser": "Metrykę „Data ostatniej aktywności” można stosować wyłącznie w połączeniu z wymiarem „Użytkownik”.",
-        "invalidDimensionCombination": "Wymiarów „{dim1}” i „{dim2}” nie można używać razem w raportach wykonania testów.",
+        "invalidDimensionCombination": "Wymiarów „'{dim1}'” i „'{dim2}'” nie można używać razem w raportach wykonania testów.",
         "startDateRequiredWithEndDate": "Data rozpoczęcia jest wymagana, jeśli określono datę zakończenia.",
         "endDateMustBeAfterStartDate": "Data zakończenia musi być późniejsza lub równa dacie rozpoczęcia."
       },

@@ -4721,7 +4721,7 @@
         "historyDetail": "{count, plural, one {# früherer Testlauf} other {# frühere Testläufe}} nach Änderungen an den gleichen Dateien",
         "historyFailed": "Bei einem früheren Testlauf nach ähnlichen Änderungen fehlgeschlagen",
         "linkedDetail": "Mit Testfall {caseId} verknüpft",
-        "issueDetail": "Verknüpft mit {key}, benannt in {count, plural, one {Commit {sha}} other {# Commits}}"
+        "issueDetail": "Verknüpft mit {key}, benannt in {count, plural, =1 {Commit {sha}} other {# Commits}}"
       },
       "stale": {
         "badge": "Veraltet",
@@ -10852,7 +10852,7 @@
       },
       "RUN_NOT_PROGRESSING": {
         "label": "Durchlauf macht keine Fortschritte",
-        "description": "Ein offener Durchlauf hat {hours, plural, one {# Stunde} other {# Stunden}} lang kein neues Ergebnis. Wird stündlich überprüft.",
+        "description": "Ein offener Durchlauf hat seit einer bestimmten Anzahl von Stunden kein neues Ergebnis. Wird stündlich überprüft.",
         "summary": "Ein offener Durchlauf hat seit mehr als {threshold, plural, one {# Stunde} other {# Stunden}} kein neues Ergebnis"
       },
       "AUTOMATED_EXECUTION_FAILED": {
@@ -10897,7 +10897,7 @@
       },
       "STALE_CASES": {
         "label": "Abgelaufene Fälle",
-        "description": "Mehr als eine bestimmte Anzahl von Fällen hatten {days, plural, one {# Tag} other {# Tagen}} lang kein Ergebnis. Wird täglich überprüft.",
+        "description": "Mehr als eine bestimmte Anzahl von Fällen hat seit einer bestimmten Anzahl von Tagen kein Ergebnis. Wird täglich überprüft.",
         "summary": "Mehr als {threshold, plural, one {# Fall hat} other {# Fälle haben}} {days, plural, one {# Tag} other {# Tage}} lang kein Ergebnis"
       },
       "AUTOMATION_SHARE_BELOW": {

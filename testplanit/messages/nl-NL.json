@@ -4721,7 +4721,7 @@
         "historyDetail": "{count, plural, one {# eerdere run} other {# eerdere runs}} na wijzigingen in dezelfde bestanden",
         "historyFailed": "Mislukt in een eerdere run na vergelijkbare wijzigingen",
         "linkedDetail": "Gekoppeld aan case {caseId}",
-        "issueDetail": "Gekoppeld aan {key}, genoemd in {count, plural, one {commit {sha}} other {# commits}}"
+        "issueDetail": "Gekoppeld aan {key}, genoemd in {count, plural, =1 {commit {sha}} other {# commits}}"
       },
       "stale": {
         "badge": "Verouderd",
@@ -10852,7 +10852,7 @@
       },
       "RUN_NOT_PROGRESSING": {
         "label": "Run is niet voortgaand",
-        "description": "Een open run heeft {idleHours, plural, one {# uur} other {# uren}} lang geen nieuw resultaat gehad. Elk uur gecontroleerd.",
+        "description": "Een open run heeft gedurende een bepaald aantal uren geen nieuw resultaat gehad. Elk uur gecontroleerd.",
         "summary": "Een open run heeft meer dan {threshold, plural, one {# uur} other {# uren}} lang geen nieuw resultaat gehad"
       },
       "AUTOMATED_EXECUTION_FAILED": {
