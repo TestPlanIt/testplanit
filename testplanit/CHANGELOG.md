@@ -1,3 +1,9 @@
+## [1.3.0-beta.21](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.20...v1.3.0-beta.21) (2026-11-30)
+
+### Bug Fixes
+
+* **security:** keep repository file paths inside the repository ([a4e4b89](https://github.com/TestPlanIt/testplanit/commit/a4e4b89ae67f4269cf2fbaecc131303c147b92a7))
+
 ## [1.3.0-beta.20](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.19...v1.3.0-beta.20) (2026-11-30)
 
 ### Bug Fixes
