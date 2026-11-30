@@ -8394,7 +8394,7 @@
       "redmineUrl": "## Redmine URL\nRedmine 인스턴스의 기본 URL입니다.\n\n- 형식: https://redmine.example.com\n- /issues 또는 기타 경로를 포함하지 마세요\n- 이 서버에서 접근 가능해야 합니다",
       "mantisBTApiKey": "## MantisBT API 토큰\n개인 REST API 토큰입니다.\n\n- MantisBT 계정 설정 → API 토큰에서 생성하세요\n- 사용자의 권한 범위로 제한되므로 공유 통합에는 서비스 계정을 사용하세요",
       "mantisBTUrl": "## MantisBT URL\nMantisBT 인스턴스의 기본 URL입니다.\n\n- 형식: https://mantisbt.example.com\n- /api/rest 또는 기타 경로를 포함하지 마세요\n- 이 서버에서 접근 가능해야 합니다",
-      "clickupTeamId": "## ClickUp Team(Workspace) ID\nClickUp Team(Workspace)의 숫자 ID로, 작업이 속해 있습니다.\n\n- ClickUp URL에서 찾을 수 있습니다: app.clickup.com/{teamId}/...\n- 프로젝트를 선택할 때 Spaces/Folders/Lists를 탐색하는 데 필요합니다",
+      "clickupTeamId": "## ClickUp Team(Workspace) ID\nClickUp Team(Workspace)의 숫자 ID로, 작업이 속해 있습니다.\n\n- ClickUp URL에서 찾을 수 있습니다: app.clickup.com/'{teamId}'/...\n- 프로젝트를 선택할 때 Spaces/Folders/Lists를 탐색하는 데 필요합니다",
       "clickupListId": "## 기본 ClickUp List ID\n새 작업이 기본적으로 생성되는 List입니다.\n\n- ClickUp URL에서 찾거나 List의 \"링크 복사\" 옵션을 통해 찾을 수 있습니다\n- 선택 사항 — 대신 특정 List를 문제별로 선택할 수 있습니다",
       "githubBaseUrl": "## API 기본 URL\nGitHub Enterprise Server의 전체 GitHub API 루트 경로입니다.\n\n- 일반적으로 /api/v3으로 끝납니다\n- api.github.com을 사용하려면 비워 두세요\n- 이 서버에서 접근 가능해야 합니다",
       "githubAppId": "## 앱 ID\nGitHub 앱의 숫자 ID입니다.\n\n- 앱의 설정 페이지 상단의 일반 섹션에 표시됨\n- 클라이언트 ID가 아님",

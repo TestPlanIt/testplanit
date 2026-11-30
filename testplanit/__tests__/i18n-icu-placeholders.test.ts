@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import type { Locale } from "next-intl";
+import { describe, expect, it, vi } from "vitest";
 
 /**
  * ICU placeholder backstop for translated catalogs.
@@ -114,6 +115,35 @@ function pluralsWithHashInOther(message: string): number {
 
 const countBranchCount = pluralsWithHashInOther;
 
+/**
+ * Formats every `help.*` message the way HelpPopover does: with no values. A
+ * literal brace has to be quoted ('{teamId}') or the message fails to format.
+ */
+async function helpFormatFailures(locale: string): Promise<string[]> {
+  const { createTranslator } =
+    await vi.importActual<typeof import("next-intl")>("next-intl");
+  const failures: string[] = [];
+  let current = "";
+  const tHelp = createTranslator({
+    locale: locale as Locale,
+    messages: JSON.parse(
+      fs.readFileSync(path.join(MESSAGES, `${locale}.json`), "utf8")
+    ),
+    namespace: "help",
+    onError: (error) => failures.push(`${current}: ${error.message}`),
+  }) as unknown as (key: string) => string;
+
+  const helpKeys = Object.keys(readCatalog(locale)).filter((key) =>
+    key.startsWith("help.")
+  );
+  expect(helpKeys.length).toBeGreaterThan(0);
+  for (const key of helpKeys) {
+    current = key;
+    tHelp(key.slice("help.".length));
+  }
+  return failures;
+}
+
 const locales = fs
   .readdirSync(MESSAGES)
   .filter((f) => f.endsWith(".json"))
@@ -128,9 +158,17 @@ describe("i18n ICU placeholders", () => {
     expect(locales.length).toBeGreaterThan(0);
   });
 
+  it("formats every help message without arguments", async () => {
+    expect(await helpFormatFailures(SOURCE_LOCALE)).toEqual([]);
+  });
+
   describe.each(locales)("%s", (locale) => {
     const translated = readCatalog(locale);
     const shared = Object.keys(source).filter((key) => key in translated);
+
+    it("formats every help message without arguments", async () => {
+      expect(await helpFormatFailures(locale)).toEqual([]);
+    });
 
     it("keeps the ICU `#` count placeholder in every plural branch", () => {
       const dropped = shared

@@ -100,7 +100,7 @@ export function IntegrationTypeSelector({
       <SectionTitle>{t("selectType")}</SectionTitle>
 
       <Select
-        value={selectedType ?? undefined}
+        value={selectedType ?? ""}
         onValueChange={(value) => onSelectType(value as IntegrationProvider)}
       >
         <SelectTrigger className="w-full" data-testid="integration-type-select">

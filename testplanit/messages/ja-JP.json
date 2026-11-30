@@ -8394,7 +8394,7 @@
       "redmineUrl": "## Redmine URL\nRedmineインスタンスのベースURL。\n\n- 形式: https://redmine.example.com\n- /issuesやその他のパスを含めないでください\n- このサーバーからアクセスできる必要があります",
       "mantisBTApiKey": "## MantisBT APIトークン\nあなたの個人用REST APIトークンです。\n\n- MantisBTのアカウント設定 → [APIトークン] で作成してください\n- ユーザーの権限に応じたスコープになります。共有インテグレーションにはサービスアカウントを使用してください",
       "mantisBTUrl": "## MantisBT URL\nMantisBTインスタンスのベースURL。\n\n- 形式: https://mantisbt.example.com\n- /api/restやその他のパスを含めないでください\n- このサーバーからアクセスできる必要があります",
-      "clickupTeamId": "## ClickUp Team（Workspace）ID\nClickUp Team（Workspaceとも呼ばれます）のタスクが属する数値ID。\n\n- ClickUp URLで見つかります：app.clickup.com/{teamId}/...\n- プロジェクトを選択する際にSpaces/Folders/Listsを閲覧するために必要です",
+      "clickupTeamId": "## ClickUp Team（Workspace）ID\nClickUp Team（Workspaceとも呼ばれます）のタスクが属する数値ID。\n\n- ClickUp URLで見つかります：app.clickup.com/'{teamId}'/...\n- プロジェクトを選択する際にSpaces/Folders/Listsを閲覧するために必要です",
       "clickupListId": "## デフォルトのClickUp List ID\n新しいタスクがデフォルトで作成されるList。\n\n- ClickUp URLまたはListの「リンクをコピー」オプションを使用して見つかります\n- オプション — 代わりに問題ごとに特定のListを選択できます",
       "githubBaseUrl": "## APIベースURL\nGitHub Enterprise Serverの完全なGitHub APIルート。\n\n- 通常は/api/v3で終わります\n- api.github.comを使用する場合は空白のままにしてください\n- このサーバーからアクセスできる必要があります",
       "githubAppId": "## アプリID\nGitHubアプリの数値ID。\n\n- アプリの設定ページの「一般」セクションの上部に表示されます\n- クライアントIDではありません",
