@@ -4721,7 +4721,7 @@
         "historyDetail": "{count, plural, one {# esecuzione precedente} other {# esecuzioni precedenti}} dopo modifiche agli stessi file",
         "historyFailed": "Non riuscito in un'esecuzione precedente dopo modifiche simili",
         "linkedDetail": "Collegato al caso {caseId}",
-        "issueDetail": "Collegato a {key}, citato in {count, plural, one {commit {sha}} other {# commit}}"
+        "issueDetail": "Collegato a {key}, citato in {count, plural, =1 {commit {sha}} other {# commit}}"
       },
       "stale": {
         "badge": "Scaduto",

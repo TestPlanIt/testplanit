@@ -4721,7 +4721,7 @@
         "historyDetail": "{count, plural, one {# ejecución anterior} other {# ejecuciones anteriores}} después de cambios en los mismos archivos",
         "historyFailed": "Falló en una ejecución anterior después de cambios similares",
         "linkedDetail": "Vinculado al caso {caseId}",
-        "issueDetail": "Vinculado a {key}, nombrado en {count, plural, one {confirmación {sha}} other {# confirmaciones}}"
+        "issueDetail": "Vinculado a {key}, nombrado en {count, plural, =1 {confirmación {sha}} other {# confirmaciones}}"
       },
       "stale": {
         "badge": "Duro",

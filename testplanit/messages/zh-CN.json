@@ -3359,7 +3359,7 @@
       "promptTitle": "你想做什么？",
       "copying": "正在复制…",
       "copyComplete": "{count, plural, =1 {已复制 1 个案例至 {folder}} other {已复制 # 个案例至 {folder}}}{dest, select, samename {} crossProject { 位于 {projectName}} other {}}",
-      "moveComplete": "将 1 个案例移至 {count, plural, =1 {{folder}} other {将 # 个案例移至 {folder}}}{dest, select, samename {} crossProject { 中 {projectName}} other {}}",
+      "moveComplete": "{count, plural, =1 {已移动 1 个案例至 {folder}} other {已移动 # 个案例至 {folder}}}{dest, select, samename {} crossProject { 位于 {projectName}} other {}}",
       "copyError": "{count, plural, =1 {无法将 1 个案例复制到 {folder}} other {无法将 # 个案例复制到 {folder}}}{dest, select, samename {} crossProject { 中 {projectName}} other {}}",
       "moveError": "{count, plural, =1 {无法将 1 个案例移动到 {folder}} other {无法将 # 个案例移动到 {folder}}}{dest, select, samename {} crossProject { 中 {projectName}} other {}}",
       "copyAlreadyRunning": "另一份拷贝正在制作中，请稍候。",
@@ -4582,7 +4582,7 @@
           "join": "被复制的测试运行及所有副本将加入同一个配置组"
         }
       },
-      "successMessage": "测试运行“{name}”已成功复制。",
+      "successMessage": "测试运行“'{name}'”已成功复制。",
       "errorMessage": "测试运行失败。错误： {error}"
     },
     "removeCasesDialog": {
@@ -4721,7 +4721,7 @@
         "historyDetail": "{count, plural, other {# 次较早的运行}} 对相同文件的更改之后",
         "historyFailed": "在类似变更后的较早运行中失败",
         "linkedDetail": "关联到用例 {caseId}",
-        "issueDetail": "关联到 {key}，在 {count, plural, other {# 个提交}}中命名"
+        "issueDetail": "关联到 {key}，在 {count, plural, =1 {提交 {sha}} other {# 个提交}} 中提及"
       },
       "stale": {
         "badge": "陈旧",
@@ -8200,7 +8200,7 @@
       "clientId": "## OAuth 客户端 ID\n来自您的 OAuth 应用程序配置的客户端 ID。\n\n- 在外部服务的开发者控制台中创建。\n- 用于在 OAuth 流程中识别您的应用程序。\n- 可以安全地在配置文件中共享。",
       "clientSecret": "## OAuth 客户端密钥\n来自您的 OAuth 应用程序配置的客户端密钥。\n\n- 与客户端 ID 一起创建\n- 必须保密且安全\n- 用于验证您的应用程序",
       "personalAccessToken": "## 个人访问令牌\n具有访问外部服务相应权限的个人访问令牌。\n\n- 在您的帐户设置中生成\n- 应具有读写权限\n- 比密码验证更安全",
-      "baseUrl": "## URL 模式\n用于链接到外部问题的 URL 模式。\n\n- 使用 '{issueId}' 作为问题标识符的占位符。\n- 例如：https://example.com/issues/'。{issueId}'。\n- 用于简单的基于 URL 的集成。",
+      "baseUrl": "## URL 模式\n用于链接到外部问题的 URL 模式。\n\n- 使用 '{issueId}' 作为问题标识符的占位符。\n- 例如：https://example.com/issues/'{issueId}'\n- 用于简单的基于 URL 的集成。",
       "organizationUrl": "## 组织 URL\n您的 Azure DevOps 组织 URL。\n\n- 格式：https://dev.azure.com/your-org\n- 必须可从此服务器访问\n- 用于访问 Azure DevOps API",
       "apiKey": "## API 密钥\n用于外部服务身份验证的 API 密钥。\n\n- 在服务的 API 设置中生成\n- 提供对服务的编程访问权限\n- 妥善保管并定期轮换",
       "forgeApiKey": "## Forge API 密钥\n用于在 Atlassian Forge 应用从 Jira 问题中获取测试数据时对其进行身份验证。\n\n- 点击“生成”按钮创建新密钥。\n- 复制密钥并将其粘贴到 Jira 中的 Forge 应用设置中（管理应用 → TestPlanIt 设置）。\n- 重新生成密钥将使之前的密钥失效。",
@@ -8826,7 +8826,7 @@
         "atLeastOneMetricRequired": "至少需要指定一个指标。",
         "invalidCombinationDateLastActive": "“上次活动日期”指标不能与“活动日期”维度合并。",
         "lastActiveDateOnlyWithUser": "“上次活动日期”指标只能与“用户”维度一起使用。",
-        "invalidDimensionCombination": "在测试执行报告中，不能同时使用“{dim1}”和“{dim2}”维度。",
+        "invalidDimensionCombination": "在测试执行报告中，不能同时使用“'{dim1}'”和“'{dim2}'”维度。",
         "startDateRequiredWithEndDate": "当指定结束日期时，必须同时指定开始日期。",
         "endDateMustBeAfterStartDate": "结束日期必须晚于或等于开始日期。"
       },

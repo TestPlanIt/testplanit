@@ -4582,7 +4582,7 @@
           "join": "正在複製的測試運行與每個複本會加入相同的配置群組"
         }
       },
-      "successMessage": "測試運行“{name}”已成功複製。",
+      "successMessage": "測試運行“'{name}'”已成功複製。",
       "errorMessage": "測試運行失敗。錯誤： {error}"
     },
     "removeCasesDialog": {
@@ -4721,7 +4721,7 @@
         "historyDetail": "{count, plural, one {# 次較早的執行} other {# 次較早的執行}} 在對相同檔案的變更之後",
         "historyFailed": "在較早的執行中失敗，經歷類似變更後",
         "linkedDetail": "連結到案例 {caseId}",
-        "issueDetail": "連結到 {key}，在 {count, plural, one {提交 {sha}} other {# 次提交}} 中命名"
+        "issueDetail": "連結到 {key}，在 {count, plural, =1 {提交 {sha}} other {# 次提交}} 中命名"
       },
       "stale": {
         "badge": "陳舊",
@@ -8200,7 +8200,7 @@
       "clientId": "## OAuth 用戶端 ID\n來自您的 OAuth 應用程式設定的客戶端 ID。\n\n- 在外部服務的開發者控制台中建立。\n- 用於在 OAuth 流程中識別您的應用程式。\n- 可以安全地在設定檔中共用。",
       "clientSecret": "## OAuth 用戶端金鑰\n來自您的 OAuth 應用程式設定的用戶端金鑰。\n\n- 與客戶端 ID 一起建立\n- 必須保密且安全\n- 用於驗證您的應用程式",
       "personalAccessToken": "## 個人存取權杖\n具有存取外部服務對應權限的個人存取權令牌。\n\n- 在您的帳戶設定中產生\n- 應具有讀寫權限\n- 比密碼驗證更安全",
-      "baseUrl": "## URL 模式\n用於連結到外部問題的 URL 模式。\n\n- 使用 '{issueId}' 作為問題標識符的佔位符。\n- 例如：https://example.com/issues/'。{issueId}'。\n- 用於簡單的 URL 為基礎的整合。",
+      "baseUrl": "## URL 模式\n用於連結到外部問題的 URL 模式。\n\n- 使用 '{issueId}' 作為問題標識符的佔位符。\n- 例如：https://example.com/issues/'{issueId}'\n- 用於簡單的 URL 為基礎的整合。",
       "organizationUrl": "## 組織 URL\n您的 Azure DevOps 組織 URL。\n\n- 格式：https://dev.azure.com/your-org\n- 必須可從此伺服器存取\n- 用於存取 Azure DevOps API",
       "apiKey": "## API 金鑰\n用於外部服務驗證的 API 金鑰。\n\n- 在服務的 API 設定中產生\n- 提供對服務的程式存取權\n- 妥善保管並定期輪調",
       "forgeApiKey": "## Forge API 金鑰\n用於在 Atlassian Forge 應用程式從 Jira 問題中取得測試資料時對其進行驗證。\n\n- 點選「產生」按鈕建立新金鑰。\n- 複製金鑰並將其貼上到 Jira 中的 Forge 應用程式設定中（管理應用程式 → TestPlanIt 設定）。\n- 重新產生金鑰將使先前的金鑰失效。",
@@ -8826,7 +8826,7 @@
         "atLeastOneMetricRequired": "至少需要指定一個指標。",
         "invalidCombinationDateLastActive": "「上次活動日期」指標不能與「活動日期」維度合併。",
         "lastActiveDateOnlyWithUser": "「上次活動日期」指標只能與「使用者」維度一起使用。",
-        "invalidDimensionCombination": "在測試執行報告中，不能同時使用「{dim1}」和「{dim2}」維度。",
+        "invalidDimensionCombination": "在測試執行報告中，不能同時使用「'{dim1}'」和「'{dim2}'」維度。",
         "startDateRequiredWithEndDate": "當指定結束日期時，必須同時指定開始日期。",
         "endDateMustBeAfterStartDate": "結束日期必須晚於或等於開始日期。"
       },

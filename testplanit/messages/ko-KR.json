@@ -3358,10 +3358,10 @@
       "move": "이동하다",
       "promptTitle": "무엇을 하고 싶으세요?",
       "copying": "… 복사 중",
-      "copyComplete": "{count, plural, =1 {케이스 1개를 {folder}} other {에 복사했습니다. #개의 케이스를 {folder}}}{dest, select, samename {} crossProject { 에 {projectName}} other {}}에 복사했습니다.",
-      "moveComplete": "{count, plural, =1 {1개의 케이스를 {folder}} other {로 이동했습니다. #개의 케이스를 {folder}}}{dest, select, samename {} crossProject { {projectName}} other {}}로 이동했습니다.",
+      "copyComplete": "{count, plural, =1 {케이스 1개를 {folder} 폴더} other {케이스 #개를 {folder} 폴더}}{dest, select, samename {} crossProject {({projectName} 프로젝트)} other {}}에 복사했습니다",
+      "moveComplete": "{count, plural, =1 {케이스 1개를 {folder} 폴더} other {케이스 #개를 {folder} 폴더}}{dest, select, samename {} crossProject {({projectName} 프로젝트)} other {}}로 이동했습니다",
       "copyError": "{count, plural, =1 {{folder}(으)로 케이스 1개를 복사하지 못했습니다} other {{folder}(으)로 케이스 #개를 복사하지 못했습니다}}{dest, select, samename {} crossProject { ({projectName})} other {}}",
-      "moveError": "{count, plural, =1 {1개의 케이스를 {folder}} other {로 이동하는 데 실패했습니다. #개의 케이스를 {folder}}}{dest, select, samename {} crossProject { 로 이동하는 데 실패했습니다. {projectName}} other {}}",
+      "moveError": "{count, plural, =1 {케이스 1개를 {folder} 폴더} other {케이스 #개를 {folder} 폴더}}{dest, select, samename {} crossProject {({projectName} 프로젝트)} other {}}로 이동하지 못했습니다",
       "copyAlreadyRunning": "다른 복사본 제작이 이미 진행 중입니다. 완료될 때까지 잠시 기다려 주십시오.",
       "currentSuffix": "(현재의)",
       "moveDisabledSameFolder": "케이스들은 이미 이 폴더에 있습니다.",
@@ -4721,7 +4721,7 @@
         "historyDetail": "같은 파일에 대한 변경 후 {count, plural, one {# 이전 실행} other {# 이전 실행들}}",
         "historyFailed": "유사한 변경 후 이전 실행에서 실패",
         "linkedDetail": "케이스 {caseId}에 연결됨",
-        "issueDetail": "{key}에 연결되어 {count, plural, one {커밋 {sha}} other {# 커밋들}}에서 이름 지어집니다"
+        "issueDetail": "{key}에 연결되어 {count, plural, =1 {커밋 {sha}} other {# 커밋들}}에서 이름 지어집니다"
       },
       "stale": {
         "badge": "오래됨",

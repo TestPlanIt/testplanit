@@ -4721,7 +4721,7 @@
         "historyDetail": "{count, plural, one {# exécution antérieure} other {# exécutions antérieures}} après les modifications des mêmes fichiers",
         "historyFailed": "Échoué dans une exécution antérieure après des modifications similaires",
         "linkedDetail": "Lié au cas {caseId}",
-        "issueDetail": "Lié à {key}, nommé dans {count, plural, one {le commit {sha}} other {# commits}}"
+        "issueDetail": "Lié à {key}, nommé dans {count, plural, =1 {le commit {sha}} other {# commits}}"
       },
       "stale": {
         "badge": "Vicié",

@@ -4721,7 +4721,7 @@
         "historyDetail": "{count, plural, one {# تشغيل سابق} two {تشغيلان سابقان} few {# تشغيلات سابقة} many {# تشغيلًا سابقًا} other {# تشغيل سابق}} بعد التغييرات على نفس الملفات",
         "historyFailed": "فشلت في تشغيل سابق بعد تغييرات مماثلة",
         "linkedDetail": "مرتبطة بالحالة {caseId}",
-        "issueDetail": "مرتبطة بـ {key}، مسماة في {count, plural, one {التزام {sha}} two {التزامين} few {# التزامات} many {# التزامًا} other {# التزام}}"
+        "issueDetail": "مرتبطة بـ {key}، مسماة في {count, plural, =1 {التزام {sha}} two {التزامين} few {# التزامات} many {# التزامًا} other {# التزام}}"
       },
       "stale": {
         "badge": "قديم",

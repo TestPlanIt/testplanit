@@ -3358,10 +3358,10 @@
       "move": "動く",
       "promptTitle": "何をしたいですか？",
       "copying": "… をコピーしています",
-      "copyComplete": "{count, plural, =1 {1件のケースを {folder}にコピーしました} other {#件のケースを {folder}にコピーしました}}{dest, select, samename {} crossProject { を {projectName}} other {}} にコピーしました",
-      "moveComplete": "{count, plural, =1 {1件のケースを {folder}に移動しました。} other {#件のケースを {folder}に移動しました。}}{dest, select, samename {} crossProject { を {projectName}} other {}}に移動しました。",
-      "copyError": "{count, plural, =1 {1 つのケースを {folder}にコピーできませんでした} other {# つのケースを {folder}}}{dest, select, samename {} crossProject { にコピーできませんでした {projectName}} other {}} にコピーできませんでした",
-      "moveError": "{count, plural, =1 {1件のケースを {folder}} other {に移動できませんでした。#件のケースを {folder}}}{dest, select, samename {} crossProject { に {projectName}} other {}} に移動できませんでした。",
+      "copyComplete": "{count, plural, =1 {1件のケースを {folder}} other {#件のケースを {folder}}}{dest, select, samename {} crossProject {（プロジェクト：{projectName}）} other {}}にコピーしました",
+      "moveComplete": "{count, plural, =1 {1件のケースを {folder}} other {#件のケースを {folder}}}{dest, select, samename {} crossProject {（プロジェクト：{projectName}）} other {}}に移動しました",
+      "copyError": "{count, plural, =1 {1件のケースを {folder}} other {#件のケースを {folder}}}{dest, select, samename {} crossProject {（プロジェクト：{projectName}）} other {}}にコピーできませんでした",
+      "moveError": "{count, plural, =1 {1件のケースを {folder}} other {#件のケースを {folder}}}{dest, select, samename {} crossProject {（プロジェクト：{projectName}）} other {}}に移動できませんでした",
       "copyAlreadyRunning": "別のコピーの作成が既に始まっています。完成までしばらくお待ちください。",
       "currentSuffix": "（現在）",
       "moveDisabledSameFolder": "ケースは既にこのフォルダにあります",
@@ -4721,7 +4721,7 @@
         "historyDetail": "{count, plural, one {# 前の実行} other {# 前の実行}} 同じファイルへの変更後",
         "historyFailed": "同様の変更後の前の実行で失敗",
         "linkedDetail": "ケース{caseId}にリンク",
-        "issueDetail": "{key}にリンク。{count, plural, one {コミット{sha}} other {# コミット}}で名前が付けられています"
+        "issueDetail": "{key}にリンク。{count, plural, =1 {コミット{sha}} other {# コミット}}で名前が付けられています"
       },
       "stale": {
         "badge": "古い",

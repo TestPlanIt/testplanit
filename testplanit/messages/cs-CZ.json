@@ -4721,7 +4721,7 @@
         "historyDetail": "{count, plural, one {# dřívější běh} few {# dřívější běhy} many {# dřívějšího běhu} other {# dřívějších běhů}} po změnách stejných souborů",
         "historyFailed": "Selhalo v dřívějším běhu po podobných změnách",
         "linkedDetail": "Propojeno s případem {caseId}",
-        "issueDetail": "Propojeno s {key}, pojmenováno v {count, plural, one {commitu {sha}} other {# commitech}}"
+        "issueDetail": "Propojeno s {key}, pojmenováno v {count, plural, =1 {commitu {sha}} other {# commitech}}"
       },
       "stale": {
         "badge": "Zastaralé",

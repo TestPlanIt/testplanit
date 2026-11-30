@@ -4721,7 +4721,7 @@
         "historyDetail": "{count, plural, one {# execução anterior} other {# execuções anteriores}} após alterações aos mesmos arquivos",
         "historyFailed": "Falha em uma execução anterior após alterações semelhantes",
         "linkedDetail": "Vinculado ao caso {caseId}",
-        "issueDetail": "Vinculado a {key}, nomeado em {count, plural, one {commit {sha}} other {# commits}}"
+        "issueDetail": "Vinculado a {key}, nomeado em {count, plural, =1 {commit {sha}} other {# commits}}"
       },
       "stale": {
         "badge": "Antigo",

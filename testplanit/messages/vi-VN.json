@@ -4721,7 +4721,7 @@
         "historyDetail": "{count, plural, one {# lần chạy trước} other {# lần chạy trước}} sau khi thay đổi cùng một tệp",
         "historyFailed": "Thất bại trong một lần chạy trước sau các thay đổi tương tự",
         "linkedDetail": "Được liên kết với trường hợp {caseId}",
-        "issueDetail": "Được liên kết với {key}, được đặt tên trong {count, plural, one {cam kết {sha}} other {# cam kết}}"
+        "issueDetail": "Được liên kết với {key}, được đặt tên trong {count, plural, =1 {cam kết {sha}} other {# cam kết}}"
       },
       "stale": {
         "badge": "Cũ",
