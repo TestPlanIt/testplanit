@@ -1,3 +1,11 @@
+## [1.3.0-beta.19](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.18...v1.3.0-beta.19) (2026-11-30)
+
+### Bug Fixes
+
+* **attachments:** a dead storage scan no longer disables the Scan button ([9afbe2d](https://github.com/TestPlanIt/testplanit/commit/9afbe2dc35301d8cda0e910befd739718821eae3))
+* **attachments:** storage scan no longer runs out of memory on large instances ([d7c5400](https://github.com/TestPlanIt/testplanit/commit/d7c5400d8dc3ea7735f8306662e63f1b1d934ee2))
+* **workers:** give the storage scan worker a 1G memory ceiling ([307e902](https://github.com/TestPlanIt/testplanit/commit/307e902910269ec2dce8ba360e5b663fe7b73826))
+
 ## [1.3.0-beta.18](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.17...v1.3.0-beta.18) (2026-11-30)
 
 ### Features
