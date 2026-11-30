@@ -1,22 +1,25 @@
 import { Job } from "bullmq";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { runStorageScan, update, updateProgress } = vi.hoisted(() => ({
-  runStorageScan: vi.fn(),
-  update: vi.fn(),
-  updateProgress: vi.fn(),
-}));
+const { runStorageScan, update, updateMany, updateProgress } = vi.hoisted(
+  () => ({
+    runStorageScan: vi.fn(),
+    update: vi.fn(),
+    updateMany: vi.fn(),
+    updateProgress: vi.fn(),
+  })
+);
 
 vi.mock("../lib/services/storageScan", () => ({ runStorageScan }));
 vi.mock("../lib/valkey", () => ({ default: null }));
 vi.mock("../lib/multiTenantDb", () => ({
   disconnectAllTenantClients: vi.fn(),
-  getDbClientForJob: vi.fn(),
+  getDbClientForJob: () => ({ storageScan: { updateMany } }),
   isMultiTenantMode: () => false,
   validateMultiTenantJobData: vi.fn(),
 }));
 
-import { processStorageScan } from "./storageScanWorker";
+import { markScanFailed, processStorageScan } from "./storageScanWorker";
 
 const db = { storageScan: { update } } as any;
 const job = {
@@ -81,5 +84,35 @@ describe("processStorageScan", () => {
         error: "AWS_BUCKET_NAME is not set",
       }),
     });
+  });
+});
+
+describe("markScanFailed", () => {
+  it("fails a scan whose worker died, and leaves a settled scan alone", async () => {
+    updateMany.mockResolvedValue({ count: 1 });
+
+    await markScanFailed(
+      { scanId: 9 },
+      new Error("job stalled more than allowable limit")
+    );
+
+    expect(updateMany).toHaveBeenCalledWith({
+      where: { id: 9, status: "RUNNING" },
+      data: {
+        status: "FAILED",
+        finishedAt: expect.any(Date),
+        error: "job stalled more than allowable limit",
+      },
+    });
+  });
+
+  it("does not throw when the row cannot be updated", async () => {
+    updateMany.mockRejectedValue(new Error("db down"));
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    await expect(
+      markScanFailed({ scanId: 9 }, new Error("boom"))
+    ).resolves.toBeUndefined();
+    spy.mockRestore();
   });
 });

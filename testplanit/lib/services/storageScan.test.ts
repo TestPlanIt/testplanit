@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { send, audit, executed, canned } = vi.hoisted(() => ({
+const { send, audit, executed, canned, stored } = vi.hoisted(() => ({
   send: vi.fn(),
   audit: vi.fn(),
   /** Every raw statement sent, as compiled SQL. */
@@ -11,6 +11,8 @@ const { send, audit, executed, canned } = vi.hoisted(() => ({
     text: [] as { text: string }[],
     urls: [] as { url: string }[],
   },
+  /** StorageObject as the scan's raw statements leave it: key → row. */
+  stored: new Map<string, { size: number; status: string }>(),
 }));
 
 vi.mock("~/lib/s3Client", () => ({ getS3Client: () => ({ send }) }));
@@ -34,7 +36,36 @@ class CannedDriver extends DummyDriver {
           return { rows: canned.columns };
         }
         if (compiled.sql.includes("LIKE ANY")) return { rows: canned.urls };
-        if (compiled.sql.includes("concat_ws")) return { rows: canned.text };
+        if (compiled.sql.includes('INSERT INTO "StorageObject"')) {
+          const p = compiled.parameters;
+          for (let i = 0; i < p.length; i += 6) {
+            stored.set(p[i], { size: p[i + 1], status: p[i + 4] });
+          }
+          return { rows: [] };
+        }
+        if (compiled.sql.includes('UPDATE "StorageObject"')) {
+          const keys = (compiled.parameters[0] as string[]).filter((key) =>
+            stored.has(key)
+          );
+          for (const key of keys) stored.get(key)!.status = "REFERENCED";
+          return { rows: keys.map((key) => ({ key })) };
+        }
+        if (compiled.sql.includes("coalesce(sum(")) {
+          const orphans = [...stored.values()].filter(
+            (row) => row.status === "ORPHAN"
+          );
+          return {
+            rows: [
+              {
+                count: String(orphans.length),
+                bytes: String(orphans.reduce((sum, row) => sum + row.size, 0)),
+              },
+            ],
+          };
+        }
+        if (compiled.sql.includes("concat_ws")) {
+          return { rows: canned.text.map(({ text }) => ({ mention: text })) };
+        }
         return { rows: [] };
       },
       streamQuery: async function* () {},
@@ -78,6 +109,7 @@ const object = (key: string, size = 10, lastModified = OLD) => ({
 beforeEach(() => {
   vi.clearAllMocks();
   executed.length = 0;
+  stored.clear();
   canned.columns = [{ table: "Projects", column: "docs" }];
   canned.text = [];
   canned.urls = [];
@@ -124,11 +156,7 @@ describe("runStorageScan", () => {
       missingCount: 2,
     });
 
-    const insert = executed.find((statement) =>
-      statement.sql.includes('INSERT INTO "StorageObject"')
-    )!;
-    const statusOf = (key: string) =>
-      insert.parameters[insert.parameters.indexOf(key) + 4];
+    const statusOf = (key: string) => stored.get(key)?.status;
     expect(statusOf("uploads/attachments/kept.png")).toBe("REFERENCED");
     expect(statusOf("uploads/attachments/stray.png")).toBe("ORPHAN");
     expect(statusOf("uploads/attachments/new.png")).toBe("ORPHAN");
@@ -204,6 +232,47 @@ describe("runStorageScan", () => {
     expect(send.mock.calls[1]![0].input.ContinuationToken).toBe("next");
   });
 
+  it("checks attachments against the bucket a batch at a time", async () => {
+    const db = fakeDb();
+    const page = (from: number) =>
+      Array.from({ length: 2000 }, (_, i) => ({
+        id: from + i,
+        url: `/api/storage/uploads/attachments/${from + i}.png`,
+      }));
+    db.attachments.findMany
+      .mockResolvedValueOnce(page(1))
+      .mockResolvedValueOnce(page(2001))
+      .mockResolvedValueOnce([]);
+    send.mockResolvedValue({
+      Contents: [
+        object("uploads/attachments/1.png"),
+        object("uploads/attachments/2500.png"),
+        object("uploads/attachments/stray.png"),
+      ],
+    });
+
+    const result = await runStorageScan(db as any, 3);
+
+    expect(db.attachments.findMany).toHaveBeenCalledTimes(3);
+    expect(db.attachments.findMany.mock.calls[1]![0].where.id).toEqual({
+      gt: 2000,
+    });
+    expect(result).toMatchObject({ orphanCount: 1, missingCount: 3998 });
+    expect(stored.get("uploads/attachments/2500.png")?.status).toBe(
+      "REFERENCED"
+    );
+    expect(db.storageMissingFile.createMany).toHaveBeenCalledTimes(2);
+  });
+
+  it("has the database pick the mentions out rather than return whole rows", async () => {
+    await runStorageScan(fakeDb() as any, 1).catch(() => {});
+    const search = executed.find((statement) =>
+      statement.sql.includes("concat_ws")
+    )!;
+    expect(search.sql).toContain("SELECT DISTINCT (regexp_matches(");
+    expect(search.parameters).toContain("uploads/[^\"'\\\\<>?#]+");
+  });
+
   it("never reads the logs or the raw import staging for references", async () => {
     await runStorageScan(fakeDb() as any, 1).catch(() => {});
     const lookup = executed.find((statement) =>
@@ -215,6 +284,17 @@ describe("runStorageScan", () => {
         "DataChangeLog",
         "TestmoImportStaging",
       ])
+    );
+  });
+
+  it("does not search attachment URLs as text, which the scan reads already", async () => {
+    await runStorageScan(fakeDb() as any, 1).catch(() => {});
+    const lookup = executed.find((statement) =>
+      statement.sql.includes("information_schema")
+    )!;
+    expect(lookup.sql).toContain("AND NOT (c.table_name =");
+    expect(lookup.parameters).toEqual(
+      expect.arrayContaining(["Attachments", "url"])
     );
   });
 });

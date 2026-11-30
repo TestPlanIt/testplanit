@@ -75,6 +75,33 @@ export async function processStorageScan(
   }
 }
 
+/**
+ * Record a failed job on its scan, when the job's own handling never ran: a
+ * worker killed mid-scan leaves the job to stall, and the scan would
+ * otherwise read RUNNING until it goes stale. A scan already settled is left
+ * as it is. Exported for testing.
+ */
+export async function markScanFailed(
+  data: StorageScanJobData,
+  error: Error
+): Promise<void> {
+  try {
+    await getDbClientForJob(data).storageScan.updateMany({
+      where: { id: data.scanId, status: "RUNNING" },
+      data: {
+        status: "FAILED",
+        finishedAt: new Date(),
+        error: error.message,
+      },
+    });
+  } catch (updateError) {
+    console.error(
+      `Could not record the failure of storage scan ${data.scanId}:`,
+      updateError
+    );
+  }
+}
+
 let worker: Worker<StorageScanJobData, StorageScanResult> | null = null;
 
 export function startStorageScanWorker() {
@@ -105,6 +132,7 @@ export function startStorageScanWorker() {
 
   worker.on("failed", (job, err) => {
     console.error(`Storage-scan job ${job?.id} failed:`, err.message);
+    if (job) void markScanFailed(job.data, err);
   });
 
   worker.on("error", (err) => {

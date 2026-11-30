@@ -34,6 +34,13 @@ export function classifyStorageObject(
  * too much only adds a string no object is named; reading too little would
  * call a file in use an orphan.
  */
+/**
+ * A storage key's mention in text, as a regular expression source that reads
+ * the same in JavaScript and in Postgres, so the database can pick the
+ * mentions out of a table and hand back only those.
+ */
+export const STORAGE_KEY_MENTION = "uploads/[^\"'\\\\<>?#]+";
+
 export function storageKeysIn(text: string): string[] {
   const keys = new Set<string>();
   const add = (value: string) => {
@@ -44,7 +51,7 @@ export function storageKeysIn(text: string): string[] {
       // Not valid encoding: the key as written is all there is.
     }
   };
-  for (const match of text.matchAll(/uploads\/[^"'\\<>?#]+/g)) {
+  for (const match of text.matchAll(new RegExp(STORAGE_KEY_MENTION, "g"))) {
     add(match[0]);
     const short = match[0].match(/^[^\s)\]]+/);
     if (short) add(short[0]);

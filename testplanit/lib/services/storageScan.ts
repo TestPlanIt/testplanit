@@ -8,6 +8,7 @@ import type { DbClient } from "~/lib/zenstack";
 import { LINK_MIME_TYPE } from "./adminAttachmentRules";
 import {
   classifyStorageObject,
+  STORAGE_KEY_MENTION,
   STORAGE_ROOT,
   storageFolderOf,
   storageKeysIn,
@@ -33,6 +34,13 @@ const UNSEARCHED_TABLES = [
   "_prisma_migrations",
 ];
 
+/**
+ * The attachment's own URL: the scan reads every attachment's file from it
+ * already, and searching it again (run together with the name and note)
+ * would only hold a second copy of a million keys.
+ */
+const UNSEARCHED_COLUMN = { table: "Attachments", column: "url" };
+
 function batches<T>(items: T[], size: number): T[][] {
   const out: T[][] = [];
   for (let start = 0; start < items.length; start += size) {
@@ -47,21 +55,18 @@ function bucketName(): string {
   return bucket;
 }
 
-/** Every attachment's file, as storage key → the attachments stored there. */
-interface AttachmentKeys {
-  /** Every key an attachment refers to, with the attachments that do. */
-  keys: Map<string, number[]>;
-  /**
-   * Attachments whose URL is served by another storage host. They keep an
-   * object of the same key alive, but this bucket cannot say their file is
-   * missing.
-   */
-  servedElsewhere: Set<number>;
+/** One batch of attachments, with the storage key each one's file is at. */
+interface AttachmentBatch {
+  files: { id: number; key: string; servedElsewhere: boolean }[];
 }
 
-async function attachmentKeys(db: DbClient): Promise<AttachmentKeys> {
-  const keys = new Map<string, number[]>();
-  const servedElsewhere = new Set<number>();
+/**
+ * Every attachment's file, a batch at a time: there can be a million of them,
+ * too many to hold at once.
+ */
+async function* attachmentBatches(
+  db: DbClient
+): AsyncGenerator<AttachmentBatch> {
   let after = 0;
   for (;;) {
     const rows = await db.attachments.findMany({
@@ -70,18 +75,44 @@ async function attachmentKeys(db: DbClient): Promise<AttachmentKeys> {
       orderBy: { id: "asc" },
       take: DB_BATCH,
     });
+    const files: AttachmentBatch["files"] = [];
     for (const row of rows) {
       const key = storageKeyForSrc(row.url);
       if (!key) continue;
-      if (isOnAnotherHost(row.url)) servedElsewhere.add(row.id);
-      const ids = keys.get(key);
-      if (ids) ids.push(row.id);
-      else keys.set(key, [row.id]);
+      // A URL served by another storage host keeps an object of the same key
+      // alive, but this bucket cannot say its file is missing.
+      files.push({
+        id: row.id,
+        key,
+        servedElsewhere: isOnAnotherHost(row.url),
+      });
     }
+    if (files.length > 0) yield { files };
     const last = rows.at(-1);
-    if (!last || rows.length < DB_BATCH) return { keys, servedElsewhere };
+    if (!last || rows.length < DB_BATCH) return;
     after = last.id;
   }
+}
+
+/**
+ * Mark the objects among `keys` as in use, and say which of them the bucket
+ * holds.
+ */
+async function markReferenced(
+  db: DbClient,
+  keys: string[]
+): Promise<Set<string>> {
+  const present = new Set<string>();
+  for (const batch of batches([...new Set(keys)], DB_BATCH)) {
+    const { rows } = await sql<{ key: string }>`
+      UPDATE "StorageObject"
+      SET "status" = 'REFERENCED'::"StorageObjectStatus"
+      WHERE "key" = ANY(${batch}::text[])
+      RETURNING "key"
+    `.execute(db.$qb);
+    for (const row of rows) present.add(row.key);
+  }
+  return present;
 }
 
 /**
@@ -98,6 +129,8 @@ export async function keysNamedInText(db: DbClient): Promise<Set<string>> {
       AND t.table_type = 'BASE TABLE'
       AND c.data_type IN ('text', 'character varying', 'json', 'jsonb')
       AND c.table_name NOT IN (${sql.join(UNSEARCHED_TABLES)})
+      AND NOT (c.table_name = ${UNSEARCHED_COLUMN.table}
+               AND c.column_name = ${UNSEARCHED_COLUMN.column})
     ORDER BY c.table_name, c.ordinal_position
   `.execute(db.$qb);
 
@@ -110,17 +143,19 @@ export async function keysNamedInText(db: DbClient): Promise<Set<string>> {
 
   const keys = new Set<string>();
   for (const [table, tableColumns] of byTable) {
-    // One pass over the table, whatever its number of text columns.
+    // One pass over the table, whatever its number of text columns. Postgres
+    // picks the mentions out and returns each once: the rows themselves (rich
+    // text, version snapshots) can run to gigabytes, the mentions cannot.
     const text = sql`concat_ws(' ', ${sql.join(
       tableColumns.map((column) => sql`${sql.ref(column)}::text`)
     )})`;
-    const { rows } = await sql<{ text: string }>`
-      SELECT ${text} AS "text"
+    const { rows } = await sql<{ mention: string }>`
+      SELECT DISTINCT (regexp_matches(${text}, ${STORAGE_KEY_MENTION}, 'g'))[1] AS "mention"
       FROM ${sql.table(table)}
       WHERE ${text} LIKE '%uploads/%'
     `.execute(db.$qb);
     for (const row of rows) {
-      for (const key of storageKeysIn(row.text)) keys.add(key);
+      for (const key of storageKeysIn(row.mention)) keys.add(key);
     }
   }
   return keys;
@@ -166,6 +201,11 @@ export interface StorageScanResult {
  * Compare the bucket with the database: record every object under `uploads/`
  * with whether anything refers to it, and every attachment whose file is not
  * there. Replaces the previous scan's findings.
+ *
+ * The bucket and the attachments can each run to a million entries, so
+ * neither is held in memory: the listing goes into StorageObject as it is
+ * read, and the attachments are then checked against that table a batch at a
+ * time.
  */
 export async function runStorageScan(
   db: DbClient,
@@ -176,9 +216,8 @@ export async function runStorageScan(
   const s3 = getS3Client();
   const now = new Date();
 
-  const { keys: attachments, servedElsewhere } = await attachmentKeys(db);
+  // Only a few hundred keys: images in rich text, avatars, import files.
   const others = await otherReferencedKeys(db);
-  const found = new Set<string>();
   const result: StorageScanResult = {
     objectCount: 0,
     objectBytes: 0,
@@ -209,16 +248,10 @@ export async function runStorageScan(
     );
     if (objects.length > 0) {
       const values = objects.map((object) => {
-        const status = classifyStorageObject(
-          attachments.has(object.key) || others.has(object.key)
-        );
-        found.add(object.key);
         result.objectCount += 1;
         result.objectBytes += object.size;
-        if (status === "ORPHAN") {
-          result.orphanCount += 1;
-          result.orphanBytes += object.size;
-        }
+        // Attachments mark theirs once the whole bucket is in.
+        const status = classifyStorageObject(others.has(object.key));
         return sql`(${object.key}, ${object.size}, ${object.lastModified}, ${storageFolderOf(object.key)}, ${status}::"StorageObjectStatus", ${scanId})`;
       });
       await sql`
@@ -240,19 +273,28 @@ export async function runStorageScan(
   // What the last scan saw and this one did not is no longer in the bucket.
   await db.storageObject.deleteMany({ where: { scanId: { not: scanId } } });
 
-  const missing: { attachmentId: number; key: string; scanId: number }[] = [];
-  for (const [key, ids] of attachments) {
-    if (found.has(key)) continue;
-    for (const attachmentId of ids) {
-      if (servedElsewhere.has(attachmentId)) continue;
-      missing.push({ attachmentId, key, scanId });
+  await db.storageMissingFile.deleteMany({});
+  for await (const { files } of attachmentBatches(db)) {
+    const present = await markReferenced(
+      db,
+      files.map((file) => file.key)
+    );
+    const missing = files
+      .filter((file) => !present.has(file.key) && !file.servedElsewhere)
+      .map((file) => ({ attachmentId: file.id, key: file.key, scanId }));
+    if (missing.length > 0) {
+      await db.storageMissingFile.createMany({ data: missing });
+      result.missingCount += missing.length;
     }
   }
-  await db.storageMissingFile.deleteMany({});
-  for (const batch of batches(missing, DB_BATCH)) {
-    await db.storageMissingFile.createMany({ data: batch });
-  }
-  result.missingCount = missing.length;
+
+  const { rows } = await sql<{ count: string; bytes: string }>`
+    SELECT count(*) AS "count", coalesce(sum("size"), 0) AS "bytes"
+    FROM "StorageObject"
+    WHERE "status" = 'ORPHAN'::"StorageObjectStatus"
+  `.execute(db.$qb);
+  result.orphanCount = Number(rows[0]?.count ?? 0);
+  result.orphanBytes = Number(rows[0]?.bytes ?? 0);
 
   return result;
 }
