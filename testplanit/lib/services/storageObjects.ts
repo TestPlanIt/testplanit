@@ -133,7 +133,27 @@ export interface StorageScanState {
   folders: StorageFolderSummary[];
 }
 
+/**
+ * Give up on any scan that has run too long to still be alive. The page will
+ * not offer a new scan while one reads RUNNING, so this runs whenever the
+ * page asks, not only when a scan is started.
+ */
+async function failStaleScans(): Promise<void> {
+  await db.storageScan.updateMany({
+    where: {
+      status: "RUNNING",
+      startedAt: { lt: new Date(Date.now() - STALE_SCAN_MS) },
+    },
+    data: {
+      status: "FAILED",
+      finishedAt: new Date(),
+      error: "The scan stopped without finishing.",
+    },
+  });
+}
+
 export async function getStorageScanState(): Promise<StorageScanState> {
+  await failStaleScans();
   const [scan, byFolder] = await Promise.all([
     db.storageScan.findFirst({ orderBy: { id: "desc" } }),
     db.storageObject.groupBy({
@@ -192,23 +212,12 @@ export async function startStorageScan(
   const queue = getStorageScanQueue();
   if (!queue) return { started: false, reason: "queueUnavailable" };
 
+  await failStaleScans();
   const running = await db.storageScan.findFirst({
     where: { status: "RUNNING" },
     orderBy: { id: "desc" },
   });
-  if (running) {
-    if (Date.now() - running.startedAt.getTime() < STALE_SCAN_MS) {
-      return { started: false, reason: "alreadyRunning" };
-    }
-    await db.storageScan.updateMany({
-      where: { status: "RUNNING" },
-      data: {
-        status: "FAILED",
-        finishedAt: new Date(),
-        error: "The scan stopped without finishing.",
-      },
-    });
-  }
+  if (running) return { started: false, reason: "alreadyRunning" };
 
   const scan = await db.storageScan.create({
     data: { startedById: userId },

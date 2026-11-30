@@ -155,6 +155,21 @@ describe("getStorageScanState", () => {
       },
     ]);
   });
+
+  it("gives up on a scan that has run for hours, so the page can start another", async () => {
+    storageScan.findFirst.mockResolvedValue(null);
+    storageObject.groupBy.mockResolvedValue([]);
+
+    await getStorageScanState();
+
+    expect(storageScan.updateMany).toHaveBeenCalledWith({
+      where: { status: "RUNNING", startedAt: { lt: expect.any(Date) } },
+      data: expect.objectContaining({ status: "FAILED" }),
+    });
+    expect(storageScan.updateMany).toHaveBeenCalledBefore(
+      storageScan.findFirst
+    );
+  });
 });
 
 describe("startStorageScan", () => {
@@ -185,18 +200,15 @@ describe("startStorageScan", () => {
     expect(add).not.toHaveBeenCalled();
   });
 
-  it("gives up on a scan that has run for hours and starts a new one", async () => {
-    storageScan.findFirst.mockResolvedValue({
-      id: 4,
-      startedAt: new Date(Date.now() - 3 * 60 * 60 * 1000),
-    });
-
+  it("gives up on a scan that has run for hours before starting a new one", async () => {
     expect((await startStorageScan("admin-1")).started).toBe(true);
-    expect(storageScan.updateMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { status: "RUNNING" },
-        data: expect.objectContaining({ status: "FAILED" }),
-      })
+    const where = storageScan.updateMany.mock.calls[0]![0].where;
+    expect(where.status).toBe("RUNNING");
+    const age = Date.now() - where.startedAt.lt.getTime();
+    expect(age).toBeGreaterThanOrEqual(2 * 60 * 60 * 1000);
+    expect(age).toBeLessThan(2 * 60 * 60 * 1000 + 5_000);
+    expect(storageScan.updateMany).toHaveBeenCalledBefore(
+      storageScan.findFirst
     );
   });
 
