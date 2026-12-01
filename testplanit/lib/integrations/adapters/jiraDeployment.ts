@@ -1,4 +1,5 @@
 import { Buffer } from "node:buffer";
+import { trackerFetch } from "../trackerFetch";
 
 /**
  * Jira deployment flavors supported by the adapter.
@@ -49,10 +50,13 @@ export async function detectJiraDeployment(
 
   try {
     const signal = AbortSignal.timeout(SERVER_INFO_TIMEOUT_MS);
-    const response = await fetch(`${normalizedBase}/rest/api/2/serverInfo`, {
-      headers: { Accept: "application/json", ...authHeaders },
-      signal,
-    });
+    const response = await trackerFetch(
+      `${normalizedBase}/rest/api/2/serverInfo`,
+      {
+        headers: { Accept: "application/json", ...authHeaders },
+        signal,
+      }
+    );
     if (response.ok) {
       const body = await response.json();
       const deploymentType = String(body?.deploymentType ?? "").toLowerCase();

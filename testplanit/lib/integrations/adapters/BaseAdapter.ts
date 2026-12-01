@@ -9,6 +9,7 @@ import {
   UpdateIssueData,
   WebhookData,
 } from "./IssueAdapter";
+import { trackerFetch } from "../trackerFetch";
 
 /**
  * HTTP failure raised inside the retry loop. The message keeps the
@@ -351,7 +352,7 @@ export abstract class BaseAdapter implements IssueAdapter {
           this.requestTimeout
         );
         try {
-          const res = await fetch(url, {
+          const res = await trackerFetch(url, {
             ...options,
             headers,
             signal: controller.signal,
@@ -413,7 +414,7 @@ export abstract class BaseAdapter implements IssueAdapter {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), this.requestTimeout);
     try {
-      const response = await fetch(url, {
+      const response = await trackerFetch(url, {
         headers: this.buildAuthHeaders(),
         signal: controller.signal,
       });

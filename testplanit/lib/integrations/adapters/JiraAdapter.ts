@@ -41,6 +41,7 @@ import {
   integrationErrorFromStatus,
   isDeadRefreshTokenResponse,
 } from "../errors";
+import { trackerFetch } from "../trackerFetch";
 
 /**
  * Board -> project ownership is near-static (boards rarely move between
@@ -317,7 +318,7 @@ export class JiraAdapter extends BaseAdapter {
       // Explicit deployment override short-circuits auto-detection.
       if (this.deploymentResolved) {
         reapplyScheme();
-        const response = await fetch(
+        const response = await trackerFetch(
           `${this.baseUrl}/rest/api/${this.apiVersion}/myself`,
           { headers }
         );
@@ -334,10 +335,13 @@ export class JiraAdapter extends BaseAdapter {
         // server-side fetch (undici) returns the 3xx response itself, which
         // is non-OK; any non-OK v3 result (404, 401, or that 3xx) triggers
         // serverInfo detection.
-        const v3Response = await fetch(`${this.baseUrl}/rest/api/3/myself`, {
-          headers,
-          redirect: "manual",
-        });
+        const v3Response = await trackerFetch(
+          `${this.baseUrl}/rest/api/3/myself`,
+          {
+            headers,
+            redirect: "manual",
+          }
+        );
         if (v3Response.ok) {
           this.deployment = "cloud";
           this.apiVersion = "3";
@@ -354,7 +358,7 @@ export class JiraAdapter extends BaseAdapter {
             // A PAT on DC is Bearer even when an email was supplied —
             // re-resolve and rebuild the header before the v2 probe.
             reapplyScheme();
-            const v2Response = await fetch(
+            const v2Response = await trackerFetch(
               `${this.baseUrl}/rest/api/2/myself`,
               { headers }
             );
@@ -538,19 +542,22 @@ export class JiraAdapter extends BaseAdapter {
     refreshToken?: string;
     expiresAt?: Date;
   }> {
-    const response = await fetch("https://auth.atlassian.com/oauth/token", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        grant_type: "authorization_code",
-        client_id: this.clientId,
-        client_secret: this.clientSecret,
-        code: code,
-        redirect_uri: this.redirectUri,
-      }),
-    });
+    const response = await trackerFetch(
+      "https://auth.atlassian.com/oauth/token",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          grant_type: "authorization_code",
+          client_id: this.clientId,
+          client_secret: this.clientSecret,
+          code: code,
+          redirect_uri: this.redirectUri,
+        }),
+      }
+    );
 
     if (!response.ok) {
       const error = await response.text();
@@ -576,18 +583,21 @@ export class JiraAdapter extends BaseAdapter {
     refreshToken?: string;
     expiresAt?: Date;
   }> {
-    const response = await fetch("https://auth.atlassian.com/oauth/token", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        grant_type: "refresh_token",
-        client_id: this.clientId,
-        client_secret: this.clientSecret,
-        refresh_token: refreshToken,
-      }),
-    });
+    const response = await trackerFetch(
+      "https://auth.atlassian.com/oauth/token",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          grant_type: "refresh_token",
+          client_id: this.clientId,
+          client_secret: this.clientSecret,
+          refresh_token: refreshToken,
+        }),
+      }
+    );
 
     if (!response.ok) {
       const error = await response.text();
@@ -619,7 +629,7 @@ export class JiraAdapter extends BaseAdapter {
       scopes: string[];
     }>
   > {
-    const response = await fetch(
+    const response = await trackerFetch(
       "https://api.atlassian.com/oauth/token/accessible-resources",
       {
         headers: {
@@ -701,7 +711,7 @@ export class JiraAdapter extends BaseAdapter {
         delete headers["Content-Type"];
       }
 
-      const response = await fetch(url, {
+      const response = await trackerFetch(url, {
         ...options,
         headers,
       });

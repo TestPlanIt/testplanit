@@ -14,6 +14,7 @@ import {
   LinkedIssueRef,
   UpdateIssueData,
 } from "./IssueAdapter";
+import { trackerFetch } from "../trackerFetch";
 
 /**
  * Decodes the per-issue-type page cursor `searchIssues` round-trips through
@@ -175,7 +176,7 @@ export class GitLabAdapter extends BaseAdapter {
     refreshToken?: string;
     expiresAt?: Date;
   }> {
-    const response = await fetch(`${this.baseUrl}/oauth/token`, {
+    const response = await trackerFetch(`${this.baseUrl}/oauth/token`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
