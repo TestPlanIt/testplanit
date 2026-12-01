@@ -1,6 +1,11 @@
 import { lookup as dnsLookup, type LookupAddress } from "node:dns";
 import { isIP, type LookupFunction } from "node:net";
-import { Agent, buildConnector } from "undici";
+import {
+  Agent,
+  buildConnector,
+  type Dispatcher,
+  EnvHttpProxyAgent,
+} from "undici";
 import {
   getAllowedPrivateHosts,
   isCloudMetadataAddress,
@@ -19,6 +24,13 @@ import {
  * The check runs inside the connection itself, so it also covers redirects
  * and hostnames whose DNS answer is an internal address, and the socket
  * connects to the address that was checked.
+ *
+ * When Node sends plain `fetch` through the HTTP_PROXY / HTTPS_PROXY proxy
+ * (NODE_USE_ENV_PROXY=1 or --use-env-proxy), tracker requests go through it
+ * too, and NO_PROXY hosts connect directly with the check above. The proxy
+ * resolves the names it is given, so each request's host is checked before
+ * it is handed over: IP addresses and the names this server can resolve are
+ * checked as above, and a name only the proxy can resolve is left to it.
  */
 
 export class TrackerAddressRefusedError extends Error {
@@ -66,7 +78,7 @@ export function trackerAddressRefusal(
  * A `dns.lookup` replacement for the socket: resolves every address for the
  * hostname and refuses the connection if any of them is refused.
  */
-export const trackerLookup: LookupFunction = (hostname, options, callback) => {
+const trackerLookup: LookupFunction = (hostname, options, callback) => {
   dnsLookup(
     hostname,
     { ...options, all: true },
@@ -91,30 +103,73 @@ export const trackerLookup: LookupFunction = (hostname, options, callback) => {
   );
 };
 
-let dispatcher: Agent | undefined;
-
 /**
- * The shared connection pool for tracker requests. An IP-literal host never
- * reaches the lookup, so it is checked here before connecting.
+ * Opens a socket to a checked address. An IP-literal host never reaches the
+ * lookup, so it is checked here.
  */
-export function trackerDispatcher(): Agent {
-  if (!dispatcher) {
-    const connect = buildConnector({ lookup: trackerLookup });
-    dispatcher = new Agent({
-      connect: (options, callback) => {
-        const host = bare(options.hostname);
-        if (isIP(host) !== 0) {
-          const refusal = trackerAddressRefusal(host, host);
-          if (refusal) {
-            callback(new TrackerAddressRefusedError(refusal), null);
-            return;
-          }
-        }
-        connect(options, callback);
-      },
-    });
+function guardedConnector(): buildConnector.connector {
+  const connect = buildConnector({ lookup: trackerLookup });
+  return (options, callback) => {
+    const host = bare(options.hostname);
+    if (isIP(host) !== 0) {
+      const refusal = trackerAddressRefusal(host, host);
+      if (refusal) {
+        callback(new TrackerAddressRefusedError(refusal), null);
+        return;
+      }
+    }
+    connect(options, callback);
+  };
+}
+
+function checkBeforeProxy(
+  hostname: string,
+  callback: (err: TrackerAddressRefusedError | null) => void
+): void {
+  const host = bare(hostname);
+  if (isIP(host) !== 0 || isCloudMetadataHostname(host)) {
+    const refusal = trackerAddressRefusal(host, host);
+    callback(refusal ? new TrackerAddressRefusedError(refusal) : null);
+    return;
   }
-  return dispatcher;
+  trackerLookup(host, { all: true }, (err) => {
+    callback(err instanceof TrackerAddressRefusedError ? err : null);
+  });
+}
+
+const checkedBeforeProxy: Dispatcher.DispatcherComposeInterceptor =
+  (dispatch) => (options, handler) => {
+    checkBeforeProxy(new URL(String(options.origin)).hostname, (err) => {
+      if (err) {
+        handler.onResponseError?.(null as never, err);
+        return;
+      }
+      dispatch(options, handler);
+    });
+    return true;
+  };
+
+function nodeUsesEnvProxy(): boolean {
+  return (
+    process.env.NODE_USE_ENV_PROXY === "1" ||
+    process.execArgv.includes("--use-env-proxy") ||
+    (process.env.NODE_OPTIONS ?? "").split(/\s+/).includes("--use-env-proxy")
+  );
+}
+
+let direct: Dispatcher | undefined;
+let proxied: Dispatcher | undefined;
+
+/** The shared connection pool for tracker requests. */
+function trackerDispatcher(): Dispatcher {
+  if (nodeUsesEnvProxy()) {
+    proxied ??= new EnvHttpProxyAgent({ connect: guardedConnector() }).compose(
+      checkedBeforeProxy
+    );
+    return proxied;
+  }
+  direct ??= new Agent({ connect: guardedConnector() });
+  return direct;
 }
 
 /**

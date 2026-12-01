@@ -1,11 +1,12 @@
 // @vitest-environment node
 import type { LookupAddress } from "node:dns";
 import http from "node:http";
-import type { AddressInfo } from "node:net";
+import net, { type AddressInfo } from "node:net";
 import {
   afterAll,
   afterEach,
   beforeAll,
+  beforeEach,
   describe,
   expect,
   it,
@@ -17,12 +18,14 @@ import {
   trackerFetch,
 } from "./trackerFetch";
 
-const { fakeAnswers } = vi.hoisted(() => ({
+const { fakeAnswers, unresolvable } = vi.hoisted(() => ({
   fakeAnswers: new Map<string, LookupAddress[]>(),
+  unresolvable: new Set<string>(),
 }));
 
-// Hostnames listed in fakeAnswers resolve to those addresses; every other
-// hostname goes to the real resolver.
+// Hostnames listed in fakeAnswers resolve to those addresses, hostnames in
+// unresolvable fail as unknown, and every other hostname goes to the real
+// resolver.
 vi.mock("node:dns", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:dns")>();
   const lookup = (
@@ -33,6 +36,16 @@ vi.mock("node:dns", async (importOriginal) => {
     const fake = fakeAnswers.get(hostname);
     if (fake) {
       process.nextTick(() => callback(null, fake));
+      return;
+    }
+    if (unresolvable.has(hostname)) {
+      const err = Object.assign(
+        new Error(`getaddrinfo ENOTFOUND ${hostname}`),
+        {
+          code: "ENOTFOUND",
+        }
+      );
+      process.nextTick(() => callback(err, []));
       return;
     }
     (actual.lookup as (...args: unknown[]) => void)(
@@ -47,6 +60,7 @@ vi.mock("node:dns", async (importOriginal) => {
 afterEach(() => {
   vi.unstubAllEnvs();
   fakeAnswers.clear();
+  unresolvable.clear();
 });
 
 describe("trackerAddressRefusal", () => {
@@ -242,5 +256,114 @@ describe("trackerFetch", () => {
     const err = await refusal("file:///etc/passwd");
 
     expect(err).toBeInstanceOf(TrackerAddressRefusedError);
+  });
+
+  describe("when Node uses the proxy from HTTP_PROXY", () => {
+    let proxy: http.Server;
+    let proxyUrl: string;
+    const tunnels: string[] = [];
+
+    beforeAll(async () => {
+      // Tunnels every CONNECT to the test server, as if the proxy had
+      // resolved the name.
+      proxy = http.createServer((_req, res) => {
+        res.writeHead(405);
+        res.end();
+      });
+      proxy.on(
+        "connect",
+        (req: http.IncomingMessage, client: net.Socket, head: Buffer) => {
+          tunnels.push(req.url ?? "");
+          const upstream = net.connect(port, "127.0.0.1", () => {
+            client.write("HTTP/1.1 200 Connection Established\r\n\r\n");
+            upstream.write(head);
+            upstream.pipe(client);
+            client.pipe(upstream);
+          });
+          upstream.on("error", () => client.destroy());
+          client.on("error", () => upstream.destroy());
+        }
+      );
+      await new Promise<void>((resolve) =>
+        proxy.listen(0, "127.0.0.1", resolve)
+      );
+      proxyUrl = `http://127.0.0.1:${(proxy.address() as AddressInfo).port}`;
+    });
+
+    beforeEach(() => {
+      vi.stubEnv("NODE_USE_ENV_PROXY", "1");
+      // Lower case wins over upper case, so a developer's own proxy
+      // settings cannot leak in.
+      vi.stubEnv("http_proxy", proxyUrl);
+      vi.stubEnv("https_proxy", proxyUrl);
+      vi.stubEnv("no_proxy", "");
+    });
+
+    afterEach(() => {
+      tunnels.length = 0;
+    });
+
+    afterAll(async () => {
+      proxy.closeAllConnections();
+      await new Promise((resolve) => proxy.close(resolve));
+    });
+
+    it("sends tracker requests through the proxy", async () => {
+      unresolvable.add("jira.proxied.test");
+
+      const response = await trackerFetch(
+        `http://jira.proxied.test:${port}/rest/api`
+      );
+
+      expect(response.status).toBe(200);
+      expect(await response.text()).toBe("tracker");
+      expect(tunnels).toEqual([`jira.proxied.test:${port}`]);
+    });
+
+    it("connects directly to a host listed in NO_PROXY", async () => {
+      vi.stubEnv("no_proxy", "127.0.0.1");
+
+      const response = await trackerFetch(`http://127.0.0.1:${port}/rest/api`);
+
+      expect(response.status).toBe(200);
+      expect(tunnels).toEqual([]);
+    });
+
+    it("refuses cloud metadata addresses without asking the proxy", async () => {
+      fakeAnswers.set("imds.example.test", [
+        { address: "169.254.169.254", family: 4 },
+      ]);
+
+      for (const url of [
+        "http://169.254.169.254/latest/meta-data/",
+        "http://metadata.google.internal/computeMetadata/v1/",
+        `http://imds.example.test:${port}/`,
+      ]) {
+        expect(await refusal(url)).toBeInstanceOf(TrackerAddressRefusedError);
+      }
+      expect(tunnels).toEqual([]);
+    });
+
+    it("refuses a hostname that resolves to a private address in multi-tenant mode", async () => {
+      vi.stubEnv("MULTI_TENANT_MODE", "true");
+      fakeAnswers.set("tracker.lan", [{ address: "10.0.0.5", family: 4 }]);
+
+      const err = await refusal(`http://tracker.lan:${port}/rest/api`);
+
+      expect((err as Error).message).toMatch(
+        /"tracker\.lan" resolves to a private or internal address/
+      );
+      expect(tunnels).toEqual([]);
+    });
+
+    it("refuses a redirect to a cloud metadata address", async () => {
+      unresolvable.add("jira.proxied.test");
+
+      const err = await refusal(`http://jira.proxied.test:${port}/to-metadata`);
+
+      expect(err).toBeInstanceOf(TrackerAddressRefusedError);
+      expect(tunnels).toEqual([`jira.proxied.test:${port}`]);
+      expect(pathsServed).toEqual(["/to-metadata"]);
+    });
   });
 });
