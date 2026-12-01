@@ -22,6 +22,7 @@ import {
   withoutJiraDetectedSettings,
 } from "@/lib/integrations/adapters/jiraDeployment";
 import { withRequestRouting } from "~/lib/db/requestRouting";
+import { trackerFetch } from "~/lib/integrations/trackerFetch";
 
 interface TestConnectionRequest {
   integrationId?: number;
@@ -111,7 +112,7 @@ function summarizeProbeFailures(
 async function probe(url: string, init: RequestInit): Promise<CapabilityProbe> {
   try {
     const signal = AbortSignal.timeout(10000);
-    const response = await fetch(url, { ...init, signal });
+    const response = await trackerFetch(url, { ...init, signal });
     if (!response.ok) {
       // Try to extract the upstream error body so the admin sees the
       // actual reason (e.g. Jira's error messages, GitHub validation

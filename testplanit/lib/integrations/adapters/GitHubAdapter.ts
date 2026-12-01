@@ -23,6 +23,7 @@ import {
   NO_ISSUE_TYPE,
   UpdateIssueData,
 } from "./IssueAdapter";
+import { trackerFetch } from "../trackerFetch";
 
 /**
  * Detect a TipTap doc by structural shape. Mirrors the same check the
@@ -793,7 +794,7 @@ export class GitHubAdapter extends BaseAdapter {
     refreshToken?: string;
     expiresAt?: Date;
   }> {
-    const response = await fetch(
+    const response = await trackerFetch(
       `${this.getOAuthBaseUrl()}/login/oauth/access_token`,
       {
         method: "POST",

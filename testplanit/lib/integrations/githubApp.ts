@@ -1,4 +1,5 @@
 import jwt from "jsonwebtoken";
+import { trackerFetch } from "./trackerFetch";
 
 /**
  * Authentication as a GitHub App installation. The App's private key signs
@@ -90,7 +91,7 @@ export async function mintGitHubInstallationToken(
     );
   }
 
-  const response = await fetch(
+  const response = await trackerFetch(
     `${githubApiRoot(baseUrl)}/app/installations/${encodeURIComponent(String(installationId).trim())}/access_tokens`,
     {
       method: "POST",

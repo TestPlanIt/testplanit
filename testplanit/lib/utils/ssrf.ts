@@ -131,8 +131,8 @@ export function isPrivateOrInternalIp(ip: string): boolean {
     return true;
   }
 
-  // IPv6 loopback and link-local
-  if (lower === "::1" || lower === "[::1]") {
+  // IPv6 loopback and the unspecified address, which reaches the local host
+  if (lower === "::1" || lower === "[::1]" || lower === "::") {
     return true;
   }
 
@@ -167,6 +167,22 @@ export function isPrivateOrInternalIp(ip: string): boolean {
   }
 
   return false;
+}
+
+/**
+ * Returns true for an IP address where cloud providers serve instance
+ * metadata and credentials: the IPv4 link-local range (AWS, GCP, Azure,
+ * Oracle and DigitalOcean at 169.254.169.254, the ECS task endpoint at
+ * 169.254.170.2), Alibaba Cloud's 100.100.100.200 and AWS's IPv6 endpoint.
+ * Accepts IPv4-mapped IPv6 literals and bracketed IPv6 literals.
+ */
+export function isCloudMetadataAddress(ip: string): boolean {
+  const lower = unmapIpv4MappedIpv6(ip.toLowerCase().replace(/^\[|\]$/g, ""));
+  return (
+    /^169\.254\.\d{1,3}\.\d{1,3}$/.test(lower) ||
+    lower === "100.100.100.200" ||
+    lower === "fd00:ec2::254"
+  );
 }
 
 // ─── SSRF-Safe Fetch ─────────────────────────────────────────────────────────
