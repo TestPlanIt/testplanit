@@ -1,3 +1,9 @@
+## [1.3.0-beta.22](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.21...v1.3.0-beta.22) (2026-12-01)
+
+### Bug Fixes
+
+* **security:** check the address of every issue tracker request ([#785](https://github.com/TestPlanIt/testplanit/issues/785)) ([41e9925](https://github.com/TestPlanIt/testplanit/commit/41e99259e88db812f35ddc2e8e13dc468d3143a4))
+
 ## [1.3.0-beta.21](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.20...v1.3.0-beta.21) (2026-11-30)
 
 ### Bug Fixes
