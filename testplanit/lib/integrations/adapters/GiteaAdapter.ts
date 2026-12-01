@@ -14,6 +14,7 @@ import {
   LinkedIssueRef,
   UpdateIssueData,
 } from "./IssueAdapter";
+import { trackerFetch } from "../trackerFetch";
 
 export class GiteaAdapter extends BaseAdapter {
   public supportsOAuth = true;
@@ -147,18 +148,21 @@ export class GiteaAdapter extends BaseAdapter {
     refreshToken?: string;
     expiresAt?: Date;
   }> {
-    const response = await fetch(`${this.baseUrl}/login/oauth/access_token`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json",
-      },
-      body: JSON.stringify({
-        client_id: this.clientId,
-        client_secret: this.clientSecret,
-        ...extra,
-      }),
-    });
+    const response = await trackerFetch(
+      `${this.baseUrl}/login/oauth/access_token`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({
+          client_id: this.clientId,
+          client_secret: this.clientSecret,
+          ...extra,
+        }),
+      }
+    );
 
     if (!response.ok) {
       const error = await response.text();

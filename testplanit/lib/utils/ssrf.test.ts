@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { EventEmitter } from "node:events";
 import {
   ssrfSafeFetch,
+  isCloudMetadataAddress,
   isPrivateOrInternalIp,
   getAllowedPrivateHosts,
   SsrfError,
@@ -220,6 +221,39 @@ describe("isPrivateOrInternalIp", () => {
 
   it("returns true for fd00::1 (IPv6 ULA)", () => {
     expect(isPrivateOrInternalIp("fd00::1")).toBe(true);
+  });
+
+  it("returns true for :: (IPv6 unspecified, which reaches the local host)", () => {
+    expect(isPrivateOrInternalIp("::")).toBe(true);
+    expect(isPrivateOrInternalIp("[::]")).toBe(true);
+  });
+});
+
+describe("isCloudMetadataAddress", () => {
+  it("returns true for the metadata endpoints", () => {
+    for (const ip of [
+      "169.254.169.254",
+      "169.254.170.2",
+      "100.100.100.200",
+      "fd00:ec2::254",
+      "[fd00:ec2::254]",
+      "::ffff:169.254.169.254",
+      "::ffff:a9fe:a9fe",
+    ]) {
+      expect(isCloudMetadataAddress(ip)).toBe(true);
+    }
+  });
+
+  it("returns false for other private and public addresses", () => {
+    for (const ip of [
+      "10.0.0.5",
+      "192.168.1.20",
+      "127.0.0.1",
+      "fd00::1",
+      "8.8.8.8",
+    ]) {
+      expect(isCloudMetadataAddress(ip)).toBe(false);
+    }
   });
 });
 
