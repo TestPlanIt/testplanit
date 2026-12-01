@@ -1,3 +1,9 @@
+## [1.2.23](https://github.com/TestPlanIt/testplanit/compare/v1.2.22...v1.2.23) (2026-12-01)
+
+### Bug Fixes
+
+* **security:** check the address of every issue tracker request ([#785](https://github.com/TestPlanIt/testplanit/issues/785)) ([7ca0aae](https://github.com/TestPlanIt/testplanit/commit/7ca0aae8fdcd1db84371a7fc2c516251a86db6b8))
+
 ## [1.2.22](https://github.com/TestPlanIt/testplanit/compare/v1.2.21...v1.2.22) (2026-11-30)
 
 ### Bug Fixes
