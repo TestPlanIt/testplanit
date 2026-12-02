@@ -124,6 +124,8 @@ export function EditCaseField({
     useClientQueries(schema).fieldOptions.useUpdateMany();
   const { mutateAsync: updateFieldOptions } =
     useClientQueries(schema).fieldOptions.useUpdate();
+  const { mutateAsync: deleteManyFieldAssignments } =
+    useClientQueries(schema).caseFieldAssignment.useDeleteMany();
 
   const { data: types } = useClientQueries(schema).caseFieldTypes.useFindMany({
     orderBy: { type: "asc" },
@@ -348,7 +350,9 @@ export function EditCaseField({
         (max, item) => Math.max(max, item.id),
         0
       );
-      setLastId(maxId);
+      // Never below an id seen in this edit, so a new option cannot take
+      // the id of one removed in it
+      setLastId((prev) => Math.max(prev, maxId));
     }
   }, [dropdownOptions]);
 
@@ -602,6 +606,9 @@ export function EditCaseField({
     const updatedOptions = updatedDropdownOptions.filter((option) =>
       initialOptionIds.includes(option.id)
     );
+    const removedOptionIds = initialOptionIds.filter(
+      (id) => !updatedOptionIds.includes(id)
+    );
 
     // console.log(`Initial Options: ${JSON.stringify(initialOptions)}`);
     // console.log(`Dropdown Options: ${JSON.stringify(updatedDropdownOptions)}`);
@@ -662,13 +669,23 @@ export function EditCaseField({
 
       await Promise.all([...updatePromises, ...createPromises]);
 
-      // Clean up any orphaned Field Options
-      await updateManyFieldOptions({
-        data: { isDeleted: true },
-        where: {
-          AND: [{ caseFields: { none: {} } }, { resultFields: { none: {} } }],
-        },
-      });
+      if (removedOptionIds.length > 0) {
+        await deleteManyFieldAssignments({
+          where: {
+            caseFieldId: casefield.id,
+            fieldOptionId: { in: removedOptionIds },
+          },
+        });
+        // Retire only options no other field still uses
+        await updateManyFieldOptions({
+          data: { isDeleted: true },
+          where: {
+            id: { in: removedOptionIds },
+            caseFields: { none: {} },
+            resultFields: { none: {} },
+          },
+        });
+      }
 
       setIsSubmitting(false);
       onClose();

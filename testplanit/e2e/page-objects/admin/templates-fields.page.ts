@@ -665,6 +665,15 @@ export class TemplatesFieldsPage extends BasePage {
   }
 
   /**
+   * The rows in the open field dialog's option list that show this name
+   */
+  dropdownOptionRows(optionName: string): Locator {
+    return this.dialog
+      .locator("div.cursor-ns-resize")
+      .filter({ hasText: optionName });
+  }
+
+  /**
    * Remove a dropdown option
    */
   async removeDropdownOption(optionName: string): Promise<void> {

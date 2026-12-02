@@ -1,4 +1,4 @@
-import { test } from "../../../fixtures";
+import { expect, test } from "../../../fixtures";
 import { TemplatesFieldsPage } from "../../../page-objects/admin/templates-fields.page";
 
 /**
@@ -59,6 +59,8 @@ test.describe("Field Options - Add and Remove", () => {
   test("Remove option from dropdown", async ({ api }) => {
     const fieldName = `E2E Dropdown RemOpt ${Date.now()}`;
     let fieldId: number | undefined;
+    let keptOptionId: number | undefined;
+    let removedOptionId: number | undefined;
 
     await test.step("Create a dropdown field with options via API", async () => {
       fieldId = await api.createCaseField({
@@ -66,12 +68,12 @@ test.describe("Field Options - Add and Remove", () => {
         typeName: "Dropdown",
       });
 
-      await api.createFieldOption({
+      keptOptionId = await api.createFieldOption({
         name: "Keep This",
         caseFieldId: fieldId!,
         order: 1,
       });
-      await api.createFieldOption({
+      removedOptionId = await api.createFieldOption({
         name: "Remove This",
         caseFieldId: fieldId!,
         order: 2,
@@ -86,8 +88,170 @@ test.describe("Field Options - Add and Remove", () => {
       await templatesPage.submitCaseField();
     });
 
-    await test.step("Verify field still exists", async () => {
-      await templatesPage.expectCaseFieldInTable(fieldName);
+    await test.step("The option is still gone after a reload", async () => {
+      await templatesPage.goto();
+      await templatesPage.clickEditCaseField(fieldName);
+      await expect(
+        templatesPage.dropdownOptionRows("Keep This").first()
+      ).toBeVisible();
+      await expect(templatesPage.dropdownOptionRows("Remove This")).toHaveCount(
+        0
+      );
+      await templatesPage.cancelCaseField();
+    });
+
+    await test.step("The removed option is unlinked and retired", async () => {
+      const removed = await api.getFieldOption(removedOptionId!);
+      expect(removed?.caseFields).toEqual([]);
+      expect(removed?.isDeleted).toBe(true);
+
+      const kept = await api.getFieldOption(keptOptionId!);
+      expect(kept?.caseFields.map((a) => a.caseFieldId)).toEqual([fieldId]);
+      expect(kept?.isDeleted).toBe(false);
+    });
+  });
+
+  test("Remove an option and add one in the same edit", async ({ api }) => {
+    const fieldName = `E2E Dropdown SwapOpt ${Date.now()}`;
+    let fieldId: number | undefined;
+    let removedOptionId: number | undefined;
+
+    await test.step("Create a dropdown field with options via API", async () => {
+      fieldId = await api.createCaseField({
+        displayName: fieldName,
+        typeName: "Dropdown",
+      });
+
+      await api.createFieldOption({
+        name: "First",
+        caseFieldId: fieldId!,
+        order: 1,
+      });
+      // Created last, so it has the highest id of the field's options
+      removedOptionId = await api.createFieldOption({
+        name: "Last",
+        caseFieldId: fieldId!,
+        order: 2,
+      });
+
+      await templatesPage.goto();
+    });
+
+    await test.step("Remove the last option and add a new one", async () => {
+      await templatesPage.clickEditCaseField(fieldName);
+      await templatesPage.removeDropdownOption("Last");
+      await templatesPage.addDropdownOption("Replacement");
+      await templatesPage.submitCaseField();
+    });
+
+    await test.step("The removed option keeps its name and is retired", async () => {
+      const removed = await api.getFieldOption(removedOptionId!);
+      expect(removed?.name).toBe("Last");
+      expect(removed?.caseFields).toEqual([]);
+      expect(removed?.isDeleted).toBe(true);
+    });
+
+    await test.step("The new option is listed after a reload", async () => {
+      await templatesPage.goto();
+      await templatesPage.clickEditCaseField(fieldName);
+      await expect(
+        templatesPage.dropdownOptionRows("Replacement").first()
+      ).toBeVisible();
+      await expect(templatesPage.dropdownOptionRows("Last")).toHaveCount(0);
+      await templatesPage.cancelCaseField();
+    });
+  });
+
+  test("Remove option from a result field dropdown", async ({ api }) => {
+    const fieldName = `E2E Result Dropdown RemOpt ${Date.now()}`;
+    let fieldId: number | undefined;
+    let removedOptionId: number | undefined;
+
+    await test.step("Create a result dropdown field with options via API", async () => {
+      fieldId = await api.createResultField({
+        displayName: fieldName,
+        typeName: "Dropdown",
+      });
+
+      await api.createFieldOption({
+        name: "Keep This",
+        resultFieldId: fieldId!,
+        order: 1,
+      });
+      removedOptionId = await api.createFieldOption({
+        name: "Remove This",
+        resultFieldId: fieldId!,
+        order: 2,
+      });
+
+      await templatesPage.goto();
+    });
+
+    await test.step("Edit the field and remove an option", async () => {
+      await templatesPage.clickEditResultField(fieldName);
+      await templatesPage.removeDropdownOption("Remove This");
+      await templatesPage.submitResultField();
+    });
+
+    await test.step("The option is still gone after a reload", async () => {
+      await templatesPage.goto();
+      await templatesPage.clickEditResultField(fieldName);
+      await expect(
+        templatesPage.dropdownOptionRows("Keep This").first()
+      ).toBeVisible();
+      await expect(templatesPage.dropdownOptionRows("Remove This")).toHaveCount(
+        0
+      );
+      await templatesPage.cancelResultField();
+    });
+
+    await test.step("The removed option is unlinked and retired", async () => {
+      const removed = await api.getFieldOption(removedOptionId!);
+      expect(removed?.resultFields).toEqual([]);
+      expect(removed?.isDeleted).toBe(true);
+    });
+  });
+
+  test("Saving a result field leaves case field options alone", async ({
+    api,
+  }) => {
+    const stamp = Date.now();
+    const resultFieldName = `E2E Result Dropdown Save ${stamp}`;
+    let caseOptionId: number | undefined;
+
+    await test.step("Create a case dropdown and a result dropdown via API", async () => {
+      const caseFieldId = await api.createCaseField({
+        displayName: `E2E Case Dropdown Untouched ${stamp}`,
+        typeName: "Dropdown",
+      });
+      caseOptionId = await api.createFieldOption({
+        name: "Case Option",
+        caseFieldId,
+        order: 1,
+      });
+
+      const resultFieldId = await api.createResultField({
+        displayName: resultFieldName,
+        typeName: "Dropdown",
+      });
+      await api.createFieldOption({
+        name: "Result Option",
+        resultFieldId,
+        order: 1,
+      });
+
+      await templatesPage.goto();
+    });
+
+    await test.step("Open the result field and save it unchanged", async () => {
+      await templatesPage.clickEditResultField(resultFieldName);
+      await templatesPage.submitResultField();
+    });
+
+    await test.step("The case field's option is not retired", async () => {
+      const caseOption = await api.getFieldOption(caseOptionId!);
+      expect(caseOption?.isDeleted).toBe(false);
+      expect(caseOption?.caseFields).toHaveLength(1);
     });
   });
 });
