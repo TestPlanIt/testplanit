@@ -4,9 +4,11 @@ import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
 import { z } from "zod/v4";
 import { baseDb } from "~/lib/db";
+import { userHasAreaPermission } from "~/lib/services/areaPermission";
 import { convertMatch } from "~/lib/services/stepSequenceConversionService";
 import { authOptions } from "~/server/auth";
 import { withRequestRouting } from "~/lib/db/requestRouting";
+import { ApplicationArea } from "~/zenstack/models";
 
 const editedStepSchema = z.object({
   step: z.string().nullable(),
@@ -78,14 +80,25 @@ async function handlePOST(request: Request) {
       );
     }
 
-    // 6. Write permission check: ensure user has access to the project
-    // ZenStack policies on projects.findFirst enforce this
-    const project = await enhancedDb.projects.findFirst({
-      where: { id: match.projectId },
-    });
-    if (!project) {
+    // 6. Write permission check. convertMatch writes with the raw client: it
+    // creates a shared step group and rewrites the steps of the cases.
+    const [canEditSharedSteps, canEditCases] = await Promise.all([
+      userHasAreaPermission(
+        session.user.id,
+        match.projectId,
+        ApplicationArea.SharedSteps,
+        "canAddEdit"
+      ),
+      userHasAreaPermission(
+        session.user.id,
+        match.projectId,
+        ApplicationArea.TestCaseRepository,
+        "canAddEdit"
+      ),
+    ]);
+    if (!canEditSharedSteps || !canEditCases) {
       return NextResponse.json(
-        { error: "No access to project" },
+        { error: "No write access to project" },
         { status: 403 }
       );
     }

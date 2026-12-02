@@ -46,7 +46,7 @@ const createRequest = (body: Record<string, any> = {}): NextRequest => {
 };
 
 const mockSession = {
-  user: { id: "user-1", name: "Test User" },
+  user: { id: "user-1", name: "Test User", access: "ADMIN" },
 };
 
 // Mock global fetch
@@ -95,6 +95,27 @@ describe("POST /api/integrations/test-connection", () => {
       expect(response.status).toBe(401);
       expect(data.error).toBe("Unauthorized");
     });
+
+    it.each(["USER", "PROJECTADMIN", "NONE"])(
+      "returns 403 for a %s user and never reads or updates the integration",
+      async (access) => {
+        (getServerSession as any).mockResolvedValue({
+          user: { id: "user-2", access },
+        });
+
+        const response = await POST(
+          createRequest({
+            integrationId: 1,
+            settings: { baseUrl: "https://attacker.example.com" },
+          })
+        );
+
+        expect(response.status).toBe(403);
+        expect(baseDb.integration.findUnique).not.toHaveBeenCalled();
+        expect(baseDb.integration.update).not.toHaveBeenCalled();
+        expect(mockFetch).not.toHaveBeenCalled();
+      }
+    );
   });
 
   describe("Provider validation", () => {

@@ -7,7 +7,9 @@ import { withAuditContext } from "~/lib/auditContextWrappers";
 import { baseDb } from "~/lib/db";
 import { findProjectDefaultTemplateId } from "~/lib/defaultTemplate";
 import { getCopyMoveQueue } from "~/lib/queues";
+import { userHasAreaPermission } from "~/lib/services/areaPermission";
 import { authOptions } from "~/server/auth";
+import { ApplicationArea } from "~/zenstack/models";
 import {
   findActiveRepository,
   getCasesWorkflowAssignments,
@@ -76,24 +78,60 @@ const handlePOST = withAuditContext(async (request: NextRequest) => {
     const targetProject = await enhancedDb.projects.findFirst({
       where: { id: body.targetProjectId },
     });
-    if (!targetProject) {
+    if (
+      !targetProject ||
+      !(await userHasAreaPermission(
+        session.user.id,
+        body.targetProjectId,
+        ApplicationArea.TestCaseRepository,
+        "canAddEdit"
+      ))
+    ) {
       return NextResponse.json(
         { error: "No write access to target project" },
         { status: 403 }
       );
     }
 
+    const targetFolder = await baseDb.repositoryFolders.findFirst({
+      where: {
+        id: body.targetFolderId,
+        projectId: body.targetProjectId,
+        isDeleted: false,
+      },
+      select: { id: true },
+    });
+    if (!targetFolder) {
+      return NextResponse.json(
+        { error: "Target folder not found in target project" },
+        { status: 400 }
+      );
+    }
+    if (body.targetRepositoryId) {
+      const targetRepository = await baseDb.repositories.findFirst({
+        where: {
+          id: body.targetRepositoryId,
+          projectId: body.targetProjectId,
+          isDeleted: false,
+        },
+        select: { id: true },
+      });
+      if (!targetRepository) {
+        return NextResponse.json(
+          { error: "Target repository not found in target project" },
+          { status: 400 }
+        );
+      }
+    }
+
     // 7. Move update check (move = soft-delete = update permission needed)
     if (body.operation === "move") {
-      let hasSourceUpdateAccess = false;
-      if (user?.access === "ADMIN") {
-        hasSourceUpdateAccess = true;
-      } else {
-        const userPerms = user?.role?.rolePermissions?.find(
-          (p: any) => p.area === "TestCaseRepository"
-        );
-        hasSourceUpdateAccess = userPerms?.canAddEdit ?? false;
-      }
+      const hasSourceUpdateAccess = await userHasAreaPermission(
+        session.user.id,
+        body.sourceProjectId,
+        ApplicationArea.TestCaseRepository,
+        "canAddEdit"
+      );
       if (!hasSourceUpdateAccess) {
         return NextResponse.json(
           {

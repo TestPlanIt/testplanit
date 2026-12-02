@@ -5,7 +5,9 @@ import { NextResponse } from "next/server";
 import { z } from "zod/v4";
 import { baseDb } from "~/lib/db";
 import { getStepScanQueue } from "~/lib/queues";
+import { userHasAreaPermission } from "~/lib/services/areaPermission";
 import { authOptions } from "~/server/auth";
+import { ApplicationArea } from "~/zenstack/models";
 import { type StepScanJobData } from "~/workers/stepSequenceScanWorker";
 import { withRequestRouting } from "~/lib/db/requestRouting";
 
@@ -56,11 +58,21 @@ async function handlePOST(request: Request) {
 
     const enhancedDb = await getAuthDb(user ?? undefined);
 
-    // 5. Project access check (ZenStack policy handles permission)
+    // 5. Project access check. The scan worker writes match rows with the
+    // raw client, so the same Shared Steps add/edit the page needs is
+    // required here.
     const project = await enhancedDb.projects.findFirst({
       where: { id: body.projectId },
     });
-    if (!project) {
+    if (
+      !project ||
+      !(await userHasAreaPermission(
+        session.user.id,
+        body.projectId,
+        ApplicationArea.SharedSteps,
+        "canAddEdit"
+      ))
+    ) {
       return NextResponse.json(
         { error: "No access to project" },
         { status: 403 }
