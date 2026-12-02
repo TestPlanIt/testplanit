@@ -1,9 +1,10 @@
 import { getAuthDb } from "~/lib/zenstack";
-import { RepositoryCaseSource } from "~/zenstack/models";
+import { ApplicationArea, RepositoryCaseSource } from "~/zenstack/models";
 import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
 import { baseDb } from "~/lib/db";
 import { findProjectDefaultTemplateId } from "~/lib/defaultTemplate";
+import { userHasAreaPermission } from "~/lib/services/areaPermission";
 import { authOptions } from "~/server/auth";
 import {
   createCaseStateMapper,
@@ -80,20 +81,24 @@ export async function POST(request: Request) {
       );
     }
 
-    // Move update-access check (move = soft-delete via isDeleted: true = needs update permission)
-    // Since the worker uses raw baseDb, we verify the user's role permits canAddEdit on TestCaseRepository.
-    // Admin users always have access.
-    let hasSourceUpdateAccess = true;
-    if (body.operation === "move") {
-      if (user?.access === "ADMIN") {
-        hasSourceUpdateAccess = true;
-      } else {
-        const userPerms = user?.role?.rolePermissions?.find(
-          (p: any) => p.area === "TestCaseRepository"
-        );
-        hasSourceUpdateAccess = userPerms?.canAddEdit ?? false;
-      }
-    }
+    // The worker writes with the raw client, so write access is checked here
+    // per project: add/edit in the target, and for a move (a soft delete in
+    // the source) add/edit in the source too.
+    const hasTargetWriteAccess = await userHasAreaPermission(
+      session.user.id,
+      body.targetProjectId,
+      ApplicationArea.TestCaseRepository,
+      "canAddEdit"
+    );
+    const hasSourceUpdateAccess =
+      body.operation === "move"
+        ? await userHasAreaPermission(
+            session.user.id,
+            body.sourceProjectId,
+            ApplicationArea.TestCaseRepository,
+            "canAddEdit"
+          )
+        : true;
 
     // ─── Same-project move: nothing to preview ────────────────────────────────
     // Moving cases between folders of one project only changes where the rows
@@ -108,7 +113,7 @@ export async function POST(request: Request) {
     ) {
       const response: PreflightResponse = {
         hasSourceReadAccess: true,
-        hasTargetWriteAccess: true,
+        hasTargetWriteAccess,
         hasSourceUpdateAccess,
         templateMismatch: false,
         missingTemplates: [],
@@ -291,7 +296,7 @@ export async function POST(request: Request) {
 
     const response: PreflightResponse = {
       hasSourceReadAccess: true,
-      hasTargetWriteAccess: true,
+      hasTargetWriteAccess,
       hasSourceUpdateAccess,
       templateMismatch,
       missingTemplates,

@@ -1,9 +1,10 @@
-import { ProjectAccessType } from "~/zenstack/models";
+import { ApplicationArea, ProjectAccessType } from "~/zenstack/models";
 import { getServerSession } from "next-auth";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod/v4";
 import { withAuditContext } from "~/lib/auditContextWrappers";
 import { baseDb } from "~/lib/db";
+import { userHasAreaPermission } from "~/lib/services/areaPermission";
 import { authOptions } from "~/server/auth";
 
 const createProjectIntegrationSchema = z.object({
@@ -136,22 +137,20 @@ export const POST = withAuditContext(
       const { projectId: projectIdParam } = await params;
       const projectId = parseInt(projectIdParam);
 
-      // Check if user has Manager or Admin access to this project
-      const isAdmin = session.user.access === "ADMIN";
-      const isProjectAdmin = session.user.access === "PROJECTADMIN";
-
-      const projectAccessWhere = buildProjectAccessWhere(
-        projectId,
-        session.user.id,
-        isAdmin,
-        isProjectAdmin
-      );
-
-      const project = await baseDb.projects.findFirst({
-        where: projectAccessWhere,
+      const project = await baseDb.projects.findUnique({
+        where: { id: projectId, isDeleted: false },
+        select: { id: true },
       });
 
-      if (!project) {
+      if (
+        !project ||
+        !(await userHasAreaPermission(
+          session.user.id,
+          projectId,
+          ApplicationArea.Settings,
+          "canAddEdit"
+        ))
+      ) {
         return NextResponse.json(
           { error: "Insufficient permissions" },
           { status: 403 }

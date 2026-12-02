@@ -103,6 +103,10 @@ vi.mock("~/lib/services/auditLog", () => ({
   auditBulkCreate: vi.fn().mockResolvedValue(undefined),
 }));
 
+vi.mock("~/lib/services/areaPermission", () => ({
+  userHasAreaPermission: vi.fn(),
+}));
+
 // INT-02: mock the router so smokes can assert it was called (without
 // touching the DB) and inject the cap-exceeded error path.
 vi.mock("~/lib/services/junitIterationRouter", async () => {
@@ -150,6 +154,7 @@ vi.mock("~/lib/services/testResultsParser", () => ({
 
 import { authenticateApiToken } from "~/lib/api-token-auth";
 import { baseDb } from "@/lib/db";
+import { userHasAreaPermission } from "~/lib/services/areaPermission";
 import { routeToIteration } from "~/lib/services/junitIterationRouter";
 import { getServerAuthSession } from "~/server/auth";
 import {
@@ -191,7 +196,12 @@ describe("Test Results Import API Route", () => {
   const mockWorkflow = { id: 1, workflowType: "DONE", scope: "CASES" };
   const mockRunWorkflow = { id: 2, workflowType: "DONE", scope: "RUNS" };
   const mockTemplate = { id: 1, isDefault: true };
-  const mockTestRun = { id: 42, testRunType: "JUNIT" };
+  const mockTestRun = {
+    id: 42,
+    testRunType: "JUNIT",
+    projectId: 1,
+    isDeleted: false,
+  };
   const mockRepository = { id: 1, projectId: 1 };
   const mockFolder = { id: 10, projectId: 1 };
   const mockRepositoryCase = { id: 100, name: "test case" };
@@ -231,6 +241,7 @@ describe("Test Results Import API Route", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     (getServerAuthSession as any).mockResolvedValue(mockSession);
+    (userHasAreaPermission as any).mockResolvedValue(true);
     (baseDb.workflows.findFirst as any)
       .mockResolvedValueOnce(mockWorkflow)
       .mockResolvedValueOnce(mockRunWorkflow);
@@ -634,6 +645,102 @@ describe("Test Results Import API Route", () => {
     });
   });
 
+  describe("Project permission", () => {
+    const importInto = (extra: Record<string, string> = {}) => {
+      const formData = new FormData();
+      formData.append("files", createMockFile("results.xml"));
+      formData.append("name", "CI Run");
+      formData.append("projectId", "1");
+      for (const [key, value] of Object.entries(extra)) {
+        formData.append(key, value);
+      }
+      return POST(createFormDataRequest(formData));
+    };
+
+    it("checks Test Runs add/edit on the target project", async () => {
+      await readSseResponse(await importInto());
+
+      expect(userHasAreaPermission).toHaveBeenCalledWith(
+        "user-123",
+        1,
+        "TestRuns",
+        "canAddEdit"
+      );
+    });
+
+    it("returns 403 and writes nothing without Test Runs add/edit", async () => {
+      (userHasAreaPermission as any).mockResolvedValue(false);
+
+      const response = await importInto();
+
+      expect(response.status).toBe(403);
+      expect(baseDb.testRuns.create).not.toHaveBeenCalled();
+      expect(baseDb.repositoryCases.create).not.toHaveBeenCalled();
+      expect(baseDb.jUnitTestResult.create).not.toHaveBeenCalled();
+    });
+
+    it("returns 403 for an API token user without Test Runs add/edit", async () => {
+      (getServerAuthSession as any).mockResolvedValue(null);
+      (authenticateApiToken as any).mockResolvedValue({
+        authenticated: true,
+        userId: "api-user-456",
+      });
+      (userHasAreaPermission as any).mockResolvedValue(false);
+
+      const response = await importInto();
+
+      expect(response.status).toBe(403);
+      expect(userHasAreaPermission).toHaveBeenCalledWith(
+        "api-user-456",
+        1,
+        "TestRuns",
+        "canAddEdit"
+      );
+    });
+
+    it("returns 403 for a deleted or missing project", async () => {
+      (baseDb.projects.findUnique as any).mockResolvedValueOnce(null);
+
+      const response = await importInto();
+
+      expect(response.status).toBe(403);
+      expect(userHasAreaPermission).not.toHaveBeenCalled();
+    });
+
+    it("refuses to append to a run in another project", async () => {
+      (baseDb.testRuns.findUnique as any).mockResolvedValue({
+        ...mockTestRun,
+        projectId: 2,
+      });
+
+      const events = await readSseResponse(
+        await importInto({ testRunId: "42" })
+      );
+
+      expect(events.find((e) => "error" in e)?.error).toBe(
+        "Test run not found"
+      );
+      expect(baseDb.jUnitTestResult.create).not.toHaveBeenCalled();
+      expect(baseDb.testRuns.updateMany).not.toHaveBeenCalled();
+    });
+
+    it("refuses to append to a deleted run", async () => {
+      (baseDb.testRuns.findUnique as any).mockResolvedValue({
+        ...mockTestRun,
+        isDeleted: true,
+      });
+
+      const events = await readSseResponse(
+        await importInto({ testRunId: "42" })
+      );
+
+      expect(events.find((e) => "error" in e)?.error).toBe(
+        "Test run not found"
+      );
+      expect(baseDb.jUnitTestResult.create).not.toHaveBeenCalled();
+    });
+  });
+
   describe("SSE Stream Response", () => {
     it("returns text/event-stream content type", async () => {
       const formData = new FormData();
@@ -733,6 +840,8 @@ describe("Test Results Import API Route", () => {
     it("emits error when an automated test run's type does not match the format", async () => {
       (baseDb.testRuns.findUnique as any).mockResolvedValue({
         id: 42,
+        projectId: 1,
+        isDeleted: false,
         testRunType: "TESTNG", // does not match JUNIT
       });
 
@@ -755,6 +864,8 @@ describe("Test Results Import API Route", () => {
     it("accepts a REGULAR run for any format and promotes it to HYBRID", async () => {
       (baseDb.testRuns.findUnique as any).mockResolvedValue({
         id: 42,
+        projectId: 1,
+        isDeleted: false,
         testRunType: "REGULAR",
         compositionLockedAt: null,
       });
@@ -781,6 +892,8 @@ describe("Test Results Import API Route", () => {
     it("accepts a HYBRID run without re-promoting it", async () => {
       (baseDb.testRuns.findUnique as any).mockResolvedValue({
         id: 42,
+        projectId: 1,
+        isDeleted: false,
         testRunType: "HYBRID",
         compositionLockedAt: null,
       });
@@ -803,6 +916,8 @@ describe("Test Results Import API Route", () => {
     it("records results but does not add cases to a composition-locked run", async () => {
       (baseDb.testRuns.findUnique as any).mockResolvedValue({
         id: 42,
+        projectId: 1,
+        isDeleted: false,
         testRunType: "HYBRID",
         compositionLockedAt: new Date("2026-09-01T00:00:00Z"),
       });

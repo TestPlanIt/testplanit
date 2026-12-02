@@ -3,7 +3,9 @@ import { baseDb } from "@/lib/db";
 import { getServerSession } from "next-auth/next";
 import { NextRequest, NextResponse } from "next/server";
 import { getRepoCacheQueue } from "~/lib/queues";
+import { userHasAreaPermission } from "~/lib/services/areaPermission";
 import { enqueueRepoJob } from "~/lib/services/impact/repoJobs";
+import { ApplicationArea } from "~/zenstack/models";
 import { authOptions } from "~/server/auth";
 
 interface RouteParams {
@@ -24,7 +26,7 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
 
     const user = await baseDb.user.findUnique({
       where: { id: session.user.id },
-      select: { access: true },
+      select: { id: true, access: true },
     });
 
     if (!user?.access || !["ADMIN", "PROJECTADMIN"].includes(user.access)) {
@@ -49,7 +51,7 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
     const config = await (baseDb as any).projectCodeRepositoryConfig.findUnique(
       {
         where: { id: configId },
-        select: { id: true, cacheEnabled: true },
+        select: { id: true, cacheEnabled: true, projectId: true },
       }
     );
 
@@ -58,6 +60,17 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
         { error: "Configuration not found" },
         { status: 404 }
       );
+    }
+
+    if (
+      !(await userHasAreaPermission(
+        user.id,
+        config.projectId,
+        ApplicationArea.Settings,
+        "canAddEdit"
+      ))
+    ) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
     if (!config.cacheEnabled) {

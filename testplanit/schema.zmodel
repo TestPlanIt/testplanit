@@ -793,8 +793,8 @@ model Projects {
     // Admin Override: System admins always have full access
     @@allow('all', auth().access == 'ADMIN')
 
-    // Project creators have admin access
-    @@allow('all', creator.id == auth().id)
+    // Project creators have admin access. Only system admins create projects.
+    @@allow('read,update,delete', creator.id == auth().id)
 
     // Project admins (creator, assigned system PROJECTADMIN, or a role with
     // Settings canAddEdit) — see AuthCtx.adminProjectIds
@@ -1168,8 +1168,8 @@ model CaseFields {
     riskCriticalityProjects Projects[]               @relation("ProjectRiskCriticalityField")
 
     @@deny('all', auth() == null)
-    @@allow('all', auth().access == 'ADMIN' || auth().access == 'PROJECTADMIN')
-    @@allow('all', auth().access != null) // This is needed in case user has add/edit access to test cases
+    @@allow('all', auth().access == 'ADMIN')
+    @@allow('read', auth().access != null)
 }
 
 model ResultFields {
@@ -4111,7 +4111,7 @@ model ProjectCodeRepositoryConfig {
 
     @@deny('all', auth() == null)
     @@allow('all', auth().access == 'ADMIN')
-    @@allow('all', auth().access == 'PROJECTADMIN')
+    @@allow('all', auth().access == 'PROJECTADMIN' && projectId in auth().accessibleProjectIds)
     @@allow('all', projectId in auth().adminProjectIds)
     // Every project member can read the IMPACT config (commit picking, Code
     // Pins). No secret lives on this row; credentials stay on CodeRepository.
@@ -4523,7 +4523,8 @@ model ProjectLlmIntegration {
     @@index([projectId, isActive])
     @@deny('all', auth() == null)
     @@allow('read', auth().access != null)
-    @@allow('all', auth().access == 'ADMIN' || auth().access == 'PROJECTADMIN')
+    @@allow('all', auth().access == 'ADMIN')
+    @@allow('all', auth().access == 'PROJECTADMIN' && projectId in auth().accessibleProjectIds)
     @@allow('all', projectId in auth().adminProjectIds)
 }
 
@@ -4724,7 +4725,8 @@ model JUnitTestSuite {
         testRun.projectId in auth().accessibleProjectIds
     )
     @@allow('create,update', auth().id == createdById)
-    @@allow('all', auth().access == 'PROJECTADMIN' || auth().access == 'ADMIN')
+    @@allow('all', auth().access == 'ADMIN')
+    @@allow('all', auth().access == 'PROJECTADMIN' && testRun.projectId in auth().accessibleProjectIds)
     @@allow('all', testRun.projectId in auth().adminProjectIds)
 }
 

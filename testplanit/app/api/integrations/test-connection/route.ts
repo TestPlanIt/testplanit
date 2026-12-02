@@ -771,6 +771,9 @@ export const POST = withAuditContext(async (req: NextRequest) => {
     if (!session?.user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+    if (session.user.access !== "ADMIN") {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
 
     const body: TestConnectionRequest = await req.json();
     const { integrationId, provider, credentials, settings } = body;

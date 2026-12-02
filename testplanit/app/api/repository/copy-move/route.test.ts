@@ -10,6 +10,9 @@ const {
   mockGetCopyMoveQueue,
   mockGetCurrentTenantId,
   mockFindProjectDefaultTemplateId,
+  mockUserHasAreaPermission,
+  mockFolderFindFirst,
+  mockRepositoryFindFirst,
 } = vi.hoisted(() => ({
   mockGetServerSession: vi.fn(),
   mockEnhance: vi.fn(),
@@ -17,6 +20,9 @@ const {
   mockGetCopyMoveQueue: vi.fn(),
   mockGetCurrentTenantId: vi.fn(),
   mockFindProjectDefaultTemplateId: vi.fn(),
+  mockUserHasAreaPermission: vi.fn(),
+  mockFolderFindFirst: vi.fn(),
+  mockRepositoryFindFirst: vi.fn(),
 }));
 
 // ─── Mock next-auth ───────────────────────────────────────────────────────────
@@ -51,7 +57,17 @@ vi.mock("~/lib/db", () => ({
     user: {
       findUnique: (...args: any[]) => mockDbUserFindUnique(...args),
     },
+    repositoryFolders: {
+      findFirst: (...args: any[]) => mockFolderFindFirst(...args),
+    },
+    repositories: {
+      findFirst: (...args: any[]) => mockRepositoryFindFirst(...args),
+    },
   },
+}));
+
+vi.mock("~/lib/services/areaPermission", () => ({
+  userHasAreaPermission: (...args: any[]) => mockUserHasAreaPermission(...args),
 }));
 
 // ─── Mock server/db and server/auth ──────────────────────────────────────────
@@ -178,6 +194,9 @@ describe("POST /api/repository/copy-move", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockFindProjectDefaultTemplateId.mockResolvedValue(null);
+    mockUserHasAreaPermission.mockResolvedValue(true);
+    mockFolderFindFirst.mockResolvedValue({ id: 5 });
+    mockRepositoryFindFirst.mockResolvedValue({ id: 200 });
   });
 
   // Test 1
@@ -255,8 +274,8 @@ describe("POST /api/repository/copy-move", () => {
 
   // Test 7
   it("returns 403 when move operation and user lacks source update access", async () => {
-    mockGetServerSession.mockResolvedValue(baseSession);
-    // User without canAddEdit on TestCaseRepository
+    setupDefaultMocks({ userAccess: "USER" });
+    // The global role allows edits, but the source project does not.
     mockDbUserFindUnique.mockResolvedValue({
       ...baseUser,
       access: "USER",
@@ -264,23 +283,77 @@ describe("POST /api/repository/copy-move", () => {
         rolePermissions: [
           {
             area: "TestCaseRepository",
-            canAddEdit: false,
-            canDelete: false,
-            canClose: false,
+            canAddEdit: true,
+            canDelete: true,
+            canClose: true,
           },
         ],
       },
     });
-    mockEnhance.mockReturnValue(mockEnhancedDb);
-    mockGetCopyMoveQueue.mockReturnValue(mockQueue);
-    mockEnhancedDb.projects.findFirst
-      .mockResolvedValueOnce({ id: 10 }) // source
-      .mockResolvedValueOnce({ id: 20 }); // target
+    mockUserHasAreaPermission.mockImplementation(
+      async (_userId: string, projectId: number) => projectId !== 10
+    );
     const { POST } = await import("./route");
     const res = await POST(makeRequest({ ...validBody, operation: "move" }));
     expect(res.status).toBe(403);
     const data = await res.json();
     expect(data.error).toMatch(/update/i);
+    expect(mockUserHasAreaPermission).toHaveBeenCalledWith(
+      "user-1",
+      10,
+      "TestCaseRepository",
+      "canAddEdit"
+    );
+    expect(mockQueueAdd).not.toHaveBeenCalled();
+  });
+
+  it("returns 403 when the target project is readable but not writable", async () => {
+    setupDefaultMocks({ userAccess: "USER" });
+    mockUserHasAreaPermission.mockImplementation(
+      async (_userId: string, projectId: number) => projectId !== 20
+    );
+    const { POST } = await import("./route");
+    const res = await POST(makeRequest(validBody));
+    expect(res.status).toBe(403);
+    const data = await res.json();
+    expect(data.error).toMatch(/target/i);
+    expect(mockUserHasAreaPermission).toHaveBeenCalledWith(
+      "user-1",
+      20,
+      "TestCaseRepository",
+      "canAddEdit"
+    );
+    expect(mockQueueAdd).not.toHaveBeenCalled();
+  });
+
+  it("returns 400 when the target folder is not in the target project", async () => {
+    setupDefaultMocks();
+    mockFolderFindFirst.mockResolvedValue(null);
+    const { POST } = await import("./route");
+    const res = await POST(makeRequest(validBody));
+    expect(res.status).toBe(400);
+    expect(mockFolderFindFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 5, projectId: 20, isDeleted: false },
+      })
+    );
+    expect(mockQueueAdd).not.toHaveBeenCalled();
+  });
+
+  it("returns 400 when the target repository is not in the target project", async () => {
+    setupDefaultMocks();
+    mockRepositoryFindFirst.mockResolvedValue(null);
+    const { POST } = await import("./route");
+    const res = await POST(
+      makeRequest({ ...validBody, targetRepositoryId: 999 })
+    );
+    expect(res.status).toBe(400);
+    expect(mockRepositoryFindFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 999, projectId: 20, isDeleted: false },
+      })
+    );
+    expect(mockQueueAdd).not.toHaveBeenCalled();
   });
 
   // Test 8
