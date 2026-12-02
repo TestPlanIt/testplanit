@@ -1,3 +1,9 @@
+## [1.2.24](https://github.com/TestPlanIt/testplanit/compare/v1.2.23...v1.2.24) (2026-12-02)
+
+### Bug Fixes
+
+* **issues:** link Redmine and MantisBT issues from the issue editor and Testmo import ([#786](https://github.com/TestPlanIt/testplanit/issues/786)) ([e3528c1](https://github.com/TestPlanIt/testplanit/commit/e3528c1ca682848d91d777981b07dafe6c19c620))
+
 ## [1.2.23](https://github.com/TestPlanIt/testplanit/compare/v1.2.22...v1.2.23) (2026-12-01)
 
 ### Bug Fixes
