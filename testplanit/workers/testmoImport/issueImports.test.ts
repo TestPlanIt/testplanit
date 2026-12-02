@@ -175,3 +175,29 @@ describe("importIssues — Testmo externalId regression", () => {
     expect(summary).toMatchObject({ created: 1, mapped: 0 });
   });
 });
+
+describe("importIssues — issue links", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("links an issue mapped to a Redmine integration", async () => {
+    const tx = makeTx([]);
+    tx.integration.findUnique.mockResolvedValue({
+      provider: "REDMINE",
+      settings: { baseUrl: "https://redmine.example.com" },
+    });
+
+    await importIssues(
+      tx,
+      new Map<string, any[]>([["issues", [{ ...ROW, display_id: "123" }]]]),
+      integrationIdMap(),
+      projectIdMap(),
+      "user-1",
+      makeContext(),
+      vi.fn()
+    );
+
+    expect(tx.issue.create.mock.calls[0][0].data.externalUrl).toBe(
+      "https://redmine.example.com/issues/123"
+    );
+  });
+});

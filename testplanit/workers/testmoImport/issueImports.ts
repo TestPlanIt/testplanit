@@ -5,6 +5,7 @@ import {
 } from "~/zenstack/models";
 import type { JsonValue } from "@zenstackhq/orm";
 import type { DbClient, TxClient } from "~/lib/zenstack";
+import { constructExternalUrl } from "../../lib/integrations/issueExternalUrl";
 import type { TestmoMappingConfiguration } from "../../services/imports/testmo/types";
 import { toNumberValue, toStringValue } from "./helpers";
 import type {
@@ -170,54 +171,6 @@ export const importIssueTargets = async (
   }
 
   return { summary, integrationIdMap };
-};
-
-/**
- * Construct the external URL for an issue based on the integration provider and settings
- */
-const constructExternalUrl = (
-  provider: IntegrationProvider,
-  baseUrl: string | undefined,
-  externalKey: string
-): string | null => {
-  if (!baseUrl) {
-    return null;
-  }
-
-  // Remove trailing slash from baseUrl
-  const cleanBaseUrl = baseUrl.endsWith("/") ? baseUrl.slice(0, -1) : baseUrl;
-
-  switch (provider) {
-    case IntegrationProvider.JIRA:
-      // JIRA: baseUrl/browse/KEY
-      return `${cleanBaseUrl}/browse/${externalKey}`;
-    case IntegrationProvider.GITHUB:
-      // GitHub: baseUrl/issues/NUMBER (externalKey should be just the number)
-      return `${cleanBaseUrl}/issues/${externalKey}`;
-    case IntegrationProvider.AZURE_DEVOPS:
-      // Azure DevOps: baseUrl/_workitems/edit/ID
-      return `${cleanBaseUrl}/_workitems/edit/${externalKey}`;
-    case IntegrationProvider.GITLAB: {
-      // GitLab key format: "namespace/project#iid"
-      const match = externalKey.match(/^(.+)#(\d+)$/);
-      if (match) return `${cleanBaseUrl}/${match[1]}/-/issues/${match[2]}`;
-      return null;
-    }
-    case IntegrationProvider.GITEA: {
-      // Gitea/Forgejo/Gogs key format: "owner/repo#number"
-      const match = externalKey.match(/^(.+)#(\d+)$/);
-      if (match) return `${cleanBaseUrl}/${match[1]}/issues/${match[2]}`;
-      return null;
-    }
-    case IntegrationProvider.SIMPLE_URL:
-      // For simple URL, use the baseUrl as a template if it contains {issueId}
-      if (baseUrl.includes("{issueId}")) {
-        return baseUrl.replace("{issueId}", externalKey);
-      }
-      return `${cleanBaseUrl}/${externalKey}`;
-    default:
-      return null;
-  }
 };
 
 /**
