@@ -1,3 +1,9 @@
+## [1.2.25](https://github.com/TestPlanIt/testplanit/compare/v1.2.24...v1.2.25) (2026-12-02)
+
+### Bug Fixes
+
+* **security:** check project permissions on API routes and tighten access rules ([57df23b](https://github.com/TestPlanIt/testplanit/commit/57df23b510e6f4461dad60a9fc21ba03214bcbd7))
+
 ## [1.2.24](https://github.com/TestPlanIt/testplanit/compare/v1.2.23...v1.2.24) (2026-12-02)
 
 ### Bug Fixes
