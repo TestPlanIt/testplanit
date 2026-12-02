@@ -218,7 +218,7 @@ export function CustomFieldFilters({
               >
                 <CalendarIcon className="h-4 w-4" />
                 {filter.value ? (
-                  format(new Date(filter.value), "PPP")
+                  <span>{format(new Date(filter.value), "PPP")}</span>
                 ) : (
                   <span>{t("search.selectDate")}</span>
                 )}

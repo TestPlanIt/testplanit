@@ -2,6 +2,7 @@ import { standardSchemaResolver } from "@hookform/resolvers/standard-schema";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { FormProvider, useForm } from "react-hook-form";
 import { describe, expect, it, vi } from "vitest";
+import { translateTextNode } from "~/__tests__/helpers/translateTextNode";
 import { z } from "zod/v4";
 import { DatePickerField } from "./DatePickerField";
 
@@ -131,6 +132,22 @@ describe("DatePickerField", () => {
     // The exact format depends on locale, but the year should be present
     const triggerBtn = screen.getAllByRole("button")[0];
     expect(triggerBtn.textContent).toContain("2024");
+  });
+
+  it("shows the placeholder after clearing a date that page translation replaced", () => {
+    render(
+      <DatePickerWithForm
+        placeholder="Pick a date"
+        defaultDate={new Date(2024, 0, 15)}
+      />
+    );
+    const triggerBtn = screen.getAllByRole("button")[0];
+    translateTextNode(triggerBtn, triggerBtn.textContent!, "2024年1月15日");
+
+    fireEvent.click(triggerBtn);
+    fireEvent.click(screen.getByText("Clear"));
+
+    expect(triggerBtn.textContent).toBe("Pick a date");
   });
 
   it("opens the calendar popover on trigger button click", () => {
