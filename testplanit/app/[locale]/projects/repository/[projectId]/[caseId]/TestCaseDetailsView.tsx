@@ -3320,7 +3320,7 @@ export function TestCaseDetailsView({
                                     {field.caseField.displayName}
                                   </label>
                                 ) : (
-                                  field.caseField.displayName
+                                  <span>{field.caseField.displayName}</span>
                                 )}
                                 {isEditMode && field.caseField.isRequired && (
                                   <sup>
