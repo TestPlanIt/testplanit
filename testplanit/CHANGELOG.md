@@ -1,3 +1,10 @@
+## [1.3.0-beta.23](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.22...v1.3.0-beta.23) (2026-12-02)
+
+### Bug Fixes
+
+* **issues:** link Redmine and MantisBT issues from the issue editor and Testmo import ([#786](https://github.com/TestPlanIt/testplanit/issues/786)) ([4d7d988](https://github.com/TestPlanIt/testplanit/commit/4d7d9889ee0022ce6c6a51348323927b38657586))
+* **security:** check project permissions on API routes and tighten access rules ([18d1fa4](https://github.com/TestPlanIt/testplanit/commit/18d1fa4d8b6b872dcf139322e91373c314ae207a))
+
 ## [1.3.0-beta.22](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.21...v1.3.0-beta.22) (2026-12-01)
 
 ### Bug Fixes
