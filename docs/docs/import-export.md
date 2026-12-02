@@ -829,9 +829,12 @@ parentFolderId: 101
 configId: 102 (optional)
 milestoneId: 103 (optional)
 tagIds: [1, 2, 3] (optional)
+testRunId: 12345 (optional)
 caseMatcher: "off" | "name" | "property" | "auto" (optional, default "off")
 caseIdFormat: "brackets" | "c" | "tc" (optional, default "brackets")
 ```
+
+The user (or the API token's user) needs **Add/Edit** on **Test Runs** in the project. Without it the request returns `403` and nothing is imported. `testRunId` adds the results to an existing run instead of creating one; the run must belong to the same project.
 
 Response is Server-Sent Events (SSE) with progress updates:
 

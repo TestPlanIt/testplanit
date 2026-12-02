@@ -13,7 +13,7 @@
 
 import { auditedTransaction } from "@/lib/audit/auditedTransaction";
 import { baseDb } from "@/lib/db";
-import { JUnitResultType, RepositoryCaseSource, TestRunType, WorkflowScope } from "~/zenstack/models";
+import { ApplicationArea, JUnitResultType, RepositoryCaseSource, TestRunType, WorkflowScope } from "~/zenstack/models";
 import { NextRequest } from "next/server";
 import { MANUAL_TEST_RUN_TYPES } from "~/utils/testResultTypes";
 import { promoteRunToHybrid } from "~/lib/services/hybridRunProjection";
@@ -23,6 +23,7 @@ import {
   enrichFromApiAuth,
   withAuditContext,
 } from "~/lib/auditContextWrappers";
+import { userHasAreaPermission } from "~/lib/services/areaPermission";
 import { auditBulkCreate } from "~/lib/services/auditLog";
 import { DuplicateScanService } from "~/lib/services/duplicateScanService";
 import { resolveCreateStateRemap } from "~/lib/services/reviewGate";
@@ -124,6 +125,41 @@ export const POST = withAuditContext(async (request: NextRequest) => {
     });
   }
 
+  let formData: FormData;
+  try {
+    formData = await request.formData();
+  } catch {
+    return new Response(JSON.stringify({ error: "Invalid form data" }), {
+      status: 400,
+      headers: { "Content-Type": "application/json" },
+    });
+  }
+
+  const projectId = formData.get("projectId")
+    ? parseInt(formData.get("projectId") as string)
+    : undefined;
+
+  if (projectId) {
+    const project = await baseDb.projects.findUnique({
+      where: { id: projectId, isDeleted: false },
+      select: { id: true },
+    });
+    if (
+      !project ||
+      !(await userHasAreaPermission(
+        userId,
+        projectId,
+        ApplicationArea.TestRuns,
+        "canAddEdit"
+      ))
+    ) {
+      return new Response(
+        JSON.stringify({ error: "Insufficient permissions" }),
+        { status: 403, headers: { "Content-Type": "application/json" } }
+      );
+    }
+  }
+
   const encoder = new TextEncoder();
   const stream = new ReadableStream({
     async start(controller) {
@@ -133,7 +169,6 @@ export const POST = withAuditContext(async (request: NextRequest) => {
       };
 
       try {
-        const formData = await request.formData();
         const files = formData.getAll("files") as File[];
         let format = (formData.get("format") as string) || "auto";
         let testRunId = parseInt(formData.get("testRunId") as string);
@@ -155,9 +190,6 @@ export const POST = withAuditContext(async (request: NextRequest) => {
           .getAll("tagIds")
           .map((id) => parseInt(id as string))
           .filter(Boolean);
-        const projectId = formData.get("projectId")
-          ? parseInt(formData.get("projectId") as string)
-          : undefined;
         const templateId = formData.get("templateId")
           ? parseInt(formData.get("templateId") as string)
           : undefined;
@@ -433,10 +465,19 @@ export const POST = withAuditContext(async (request: NextRequest) => {
         } else {
           const existingTestRun = await baseDb.testRuns.findUnique({
             where: { id: testRunId },
-            select: { testRunType: true, compositionLockedAt: true },
+            select: {
+              testRunType: true,
+              compositionLockedAt: true,
+              projectId: true,
+              isDeleted: true,
+            },
           });
 
-          if (!existingTestRun) {
+          if (
+            !existingTestRun ||
+            existingTestRun.isDeleted ||
+            existingTestRun.projectId !== projectId
+          ) {
             controller.enqueue(
               encoder.encode(
                 `data: ${JSON.stringify({ error: "Test run not found" })}\n\n`

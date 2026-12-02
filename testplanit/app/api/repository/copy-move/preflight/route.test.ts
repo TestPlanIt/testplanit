@@ -15,6 +15,7 @@ const {
   mockDbWorkflowsFindMany,
   mockDbAppConfigFindUnique,
   mockFindProjectDefaultTemplateId,
+  mockUserHasAreaPermission,
 } = vi.hoisted(() => ({
   mockGetServerSession: vi.fn(),
   mockEnhance: vi.fn(),
@@ -28,6 +29,11 @@ const {
   mockDbWorkflowsFindMany: vi.fn(),
   mockDbAppConfigFindUnique: vi.fn(),
   mockFindProjectDefaultTemplateId: vi.fn(),
+  mockUserHasAreaPermission: vi.fn(),
+}));
+
+vi.mock("~/lib/services/areaPermission", () => ({
+  userHasAreaPermission: (...args: any[]) => mockUserHasAreaPermission(...args),
 }));
 
 vi.mock("~/lib/defaultTemplate", () => ({
@@ -216,6 +222,7 @@ describe("POST /api/repository/copy-move/preflight", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockFindProjectDefaultTemplateId.mockResolvedValue(null);
+    mockUserHasAreaPermission.mockResolvedValue(true);
   });
 
   // Test 1
@@ -507,9 +514,9 @@ describe("POST /api/repository/copy-move/preflight", () => {
   });
 
   // Test 16
-  it("checks hasSourceUpdateAccess for move operation — non-admin without canAddEdit", async () => {
+  it("checks hasSourceUpdateAccess for move operation against the source project", async () => {
     setupDefaultMocks();
-    // User without canAddEdit on TestCaseRepository
+    // The global role allows edits, but the source project does not.
     mockDbUserFindUnique.mockResolvedValue({
       id: "user-1",
       access: "USER",
@@ -517,17 +524,46 @@ describe("POST /api/repository/copy-move/preflight", () => {
         rolePermissions: [
           {
             area: "TestCaseRepository",
-            canAddEdit: false,
-            canDelete: false,
-            canClose: false,
+            canAddEdit: true,
+            canDelete: true,
+            canClose: true,
           },
         ],
       },
     });
+    mockUserHasAreaPermission.mockImplementation(
+      async (_userId: string, projectId: number) => projectId !== 10
+    );
     const { POST } = await import("./route");
     const res = await POST(makeRequest({ ...validBody, operation: "move" }));
     expect(res.status).toBe(200);
     const data = await res.json();
     expect(data.hasSourceUpdateAccess).toBe(false);
+    expect(data.hasTargetWriteAccess).toBe(true);
+    expect(mockUserHasAreaPermission).toHaveBeenCalledWith(
+      "user-1",
+      10,
+      "TestCaseRepository",
+      "canAddEdit"
+    );
+  });
+
+  it("reports hasTargetWriteAccess=false when the target is readable but not writable", async () => {
+    setupDefaultMocks();
+    mockDbUserFindUnique.mockResolvedValue({ ...baseUser, access: "USER" });
+    mockUserHasAreaPermission.mockImplementation(
+      async (_userId: string, projectId: number) => projectId !== 20
+    );
+    const { POST } = await import("./route");
+    const res = await POST(makeRequest(validBody));
+    expect(res.status).toBe(200);
+    const data = await res.json();
+    expect(data.hasTargetWriteAccess).toBe(false);
+    expect(mockUserHasAreaPermission).toHaveBeenCalledWith(
+      "user-1",
+      20,
+      "TestCaseRepository",
+      "canAddEdit"
+    );
   });
 });

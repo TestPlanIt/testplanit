@@ -3,7 +3,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod/v4";
 import { withAuditContext } from "~/lib/auditContextWrappers";
 import { baseDb } from "~/lib/db";
+import { userHasAreaPermission } from "~/lib/services/areaPermission";
 import { authOptions } from "~/server/auth";
+import { ApplicationArea } from "~/zenstack/models";
 
 const updateProjectIntegrationSchema = z.object({
   config: z.record(z.string(), z.any()),
@@ -25,28 +27,20 @@ export const PATCH = withAuditContext(
       const { projectId: projectIdParam, integrationProjectId } = await params;
       const projectId = parseInt(projectIdParam);
 
-      // Check if user has Manager or Admin access to this project
-      const isSystemAdmin =
-        session.user.access === "ADMIN" ||
-        session.user.access === "PROJECTADMIN";
+      const project = await baseDb.projects.findUnique({
+        where: { id: projectId, isDeleted: false },
+        select: { id: true },
+      });
 
-      const project = isSystemAdmin
-        ? await baseDb.projects.findUnique({
-            where: { id: projectId, isDeleted: false },
-          })
-        : await baseDb.projects.findFirst({
-            where: {
-              id: projectId,
-              isDeleted: false,
-              userPermissions: {
-                some: {
-                  userId: session.user.id,
-                },
-              },
-            },
-          });
-
-      if (!project) {
+      if (
+        !project ||
+        !(await userHasAreaPermission(
+          session.user.id,
+          projectId,
+          ApplicationArea.Settings,
+          "canAddEdit"
+        ))
+      ) {
         return NextResponse.json(
           { error: "Insufficient permissions" },
           { status: 403 }
@@ -105,28 +99,20 @@ export const DELETE = withAuditContext(
       const { projectId: projectIdParam, integrationProjectId } = await params;
       const projectId = parseInt(projectIdParam);
 
-      // Check if user has Manager or Admin access to this project
-      const isSystemAdmin =
-        session.user.access === "ADMIN" ||
-        session.user.access === "PROJECTADMIN";
+      const project = await baseDb.projects.findUnique({
+        where: { id: projectId, isDeleted: false },
+        select: { id: true },
+      });
 
-      const project = isSystemAdmin
-        ? await baseDb.projects.findUnique({
-            where: { id: projectId, isDeleted: false },
-          })
-        : await baseDb.projects.findFirst({
-            where: {
-              id: projectId,
-              isDeleted: false,
-              userPermissions: {
-                some: {
-                  userId: session.user.id,
-                },
-              },
-            },
-          });
-
-      if (!project) {
+      if (
+        !project ||
+        !(await userHasAreaPermission(
+          session.user.id,
+          projectId,
+          ApplicationArea.Settings,
+          "canDelete"
+        ))
+      ) {
         return NextResponse.json(
           { error: "Insufficient permissions" },
           { status: 403 }
