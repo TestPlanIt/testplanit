@@ -1124,23 +1124,24 @@ export function ImpactRepositoryForm({
                   )}
                 </span>
                 <span className="text-muted-foreground">
-                  {issueView.progress.stage === "walk" &&
-                    t("tickets.runningWalk", {
-                      commits: issueView.progress.scannedCommits,
-                      cached: issueView.progress.cachedCommits,
-                    })}
-                  {issueView.progress.stage === "import" &&
-                    t("tickets.runningImport", {
-                      commits: issueView.progress.scannedCommits,
-                      lookups: issueView.progress.importLookups,
-                      imported: issueView.progress.importedIssues,
-                    })}
-                  {issueView.progress.stage === "inspect" &&
-                    t("tickets.runningProgress", {
-                      commits: issueView.progress.scannedCommits,
-                      matched: issueView.progress.matchedCommits,
-                      fetched: issueView.progress.fetchedCommits,
-                    })}
+                  {issueView.progress.stage === "walk"
+                    ? t("tickets.runningWalk", {
+                        commits: issueView.progress.scannedCommits,
+                        cached: issueView.progress.cachedCommits,
+                      })
+                    : issueView.progress.stage === "import"
+                      ? t("tickets.runningImport", {
+                          commits: issueView.progress.scannedCommits,
+                          lookups: issueView.progress.importLookups,
+                          imported: issueView.progress.importedIssues,
+                        })
+                      : issueView.progress.stage === "inspect"
+                        ? t("tickets.runningProgress", {
+                            commits: issueView.progress.scannedCommits,
+                            matched: issueView.progress.matchedCommits,
+                            fetched: issueView.progress.fetchedCommits,
+                          })
+                        : null}
                 </span>
               </div>
             )}

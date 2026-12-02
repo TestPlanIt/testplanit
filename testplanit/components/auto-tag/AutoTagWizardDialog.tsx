@@ -1146,11 +1146,14 @@ export function AutoTagWizardDialog({
                   />
                 </div>
                 <p className="w-full pt-1 text-end text-xs text-muted-foreground">
-                  {tPagination("entries", { count: filteredReviewRows.length })}
-                  {filteredReviewRows.length !== reviewRows.length &&
-                    ` ${tPagination("filtered")} ${tPagination("total", {
-                      count: reviewRows.length,
-                    })}`}
+                  {tPagination("entries", {
+                    count: filteredReviewRows.length,
+                  }) +
+                    (filteredReviewRows.length !== reviewRows.length
+                      ? ` ${tPagination("filtered")} ${tPagination("total", {
+                          count: reviewRows.length,
+                        })}`
+                      : "")}
                 </p>
               </>
             ) : reviewRows.length > 0 ? (

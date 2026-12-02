@@ -107,6 +107,28 @@ export function PathPatternsCard({
     PathPatternValue[] | undefined;
   const includeCount = (rows ?? []).filter((row) => !row?.exclude).length;
 
+  const previewProgressLabel = (progress: RepoPreviewProgress) => {
+    switch (progress.step) {
+      case "branch":
+        return tRepo("preview.resolvingBranch");
+      case "listing":
+        return progress.filesFound != null
+          ? tRepo("preview.scanningFilesCount", {
+              count: progress.filesFound,
+              scope: progress.scope ?? "",
+            })
+          : tRepo("preview.scanningFiles", { scope: progress.scope ?? "" });
+      case "filtering":
+        return tRepo("preview.filtering", { count: progress.totalFiles ?? 0 });
+      case "rate-limited":
+        return tRepo("preview.rateLimited", {
+          seconds: progress.waitSeconds ?? 0,
+        });
+      default:
+        return null;
+    }
+  };
+
   return (
     <Card>
       <CardHeader>
@@ -250,25 +272,7 @@ export function PathPatternsCard({
           </Button>
           {isPreviewing && previewProgress && (
             <span className="text-sm text-muted-foreground">
-              {previewProgress.step === "branch" &&
-                tRepo("preview.resolvingBranch")}
-              {previewProgress.step === "listing" &&
-                (previewProgress.filesFound != null
-                  ? tRepo("preview.scanningFilesCount", {
-                      count: previewProgress.filesFound,
-                      scope: previewProgress.scope ?? "",
-                    })
-                  : tRepo("preview.scanningFiles", {
-                      scope: previewProgress.scope ?? "",
-                    }))}
-              {previewProgress.step === "filtering" &&
-                tRepo("preview.filtering", {
-                  count: previewProgress.totalFiles ?? 0,
-                })}
-              {previewProgress.step === "rate-limited" &&
-                tRepo("preview.rateLimited", {
-                  seconds: previewProgress.waitSeconds ?? 0,
-                })}
+              {previewProgressLabel(previewProgress)}
             </span>
           )}
         </div>

@@ -439,20 +439,24 @@ export default function SoftDeletedDataTable({
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {alertActionType === "restore" && tActions("confirmRestoreTitle")}
-              {alertActionType === "purge" && tActions("confirmPurgeTitle")}
+              {alertActionType === "restore"
+                ? tActions("confirmRestoreTitle")
+                : alertActionType === "purge"
+                  ? tActions("confirmPurgeTitle")
+                  : null}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              {alertActionType === "restore" &&
-                t("restoreConfirmationMessage", {
-                  itemType: itemTypeLabel,
-                })}
-              {alertActionType === "purge" &&
-                (itemType === "User"
-                  ? t("purgeUserConfirmationMessage")
-                  : t("purgeConfirmationMessage", {
-                      itemType: itemTypeLabel,
-                    }))}
+              {alertActionType === "restore"
+                ? t("restoreConfirmationMessage", {
+                    itemType: itemTypeLabel,
+                  })
+                : alertActionType === "purge"
+                  ? itemType === "User"
+                    ? t("purgeUserConfirmationMessage")
+                    : t("purgeConfirmationMessage", {
+                        itemType: itemTypeLabel,
+                      })
+                  : null}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -466,8 +470,11 @@ export default function SoftDeletedDataTable({
                   buttonVariants({ variant: "destructive" })
               )}
             >
-              {alertActionType === "restore" && tActions("restore")}
-              {alertActionType === "purge" && tActions("purge")}
+              {alertActionType === "restore"
+                ? tActions("restore")
+                : alertActionType === "purge"
+                  ? tActions("purge")
+                  : null}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

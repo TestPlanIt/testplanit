@@ -224,7 +224,7 @@ const CompleteTestRunDialog: React.FC<CompleteTestRunDialogProps> = ({
                 >
                   <CalendarIcon className="h-4 w-4" />
                   {selectedDate ? (
-                    format(selectedDate, "PPP")
+                    <span>{format(selectedDate, "PPP")}</span>
                   ) : (
                     <span>{t("sessions.complete.placeholders.pickDate")}</span>
                   )}

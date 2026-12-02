@@ -320,7 +320,9 @@ export function DateFilterInput({
                 )}
               >
                 {date1 ? (
-                  format(date1, "PP", { locale: getDateFnsLocale(locale) })
+                  <span>
+                    {format(date1, "PP", { locale: getDateFnsLocale(locale) })}
+                  </span>
                 ) : (
                   <span>{t("search.selectDate")}</span>
                 )}
@@ -358,7 +360,11 @@ export function DateFilterInput({
                     )}
                   >
                     {date2 ? (
-                      format(date2, "PP", { locale: getDateFnsLocale(locale) })
+                      <span>
+                        {format(date2, "PP", {
+                          locale: getDateFnsLocale(locale),
+                        })}
+                      </span>
                     ) : (
                       <span>{t("search.selectDate")}</span>
                     )}

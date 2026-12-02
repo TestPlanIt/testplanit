@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { translateTextNode } from "~/__tests__/helpers/translateTextNode";
 
 import { ImportSharedStepsWizard } from "./ImportSharedStepsWizard";
 
@@ -141,6 +142,32 @@ describe("ImportSharedStepsWizard", () => {
       "expectedResult",
     ]);
     expect(mocks.parse).toHaveBeenCalledTimes(1);
+  });
+
+  it("moves to the next page after page translation replaced the page title", async () => {
+    render(<ImportSharedStepsWizard open onClose={vi.fn()} />);
+
+    fireEvent.change(screen.getByTestId("file-upload"), {
+      target: {
+        files: [new File(["x"], "steps.csv", { type: "text/csv" })],
+      },
+    });
+
+    translateTextNode(
+      document.body,
+      "sharedSteps.importWizard.page1.title",
+      "上传文件和配置"
+    );
+
+    fireEvent.click(screen.getByTestId("next-button"));
+
+    expect(
+      await screen.findByText("sharedSteps.importWizard.page2.title")
+    ).toBeInTheDocument();
+    expect(await screen.findAllByTestId("column-select")).toHaveLength(
+      COLUMNS.length
+    );
+    expect(screen.queryByText("上传文件和配置")).not.toBeInTheDocument();
   });
 
   describe("applying a saved mapping", () => {

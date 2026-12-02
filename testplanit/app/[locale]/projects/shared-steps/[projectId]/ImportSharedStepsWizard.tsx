@@ -905,16 +905,18 @@ export function ImportSharedStepsWizard({
     }
   };
 
+  const pageTitle = [
+    t("importWizard.page1.title"),
+    t("importWizard.page2.title"),
+    t("importWizard.page3.title"),
+  ][currentPage - 1];
+
   return (
     <Dialog open={open} onOpenChange={onClose}>
       <DialogContent className="flex h-[90vh] max-w-3xl flex-col overflow-hidden">
         <DialogHeader className="shrink-0">
           <DialogTitle>{t("importWizard.title")}</DialogTitle>
-          <DialogDescription>
-            {currentPage === 1 && t("importWizard.page1.title")}
-            {currentPage === 2 && t("importWizard.page2.title")}
-            {currentPage === 3 && t("importWizard.page3.title")}
-          </DialogDescription>
+          <DialogDescription>{pageTitle}</DialogDescription>
         </DialogHeader>
 
         {/* Progress indicator */}

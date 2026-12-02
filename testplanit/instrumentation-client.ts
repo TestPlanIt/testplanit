@@ -4,9 +4,11 @@
 // install is a no-op. See lib/basePath.ts.
 import { z } from "zod";
 import { installBasePathFetch } from "~/lib/basePath";
+import { installBrowserTranslationGuard } from "~/lib/browserTranslationGuard";
 import { notePendingNavigation } from "~/utils/pendingNavigation";
 
 installBasePathFetch(globalThis);
+installBrowserTranslationGuard(globalThis);
 
 // Zod compiles fast paths with `new Function` unless told not to, and probes
 // for that with an eval the Content-Security-Policy refuses. The probe is
