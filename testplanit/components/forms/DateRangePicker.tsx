@@ -255,7 +255,7 @@ export function DateRangePicker({
           data-testid={buttonTestId}
         >
           {value ? (
-            formatDateRange(value.from, value.to, { locale })
+            <span>{formatDateRange(value.from, value.to, { locale })}</span>
           ) : (
             <span>{placeholder || tReports("dateRange.selectDateRange")}</span>
           )}

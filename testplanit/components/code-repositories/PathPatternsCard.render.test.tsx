@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import React from "react";
 import { useForm } from "react-hook-form";
 import { describe, expect, it, vi } from "vitest";
+import { translateTextNode } from "~/__tests__/helpers/translateTextNode";
 import { Form } from "@/components/ui/form";
 import { PathPatternsCard } from "./PathPatternsCard";
 
@@ -176,5 +177,30 @@ describe("PathPatternsCard", () => {
       />
     );
     expect(screen.getByText("Rate limited")).toBeInTheDocument();
+  });
+
+  it("replaces the progress text after page translation replaced it", () => {
+    const { rerender } = render(
+      <Harness isPreviewing previewProgress={{ step: "branch" }} />
+    );
+    translateTextNode(
+      document.body,
+      "projects.settings.codeRepository.preview.resolvingBranch",
+      "正在解析分支"
+    );
+
+    rerender(
+      <Harness
+        isPreviewing
+        previewProgress={{ step: "filtering", totalFiles: 3 }}
+      />
+    );
+
+    expect(
+      screen.getByText(
+        'projects.settings.codeRepository.preview.filtering:{"count":3}'
+      )
+    ).toBeInTheDocument();
+    expect(screen.queryByText("正在解析分支")).not.toBeInTheDocument();
   });
 });

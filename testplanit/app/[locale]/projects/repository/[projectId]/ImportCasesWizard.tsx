@@ -1994,18 +1994,19 @@ export function ImportCasesWizard({
     }
   };
 
+  const pageTitle = [
+    tGlobal("sharedSteps.importWizard.page1.title"),
+    t("importWizard.page2.title"),
+    t("importWizard.page3.title"),
+    t("importWizard.page4.title"),
+  ][currentPage - 1];
+
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent className="max-w-3xl h-[90vh] flex flex-col overflow-hidden">
         <DialogHeader className="shrink-0">
           <DialogTitle>{t("importWizard.title")}</DialogTitle>
-          <DialogDescription>
-            {currentPage === 1 &&
-              tGlobal("sharedSteps.importWizard.page1.title")}
-            {currentPage === 2 && t("importWizard.page2.title")}
-            {currentPage === 3 && t("importWizard.page3.title")}
-            {currentPage === 4 && t("importWizard.page4.title")}
-          </DialogDescription>
+          <DialogDescription>{pageTitle}</DialogDescription>
         </DialogHeader>
 
         <WizardStepIndicator currentStep={currentPage} totalSteps={4} />

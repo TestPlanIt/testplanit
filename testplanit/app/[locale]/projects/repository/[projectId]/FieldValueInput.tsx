@@ -390,9 +390,11 @@ export function FieldValueInput({
             >
               <CalendarDays className="me-2 h-4 w-4" />
               {safeDateValue ? (
-                format(safeDateValue, "PPP", {
-                  locale: getDateFnsLocale(locale),
-                })
+                <span>
+                  {format(safeDateValue, "PPP", {
+                    locale: getDateFnsLocale(locale),
+                  })}
+                </span>
               ) : (
                 <span>{tCommon("placeholders.date")}</span>
               )}

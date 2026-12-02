@@ -97,9 +97,11 @@ export function DatePickerField<T extends FieldValues = FieldValues>({
                   disabled={disabled}
                 >
                   {field.value ? (
-                    format(toLocal(field.value)!, "PPP", {
-                      locale: getDateFnsLocale(locale),
-                    })
+                    <span>
+                      {format(toLocal(field.value)!, "PPP", {
+                        locale: getDateFnsLocale(locale),
+                      })}
+                    </span>
                   ) : (
                     <span>{placeholder}</span>
                   )}
