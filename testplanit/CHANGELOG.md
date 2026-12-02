@@ -1,3 +1,9 @@
+## [1.2.26](https://github.com/TestPlanIt/testplanit/compare/v1.2.25...v1.2.26) (2026-12-02)
+
+### Bug Fixes
+
+* **ui:** keep pages working when the browser translates them ([6b924e9](https://github.com/TestPlanIt/testplanit/commit/6b924e9386501c0aeb3f155585bcd7fd8d06e724)), closes [#789](https://github.com/TestPlanIt/testplanit/issues/789) [#789](https://github.com/TestPlanIt/testplanit/issues/789)
+
 ## [1.2.25](https://github.com/TestPlanIt/testplanit/compare/v1.2.24...v1.2.25) (2026-12-02)
 
 ### Bug Fixes
