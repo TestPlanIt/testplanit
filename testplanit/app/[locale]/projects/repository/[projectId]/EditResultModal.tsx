@@ -47,6 +47,7 @@ import {
   isJustificationRequiredSubmitResultError,
   isPermissionDeniedSubmitResultError,
   isRequiredFieldsMissingSubmitResultError,
+  isResultNotFoundError,
 } from "~/lib/test-run-result-submit";
 import { useOperationId } from "~/hooks/useOperationId";
 import { isTiptapEmpty } from "~/lib/tiptap/isTiptapEmpty";
@@ -1127,6 +1128,13 @@ export function EditResultModal({
       toast.success(tCommon("actions.resultDeleted"));
       onClose();
     } catch (error) {
+      // Already deleted elsewhere: refresh the stale list instead of failing.
+      if (isResultNotFoundError(error)) {
+        void invalidateAfterResultSubmit(queryClient);
+        toast.success(tCommon("actions.resultDeleted"));
+        onClose();
+        return;
+      }
       console.error("Error deleting result:", error);
       if (isPermissionDeniedSubmitResultError(error)) {
         toast.error(tCommon("errors.accessDenied"), {

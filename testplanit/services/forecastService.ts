@@ -309,7 +309,7 @@ export async function updateTestRunForecast(
       if (refreshedAnyCase) {
         // Refetch to capture any status changes that may have occurred during case refresh
         testRunCasesWithDetails = await rawDb.testRunCases.findMany({
-          where: { testRunId: testRunId },
+          where: { testRunId: testRunId, isDeleted: false },
           select: {
             repositoryCaseId: true,
             status: {

@@ -104,6 +104,7 @@ export async function POST(request: Request) {
         },
         sessionResults: {
           where: {
+            isDeleted: false,
             session: {
               isDeleted: false,
               ...projectFilter,
@@ -118,6 +119,7 @@ export async function POST(request: Request) {
         },
         testRunResults: {
           where: {
+            isDeleted: false,
             testRun: {
               isDeleted: false,
               ...projectFilter,
@@ -128,7 +130,9 @@ export async function POST(request: Request) {
         },
         testRunStepResults: {
           where: {
+            isDeleted: false,
             testRunResult: {
+              isDeleted: false,
               testRun: {
                 isDeleted: false,
                 ...projectFilter,

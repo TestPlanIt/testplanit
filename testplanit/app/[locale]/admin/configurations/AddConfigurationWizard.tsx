@@ -106,7 +106,7 @@ const AddConfigurationWizard = (): React.ReactElement => {
     where: { isDeleted: false },
     include: {
       variants: {
-        where: { isEnabled: true },
+        where: { isEnabled: true, isDeleted: false },
         orderBy: { name: "asc" },
       },
     },

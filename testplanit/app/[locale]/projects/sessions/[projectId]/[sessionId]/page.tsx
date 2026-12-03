@@ -233,9 +233,10 @@ interface SessionFormControlsProps {
         createdBy: { id: string; name: string };
         versions: any[];
         attachments: Attachments[];
-        tags: { id: number; name: string }[];
+        tags: { id: number; name: string; isDeleted: boolean }[];
         issues: {
           id: number;
+          isDeleted: boolean;
           name: string;
           externalId?: string | null;
           externalUrl?: string | null;
@@ -271,6 +272,7 @@ interface SessionFormControlsProps {
   issues:
     | {
         id: number;
+        isDeleted: boolean;
         name: string;
         externalId?: string | null;
         externalUrl?: string | null;
@@ -345,6 +347,12 @@ function SessionFormControls({
   });
 
   if (!testSession) return null;
+
+  const liveTags = testSession.tags.filter((tag) => !tag.isDeleted);
+  const liveIssues = (issues ?? []).filter((issue) => !issue.isDeleted);
+  const liveAttachments = testSession.attachments.filter(
+    (attachment) => !attachment.isDeleted
+  );
 
   return (
     <div className="space-y-4 [&_label]:text-base [&_label]:font-bold">
@@ -688,7 +696,7 @@ function SessionFormControls({
         ) : (
           // View mode remains unchanged
           <div className="flex flex-wrap gap-2">
-            {testSession.tags.map((tag) => (
+            {liveTags.map((tag) => (
               <TagsDisplay
                 key={tag.id}
                 id={tag.id}
@@ -698,12 +706,11 @@ function SessionFormControls({
               />
             ))}
             {/* Display 'None' if no tags in view mode */}
-            {!testSession.tags ||
-              (testSession.tags.length === 0 && (
-                <span className="text-sm text-muted-foreground">
-                  {tCommon("access.none")}
-                </span>
-              ))}
+            {liveTags.length === 0 && (
+              <span className="text-sm text-muted-foreground">
+                {tCommon("access.none")}
+              </span>
+            )}
           </div>
         )}
       </div>
@@ -728,7 +735,7 @@ function SessionFormControls({
                 />
               ) : (
                 <div className="flex flex-wrap gap-2">
-                  {issues?.map((issue) => (
+                  {liveIssues.map((issue) => (
                     <IssuesDisplay
                       key={issue.id}
                       id={issue.id}
@@ -750,7 +757,7 @@ function SessionFormControls({
                       issueTypeIconUrl={issue.issueTypeIconUrl}
                     />
                   ))}
-                  {(!issues || issues.length === 0) && (
+                  {liveIssues.length === 0 && (
                     <span className="text-sm text-muted-foreground">
                       {tCommon("access.none")}
                     </span>
@@ -810,7 +817,7 @@ function SessionFormControls({
                     attachments={
                       isEditMode
                         ? (field.value as Attachments[]) || []
-                        : testSession.attachments
+                        : liveAttachments
                     }
                     preventEditing={false}
                     onSelect={(attachments, index) => {
@@ -819,13 +826,11 @@ function SessionFormControls({
                     deferredMode={isEditMode}
                     onPendingChanges={onAttachmentPendingChanges}
                   />
-                  {!isEditMode &&
-                    (!testSession.attachments ||
-                      testSession.attachments.length === 0) && (
-                      <span className="text-sm text-muted-foreground">
-                        {tCommon("access.none")}
-                      </span>
-                    )}
+                  {!isEditMode && liveAttachments.length === 0 && (
+                    <span className="text-sm text-muted-foreground">
+                      {tCommon("access.none")}
+                    </span>
+                  )}
                 </div>
               </FormControl>
               <FormMessage />
@@ -1066,11 +1071,9 @@ export default function SessionPage() {
       assignedTo: true,
       createdBy: true,
       versions: true,
-      attachments: {
-        where: {
-          isDeleted: false,
-        },
-      },
+      // Loaded with the soft-deleted ones so a save keeps their links; each
+      // place that shows them filters.
+      attachments: true,
       tags: true,
       sessionFieldValues: {
         include: {
@@ -1078,9 +1081,9 @@ export default function SessionPage() {
         },
       },
       issues: {
-        where: { isDeleted: false },
         select: {
           id: true,
+          isDeleted: true,
           name: true,
           externalId: true,
           externalUrl: true,
@@ -1225,6 +1228,8 @@ export default function SessionPage() {
   const sessionExportData = sessionData
     ? {
         ...sessionData,
+        tags: sessionData.tags.filter((tag) => !tag.isDeleted),
+        issues: sessionData.issues.filter((issue) => !issue.isDeleted),
         sessionResults: sessionResultsForExport || [],
       }
     : null;
@@ -1355,7 +1360,9 @@ export default function SessionPage() {
           : "",
         note: sessionData.note,
         mission: sessionData.mission,
-        attachments: sessionData.attachments || [],
+        attachments: (sessionData.attachments || []).filter(
+          (attachment) => !attachment.isDeleted
+        ),
         tags: sessionData.tags.map((tag) => tag.id),
         issueIds: sessionData.issues?.map((issue) => issue.id) || [],
         forecastManual: sessionData.forecastManual,
@@ -1596,11 +1603,15 @@ export default function SessionPage() {
             : {}),
           // A lone `set` per relation: ZenStack applies `connect` before
           // `set`, so `set: []` beside a `connect` clears the relation.
+          // Soft-deleted attachments stay listed: Trash finds them through
+          // the session.
           attachments: {
-            set:
-              transformedData.attachments?.map((attachment) => ({
-                id: attachment.id,
-              })) || [],
+            set: [
+              ...(transformedData.attachments || []),
+              ...(sessionData?.attachments || []).filter(
+                (attachment) => attachment.isDeleted
+              ),
+            ].map((attachment) => ({ id: attachment.id })),
           },
           tags: {
             set: selectedTags.map((tagId) => ({
@@ -1878,6 +1889,7 @@ export default function SessionPage() {
     ...sessionData,
     tags: JSON.stringify(
       sessionData.tags
+        .filter((tag) => !tag.isDeleted)
         .map((tag) => ({
           id: tag.id,
           name: tag.name,
@@ -1885,11 +1897,13 @@ export default function SessionPage() {
         .sort((a, b) => a.name.localeCompare(b.name))
     ),
     attachments: JSON.stringify(
-      sessionData.attachments.map((attachment) => ({
-        ...attachment,
-        size: attachment.size.toString(),
-        createdAt: attachment.createdAt.toISOString(),
-      }))
+      sessionData.attachments
+        .filter((attachment) => !attachment.isDeleted)
+        .map((attachment) => ({
+          ...attachment,
+          size: attachment.size.toString(),
+          createdAt: attachment.createdAt.toISOString(),
+        }))
     ),
   };
   return (

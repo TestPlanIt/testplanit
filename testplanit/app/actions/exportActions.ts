@@ -161,8 +161,10 @@ const exportSelectClause = {
       issue: true,
     },
   },
-  // Include the testRunCases relation for export
+  // Include the testRunCases relation for export: only runs the case is still
+  // part of, and not deleted runs (the file has no way to mark them).
   testRunCases: {
+    where: { isDeleted: false, testRun: { isDeleted: false } },
     select: {
       id: true, // Include TestRunCases id
       testRun: {

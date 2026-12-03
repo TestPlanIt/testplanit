@@ -248,6 +248,24 @@ describe("Issues Counts Route", () => {
       expect(select.milestoneIssues.where.milestone.isDeleted).toBe(false);
     });
 
+    // A result can be deleted on its own while its run lives on, and the
+    // issue stays linked to the deleted row. Such a link must not count the
+    // run or session as one that uses the issue.
+    it("does not count runs or sessions reached only through a deleted result", async () => {
+      (getServerSession as any).mockResolvedValue(mockAdminSession);
+
+      const request = createMockRequest({ issueIds: [1] });
+      await POST(request);
+
+      const { select } = findManyArg();
+      expect(select.sessionResults.where.isDeleted).toBe(false);
+      expect(select.testRunResults.where.isDeleted).toBe(false);
+      expect(select.testRunStepResults.where.isDeleted).toBe(false);
+      expect(select.testRunStepResults.where.testRunResult.isDeleted).toBe(
+        false
+      );
+    });
+
     it("applies projectId scope when provided", async () => {
       (getServerSession as any).mockResolvedValue(mockAdminSession);
 

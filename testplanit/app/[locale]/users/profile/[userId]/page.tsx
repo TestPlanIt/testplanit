@@ -187,11 +187,11 @@ const UserProfile: React.FC<UserProfileProps> = ({
       // Use _count instead of loading all records for statistics
       _count: {
         select: {
-          createdProjects: true,
-          createdMilestones: true,
+          createdProjects: { where: { isDeleted: false } },
+          createdMilestones: { where: { isDeleted: false } },
           repositoryCases: { where: { isDeleted: false } },
-          createdSessions: true,
-          testRunCreatedBy: true,
+          createdSessions: { where: { isDeleted: false } },
+          testRunCreatedBy: { where: { isDeleted: false } },
         },
       },
     },

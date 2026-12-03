@@ -128,6 +128,7 @@ const DuplicateTestRunDialog: React.FC<DuplicateTestRunDialogProps> = ({
                 },
               },
               results: {
+                where: { isDeleted: false },
                 select: { statusId: true },
                 orderBy: { executedAt: "desc" },
                 take: 1,
@@ -162,6 +163,7 @@ const DuplicateTestRunDialog: React.FC<DuplicateTestRunDialogProps> = ({
           },
         },
         results: {
+          where: { isDeleted: false },
           select: {
             status: {
               select: {
