@@ -29,7 +29,7 @@ export async function seedDefaultPromptConfig(db: DbClient) {
   // `isDefault` is NOT touched, preserving whatever the admin chose.
   const defaultConfig = await db.promptConfig.upsert({
     where: { name: "Default" },
-    update: { isActive: true, isDeleted: false },
+    update: {},
     create: {
       name: "Default",
       description:

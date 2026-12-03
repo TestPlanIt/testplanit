@@ -2620,6 +2620,36 @@ export class ApiHelper {
   }
 
   /**
+   * Read a field option, soft-deleted or not, with the fields it is linked to
+   */
+  async getFieldOption(optionId: number): Promise<{
+    id: number;
+    name: string;
+    isDeleted: boolean;
+    caseFields: { caseFieldId: number }[];
+    resultFields: { resultFieldId: number }[];
+  } | null> {
+    const response = await this.get(
+      `${this.baseURL}/api/model/fieldOptions/findUnique`,
+      {
+        params: {
+          q: JSON.stringify({
+            where: { id: optionId },
+            include: { caseFields: true, resultFields: true },
+          }),
+        },
+      }
+    );
+
+    if (!response.ok()) {
+      throw new Error(`Failed to fetch field option: ${await response.text()}`);
+    }
+
+    const result = await response.json();
+    return result.data;
+  }
+
+  /**
    * Delete a field option via API (soft delete)
    */
   async deleteFieldOption(optionId: number): Promise<void> {

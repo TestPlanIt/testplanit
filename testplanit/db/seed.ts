@@ -71,73 +71,50 @@ async function seedCoreData() {
   console.log("Seeding core data...");
 
   // --- Roles ---
-  // Respect the admin's explicit default-role choice. The seed runs on every
-  // upgrade, and previously the `update` blocks force-reset "user" to default
-  // and "admin" to non-default, silently overwriting whatever role the admin
-  // had picked as the default for new users. (Mirrors seedDefaultTemplate.)
-  // Only install "user" as the default when no default role exists yet.
-  const existingDefaultRole = await db.roles.findFirst({
-    where: { isDefault: true },
-    select: { id: true, name: true },
+  // Roles can be renamed and their permissions edited, and new areas reach
+  // existing roles through backfill migrations, so roles are only seeded on a
+  // fresh install.
+  const existingRole = await db.roles.findFirst({
+    select: { id: true },
+    orderBy: { id: "asc" },
   });
-  const userRole = await db.roles.upsert({
-    where: { name: "user" },
-    update: {}, // do NOT touch isDefault — preserve the admin's choice
-    create: {
-      name: "user",
-      isDefault: existingDefaultRole === null,
-    },
-  });
-  const adminRole = await db.roles.upsert({
-    where: { name: "admin" },
-    update: {}, // do NOT touch isDefault — preserve the admin's choice
-    create: {
-      name: "admin",
-      isDefault: false,
-    },
-  });
-  if (existingDefaultRole && existingDefaultRole.name !== "user") {
+  let userRoleId: number;
+  let adminRoleId: number;
+  if (existingRole === null) {
+    const userRole = await db.roles.create({
+      data: { name: "user", isDefault: true },
+    });
+    const adminRole = await db.roles.create({
+      data: { name: "admin", isDefault: false },
+    });
+    const areas = Object.values(ApplicationArea);
+    for (const area of areas) {
+      await db.rolePermission.create({
+        data: { roleId: adminRole.id, area, ...adminPermissions },
+      });
+      await db.rolePermission.create({
+        data: { roleId: userRole.id, area, ...getUserPermissionForArea(area) },
+      });
+    }
+    userRoleId = userRole.id;
+    adminRoleId = adminRole.id;
     console.log(
-      `Skipped re-promoting "user" role to default — admin's choice "${existingDefaultRole.name}" preserved.`
+      `Seeded roles admin (ID: ${adminRole.id}) and user (ID: ${userRole.id}) with permissions for ${areas.length} areas.`
     );
-  }
-
-  console.log(
-    `Upserted roles: admin (ID: ${adminRole.id}), user (ID: ${userRole.id}) - Default: ${userRole.isDefault ? "user" : "admin"}`
-  );
-
-  // --- Seed Role Permissions ---
-  console.log("Seeding role permissions...");
-  const areas = Object.values(ApplicationArea);
-  for (const area of areas) {
-    // Admin permissions. `update: {}` — role permissions are edited from
-    // admin/roles, and the seed re-runs on every deploy; re-asserting the
-    // defaults here would silently undo the admin's grants.
-    await db.rolePermission.upsert({
-      where: { roleId_area: { roleId: adminRole.id, area: area } },
-      update: {},
-      create: {
-        roleId: adminRole.id,
-        area: area,
-        ...adminPermissions,
-      },
+  } else {
+    const defaultRole =
+      (await db.roles.findFirst({
+        where: { isDefault: true, isDeleted: false },
+        select: { id: true },
+      })) ?? existingRole;
+    const adminRole = await db.roles.findFirst({
+      where: { name: "admin", isDeleted: false },
+      select: { id: true },
     });
-
-    // User permissions
-    const specificUserPerms = getUserPermissionForArea(area);
-    await db.rolePermission.upsert({
-      where: { roleId_area: { roleId: userRole.id, area: area } },
-      update: {},
-      create: {
-        roleId: userRole.id,
-        area: area,
-        ...specificUserPerms,
-      },
-    });
+    userRoleId = defaultRole.id;
+    adminRoleId = adminRole?.id ?? defaultRole.id;
+    console.log("Roles already exist; they are left as they are.");
   }
-  console.log(
-    `Seeded permissions for ${areas.length} areas for admin and user roles.`
-  );
 
   // --- Colors ---
   const colorFamilies = [
@@ -373,10 +350,15 @@ async function seedCoreData() {
     },
   ];
   for (const status of statuses) {
-    const createdStatus = await db.status.upsert({
+    // A status's scopes are edited from admin/statuses, so they are only set
+    // when the seed creates the status
+    const existingStatus = await db.status.findUnique({
       where: { systemName: status.systemName },
-      update: {},
-      create: {
+      select: { id: true },
+    });
+    if (existingStatus) continue;
+    const createdStatus = await db.status.create({
+      data: {
         name: status.name,
         systemName: status.systemName,
         aliases: status.aliases,
@@ -392,22 +374,12 @@ async function seedCoreData() {
         where: { name: scope },
       });
       if (scopeRecord) {
-        const existingAssignment = await db.statusScopeAssignment.findUnique({
-          where: {
-            statusId_scopeId: {
-              statusId: createdStatus.id,
-              scopeId: scopeRecord.id,
-            },
+        await db.statusScopeAssignment.create({
+          data: {
+            statusId: createdStatus.id,
+            scopeId: scopeRecord.id,
           },
         });
-        if (!existingAssignment) {
-          await db.statusScopeAssignment.create({
-            data: {
-              statusId: createdStatus.id,
-              scopeId: scopeRecord.id,
-            },
-          });
-        }
       }
     }
   }
@@ -486,38 +458,44 @@ async function seedCoreData() {
   await seedDefaultTemplate();
 
   // --- Essential Admin User (Credentials from ENV or Defaults) ---
+  // Only the first admin account is seeded: an admin can change its email,
+  // and seeding by email again would add another admin with this password.
   const adminEmail = process.env.ADMIN_EMAIL || "admin@example.com";
-  const adminName = process.env.ADMIN_NAME || "Administrator Account";
-  const adminPassword = process.env.ADMIN_PASSWORD || "admin";
-  const hashedPassword = bcrypt.hashSync(adminPassword, 10);
-
-  const _admin = await db.user.upsert({
-    where: { email: adminEmail }, // Use configured email
-    // `update: {}` — the admin's name, role, access and active flag are all
-    // editable once the account exists, and the seed re-runs on every deploy.
-    update: {},
-    create: {
-      email: adminEmail,
-      name: adminName,
-      password: hashedPassword,
-      isActive: true,
-      isApi: true,
-      roleId: adminRole.id,
-      emailVerified: new Date(),
-      access: "ADMIN",
-      userPreferences: {
-        create: {
-          itemsPerPage: "P10",
-          dateFormat: "MM_DD_YYYY_DASH",
-          timeFormat: "HH_MM_A",
-          theme: "Purple",
-          locale: "en_US",
-          hasCompletedWelcomeTour: false,
-          hasCompletedInitialPreferencesSetup: false,
+  const existingAdmin = await db.user.findFirst({
+    where: { OR: [{ access: "ADMIN" }, { email: adminEmail }] },
+    select: { id: true },
+  });
+  if (existingAdmin) {
+    console.log(
+      "An admin account or a user with ADMIN_EMAIL already exists; no admin account seeded."
+    );
+  } else {
+    const adminName = process.env.ADMIN_NAME || "Administrator Account";
+    const adminPassword = process.env.ADMIN_PASSWORD || "admin";
+    await db.user.create({
+      data: {
+        email: adminEmail,
+        name: adminName,
+        password: bcrypt.hashSync(adminPassword, 10),
+        isActive: true,
+        isApi: true,
+        roleId: adminRoleId,
+        emailVerified: new Date(),
+        access: "ADMIN",
+        userPreferences: {
+          create: {
+            itemsPerPage: "P10",
+            dateFormat: "MM_DD_YYYY_DASH",
+            timeFormat: "HH_MM_A",
+            theme: "Purple",
+            locale: "en_US",
+            hasCompletedWelcomeTour: false,
+            hasCompletedInitialPreferencesSetup: false,
+          },
         },
       },
-    },
-  });
+    });
+  }
 
   // --- Synthetic SCIM Provisioner User ---
   // Every minted ScimToken FKs to this single row via systemUserId. The row
@@ -545,7 +523,7 @@ async function seedCoreData() {
         isActive: false,
         isDeleted: false,
         isApi: false,
-        roleId: userRole.id,
+        roleId: userRoleId,
       },
     });
     await sql`UPDATE "User" SET email = ${SCIM_SYSTEM_USER_EMAIL} WHERE id = ${SCIM_SYSTEM_USER_ID}`.execute(
@@ -572,7 +550,7 @@ async function seedCoreData() {
         isActive: false,
         isDeleted: false,
         isApi: false,
-        roleId: userRole.id,
+        roleId: userRoleId,
       },
     });
     await sql`UPDATE "User" SET email = ${SYSTEM_AUTOMATION_USER_EMAIL} WHERE id = ${SYSTEM_AUTOMATION_USER_ID}`.execute(
@@ -1136,6 +1114,10 @@ async function seedCaseFields(fieldTypeMap: any) {
     { displayName: "Steps", systemName: "steps", typeName: "Steps" },
   ];
 
+  const priorityFieldExisted =
+    (await db.caseFields.findUnique({ where: { systemName: "priority" } })) !==
+    null;
+
   // Sequential, not Promise.all: concurrent upserts commit in whatever order
   // the pool schedules them, so on a fresh database each field drew a
   // different autoincrement id from one seed run to the next. Seeding them in
@@ -1149,8 +1131,13 @@ async function seedCaseFields(fieldTypeMap: any) {
   }
   console.log("Seeded case fields.");
 
-  // Seed priority field options
-  await seedPriorityFieldOptions();
+  // Admins can rename and remove the Priority options, so they are only seeded
+  // along with a new Priority field
+  if (priorityFieldExisted) {
+    console.log("Priority field already exists; its options are left alone.");
+  } else {
+    await seedPriorityFieldOptions();
+  }
 }
 
 async function seedPriorityFieldOptions() {
@@ -1235,58 +1222,17 @@ async function seedPriorityFieldOptions() {
     },
   ];
 
-  // Check existing options for this field to avoid duplicates
-  const existingAssignments = await db.caseFieldAssignment.findMany({
-    where: { caseFieldId: priorityField.id },
-    include: { fieldOption: true },
-  });
-
-  const existingOptionNames = new Set(
-    existingAssignments.map((a) => a.fieldOption.name)
-  );
-
-  // Create field options and link them to the priority field
   for (const option of priorityOptions) {
-    // Skip if option already exists for this field
-    if (existingOptionNames.has(option.name)) {
-      console.log(`Priority option ${option.name} already exists`);
-      continue;
-    }
-
-    // First check if a field option with this name exists
-    let fieldOption = await db.fieldOptions.findFirst({
-      where: { name: option.name },
-    });
-
-    if (!fieldOption) {
-      // Create new option. An option that already exists is left alone: every
-      // field here is editable from admin/fields, and re-asserting them would
-      // re-enable (and un-delete) an option the admin retired.
-      fieldOption = await db.fieldOptions.create({
-        data: {
-          name: option.name,
-          order: option.order,
-          isDefault: option.isDefault,
-          iconColorId: option.iconColorId,
-          iconId: option.iconId,
-          isEnabled: true,
-          isDeleted: false,
-        },
-      });
-    }
-
-    // Create the assignment linking the field option to the priority case field
-    await db.caseFieldAssignment.upsert({
-      where: {
-        fieldOptionId_caseFieldId: {
-          fieldOptionId: fieldOption.id,
-          caseFieldId: priorityField.id,
-        },
-      },
-      update: {},
-      create: {
-        fieldOptionId: fieldOption.id,
-        caseFieldId: priorityField.id,
+    await db.fieldOptions.create({
+      data: {
+        name: option.name,
+        order: option.order,
+        isDefault: option.isDefault,
+        iconColorId: option.iconColorId,
+        iconId: option.iconId,
+        isEnabled: true,
+        isDeleted: false,
+        caseFields: { create: { caseFieldId: priorityField.id } },
       },
     });
   }
@@ -1475,22 +1421,18 @@ async function seedWorkflows() {
     },
   ];
 
-  // Respect the admin's per-scope default-status choice. The seed runs on
-  // every upgrade, and previously the `update` block force-reset `isDefault`
-  // from the seed data, silently overwriting whichever workflow status the
-  // admin had picked as the default for each scope. (Mirrors the fix in
-  // seedDefaultTemplate.) Only install a seed default for a scope that has no
-  // default yet (fresh install or a newly-introduced scope).
-  const existingDefaultScopes = new Set<string>(
-    (
-      await db.workflows.findMany({
-        where: { isDefault: true },
-        select: { scope: true },
-      })
-    ).map((w) => w.scope)
+  // Workflows can be renamed, reordered, disabled and deleted, so a scope's
+  // workflows are only seeded while the scope has none: a fresh install, or a
+  // scope new in this version.
+  const scopesWithWorkflows = new Set<string>(
+    (await db.workflows.findMany({ select: { scope: true } })).map(
+      (w) => w.scope
+    )
   );
 
   for (const workflow of workflowsData) {
+    if (scopesWithWorkflows.has(workflow.scope)) continue;
+
     const icon = await db.fieldIcon.findUnique({
       where: { name: workflow.icon },
     });
@@ -1505,76 +1447,58 @@ async function seedWorkflows() {
     });
 
     if (icon && color) {
-      const existingWorkflow = await db.workflows.findFirst({
-        where: {
+      await db.workflows.create({
+        data: {
+          order: workflow.order,
           name: workflow.name,
+          iconId: icon.id,
+          colorId: color.id,
+          isEnabled: workflow.isEnabled,
+          isDefault: workflow.isDefault,
+          requiresReview: false,
           scope: workflow.scope as WorkflowScope,
+          workflowType: workflow.workflowType as
+            "NOT_STARTED" | "IN_PROGRESS" | "DONE",
         },
       });
-
-      // Everything this seed could resync — order, icon, colour, isEnabled,
-      // isDefault — is editable from the admin workflows screen, and the seed
-      // re-runs on every deploy. An existing workflow is therefore left exactly
-      // as the admin left it; only a missing one is created.
-      if (!existingWorkflow) {
-        await db.workflows.create({
-          data: {
-            order: workflow.order,
-            name: workflow.name,
-            iconId: icon.id,
-            colorId: color.id,
-            isEnabled: workflow.isEnabled,
-            isDefault:
-              workflow.isDefault && !existingDefaultScopes.has(workflow.scope),
-            requiresReview: false,
-            scope: workflow.scope as WorkflowScope,
-            workflowType: workflow.workflowType as
-              "NOT_STARTED" | "IN_PROGRESS" | "DONE",
-          },
-        });
-      }
     }
   }
 }
 
 async function assignWorkflowsToAllProjects() {
-  // Get all projects
-  const allProjects = await db.projects.findMany({
+  const projects = await db.projects.findMany({
     where: { isDeleted: false },
+    select: { id: true },
   });
-
-  // Get all workflows
-  const allWorkflows = await db.workflows.findMany({
+  const workflows = await db.workflows.findMany({
     where: { isDeleted: false, isEnabled: true },
+    select: { id: true, scope: true },
+  });
+  const assignments = await db.projectWorkflowAssignment.findMany({
+    select: { projectId: true, workflow: { select: { scope: true } } },
   });
 
-  console.log(
-    `Assigning ${allWorkflows.length} workflows to ${allProjects.length} projects...`
-  );
-
-  // Create assignments for each project-workflow combination
-  for (const project of allProjects) {
-    for (const workflow of allWorkflows) {
-      const existingAssignment = await db.projectWorkflowAssignment.findUnique({
-        where: {
-          workflowId_projectId: {
-            workflowId: workflow.id,
-            projectId: project.id,
-          },
-        },
-      });
-
-      if (!existingAssignment) {
-        await db.projectWorkflowAssignment.create({
-          data: {
-            workflowId: workflow.id,
-            projectId: project.id,
-          },
-        });
-      }
-    }
+  // A project's workflows are chosen from admin/workflows, so a project only
+  // gets the workflows of a scope it has none in: a new project, or a scope
+  // new in this version.
+  const scopesByProject = new Map<number, Set<string>>();
+  for (const { projectId, workflow } of assignments) {
+    const scopes = scopesByProject.get(projectId) ?? new Set<string>();
+    scopes.add(workflow.scope);
+    scopesByProject.set(projectId, scopes);
   }
-  console.log("Workflow assignments completed for all projects.");
+
+  let assigned = 0;
+  for (const project of projects) {
+    const scopes = scopesByProject.get(project.id);
+    const missing = workflows.filter((w) => !scopes?.has(w.scope));
+    if (missing.length === 0) continue;
+    await db.projectWorkflowAssignment.createMany({
+      data: missing.map((w) => ({ workflowId: w.id, projectId: project.id })),
+    });
+    assigned += missing.length;
+  }
+  console.log(`Assigned ${assigned} workflows to projects that had none.`);
 }
 
 async function seedMilestoneTypes() {
@@ -1702,23 +1626,16 @@ async function seedFailureClassifications(colorMap: {
 async function seedDefaultTemplate() {
   console.log("Seeding default template...");
 
-  // Respect the admin's explicit default choice. The seed runs on every
-  // application upgrade (see `docker-compose.*.yml`), and previously this
-  // function force-demoted every `isDefault: true` row and then
-  // re-promoted "Default Template", silently overwriting whatever the
-  // admin had picked — with no audit trail, because seed uses the raw
-  // db client and bypasses the `$extends` audit middleware.
-  //
-  // New rule: ONLY install "Default Template" as the default when the
-  // tenant has no active default template at all (fresh install or
-  // recovery after the active default was soft-deleted). Otherwise
-  // create / update the row without touching its `isDefault` flag.
-  const existingActiveDefault = await db.templates.findFirst({
-    where: { isDefault: true, isDeleted: false },
-    select: { id: true, templateName: true },
+  // Templates can be renamed and their fields changed, so the Default Template
+  // is only seeded on a fresh install.
+  const existingTemplate = await db.templates.findFirst({
+    select: { id: true },
   });
+  if (existingTemplate) {
+    console.log("Templates already exist; no default template seeded.");
+    return;
+  }
 
-  // Fetch standard case and result fields
   const priorityField = await db.caseFields.findUnique({
     where: { systemName: "priority" },
   });
@@ -1748,59 +1665,42 @@ async function seedDefaultTemplate() {
     return;
   }
 
-  // Create the default template. On first install (no existing default),
-  // mark it as the default. On subsequent upgrades the row already
-  // exists, the `update` block runs, and `isDefault`/`isEnabled` are NOT
-  // touched — preserving whatever the admin chose.
-  const defaultTemplate = await db.templates.upsert({
-    where: { templateName: "Default Template" },
-    update: {},
-    create: {
+  const defaultTemplate = await db.templates.create({
+    data: {
       templateName: "Default Template",
-      isDefault: existingActiveDefault === null,
+      isDefault: true,
       isEnabled: true,
     },
   });
-  if (
-    existingActiveDefault &&
-    existingActiveDefault.templateName !== "Default Template"
-  ) {
-    console.log(
-      `Skipped re-promoting "Default Template" — admin's choice "${existingActiveDefault.templateName}" preserved.`
-    );
-  }
 
-  // Assign case fields in specific order
-  const caseAssignments = [
-    { caseFieldId: priorityField.id, templateId: defaultTemplate.id, order: 1 },
-    {
-      caseFieldId: descriptionField.id,
-      templateId: defaultTemplate.id,
-      order: 2,
-    },
-    { caseFieldId: stepsField.id, templateId: defaultTemplate.id, order: 3 },
-    { caseFieldId: expectedField.id, templateId: defaultTemplate.id, order: 4 },
-  ];
-
-  // Use deleteMany + createMany for idempotency in case fields change
-  await db.templateCaseAssignment.deleteMany({
-    where: { templateId: defaultTemplate.id },
-  });
   await db.templateCaseAssignment.createMany({
-    data: caseAssignments,
-  });
-
-  // Assign result field
-  const resultAssignments = [
-    { resultFieldId: notesField.id, templateId: defaultTemplate.id, order: 1 },
-  ];
-
-  // Use deleteMany + createMany for idempotency
-  await db.templateResultAssignment.deleteMany({
-    where: { templateId: defaultTemplate.id },
+    data: [
+      {
+        caseFieldId: priorityField.id,
+        templateId: defaultTemplate.id,
+        order: 1,
+      },
+      {
+        caseFieldId: descriptionField.id,
+        templateId: defaultTemplate.id,
+        order: 2,
+      },
+      { caseFieldId: stepsField.id, templateId: defaultTemplate.id, order: 3 },
+      {
+        caseFieldId: expectedField.id,
+        templateId: defaultTemplate.id,
+        order: 4,
+      },
+    ],
   });
   await db.templateResultAssignment.createMany({
-    data: resultAssignments,
+    data: [
+      {
+        resultFieldId: notesField.id,
+        templateId: defaultTemplate.id,
+        order: 1,
+      },
+    ],
   });
 
   console.log(
@@ -1808,7 +1708,6 @@ async function seedDefaultTemplate() {
   );
 }
 
-// --- Seed Case Export Templates ---
 async function seedCaseExportTemplates() {
   console.log("Seeding case export templates...");
 
