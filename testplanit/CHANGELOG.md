@@ -1,3 +1,10 @@
+## [1.2.31](https://github.com/TestPlanIt/testplanit/compare/v1.2.30...v1.2.31) (2026-12-03)
+
+### Bug Fixes
+
+* **runs:** cover the soft-delete fixes with regression tests ([b4f46a1](https://github.com/TestPlanIt/testplanit/commit/b4f46a11c55d3ffa897119f6788244b699e9af78)), closes [#804](https://github.com/TestPlanIt/testplanit/issues/804) [#805](https://github.com/TestPlanIt/testplanit/issues/805)
+* **runs:** stop showing soft-deleted results, attachments and other deleted records ([8815348](https://github.com/TestPlanIt/testplanit/commit/8815348e84e0efea06ac0341aea53a518127c610)), closes [#804](https://github.com/TestPlanIt/testplanit/issues/804) [#805](https://github.com/TestPlanIt/testplanit/issues/805)
+
 ## [1.2.30](https://github.com/TestPlanIt/testplanit/compare/v1.2.29...v1.2.30) (2026-12-03)
 
 ### Bug Fixes
