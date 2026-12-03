@@ -8,6 +8,7 @@ import {
   resolveImportTarget,
   toImportCases,
 } from "~/lib/services/jira-panel-generation";
+import { canOpenProject } from "~/lib/services/caseUpkeep/recipients";
 import { NotificationService } from "~/lib/services/notificationService";
 import {
   persistGeneratedTestCases,
@@ -256,7 +257,11 @@ export async function runDraftCases(
     folderId: target.folderId,
   });
 
-  const recipients = await recipientIds(db, options);
+  const recipients = await canOpenProject(
+    db,
+    job.projectId,
+    await recipientIds(db, options)
+  );
   for (const userId of recipients) {
     await NotificationService.createCasesDraftedNotification({
       userId,

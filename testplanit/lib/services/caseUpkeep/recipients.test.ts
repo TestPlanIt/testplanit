@@ -1,4 +1,20 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const { mockCanOpen } = vi.hoisted(() => ({
+  mockCanOpen: vi.fn((_userId: string) => true),
+}));
+
+vi.mock("~/lib/services/areaPermission", () => ({
+  resolveEffectiveProjectAccess: vi.fn(async (userId: string) => ({ userId })),
+  hasProjectAccess: (resolution: { userId: string }) =>
+    mockCanOpen(resolution.userId),
+}));
+
+beforeEach(() => {
+  mockCanOpen.mockReset();
+  mockCanOpen.mockImplementation(() => true);
+});
+
 import {
   activeOrSystemAdmins,
   draftRuleRecipients,
@@ -159,6 +175,24 @@ describe("upkeepRecipients", () => {
       "d1",
     ]);
     expect(db.projects.findUnique).not.toHaveBeenCalled();
+  });
+
+  it("leaves out named people who cannot open the project, and falls back when nobody named can", async () => {
+    mockCanOpen.mockImplementation((userId) => !userId.startsWith("out"));
+    const db = makeDb({ draftedOptions: { notifyUserIds: ["d1", "out-2"] } });
+    expect(
+      await upkeepRecipients(db, {
+        ...base,
+        options: { notifyUserIds: ["u1", "out-1"] },
+        alsoTell: ["rev-1", "out-reviewer"],
+      })
+    ).toEqual(["u1", "rev-1"]);
+    expect(
+      await upkeepRecipients(db, {
+        ...base,
+        options: { notifyUserIds: ["out-1"] },
+      })
+    ).toEqual(["d1"]);
   });
 
   it("falls back to the project's administrators last", async () => {

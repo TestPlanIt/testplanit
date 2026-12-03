@@ -1,5 +1,9 @@
 import * as dns from "node:dns/promises";
 import {
+  TrackerAddressRefusedError,
+  trackerFetch,
+} from "~/lib/integrations/trackerFetch";
+import {
   getAllowedPrivateHosts,
   isPrivateOrInternalIp,
 } from "~/lib/utils/ssrf";
@@ -33,7 +37,7 @@ export class QaseApiError extends Error {
 export interface QaseClientOptions {
   token: string;
   host?: string;
-  fetchImpl?: typeof fetch;
+  fetchImpl?: (input: URL, init?: RequestInit) => Promise<Response>;
   sleep?: (ms: number) => Promise<void>;
   lookup?: (hostname: string) => Promise<string[]>;
 }
@@ -106,7 +110,10 @@ export function parseRateLimit(
 export class QaseClient {
   readonly host: string;
   private readonly token: string;
-  private readonly fetchImpl: typeof fetch;
+  private readonly fetchImpl: (
+    input: URL,
+    init?: RequestInit
+  ) => Promise<Response>;
   private readonly sleep: (ms: number) => Promise<void>;
   private readonly lookup: (hostname: string) => Promise<string[]>;
   private hostChecked = false;
@@ -115,7 +122,7 @@ export class QaseClient {
   constructor(options: QaseClientOptions) {
     this.host = normalizeQaseHost(options.host);
     this.token = options.token;
-    this.fetchImpl = options.fetchImpl ?? fetch;
+    this.fetchImpl = options.fetchImpl ?? trackerFetch;
     this.sleep = options.sleep ?? defaultSleep;
     this.lookup = options.lookup ?? defaultLookup;
   }
@@ -175,6 +182,12 @@ export class QaseClient {
           signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
         });
       } catch (error) {
+        if (error instanceof TrackerAddressRefusedError) {
+          throw new QaseApiError(
+            "invalid_host",
+            "The Qase API host resolves to a private or internal address."
+          );
+        }
         lastError = new QaseApiError(
           "request_failed",
           `Qase could not be reached: ${

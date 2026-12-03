@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { TrackerAddressRefusedError } from "~/lib/integrations/trackerFetch";
 import {
   normalizeQaseHost,
   parseRateLimit,
@@ -173,5 +174,20 @@ describe("QaseClient", () => {
       code: "invalid_host",
     });
     expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  // The host can resolve to a public address for the check and a private one
+  // when the request connects; the connection is refused then too.
+  it("refuses, without retrying, a host refused when the request connects", async () => {
+    const fetchImpl = vi.fn(async () => {
+      throw new TrackerAddressRefusedError("Request blocked");
+    });
+    const { client, sleep } = makeClient(fetchImpl as unknown as typeof fetch);
+
+    await expect(client.get("project")).rejects.toMatchObject({
+      code: "invalid_host",
+    });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(sleep).not.toHaveBeenCalled();
   });
 });

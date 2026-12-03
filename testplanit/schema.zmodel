@@ -2274,11 +2274,11 @@ model RepositoryCases {
     currentVersion          Int                          @default(1)
     // The version number the AI last wrote. The AI may rewrite the case only
     // while currentVersion still equals it.
-    aiWrittenVersion        Int?
+    aiWrittenVersion        Int?                         @deny('update', auth().access != 'ADMIN')
     // The last person who reviewed the case: whoever moved it out of an
     // AI-draft state, approved its review, or applied a suggested change.
-    reviewedById            String?
-    reviewedAt              DateTime?                    @db.Timestamptz(6)
+    reviewedById            String?                      @deny('update', auth().access != 'ADMIN')
+    reviewedAt              DateTime?                    @db.Timestamptz(6) @deny('update', auth().access != 'ADMIN')
     hasParameters           Boolean                      @default(false)
     // Number of LIVE (isDeleted = false) rows in `steps`, maintained by the
     // tpl_case_step_count_steps trigger (scripts/apply-triggers.ts). Exists purely
@@ -2339,6 +2339,7 @@ model RepositoryCases {
     @@deny('post-update', auth().access != 'ADMIN' && folder.projectId != projectId)
     @@deny('create', auth().access != 'ADMIN' && repository.projectId != projectId)
     @@deny('post-update', auth().access != 'ADMIN' && repository.projectId != projectId)
+    @@deny('create', auth().access != 'ADMIN' && (aiWrittenVersion != null || reviewedById != null || reviewedAt != null))
     @@allow('read', projectId in auth().accessibleProjectIds)
 
     // Create/update/delete access based on role permissions

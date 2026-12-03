@@ -1436,6 +1436,57 @@ const OP_CASES: OpCase[] = [
     },
   },
   {
+    label:
+      "RepositoryCases review stamp and AI mark edit (administrators only)",
+    area: ApplicationArea.TestCaseRepository,
+    permission: ["canAddEdit"],
+    expected: async (actor) => isAdmin(actor),
+    run: async (db, p, f) => {
+      const target = await freshCase(p, f);
+      await attempt(() =>
+        any(db).repositoryCases.update({
+          where: { id: target.id },
+          data: {
+            reviewedById: ownerId(),
+            reviewedAt: new Date(),
+            aiWrittenVersion: 1,
+          },
+        })
+      );
+      const row = await raw.repositoryCases.findUnique({
+        where: { id: target.id },
+        select: { reviewedById: true, aiWrittenVersion: true },
+      });
+      return row?.reviewedById === ownerId() && row?.aiWrittenVersion === 1;
+    },
+  },
+  {
+    label:
+      "RepositoryCases create with a review stamp or AI mark (administrators only)",
+    area: ApplicationArea.TestCaseRepository,
+    permission: ["canAddEdit"],
+    expected: async (actor) => isAdmin(actor),
+    run: async (db, p, f, actor) => {
+      const name = marker("case-stamped");
+      await attempt(() =>
+        any(db).repositoryCases.create({
+          data: {
+            name,
+            project: { connect: { id: p.projectId } },
+            repository: { connect: { id: p.repositoryId } },
+            folder: { connect: { id: p.folderId } },
+            template: { connect: { id: f.templateId } },
+            state: { connect: { id: f.caseWorkflowId } },
+            creator: { connect: { id: actor.user.id } },
+            reviewedById: ownerId(),
+            aiWrittenVersion: 1,
+          },
+        })
+      );
+      return (await raw.repositoryCases.count({ where: { name } })) > 0;
+    },
+  },
+  {
     label: "Steps moved to another project's case",
     area: ApplicationArea.TestCaseRepository,
     permission: ["canAddEdit"],

@@ -11,6 +11,12 @@ const mocks = vi.hoisted(() => ({
   webhookActorId: vi.fn(),
   describeRule: vi.fn(),
   folderNote: vi.fn(),
+  canOpen: vi.fn((_userId: string) => true),
+}));
+vi.mock("~/lib/services/areaPermission", () => ({
+  resolveEffectiveProjectAccess: vi.fn(async (userId: string) => ({ userId })),
+  hasProjectAccess: (resolution: { userId: string }) =>
+    mocks.canOpen(resolution.userId),
 }));
 vi.mock("~/app/api/llm/generate-test-cases/core", () => ({
   generateTestCasesForProject: mocks.generate,
@@ -135,6 +141,7 @@ const logged = (db: ReturnType<typeof makeDb>) =>
 describe("runDraftCases", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.canOpen.mockImplementation(() => true);
     mocks.webhookActorId.mockResolvedValue("system-automation-user");
     mocks.readiness.mockResolvedValue({
       hasRepository: true,
@@ -286,6 +293,15 @@ describe("runDraftCases", () => {
         tenantId: "tenant-a",
       })
     );
+  });
+
+  it("notifies nobody who cannot open the project", async () => {
+    mocks.canOpen.mockImplementation((userId) => userId !== "g-member");
+    const db = makeDb({
+      options: { notifyUserIds: ["u1"], notifyGroupIds: [3] },
+    });
+    await runDraftCases(db, job);
+    expect(mocks.notify.mock.calls.map((c) => c[0].userId)).toEqual(["u1"]);
   });
 
   it("generates tags unless the rule switched them off", async () => {

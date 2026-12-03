@@ -1,3 +1,7 @@
+import {
+  hasProjectAccess,
+  resolveEffectiveProjectAccess,
+} from "~/lib/services/areaPermission";
 import { readDraftCasesOptions } from "~/lib/webhooks/actions/schemas";
 
 interface NamedRecipients {
@@ -19,6 +23,25 @@ export async function namedRecipients(
     for (const member of members) ids.add(member.userId);
   }
   return [...ids];
+}
+
+/** Those of `userIds` who can open the project; nobody else hears about it. */
+export async function canOpenProject(
+  db: any,
+  projectId: number,
+  userIds: (string | null | undefined)[]
+): Promise<string[]> {
+  const unique = [
+    ...new Set(userIds.filter((id): id is string => Boolean(id))),
+  ];
+  const allowed = await Promise.all(
+    unique.map(async (userId) =>
+      hasProjectAccess(
+        await resolveEffectiveProjectAccess(userId, projectId, db)
+      )
+    )
+  );
+  return unique.filter((_, index) => allowed[index]);
 }
 
 /**
@@ -126,7 +149,8 @@ export async function reviewersOf(
  * administrators; and when none of them is an active user, the system
  * administrators, so a check is never silent. `alsoTell` (case reviewers,
  * review requesters) is added to whichever list applies. Each person appears
- * once; the System user, and anyone inactive or deleted, never.
+ * once; the System user, anyone inactive or deleted, and anyone who cannot
+ * open the project, never.
  */
 export async function upkeepRecipients(
   db: any,
@@ -137,14 +161,27 @@ export async function upkeepRecipients(
     alsoTell?: (string | null | undefined)[];
   }
 ): Promise<string[]> {
-  let base = await namedRecipients(db, params.options);
+  const { projectId } = params;
+  let base = await canOpenProject(
+    db,
+    projectId,
+    await namedRecipients(db, params.options)
+  );
   if (base.length === 0) {
-    base = await draftRuleRecipients(db, params.projectId, params.issueId);
+    base = await canOpenProject(
+      db,
+      projectId,
+      await draftRuleRecipients(db, projectId, params.issueId)
+    );
   }
   if (base.length === 0) {
-    base = await projectAdminIds(db, params.projectId);
+    base = await projectAdminIds(db, projectId);
   }
-  return activeOrSystemAdmins(db, base, params.alsoTell);
+  return activeOrSystemAdmins(
+    db,
+    base,
+    await canOpenProject(db, projectId, params.alsoTell ?? [])
+  );
 }
 
 /**

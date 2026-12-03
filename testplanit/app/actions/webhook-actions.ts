@@ -25,6 +25,7 @@ import {
   templateBelongsToProject,
 } from "~/lib/services/jira-panel-generation";
 import { readRequirementTypeConfig } from "~/lib/integrations/requirementTypeConfig";
+import { canOpenProject } from "~/lib/services/caseUpkeep/recipients";
 import { canManageWebhookConfig } from "~/lib/webhooks/auth";
 import { getServerAuthSession } from "~/server/auth";
 
@@ -153,6 +154,14 @@ async function checkDraftCases(
       where: { id: { in: options.notifyUserIds }, isDeleted: false },
     });
     if (users !== new Set(options.notifyUserIds).size) {
+      return "User not found";
+    }
+    const members = await canOpenProject(
+      baseDb,
+      projectId,
+      options.notifyUserIds
+    );
+    if (members.length !== new Set(options.notifyUserIds).size) {
       return "User not found";
     }
   }

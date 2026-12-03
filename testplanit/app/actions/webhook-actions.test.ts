@@ -11,6 +11,7 @@ const { mockSession, mockCanManage, db, tx } = vi.hoisted(() => {
       executionTarget: { findFirst: vi.fn() },
       projects: { findUnique: vi.fn() },
       projectIntegration: { findMany: vi.fn() },
+      user: { count: vi.fn() },
       webhookAction: {
         findFirst: vi.fn(),
         create: vi.fn(),
@@ -29,6 +30,12 @@ vi.mock("~/lib/webhooks/auth", () => ({
   canManageWebhookConfig: (...a: unknown[]) => mockCanManage(...a),
 }));
 vi.mock("~/lib/db", () => ({ baseDb: db }));
+const { mockCanOpenProject } = vi.hoisted(() => ({
+  mockCanOpenProject: vi.fn(),
+}));
+vi.mock("~/lib/services/caseUpkeep/recipients", () => ({
+  canOpenProject: mockCanOpenProject,
+}));
 const { mockReadiness, mockTemplateBelongs } = vi.hoisted(() => ({
   mockReadiness: vi.fn(),
   mockTemplateBelongs: vi.fn(),
@@ -294,6 +301,27 @@ describe("webhook-actions server actions", () => {
         })
       ).toEqual({ success: false, error: "Template not found" });
       expect(mockTemplateBelongs).toHaveBeenCalledWith(9, base.projectId);
+      // And everyone it notifies must be able to open the project.
+      mockReadiness.mockResolvedValueOnce({
+        hasRepository: true,
+        hasDefaultWorkflow: true,
+        hasActiveLlm: true,
+      });
+      db.user.count.mockResolvedValueOnce(2);
+      mockCanOpenProject.mockResolvedValueOnce(["u2"]);
+      expect(
+        await saveWebhookAction({
+          ...base,
+          webhookConfigId: "whc-2",
+          trigger: "ISSUE_CREATED",
+          action: "DRAFT_CASES",
+          options: { notifyUserIds: ["u2", "outsider"] },
+        })
+      ).toEqual({ success: false, error: "User not found" });
+      expect(mockCanOpenProject).toHaveBeenCalledWith(db, base.projectId, [
+        "u2",
+        "outsider",
+      ]);
       expect(db.webhookAction.create).not.toHaveBeenCalled();
       expect(db.webhookAction.updateMany).not.toHaveBeenCalled();
     });
