@@ -14,7 +14,7 @@ vi.mock("~/server/auth", () => ({
 }));
 
 vi.mock("~/lib/api-token-auth", () => ({
-  authenticateApiToken: vi.fn(),
+  authenticateApiTokenForMethod: vi.fn(),
 }));
 
 vi.mock("@/lib/db", () => ({
@@ -69,7 +69,7 @@ vi.mock("~/server/db", () => ({
 }));
 
 import { baseDb } from "@/lib/db";
-import { authenticateApiToken } from "~/lib/api-token-auth";
+import { authenticateApiTokenForMethod } from "~/lib/api-token-auth";
 import { getServerAuthSession } from "~/server/auth";
 
 import { GET } from "./route";
@@ -114,7 +114,7 @@ describe("Admin Trash Route", () => {
   describe("Authentication", () => {
     it("returns 401 when unauthenticated (no session, invalid token)", async () => {
       (getServerAuthSession as any).mockResolvedValue(null);
-      (authenticateApiToken as any).mockResolvedValue({
+      (authenticateApiTokenForMethod as any).mockResolvedValue({
         authenticated: false,
         error: "No Bearer token provided",
         errorCode: "NO_TOKEN",
