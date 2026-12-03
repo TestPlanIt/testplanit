@@ -56,6 +56,21 @@ export function isPasswordlessDeviceBoundEnabled(): boolean {
   return process.env.PASSWORDLESS_DEVICE_BOUND?.toLowerCase() !== "false";
 }
 
+/**
+ * Whether Magic Link sign-in is turned on in Admin → Authentication. The
+ * sign-in page offers it only then, and the device-bound flow follows the same
+ * switch. Force SSO leaves it alone: Magic Link is one of the SSO methods.
+ */
+export async function isMagicLinkSignInEnabled(
+  db: Pick<DbClient, "ssoProvider">
+): Promise<boolean> {
+  const provider = await db.ssoProvider.findFirst({
+    where: { type: "MAGIC_LINK", enabled: true },
+    select: { id: true },
+  });
+  return provider !== null;
+}
+
 function secureCookiesEnabled(): boolean {
   return (process.env.NEXTAUTH_URL ?? "").startsWith("https://");
 }

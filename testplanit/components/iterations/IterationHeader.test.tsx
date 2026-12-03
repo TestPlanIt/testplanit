@@ -1,3 +1,4 @@
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import { render, screen } from "~/test/test-utils";
@@ -13,6 +14,7 @@ describe("IterationHeader", () => {
         status={null}
         hasResult={false}
         isRunCompleted={false}
+        canRecordResults
         onMenuAction={vi.fn()}
       />
     );
@@ -38,6 +40,7 @@ describe("IterationHeader", () => {
         }}
         hasResult={true}
         isRunCompleted={false}
+        canRecordResults
         onMenuAction={vi.fn()}
       />
     );
@@ -59,6 +62,7 @@ describe("IterationHeader", () => {
         status={null}
         hasResult={false}
         isRunCompleted={false}
+        canRecordResults
         onMenuAction={vi.fn()}
       />
     );
@@ -66,4 +70,34 @@ describe("IterationHeader", () => {
       screen.getByTestId("iteration-header-menu-trigger")
     ).toBeInTheDocument();
   });
+
+  it.each([
+    [true, false],
+    [false, true],
+  ])(
+    "with canRecordResults=%s, skip and reset are disabled=%s",
+    async (canRecordResults, disabled) => {
+      const user = userEvent.setup();
+      render(
+        <IterationHeader
+          rowIndex={0}
+          total={5}
+          status={null}
+          hasResult={true}
+          isRunCompleted={false}
+          canRecordResults={canRecordResults}
+          onMenuAction={vi.fn()}
+        />
+      );
+      await user.click(screen.getByTestId("iteration-header-menu-trigger"));
+      for (const id of [
+        "iteration-header-menu-skip",
+        "iteration-header-menu-reset",
+      ]) {
+        const item = await screen.findByTestId(id);
+        if (disabled) expect(item).toHaveAttribute("data-disabled");
+        else expect(item).not.toHaveAttribute("data-disabled");
+      }
+    }
+  );
 });

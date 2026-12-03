@@ -16,8 +16,8 @@ import {
 import {
   failsIssueOnFailureGate,
   hasMissingRequiredResultField,
-  hasResultMutationPermission,
   isOutcomeFlip,
+  userCanMutateResults,
 } from "~/lib/services/resultGuards";
 import { syncRunCaseStatusAfterResultEdit } from "~/lib/services/runCaseStatusSync";
 import {
@@ -106,17 +106,6 @@ export const POST = withAuditContext(async (req: NextRequest) => {
       select: {
         id: true,
         access: true,
-        role: {
-          select: {
-            rolePermissions: {
-              where: {
-                area: { in: ["TestRunResults", "Settings"] },
-                canAddEdit: true,
-              },
-              select: { canAddEdit: true },
-            },
-          },
-        },
       },
     });
     if (!user) {
@@ -157,8 +146,6 @@ export const POST = withAuditContext(async (req: NextRequest) => {
                   select: {
                     name: true,
                     enforceCaseDependencies: true,
-                    createdBy: true,
-                    defaultAccessType: true,
                     requireResultFlipJustification: true,
                     requireIssueOnFailure: true,
                     projectIntegrations: {
@@ -168,62 +155,6 @@ export const POST = withAuditContext(async (req: NextRequest) => {
                       },
                       select: { id: true },
                       take: 1,
-                    },
-                    assignedUsers: {
-                      where: { userId: user.id },
-                      select: { userId: true },
-                    },
-                    userPermissions: {
-                      where: { userId: user.id },
-                      select: {
-                        accessType: true,
-                        role: {
-                          select: {
-                            name: true,
-                            rolePermissions: {
-                              where: {
-                                area: { in: ["TestRunResults", "Settings"] },
-                                canAddEdit: true,
-                              },
-                              select: { canAddEdit: true },
-                            },
-                          },
-                        },
-                      },
-                    },
-                    groupPermissions: {
-                      where: {
-                        group: {
-                          assignedUsers: { some: { userId: user.id } },
-                        },
-                      },
-                      select: {
-                        accessType: true,
-                        role: {
-                          select: {
-                            name: true,
-                            rolePermissions: {
-                              where: {
-                                area: { in: ["TestRunResults", "Settings"] },
-                                canAddEdit: true,
-                              },
-                              select: { canAddEdit: true },
-                            },
-                          },
-                        },
-                      },
-                    },
-                    defaultRole: {
-                      select: {
-                        name: true,
-                        rolePermissions: {
-                          where: {
-                            area: { in: ["TestRunResults", "Settings"] },
-                            canAddEdit: true,
-                          },
-                          select: { canAddEdit: true },
-                        },
-                      },
                     },
                   },
                 },
@@ -244,12 +175,14 @@ export const POST = withAuditContext(async (req: NextRequest) => {
     const project = existing.testRunCase.testRun.project;
 
     if (
-      !hasResultMutationPermission({
-        user,
-        testRunCreatedById: existing.testRunCase.testRun.createdById,
-        assignedToId: existing.testRunCase.assignedToId,
-        project,
-      })
+      !(await userCanMutateResults(
+        user.id,
+        existing.testRunCase.testRun.projectId,
+        {
+          testRunCreatedById: existing.testRunCase.testRun.createdById,
+          assignedToId: existing.testRunCase.assignedToId,
+        }
+      ))
     ) {
       return NextResponse.json(
         { error: "Permission denied", code: "PERMISSION_DENIED" },

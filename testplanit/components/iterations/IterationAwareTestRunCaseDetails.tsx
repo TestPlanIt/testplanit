@@ -304,8 +304,8 @@ export function IterationAwareTestRunCaseDetails({
     });
   }, [activeIteration, parametersSchema, viewerCanReadSensitive]);
 
-  // Permission for the iteration result panel — checked here in the wrapper
-  // so the panel itself stays presentational and dedupes the project-perm fetch.
+  // Permission for recording results (the result panel, and skip/reset in the
+  // sidebar and header) — checked here once so those stay presentational.
   const projectId = innerProps.projectId;
   const { permissions: testRunResultsPermissions } = useProjectPermissions(
     projectId,
@@ -456,6 +456,7 @@ export function IterationAwareTestRunCaseDetails({
         iterations={iterations}
         parametersSchema={parametersSchema}
         isRunCompleted={isRunCompleted}
+        canRecordResults={canAddEditResults}
         onIterationMenuAction={handleIterationMenuAction}
         onBulkSkip={handleBulkSkip}
       />
@@ -468,6 +469,7 @@ export function IterationAwareTestRunCaseDetails({
               status={activeIteration.status}
               hasResult={activeIteration.isCompleted}
               isRunCompleted={isRunCompleted}
+              canRecordResults={canAddEditResults}
               onPrevIteration={
                 activeIteration.rowIndex > 0
                   ? () => setActiveRowIndex(activeIteration.rowIndex - 1)

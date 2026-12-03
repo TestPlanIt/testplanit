@@ -8,9 +8,14 @@ vi.mock("./valkey", () => ({ default: null }));
 import {
   _resetForTesting,
   checkPasswordAttemptLimit,
+  checkSharePasswordAttempts,
   clearPasswordAttempts,
+  clearSharePasswordFailures,
   getAttemptCount,
   recordPasswordAttempt,
+  recordSharePasswordFailure,
+  SHARE_PASSWORD_ATTEMPTS_PER_CLIENT,
+  SHARE_PASSWORD_ATTEMPTS_PER_LINK,
 } from "./rate-limit";
 
 describe("rate-limit", () => {
@@ -414,6 +419,62 @@ describe("rate-limit", () => {
 
       await clearPasswordAttempts(rateLimitId);
     });
+  });
+});
+
+describe("share-link password limits", () => {
+  beforeEach(() => {
+    _resetForTesting();
+  });
+
+  it("blocks one address after its five failures", async () => {
+    for (let i = 0; i < SHARE_PASSWORD_ATTEMPTS_PER_CLIENT; i++) {
+      await recordSharePasswordFailure("link-a", "198.51.100.1");
+    }
+
+    expect(
+      (await checkSharePasswordAttempts("link-a", "198.51.100.1")).allowed
+    ).toBe(false);
+    expect(
+      (await checkSharePasswordAttempts("link-a", "198.51.100.2")).allowed
+    ).toBe(true);
+  });
+
+  it("blocks the link when the guesses come from changing addresses", async () => {
+    for (let i = 0; i < SHARE_PASSWORD_ATTEMPTS_PER_LINK; i++) {
+      await recordSharePasswordFailure("link-b", `spoofed-${i}`);
+    }
+
+    const result = await checkSharePasswordAttempts("link-b", "fresh-address");
+    expect(result.allowed).toBe(false);
+    expect(result.remainingAttempts).toBe(0);
+    // Other links keep their own allowance.
+    expect(
+      (await checkSharePasswordAttempts("link-c", "fresh-address")).allowed
+    ).toBe(true);
+  });
+
+  it("reports the smaller of the two remaining allowances", async () => {
+    await recordSharePasswordFailure("link-d", "198.51.100.1");
+
+    const result = await checkSharePasswordAttempts("link-d", "198.51.100.1");
+    expect(result.allowed).toBe(true);
+    expect(result.remainingAttempts).toBe(
+      SHARE_PASSWORD_ATTEMPTS_PER_CLIENT - 2
+    );
+  });
+
+  it("a right password clears the address's count but not the link's", async () => {
+    for (let i = 0; i < SHARE_PASSWORD_ATTEMPTS_PER_LINK - 1; i++) {
+      await recordSharePasswordFailure("link-e", `spoofed-${i}`);
+    }
+    await recordSharePasswordFailure("link-e", "198.51.100.1");
+    await clearSharePasswordFailures("link-e", "198.51.100.1");
+
+    expect(await getAttemptCount("link-e:198.51.100.1")).toBe(0);
+    expect(
+      (await checkSharePasswordAttempts("link-e", "198.51.100.1")).allowed
+    ).toBe(false);
   });
 });
 

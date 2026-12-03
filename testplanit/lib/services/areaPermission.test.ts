@@ -134,8 +134,21 @@ describe("system access", () => {
     ).resolves.toBe(true);
   });
 
-  it("grants a system PROJECTADMIN everything on a project that allows them", async () => {
-    await expect(canClose({ access: "PROJECTADMIN" })).resolves.toBe(true);
+  it("grants a system PROJECTADMIN everything on a project they are assigned to", async () => {
+    await expect(
+      canClose({ access: "PROJECTADMIN", assigned: true })
+    ).resolves.toBe(true);
+  });
+
+  it("gives an unassigned system PROJECTADMIN only what their role grants", async () => {
+    await expect(canClose({ access: "PROJECTADMIN" })).resolves.toBe(false);
+    await expect(
+      canClose({
+        access: "PROJECTADMIN",
+        globalRole: closerRole(),
+        projectDefaultAccessType: "GLOBAL_ROLE",
+      })
+    ).resolves.toBe(true);
   });
 
   // Unlike ADMIN, a PROJECTADMIN is subject to an explicit denial.
@@ -143,6 +156,7 @@ describe("system access", () => {
     await expect(
       canClose({
         access: "PROJECTADMIN",
+        assigned: true,
         userPerm: { accessType: "NO_ACCESS" },
       })
     ).resolves.toBe(false);
@@ -155,6 +169,49 @@ describe("system access", () => {
         projectDefaultAccessType: "NO_ACCESS",
       })
     ).resolves.toBe(false);
+  });
+
+  it("denies a user whose system access is NONE, whatever grants them the project", async () => {
+    for (const fixture of [
+      { userPerm: { accessType: "SPECIFIC_ROLE", role: closerRole() } },
+      { globalRole: closerRole(), userPerm: { accessType: "GLOBAL_ROLE" } },
+      {
+        groupIds: [5],
+        groupPerms: [{ accessType: "SPECIFIC_ROLE", role: closerRole() }],
+      },
+      {
+        globalRole: closerRole(),
+        projectDefaultAccessType: "GLOBAL_ROLE",
+      },
+      {
+        projectDefaultAccessType: "SPECIFIC_ROLE",
+        projectDefaultRole: closerRole(),
+      },
+      { projectCreatedBy: "u1" },
+    ]) {
+      const resolution = await resolveEffectiveProjectAccess(
+        "u1",
+        1,
+        makeDb({ ...fixture, access: "NONE" }) as never
+      );
+      expect(resolution.resolved).toBe(true);
+      expect(resolution.accessDenied).toBe(true);
+      expect(resolution.isProjectAdmin).toBe(false);
+      expect(hasProjectAccess(resolution)).toBe(false);
+      expect(areaPermissionsFrom(resolution, "TestRuns" as never)).toEqual(
+        NO_AREA_PERMISSIONS
+      );
+      // The same fixture with USER access does reach the project.
+      expect(
+        hasProjectAccess(
+          await resolveEffectiveProjectAccess(
+            "u1",
+            1,
+            makeDb({ ...fixture, access: "USER" }) as never
+          )
+        )
+      ).toBe(true);
+    }
   });
 });
 
@@ -414,9 +471,11 @@ describe("project admins", () => {
   it("a system PROJECTADMIN is a project admin only where assigned", async () => {
     const assigned = await resolve({ access: "PROJECTADMIN", assigned: true });
     expect(assigned.isProjectAdmin).toBe(true);
+    expect(hasProjectAccess(assigned)).toBe(true);
 
     const notAssigned = await resolve({ access: "PROJECTADMIN" });
     expect(notAssigned.isProjectAdmin).toBe(false);
+    expect(hasProjectAccess(notAssigned)).toBe(false);
   });
 
   it("a system ADMIN is a project admin everywhere, even when denied", async () => {

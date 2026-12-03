@@ -8,18 +8,35 @@ vi.mock("~/server/auth", () => ({
 
 vi.mock("~/lib/api-token-auth", () => ({
   authenticateApiToken: vi.fn(),
+  isReadOnly: (scopes: string[] | undefined) =>
+    Boolean(scopes?.includes("mode:read")),
 }));
 
-const { mockConfigurations } = vi.hoisted(() => ({
+vi.mock("~/lib/services/projectAccess", () => ({
+  userHasProjectAccess: vi.fn(),
+}));
+
+vi.mock("~/lib/services/tagResolution", () => ({
+  resolveTagByName: vi.fn(),
+}));
+
+const { mockConfigurations, mockProjects, mockMilestones } = vi.hoisted(() => ({
   mockConfigurations: { findFirst: vi.fn() },
+  mockProjects: { findFirst: vi.fn() },
+  mockMilestones: { findFirst: vi.fn() },
 }));
 
 vi.mock("@/lib/db", () => ({
   baseDb: {
     configurations: mockConfigurations,
+    projects: mockProjects,
+    milestones: mockMilestones,
   },
 }));
 
+import { authenticateApiToken } from "~/lib/api-token-auth";
+import { userHasProjectAccess } from "~/lib/services/projectAccess";
+import { resolveTagByName } from "~/lib/services/tagResolution";
 import { getServerAuthSession } from "~/server/auth";
 import { POST } from "./route";
 
@@ -35,6 +52,7 @@ describe("CLI lookup route — config scoping", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     (getServerAuthSession as any).mockResolvedValue({ user: { id: "u_1" } });
+    (userHasProjectAccess as any).mockResolvedValue(true);
     mockConfigurations.findFirst.mockResolvedValue({ id: 9, name: "Chrome" });
   });
 
@@ -73,5 +91,120 @@ describe("CLI lookup route — config scoping", () => {
     expect(res.status).toBe(404);
     const json = await res.json();
     expect(json.code).toBe("NOT_FOUND");
+  });
+});
+
+describe("CLI lookup route — project access", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    (getServerAuthSession as any).mockResolvedValue({ user: { id: "u_1" } });
+    (userHasProjectAccess as any).mockResolvedValue(true);
+    mockProjects.findFirst.mockResolvedValue({ id: 42, name: "Secret" });
+    mockMilestones.findFirst.mockResolvedValue({ id: 7, name: "M1" });
+  });
+
+  it("finds a project the caller can open", async () => {
+    const res = await POST(
+      createMockRequest({ type: "project", name: "Secret" })
+    );
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ id: 42, name: "Secret" });
+    expect(userHasProjectAccess).toHaveBeenCalledWith({ id: "u_1" }, 42);
+  });
+
+  it("reports a project the caller cannot open as not found", async () => {
+    (userHasProjectAccess as any).mockResolvedValue(false);
+
+    const res = await POST(
+      createMockRequest({ type: "project", name: "Secret" })
+    );
+
+    expect(res.status).toBe(404);
+    expect((await res.json()).code).toBe("NOT_FOUND");
+  });
+
+  it("looks nothing up inside a project the caller cannot open", async () => {
+    (userHasProjectAccess as any).mockResolvedValue(false);
+
+    const res = await POST(
+      createMockRequest({ type: "milestone", name: "M1", projectId: 42 })
+    );
+
+    expect(res.status).toBe(404);
+    expect(mockMilestones.findFirst).not.toHaveBeenCalled();
+  });
+
+  it("looks up inside a project the caller can open", async () => {
+    const res = await POST(
+      createMockRequest({ type: "milestone", name: "M1", projectId: 42 })
+    );
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ id: 7, name: "M1" });
+  });
+});
+
+describe("CLI lookup route — tags and read-only tokens", () => {
+  const tokenCaller = (scopes: string[]) => {
+    (getServerAuthSession as any).mockResolvedValue(null);
+    (authenticateApiToken as any).mockResolvedValue({
+      authenticated: true,
+      userId: "u_1",
+      scopes,
+    });
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("creates a missing tag for a full-access token", async () => {
+    tokenCaller([]);
+    (resolveTagByName as any).mockResolvedValue({
+      id: 3,
+      name: "smoke",
+      created: true,
+    });
+
+    const res = await POST(
+      createMockRequest({ type: "tag", name: "smoke", createIfMissing: true })
+    );
+
+    expect(res.status).toBe(200);
+    expect(resolveTagByName).toHaveBeenCalledWith("smoke", {
+      createIfMissing: true,
+    });
+  });
+
+  it("never creates a tag for a read-only token", async () => {
+    tokenCaller(["mode:read"]);
+    (resolveTagByName as any).mockResolvedValue(null);
+
+    const res = await POST(
+      createMockRequest({ type: "tag", name: "smoke", createIfMissing: true })
+    );
+
+    expect(res.status).toBe(403);
+    expect((await res.json()).code).toBe("READ_ONLY_TOKEN");
+    expect(resolveTagByName).toHaveBeenCalledWith("smoke", {
+      createIfMissing: false,
+    });
+  });
+
+  it("still finds an existing tag for a read-only token", async () => {
+    tokenCaller(["mode:read"]);
+    (resolveTagByName as any).mockResolvedValue({
+      id: 3,
+      name: "smoke",
+      created: false,
+    });
+
+    const res = await POST(
+      createMockRequest({ type: "tag", name: "smoke", createIfMissing: true })
+    );
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ id: 3, name: "smoke" });
   });
 });

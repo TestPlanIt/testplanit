@@ -12,9 +12,11 @@ import {
   withAuditContext,
 } from "~/lib/auditContextWrappers";
 import { baseDb } from "~/lib/db";
-import { buildProjectAccessWhere } from "~/lib/project-access";
+import { userHasProjectAccess } from "~/lib/services/projectAccess";
+import { userCanAddEditArea } from "~/lib/services/projectPermissions";
 import { createTestCaseVersionInTransaction } from "~/lib/services/testCaseVersionService";
 import { authOptions } from "~/server/auth";
+import { ApplicationArea } from "~/zenstack/models";
 
 /**
  * Centralized endpoint for creating test case versions.
@@ -110,7 +112,6 @@ export const POST = withAuditContext(
       let userId: string | undefined = session?.user?.id;
       let userName: string | undefined = session?.user?.name ?? undefined;
       let userEmail: string | undefined = session?.user?.email ?? undefined;
-      let userAccess: string | null | undefined = session?.user?.access;
 
       if (userId) {
         updateAuditContext({ userId });
@@ -128,7 +129,6 @@ export const POST = withAuditContext(
           );
         }
         userId = apiAuth.userId;
-        userAccess = apiAuth.access;
         userName = apiAuth.userName;
         userEmail = apiAuth.userEmail;
         enrichFromApiAuth({
@@ -174,21 +174,21 @@ export const POST = withAuditContext(
         );
       }
 
-      // ── Project access (identical policy to the bulk-create sibling) ──────
-      const project = await baseDb.projects.findFirst({
-        where: buildProjectAccessWhere(
-          testCase.projectId,
-          userId,
-          userAccess === "ADMIN",
-          userAccess === "PROJECTADMIN"
-        ),
-        select: { id: true },
-      });
-      if (!project) {
+      // ── Project access, then Add/Edit on cases (the case editor's gate) ───
+      if (!(await userHasProjectAccess({ id: userId }, testCase.projectId))) {
         return NextResponse.json(
           { error: "Test case not found" },
           { status: 404 }
         );
+      }
+      if (
+        !(await userCanAddEditArea(
+          userId,
+          testCase.projectId,
+          ApplicationArea.TestCaseRepository
+        ))
+      ) {
+        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
       }
 
       const result = await auditedTransaction(async (tx) => {

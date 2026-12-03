@@ -5,7 +5,6 @@ import { TransactionIsolationLevel } from "@zenstackhq/orm";
 import { schema } from "~/zenstack/schema";
 import { AsyncLocalStorage } from "async_hooks";
 import { NextRequest, NextResponse } from "next/server";
-import { tryFastPathCreate } from "~/lib/access-fast-path";
 import {
   AUTO_INJECT_USER_FIELDS,
   injectUserFields,
@@ -496,8 +495,7 @@ async function handleRequest(
     const authenticatedUserId = session?.user?.id ?? apiAuthContext?.userId;
     // ...and their display name + email, so the audit frame carries the actor's
     // identity (snapshotted at write time) for paths that build the GUC from the
-    // frame rather than an explicit user object — notably tryFastPathCreate,
-    // which runs BEFORE getDb's enrichFromApiAuth and so otherwise sees no name.
+    // frame rather than an explicit user object.
     const authenticatedUserName =
       session?.user?.name ?? apiAuthContext?.name ?? undefined;
     const authenticatedUserEmail =
@@ -697,13 +695,20 @@ async function handleRequest(
           if (typeof data.state?.connect?.id === "number") {
             requestBody.data.state.connect.id = remapped;
           }
+          // The handler reads the request, not requestBody, so send it the
+          // remapped body.
+          modifiedReq = new NextRequest(req.url, {
+            method: req.method,
+            headers: req.headers,
+            body: JSON.stringify(requestBody),
+          });
         }
       }
     }
 
     // Review & Approval preflight. For state-changing mutations on
     // RepositoryCases / TestRuns / Sessions, call `assertReviewGatePasses`
-    // BEFORE the request reaches `tryFastPathCreate` or `baseHandler`. The
+    // BEFORE the request reaches `baseHandler`. The
     // schema `@@deny('update', future().state.requiresReview)` rule from
     // Plan 01 is the schema-layer backstop; the app preflight is the
     // friendly-error path that produces a structured 403 with the typed code.
@@ -1283,12 +1288,7 @@ async function handleRequest(
       }
     }
 
-    // Fast path: bypass ZenStack's policy engine for project-scoped creates
-    // where the user's cached access manifest already answers the question.
-    // Returns null when the fast path doesn't apply (wrong model/op, missing
-    // projectId, etc.), in which case we fall through to the regular handler.
-    //
-    // Plan 02-08 — wrap the RPC handler call (and the fast-path) in a nested
+    // Plan 02-08 — wrap the RPC handler call in a nested
     // ALS frame that adds suppressWebhooks=true. The lib/baseDb.ts $extends
     // middleware emission is unreliable for ZenStack RPC mutations because
     // RPC injects `select: { id: true }` into args, leaving the middleware
@@ -1327,19 +1327,10 @@ async function handleRequest(
         suppressWebhooks: true,
         suppressEntityAudit: auditedByShim,
       },
-      async () => {
-        let r: Response | null = await tryFastPathCreate({
-          parsedPath,
-          requestBody,
-          userId: authenticatedUserId ?? null,
-        });
-        if (!r) {
-          r = await baseHandler(modifiedReq, {
-            params: Promise.resolve(params),
-          });
-        }
-        return r;
-      }
+      () =>
+        baseHandler(modifiedReq, {
+          params: Promise.resolve(params),
+        })
     );
 
     // Clone the response to add headers (NextResponse is immutable)

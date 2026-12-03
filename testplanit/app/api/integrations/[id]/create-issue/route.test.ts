@@ -19,16 +19,22 @@ vi.mock("@/lib/db", () => ({
       findUnique: vi.fn(),
     },
     repositoryCases: {
-      findUnique: vi.fn(),
+      findFirst: vi.fn(),
     },
     testRuns: {
-      findUnique: vi.fn(),
+      findFirst: vi.fn(),
     },
     sessions: {
-      findUnique: vi.fn(),
+      findFirst: vi.fn(),
     },
-    projectAssignment: {
-      findUnique: vi.fn(),
+    testRunResults: {
+      findFirst: vi.fn(),
+    },
+    testRunStepResults: {
+      findFirst: vi.fn(),
+    },
+    projectIntegration: {
+      findFirst: vi.fn(),
     },
     issue: {
       upsert: vi.fn(),
@@ -38,6 +44,9 @@ vi.mock("@/lib/db", () => ({
     },
     failureSignatureIssue: {
       upsert: vi.fn(),
+    },
+    attachments: {
+      findMany: vi.fn(),
     },
   },
 }));
@@ -67,6 +76,10 @@ vi.mock("~/lib/services/areaPermission", () => ({
   userHasAreaPermission: vi.fn(),
 }));
 
+vi.mock("~/lib/services/projectAccess", () => ({
+  userHasProjectAccess: vi.fn(),
+}));
+
 import { resolveEditorMediaAttachments } from "@/lib/integrations/editorMediaAttachments";
 import { IntegrationManager } from "@/lib/integrations/IntegrationManager";
 import { baseDb } from "@/lib/db";
@@ -75,6 +88,7 @@ import {
   isProjectAdminFor,
   userHasAreaPermission,
 } from "~/lib/services/areaPermission";
+import { userHasProjectAccess } from "~/lib/services/projectAccess";
 import { getServerSession } from "next-auth/next";
 import {
   integrationErrorFromStatus,
@@ -83,10 +97,16 @@ import {
 
 import { POST } from "./route";
 
+// Every UI caller names the TestPlanIt project; failure-pattern requests
+// decide it themselves.
 const createRequest = (payload: Record<string, any> = {}): NextRequest => {
+  const body =
+    "testplanitProjectId" in payload || "failureSignatureId" in payload
+      ? payload
+      : { testplanitProjectId: 100, ...payload };
   return new NextRequest("http://localhost/api/integrations/1/create-issue", {
     method: "POST",
-    body: JSON.stringify(payload),
+    body: JSON.stringify(body),
     headers: { "Content-Type": "application/json" },
   });
 };
@@ -116,6 +136,9 @@ describe("POST /api/integrations/[id]/create-issue", () => {
       status: "Open",
     });
     mockAdapter.searchUsers.mockResolvedValue([]);
+    (userHasProjectAccess as any).mockResolvedValue(true);
+    (userHasAreaPermission as any).mockResolvedValue(true);
+    (baseDb.projectIntegration.findFirst as any).mockResolvedValue({ id: 5 });
   });
 
   describe("Authentication", () => {
@@ -370,13 +393,66 @@ describe("POST /api/integrations/[id]/create-issue", () => {
 
       expect(response.status).toBe(200);
       expect(resolveEditorMediaAttachments).toHaveBeenCalledWith(
-        descriptionDoc
+        descriptionDoc,
+        { canReadKey: expect.any(Function) }
       );
       expect(attachmentAdapter.uploadAttachment).toHaveBeenCalledWith(
         "PROJ-1",
         expect.any(Buffer),
         "shot.png"
       );
+    });
+
+    it("copies only editor uploads and this project's attachment files", async () => {
+      await POST(
+        createRequest({
+          title: "With image",
+          projectId: "PROJ",
+          description: descriptionDoc,
+        }),
+        params
+      );
+      const { canReadKey } = (resolveEditorMediaAttachments as any).mock
+        .calls[0][1];
+
+      expect(
+        await canReadKey("uploads/document-images/100shotpng_1753651200000")
+      ).toBe(true);
+      for (const key of [
+        "uploads/avatars/user-2.png",
+        "uploads/project-icons/icon.png",
+        "uploads/imports/testmo/export.json",
+        "uploads/document-images/../imports/testmo/export.json",
+      ]) {
+        expect(await canReadKey(key)).toBe(false);
+      }
+      expect(baseDb.attachments.findMany).not.toHaveBeenCalled();
+
+      (baseDb.attachments.findMany as any).mockResolvedValue([
+        { url: "/api/storage/uploads/attachments/mine.png" },
+      ]);
+      expect(await canReadKey("uploads/attachments/mine.png")).toBe(true);
+      const where = (baseDb.attachments.findMany as any).mock.calls[0][0].where;
+      expect(where.url).toEqual({ contains: "mine.png" });
+      expect(where.OR).toEqual(
+        expect.arrayContaining([
+          { testCase: { projectId: 100 } },
+          { testRuns: { projectId: 100 } },
+          { session: { projectId: 100 } },
+          { testRunResults: { testRun: { projectId: 100 } } },
+          { issue: { projectId: 100 } },
+        ])
+      );
+
+      // Another project's file: no attachment of project 100 points at it.
+      (baseDb.attachments.findMany as any).mockResolvedValue([]);
+      expect(await canReadKey("uploads/attachments/theirs.png")).toBe(false);
+
+      // A row of project 100 whose name only resembles the key does not count.
+      (baseDb.attachments.findMany as any).mockResolvedValue([
+        { url: "/api/storage/uploads/attachments/x_theirs.png" },
+      ]);
+      expect(await canReadKey("uploads/attachments/theirs.png")).toBe(false);
     });
 
     it("an attachment upload failure does not fail issue creation", async () => {
@@ -436,12 +512,7 @@ describe("POST /api/integrations/[id]/create-issue", () => {
         authType: "API_KEY",
         status: "ACTIVE",
       });
-      (baseDb.repositoryCases.findUnique as any).mockResolvedValue({
-        id: 42,
-        projectId: 100,
-      });
-      (baseDb.projectAssignment.findUnique as any).mockResolvedValue({
-        userId: "user-1",
+      (baseDb.repositoryCases.findFirst as any).mockResolvedValue({
         projectId: 100,
       });
       (baseDb.issue.upsert as any).mockResolvedValue({
@@ -725,6 +796,148 @@ describe("POST /api/integrations/[id]/create-issue", () => {
       expect(baseDb.failureSignatureIssue.upsert).toHaveBeenCalledWith(
         linkWrite
       );
+    });
+  });
+
+  describe("Project and permission", () => {
+    beforeEach(() => {
+      (getServerSession as any).mockResolvedValue(mockSession);
+      (baseDb.userIntegrationAuth.findFirst as any).mockResolvedValue(null);
+      (baseDb.integration.findUnique as any).mockResolvedValue({
+        id: 1,
+        authType: "API_KEY",
+        status: "ACTIVE",
+      });
+      (baseDb.issue.upsert as any).mockResolvedValue({ id: 99 });
+    });
+
+    const expectNothingCreated = () => {
+      expect(mockAdapter.createIssue).not.toHaveBeenCalled();
+      expect(baseDb.issue.upsert).not.toHaveBeenCalled();
+    };
+
+    it("asks for the TestPlanIt project when nothing names one", async () => {
+      const response = await POST(
+        createRequest({
+          title: "T",
+          projectId: "PROJ",
+          testplanitProjectId: undefined,
+        }),
+        params
+      );
+      expect(response.status).toBe(400);
+      expectNothingCreated();
+    });
+
+    it("refuses a user who cannot open the project", async () => {
+      (userHasProjectAccess as any).mockResolvedValue(false);
+      const response = await POST(
+        createRequest({ title: "T", projectId: "PROJ" }),
+        params
+      );
+      expect(response.status).toBe(403);
+      expect(userHasProjectAccess).toHaveBeenCalledWith(mockSession.user, 100);
+      expectNothingCreated();
+    });
+
+    it("refuses an integration that is not the project's active tracker", async () => {
+      (baseDb.projectIntegration.findFirst as any).mockResolvedValue(null);
+      const response = await POST(
+        createRequest({ title: "T", projectId: "PROJ" }),
+        params
+      );
+      expect(response.status).toBe(400);
+      expect(baseDb.projectIntegration.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { projectId: 100, integrationId: 1, isActive: true },
+        })
+      );
+      expectNothingCreated();
+    });
+
+    it("refuses linked items from another project than the one named", async () => {
+      (baseDb.repositoryCases.findFirst as any).mockResolvedValue({
+        projectId: 200,
+      });
+      const response = await POST(
+        createRequest({ title: "T", projectId: "PROJ", testCaseId: "42" }),
+        params
+      );
+      expect(response.status).toBe(400);
+      expectNothingCreated();
+    });
+
+    it("answers 404 for a linked item that is missing or in the trash", async () => {
+      (baseDb.testRuns.findFirst as any).mockResolvedValue(null);
+      const response = await POST(
+        createRequest({ title: "T", projectId: "PROJ", testRunId: "7" }),
+        params
+      );
+      expect(response.status).toBe(404);
+      expect(baseDb.testRuns.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id: 7, isDeleted: false } })
+      );
+      expectNothingCreated();
+    });
+
+    it.each([
+      [
+        "testCaseId",
+        "repositoryCases",
+        "TestCaseRepository",
+        { projectId: 100 },
+      ],
+      ["testRunId", "testRuns", "TestRuns", { projectId: 100 }],
+      ["sessionId", "sessions", "Sessions", { projectId: 100 }],
+      [
+        "testRunResultId",
+        "testRunResults",
+        "TestRunResults",
+        { testRun: { projectId: 100 } },
+      ],
+      [
+        "testRunStepResultId",
+        "testRunStepResults",
+        "TestRunResults",
+        { testRunResult: { testRun: { projectId: 100 } } },
+      ],
+    ])(
+      "linking a %s needs Add/Edit on its area",
+      async (field, model, area, row) => {
+        (baseDb as any)[model].findFirst.mockResolvedValue(row);
+        (userHasAreaPermission as any).mockResolvedValue(false);
+
+        const response = await POST(
+          createRequest({ title: "T", projectId: "PROJ", [field]: "3" }),
+          params
+        );
+
+        expect(response.status).toBe(403);
+        expect(userHasAreaPermission).toHaveBeenCalledWith(
+          "user-1",
+          100,
+          area,
+          "canAddEdit"
+        );
+        expectNothingCreated();
+      }
+    );
+
+    it("takes the project from the linked item when the request names none", async () => {
+      (baseDb.sessions.findFirst as any).mockResolvedValue({ projectId: 300 });
+      const response = await POST(
+        createRequest({
+          title: "T",
+          projectId: "PROJ",
+          sessionId: "3",
+          testplanitProjectId: undefined,
+        }),
+        params
+      );
+      expect(response.status).toBe(200);
+      expect(userHasProjectAccess).toHaveBeenCalledWith(mockSession.user, 300);
+      const upsertArg = (baseDb.issue.upsert as any).mock.calls[0][0];
+      expect(upsertArg.create.projectId).toBe(300);
     });
   });
 

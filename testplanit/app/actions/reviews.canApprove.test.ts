@@ -166,7 +166,7 @@ beforeAll(async () => {
     data: {
       name: `requester-${TEST_RUN_ID}`,
       email: `requester-${TEST_RUN_ID}@example.invalid`,
-      access: "NONE",
+      access: "USER",
       roleId: nonApproverRoleId,
       isApi: true,
     },

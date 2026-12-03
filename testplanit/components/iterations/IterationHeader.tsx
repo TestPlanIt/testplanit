@@ -36,6 +36,8 @@ export interface IterationHeaderProps {
   hasResult: boolean;
   /** Whether the parent run is completed (disables actions). */
   isRunCompleted: boolean;
+  /** Add/Edit on Test Run Results; skip and reset record results. */
+  canRecordResults: boolean;
   /** Move to the iteration before this one. Omit to disable the button. */
   onPrevIteration?: () => void;
   /** Move to the iteration after this one. Omit to disable the button. */
@@ -53,6 +55,7 @@ export function IterationHeader({
   status,
   hasResult,
   isRunCompleted,
+  canRecordResults,
   onPrevIteration,
   onNextIteration,
   onMenuAction,
@@ -144,7 +147,7 @@ export function IterationHeader({
             </DropdownMenuItem>
             <DropdownMenuItem
               onSelect={() => onMenuAction("skip")}
-              disabled={isRunCompleted}
+              disabled={isRunCompleted || !canRecordResults}
               data-testid="iteration-header-menu-skip"
             >
               <Plus className="me-2 h-4 w-4" />
@@ -155,7 +158,7 @@ export function IterationHeader({
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
                   onSelect={() => onMenuAction("reset")}
-                  disabled={isRunCompleted}
+                  disabled={isRunCompleted || !canRecordResults}
                   className="text-destructive focus:text-destructive-text"
                   data-testid="iteration-header-menu-reset"
                 >

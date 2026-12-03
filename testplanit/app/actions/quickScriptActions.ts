@@ -4,6 +4,7 @@ import {
   fetchQuickScriptCases,
   type QuickScriptCaseData,
 } from "~/lib/services/quickscript-generation";
+import { userHasProjectAccess } from "~/lib/services/projectAccess";
 import { getServerAuthSession } from "~/server/auth";
 
 export async function fetchCasesForQuickScript(args: {
@@ -16,6 +17,12 @@ export async function fetchCasesForQuickScript(args: {
   const session = await getServerAuthSession();
   if (!session?.user) {
     return { success: false, error: "Unauthorized", data: [] };
+  }
+  if (
+    !Number.isInteger(args.projectId) ||
+    !(await userHasProjectAccess(session.user, args.projectId))
+  ) {
+    return { success: false, error: "Project not found", data: [] };
   }
 
   try {

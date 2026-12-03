@@ -79,6 +79,7 @@ vi.mock("~/lib/two-factor", () => ({
 }));
 
 import {
+  _resetRateLimitForTesting,
   consumeTempSessionToken,
   createTempSessionToken,
 } from "~/lib/auth-security";
@@ -127,6 +128,7 @@ async function tokenFromPasswordSignIn(prefix: string): Promise<string> {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  _resetRateLimitForTesting();
   userFindFirstMock.mockResolvedValue(user);
   userFindUniqueMock.mockResolvedValue(user);
   registrationSettingsFindFirstMock.mockResolvedValue(null);
@@ -192,5 +194,47 @@ describe("the two-factor step of a password sign-in", () => {
       authorize({ pendingAuthToken: unlabelled, twoFactorToken: "123456" })
     ).rejects.toThrow("2FA verification failed");
     expect(verifyTOTPMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("guessing the two-factor code of a password sign-in", () => {
+  it("stops checking codes after five tries in a minute", async () => {
+    const token = await tokenFromPasswordSignIn("2FA_REQUIRED");
+    verifyTOTPMock.mockResolvedValue(false);
+
+    for (let i = 0; i < 5; i++) {
+      await expect(
+        authorize({ pendingAuthToken: token, twoFactorToken: "000000" })
+      ).rejects.toThrow("Invalid 2FA code");
+    }
+    expect(verifyTOTPMock).toHaveBeenCalledTimes(5);
+
+    // Even the right code is not checked once the limit is reached.
+    verifyTOTPMock.mockResolvedValue(true);
+    await expect(
+      authorize({ pendingAuthToken: token, twoFactorToken: "123456" })
+    ).rejects.toThrow("Too many 2FA attempts");
+    expect(verifyTOTPMock).toHaveBeenCalledTimes(5);
+  });
+
+  it("counts per user, so another user's sign-in is unaffected", async () => {
+    const token = await tokenFromPasswordSignIn("2FA_REQUIRED");
+    verifyTOTPMock.mockResolvedValue(false);
+    for (let i = 0; i < 5; i++) {
+      await authorize({
+        pendingAuthToken: token,
+        twoFactorToken: "000000",
+      }).catch(() => undefined);
+    }
+
+    const other = { ...user, id: "user-2", email: "other@example.com" };
+    userFindFirstMock.mockResolvedValue(other);
+    userFindUniqueMock.mockResolvedValue(other);
+    const otherToken = await tokenFromPasswordSignIn("2FA_REQUIRED");
+    verifyTOTPMock.mockResolvedValue(true);
+
+    await expect(
+      authorize({ pendingAuthToken: otherToken, twoFactorToken: "123456" })
+    ).resolves.toEqual({ id: other.id, email: other.email, name: other.name });
   });
 });

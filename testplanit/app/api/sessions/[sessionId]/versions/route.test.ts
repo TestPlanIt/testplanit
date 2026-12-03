@@ -4,7 +4,7 @@ const mocks = vi.hoisted(() => ({
   authenticateRequest: vi.fn(),
   userCanAddEditArea: vi.fn(),
   sessionsFindFirst: vi.fn(),
-  projectsFindFirst: vi.fn(),
+  userHasProjectAccess: vi.fn(),
   userFindUnique: vi.fn(),
   createVersion: vi.fn(),
 }));
@@ -21,13 +21,12 @@ vi.mock("~/lib/api-token-auth", () => ({
 vi.mock("~/lib/services/projectPermissions", () => ({
   userCanAddEditArea: mocks.userCanAddEditArea,
 }));
-vi.mock("~/lib/project-access", () => ({
-  buildProjectAccessWhere: vi.fn(() => ({})),
+vi.mock("~/lib/services/projectAccess", () => ({
+  userHasProjectAccess: mocks.userHasProjectAccess,
 }));
 vi.mock("~/lib/db", () => ({
   baseDb: {
     sessions: { findFirst: mocks.sessionsFindFirst },
-    projects: { findFirst: mocks.projectsFindFirst },
     user: { findUnique: mocks.userFindUnique },
   },
 }));
@@ -57,7 +56,7 @@ describe("POST /api/sessions/[sessionId]/versions", () => {
       user: { userId: "token-user", access: "USER" },
     });
     mocks.sessionsFindFirst.mockResolvedValue({ projectId: 3 });
-    mocks.projectsFindFirst.mockResolvedValue({ id: 3 });
+    mocks.userHasProjectAccess.mockResolvedValue(true);
     mocks.userCanAddEditArea.mockResolvedValue(true);
     mocks.userFindUnique.mockResolvedValue({ name: "Agent", email: "a@x" });
     mocks.createVersion.mockResolvedValue({ id: 40, version: 2 });
@@ -91,6 +90,17 @@ describe("POST /api/sessions/[sessionId]/versions", () => {
   it("answers 404 for a session the caller cannot see or that is trashed", async () => {
     mocks.sessionsFindFirst.mockResolvedValue(null);
     expect((await call()).status).toBe(404);
+    expect(mocks.createVersion).not.toHaveBeenCalled();
+  });
+
+  it("answers 404 when the caller cannot open the session's project", async () => {
+    mocks.userHasProjectAccess.mockResolvedValue(false);
+    expect((await call()).status).toBe(404);
+    expect(mocks.userHasProjectAccess).toHaveBeenCalledWith(
+      { id: "token-user" },
+      3
+    );
+    expect(mocks.userCanAddEditArea).not.toHaveBeenCalled();
     expect(mocks.createVersion).not.toHaveBeenCalled();
   });
 });

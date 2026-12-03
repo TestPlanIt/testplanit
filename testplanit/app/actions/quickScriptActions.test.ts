@@ -1,20 +1,29 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { mockGetServerAuthSession, mockDb, mockExtractTextFromNode } =
-  vi.hoisted(() => ({
-    mockGetServerAuthSession: vi.fn(),
-    mockDb: {
-      repositoryCases: {
-        findMany: vi.fn(),
-      },
+const {
+  mockGetServerAuthSession,
+  mockUserHasProjectAccess,
+  mockDb,
+  mockExtractTextFromNode,
+} = vi.hoisted(() => ({
+  mockGetServerAuthSession: vi.fn(),
+  mockUserHasProjectAccess: vi.fn(),
+  mockDb: {
+    repositoryCases: {
+      findMany: vi.fn(),
     },
-    mockExtractTextFromNode: vi.fn((node: any) =>
-      typeof node === "string" ? node : ""
-    ),
-  }));
+  },
+  mockExtractTextFromNode: vi.fn((node: any) =>
+    typeof node === "string" ? node : ""
+  ),
+}));
 
 vi.mock("~/server/auth", () => ({
   getServerAuthSession: mockGetServerAuthSession,
+}));
+
+vi.mock("~/lib/services/projectAccess", () => ({
+  userHasProjectAccess: mockUserHasProjectAccess,
 }));
 
 vi.mock("~/lib/services/recordKeyConfig", async (importOriginal) => {
@@ -69,6 +78,7 @@ describe("fetchCasesForQuickScript", () => {
     mockGetServerAuthSession.mockResolvedValue({
       user: { id: "user-1" },
     });
+    mockUserHasProjectAccess.mockResolvedValue(true);
     mockDb.repositoryCases.findMany.mockResolvedValue([]);
   });
 
@@ -105,6 +115,57 @@ describe("fetchCasesForQuickScript", () => {
         error: "Unauthorized",
         data: [],
       });
+    });
+  });
+
+  describe("project access", () => {
+    it("refuses a caller who cannot open the project and reads nothing", async () => {
+      mockUserHasProjectAccess.mockResolvedValue(false);
+
+      const result = await fetchCasesForQuickScript({
+        caseIds: [1],
+        projectId: 2,
+      });
+
+      expect(result).toEqual({
+        success: false,
+        error: "Project not found",
+        data: [],
+      });
+      expect(mockUserHasProjectAccess).toHaveBeenCalledWith(
+        { id: "user-1" },
+        2
+      );
+      expect(mockDb.repositoryCases.findMany).not.toHaveBeenCalled();
+    });
+
+    it("refuses a project id that is not a number", async () => {
+      const result = await fetchCasesForQuickScript({
+        caseIds: [1],
+        projectId: "2" as unknown as number,
+      });
+
+      expect(result.success).toBe(false);
+      expect(mockDb.repositoryCases.findMany).not.toHaveBeenCalled();
+    });
+
+    it("reads only the checked project's cases", async () => {
+      mockDb.repositoryCases.findMany.mockResolvedValue([makeMockCase()]);
+
+      const result = await fetchCasesForQuickScript({
+        caseIds: [1, 7],
+        projectId: 1,
+      });
+
+      expect(result.success).toBe(true);
+      expect(mockDb.repositoryCases.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            id: { in: [1, 7] },
+            projectId: 1,
+          }),
+        })
+      );
     });
   });
 

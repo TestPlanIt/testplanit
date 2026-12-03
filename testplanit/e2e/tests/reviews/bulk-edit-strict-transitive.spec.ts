@@ -195,7 +195,14 @@ test.describe("Bulk-edit strict transitive gating", () => {
     // resolution is cached for 60s per user, so a session established before
     // the project's creation would not see it for the rest of the test.
     const { context: actorContext, userId: actorUserId } =
-      await signInGateActor(browser, request, url, api, createdUserIds);
+      await signInGateActor(
+        browser,
+        request,
+        url,
+        api,
+        createdUserIds,
+        projectId!
+      );
     actorContexts.push(actorContext);
     const page = await actorContext.newPage();
 
@@ -476,7 +483,8 @@ test.describe("Bulk-edit strict transitive gating", () => {
       request,
       url,
       api,
-      createdUserIds
+      createdUserIds,
+      projectId
     );
     actorContexts.push(actorContext);
     const page = await actorContext.newPage();
@@ -568,7 +576,8 @@ test.describe("Bulk-edit strict transitive gating", () => {
       request,
       url,
       api,
-      createdUserIds
+      createdUserIds,
+      projectId
     );
     actorContexts.push(actorContext);
     const page = await actorContext.newPage();

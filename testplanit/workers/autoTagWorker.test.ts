@@ -418,7 +418,7 @@ describe("AutoTagWorker", () => {
 
       expect(mockDb.testRuns.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { id: { in: [101] } },
+          where: { id: { in: [101] }, projectId: 10 },
           select: expect.objectContaining({ testRunType: true }),
         })
       );
@@ -455,7 +455,7 @@ describe("AutoTagWorker", () => {
 
       expect(mockDb.sessions.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { id: { in: [201] } },
+          where: { id: { in: [201] }, projectId: 10 },
         })
       );
       const entity = result.suggestions.find((s) => s.entityId === 201);

@@ -1,6 +1,10 @@
 import { ApplicationArea } from "~/zenstack/models";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("~/lib/auth/actionAccess", () => ({
+  actionUserInProject: vi.fn(async () => ({ id: "user-1", access: "USER" })),
+}));
+
 const mockRolePermissionFindMany = vi.fn();
 const mockUserFindMany = vi.fn();
 const mockUserCount = vi.fn();

@@ -91,6 +91,53 @@ export function validateUpload(
   return null;
 }
 
+// Types a browser shows inline when a stored file is opened directly. Any other
+// type (HTML, SVG, XML, scripts, archives…) is stored and served as a download,
+// so an uploaded file can never run as a page of the app.
+const INLINE_CONTENT_TYPES = new Set([
+  "image/png",
+  "image/jpeg",
+  "image/gif",
+  "image/webp",
+  "image/avif",
+  "image/bmp",
+  "image/x-icon",
+  "image/vnd.microsoft.icon",
+  "application/pdf",
+  "text/plain",
+]);
+
+/** Whether a media type (no parameters, lower case) is shown inline. */
+export function isInlineContentType(mediaType: string): boolean {
+  return (
+    INLINE_CONTENT_TYPES.has(mediaType) ||
+    mediaType.startsWith("video/") ||
+    mediaType.startsWith("audio/")
+  );
+}
+
+/**
+ * The Content-Type and Content-Disposition a new object is stored with, from
+ * the type the uploader reports. A type that is not shown inline is stored as
+ * a download.
+ */
+export function storedObjectHeaders(reportedType: unknown): {
+  contentType: string;
+  contentDisposition?: "attachment";
+} {
+  const mediaType =
+    typeof reportedType === "string"
+      ? reportedType.split(";")[0].trim().toLowerCase()
+      : "";
+  const contentType =
+    /^[a-z0-9][a-z0-9!#$&^_.+-]*\/[a-z0-9][a-z0-9!#$&^_.+-]*$/.test(mediaType)
+      ? mediaType
+      : "application/octet-stream";
+  return isInlineContentType(contentType)
+    ? { contentType }
+    : { contentType, contentDisposition: "attachment" };
+}
+
 export class StorageNotConfiguredError extends Error {
   constructor() {
     super("Storage bucket not configured");
@@ -110,13 +157,15 @@ export async function putUpload(
 
   const objectKey = buildUploadKey(uploadType, prependString, file.name);
   const buffer = Buffer.from(await file.arrayBuffer());
+  const stored = storedObjectHeaders(file.type);
 
   await getS3Client().send(
     new PutObjectCommand({
       Bucket: bucketName,
       Key: objectKey,
       Body: buffer,
-      ContentType: file.type,
+      ContentType: stored.contentType,
+      ContentDisposition: stored.contentDisposition,
       ContentLength: buffer.length,
     })
   );

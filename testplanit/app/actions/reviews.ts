@@ -30,6 +30,7 @@ import {
   isRevertWindowExpiredError,
 } from "~/lib/utils/errors";
 import { areaForEntityType } from "~/lib/utils/reviewAreas";
+import { userHasAreaPermission } from "~/lib/services/areaPermission";
 import {
   emitReviewCompletedEvent,
   emitReviewReminderEvent,
@@ -73,6 +74,37 @@ interface RequestReviewFailure {
     | "INELIGIBLE_ASSIGNEE"
     | "INTERNAL_ERROR";
   message?: string;
+}
+
+/**
+ * Whether the requester may ask for a review of these items: every one must
+ * exist in the project, and the requester must be able to edit that kind of
+ * item there, which is what moving it to another state takes.
+ */
+async function requesterMayRequestReview(
+  userId: string,
+  projectId: number,
+  entityType: ReviewableEntityType,
+  entityIds: number[]
+): Promise<boolean> {
+  const ids = Array.from(new Set(entityIds));
+  if (ids.length === 0 || !ids.every((id) => Number.isInteger(id))) {
+    return false;
+  }
+  const where = { id: { in: ids }, projectId, isDeleted: false };
+  const found =
+    entityType === "CASE"
+      ? await baseDb.repositoryCases.count({ where })
+      : entityType === "RUN"
+        ? await baseDb.testRuns.count({ where })
+        : await baseDb.sessions.count({ where });
+  if (found !== ids.length) return false;
+  return userHasAreaPermission(
+    userId,
+    projectId,
+    areaForEntityType(entityType),
+    "canAddEdit"
+  );
 }
 
 /**
@@ -174,6 +206,17 @@ export const requestReview = withActionAuditContext(
     });
     if (!project || project.reviewWorkflowEnabled !== true) {
       return { success: false, error: "FEATURE_DISABLED" };
+    }
+
+    if (
+      !(await requesterMayRequestReview(
+        requestedByUserId,
+        input.projectId,
+        input.entityType,
+        [input.entityId]
+      ))
+    ) {
+      return { success: false, error: "UNAUTHORIZED" };
     }
 
     try {
@@ -623,6 +666,17 @@ export const bulkRequestReview = withActionAuditContext(
     });
     if (!project || project.reviewWorkflowEnabled !== true) {
       return { success: false, error: "FEATURE_DISABLED" };
+    }
+
+    if (
+      !(await requesterMayRequestReview(
+        requestedByUserId,
+        input.projectId,
+        input.entityType,
+        uniqueEntityIds
+      ))
+    ) {
+      return { success: false, error: "UNAUTHORIZED" };
     }
 
     try {

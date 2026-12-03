@@ -81,6 +81,8 @@ export async function POST(request: Request) {
       groupAccessType,
       projectDefaultAccessType,
     } = resolution;
+    const systemProjectAdminHere =
+      isSystemProjectAdmin && resolution.isProjectAdmin;
 
     const resultData: AreaPermissions | Record<string, AreaPermissions> = area
       ? areaPermissionsFrom(resolution, area)
@@ -103,13 +105,13 @@ export async function POST(request: Request) {
         hasAccess: hasProjectAccess(resolution),
         effectiveRole: isSystemAdmin
           ? "System Admin"
-          : isSystemProjectAdmin
+          : systemProjectAdminHere
             ? "System Project Admin"
             : effectiveRole?.name || null,
         effectiveRoleId,
         accessType: isSystemAdmin
           ? "SYSTEM_ADMIN"
-          : isSystemProjectAdmin
+          : systemProjectAdminHere
             ? "SYSTEM_PROJECTADMIN"
             : userAccessType ||
               groupAccessType ||
@@ -128,7 +130,7 @@ export async function POST(request: Request) {
       hasAccess: hasProjectAccess(resolution),
       effectiveRole: isSystemAdmin
         ? "System Admin"
-        : isSystemProjectAdmin
+        : systemProjectAdminHere
           ? "System Project Admin"
           : effectiveRole?.name || null,
       effectiveRoleId,

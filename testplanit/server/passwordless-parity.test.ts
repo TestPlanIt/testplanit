@@ -21,6 +21,7 @@ const findUniqueMock = vi.fn();
 const userUpdateMock = vi.fn();
 const registrationSettingsMock = vi.fn();
 const getCachedSessionUserMock = vi.fn();
+const ssoProviderFindFirstMock = vi.fn();
 
 vi.mock("~/server/db", () => ({
   db: {
@@ -28,7 +29,10 @@ vi.mock("~/server/db", () => ({
       findUnique: (...args: unknown[]) => findUniqueMock(...args),
       update: (...args: unknown[]) => userUpdateMock(...args),
     },
-    ssoProvider: { findMany: vi.fn().mockResolvedValue([]) },
+    ssoProvider: {
+      findMany: vi.fn().mockResolvedValue([]),
+      findFirst: (...args: unknown[]) => ssoProviderFindFirstMock(...args),
+    },
     registrationSettings: {
       findFirst: (...args: unknown[]) => registrationSettingsMock(...args),
     },
@@ -53,7 +57,7 @@ vi.mock("~/lib/utils/email-domain-validation", () => ({
   isEmailDomainAllowed: vi.fn().mockResolvedValue(true),
 }));
 
-import { authOptions } from "./auth";
+import { authOptions, getAuthOptions } from "./auth";
 
 const jwtCallback = authOptions.callbacks!.jwt!;
 const sessionCallback = authOptions.callbacks!.session!;
@@ -200,5 +204,37 @@ describe("signIn callback treats passwordless-complete like the email provider",
       where: { id: "user-1" },
       data: { authMethod: "BOTH" },
     });
+  });
+});
+
+describe("passwordless-complete follows the Magic Link switch", () => {
+  async function completeSignIn() {
+    const options = await getAuthOptions();
+    // NextAuth keeps a credentials provider's own id under `options`.
+    const provider = options.providers.find(
+      (p) => (p as any).options?.id === "passwordless-complete"
+    ) as unknown as {
+      options: {
+        authorize: (credentials: unknown, req: unknown) => Promise<unknown>;
+      };
+    };
+    // No link token or code: the flow itself refuses with PASSWORDLESS_INVALID.
+    return provider.options.authorize({ pendingId: "pa_1" }, { headers: {} });
+  }
+
+  it("signs nobody in while Magic Link is turned off", async () => {
+    ssoProviderFindFirstMock.mockResolvedValue(null);
+
+    await expect(completeSignIn()).resolves.toBeNull();
+    expect(ssoProviderFindFirstMock).toHaveBeenCalledWith({
+      where: { type: "MAGIC_LINK", enabled: true },
+      select: { id: true },
+    });
+  });
+
+  it("runs the sign-in while Magic Link is on", async () => {
+    ssoProviderFindFirstMock.mockResolvedValue({ id: "magic-link" });
+
+    await expect(completeSignIn()).rejects.toThrow("PASSWORDLESS_INVALID");
   });
 });

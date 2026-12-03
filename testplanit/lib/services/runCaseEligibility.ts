@@ -3,8 +3,8 @@
  *
  * Centralizes the per-project "exclude NOT_STARTED workflow-state cases from
  * runs" rule (`Projects.excludeNotStartedFromRuns`). All add-to-run entry
- * points — `AddTestRunModal`, `DuplicateTestRunDialog`, `addToTestRun` server
- * action, /api/test-results/import, and the Testmo workers — delegate here
+ * points — `AddTestRunModal`, `DuplicateTestRunDialog`,
+ * /api/test-results/import, and the Testmo workers — delegate here
  * so the WHERE clause lives in exactly one place. When the project flag is
  * `false`, every helper short-circuits to a no-op (mirrors the shape of
  * `lib/services/reviewGate.ts`).

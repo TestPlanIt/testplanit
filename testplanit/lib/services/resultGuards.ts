@@ -1,6 +1,12 @@
 import type { DbClient, TxClient } from "~/lib/zenstack";
 
+import {
+  areaPermissionsFrom,
+  resolveEffectiveProjectAccess,
+} from "~/lib/services/areaPermission";
+import { userHasProjectAccess } from "~/lib/services/projectAccess";
 import { isTiptapEmpty } from "~/lib/tiptap/isTiptapEmpty";
+import { ApplicationArea } from "~/zenstack/models";
 
 /**
  * Shared guard helpers for human result mutations (recording via
@@ -34,137 +40,29 @@ export function isOutcomeFlip(
   );
 }
 
-export type RolePermissionSnapshot =
-  | {
-      name?: string | null;
-      rolePermissions?: Array<{ canAddEdit: boolean }> | null;
-    }
-  | null
-  | undefined;
-
-export type ProjectAccessTypeValue =
-  "DEFAULT" | "NO_ACCESS" | "GLOBAL_ROLE" | "SPECIFIC_ROLE";
-
 /**
- * Callers load `rolePermissions` pre-filtered to the rows that grant result
- * mutation: TestRunResults canAddEdit, or Settings canAddEdit (a project
- * admin, who holds every bit on every area). Any surviving row is a grant.
+ * Whether `userId` may record, edit or delete a result on a run case. The
+ * result screens show those actions on Add/Edit for Test Run Results, so this
+ * asks the same ladder (lib/services/areaPermission.ts). The run's creator and
+ * the case's assignee may also record results, as long as they can still open
+ * the project.
  */
-export function roleCanAddEditTestRunResults(
-  role: RolePermissionSnapshot
-): boolean {
-  return Boolean(
-    role?.rolePermissions?.some((permission) => permission.canAddEdit)
-  );
-}
-
-/**
- * Whether `user` may record or edit a result on the given run-case/project.
- * System admins, the project creator, the run creator, and the case assignee
- * always pass; otherwise resolution falls through explicit user permissions,
- * group permissions, and the project default access type — matching the
- * `canAddEdit` grant on the `TestRunResults` application area.
- */
-export function hasResultMutationPermission({
-  user,
-  testRunCreatedById,
-  assignedToId,
-  project,
-}: {
-  user: {
-    id: string;
-    access: string;
-    role: {
-      rolePermissions: Array<{ canAddEdit: boolean }>;
-    } | null;
-  };
-  testRunCreatedById: string;
-  assignedToId: string | null;
-  project: {
-    createdBy: string;
-    defaultAccessType: ProjectAccessTypeValue;
-    defaultRole: RolePermissionSnapshot;
-    assignedUsers: Array<{ userId: string }>;
-    userPermissions: Array<{
-      accessType: ProjectAccessTypeValue;
-      role: RolePermissionSnapshot;
-    }>;
-    groupPermissions: Array<{
-      accessType: ProjectAccessTypeValue;
-      role: RolePermissionSnapshot;
-    }>;
-  };
-}): boolean {
-  if (user.access === "ADMIN") {
-    return true;
-  }
-
-  if (project.createdBy === user.id) {
-    return true;
-  }
-
-  if (testRunCreatedById === user.id) {
-    return true;
-  }
-
-  if (assignedToId === user.id) {
-    return true;
-  }
-
+export async function userCanMutateResults(
+  userId: string,
+  projectId: number,
+  {
+    testRunCreatedById,
+    assignedToId,
+  }: { testRunCreatedById: string; assignedToId: string | null }
+): Promise<boolean> {
+  const resolution = await resolveEffectiveProjectAccess(userId, projectId);
   if (
-    user.access === "PROJECTADMIN" &&
-    project.assignedUsers.some((assignment) => assignment.userId === user.id)
+    areaPermissionsFrom(resolution, ApplicationArea.TestRunResults).canAddEdit
   ) {
     return true;
   }
-
-  const hasGlobalRoleResultPermission = roleCanAddEditTestRunResults(user.role);
-
-  const explicitUserPermission = project.userPermissions[0];
-  if (explicitUserPermission) {
-    if (explicitUserPermission.accessType === "NO_ACCESS") {
-      return false;
-    }
-
-    if (explicitUserPermission.accessType === "SPECIFIC_ROLE") {
-      return roleCanAddEditTestRunResults(explicitUserPermission.role);
-    }
-
-    if (explicitUserPermission.accessType === "GLOBAL_ROLE") {
-      return user.access !== "NONE" && hasGlobalRoleResultPermission;
-    }
-  }
-
-  const groupPermissionAllows = project.groupPermissions.some(
-    (groupPermission) => {
-      if (groupPermission.accessType === "SPECIFIC_ROLE") {
-        return roleCanAddEditTestRunResults(groupPermission.role);
-      }
-
-      if (groupPermission.accessType === "GLOBAL_ROLE") {
-        return user.access !== "NONE" && hasGlobalRoleResultPermission;
-      }
-
-      return false;
-    }
-  );
-  if (groupPermissionAllows) {
-    return true;
-  }
-
-  if (project.defaultAccessType === "GLOBAL_ROLE") {
-    return user.access !== "NONE" && hasGlobalRoleResultPermission;
-  }
-
-  if (project.defaultAccessType === "SPECIFIC_ROLE") {
-    return (
-      project.assignedUsers.some(
-        (assignment) => assignment.userId === user.id
-      ) && roleCanAddEditTestRunResults(project.defaultRole)
-    );
-  }
-
-  return false;
+  if (testRunCreatedById !== userId && assignedToId !== userId) return false;
+  return userHasProjectAccess({ id: userId }, projectId);
 }
 
 /**

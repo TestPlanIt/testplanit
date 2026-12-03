@@ -13,7 +13,7 @@ const resolveEffectiveProjectRolesForUsers = vi.fn();
 const getProjectEffectiveMemberIds = vi.fn();
 
 const userFindMany = vi.fn();
-const projectFindUnique = vi.fn();
+const projectAssignmentFindMany = vi.fn();
 const userProjectPermissionFindMany = vi.fn();
 
 vi.mock("~/lib/services/areaPermission", () => ({
@@ -30,7 +30,9 @@ vi.mock("~/lib/services/projectMembers", () => ({
 vi.mock("~/lib/db", () => ({
   baseDb: {
     user: { findMany: (...a: unknown[]) => userFindMany(...a) },
-    projects: { findUnique: (...a: unknown[]) => projectFindUnique(...a) },
+    projectAssignment: {
+      findMany: (...a: unknown[]) => projectAssignmentFindMany(...a),
+    },
     userProjectPermission: {
       findMany: (...a: unknown[]) => userProjectPermissionFindMany(...a),
     },
@@ -50,7 +52,7 @@ beforeEach(() => {
   resolveEligibleRoleIds.mockResolvedValue(new Set([1]));
   getProjectEffectiveMemberIds.mockResolvedValue([]);
   resolveEffectiveProjectRolesForUsers.mockResolvedValue(new Map());
-  projectFindUnique.mockResolvedValue({ defaultAccessType: "GLOBAL_ROLE" });
+  projectAssignmentFindMany.mockResolvedValue([]);
   userProjectPermissionFindMany.mockResolvedValue([]);
   withAdmins([]);
 });
@@ -83,27 +85,27 @@ describe("resolveRunCompletionRecipients", () => {
     await expect(resolveRunCompletionRecipients(7)).resolves.toEqual(["admin"]);
   });
 
-  it("includes a project admin the project does not deny", async () => {
+  it("includes a project admin assigned to the project", async () => {
     withAdmins([{ id: "pa", access: "PROJECTADMIN" }]);
+    projectAssignmentFindMany.mockResolvedValue([{ userId: "pa" }]);
     await expect(resolveRunCompletionRecipients(7)).resolves.toEqual(["pa"]);
+    expect(projectAssignmentFindMany).toHaveBeenCalledWith({
+      where: { projectId: 7, userId: { in: ["pa"] } },
+      select: { userId: true },
+    });
   });
 
-  it("excludes a project admin denied on this project", async () => {
+  // Elsewhere their role decides, through the membership walk above.
+  it("leaves out a project admin not assigned to the project", async () => {
     withAdmins([{ id: "pa", access: "PROJECTADMIN" }]);
+    await expect(resolveRunCompletionRecipients(7)).resolves.toEqual([]);
+  });
+
+  it("excludes an assigned project admin their own row denies", async () => {
+    withAdmins([{ id: "pa", access: "PROJECTADMIN" }]);
+    projectAssignmentFindMany.mockResolvedValue([{ userId: "pa" }]);
     userProjectPermissionFindMany.mockResolvedValue([{ userId: "pa" }]);
     await expect(resolveRunCompletionRecipients(7)).resolves.toEqual([]);
-  });
-
-  it("excludes project admins when the project denies by default", async () => {
-    withAdmins([{ id: "pa", access: "PROJECTADMIN" }]);
-    projectFindUnique.mockResolvedValue({ defaultAccessType: "NO_ACCESS" });
-    await expect(resolveRunCompletionRecipients(7)).resolves.toEqual([]);
-  });
-
-  it("keeps a system admin even when the project denies by default", async () => {
-    withAdmins([{ id: "admin", access: "ADMIN" }]);
-    projectFindUnique.mockResolvedValue({ defaultAccessType: "NO_ACCESS" });
-    await expect(resolveRunCompletionRecipients(7)).resolves.toEqual(["admin"]);
   });
 
   it("only considers active, non-deleted admin accounts", async () => {

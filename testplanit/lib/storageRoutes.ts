@@ -7,6 +7,7 @@ import {
   buildUploadKey,
   putUpload,
   StorageNotConfiguredError,
+  storedObjectHeaders,
   UPLOAD_CONFIGS,
   validateUpload,
   type UploadType,
@@ -19,6 +20,11 @@ const MULTIPART_OVERHEAD_BYTES = 1024 * 1024;
 /**
  * Mints a short-lived presigned PUT URL for a browser upload. Browser-only, so
  * a session is required; API clients use the upload routes instead.
+ *
+ * The stored Content-Type (and, for a type not shown inline, a download
+ * Content-Disposition) is signed into the URL, so the uploader cannot store a
+ * file the browser would run as a page. The response lists the headers the
+ * PUT has to send.
  */
 export async function handlePresignRequest(
   req: NextRequest,
@@ -38,16 +44,28 @@ export async function handlePresignRequest(
   }
 
   const prependString = req.nextUrl.searchParams.get("prependString");
+  const stored = storedObjectHeaders(
+    req.nextUrl.searchParams.get("contentType")
+  );
   const putObjectCommand = new PutObjectCommand({
     Bucket: bucketName,
     Key: buildUploadKey(uploadType, prependString),
+    ContentType: stored.contentType,
+    ContentDisposition: stored.contentDisposition,
   });
+  const headers: Record<string, string> = {
+    "Content-Type": stored.contentType,
+    ...(stored.contentDisposition
+      ? { "Content-Disposition": stored.contentDisposition }
+      : {}),
+  };
 
   try {
     const signedUrl = await getSignedUrl(getPresignClient(), putObjectCommand, {
       expiresIn: 60,
+      signableHeaders: new Set(["content-type", "content-disposition"]),
     });
-    return NextResponse.json({ success: { url: signedUrl } });
+    return NextResponse.json({ success: { url: signedUrl, headers } });
   } catch (error) {
     console.error("Error generating signed URL", error);
     return NextResponse.json(

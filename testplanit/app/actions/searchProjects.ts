@@ -1,6 +1,8 @@
 "use server";
 
+import { getEnhancedDb } from "~/lib/auth/utils";
 import { baseDb } from "~/lib/db";
+import { getServerAuthSession } from "~/server/auth";
 
 /**
  * Search and paginate projects by name.
@@ -22,6 +24,14 @@ export async function searchProjects(
   }>;
   total: number;
 }> {
+  // Administrators search every project; anyone else only the projects
+  // they can open, which the policy client limits the search to.
+  const session = await getServerAuthSession();
+  if (!session?.user?.id) {
+    return { results: [], total: 0 };
+  }
+  const db =
+    session.user.access === "ADMIN" ? baseDb : await getEnhancedDb(session);
   try {
     const whereClause: any = {
       isDeleted: false,
@@ -32,7 +42,7 @@ export async function searchProjects(
     }
 
     const [results, total] = await Promise.all([
-      baseDb.projects.findMany({
+      db.projects.findMany({
         where: whereClause,
         select: {
           id: true,
@@ -43,7 +53,7 @@ export async function searchProjects(
         take: pageSize,
         orderBy: { name: "asc" },
       }),
-      baseDb.projects.count({ where: whereClause }),
+      db.projects.count({ where: whereClause }),
     ]);
 
     return { results, total };

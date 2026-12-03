@@ -5,24 +5,31 @@
  * Membership and the ladder itself are tested where they live
  * (`projectMembers.test.ts`, `effectiveRole.test.ts`); this pins how the
  * roster composes them: system ADMINs join the list without being members,
- * ADMIN / PROJECTADMIN skip the ladder, and a member the ladder cannot
- * resolve to a role is left out.
+ * ADMIN and an assigned PROJECTADMIN skip the ladder, and a member the ladder
+ * cannot resolve to a role is left out.
  */
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { mockUserFindMany, mockRolesFindMany, mockMemberIds, mockResolve } =
-  vi.hoisted(() => ({
-    mockUserFindMany: vi.fn(),
-    mockRolesFindMany: vi.fn(),
-    mockMemberIds: vi.fn(),
-    mockResolve: vi.fn(),
-  }));
+const {
+  mockUserFindMany,
+  mockRolesFindMany,
+  mockAssignmentFindMany,
+  mockMemberIds,
+  mockResolve,
+} = vi.hoisted(() => ({
+  mockUserFindMany: vi.fn(),
+  mockRolesFindMany: vi.fn(),
+  mockAssignmentFindMany: vi.fn(),
+  mockMemberIds: vi.fn(),
+  mockResolve: vi.fn(),
+}));
 
 vi.mock("~/lib/db", () => ({
   baseDb: {
     user: { findMany: mockUserFindMany },
     roles: { findMany: mockRolesFindMany },
+    projectAssignment: { findMany: mockAssignmentFindMany },
   },
 }));
 
@@ -43,6 +50,7 @@ function user(id: string, access: string, name = id) {
 describe("getProjectAccessRoster", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockAssignmentFindMany.mockResolvedValue([]);
     mockRolesFindMany.mockResolvedValue([
       { id: 1, name: "Tester" },
       { id: 2, name: "Lead" },
@@ -110,9 +118,10 @@ describe("getProjectAccessRoster", () => {
     expect(mockResolve).toHaveBeenCalledWith([], 7, expect.anything());
   });
 
-  it("reports PROJECTADMIN members by their system access, not a role", async () => {
+  it("reports an assigned PROJECTADMIN by their system access, not a role", async () => {
     mockMemberIds.mockResolvedValue(["pa"]);
     mockUserFindMany.mockResolvedValue([user("pa", "PROJECTADMIN")]);
+    mockAssignmentFindMany.mockResolvedValue([{ userId: "pa" }]);
     mockResolve.mockResolvedValue(new Map());
 
     const roster = await getProjectAccessRoster(7);
@@ -125,6 +134,29 @@ describe("getProjectAccessRoster", () => {
       }),
     ]);
     expect(mockResolve).toHaveBeenCalledWith([], 7, expect.anything());
+  });
+
+  it("reports a PROJECTADMIN not assigned to the project by their role", async () => {
+    mockMemberIds.mockResolvedValue(["pa"]);
+    mockUserFindMany.mockResolvedValue([user("pa", "PROJECTADMIN")]);
+    mockResolve.mockResolvedValue(
+      new Map([["pa", { roleId: 1, source: "PROJECT_DEFAULT" }]])
+    );
+
+    const roster = await getProjectAccessRoster(7);
+
+    expect(mockAssignmentFindMany).toHaveBeenCalledWith({
+      where: { projectId: 7, userId: { in: ["pa"] } },
+      select: { userId: true },
+    });
+    expect(roster).toEqual([
+      expect.objectContaining({
+        systemAccess: "USER",
+        effectiveRole: { id: 1, name: "Tester" },
+        source: "PROJECT_DEFAULT",
+      }),
+    ]);
+    expect(mockResolve).toHaveBeenCalledWith(["pa"], 7, expect.anything());
   });
 
   it("drops a member the ladder resolves to no role", async () => {

@@ -12,9 +12,23 @@ vi.mock("~/lib/db", () => ({
   },
 }));
 
+// The caller's where runs on the policy client.
+vi.mock("~/lib/auth/utils", () => ({
+  getEnhancedDb: async () => ({
+    repositoryCases: {
+      findMany: (...args: any[]) => mockFindMany(...args),
+    },
+  }),
+}));
+
 const mockGetServerAuthSession = vi.fn();
 vi.mock("~/server/auth", () => ({
   getServerAuthSession: () => mockGetServerAuthSession(),
+}));
+
+const mockUserHasProjectAccess = vi.fn();
+vi.mock("~/lib/services/projectAccess", () => ({
+  userHasProjectAccess: (...args: any[]) => mockUserHasProjectAccess(...args),
 }));
 
 import { fetchAllCasesForExport } from "./exportActions";
@@ -25,6 +39,7 @@ describe("exportActions", () => {
     mockGetServerAuthSession.mockResolvedValue({
       user: { id: "user-123" },
     });
+    mockUserHasProjectAccess.mockResolvedValue(true);
   });
 
   afterEach(() => {
@@ -35,6 +50,7 @@ describe("exportActions", () => {
     const baseArgs = {
       orderBy: { name: "asc" as const },
       where: { projectId: 1, isDeleted: false },
+      projectId: 1,
     };
 
     describe("authentication", () => {
@@ -63,6 +79,58 @@ describe("exportActions", () => {
       });
     });
 
+    describe("project access", () => {
+      it("refuses a caller who cannot open the project and reads nothing", async () => {
+        mockUserHasProjectAccess.mockResolvedValue(false);
+
+        const result = await fetchAllCasesForExport(baseArgs);
+
+        expect(result).toEqual({
+          success: false,
+          error: "Project not found",
+          data: [],
+        });
+        expect(mockUserHasProjectAccess).toHaveBeenCalledWith(
+          { id: "user-123" },
+          1
+        );
+        expect(mockFindMany).not.toHaveBeenCalled();
+      });
+
+      it("refuses a filtered export without a project", async () => {
+        const result = await fetchAllCasesForExport({
+          ...baseArgs,
+          projectId: undefined,
+        });
+
+        expect(result).toEqual({
+          success: false,
+          error: "projectId is required",
+          data: [],
+        });
+        expect(mockFindMany).not.toHaveBeenCalled();
+      });
+
+      it("pins a where naming another project to the checked project", async () => {
+        mockFindMany.mockResolvedValue([]);
+
+        await fetchAllCasesForExport({
+          ...baseArgs,
+          where: { projectId: 99 },
+          scope: "allFiltered",
+          searchCaseIds: [5, 6],
+        });
+
+        expect(mockUserHasProjectAccess).toHaveBeenCalledWith(
+          { id: "user-123" },
+          1
+        );
+        expect(mockFindMany.mock.calls.at(-1)![0].where).toEqual({
+          AND: [{ projectId: 99 }, { projectId: 1 }, { id: { in: [5, 6] } }],
+        });
+      });
+    });
+
     describe("allFiltered scope", () => {
       it("should use provided where clause for filtered scope", async () => {
         const mockCases = [
@@ -83,7 +151,7 @@ describe("exportActions", () => {
         expect(result.success).toBe(true);
         expect(mockFindMany).toHaveBeenCalledWith(
           expect.objectContaining({
-            where: baseArgs.where,
+            where: { AND: [baseArgs.where, { projectId: 1 }] },
           })
         );
       });
@@ -114,9 +182,9 @@ describe("exportActions", () => {
         });
 
         const passedWhere = mockFindMany.mock.calls.at(-1)![0].where;
-        expect(passedWhere.AND[1].caseFieldValues.some.AND[0].value.not).toBe(
-          JsonNull
-        );
+        expect(
+          passedWhere.AND[0].AND[1].caseFieldValues.some.AND[0].value.not
+        ).toBe(JsonNull);
       });
 
       it("should use provided where clause when scope is undefined", async () => {
@@ -126,7 +194,7 @@ describe("exportActions", () => {
 
         expect(mockFindMany).toHaveBeenCalledWith(
           expect.objectContaining({
-            where: baseArgs.where,
+            where: { AND: [baseArgs.where, { projectId: 1 }] },
           })
         );
       });
@@ -141,7 +209,7 @@ describe("exportActions", () => {
         const result = await fetchAllCasesForExport({
           ...baseArgs,
           scope: "allProject",
-          // No projectId
+          projectId: undefined,
         });
 
         expect(result).toEqual({
@@ -319,6 +387,7 @@ describe("exportActions", () => {
         await fetchAllCasesForExport({
           orderBy: { createdAt: "desc" },
           where: { projectId: 1 },
+          projectId: 1,
         });
 
         expect(mockFindMany).toHaveBeenCalledWith(

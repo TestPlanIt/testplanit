@@ -9,8 +9,11 @@
  * would drift. Both now call in here instead.
  *
  * Precedence, highest first:
+ *   0. A user whose system access is NONE has no project access, as every
+ *      access rule in schema.zmodel says.
  *   1. System access. ADMIN passes everything unconditionally. PROJECTADMIN
- *      passes everything on any project that does not explicitly deny them.
+ *      passes everything on projects they are assigned to, unless their own
+ *      row denies them; elsewhere the steps below decide, as for any user.
  *   2. The user's own UserProjectPermission row:
  *      NO_ACCESS denies · GLOBAL_ROLE uses the user's global role ·
  *      SPECIFIC_ROLE uses the row's role · DEFAULT defers downward.
@@ -150,6 +153,22 @@ export async function resolveEffectiveProjectAccess(
   }
 
   const access = (user as { access?: string }).access;
+
+  // 0. No system access.
+  if (access === "NONE") {
+    return {
+      isSystemAdmin: false,
+      isSystemProjectAdmin: false,
+      isProjectAdmin: false,
+      accessDenied: true,
+      effectiveRole: null,
+      userAccessType: userProjectPermission?.accessType ?? null,
+      groupAccessType: null,
+      projectDefaultAccessType: project.defaultAccessType,
+      resolved: true,
+    };
+  }
+
   const isSystemAdmin = access === "ADMIN";
   const isSystemProjectAdmin = access === "PROJECTADMIN";
 
@@ -258,11 +277,7 @@ export function areaPermissionsFrom(
   if (!resolution.resolved) return NO_AREA_PERMISSIONS;
   // Project admins hold every bit on every area, the same way the policies'
   // adminProjectIds clause sits beside each area's own rule.
-  if (
-    resolution.isSystemAdmin ||
-    resolution.isProjectAdmin ||
-    (resolution.isSystemProjectAdmin && !resolution.accessDenied)
-  ) {
+  if (resolution.isSystemAdmin || resolution.isProjectAdmin) {
     return ALL_AREA_PERMISSIONS;
   }
   if (resolution.accessDenied || !resolution.effectiveRole) {
@@ -276,7 +291,6 @@ export function hasProjectAccess(resolution: EffectiveProjectAccess): boolean {
   if (!resolution.resolved) return false;
   return (
     resolution.isSystemAdmin ||
-    resolution.isSystemProjectAdmin ||
     resolution.isProjectAdmin ||
     (!resolution.accessDenied && resolution.effectiveRole !== null)
   );

@@ -13,13 +13,12 @@ import { PutObjectCommand } from "@aws-sdk/client-s3";
 import { getS3Client } from "~/lib/s3Client";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod/v4";
-import { authenticateApiToken, extractBearerToken } from "~/lib/api-token-auth";
+import { authenticateRequest } from "~/lib/api-token-auth";
 import { updateAuditContext } from "~/lib/auditContext";
-import {
-  enrichFromApiAuth,
-  withAuditContext,
-} from "~/lib/auditContextWrappers";
+import { withAuditContext } from "~/lib/auditContextWrappers";
 import { baseDb } from "~/lib/db";
+import { userHasAreaPermission } from "~/lib/services/areaPermission";
+import { ApplicationArea } from "~/zenstack/models";
 import { getServerAuthSession } from "~/server/auth";
 
 const mappingSchema = z.array(
@@ -38,39 +37,18 @@ interface UploadResult {
 }
 
 export const POST = withAuditContext(async (request: NextRequest) => {
-  // Authenticate user (session or API token)
-  const session = await getServerAuthSession();
-  let userId = session?.user?.id;
-
-  if (!userId) {
-    const token = extractBearerToken(request);
-    if (token) {
-      const apiAuth = await authenticateApiToken(request);
-      if (!apiAuth.authenticated) {
-        return NextResponse.json(
-          { error: apiAuth.error, code: apiAuth.errorCode },
-          { status: 401 }
-        );
-      }
-      userId = apiAuth.userId;
-      if (apiAuth.userId) {
-        // Attribute the attachments' audit rows (CDC GUC actor) to the token owner.
-        enrichFromApiAuth({
-          userId: apiAuth.userId,
-          userName: apiAuth.userName,
-          userEmail: apiAuth.userEmail,
-          scopes: apiAuth.scopes,
-        });
-      }
-    }
-  }
-
-  if (!userId) {
+  // Session or API token; a read-only token is refused (403).
+  const auth = await authenticateRequest(request, await getServerAuthSession());
+  if (!auth.authenticated) {
     return NextResponse.json(
-      { error: "Authentication required" },
-      { status: 401 }
+      {
+        error: auth.status === 401 ? "Authentication required" : auth.error,
+        code: auth.errorCode,
+      },
+      { status: auth.status }
     );
   }
+  const userId = auth.user.userId;
 
   updateAuditContext({ userId });
 
@@ -114,13 +92,38 @@ export const POST = withAuditContext(async (request: NextRequest) => {
       fileToResultMap.set(mapping.fileName, mapping.junitTestResultId);
     }
 
-    // Verify all JUnit test results exist
+    // Results whose run is in the trash count as missing. Attaching needs
+    // Add/Edit on Test Runs in every project the remaining results belong to,
+    // checked before anything is uploaded.
     const resultIds = [...new Set(mappings.map((m) => m.junitTestResultId))];
     const existingResults = await baseDb.jUnitTestResult.findMany({
-      where: { id: { in: resultIds } },
-      select: { id: true },
+      where: {
+        id: { in: resultIds },
+        testSuite: {
+          testRun: { isDeleted: false, project: { isDeleted: false } },
+        },
+      },
+      select: {
+        id: true,
+        testSuite: { select: { testRun: { select: { projectId: true } } } },
+      },
     });
     const existingIds = new Set(existingResults.map((r) => r.id));
+    const projectIds = new Set(
+      existingResults.map((r) => r.testSuite.testRun.projectId)
+    );
+    for (const projectId of projectIds) {
+      if (
+        !(await userHasAreaPermission(
+          userId,
+          projectId,
+          ApplicationArea.TestRuns,
+          "canAddEdit"
+        ))
+      ) {
+        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      }
+    }
 
     // Initialize S3 client
     const bucketName = process.env.AWS_BUCKET_NAME;
@@ -163,7 +166,8 @@ export const POST = withAuditContext(async (request: NextRequest) => {
       try {
         // Generate unique object key
         const timestamp = Date.now();
-        const objectKey = `uploads/attachments/junit_${junitTestResultId}_${timestamp}_${fileName}`;
+        const sanitizedName = fileName.replace(/[^a-zA-Z0-9._-]/g, "_");
+        const objectKey = `uploads/attachments/junit_${junitTestResultId}_${timestamp}_${sanitizedName}`;
 
         // Convert File to Buffer
         const buffer = Buffer.from(await file.arrayBuffer());

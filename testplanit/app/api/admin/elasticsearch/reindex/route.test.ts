@@ -7,7 +7,7 @@ vi.mock("~/server/auth", () => ({
 }));
 
 vi.mock("~/lib/api-token-auth", () => ({
-  authenticateApiToken: vi.fn(),
+  authenticateApiTokenForMethod: vi.fn(),
 }));
 
 vi.mock("@/lib/db", () => ({
@@ -35,7 +35,7 @@ vi.mock("~/workers/elasticsearchReindexWorker", () => ({}));
 import { baseDb } from "@/lib/db";
 import { getElasticsearchReindexQueue } from "@/lib/queues";
 import { getCurrentTenantId } from "@/lib/multiTenantDb";
-import { authenticateApiToken } from "~/lib/api-token-auth";
+import { authenticateApiTokenForMethod } from "~/lib/api-token-auth";
 import { getServerAuthSession } from "~/server/auth";
 import { getElasticsearchClient } from "~/services/elasticsearchService";
 
@@ -77,7 +77,7 @@ describe("Admin Elasticsearch Reindex Route", () => {
   describe("Authentication", () => {
     it("returns 401 when unauthenticated (no session, invalid token)", async () => {
       (getServerAuthSession as any).mockResolvedValue(null);
-      (authenticateApiToken as any).mockResolvedValue({
+      (authenticateApiTokenForMethod as any).mockResolvedValue({
         authenticated: false,
         error: "No Bearer token provided",
         errorCode: "NO_TOKEN",
@@ -89,6 +89,19 @@ describe("Admin Elasticsearch Reindex Route", () => {
 
       expect(response.status).toBe(401);
       expect(data.error).toBe("No Bearer token provided");
+    });
+
+    it("returns 403 for a read-only API token on a write", async () => {
+      (getServerAuthSession as any).mockResolvedValue(null);
+      (authenticateApiTokenForMethod as any).mockResolvedValue({
+        authenticated: false,
+        error: "Token is read-only; write operations are not permitted.",
+        errorCode: "READ_ONLY_TOKEN",
+      });
+
+      const response = await POST(createMockRequest({ method: "POST" }));
+      expect(response.status).toBe(403);
+      expect((await response.json()).code).toBe("READ_ONLY_TOKEN");
     });
 
     it("returns 403 when authenticated as non-admin", async () => {
@@ -197,7 +210,7 @@ describe("Admin Elasticsearch Reindex Route", () => {
   describe("GET - check Elasticsearch status", () => {
     it("returns 401 when unauthenticated", async () => {
       (getServerAuthSession as any).mockResolvedValue(null);
-      (authenticateApiToken as any).mockResolvedValue({
+      (authenticateApiTokenForMethod as any).mockResolvedValue({
         authenticated: false,
         error: "No Bearer token provided",
         errorCode: "NO_TOKEN",

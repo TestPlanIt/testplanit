@@ -13,7 +13,6 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { tryFastPathCreate } from "~/lib/access-fast-path";
 import { injectUserFields } from "~/lib/api/injectUserFields";
 import { baseDb } from "~/lib/db";
 import { getAuthDb } from "~/lib/zenstack";
@@ -637,21 +636,30 @@ describeIntegration("API write paths (live DB)", () => {
     });
   });
 
-  describe("model route create fast path", () => {
-    it("converts Markdown step text written through a testCase connect", async () => {
-      const caseId = await createCase(`${STAMP}-fast-steps`);
-      const res = await tryFastPathCreate({
-        parsedPath: { model: "steps", operation: "create" },
-        requestBody: {
-          data: {
-            testCase: { connect: { id: caseId } },
-            order: 0,
-            step: "Open the **New leads** board",
-          },
+  describe("model route create", () => {
+    async function asAdmin() {
+      const admin = await raw.user.findUniqueOrThrow({
+        where: { id: userId },
+        select: {
+          id: true,
+          access: true,
+          roleId: true,
+          role: { select: { id: true, name: true, rolePermissions: true } },
         },
-        userId,
       });
-      expect(res?.status).toBe(201);
+      return getAuthDb(admin as never);
+    }
+
+    it("converts Markdown step text written through a testCase connect", async () => {
+      const caseId = await createCase(`${STAMP}-model-steps`);
+      const db = await asAdmin();
+      await db.steps.create({
+        data: {
+          testCase: { connect: { id: caseId } },
+          order: 0,
+          step: "Open the **New leads** board",
+        },
+      });
 
       const [row] = await raw.$queryRawUnsafe<
         Array<{ shape: string; bold: unknown }>
@@ -666,21 +674,19 @@ describeIntegration("API write paths (live DB)", () => {
     });
 
     it("rejects a new folder under a deleted parent", async () => {
-      const gone = await createFolder(`${STAMP}-fast-gone`, null, true);
-      const res = await tryFastPathCreate({
-        parsedPath: { model: "repositoryFolders", operation: "create" },
-        requestBody: {
+      const gone = await createFolder(`${STAMP}-model-gone`, null, true);
+      const db = await asAdmin();
+      await expect(
+        db.repositoryFolders.create({
           data: {
-            name: `${STAMP}-fast-child`,
+            name: `${STAMP}-model-child`,
             project: { connect: { id: projectId } },
             repository: { connect: { id: repositoryId } },
             parent: { connect: { id: gone } },
             creator: { connect: { id: userId } },
           },
-        },
-        userId,
-      });
-      expect(res?.status).toBe(422);
+        })
+      ).rejects.toThrow(/does not exist/);
     });
   });
 });

@@ -65,27 +65,15 @@ export async function authorizeProjectImport(
     };
   }
 
+  // The import dialog is on the project's integration settings, which open
+  // for the project's admins only.
   const isAdmin = session.user.access === "ADMIN";
   if (!isAdmin) {
     const project = await baseDb.projects.findFirst({
-      where: {
-        id: projectId,
-        isDeleted: false,
-        OR: [
-          { userPermissions: { some: { userId } } },
-          {
-            groupPermissions: {
-              some: {
-                group: { assignedUsers: { some: { userId } } },
-              },
-            },
-          },
-          { assignedUsers: { some: { userId } } },
-        ],
-      },
+      where: { id: projectId, isDeleted: false },
       select: { id: true },
     });
-    if (!project) {
+    if (!project || !(await isProjectAdminFor(userId, projectId))) {
       return { ok: false, status: 403, error: "Forbidden" };
     }
   }

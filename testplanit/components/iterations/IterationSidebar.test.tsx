@@ -88,6 +88,7 @@ describe("IterationSidebar", () => {
         parametersSchema={parametersSchema}
         projectId={1}
         isRunCompleted={false}
+        canRecordResults
         onIterationMenuAction={vi.fn()}
         onBulkSkip={vi.fn()}
       />
@@ -114,6 +115,7 @@ describe("IterationSidebar", () => {
         parametersSchema={parametersSchema}
         projectId={1}
         isRunCompleted={false}
+        canRecordResults
         onIterationMenuAction={vi.fn()}
         onBulkSkip={vi.fn()}
       />
@@ -134,6 +136,7 @@ describe("IterationSidebar", () => {
         parametersSchema={parametersSchema}
         projectId={1}
         isRunCompleted={false}
+        canRecordResults
         onIterationMenuAction={vi.fn()}
         onBulkSkip={vi.fn()}
       />
@@ -154,6 +157,7 @@ describe("IterationSidebar", () => {
         parametersSchema={parametersSchema}
         projectId={1}
         isRunCompleted={false}
+        canRecordResults
         onIterationMenuAction={vi.fn()}
         onBulkSkip={vi.fn()}
       />
@@ -186,6 +190,7 @@ describe("IterationSidebar", () => {
         parametersSchema={parametersSchema}
         projectId={1}
         isRunCompleted={false}
+        canRecordResults
         onIterationMenuAction={vi.fn()}
         onBulkSkip={vi.fn()}
       />
@@ -219,6 +224,7 @@ describe("IterationSidebar", () => {
         parametersSchema={parametersSchema}
         projectId={1}
         isRunCompleted={false}
+        canRecordResults
         onIterationMenuAction={vi.fn()}
         onBulkSkip={vi.fn()}
       />
@@ -242,6 +248,7 @@ describe("IterationSidebar", () => {
         parametersSchema={parametersSchema}
         projectId={1}
         isRunCompleted={false}
+        canRecordResults
         onIterationMenuAction={vi.fn()}
         onBulkSkip={vi.fn()}
       />
@@ -272,6 +279,7 @@ describe("IterationSidebar", () => {
         parametersSchema={parametersSchema}
         projectId={1}
         isRunCompleted={false}
+        canRecordResults
         onIterationMenuAction={vi.fn()}
         onBulkSkip={vi.fn()}
       />
@@ -283,5 +291,22 @@ describe("IterationSidebar", () => {
     const args = replaceMock.mock.calls[0]?.[0] as string;
     // rowIndex 2 → 1-indexed ordinal 3.
     expect(args).toContain("iteration=3");
+  });
+
+  it("disables bulk marking for a user who cannot record results", () => {
+    render(
+      <IterationSidebar
+        testRunCaseId={1}
+        runId={2}
+        iterations={[mkIteration(0), mkIteration(1)]}
+        parametersSchema={parametersSchema}
+        projectId={1}
+        isRunCompleted={false}
+        canRecordResults={false}
+        onIterationMenuAction={vi.fn()}
+        onBulkSkip={vi.fn()}
+      />
+    );
+    expect(screen.getByTestId("iteration-bulk-skip")).toBeDisabled();
   });
 });

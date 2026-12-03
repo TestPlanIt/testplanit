@@ -18,6 +18,7 @@ import {
   withoutJiraDetectedSettings,
 } from "@/lib/integrations/adapters/jiraDeployment";
 import { trackerFetch } from "~/lib/integrations/trackerFetch";
+import { withoutForgeApiKey } from "~/lib/integrations/forgeApiKey";
 
 interface TestConnectionRequest {
   integrationId?: number;
@@ -944,7 +945,10 @@ export const POST = withAuditContext(async (req: NextRequest) => {
           // settings always wins, so a later re-test never flips a working
           // integration's resolved deploymentType/authScheme.
           ...(result.resolvedSettings && {
-            settings: { ...result.resolvedSettings, ...testSettings },
+            settings: withoutForgeApiKey({
+              ...result.resolvedSettings,
+              ...testSettings,
+            }),
           }),
         },
       });

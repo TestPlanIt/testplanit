@@ -72,6 +72,7 @@ function IntegrationList() {
       orderBy: sortConfig
         ? { [sortConfig.column]: sortConfig.direction }
         : { name: "asc" },
+      omit: { forgeApiKey: false },
       include: {
         projectIntegrations: {
           where: { isActive: true, project: { isDeleted: false } },

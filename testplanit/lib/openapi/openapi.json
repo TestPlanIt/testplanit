@@ -986221,6 +986221,16 @@
               {}
             ]
           },
+          "forgeApiKey": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
           "lastSyncAt": {
             "oneOf": [
               {
@@ -986323,6 +986333,9 @@
             "type": "boolean"
           },
           "settings": {
+            "type": "boolean"
+          },
+          "forgeApiKey": {
             "type": "boolean"
           },
           "lastSyncAt": {
@@ -986577,6 +986590,19 @@
           "settings": {
             "$ref": "#/components/schemas/JsonNullableFilter"
           },
+          "forgeApiKey": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/StringNullableFilter"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "lastSyncAt": {
             "oneOf": [
               {
@@ -986747,6 +986773,19 @@
           },
           "settings": {
             "$ref": "#/components/schemas/JsonNullableFilter"
+          },
+          "forgeApiKey": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/StringNullableFilter"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "lastSyncAt": {
             "oneOf": [
@@ -986926,6 +986965,19 @@
           "settings": {
             "$ref": "#/components/schemas/JsonNullableWithAggregatesFilter"
           },
+          "forgeApiKey": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/StringNullableWithAggregatesFilter"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "lastSyncAt": {
             "oneOf": [
               {
@@ -987068,6 +987120,16 @@
               }
             ]
           },
+          "forgeApiKey": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SortOrder"
+              },
+              {
+                "$ref": "#/components/schemas/SortOrderInput"
+              }
+            ]
+          },
           "lastSyncAt": {
             "oneOf": [
               {
@@ -987131,6 +987193,7 @@
           "status",
           "credentials",
           "settings",
+          "forgeApiKey",
           "lastSyncAt",
           "isDeleted",
           "deletedAt",
@@ -987161,6 +987224,9 @@
             "type": "boolean"
           },
           "settings": {
+            "type": "boolean"
+          },
+          "forgeApiKey": {
             "type": "boolean"
           },
           "lastSyncAt": {
@@ -987210,6 +987276,9 @@
           "settings": {
             "type": "integer"
           },
+          "forgeApiKey": {
+            "type": "integer"
+          },
           "lastSyncAt": {
             "type": "integer"
           },
@@ -987240,6 +987309,7 @@
           "status",
           "credentials",
           "settings",
+          "forgeApiKey",
           "lastSyncAt",
           "isDeleted",
           "deletedAt",
@@ -987265,6 +987335,9 @@
             "type": "boolean"
           },
           "status": {
+            "type": "boolean"
+          },
+          "forgeApiKey": {
             "type": "boolean"
           },
           "lastSyncAt": {
@@ -987337,6 +987410,16 @@
               },
               {
                 "$ref": "#/components/schemas/IntegrationStatus"
+              }
+            ]
+          },
+          "forgeApiKey": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
               }
             ]
           },
@@ -987424,6 +987507,9 @@
           "status": {
             "type": "boolean"
           },
+          "forgeApiKey": {
+            "type": "boolean"
+          },
           "lastSyncAt": {
             "type": "boolean"
           },
@@ -987494,6 +987580,16 @@
               },
               {
                 "$ref": "#/components/schemas/IntegrationStatus"
+              }
+            ]
+          },
+          "forgeApiKey": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
               }
             ]
           },
@@ -987691,6 +987787,16 @@
               {}
             ]
           },
+          "forgeApiKey": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
           "lastSyncAt": {
             "oneOf": [
               {
@@ -987828,6 +987934,16 @@
               {}
             ]
           },
+          "forgeApiKey": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
           "lastSyncAt": {
             "oneOf": [
               {
@@ -987948,6 +988064,19 @@
                 "$ref": "#/components/schemas/NullableJsonNullValueInput"
               },
               {}
+            ]
+          },
+          "forgeApiKey": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/NullableStringFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "lastSyncAt": {
@@ -988096,6 +988225,19 @@
               {}
             ]
           },
+          "forgeApiKey": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/NullableStringFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "lastSyncAt": {
             "oneOf": [
               {
@@ -988205,6 +988347,16 @@
               {}
             ]
           },
+          "forgeApiKey": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
           "lastSyncAt": {
             "oneOf": [
               {
@@ -988285,6 +988437,16 @@
                 "$ref": "#/components/schemas/NullableJsonNullValueInput"
               },
               {}
+            ]
+          },
+          "forgeApiKey": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
             ]
           },
           "lastSyncAt": {
@@ -988379,6 +988541,16 @@
                 "$ref": "#/components/schemas/NullableJsonNullValueInput"
               },
               {}
+            ]
+          },
+          "forgeApiKey": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
             ]
           },
           "lastSyncAt": {
@@ -988498,6 +988670,19 @@
                 "$ref": "#/components/schemas/NullableJsonNullValueInput"
               },
               {}
+            ]
+          },
+          "forgeApiKey": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/NullableStringFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "lastSyncAt": {
@@ -988651,6 +988836,19 @@
                 "$ref": "#/components/schemas/NullableJsonNullValueInput"
               },
               {}
+            ]
+          },
+          "forgeApiKey": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/NullableStringFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "lastSyncAt": {
@@ -988901,6 +989099,16 @@
               {}
             ]
           },
+          "forgeApiKey": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
           "lastSyncAt": {
             "oneOf": [
               {
@@ -988993,6 +989201,16 @@
                 "$ref": "#/components/schemas/NullableJsonNullValueInput"
               },
               {}
+            ]
+          },
+          "forgeApiKey": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
             ]
           },
           "lastSyncAt": {
@@ -989112,6 +989330,19 @@
                 "$ref": "#/components/schemas/NullableJsonNullValueInput"
               },
               {}
+            ]
+          },
+          "forgeApiKey": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/NullableStringFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "lastSyncAt": {
@@ -989265,6 +989496,19 @@
                 "$ref": "#/components/schemas/NullableJsonNullValueInput"
               },
               {}
+            ]
+          },
+          "forgeApiKey": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/NullableStringFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "lastSyncAt": {
@@ -989515,6 +989759,16 @@
               {}
             ]
           },
+          "forgeApiKey": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
           "lastSyncAt": {
             "oneOf": [
               {
@@ -989607,6 +989861,16 @@
                 "$ref": "#/components/schemas/NullableJsonNullValueInput"
               },
               {}
+            ]
+          },
+          "forgeApiKey": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
             ]
           },
           "lastSyncAt": {
@@ -989726,6 +989990,19 @@
                 "$ref": "#/components/schemas/NullableJsonNullValueInput"
               },
               {}
+            ]
+          },
+          "forgeApiKey": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/NullableStringFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "lastSyncAt": {
@@ -989879,6 +990156,19 @@
                 "$ref": "#/components/schemas/NullableJsonNullValueInput"
               },
               {}
+            ]
+          },
+          "forgeApiKey": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/NullableStringFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "lastSyncAt": {
@@ -990149,6 +990439,16 @@
               {}
             ]
           },
+          "forgeApiKey": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
           "lastSyncAt": {
             "oneOf": [
               {
@@ -990241,6 +990541,16 @@
                 "$ref": "#/components/schemas/NullableJsonNullValueInput"
               },
               {}
+            ]
+          },
+          "forgeApiKey": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
             ]
           },
           "lastSyncAt": {
@@ -990360,6 +990670,19 @@
                 "$ref": "#/components/schemas/NullableJsonNullValueInput"
               },
               {}
+            ]
+          },
+          "forgeApiKey": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/NullableStringFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "lastSyncAt": {
@@ -990513,6 +990836,19 @@
                 "$ref": "#/components/schemas/NullableJsonNullValueInput"
               },
               {}
+            ]
+          },
+          "forgeApiKey": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/NullableStringFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "lastSyncAt": {

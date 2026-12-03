@@ -27,8 +27,18 @@ vi.mock("~/lib/api-token-auth", () => ({
 vi.mock("~/lib/db", () => ({
   baseDb: {
     repositoryCases: { findUnique: vi.fn() },
-    projects: { findFirst: vi.fn() },
   },
+}));
+
+const access = vi.hoisted(() => ({
+  userHasProjectAccess: vi.fn(),
+  userCanAddEditArea: vi.fn(),
+}));
+vi.mock("~/lib/services/projectAccess", () => ({
+  userHasProjectAccess: access.userHasProjectAccess,
+}));
+vi.mock("~/lib/services/projectPermissions", () => ({
+  userCanAddEditArea: access.userCanAddEditArea,
 }));
 
 const txStub = vi.hoisted(() => ({
@@ -92,7 +102,8 @@ beforeEach(() => {
     id: 42,
     projectId: 7,
   });
-  (baseDb as any).projects.findFirst.mockResolvedValue({ id: 7 });
+  access.userHasProjectAccess.mockResolvedValue(true);
+  access.userCanAddEditArea.mockResolvedValue(true);
   createVersionMock.mockResolvedValue({ id: 900, version: 2 });
 });
 
@@ -192,11 +203,31 @@ describe("POST /api/repository/cases/[caseId]/versions", () => {
 
   it("404s when the case is not in a project the caller can reach", async () => {
     useApiToken();
-    (baseDb as any).projects.findFirst.mockResolvedValue(null);
+    access.userHasProjectAccess.mockResolvedValue(false);
 
     const response = await POST(...createRequest({}));
 
     expect(response.status).toBe(404);
+    expect(access.userHasProjectAccess).toHaveBeenCalledWith(
+      { id: expect.any(String) },
+      7
+    );
+    expect(createVersionMock).not.toHaveBeenCalled();
+  });
+
+  it("403s when the caller cannot add or edit cases in the project", async () => {
+    useApiToken();
+    access.userCanAddEditArea.mockResolvedValue(false);
+
+    const response = await POST(...createRequest({ bumpVersion: true }));
+
+    expect(response.status).toBe(403);
+    expect(access.userCanAddEditArea).toHaveBeenCalledWith(
+      expect.any(String),
+      7,
+      "TestCaseRepository"
+    );
+    expect(txStub.repositoryCases.update).not.toHaveBeenCalled();
     expect(createVersionMock).not.toHaveBeenCalled();
   });
 

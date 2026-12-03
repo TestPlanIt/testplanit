@@ -4,7 +4,6 @@ import { PromptResolver } from "@/lib/llm/services/prompt-resolver.service";
 import type { LlmRequest, LlmResponse } from "@/lib/llm/types";
 import { baseDb } from "@/lib/db";
 import { getCurrentTenantId } from "~/lib/multiTenantDb";
-import { ProjectAccessType } from "~/zenstack/models";
 import { getServerSession } from "next-auth";
 import { NextRequest, NextResponse } from "next/server";
 import { IntegrationManager } from "~/lib/integrations/IntegrationManager";
@@ -48,6 +47,7 @@ import {
   resolveIssueAttachmentImages,
   type ContextImagesRequestBody,
 } from "../context-image-sources";
+import { userHasProjectAccess } from "~/lib/services/projectAccess";
 
 export async function POST(request: NextRequest) {
   try {
@@ -104,49 +104,17 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const isAdmin = session.user.access === "ADMIN";
-    const isProjectAdmin = session.user.access === "PROJECTADMIN";
-
-    const projectAccessWhere = isAdmin
-      ? { id: projectId, isDeleted: false }
-      : {
-          id: projectId,
-          isDeleted: false,
-          OR: [
-            {
-              userPermissions: {
-                some: {
-                  userId: session.user.id,
-                  accessType: { not: ProjectAccessType.NO_ACCESS },
-                },
-              },
+    const project = (await userHasProjectAccess(session.user, projectId))
+      ? await baseDb.projects.findFirst({
+          where: { id: projectId, isDeleted: false },
+          include: {
+            projectIntegrations: {
+              where: { isActive: true },
+              include: { integration: true },
             },
-            {
-              groupPermissions: {
-                some: {
-                  group: {
-                    assignedUsers: { some: { userId: session.user.id } },
-                  },
-                  accessType: { not: ProjectAccessType.NO_ACCESS },
-                },
-              },
-            },
-            { defaultAccessType: ProjectAccessType.GLOBAL_ROLE },
-            ...(isProjectAdmin
-              ? [{ assignedUsers: { some: { userId: session.user.id } } }]
-              : []),
-          ],
-        };
-
-    const project = await baseDb.projects.findFirst({
-      where: projectAccessWhere,
-      include: {
-        projectIntegrations: {
-          where: { isActive: true },
-          include: { integration: true },
-        },
-      },
-    });
+          },
+        })
+      : null;
 
     if (!project) {
       return NextResponse.json(

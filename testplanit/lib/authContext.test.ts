@@ -105,7 +105,10 @@ function oracleAccessible(user: UserForAuth, p: ProjectCase): boolean {
     (p.defaultAccessType === "SPECIFIC_ROLE" &&
       p.defaultRoleId != null &&
       notNone) ||
-    (p.defaultAccessType === "DEFAULT" && notNone)
+    (p.defaultAccessType === "DEFAULT" && notNone) ||
+    // A system PROJECTADMIN opens the projects they are assigned to, as
+    // they administer them (the permission ladder in areaPermission.ts).
+    (p.assigned && user.access === "PROJECTADMIN")
   );
 }
 
@@ -1122,7 +1125,7 @@ describe("resolveAccessibleProjectIds — Valkey cache", () => {
     expect(mockGppFindMany).toHaveBeenCalledTimes(1);
   });
 
-  it("expires the entry after 60s, matching the access-manifest cache", async () => {
+  it("expires the entry after 60s", async () => {
     const { redis, ttls } = makeFakeValkey();
     const mod = await withValkey(redis);
 

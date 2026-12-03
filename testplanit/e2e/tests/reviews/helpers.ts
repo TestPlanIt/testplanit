@@ -18,9 +18,9 @@ export type ReviewableEntityType = "CASE" | "RUN" | "SESSION";
 /**
  * System ADMINs bypass review gates (c490166ab), so specs asserting that a
  * gate BLOCKS an action must perform it as a non-admin. This mints a fresh
- * PROJECTADMIN (full project permissions on any accessible project, but no
- * gate bypass), completes onboarding so the first-run preferences dialog
- * doesn't swallow clicks, and returns a signed-in browser context.
+ * PROJECTADMIN assigned to `projectId` (full permissions there, but no gate
+ * bypass), completes onboarding so the first-run preferences dialog doesn't
+ * swallow clicks, and returns a signed-in browser context.
  *
  * The new user's id is pushed onto `createdUserIds` for the caller's cleanup;
  * the caller is responsible for closing the returned context.
@@ -30,7 +30,8 @@ export async function signInGateActor(
   request: APIRequestContext,
   url: string,
   api: ApiHelper,
-  createdUserIds: string[]
+  createdUserIds: string[],
+  projectId?: number
 ): Promise<{ context: BrowserContext; userId: string }> {
   const ts = Date.now();
   const email = `gate-actor-${ts}@example.com`;
@@ -58,6 +59,9 @@ export async function signInGateActor(
   });
   createdUserIds.push(user.data.id);
   await api.setUserAccess(user.data.id, "PROJECTADMIN");
+  if (projectId !== undefined) {
+    await api.assignUserToProject(user.data.id, projectId);
+  }
   await request
     .patch(`${url}/api/model/userPreferences/update`, {
       data: {

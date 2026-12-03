@@ -36,6 +36,12 @@ interface CancelledReview {
  *
  * Returns the rows it cancelled so the caller can announce them; an empty
  * array means there was nothing in flight and no announcement is due.
+ *
+ * The delete that calls this may run on a policy client as the deleting user,
+ * who need not be able to read the review, and a review's status is an
+ * administrator-only field. Plain SQL on the same transaction sees and
+ * cancels every review either way; inside a transaction ZenStack keeps the
+ * acting user's policies even on a `$unuseAll()` client.
  */
 export async function cancelReviewsForDeletedEntities(
   tx: TxClient,
@@ -44,34 +50,55 @@ export async function cancelReviewsForDeletedEntities(
 ): Promise<CancelledReview[]> {
   if (entityIds.length === 0) return [];
 
-  const pending = await tx.reviewRequest.findMany({
-    where: {
-      entityType,
-      entityId: { in: entityIds },
-      status: "PENDING",
-      isDeleted: false,
-    },
-    select: {
-      id: true,
-      entityId: true,
-      requestedByUserId: true,
-      assigneeUserId: true,
-      assigneeRoleId: true,
-      fromStateId: true,
-      toStateId: true,
-      project: { select: { id: true, name: true } },
-      fromState: { select: { name: true } },
-      toState: { select: { name: true, color: { select: { value: true } } } },
-    },
-  });
+  const rows = await tx.$queryRaw<
+    Array<{
+      id: string;
+      entityId: number;
+      requestedByUserId: string;
+      assigneeUserId: string | null;
+      assigneeRoleId: number | null;
+      fromStateId: number;
+      toStateId: number;
+      projectId: number;
+      projectName: string;
+      fromStateName: string;
+      toStateName: string;
+      toStateColor: string | null;
+    }>
+  >`
+    SELECT rr.id, rr."entityId", rr."requestedByUserId", rr."assigneeUserId",
+           rr."assigneeRoleId", rr."fromStateId", rr."toStateId",
+           p.id AS "projectId", p.name AS "projectName",
+           fs.name AS "fromStateName", ts.name AS "toStateName",
+           c.value AS "toStateColor"
+      FROM "ReviewRequest" rr
+      JOIN "Projects" p ON p.id = rr."projectId"
+      JOIN "Workflows" fs ON fs.id = rr."fromStateId"
+      JOIN "Workflows" ts ON ts.id = rr."toStateId"
+      LEFT JOIN "Color" c ON c.id = ts."colorId"
+     WHERE rr."entityType"::text = ${entityType}
+       AND rr."entityId" = ANY(${entityIds}::int[])
+       AND rr.status = 'PENDING'
+       AND rr."isDeleted" = false`;
 
-  if (pending.length === 0) return [];
+  if (rows.length === 0) return [];
 
   // Scoped to PENDING so a concurrently-landing decide wins instead of racing.
-  await tx.reviewRequest.updateMany({
-    where: { id: { in: pending.map((r) => r.id) }, status: "PENDING" },
-    data: { status: "CANCELLED" },
-  });
+  const cancelledIds = await tx.$queryRaw<Array<{ id: string }>>`
+    UPDATE "ReviewRequest"
+       SET status = 'CANCELLED', "updatedAt" = now()
+     WHERE id = ANY(${rows.map((r) => r.id)}::text[])
+       AND status = 'PENDING'
+    RETURNING id`;
+  const cancelled = new Set(cancelledIds.map((r) => r.id));
+  const pending = rows
+    .filter((r) => cancelled.has(r.id))
+    .map((r) => ({
+      ...r,
+      project: { id: r.projectId, name: r.projectName },
+      fromState: { name: r.fromStateName },
+      toState: { name: r.toStateName, color: { value: r.toStateColor } },
+    }));
 
   return pending.map((r) => ({
     id: r.id,

@@ -58,7 +58,9 @@ Select your Jira instance when prompted.
 2. Go to **Admin > Integrations**
 3. Find or create a **Jira** integration
 4. Under **Forge API Key**, click **Generate**
-5. Copy the generated key
+5. Copy the generated key and save the integration
+
+Only administrators can see the key. Generating a new key replaces the old one, so enter the new key in Jira as well.
 
 ### Step 2: Configure the App in Jira
 

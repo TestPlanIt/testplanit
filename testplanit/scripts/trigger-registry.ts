@@ -283,7 +283,7 @@ export const TRIGGER_REGISTRY: TriggerConfig[] = [
   // prevent encrypted secrets from landing in the append-only DataChangeLog.
   {
     table: "Integration",
-    denylist: ["createdAt", "updatedAt", "credentials"],
+    denylist: ["createdAt", "updatedAt", "credentials", "forgeApiKey"],
     nameCol: "name",
   },
   {

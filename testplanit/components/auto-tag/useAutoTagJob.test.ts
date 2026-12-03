@@ -912,4 +912,29 @@ describe("useAutoTagJob", () => {
 
     expect(result.current.jobId).toBe("job-restored-99");
   });
+
+  it("forgets a restored job the server no longer shows, and stops polling", async () => {
+    vi.spyOn(Storage.prototype, "getItem").mockReturnValue("job-gone-7");
+    const removeItem = vi
+      .spyOn(Storage.prototype, "removeItem")
+      .mockImplementation(() => {});
+    fetchMock.mockImplementation(() => _errorResponse(404, {}));
+
+    const { result } = renderHook(() => useAutoTagJob("test-gone-key"));
+
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(result.current.jobId).toBeNull();
+    expect(result.current.status).toBe("idle");
+    expect(removeItem).toHaveBeenCalledWith("test-gone-key");
+
+    const callsAfterReset = fetchMock.mock.calls.length;
+    await act(async () => {
+      vi.advanceTimersByTime(10_000);
+    });
+    expect(fetchMock.mock.calls.length).toBe(callsAfterReset);
+  });
 });

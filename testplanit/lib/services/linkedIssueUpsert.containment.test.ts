@@ -153,7 +153,6 @@ describe("Issue raw-write containment (PROV-06, structural)", () => {
 
   it("the create-issue routes and the test-case importer route through the shared shell", () => {
     const files = [
-      "app/api/integrations/jira/create/route.ts",
       "app/api/integrations/[id]/create-issue/route.ts",
       "lib/services/testCaseImport.ts",
     ];

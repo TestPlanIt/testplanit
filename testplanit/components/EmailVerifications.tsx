@@ -4,6 +4,7 @@ import { randomBytes } from "crypto";
 import nodemailer, { type Transporter } from "nodemailer";
 import { db } from "~/server/db";
 import { getAppUrl } from "~/lib/appUrl";
+import { checkRateLimit } from "~/lib/auth-security";
 
 const generateEmailVerificationToken = () => randomBytes(32).toString("hex");
 
@@ -36,7 +37,21 @@ const sendVerificationEmail = async (email: string, token: string) => {
   }
 };
 
-export const resendVerificationEmail = async (email: string) => {
+/**
+ * Sends a fresh verification link to an address that still needs one. Anyone
+ * can call it (the sign-up and verify-email pages run before sign-in), so it
+ * answers true whether or not such an account exists, and each address gets a
+ * few sends per window.
+ */
+export const resendVerificationEmail = async (email: unknown) => {
+  if (typeof email !== "string" || email.length === 0) return true;
+
+  const allowed = await checkRateLimit(
+    `verify-email:resend:${email.toLowerCase()}`,
+    { windowMs: 15 * 60 * 1000, maxAttempts: 5 }
+  );
+  if (!allowed) return true;
+
   const emailVerificationToken = generateEmailVerificationToken();
 
   try {
@@ -56,7 +71,8 @@ export const resendVerificationEmail = async (email: string) => {
 
     await sendVerificationEmail(email, emailVerificationToken);
   } catch {
-    return false;
+    // No such unverified account, or the mail could not be sent: the answer
+    // is the same either way.
   }
   return true;
 };

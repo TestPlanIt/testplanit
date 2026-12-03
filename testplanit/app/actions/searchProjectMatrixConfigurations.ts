@@ -1,6 +1,17 @@
 "use server";
 
 import { baseDb } from "~/lib/db";
+import { userHasProjectAccess } from "~/lib/services/projectAccess";
+import { getServerAuthSession } from "~/server/auth";
+
+const MAX_PAGE_SIZE = 100;
+
+/** A whole number in [min, max], whatever the caller sent. */
+function boundedInt(value: unknown, min: number, max: number): number {
+  const n = Math.trunc(Number(value));
+  if (!Number.isFinite(n)) return min;
+  return Math.min(Math.max(n, min), max);
+}
 
 /**
  * Search and paginate configurations that are actually used by the
@@ -24,8 +35,18 @@ export async function searchProjectMatrixConfigurations(
   results: Array<{ id: number; name: string }>;
   total: number;
 }> {
+  const empty = { results: [], total: 0 };
+  const session = await getServerAuthSession();
+  if (
+    !session?.user?.id ||
+    !Number.isInteger(projectId) ||
+    !(await userHasProjectAccess(session.user, projectId))
+  ) {
+    return empty;
+  }
+
   try {
-    const trimmed = query.trim();
+    const trimmed = typeof query === "string" ? query.trim() : "";
     const nameFilter = trimmed.length > 0 ? trimmed.toLowerCase() : null;
 
     const whereSql = nameFilter ? `AND LOWER(c.name) LIKE $2` : "";
@@ -56,8 +77,12 @@ export async function searchProjectMatrixConfigurations(
     );
     const total = Number(totalRows[0]?.count ?? 0n);
 
-    const limit = pageSize;
-    const offset = page * pageSize;
+    // Bound and pass as parameters: a server action takes whatever the
+    // caller sends, so nothing from it is ever written into the SQL text.
+    const limit = boundedInt(pageSize, 1, MAX_PAGE_SIZE);
+    const offset = boundedInt(page, 0, 1_000_000) * limit;
+    const limitParam = params.length + 1;
+    const offsetParam = params.length + 2;
     const rows = await baseDb.$queryRawUnsafe<
       Array<{ id: number; name: string }>
     >(
@@ -79,14 +104,16 @@ export async function searchProjectMatrixConfigurations(
         )
         ${whereSql}
       ORDER BY LOWER(c.name) ASC
-      LIMIT ${limit} OFFSET ${offset}
+      LIMIT $${limitParam} OFFSET $${offsetParam}
       `,
-      ...params
+      ...params,
+      limit,
+      offset
     );
 
     return { results: rows, total };
   } catch (error) {
     console.error("Error searching project matrix configurations:", error);
-    return { results: [], total: 0 };
+    return empty;
   }
 }

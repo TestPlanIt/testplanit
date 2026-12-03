@@ -24,7 +24,11 @@ vi.mock("~/lib/services/editWindow", async (importOriginal) => {
 vi.mock("~/lib/services/resultGuards", async (importOriginal) => {
   const actual =
     await importOriginal<typeof import("~/lib/services/resultGuards")>();
-  return { ...actual, hasMissingRequiredResultField: vi.fn() };
+  return {
+    ...actual,
+    hasMissingRequiredResultField: vi.fn(),
+    userCanMutateResults: vi.fn(),
+  };
 });
 
 // The route runs its writes inside `auditedTransaction`; hand the callback a
@@ -59,7 +63,10 @@ vi.mock("~/lib/services/dependencyHandoff", () => ({
 import { getServerSession } from "next-auth";
 import { authenticateRequest } from "~/lib/api-token-auth";
 import { baseDb } from "~/lib/db";
-import { hasMissingRequiredResultField } from "~/lib/services/resultGuards";
+import {
+  hasMissingRequiredResultField,
+  userCanMutateResults,
+} from "~/lib/services/resultGuards";
 
 /**
  * Regression coverage for the run/result status divergence: editing a result
@@ -93,15 +100,9 @@ describe("Edit Result API Route — run-case status sync", () => {
         projectId: 2,
         isCompleted: false,
         project: {
-          createdBy: "user-1",
-          defaultAccessType: "GLOBAL_ROLE",
           requireResultFlipJustification: false,
           requireIssueOnFailure: false,
           projectIntegrations: [],
-          assignedUsers: [],
-          userPermissions: [],
-          groupPermissions: [],
-          defaultRole: null,
         },
       },
     },
@@ -119,8 +120,8 @@ describe("Edit Result API Route — run-case status sync", () => {
     vi.mocked(baseDb.user.findUnique).mockResolvedValue({
       id: "user-1",
       access: "USER",
-      role: { rolePermissions: [{ canAddEdit: true }] },
     } as never);
+    vi.mocked(userCanMutateResults).mockResolvedValue(true);
     vi.mocked(hasMissingRequiredResultField).mockResolvedValue(false);
     txMock.testRunResults.update.mockResolvedValue({ id: 468927 });
     dependencyMocks.findUnblockedDependants.mockReset();

@@ -219,6 +219,71 @@ export async function getAttemptCount(identifier: string): Promise<number> {
   return entry.attempts;
 }
 
+// Share-link passwords are limited twice. Per share link and client address,
+// the five failures the password page tells the viewer about. Per share link
+// alone, a larger allowance that holds when the address changes: it is read
+// from X-Forwarded-For, which the client can write.
+export const SHARE_PASSWORD_ATTEMPTS_PER_CLIENT = 5;
+export const SHARE_PASSWORD_ATTEMPTS_PER_LINK = 25;
+
+function sharePasswordKeys(shareKey: string, clientAddress: string) {
+  return {
+    client: `${shareKey}:${clientAddress}`,
+    link: `share-link:${shareKey}`,
+  };
+}
+
+/**
+ * Whether another password may be tried on a share link. Does not count the
+ * attempt — call `recordSharePasswordFailure` when it fails.
+ */
+export async function checkSharePasswordAttempts(
+  shareKey: string,
+  clientAddress: string
+): Promise<RateLimitResult> {
+  const keys = sharePasswordKeys(shareKey, clientAddress);
+  const [client, link] = await Promise.all([
+    checkPasswordAttemptLimit(keys.client, SHARE_PASSWORD_ATTEMPTS_PER_CLIENT),
+    checkPasswordAttemptLimit(keys.link, SHARE_PASSWORD_ATTEMPTS_PER_LINK),
+  ]);
+  if (!link.allowed) return link;
+  if (!client.allowed) return client;
+  return {
+    allowed: true,
+    remainingAttempts: Math.min(
+      client.remainingAttempts,
+      link.remainingAttempts
+    ),
+    resetAt: client.resetAt ?? link.resetAt,
+  };
+}
+
+/** Counts a wrong share-link password against both limits. */
+export async function recordSharePasswordFailure(
+  shareKey: string,
+  clientAddress: string
+): Promise<void> {
+  const keys = sharePasswordKeys(shareKey, clientAddress);
+  await Promise.all([
+    recordPasswordAttempt(keys.client),
+    recordPasswordAttempt(keys.link),
+  ]);
+}
+
+/**
+ * Clears the client's count after a right password. The per-link count is
+ * left to expire: one viewer's right password must not give someone else's
+ * guessing a fresh allowance.
+ */
+export async function clearSharePasswordFailures(
+  shareKey: string,
+  clientAddress: string
+): Promise<void> {
+  await clearPasswordAttempts(
+    sharePasswordKeys(shareKey, clientAddress).client
+  );
+}
+
 /**
  * Clears the in-memory fallback store. Exported for testing only.
  * @internal

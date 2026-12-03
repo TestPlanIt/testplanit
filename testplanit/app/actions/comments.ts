@@ -7,8 +7,38 @@ import {
   extractMentionedUserIds,
   isValidTipTapContent,
 } from "~/lib/utils/tiptapMentions";
+import { userHasProjectAccess } from "~/lib/services/projectAccess";
 import { getServerAuthSession } from "~/server/auth";
 import { db } from "~/server/db";
+
+type CommentEntityType = "repositoryCase" | "testRun" | "session" | "milestone";
+
+/**
+ * The project a commentable item lives in, or null when it does not exist or
+ * is deleted. This module writes and reads on the raw client, so every action
+ * checks the item's project itself.
+ */
+async function projectOfCommentEntity(
+  entityType: CommentEntityType,
+  entityId: number
+): Promise<number | null> {
+  if (!Number.isInteger(entityId)) return null;
+  const where = {
+    id: entityId,
+    isDeleted: false,
+    project: { isDeleted: false },
+  };
+  const select = { projectId: true } as const;
+  const row =
+    entityType === "repositoryCase"
+      ? await db.repositoryCases.findFirst({ where, select })
+      : entityType === "testRun"
+        ? await db.testRuns.findFirst({ where, select })
+        : entityType === "session"
+          ? await db.sessions.findFirst({ where, select })
+          : await db.milestones.findFirst({ where, select });
+  return row?.projectId ?? null;
+}
 
 interface CreateCommentInput {
   content: JSONContent;
@@ -48,6 +78,23 @@ export async function createComment(input: CreateCommentInput) {
       success: false,
       error: "Comment must be associated with exactly one entity",
     };
+  }
+
+  const [entityType, entityId]: [CommentEntityType, number] =
+    input.repositoryCaseId !== undefined
+      ? ["repositoryCase", input.repositoryCaseId]
+      : input.testRunId !== undefined
+        ? ["testRun", input.testRunId]
+        : input.sessionId !== undefined
+          ? ["session", input.sessionId]
+          : ["milestone", input.milestoneId as number];
+  const entityProjectId = await projectOfCommentEntity(entityType, entityId);
+  if (
+    entityProjectId === null ||
+    entityProjectId !== input.projectId ||
+    !(await userHasProjectAccess(session.user, entityProjectId))
+  ) {
+    return { success: false, error: "Not found" };
   }
 
   try {
@@ -380,7 +427,7 @@ export async function deleteComment(commentId: string) {
 }
 
 export async function getCommentsForEntity(
-  entityType: "repositoryCase" | "testRun" | "session" | "milestone",
+  entityType: CommentEntityType,
   entityId: number
 ) {
   const session = await getServerAuthSession();
@@ -388,9 +435,18 @@ export async function getCommentsForEntity(
     return { success: false, error: "Unauthorized" };
   }
 
+  const projectId = await projectOfCommentEntity(entityType, entityId);
+  if (
+    projectId === null ||
+    !(await userHasProjectAccess(session.user, projectId))
+  ) {
+    return { success: false, error: "Not found" };
+  }
+
   try {
     const whereClause: any = {
       isDeleted: false,
+      projectId,
     };
 
     if (entityType === "repositoryCase") {

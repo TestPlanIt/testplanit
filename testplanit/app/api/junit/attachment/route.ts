@@ -7,13 +7,12 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod/v4";
-import { authenticateApiToken, extractBearerToken } from "~/lib/api-token-auth";
+import { authenticateRequest } from "~/lib/api-token-auth";
 import { updateAuditContext } from "~/lib/auditContext";
-import {
-  enrichFromApiAuth,
-  withAuditContext,
-} from "~/lib/auditContextWrappers";
+import { withAuditContext } from "~/lib/auditContextWrappers";
 import { baseDb } from "~/lib/db";
+import { userHasAreaPermission } from "~/lib/services/areaPermission";
+import { ApplicationArea } from "~/zenstack/models";
 import { getServerAuthSession } from "~/server/auth";
 
 const attachmentSchema = z.object({
@@ -27,39 +26,18 @@ const attachmentSchema = z.object({
 });
 
 export const POST = withAuditContext(async (request: NextRequest) => {
-  // Authenticate user (session or API token)
-  const session = await getServerAuthSession();
-  let userId = session?.user?.id;
-
-  if (!userId) {
-    const token = extractBearerToken(request);
-    if (token) {
-      const apiAuth = await authenticateApiToken(request);
-      if (!apiAuth.authenticated) {
-        return NextResponse.json(
-          { error: apiAuth.error, code: apiAuth.errorCode },
-          { status: 401 }
-        );
-      }
-      userId = apiAuth.userId;
-      if (apiAuth.userId) {
-        // Attribute the attachment's audit rows (CDC GUC actor) to the token owner.
-        enrichFromApiAuth({
-          userId: apiAuth.userId,
-          userName: apiAuth.userName,
-          userEmail: apiAuth.userEmail,
-          scopes: apiAuth.scopes,
-        });
-      }
-    }
-  }
-
-  if (!userId) {
+  // Session or API token; a read-only token is refused (403).
+  const auth = await authenticateRequest(request, await getServerAuthSession());
+  if (!auth.authenticated) {
     return NextResponse.json(
-      { error: "Authentication required" },
-      { status: 401 }
+      {
+        error: auth.status === 401 ? "Authentication required" : auth.error,
+        code: auth.errorCode,
+      },
+      { status: auth.status }
     );
   }
+  const userId = auth.user.userId;
 
   updateAuditContext({ userId });
 
@@ -67,10 +45,19 @@ export const POST = withAuditContext(async (request: NextRequest) => {
     const body = await request.json();
     const validatedData = attachmentSchema.parse(body);
 
-    // Verify the JUnit test result exists
-    const junitResult = await baseDb.jUnitTestResult.findUnique({
-      where: { id: validatedData.junitTestResultId },
-      select: { id: true },
+    // The result's run must be outside the trash, and attaching needs Add/Edit
+    // on Test Runs in the run's project.
+    const junitResult = await baseDb.jUnitTestResult.findFirst({
+      where: {
+        id: validatedData.junitTestResultId,
+        testSuite: {
+          testRun: { isDeleted: false, project: { isDeleted: false } },
+        },
+      },
+      select: {
+        id: true,
+        testSuite: { select: { testRun: { select: { projectId: true } } } },
+      },
     });
 
     if (!junitResult) {
@@ -78,6 +65,17 @@ export const POST = withAuditContext(async (request: NextRequest) => {
         { error: "JUnit test result not found" },
         { status: 404 }
       );
+    }
+
+    if (
+      !(await userHasAreaPermission(
+        userId,
+        junitResult.testSuite.testRun.projectId,
+        ApplicationArea.TestRuns,
+        "canAddEdit"
+      ))
+    ) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
     // Create the attachment with BigInt size

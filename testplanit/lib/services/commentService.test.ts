@@ -35,36 +35,20 @@ const mockCreateManyMentions = vi.fn();
 const mockDeleteManyMentions = vi.fn();
 
 // Project access check — defaults to "user has access". Individual tests
-// override via `mockProjectsFindFirst.mockResolvedValueOnce(null)` to
+// override via `mockUserHasProjectAccess.mockResolvedValueOnce(false)` to
 // exercise the no-access branch (redacted notification message).
-const mockProjectsFindFirst = vi.fn();
+const mockUserHasProjectAccess = vi.fn();
 
 vi.mock("~/lib/db", () => ({
   baseDb: {
     user: {
       findMany: (...args: any[]) => mockFindManyUsers(...args),
     },
-    projects: {
-      findFirst: (...args: any[]) => mockProjectsFindFirst(...args),
-    },
   },
 }));
 
-// `buildProjectAccessWhere` is dynamically imported by commentService;
-// stub returns a marker object so test assertions can verify it was
-// invoked with the expected (projectId, userId, isAdmin, isProjectAdmin)
-// shape without coupling to the real where-clause structure.
-vi.mock("~/lib/project-access", () => ({
-  buildProjectAccessWhere: vi.fn(
-    (
-      projectId: number,
-      userId: string,
-      isAdmin: boolean,
-      isProjectAdmin: boolean
-    ) => ({
-      __access: { projectId, userId, isAdmin, isProjectAdmin },
-    })
-  ),
+vi.mock("~/lib/services/projectAccess", () => ({
+  userHasProjectAccess: (...args: any[]) => mockUserHasProjectAccess(...args),
 }));
 
 vi.mock("~/server/db", () => ({
@@ -81,7 +65,7 @@ describe("CommentService", () => {
     vi.clearAllMocks();
     // Default: every mentioned user has project access. Tests that
     // need the no-access branch override per-call.
-    mockProjectsFindFirst.mockResolvedValue({ id: 1 });
+    mockUserHasProjectAccess.mockResolvedValue(true);
   });
 
   afterEach(() => {
@@ -458,9 +442,7 @@ describe("CommentService", () => {
           access: "USER",
         },
       ]);
-      // Simulate no project access — `findFirst` returns null because
-      // the buildProjectAccessWhere predicate filters Alice out.
-      mockProjectsFindFirst.mockResolvedValueOnce(null);
+      mockUserHasProjectAccess.mockResolvedValueOnce(false);
 
       await CommentService.processMentions(
         baseParams.commentId,
@@ -506,9 +488,7 @@ describe("CommentService", () => {
           access: "USER",
         },
       ]);
-      // beforeEach default already returns a non-null project, but be
-      // explicit so this test reads independently.
-      mockProjectsFindFirst.mockResolvedValueOnce({ id: 1 });
+      mockUserHasProjectAccess.mockResolvedValueOnce(true);
 
       await CommentService.processMentions(
         baseParams.commentId,
@@ -530,7 +510,7 @@ describe("CommentService", () => {
       expect(call.data.repositoryCaseId).toBe(100);
     });
 
-    it("should pass isAdmin/isProjectAdmin flags to buildProjectAccessWhere based on user.access", async () => {
+    it("asks the shared project access check once per mentioned user", async () => {
       const content = {
         type: "doc",
         content: [
@@ -538,38 +518,26 @@ describe("CommentService", () => {
             type: "paragraph",
             content: [
               { type: "mention", attrs: { id: "user-admin" } },
-              { type: "mention", attrs: { id: "user-projectadmin" } },
               { type: "mention", attrs: { id: "user-regular" } },
             ],
           },
         ],
       };
-
-      mockFindManyUsers.mockResolvedValue([
-        {
-          id: "user-admin",
-          name: "Admin User",
-          email: "admin@test.com",
-          role: "USER",
-          access: "ADMIN",
-        },
-        {
-          id: "user-projectadmin",
-          name: "Project Admin",
-          email: "padmin@test.com",
-          role: "USER",
-          access: "PROJECTADMIN",
-        },
-        {
-          id: "user-regular",
-          name: "Regular User",
-          email: "regular@test.com",
-          role: "USER",
-          access: "USER",
-        },
-      ]);
-
-      const { buildProjectAccessWhere } = await import("~/lib/project-access");
+      const admin = {
+        id: "user-admin",
+        name: "Admin User",
+        email: "admin@test.com",
+        role: "USER",
+        access: "ADMIN",
+      };
+      const regular = {
+        id: "user-regular",
+        name: "Regular User",
+        email: "regular@test.com",
+        role: "USER",
+        access: "USER",
+      };
+      mockFindManyUsers.mockResolvedValue([admin, regular]);
 
       await CommentService.processMentions(
         baseParams.commentId,
@@ -583,26 +551,14 @@ describe("CommentService", () => {
         baseParams.entityId
       );
 
-      // ADMIN: isAdmin=true, isProjectAdmin=false
-      expect(buildProjectAccessWhere).toHaveBeenCalledWith(
-        baseParams.projectId,
-        "user-admin",
-        true,
-        false
+      expect(mockUserHasProjectAccess).toHaveBeenCalledTimes(2);
+      expect(mockUserHasProjectAccess).toHaveBeenCalledWith(
+        admin,
+        baseParams.projectId
       );
-      // PROJECTADMIN: isAdmin=false, isProjectAdmin=true
-      expect(buildProjectAccessWhere).toHaveBeenCalledWith(
-        baseParams.projectId,
-        "user-projectadmin",
-        false,
-        true
-      );
-      // USER: both false
-      expect(buildProjectAccessWhere).toHaveBeenCalledWith(
-        baseParams.projectId,
-        "user-regular",
-        false,
-        false
+      expect(mockUserHasProjectAccess).toHaveBeenCalledWith(
+        regular,
+        baseParams.projectId
       );
     });
   });

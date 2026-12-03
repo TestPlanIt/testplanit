@@ -1,5 +1,22 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+type ActionUser = { id: string; access: string };
+const actionAccess = vi.hoisted(() => ({
+  actionUser: vi.fn(async (): Promise<ActionUser | null> => ({
+    id: "user-1",
+    access: "USER",
+  })),
+  actionUserInProject: vi.fn(async (): Promise<ActionUser | null> => ({
+    id: "user-1",
+    access: "USER",
+  })),
+  actionUserAdministering: vi.fn(async (): Promise<ActionUser | null> => ({
+    id: "user-1",
+    access: "ADMIN",
+  })),
+}));
+vi.mock("~/lib/auth/actionAccess", () => actionAccess);
+
 // Use vi.hoisted so the mock is available before the vi.mock factory runs
 const { mockConfigurations } = vi.hoisted(() => ({
   mockConfigurations: { findMany: vi.fn(), count: vi.fn() },
@@ -62,5 +79,12 @@ describe("searchConfigurations", () => {
     const result = await searchConfigurations("", 0, 20, 7);
 
     expect(result).toEqual({ results: [], total: 0 });
+  });
+  it("answers nothing to a caller the action does not let in", async () => {
+    actionAccess.actionUser.mockResolvedValueOnce(null);
+    expect(await searchConfigurations("", 0, 10)).toEqual({
+      results: [],
+      total: 0,
+    });
   });
 });
