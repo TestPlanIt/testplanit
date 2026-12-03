@@ -1,6 +1,6 @@
 import { baseDb } from "@/lib/db";
 import { NextRequest, NextResponse } from "next/server";
-import { authenticateApiToken } from "~/lib/api-token-auth";
+import { authenticateApiTokenForMethod } from "~/lib/api-token-auth";
 import { enrichFromApiAuth } from "~/lib/auditContextWrappers";
 import { DELETED_USER_ID } from "~/lib/deletedUser";
 import { getServerAuthSession } from "~/server/auth";
@@ -11,7 +11,8 @@ import {
   TrashItemType,
 } from "./itemTypes";
 
-// Helper to check admin authentication (session or API token)
+// Helper to check admin authentication (session or API token). A read-only
+// token is refused (403) on anything but GET.
 export async function checkAdminAuth(
   request: NextRequest
 ): Promise<{ error?: NextResponse; userId?: string }> {
@@ -20,12 +21,12 @@ export async function checkAdminAuth(
   let userAccess: string | undefined = session?.user?.access ?? undefined;
 
   if (!userId) {
-    const apiAuth = await authenticateApiToken(request);
+    const apiAuth = await authenticateApiTokenForMethod(request);
     if (!apiAuth.authenticated) {
       return {
         error: NextResponse.json(
           { error: apiAuth.error, code: apiAuth.errorCode },
-          { status: 401 }
+          { status: apiAuth.errorCode === "READ_ONLY_TOKEN" ? 403 : 401 }
         ),
       };
     }

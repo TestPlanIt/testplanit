@@ -1,13 +1,13 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { mockDb, getProjectAiGate, chat } = vi.hoisted(() => ({
+const { mockDb, mockCanOpen, getProjectAiGate, chat } = vi.hoisted(() => ({
   mockDb: {
-    projects: { findUnique: vi.fn() },
-    userProjectPermission: { findUnique: vi.fn() },
+    projects: { findFirst: vi.fn() },
     projectLlmIntegration: { findFirst: vi.fn() },
     llmProviderConfig: { findFirst: vi.fn() },
   },
+  mockCanOpen: vi.fn(),
   getProjectAiGate: vi.fn(),
   chat: vi.fn(),
 }));
@@ -15,6 +15,9 @@ const { mockDb, getProjectAiGate, chat } = vi.hoisted(() => ({
 vi.mock("next-auth", () => ({ getServerSession: vi.fn() }));
 vi.mock("~/server/auth", () => ({ authOptions: {} }));
 vi.mock("@/lib/db", () => ({ baseDb: mockDb }));
+vi.mock("~/lib/services/projectAccess", () => ({
+  userHasProjectAccess: mockCanOpen,
+}));
 vi.mock("~/lib/db/requestRouting", () => ({
   withRequestRouting: (handler: unknown) => handler,
 }));
@@ -35,14 +38,14 @@ import { getServerSession } from "next-auth";
 
 import { POST } from "./route";
 
-const post = (llmIntegrationId: number) =>
+const post = (llmIntegrationId: number, projectId: unknown = 3) =>
   POST(
     new NextRequest("http://localhost/api/llm/chat", {
       method: "POST",
       body: JSON.stringify({
         llmIntegrationId,
         message: "Shorten this",
-        projectId: 3,
+        projectId,
       }),
       headers: { "Content-Type": "application/json" },
     })
@@ -54,8 +57,8 @@ describe("POST /api/llm/chat", () => {
     vi.mocked(getServerSession).mockResolvedValue({
       user: { id: "u1", access: "ADMIN" },
     });
-    mockDb.projects.findUnique.mockResolvedValue({ id: 3 });
-    mockDb.userProjectPermission.findUnique.mockResolvedValue(null);
+    mockDb.projects.findFirst.mockResolvedValue({ id: 3 });
+    mockCanOpen.mockResolvedValue(true);
     mockDb.projectLlmIntegration.findFirst.mockResolvedValue(null);
     getProjectAiGate.mockResolvedValue({
       enabled: true,
@@ -136,5 +139,32 @@ describe("POST /api/llm/chat", () => {
 
     expect(res.status).toBe(404);
     expect(chat).not.toHaveBeenCalled();
+  });
+
+  it("refuses a project the caller cannot open, before reading its model", async () => {
+    mockCanOpen.mockResolvedValue(false);
+
+    const res = await post(5);
+
+    expect(res.status).toBe(403);
+    expect(mockCanOpen).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "u1" }),
+      3
+    );
+    expect(getProjectAiGate).not.toHaveBeenCalled();
+    expect(mockDb.projectLlmIntegration.findFirst).not.toHaveBeenCalled();
+  });
+
+  it("answers 404 for a deleted, missing or unreadable project id", async () => {
+    mockDb.projects.findFirst.mockResolvedValue(null);
+    expect((await post(5)).status).toBe(404);
+    expect(mockDb.projects.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: 3, isDeleted: false } })
+    );
+
+    mockDb.projects.findFirst.mockClear();
+    expect((await post(5, "abc")).status).toBe(404);
+    expect(mockDb.projects.findFirst).not.toHaveBeenCalled();
+    expect(mockCanOpen).not.toHaveBeenCalled();
   });
 });

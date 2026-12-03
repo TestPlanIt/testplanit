@@ -5,6 +5,7 @@ import type { LlmRequest } from "@/lib/llm/types";
 import { baseDb } from "@/lib/db";
 import { getServerSession } from "next-auth";
 import { NextRequest, NextResponse } from "next/server";
+import { userHasProjectAccess } from "~/lib/services/projectAccess";
 import { authOptions } from "~/server/auth";
 import { withRequestRouting } from "~/lib/db/requestRouting";
 
@@ -25,54 +26,19 @@ async function handlePOST(request: NextRequest) {
       );
     }
 
-    // Check user has access to this project using centralized permission check
-    const project = await baseDb.projects.findUnique({
-      where: { id: parseInt(projectId) },
-    });
+    const numericProjectId = Number(projectId);
+    const project = Number.isInteger(numericProjectId)
+      ? await baseDb.projects.findFirst({
+          where: { id: numericProjectId, isDeleted: false },
+          select: { id: true },
+        })
+      : null;
 
     if (!project) {
       return NextResponse.json({ error: "Project not found" }, { status: 404 });
     }
 
-    // Use the same logic as the centralized permission API
-    let hasAccess = false;
-
-    // Check user-specific permissions first
-    const userProjectPermission = await baseDb.userProjectPermission.findUnique(
-      {
-        where: {
-          userId_projectId: {
-            userId: session.user.id,
-            projectId: parseInt(projectId),
-          },
-        },
-      }
-    );
-
-    if (userProjectPermission) {
-      if (userProjectPermission.accessType !== "NO_ACCESS") {
-        hasAccess = true;
-      }
-    } else if (
-      project.defaultAccessType === "GLOBAL_ROLE" &&
-      session.user.access
-    ) {
-      // Project uses global roles and user has a role
-      hasAccess = true;
-    } else if (
-      project.defaultAccessType === "SPECIFIC_ROLE" &&
-      project.defaultRoleId
-    ) {
-      // Project has a specific default role
-      hasAccess = true;
-    }
-
-    // Admin always has access
-    if (session.user.access === "ADMIN") {
-      hasAccess = true;
-    }
-
-    if (!hasAccess) {
+    if (!(await userHasProjectAccess(session.user, project.id))) {
       return NextResponse.json(
         { error: "Access denied to this project" },
         { status: 403 }

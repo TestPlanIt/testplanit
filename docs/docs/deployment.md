@@ -203,6 +203,7 @@ server {
         proxy_pass http://localhost:30000;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;
         proxy_set_header X-Forwarded-Proto $scheme;
     }
 
@@ -215,6 +216,12 @@ server {
     }
 }
 ```
+
+#### Client addresses
+
+TestPlanIt takes a request's client address from the first entry of the `X-Forwarded-For` header, or from `X-Real-IP` when there is no `X-Forwarded-For`. It records that address in the [audit log](./user-guide/audit-logs.md) and uses it for the per-address limits on sign-in links and share link passwords.
+
+A client can send its own `X-Forwarded-For`, so the proxy that receives requests from users must replace the header with the address it sees, as `proxy_set_header X-Forwarded-For $remote_addr;` does above. Proxies behind it may append to the header. When the first proxy only appends (nginx's `$proxy_add_x_forwarded_for`), the recorded address is whatever the client sent and the per-address limits do not hold.
 
 ## Management Commands
 
