@@ -225,6 +225,7 @@ export const AttachmentsDisplay: React.FC<AttachmentsProps> = ({
             <div
               className="w-full min-w-sm border-2 mb-4 bg-destructive/10 rounded-sm border-destructive items-start opacity-60"
               key={attachment.id}
+              data-testid={`attachment-pending-delete-${attachment.id}`}
             >
               <div className="p-2 w-full overflow-hidden">
                 <div className="flex items-center gap-2 p-2">
@@ -265,6 +266,7 @@ export const AttachmentsDisplay: React.FC<AttachmentsProps> = ({
           <div
             className="w-full border-2 mb-4 bg-card text-card-foreground rounded-sm items-start border-primary"
             key={attachment.id}
+            data-testid={`attachment-card-${attachment.id}`}
           >
             <div className="p-2 w-full">
               <div className="flex flex-col items-center p-2 w-full h-full mb-2">
@@ -436,6 +438,7 @@ export const AttachmentsDisplay: React.FC<AttachmentsProps> = ({
                                 type="button"
                                 variant="destructive"
                                 size="sm"
+                                data-testid={`attachment-delete-${attachment.id}`}
                               >
                                 <Trash className="h-4 w-4" />
                               </Button>
@@ -458,6 +461,7 @@ export const AttachmentsDisplay: React.FC<AttachmentsProps> = ({
                                   type="button"
                                   variant="destructive"
                                   size="sm"
+                                  data-testid={`attachment-delete-confirm-${attachment.id}`}
                                   onClick={(e) => handleDelete(index, e)}
                                 >
                                   <Trash className="h-4 w-4" />

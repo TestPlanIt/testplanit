@@ -47,7 +47,6 @@ import {
   isJustificationRequiredSubmitResultError,
   isPermissionDeniedSubmitResultError,
   isRequiredFieldsMissingSubmitResultError,
-  isResultNotFoundError,
 } from "~/lib/test-run-result-submit";
 import { useOperationId } from "~/hooks/useOperationId";
 import { isTiptapEmpty } from "~/lib/tiptap/isTiptapEmpty";
@@ -1128,13 +1127,6 @@ export function EditResultModal({
       toast.success(tCommon("actions.resultDeleted"));
       onClose();
     } catch (error) {
-      // Already deleted elsewhere: refresh the stale list instead of failing.
-      if (isResultNotFoundError(error)) {
-        void invalidateAfterResultSubmit(queryClient);
-        toast.success(tCommon("actions.resultDeleted"));
-        onClose();
-        return;
-      }
       console.error("Error deleting result:", error);
       if (isPermissionDeniedSubmitResultError(error)) {
         toast.error(tCommon("errors.accessDenied"), {
@@ -1884,6 +1876,7 @@ export function EditResultModal({
                       type="button"
                       disabled={isDeleting || isLoadingPermissions}
                       className="flex items-center gap-2"
+                      data-testid="delete-result-button"
                     >
                       <Trash className="h-4 w-4" />
                       {tCommon("actions.delete")}
@@ -1903,6 +1896,7 @@ export function EditResultModal({
                       <AlertDialogAction
                         onClick={handleDelete}
                         className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                        data-testid="confirm-delete-result-button"
                       >
                         {isDeleting ? (
                           <>{tCommon("actions.deleting")}</>
