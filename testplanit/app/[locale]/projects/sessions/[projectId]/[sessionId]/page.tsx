@@ -134,6 +134,7 @@ import { Link } from "~/lib/navigation";
 import { IconName } from "~/types/globals";
 import { toHumanReadable } from "~/utils/duration";
 import { fetchSignedUrl } from "~/utils/fetchSignedUrl";
+import { liveOnly, setKeepingDeleted } from "~/utils/softDeleted";
 import {
   CompletableSession,
   CompleteSessionDialog,
@@ -348,11 +349,9 @@ function SessionFormControls({
 
   if (!testSession) return null;
 
-  const liveTags = testSession.tags.filter((tag) => !tag.isDeleted);
-  const liveIssues = (issues ?? []).filter((issue) => !issue.isDeleted);
-  const liveAttachments = testSession.attachments.filter(
-    (attachment) => !attachment.isDeleted
-  );
+  const liveTags = liveOnly(testSession.tags);
+  const liveIssues = liveOnly(issues);
+  const liveAttachments = liveOnly(testSession.attachments);
 
   return (
     <div className="space-y-4 [&_label]:text-base [&_label]:font-bold">
@@ -1229,8 +1228,8 @@ export default function SessionPage() {
   const sessionExportData = sessionData
     ? {
         ...sessionData,
-        tags: sessionData.tags.filter((tag) => !tag.isDeleted),
-        issues: sessionData.issues.filter((issue) => !issue.isDeleted),
+        tags: liveOnly(sessionData.tags),
+        issues: liveOnly(sessionData.issues),
         sessionResults: sessionResultsForExport || [],
       }
     : null;
@@ -1343,6 +1342,14 @@ export default function SessionPage() {
     orderBy: [{ startedAt: "asc" }, { isStarted: "asc" }],
   }) as { data: Milestone[]; isLoading: boolean };
 
+  // Memoized so a refetch that leaves the attachments alone hands the form
+  // the same array: AttachmentsDisplay drops its pending deletes when the
+  // array changes.
+  const liveAttachments = useMemo(
+    () => liveOnly(sessionData?.attachments),
+    [sessionData?.attachments]
+  );
+
   // Update form initialization
   useEffect(() => {
     // A refresh of the session while it is being edited must not replace
@@ -1366,9 +1373,7 @@ export default function SessionPage() {
           : "",
         note: sessionData.note,
         mission: sessionData.mission,
-        attachments: (sessionData.attachments || []).filter(
-          (attachment) => !attachment.isDeleted
-        ),
+        attachments: liveAttachments,
         tags: sessionData.tags.map((tag) => tag.id),
         issueIds: sessionData.issues?.map((issue) => issue.id) || [],
         forecastManual: sessionData.forecastManual,
@@ -1387,7 +1392,7 @@ export default function SessionPage() {
         setIsFormInitialized(true);
       });
     }
-  }, [sessionData, form, locale, isEditMode]);
+  }, [sessionData, liveAttachments, form, locale, isEditMode]);
 
   // Handle edit mode changes
   useEffect(() => {
@@ -1609,15 +1614,11 @@ export default function SessionPage() {
             : {}),
           // A lone `set` per relation: ZenStack applies `connect` before
           // `set`, so `set: []` beside a `connect` clears the relation.
-          // Soft-deleted attachments stay listed: Trash finds them through
-          // the session.
           attachments: {
-            set: [
-              ...(transformedData.attachments || []),
-              ...(sessionData?.attachments || []).filter(
-                (attachment) => attachment.isDeleted
-              ),
-            ].map((attachment) => ({ id: attachment.id })),
+            set: setKeepingDeleted(
+              transformedData.attachments,
+              sessionData?.attachments
+            ),
           },
           tags: {
             set: selectedTags.map((tagId) => ({
@@ -1894,8 +1895,7 @@ export default function SessionPage() {
   const completableSession: CompletableSession = {
     ...sessionData,
     tags: JSON.stringify(
-      sessionData.tags
-        .filter((tag) => !tag.isDeleted)
+      liveOnly(sessionData.tags)
         .map((tag) => ({
           id: tag.id,
           name: tag.name,
@@ -1903,13 +1903,11 @@ export default function SessionPage() {
         .sort((a, b) => a.name.localeCompare(b.name))
     ),
     attachments: JSON.stringify(
-      sessionData.attachments
-        .filter((attachment) => !attachment.isDeleted)
-        .map((attachment) => ({
-          ...attachment,
-          size: attachment.size.toString(),
-          createdAt: attachment.createdAt.toISOString(),
-        }))
+      liveOnly(sessionData.attachments).map((attachment) => ({
+        ...attachment,
+        size: attachment.size.toString(),
+        createdAt: attachment.createdAt.toISOString(),
+      }))
     ),
   };
   return (

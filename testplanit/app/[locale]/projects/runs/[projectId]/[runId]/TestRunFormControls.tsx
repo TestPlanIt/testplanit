@@ -36,6 +36,7 @@ import { Asterisk } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useTestRunResultWindow } from "~/hooks/useResultWindow";
 import { IconName } from "~/types/globals";
+import { liveOnly } from "~/utils/softDeleted";
 import { SelectedConfigurationInfo } from "./TestCasesSection";
 
 type MilestoneWithType = {
@@ -214,10 +215,8 @@ function TestRunFormControls({
   // Deleted tags and attachments stay linked to the run, so the view filters
   // them. Issues are not filtered: a re-linked tracker issue keeps its
   // deleted flag, so its link decides whether it shows.
-  const liveTags = testRun.tags.filter((tag) => !tag.isDeleted);
-  const liveAttachments = testRun.attachments.filter(
-    (attachment) => !attachment.isDeleted
-  );
+  const liveTags = liveOnly(testRun.tags);
+  const liveAttachments = liveOnly(testRun.attachments);
 
   return (
     <div className="space-y-4 [&_label]:text-base [&_label]:font-bold">

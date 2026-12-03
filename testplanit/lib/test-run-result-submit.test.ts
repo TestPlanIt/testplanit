@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   deleteTestRunResult,
-  isResultNotFoundError,
+  isPermissionDeniedSubmitResultError,
   submitTestRunResult,
   TEST_RUN_ALL_CASES_COMPLETED_EVENT,
   type TestRunAllCasesCompletedDetail,
@@ -91,19 +91,20 @@ describe("deleteTestRunResult", () => {
     vi.unstubAllGlobals();
   });
 
-  it("reports a result that is already gone as not found", async () => {
+  // #804: a result deleted from another tab is still on this tab's list.
+  // Deleting it again used to fail with "Something went wrong"; the caller
+  // now goes on to refresh its list as it does after any delete.
+  it("treats a result that is already gone as deleted", async () => {
     mockFetchResponse(
       { error: "Test run result not found", code: "RESULT_NOT_FOUND" },
       false,
       404
     );
 
-    const error = await deleteTestRunResult(18).catch((e: unknown) => e);
-
-    expect(isResultNotFoundError(error)).toBe(true);
+    await expect(deleteTestRunResult(18)).resolves.toBeUndefined();
   });
 
-  it("does not treat other rejections as not found", async () => {
+  it("still rejects a delete the server refuses", async () => {
     mockFetchResponse(
       { error: "Permission denied", code: "PERMISSION_DENIED" },
       false,
@@ -112,6 +113,19 @@ describe("deleteTestRunResult", () => {
 
     const error = await deleteTestRunResult(18).catch((e: unknown) => e);
 
-    expect(isResultNotFoundError(error)).toBe(false);
+    expect(isPermissionDeniedSubmitResultError(error)).toBe(true);
+  });
+
+  it("still rejects a delete on a completed run", async () => {
+    mockFetchResponse(
+      { error: "This test run is completed", code: "RUN_COMPLETED" },
+      false,
+      409
+    );
+
+    await expect(deleteTestRunResult(18)).rejects.toMatchObject({
+      status: 409,
+      code: "RUN_COMPLETED",
+    });
   });
 });

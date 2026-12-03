@@ -157,6 +157,7 @@ import {
   pickStartCase,
   scopeRunCasesToFilter,
 } from "~/utils/runExecutionScope";
+import { liveOnly, setKeepingDeleted } from "~/utils/softDeleted";
 import { isUntestedStatus } from "~/utils/untestedStatus";
 import { useExportTestRunPdf } from "~/hooks/pdf/useExportTestRunPdf";
 import {
@@ -1042,6 +1043,14 @@ export default function TestRunPage() {
   const watchedStateId = form.watch("stateId");
   const transitionCheck = transitionGate.canTransitionTo(watchedStateId);
 
+  // Memoized so a refetch that leaves the attachments alone hands the form
+  // the same array: AttachmentsDisplay drops its pending deletes when the
+  // array changes.
+  const liveAttachments = useMemo(
+    () => liveOnly(testRunData?.attachments),
+    [testRunData?.attachments]
+  );
+
   // Update form initialization
   useEffect(() => {
     // A live refresh of the run while it is being edited must not replace
@@ -1057,9 +1066,7 @@ export default function TestRunPage() {
         stateId: testRunData.stateId,
         note: testRunData.note || JSON.stringify(emptyEditorContent),
         docs: testRunData.docs || JSON.stringify(emptyEditorContent),
-        attachments: (testRunData.attachments || []).filter(
-          (attachment) => !attachment.isDeleted
-        ),
+        attachments: liveAttachments,
         selectedIssues: testRunData.issues.map((issue) => issue.id),
         configurationGroupId: testRunData.configurationGroupId ?? null,
       };
@@ -1074,7 +1081,7 @@ export default function TestRunPage() {
       );
       setIsFormInitialized(true);
     }
-  }, [testRunData, form, isSubmitting, isEditMode]);
+  }, [testRunData, liveAttachments, form, isSubmitting, isEditMode]);
 
   // Handle edit mode changes
   useEffect(() => {
@@ -1276,15 +1283,9 @@ export default function TestRunPage() {
           ? configurationGroupUpdateData(data.configurationGroupId)
           : {}),
         // A lone `set`: ZenStack applies `connect` before `set`, so
-        // `set: []` beside a `connect` clears the relation. Soft-deleted
-        // attachments stay listed: Trash finds them through the run.
+        // `set: []` beside a `connect` clears the relation.
         attachments: {
-          set: [
-            ...(data.attachments || []),
-            ...(testRunData?.attachments || []).filter(
-              (attachment) => attachment.isDeleted
-            ),
-          ].map((attachment) => ({ id: attachment.id })),
+          set: setKeepingDeleted(data.attachments, testRunData?.attachments),
         },
         tags: {
           set: selectedTags.map((tagId) => ({ id: tagId })),

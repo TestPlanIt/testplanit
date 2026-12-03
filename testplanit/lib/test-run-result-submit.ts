@@ -149,20 +149,6 @@ export function isEditWindowExpiredResultError(
   return (error as SubmitResultError).code === "EDIT_WINDOW_EXPIRED";
 }
 
-/**
- * True when the result no longer exists, which for a delete means another tab
- * or user removed it first.
- */
-export function isResultNotFoundError(
-  error: unknown
-): error is SubmitResultError {
-  if (!error || typeof error !== "object") {
-    return false;
-  }
-
-  return (error as SubmitResultError).code === "RESULT_NOT_FOUND";
-}
-
 export interface EditTestRunResultInput {
   resultId: number;
   statusId: number;
@@ -247,6 +233,9 @@ export async function deleteTestRunResult(resultId: number): Promise<void> {
       error?: string;
       code?: string;
     } | null;
+    // Already deleted from another tab or by another user: the caller's list
+    // is stale and what it asked for already holds.
+    if (payload?.code === "RESULT_NOT_FOUND") return;
     const error = new Error(
       payload?.error || "Failed to delete test run result"
     ) as SubmitResultError;

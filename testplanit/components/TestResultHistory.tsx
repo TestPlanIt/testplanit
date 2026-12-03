@@ -2150,7 +2150,7 @@ function TestResultHistoryContent({
     : 0;
 
   return (
-    <Card shadow="none">
+    <Card shadow="none" data-testid="test-result-history">
       <CardHeader
         ref={headerRef}
         className="flex flex-row items-center justify-between p-4"
