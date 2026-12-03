@@ -3,7 +3,7 @@ import { baseDb } from "~/lib/db";
 import { getAllDescendantMilestoneIds } from "~/lib/services/milestoneDescendants";
 import { getServerAuthSession } from "~/server/auth";
 import { completeMilestoneCascade } from "./milestoneActions";
-import { checkUserPermission } from "./permissions";
+import { userHasAreaPermission } from "~/lib/services/areaPermission";
 
 // Mock dependencies
 vi.mock("~/lib/db", () => ({
@@ -41,8 +41,8 @@ vi.mock("~/server/auth", () => ({
   getServerAuthSession: vi.fn(),
 }));
 
-vi.mock("./permissions", () => ({
-  checkUserPermission: vi.fn(),
+vi.mock("~/lib/services/areaPermission", () => ({
+  userHasAreaPermission: vi.fn(),
 }));
 
 vi.mock("~/lib/services/milestoneDescendants", () => ({
@@ -74,7 +74,7 @@ describe("milestoneActions", () => {
 
     beforeEach(() => {
       // Default: allow permission for most tests
-      vi.mocked(checkUserPermission).mockResolvedValue(true);
+      vi.mocked(userHasAreaPermission).mockResolvedValue(true);
       // Default: no descendants
       vi.mocked(getAllDescendantMilestoneIds).mockResolvedValue([]);
       // Default: project has review feature enabled (matches schema default).
@@ -162,6 +162,85 @@ describe("milestoneActions", () => {
 
         expect(result.status).toBe("error");
         expect(result.message).toBe("Milestone not found.");
+      });
+    });
+
+    describe("permissions", () => {
+      it("refuses a caller without canClose on Milestones in the milestone's project", async () => {
+        vi.mocked(getServerAuthSession).mockResolvedValue(mockSession as any);
+        vi.mocked(baseDb.milestones.findUnique).mockResolvedValue(
+          mockMilestone as any
+        );
+        vi.mocked(userHasAreaPermission).mockResolvedValue(false);
+
+        const result = await completeMilestoneCascade({
+          milestoneId: 1,
+          completionDate: new Date(),
+          forceCompleteDependencies: true,
+        });
+
+        expect(result).toEqual({
+          status: "error",
+          message:
+            "You do not have permission to complete milestones in this project.",
+        });
+        // The project is the milestone's own, never one the caller names.
+        expect(userHasAreaPermission).toHaveBeenCalledWith(
+          "user-123",
+          100,
+          "Milestones",
+          "canClose"
+        );
+        expect(baseDb.$transaction).not.toHaveBeenCalled();
+      });
+
+      it("asks the shared ladder about runs and sessions too", async () => {
+        vi.mocked(getServerAuthSession).mockResolvedValue(mockSession as any);
+        vi.mocked(baseDb.milestones.findUnique).mockResolvedValue(
+          mockMilestone as any
+        );
+        vi.mocked(userHasAreaPermission).mockImplementation(
+          async (_userId, _projectId, area) => area !== "TestRuns"
+        );
+        vi.mocked(baseDb.workflows.findFirst).mockResolvedValue(
+          mockDoneSessionWorkflow as any
+        );
+        vi.mocked(baseDb.milestones.findMany).mockResolvedValue([]);
+        vi.mocked(baseDb.testRuns.findMany).mockResolvedValue([]);
+        vi.mocked(baseDb.sessions.findMany).mockResolvedValue([]);
+        (vi.mocked(baseDb.$transaction).mockImplementation as any)(
+          async (callback: (tx: any) => any) =>
+            callback({
+              $executeRaw: vi.fn().mockResolvedValue([]),
+              $queryRaw: vi.fn().mockResolvedValue([]),
+              milestones: { update: vi.fn(), updateMany: vi.fn() },
+              testRuns: { updateMany: vi.fn() },
+              sessions: { updateMany: vi.fn() },
+              workflows: { findUnique: vi.fn().mockResolvedValue(null) },
+              appConfig: {
+                findUnique: vi.fn().mockResolvedValue({ value: true }),
+              },
+            } as any)
+        );
+
+        const result = await completeMilestoneCascade({
+          milestoneId: 1,
+          completionDate: new Date("2024-06-15"),
+        });
+
+        expect(result.status).toBe("success");
+        expect(result.skippedForPermission).toEqual({
+          skippedTestRuns: true,
+          skippedSessions: false,
+        });
+        for (const area of ["Milestones", "TestRuns", "Sessions"]) {
+          expect(userHasAreaPermission).toHaveBeenCalledWith(
+            "user-123",
+            100,
+            area,
+            "canClose"
+          );
+        }
       });
     });
 

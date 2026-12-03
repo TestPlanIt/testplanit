@@ -188,7 +188,10 @@ export default function QuickScriptPage() {
     useProjectPermissions(projectId, ApplicationArea.Settings);
 
   const { isPreviewing, preview, previewProgress, runPreview, clearPreview } =
-    useRepoPreviewFiles({ networkErrorMessage: tRepo("networkError") });
+    useRepoPreviewFiles({
+      projectId,
+      networkErrorMessage: tRepo("networkError"),
+    });
 
   const { isRefreshing, refreshStep, refreshError, refreshCache } =
     useRepoCacheRefresh({

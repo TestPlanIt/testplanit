@@ -5,6 +5,7 @@ import { updateAuditContext } from "~/lib/auditContext";
 import { auditedTransaction } from "~/lib/audit/auditedTransaction";
 import { withAuditContext } from "~/lib/auditContextWrappers";
 import { baseDb } from "~/lib/db";
+import { checkAutoTagAccess } from "~/lib/services/autoTagAccess";
 import { authOptions } from "~/server/auth";
 
 const applySchema = z.object({
@@ -40,6 +41,19 @@ export const POST = withAuditContext(async (request: NextRequest) => {
     }
 
     const { suggestions } = parsed.data;
+
+    // Checked before any tag is created: every item exists outside the trash
+    // and the user can edit it.
+    const access = await checkAutoTagAccess(session.user.id, suggestions);
+    if (access === "not_found") {
+      return NextResponse.json(
+        { error: "One or more entities not found" },
+        { status: 400 }
+      );
+    }
+    if (access === "forbidden") {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
 
     // Deduplicate tag names
     const uniqueTagNames = [...new Set(suggestions.map((s) => s.tagName))];

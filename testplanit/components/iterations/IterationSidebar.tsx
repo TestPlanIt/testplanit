@@ -34,6 +34,8 @@ export interface IterationSidebarProps {
   iterations: IterationDTO[];
   parametersSchema: IterationParameterMeta[];
   isRunCompleted: boolean;
+  /** Add/Edit on Test Run Results; skip and reset record results. */
+  canRecordResults: boolean;
   onIterationMenuAction: (
     iterationId: number,
     action: IterationMenuAction
@@ -50,6 +52,7 @@ export function IterationSidebar({
   iterations,
   parametersSchema,
   isRunCompleted,
+  canRecordResults,
   onIterationMenuAction,
   onBulkSkip,
   initialGeneratingJob,
@@ -168,6 +171,7 @@ export function IterationSidebar({
           <>
             <IterationBulkToolbar
               selectedCount={selectedIds.size}
+              canRecordResults={canRecordResults}
               onSkip={() => onBulkSkip(Array.from(selectedIds))}
               onCancel={clear}
             />
@@ -184,6 +188,7 @@ export function IterationSidebar({
                     isActive={iteration.rowIndex === activeRowIndex}
                     isSelected={isSelected(iteration.id)}
                     isRunCompleted={isRunCompleted}
+                    canRecordResults={canRecordResults}
                     hasSelection={selectedIds.size > 0}
                     onActivate={() => setActiveRowIndex(iteration.rowIndex)}
                     onToggleSelect={() => toggle(iteration.id)}

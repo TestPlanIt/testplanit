@@ -8,14 +8,17 @@ vi.mock("~/server/auth", () => ({
 }));
 
 vi.mock("~/lib/api-token-auth", () => ({
-  extractBearerToken: vi.fn(),
-  authenticateApiToken: vi.fn(),
+  authenticateRequest: vi.fn(),
+}));
+
+vi.mock("~/lib/services/areaPermission", () => ({
+  userHasAreaPermission: vi.fn(),
 }));
 
 vi.mock("~/lib/db", () => ({
   baseDb: {
     testRuns: {
-      findUnique: vi.fn(),
+      findFirst: vi.fn(),
     },
     attachments: {
       create: vi.fn(),
@@ -31,7 +34,8 @@ vi.mock("@aws-sdk/client-s3", () => ({
   PutObjectCommand: vi.fn(),
 }));
 
-import { extractBearerToken, authenticateApiToken } from "~/lib/api-token-auth";
+import { authenticateRequest } from "~/lib/api-token-auth";
+import { userHasAreaPermission } from "~/lib/services/areaPermission";
 import { getServerAuthSession } from "~/server/auth";
 import { baseDb } from "~/lib/db";
 
@@ -75,8 +79,12 @@ describe("Test Run Attachments API Route", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     (getServerAuthSession as any).mockResolvedValue(mockSession);
-    (extractBearerToken as any).mockReturnValue(null);
-    (baseDb.testRuns.findUnique as any).mockResolvedValue(mockTestRun);
+    (authenticateRequest as any).mockResolvedValue({
+      authenticated: true,
+      user: { userId: "user-123", access: "USER" },
+    });
+    (userHasAreaPermission as any).mockResolvedValue(true);
+    (baseDb.testRuns.findFirst as any).mockResolvedValue(mockTestRun);
     (baseDb.attachments.create as any).mockResolvedValue(mockAttachment);
     process.env.AWS_BUCKET_NAME = "test-bucket";
     process.env.AWS_REGION = "us-east-1";
@@ -85,55 +93,83 @@ describe("Test Run Attachments API Route", () => {
   });
 
   describe("Authentication", () => {
-    it("returns 401 when no session and no bearer token", async () => {
-      (getServerAuthSession as any).mockResolvedValue(null);
-      (extractBearerToken as any).mockReturnValue(null);
+    it("passes the session to the shared session-or-token check", async () => {
+      const request = createFormDataRequest(new FormData());
+      await POST(request);
+      expect(authenticateRequest).toHaveBeenCalledWith(request, mockSession);
+    });
 
-      const formData = new FormData();
-      const request = createFormDataRequest(formData);
+    it("returns 401 when neither a session nor a valid token is present", async () => {
+      (authenticateRequest as any).mockResolvedValue({
+        authenticated: false,
+        error: "Unauthorized",
+        status: 401,
+      });
 
-      const response = await POST(request);
+      const response = await POST(createFormDataRequest(new FormData()));
       const data = await response.json();
 
       expect(response.status).toBe(401);
       expect(data.error).toBe("Authentication required");
     });
 
-    it("returns 401 when bearer token is invalid", async () => {
-      (getServerAuthSession as any).mockResolvedValue(null);
-      (extractBearerToken as any).mockReturnValue("bad-token");
-      (authenticateApiToken as any).mockResolvedValue({
+    it("returns 403 for a read-only API token", async () => {
+      (authenticateRequest as any).mockResolvedValue({
         authenticated: false,
-        error: "Invalid token",
-        errorCode: "INVALID_TOKEN",
-      });
-
-      const formData = new FormData();
-      const request = createFormDataRequest(formData);
-
-      const response = await POST(request);
-      const _data = await response.json();
-
-      expect(response.status).toBe(401);
-    });
-
-    it("allows access with valid API token when no session", async () => {
-      (getServerAuthSession as any).mockResolvedValue(null);
-      (extractBearerToken as any).mockReturnValue("valid-token");
-      (authenticateApiToken as any).mockResolvedValue({
-        authenticated: true,
-        userId: "api-user-123",
+        error: "Token is read-only; write operations are not permitted.",
+        errorCode: "READ_ONLY_TOKEN",
+        status: 403,
       });
 
       const formData = new FormData();
       formData.append("files", createMockFile("test.txt"));
       formData.append("testRunId", "1");
+      const response = await POST(createFormDataRequest(formData));
+      const data = await response.json();
 
-      const request = createFormDataRequest(formData);
-      const response = await POST(request);
+      expect(response.status).toBe(403);
+      expect(data.code).toBe("READ_ONLY_TOKEN");
+      expect(baseDb.attachments.create).not.toHaveBeenCalled();
+    });
+  });
 
-      // Should not be a 401 — may be 200 or other codes
-      expect(response.status).not.toBe(401);
+  describe("Permission", () => {
+    const upload = () => {
+      const formData = new FormData();
+      formData.append("files", createMockFile("test.txt"));
+      formData.append("testRunId", "1");
+      return POST(createFormDataRequest(formData));
+    };
+
+    it("looks the run up outside the trash and in a live project", async () => {
+      await upload();
+      expect(baseDb.testRuns.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 1, isDeleted: false, project: { isDeleted: false } },
+        })
+      );
+    });
+
+    it("requires Add/Edit on Test Runs in the run's project", async () => {
+      (userHasAreaPermission as any).mockResolvedValue(false);
+
+      const response = await upload();
+
+      expect(response.status).toBe(403);
+      expect(userHasAreaPermission).toHaveBeenCalledWith(
+        "user-123",
+        10,
+        "TestRuns",
+        "canAddEdit"
+      );
+      expect(mockS3Send).not.toHaveBeenCalled();
+      expect(baseDb.attachments.create).not.toHaveBeenCalled();
+    });
+
+    it("uploads for a user with Add/Edit on Test Runs", async () => {
+      const response = await upload();
+      expect(response.status).toBe(200);
+      expect(baseDb.attachments.create).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -191,7 +227,7 @@ describe("Test Run Attachments API Route", () => {
 
   describe("Not Found", () => {
     it("returns 404 when test run does not exist", async () => {
-      (baseDb.testRuns.findUnique as any).mockResolvedValue(null);
+      (baseDb.testRuns.findFirst as any).mockResolvedValue(null);
 
       const formData = new FormData();
       formData.append("files", createMockFile("test.txt"));

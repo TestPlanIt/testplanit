@@ -197,6 +197,80 @@ describeIntegration("deletes cancel in-flight reviews (live DB)", () => {
     expect(await statusOf(reviewId)).toBe("CANCELLED");
   }, 60_000);
 
+  it("lets a requester who is not an administrator delete their case", async () => {
+    // The cancellation flips a field only administrators may write. It runs
+    // inside the deleting user's own policy-client mutation, so it has to
+    // happen without those policies or the delete itself is refused.
+    const { getAuthDb } = await import("~/lib/zenstack");
+    const stamp = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const role = await baseDb.roles.create({
+      data: {
+        name: `RC-editor-${stamp}`,
+        rolePermissions: {
+          create: [
+            { area: "TestCaseRepository", canAddEdit: true, canDelete: true },
+          ],
+        },
+      },
+      select: { id: true },
+    });
+    const editor = await baseDb.user.create({
+      data: {
+        email: `rc-editor-${stamp}@example.test`,
+        name: `RC Editor ${stamp}`,
+        access: "USER",
+        roleId: role.id,
+      },
+      select: { id: true },
+    });
+    await baseDb.userProjectPermission.create({
+      data: {
+        userId: editor.id,
+        projectId: created.projectId,
+        accessType: "SPECIFIC_ROLE",
+        roleId: role.id,
+      },
+    });
+    try {
+      const { caseId, reviewId } = await makeCaseUnderReview(
+        "editor-pending",
+        "PENDING"
+      );
+      await baseDb.reviewRequest.update({
+        where: { id: reviewId },
+        data: { requestedByUserId: editor.id },
+      });
+
+      const authUser = await baseDb.user.findUniqueOrThrow({
+        where: { id: editor.id },
+        include: { role: { include: { rolePermissions: true } } },
+      });
+      const asEditor = await getAuthDb(authUser as never);
+      await asEditor.repositoryCases.update({
+        where: { id: caseId },
+        data: { isDeleted: true },
+      });
+
+      const deleted = await baseDb.repositoryCases.findUnique({
+        where: { id: caseId },
+        select: { isDeleted: true },
+      });
+      expect(deleted?.isDeleted).toBe(true);
+      expect(await statusOf(reviewId)).toBe("CANCELLED");
+    } finally {
+      await baseDb.userProjectPermission.deleteMany({
+        where: { userId: editor.id },
+      });
+      await baseDb.reviewRequest.updateMany({
+        where: { requestedByUserId: editor.id },
+        data: { requestedByUserId: created.userId },
+      });
+      await baseDb.user.deleteMany({ where: { id: editor.id } });
+      await baseDb.rolePermission.deleteMany({ where: { roleId: role.id } });
+      await baseDb.roles.deleteMany({ where: { id: role.id } });
+    }
+  }, 60_000);
+
   it("leaves an already-decided review alone", async () => {
     const { caseId, reviewId } = await makeCaseUnderReview(
       "decided",

@@ -12,7 +12,9 @@ import {
   extractBasePathScopes,
   type PathPattern,
 } from "~/lib/integrations/repoPathPatterns";
+import { userHasAreaPermission } from "~/lib/services/areaPermission";
 import { authOptions } from "~/server/auth";
+import { ApplicationArea } from "~/zenstack/models";
 
 const MAX_CONTEXT_BYTES = 500_000;
 
@@ -27,26 +29,43 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const user = await baseDb.user.findUnique({
-    where: { id: session.user.id },
-    select: { access: true },
-  });
-
-  if (!user?.access || !["ADMIN", "PROJECTADMIN"].includes(user.access)) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
-
   const { id } = await params;
   const body = await req.json();
   const {
     branch,
     pathPatterns = [],
     cacheEnabled = true,
+    projectId,
   }: {
     branch?: string;
     pathPatterns?: PathPattern[];
     cacheEnabled?: boolean;
+    projectId?: number;
   } = body;
+
+  // The preview runs from a project's settings, so it needs Add/Edit on
+  // Settings in that project (the same check as the repository cache refresh).
+  if (!Number.isInteger(projectId) || (projectId as number) <= 0) {
+    return NextResponse.json(
+      { error: "projectId is required" },
+      { status: 400 }
+    );
+  }
+  const project = await baseDb.projects.findFirst({
+    where: { id: projectId, isDeleted: false },
+    select: { id: true },
+  });
+  if (
+    !project ||
+    !(await userHasAreaPermission(
+      session.user.id,
+      project.id,
+      ApplicationArea.Settings,
+      "canAddEdit"
+    ))
+  ) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
 
   const repo = await baseDb.codeRepository.findUnique({
     where: { id: parseInt(id) },

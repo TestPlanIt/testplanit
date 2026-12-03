@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   assignmentFindUnique: vi.fn(),
   txAssignmentUpsert: vi.fn(),
   txAssignmentDelete: vi.fn(),
+  userHasAreaPermission: vi.fn(),
   captureAuditEvent: vi.fn(async () => undefined) as unknown as ReturnType<
     typeof vi.fn<(...args: any[]) => Promise<void>>
   >,
@@ -42,6 +43,10 @@ vi.mock("~/lib/db", () => ({
         },
       }),
   },
+}));
+
+vi.mock("~/lib/services/areaPermission", () => ({
+  userHasAreaPermission: mocks.userHasAreaPermission,
 }));
 
 vi.mock("~/lib/services/auditLog", () => ({
@@ -76,6 +81,7 @@ const buildDelete = (
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.userHasAreaPermission.mockResolvedValue(true);
 });
 
 describe("PUT /api/repository/cases/[caseId]/shared-dataset", () => {
@@ -181,6 +187,52 @@ describe("PUT /api/repository/cases/[caseId]/shared-dataset", () => {
     const res = await PUT(req, ctx);
     expect(res.status).toBe(200);
     expect(mocks.txAssignmentUpsert).toHaveBeenCalledTimes(1);
+  });
+
+  it("looks the case up outside the trash, in a live project", async () => {
+    (getServerSession as any).mockResolvedValue(session);
+    mocks.repositoryCasesFindFirst.mockResolvedValue(null);
+    const res = await PUT(
+      ...buildPut("10", {
+        sharedDataSetId: 7,
+        pinnedVersionId: null,
+        mappingJson: {},
+      })
+    );
+    expect(res.status).toBe(404);
+    expect(mocks.repositoryCasesFindFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 10, isDeleted: false, project: { isDeleted: false } },
+      })
+    );
+  });
+
+  it("returns 403 and writes nothing without Add/Edit on the Test Case Repository", async () => {
+    (getServerSession as any).mockResolvedValue(session);
+    mocks.repositoryCasesFindFirst.mockResolvedValue({
+      id: 10,
+      projectId: 1,
+      name: "Login case",
+    });
+    mocks.userHasAreaPermission.mockResolvedValue(false);
+
+    const res = await PUT(
+      ...buildPut("10", {
+        sharedDataSetId: 7,
+        pinnedVersionId: null,
+        mappingJson: {},
+      })
+    );
+
+    expect(res.status).toBe(403);
+    expect(mocks.userHasAreaPermission).toHaveBeenCalledWith(
+      "user-1",
+      1,
+      "TestCaseRepository",
+      "canAddEdit"
+    );
+    expect(mocks.dataSetFindFirst).not.toHaveBeenCalled();
+    expect(mocks.txAssignmentUpsert).not.toHaveBeenCalled();
   });
 
   it("returns 422 cross_project when shared dataset belongs to a different project", async () => {
@@ -361,6 +413,27 @@ describe("DELETE /api/repository/cases/[caseId]/shared-dataset", () => {
     const [req, ctx] = buildDelete("10");
     const res = await DELETE(req, ctx);
     expect(res.status).toBe(404);
+  });
+
+  it("returns 403 and deletes nothing without Add/Edit on the Test Case Repository", async () => {
+    (getServerSession as any).mockResolvedValue(session);
+    mocks.assignmentFindUnique.mockResolvedValue({
+      id: 99,
+      case: { projectId: 1, name: "Login case" },
+      sharedDataSet: { name: "Credentials dataset" },
+    });
+    mocks.userHasAreaPermission.mockResolvedValue(false);
+
+    const res = await DELETE(...buildDelete("10"));
+
+    expect(res.status).toBe(403);
+    expect(mocks.userHasAreaPermission).toHaveBeenCalledWith(
+      "user-1",
+      1,
+      "TestCaseRepository",
+      "canAddEdit"
+    );
+    expect(mocks.txAssignmentDelete).not.toHaveBeenCalled();
   });
 
   it("hard-deletes the assignment and emits an audit event", async () => {

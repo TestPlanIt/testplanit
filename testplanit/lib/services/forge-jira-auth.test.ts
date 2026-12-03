@@ -1,14 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { mockDb } = vi.hoisted(() => ({
+const { mockDb, mockUserHasProjectAccess } = vi.hoisted(() => ({
   mockDb: {
     integration: { findMany: vi.fn() },
     user: { findFirst: vi.fn() },
-    projects: { findFirst: vi.fn() },
   },
+  mockUserHasProjectAccess: vi.fn(),
 }));
 
 vi.mock("@/lib/db", () => ({ baseDb: mockDb }));
+vi.mock("~/lib/services/projectAccess", () => ({
+  userHasProjectAccess: mockUserHasProjectAccess,
+}));
 
 import {
   authenticateForgeIntegration,
@@ -41,7 +44,7 @@ describe("forge-jira-auth", () => {
 
     it("matches the stored forgeApiKey constant-time", async () => {
       mockDb.integration.findMany.mockResolvedValue([
-        { id: 7, settings: { forgeApiKey: FORGE_KEY } },
+        { id: 7, forgeApiKey: FORGE_KEY },
       ]);
       const result = await authenticateForgeIntegration(FORGE_KEY);
       expect(result).toEqual({ id: 7 });
@@ -49,7 +52,7 @@ describe("forge-jira-auth", () => {
 
     it("returns null when no stored key matches", async () => {
       mockDb.integration.findMany.mockResolvedValue([
-        { id: 7, settings: { forgeApiKey: FORGE_KEY } },
+        { id: 7, forgeApiKey: FORGE_KEY },
       ]);
       expect(
         await authenticateForgeIntegration("wrong-key-1234567")
@@ -58,17 +61,29 @@ describe("forge-jira-auth", () => {
 
     it("rejects a key of different length (no length leak)", async () => {
       mockDb.integration.findMany.mockResolvedValue([
-        { id: 7, settings: { forgeApiKey: FORGE_KEY } },
+        { id: 7, forgeApiKey: FORGE_KEY },
       ]);
       expect(await authenticateForgeIntegration("short")).toBeNull();
     });
 
     it("ignores integrations without a stored key", async () => {
       mockDb.integration.findMany.mockResolvedValue([
-        { id: 1, settings: null },
-        { id: 2, settings: {} },
+        { id: 1, forgeApiKey: null },
+        { id: 2, forgeApiKey: "" },
       ]);
       expect(await authenticateForgeIntegration(FORGE_KEY)).toBeNull();
+    });
+
+    it("reads the key from its own column, never from settings", async () => {
+      mockDb.integration.findMany.mockResolvedValue([
+        { id: 1, forgeApiKey: null, settings: { forgeApiKey: FORGE_KEY } },
+      ]);
+      expect(await authenticateForgeIntegration(FORGE_KEY)).toBeNull();
+      expect(mockDb.integration.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          select: { id: true, forgeApiKey: true },
+        })
+      );
     });
   });
 
@@ -125,35 +140,21 @@ describe("forge-jira-auth", () => {
   });
 
   describe("forgeUserHasProjectAccess", () => {
-    const adminUser = {
-      id: "a1",
-      name: "Admin",
-      email: "a@x.com",
-      access: "ADMIN",
-    };
     const memberUser = {
       id: "m1",
       name: "Member",
       email: "m@x.com",
-      access: "MEMBER",
+      access: "USER",
     };
 
-    it("uses the simple where for admins", async () => {
-      mockDb.projects.findFirst.mockResolvedValue({ id: 5 });
-      expect(await forgeUserHasProjectAccess(adminUser, 5)).toBe(true);
-      expect(mockDb.projects.findFirst).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: { id: 5, isDeleted: false },
-        })
-      );
-    });
-
-    it("returns false when a non-admin has no access path", async () => {
-      mockDb.projects.findFirst.mockResolvedValue(null);
-      expect(await forgeUserHasProjectAccess(memberUser, 9)).toBe(false);
-      const arg = mockDb.projects.findFirst.mock.calls[0][0];
-      expect(arg.where.OR).toBeDefined();
-    });
+    it.each([true, false])(
+      "answers what the shared project access check answers (%s)",
+      async (answer) => {
+        mockUserHasProjectAccess.mockResolvedValue(answer);
+        expect(await forgeUserHasProjectAccess(memberUser, 9)).toBe(answer);
+        expect(mockUserHasProjectAccess).toHaveBeenCalledWith(memberUser, 9);
+      }
+    );
   });
 
   describe("authenticateForgeWrite", () => {
@@ -167,7 +168,7 @@ describe("forge-jira-auth", () => {
 
     it("403s when the key is valid but the user isn't linked", async () => {
       mockDb.integration.findMany.mockResolvedValue([
-        { id: 3, settings: { forgeApiKey: FORGE_KEY } },
+        { id: 3, forgeApiKey: FORGE_KEY },
       ]);
       mockDb.user.findFirst.mockResolvedValue(null);
       const result = await authenticateForgeWrite(
@@ -181,7 +182,7 @@ describe("forge-jira-auth", () => {
 
     it("403s when the linked user lacks project access", async () => {
       mockDb.integration.findMany.mockResolvedValue([
-        { id: 3, settings: { forgeApiKey: FORGE_KEY } },
+        { id: 3, forgeApiKey: FORGE_KEY },
       ]);
       mockDb.user.findFirst.mockResolvedValue({
         id: "u9",
@@ -189,7 +190,7 @@ describe("forge-jira-auth", () => {
         email: "n@x.com",
         access: "MEMBER",
       });
-      mockDb.projects.findFirst.mockResolvedValue(null);
+      mockUserHasProjectAccess.mockResolvedValue(false);
       const result = await authenticateForgeWrite(
         mockHeaders({
           "X-Forge-Api-Key": FORGE_KEY,
@@ -202,7 +203,7 @@ describe("forge-jira-auth", () => {
 
     it("returns ok with integration + user when everything checks out", async () => {
       mockDb.integration.findMany.mockResolvedValue([
-        { id: 3, settings: { forgeApiKey: FORGE_KEY } },
+        { id: 3, forgeApiKey: FORGE_KEY },
       ]);
       mockDb.user.findFirst.mockResolvedValue({
         id: "u9",
@@ -210,7 +211,7 @@ describe("forge-jira-auth", () => {
         email: "ok@x.com",
         access: "MEMBER",
       });
-      mockDb.projects.findFirst.mockResolvedValue({ id: 42 });
+      mockUserHasProjectAccess.mockResolvedValue(true);
       const result = await authenticateForgeWrite(
         mockHeaders({
           "X-Forge-Api-Key": FORGE_KEY,

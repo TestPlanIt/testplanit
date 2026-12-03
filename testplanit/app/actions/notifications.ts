@@ -3,7 +3,6 @@
 import { revalidatePath } from "next/cache";
 import { runWithAuditContext } from "~/lib/auditContext";
 import { baseDb } from "~/lib/db";
-import { NotificationService } from "~/lib/services/notificationService";
 import { getServerAuthSession } from "~/server/auth";
 
 export async function markNotificationAsRead(notificationId: string) {
@@ -15,7 +14,7 @@ export async function markNotificationAsRead(notificationId: string) {
   return runWithAuditContext({ userId: session.user.id }, async () => {
     try {
       const notification = await baseDb.notification.update({
-        where: { id: notificationId },
+        where: { id: notificationId, userId: session.user.id },
         data: { isRead: true },
       });
 
@@ -37,7 +36,7 @@ export async function markNotificationAsUnread(notificationId: string) {
   return runWithAuditContext({ userId: session.user.id }, async () => {
     try {
       const notification = await baseDb.notification.update({
-        where: { id: notificationId },
+        where: { id: notificationId, userId: session.user.id },
         data: { isRead: false },
       });
 
@@ -59,7 +58,7 @@ export async function deleteNotification(notificationId: string) {
   return runWithAuditContext({ userId: session.user.id }, async () => {
     try {
       const notification = await baseDb.notification.update({
-        where: { id: notificationId },
+        where: { id: notificationId, userId: session.user.id },
         data: { isDeleted: true },
       });
 
@@ -142,25 +141,5 @@ export async function getUnreadNotificationCount() {
   } catch (error) {
     console.error("Failed to get notification count:", error);
     return 0;
-  }
-}
-
-export async function createUserRegistrationNotification(
-  newUserName: string,
-  newUserEmail: string,
-  newUserId: string,
-  registrationMethod: "form" | "sso"
-) {
-  try {
-    await NotificationService.createUserRegistrationNotification(
-      newUserName,
-      newUserEmail,
-      newUserId,
-      registrationMethod
-    );
-    return { success: true };
-  } catch (error) {
-    console.error("Failed to create user registration notification:", error);
-    return { success: false, error: "Failed to create notification" };
   }
 }

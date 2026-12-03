@@ -6,13 +6,14 @@ import type {
   RepositoryCasesSelect,
   RepositoryCasesWhereInput,
 } from "~/zenstack/input";
-import { baseDb } from "~/lib/db";
 import {
   filterOrphanedFieldValues,
   matchesPostFetchFilters,
   type PostFetchFilter,
 } from "~/lib/repositoryCaseFieldMatchers";
 import { reviveWhereFromTransport } from "~/lib/repository/whereTransport";
+import { userHasProjectAccess } from "~/lib/services/projectAccess";
+import { getEnhancedDb } from "~/lib/auth/utils";
 import { resolveSharedSteps } from "~/lib/utils/resolveSharedSteps";
 import { getServerAuthSession } from "~/server/auth";
 
@@ -21,7 +22,7 @@ interface FetchCasesArgs {
   orderBy: NonNullable<RepositoryCasesFindManyArgs["orderBy"]>;
   where: RepositoryCasesWhereInput;
   scope?: "allFiltered" | "allProject"; // Add scope indicator
-  projectId?: number; // Add projectId, needed for allProject scope
+  projectId?: number; // The project being exported; required
   // Active text/link/steps operator filters — SQL can only pre-filter these
   // (value-not-null); the real row selection happens via the shared matchers,
   // exactly as the table hooks apply them.
@@ -211,6 +212,16 @@ export async function fetchAllCasesForExport(
     return { success: false, error: "User not authenticated", data: [] };
   }
 
+  // The query runs on the raw client with the caller's where, so the project
+  // is checked here and every read is pinned to it.
+  const projectId = args.projectId;
+  if (typeof projectId !== "number" || !Number.isInteger(projectId)) {
+    return { success: false, error: "projectId is required", data: [] };
+  }
+  if (!(await userHasProjectAccess(session.user, projectId))) {
+    return { success: false, error: "Project not found", data: [] };
+  }
+
   try {
     // The client's where carries ZenStack's Json-null sentinels, which React
     // Flight cannot encode — without this they arrive as opaque temporary
@@ -220,14 +231,8 @@ export async function fetchAllCasesForExport(
 
     // If scope is allProject, override the where clause
     if (args.scope === "allProject") {
-      if (!args.projectId) {
-        console.error(
-          "Server Action Error: projectId is required for 'allProject' scope."
-        );
-        return { success: false, error: "projectId is required", data: [] };
-      }
       finalWhereClause = {
-        projectId: args.projectId,
+        projectId,
         isDeleted: false, // Ensure basic filters are applied
         isArchived: false, // Might want to include archived? Check requirements.
         // Add any other essential base conditions if needed
@@ -241,14 +246,19 @@ export async function fetchAllCasesForExport(
       //   "Server Action: Fetching FILTERED cases for export with where clause:",
       //   args.where
       // );
-      if (args.searchCaseIds) {
-        finalWhereClause = {
-          AND: [finalWhereClause, { id: { in: args.searchCaseIds } }],
-        };
-      }
+      finalWhereClause = {
+        AND: [
+          finalWhereClause,
+          { projectId },
+          ...(args.searchCaseIds ? [{ id: { in: args.searchCaseIds } }] : []),
+        ],
+      };
     }
 
-    let allDataRaw = await baseDb.repositoryCases.findMany({
+    // The where comes from the caller, so it runs on the policy client: a
+    // filter on a field the caller may not read cannot be used to probe it.
+    const db = await getEnhancedDb(session);
+    let allDataRaw = await db.repositoryCases.findMany({
       where: finalWhereClause, // Use the determined where clause
       orderBy: args.orderBy,
       select: exportSelectClause,

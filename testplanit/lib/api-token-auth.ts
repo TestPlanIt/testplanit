@@ -247,6 +247,38 @@ export async function authenticateApiToken(
 }
 
 /**
+ * Whether `token` belongs to an active, unexpired API token of an active user
+ * with API access. The proxy counts only these against the API rate limit, so
+ * requests with made-up tokens cannot use up the instance's quota.
+ */
+export async function isLiveApiToken(token: string): Promise<boolean> {
+  if (!isValidTokenFormat(token)) return false;
+  const tokenHash = hashToken(token);
+
+  const cached = await getCachedTokenInfo(tokenHash);
+  if (cached) {
+    return !cached.expiresAt || new Date(cached.expiresAt) >= new Date();
+  }
+
+  const apiToken = await baseDb.apiToken.findUnique({
+    where: { token: tokenHash },
+    select: {
+      isActive: true,
+      expiresAt: true,
+      user: { select: { isActive: true, isDeleted: true, isApi: true } },
+    },
+  });
+  return (
+    !!apiToken &&
+    apiToken.isActive &&
+    (!apiToken.expiresAt || apiToken.expiresAt >= new Date()) &&
+    apiToken.user.isActive &&
+    !apiToken.user.isDeleted &&
+    apiToken.user.isApi
+  );
+}
+
+/**
  * Check if a request has a Bearer token (without validating it)
  * Used by middleware to detect API token requests
  */

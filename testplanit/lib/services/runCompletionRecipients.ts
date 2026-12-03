@@ -57,48 +57,47 @@ export async function resolveRunCompletionRecipients(
     }
   }
 
-  // 2. The system-access override: ADMIN unconditionally, PROJECTADMIN unless
-  //    this project denies them.
-  const [admins, project] = await Promise.all([
-    baseDb.user.findMany({
-      where: {
-        isActive: true,
-        isDeleted: false,
-        access: { in: ["ADMIN", "PROJECTADMIN"] },
-      },
-      select: { id: true, access: true },
-    }),
-    baseDb.projects.findUnique({
-      where: { id: projectId },
-      select: { defaultAccessType: true },
-    }),
-  ]);
+  // 2. The system-access override: ADMIN unconditionally, PROJECTADMIN on a
+  //    project they are assigned to unless their own row denies them.
+  const admins = await baseDb.user.findMany({
+    where: {
+      isActive: true,
+      isDeleted: false,
+      access: { in: ["ADMIN", "PROJECTADMIN"] },
+    },
+    select: { id: true, access: true },
+  });
 
   const projectAdminIds = admins
     .filter((u) => u.access === "PROJECTADMIN")
     .map((u) => u.id);
 
-  const deniedProjectAdminIds = new Set(
+  const [assignedRows, deniedRows] =
     projectAdminIds.length === 0
-      ? []
-      : (
-          await baseDb.userProjectPermission.findMany({
+      ? [[], []]
+      : await Promise.all([
+          baseDb.projectAssignment.findMany({
+            where: { projectId, userId: { in: projectAdminIds } },
+            select: { userId: true },
+          }),
+          baseDb.userProjectPermission.findMany({
             where: {
               projectId,
               userId: { in: projectAdminIds },
               accessType: "NO_ACCESS",
             },
             select: { userId: true },
-          })
-        ).map((r) => r.userId)
-  );
-
-  const projectDeniesByDefault = project?.defaultAccessType === "NO_ACCESS";
+          }),
+        ]);
+  const assignedProjectAdminIds = new Set(assignedRows.map((r) => r.userId));
+  const deniedProjectAdminIds = new Set(deniedRows.map((r) => r.userId));
 
   for (const user of admins) {
-    if (user.access === "ADMIN") {
-      recipients.add(user.id);
-    } else if (!projectDeniesByDefault && !deniedProjectAdminIds.has(user.id)) {
+    if (
+      user.access === "ADMIN" ||
+      (assignedProjectAdminIds.has(user.id) &&
+        !deniedProjectAdminIds.has(user.id))
+    ) {
       recipients.add(user.id);
     }
   }

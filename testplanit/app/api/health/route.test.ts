@@ -197,6 +197,41 @@ describe("GET /api/health", () => {
     });
   });
 
+  describe("Error details", () => {
+    it("does not pass any dependency's error text to the caller", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      mockDbQueryRaw.mockRejectedValue(
+        new Error('password authentication failed for user "tpi" at db-1:5432')
+      );
+      mockValkeyConnection.ping.mockRejectedValue(
+        new Error("connect ECONNREFUSED 10.0.0.7:6379")
+      );
+      mockEsClientPing.mockRejectedValue(new Error("es-internal:9200 down"));
+      mockS3Send.mockRejectedValue(
+        new Error("NoSuchBucket: tpi-secret-bucket")
+      );
+
+      const response = await GET();
+      const text = await response.text();
+
+      for (const detail of [
+        "tpi",
+        "db-1",
+        "10.0.0.7",
+        "es-internal",
+        "bucket",
+      ]) {
+        expect(text).not.toContain(detail);
+      }
+      const data = JSON.parse(text);
+      expect(data.checks.redis.message).toBe("Redis/Valkey check failed");
+      expect(data.checks.elasticsearch.message).toBe(
+        "Elasticsearch check failed"
+      );
+      expect(data.checks.storage.message).toBe("Storage check failed");
+    });
+  });
+
   describe("Unhealthy state", () => {
     it("returns 503 with status unhealthy when database is down", async () => {
       mockDbQueryRaw.mockRejectedValue(new Error("DB connection failed"));
@@ -207,7 +242,8 @@ describe("GET /api/health", () => {
       expect(response.status).toBe(503);
       expect(data.status).toBe("unhealthy");
       expect(data.checks.database.status).toBe("error");
-      expect(data.checks.database.message).toBe("DB connection failed");
+      // The driver's message can name hosts and users; it is only logged.
+      expect(data.checks.database.message).toBe("Database check failed");
     });
   });
 

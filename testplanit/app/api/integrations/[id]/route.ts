@@ -10,6 +10,10 @@ import {
   withoutJiraDetectedSettings,
 } from "~/lib/integrations/adapters/jiraDeployment";
 import { IntegrationManager } from "~/lib/integrations/IntegrationManager";
+import {
+  parseForgeApiKeyInput,
+  withoutForgeApiKey,
+} from "~/lib/integrations/forgeApiKey";
 import { authOptions } from "~/server/auth";
 
 /**
@@ -118,6 +122,10 @@ export const PUT = withAuditContext(
 
       const body = await request.json();
       const { name, authType, status, settings, credentials } = body;
+      const forgeApiKey = parseForgeApiKeyInput(body.forgeApiKey);
+      if (!forgeApiKey.ok) {
+        return NextResponse.json({ error: forgeApiKey.error }, { status: 400 });
+      }
 
       const updateData: any = {};
       if (name !== undefined) updateData.name = name;
@@ -128,7 +136,9 @@ export const PUT = withAuditContext(
       const { id } = await params;
 
       const existing =
-        credentials !== undefined || settings !== undefined
+        credentials !== undefined ||
+        settings !== undefined ||
+        forgeApiKey.value !== undefined
           ? await baseDb.integration.findUnique({
               where: { id: parseInt(id) },
               select: { credentials: true, provider: true, settings: true },
@@ -158,10 +168,13 @@ export const PUT = withAuditContext(
       }
 
       if (updateData.settings !== undefined) {
-        updateData.settings = withStoredSignInSettings(
-          updateData.settings,
-          storedSettings
+        updateData.settings = withoutForgeApiKey(
+          withStoredSignInSettings(updateData.settings, storedSettings)
         );
+      }
+
+      if (isJira && forgeApiKey.value !== undefined) {
+        updateData.forgeApiKey = forgeApiKey.value;
       }
 
       // Encrypt credentials if provided.

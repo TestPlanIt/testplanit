@@ -12,6 +12,7 @@ const {
   mockDbLlmProviderConfigFindFirst,
   mockDbRepositoryFoldersFindMany,
   mockDbRepositoryCasesFindMany,
+  mockUserHasProjectAccess,
 } = vi.hoisted(() => ({
   mockGetServerSession: vi.fn(),
   mockLlmManagerGetInstance: vi.fn(),
@@ -22,6 +23,7 @@ const {
   mockDbLlmProviderConfigFindFirst: vi.fn(),
   mockDbRepositoryFoldersFindMany: vi.fn(),
   mockDbRepositoryCasesFindMany: vi.fn(),
+  mockUserHasProjectAccess: vi.fn(),
 }));
 
 // ─── Mocks ───────────────────────────────────────────────────────────────────
@@ -61,6 +63,10 @@ vi.mock("@/lib/db", () => ({
       findMany: (...args: any[]) => mockDbRepositoryCasesFindMany(...args),
     },
   },
+}));
+
+vi.mock("~/lib/services/projectAccess", () => ({
+  userHasProjectAccess: (...args: any[]) => mockUserHasProjectAccess(...args),
 }));
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -109,6 +115,7 @@ describe("POST /api/llm/generate-test-cases", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    mockUserHasProjectAccess.mockResolvedValue(true);
 
     mockManager = {
       resolveIntegration: mockResolveIntegration,
@@ -156,6 +163,23 @@ describe("POST /api/llm/generate-test-cases", () => {
       totalTokens: 300,
       finishReason: "stop",
     });
+  });
+
+  it("answers 404 without generating when the user cannot open the project", async () => {
+    mockGetServerSession.mockResolvedValue({
+      user: { id: "user-1", access: "USER" },
+    });
+    mockUserHasProjectAccess.mockResolvedValue(false);
+
+    const { POST } = await import("./route");
+    const response = await POST(makeRequest());
+
+    expect(response.status).toBe(404);
+    expect(mockUserHasProjectAccess).toHaveBeenCalledWith(
+      { id: "user-1", access: "USER" },
+      1
+    );
+    expect(mockChat).not.toHaveBeenCalled();
   });
 
   // ── Test 1 (RETRY-02): SYNC_RETRY_PROFILE constant has correct shape ───────
@@ -302,6 +326,7 @@ describe("TOKEN-05: prompt budget estimation and truncation", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    mockUserHasProjectAccess.mockResolvedValue(true);
 
     mockManager = {
       resolveIntegration: mockResolveIntegration,
@@ -625,6 +650,7 @@ describe("TOKEN-05: prompt budget estimation and truncation", () => {
 describe("CR-03: includeParameters admin gate (T-06-04-01)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockUserHasProjectAccess.mockResolvedValue(true);
 
     mockLlmManagerGetInstance.mockReturnValue({
       resolveIntegration: mockResolveIntegration,

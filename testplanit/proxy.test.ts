@@ -31,9 +31,27 @@ vi.mock("~/lib/session-cache", () => ({
   getCachedSessionUser: vi.fn(),
 }));
 
+// Mock the live-token lookup the rate limit uses, and the limiter itself, so
+// tests reach neither the database nor Valkey.
+vi.mock("~/lib/api-token-auth", () => ({
+  extractBearerToken: (request: NextRequest) =>
+    request.headers.get("authorization")?.slice("Bearer ".length) ?? null,
+  isLiveApiToken: vi.fn(async () => true),
+}));
+vi.mock("~/lib/api-rate-limit", () => ({
+  checkApiRateLimit: vi.fn(async () => ({
+    allowed: true,
+    limit: 1000,
+    remaining: 999,
+    resetAt: Math.floor(Date.now() / 1000) + 3600,
+  })),
+}));
+
 import { getToken } from "next-auth/jwt";
+import { checkApiRateLimit } from "~/lib/api-rate-limit";
+import { isLiveApiToken } from "~/lib/api-token-auth";
 import { getCachedSessionUser } from "~/lib/session-cache";
-import middlewareWithPreferences from "./proxy";
+import middlewareWithPreferences, { config } from "./proxy";
 
 const mockGetToken = getToken as ReturnType<typeof vi.fn>;
 const mockGetCachedSessionUser = getCachedSessionUser as ReturnType<
@@ -1301,14 +1319,96 @@ describe("API access while a sign-in step is still owed", () => {
     expect(response.status).toBe(403);
   });
 
-  it("leaves API-token requests to the route's own authentication", async () => {
-    const response = await callApi(
-      "/api/model/projects/findMany",
-      { twoFactorRequired: true, twoFactorVerified: false },
-      { authorization: "Bearer tpi_abcdefghijklmnopqrstuvwxyz" }
+  it("leaves a request with only an API token to the route's own authentication", async () => {
+    mockGetToken.mockResolvedValue(null);
+    const response = await middlewareWithPreferences(
+      createMockRequest("/api/model/projects/findMany", {
+        authorization: "Bearer tpi_abcdefghijklmnopqrstuvwxyz",
+      })
     );
 
     expect(response.status).not.toBe(403);
+  });
+
+  it("still refuses a session that owes a step when an API token header rides along", async () => {
+    const response = await callApi(
+      "/api/model/projects/findMany",
+      { twoFactorRequired: true, twoFactorVerified: false },
+      { ...sameOrigin, authorization: "Bearer tpi_madeup" }
+    );
+
+    expect(response.status).toBe(403);
+    expect(await response.json()).toMatchObject({
+      code: "SIGN_IN_INCOMPLETE",
+    });
+  });
+
+  it("still applies the external API rule to a session sent with an API token header", async () => {
+    const response = await callApi(
+      "/api/model/projects/findMany",
+      {},
+      { authorization: "Bearer tpi_madeup" }
+    );
+
+    expect(response.status).toBe(403);
+    expect(await response.json()).toMatchObject({
+      error: "External API access not enabled for this account",
+    });
+  });
+});
+
+describe("API rate limit", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    process.env.NEXTAUTH_SECRET = "test-secret";
+    mockGetToken.mockResolvedValue(null);
+  });
+
+  afterEach(() => {
+    delete process.env.NEXTAUTH_SECRET;
+  });
+
+  it("counts a request with a live API token", async () => {
+    vi.mocked(isLiveApiToken).mockResolvedValue(true);
+    const response = await middlewareWithPreferences(
+      createMockRequest("/api/model/projects/findMany", {
+        authorization: "Bearer tpi_live",
+      })
+    );
+
+    expect(checkApiRateLimit).toHaveBeenCalledTimes(1);
+    expect(response.headers.get("X-RateLimit-Limit")).toBe("1000");
+  });
+
+  it("does not let a made-up token use up the quota", async () => {
+    vi.mocked(isLiveApiToken).mockResolvedValue(false);
+    const response = await middlewareWithPreferences(
+      createMockRequest("/api/model/projects/findMany", {
+        authorization: "Bearer tpi_madeup",
+      })
+    );
+
+    expect(isLiveApiToken).toHaveBeenCalledWith("tpi_madeup");
+    expect(checkApiRateLimit).not.toHaveBeenCalled();
+    expect(response.status).not.toBe(429);
+  });
+
+  it("does not look up a request without an API token", async () => {
+    await middlewareWithPreferences(
+      createMockRequest("/api/model/projects/findMany")
+    );
+
+    expect(isLiveApiToken).not.toHaveBeenCalled();
+    expect(checkApiRateLimit).not.toHaveBeenCalled();
+  });
+});
+
+describe("proxy matcher", () => {
+  it("runs on server action calls to dotted page paths", () => {
+    expect(config.matcher).toContainEqual({
+      source: "/((?!_next|_vercel|favicon.ico|scim).*)",
+      has: [{ type: "header", key: "next-action" }],
+    });
   });
 });
 

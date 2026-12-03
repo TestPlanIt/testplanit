@@ -31,10 +31,7 @@ export async function getAlertProjectPermissions(
   await Promise.all(
     unique.map(async (projectId) => {
       const access = await resolveEffectiveProjectAccess(userId, projectId);
-      const isProjectAdmin =
-        access.isSystemAdmin ||
-        access.isProjectAdmin ||
-        (access.isSystemProjectAdmin && !access.accessDenied);
+      const isProjectAdmin = access.isSystemAdmin || access.isProjectAdmin;
       const area = areaPermissionsFrom(access, ApplicationArea.Alerts);
       result[projectId] = {
         canCreate: isProjectAdmin || area.canAddEdit,

@@ -3,6 +3,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const {
   mockGetServerAuthSession,
   mockFindUniqueMapping,
+  mockFindProjectIntegration,
+  mockFindIntegration,
+  mockIsProjectAdminFor,
   mockTx,
   mockAuditedTransaction,
 } = vi.hoisted(() => {
@@ -12,12 +15,21 @@ const {
       update: vi.fn().mockResolvedValue({}),
       count: vi.fn(),
     },
-    projectIntegration: { update: vi.fn().mockResolvedValue({}) },
+    projectIntegration: {
+      update: vi.fn().mockResolvedValue({}),
+      delete: vi.fn().mockResolvedValue({}),
+      findFirst: vi.fn().mockResolvedValue(null),
+      updateMany: vi.fn().mockResolvedValue({ count: 0 }),
+      create: vi.fn().mockResolvedValue({}),
+    },
     webhookConfig: { deleteMany: vi.fn().mockResolvedValue({ count: 0 }) },
   };
   return {
     mockGetServerAuthSession: vi.fn(),
     mockFindUniqueMapping: vi.fn(),
+    mockFindProjectIntegration: vi.fn(),
+    mockFindIntegration: vi.fn(),
+    mockIsProjectAdminFor: vi.fn(),
     mockTx,
     mockAuditedTransaction: vi.fn(async (fn: (tx: typeof mockTx) => any) =>
       fn(mockTx)
@@ -37,11 +49,19 @@ vi.mock("~/lib/audit/auditedTransaction", () => ({
 vi.mock("~/lib/db", () => ({
   baseDb: {
     integrationProject: { findFirst: mockFindUniqueMapping },
-    projects: { findFirst: vi.fn() },
+    projectIntegration: { findFirst: mockFindProjectIntegration },
+    integration: { findFirst: mockFindIntegration },
   },
 }));
+vi.mock("~/lib/services/areaPermission", () => ({
+  isProjectAdminFor: mockIsProjectAdminFor,
+}));
 
-import { removeIntegrationProjectMapping } from "./project-integration";
+import {
+  removeIntegrationProjectMapping,
+  removeProjectIntegration,
+  switchProjectIntegration,
+} from "./project-integration";
 
 const mapping = (isDefault: boolean) => ({
   id: "ip-1",
@@ -107,5 +127,97 @@ describe("removeIntegrationProjectMapping — default hand-over", () => {
     expect(result.success).toBe(true);
     expect(mockTx.integrationProject.findFirst).not.toHaveBeenCalled();
     expect(mockTx.integrationProject.update).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("project integration actions — who may manage them", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockGetServerAuthSession.mockResolvedValue({
+      user: { id: "member", access: "USER" },
+    });
+    mockIsProjectAdminFor.mockResolvedValue(false);
+    mockFindUniqueMapping.mockResolvedValue(mapping(false));
+    mockFindProjectIntegration.mockResolvedValue({ projectId: 9 });
+    mockFindIntegration.mockResolvedValue({ id: 3, provider: "JIRA" });
+    mockTx.integrationProject.count.mockResolvedValue(1);
+  });
+
+  it("refuses a caller who is not signed in", async () => {
+    mockGetServerAuthSession.mockResolvedValue(null);
+
+    expect((await removeIntegrationProjectMapping("ip-1")).error).toBe(
+      "Unauthorized"
+    );
+    expect((await removeProjectIntegration("pi-1")).error).toBe("Unauthorized");
+    expect(
+      (await switchProjectIntegration({ projectId: 9, integrationId: 3 })).error
+    ).toBe("Unauthorized");
+    expect(mockAuditedTransaction).not.toHaveBeenCalled();
+  });
+
+  it("refuses a project member who does not administer the project", async () => {
+    expect(await removeIntegrationProjectMapping("ip-1")).toMatchObject({
+      success: false,
+      error: "Forbidden",
+    });
+    expect(await removeProjectIntegration("pi-1")).toMatchObject({
+      success: false,
+      error: "Forbidden",
+    });
+    expect(
+      await switchProjectIntegration({ projectId: 9, integrationId: 3 })
+    ).toMatchObject({ success: false, error: "Forbidden" });
+
+    expect(mockIsProjectAdminFor).toHaveBeenCalledWith("member", 9);
+    expect(mockIsProjectAdminFor).toHaveBeenCalledTimes(3);
+    expect(mockAuditedTransaction).not.toHaveBeenCalled();
+  });
+
+  it("lets a project admin manage the project's integration", async () => {
+    mockIsProjectAdminFor.mockResolvedValue(true);
+
+    expect((await removeIntegrationProjectMapping("ip-1")).success).toBe(true);
+    expect((await removeProjectIntegration("pi-1")).success).toBe(true);
+    expect(
+      (await switchProjectIntegration({ projectId: 9, integrationId: 3 }))
+        .success
+    ).toBe(true);
+    expect(mockAuditedTransaction).toHaveBeenCalledTimes(3);
+  });
+
+  it("lets a system admin through without walking the ladder", async () => {
+    mockGetServerAuthSession.mockResolvedValue({
+      user: { id: "admin", access: "ADMIN" },
+    });
+
+    expect(
+      (await switchProjectIntegration({ projectId: 9, integrationId: 3 }))
+        .success
+    ).toBe(true);
+    expect(mockIsProjectAdminFor).not.toHaveBeenCalled();
+  });
+
+  it("checks the project the integration row belongs to, not one the caller names", async () => {
+    mockFindProjectIntegration.mockResolvedValue({ projectId: 12 });
+
+    await removeProjectIntegration("pi-of-another-project");
+
+    expect(mockIsProjectAdminFor).toHaveBeenCalledWith("member", 12);
+    expect(mockTx.projectIntegration.delete).not.toHaveBeenCalled();
+  });
+
+  it("refuses a project id that is not a number", async () => {
+    mockGetServerAuthSession.mockResolvedValue({
+      user: { id: "admin", access: "ADMIN" },
+    });
+
+    const result = await switchProjectIntegration({
+      projectId: "9" as unknown as number,
+      integrationId: 3,
+    });
+
+    expect(result).toMatchObject({ success: false, error: "Forbidden" });
+    expect(mockAuditedTransaction).not.toHaveBeenCalled();
   });
 });

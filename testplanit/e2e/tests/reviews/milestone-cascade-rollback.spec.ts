@@ -156,7 +156,8 @@ test.describe("Milestone cascade rollback", () => {
       request,
       url,
       api,
-      createdUserIds
+      createdUserIds,
+      projectId!
     );
     const page = await actorContext.newPage();
     const dialog = page.getByRole("dialog");

@@ -90,8 +90,8 @@ export default defineConfig({
 
   // Retry on CI, and on the prod-build local suite. 8 parallel workers
   // against a single DB / Elasticsearch / webserver instance produces
-  // enough race conditions (ES indexing lag, mutation-then-read races,
-  // access-manifest cache contention) that one retry catches the
+  // enough race conditions (ES indexing lag, mutation-then-read races)
+  // that one retry catches the
   // overwhelming majority of false failures. Real bugs still fail twice.
   retries: isCI ? 2 : useProdBuild ? 1 : 0,
 

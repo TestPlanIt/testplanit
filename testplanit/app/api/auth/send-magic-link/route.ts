@@ -1,10 +1,17 @@
 import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { getAppBaseUrl } from "~/lib/auth-security";
+import { checkRateLimit, getAppBaseUrl } from "~/lib/auth-security";
+import { extractAuditContextFromRequest } from "~/lib/auditContext";
 import { withAuditContext } from "~/lib/auditContextWrappers";
 import { baseDb } from "~/lib/db";
+import { isMagicLinkSignInEnabled } from "~/lib/passwordless";
 import { auditAuthEvent } from "~/lib/services/auditLog";
 import { absoluteAppUrl } from "~/lib/appUrl";
+
+const SENT_RESPONSE = {
+  success: true,
+  message: "If a user with that email exists, a magic link has been sent",
+};
 
 /**
  * POST /api/auth/send-magic-link
@@ -15,16 +22,92 @@ import { absoluteAppUrl } from "~/lib/appUrl";
  * Body:
  * - email: The email address to send the magic link to
  * - callbackUrl: Optional callback URL (defaults to home page)
+ *
+ * Anyone can call it, so it works only while Magic Link sign-in is turned on,
+ * is throttled per address (sharing the sign-in page's per-address budget),
+ * and answers the same whether or not an account exists: the account lookup
+ * and the email run after the response.
  */
 export const POST = withAuditContext(async (req: NextRequest) => {
+  let email: unknown;
+  let callbackUrl: unknown;
   try {
-    const body = await req.json();
-    const { email, callbackUrl = "/" } = body;
+    ({ email, callbackUrl = "/" } = await req.json());
+  } catch {
+    return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+  }
 
-    if (!email) {
-      return NextResponse.json({ error: "Email is required" }, { status: 400 });
-    }
+  if (typeof email !== "string" || !email.trim()) {
+    return NextResponse.json({ error: "Email is required" }, { status: 400 });
+  }
+  if (typeof callbackUrl !== "string") {
+    callbackUrl = "/";
+  }
 
+  if (!(await isMagicLinkSignInEnabled(baseDb))) {
+    return NextResponse.json(
+      { error: "Magic link sign-in is not enabled" },
+      { status: 403 }
+    );
+  }
+
+  const ip = extractAuditContextFromRequest(req).ipAddress ?? "unknown";
+  // Both counted every time (see passwordless/request). The per-address key
+  // is the sign-in page's, so the two routes share one budget.
+  const [ipAllowed, emailAllowed] = await Promise.all([
+    checkRateLimit(`magic-link:send:ip:${ip}`, {
+      windowMs: 60_000,
+      maxAttempts: 10,
+    }),
+    checkRateLimit(`passwordless:request:email:${email.toLowerCase()}`, {
+      windowMs: 60_000,
+      maxAttempts: 3,
+    }),
+  ]);
+  if (!ipAllowed || !emailAllowed) {
+    return NextResponse.json(
+      { error: "Too many requests. Please wait a moment and try again." },
+      { status: 429 }
+    );
+  }
+
+  const secret = process.env.NEXTAUTH_SECRET;
+  if (!secret) {
+    console.error("Failed to send magic link: NEXTAUTH_SECRET is not set");
+    return NextResponse.json(
+      { error: "Failed to send magic link" },
+      { status: 500 }
+    );
+  }
+
+  const baseUrl = getAppBaseUrl(req);
+  void sendMagicLink({
+    email,
+    callbackUrl: callbackUrl as string,
+    baseUrl,
+    secret,
+  });
+
+  return NextResponse.json(SENT_RESPONSE);
+});
+
+/**
+ * Looks the account up and emails it a sign-in link. Not awaited by the route,
+ * so a real account takes no longer to answer than an unknown one. Never
+ * throws: failures are logged.
+ */
+async function sendMagicLink({
+  email,
+  callbackUrl,
+  baseUrl,
+  secret,
+}: {
+  email: string;
+  callbackUrl: string;
+  baseUrl: string;
+  secret: string;
+}): Promise<void> {
+  try {
     // Check if user exists and is active. Pull `userPreferences.locale`
     // so the email is rendered in the recipient's language; falls back
     // to en_US. Emails match case-insensitively; an exact-cased row wins
@@ -41,13 +124,7 @@ export const POST = withAuditContext(async (req: NextRequest) => {
         select,
       }));
 
-    if (!user || !user.isActive) {
-      // Still return success to prevent enumeration
-      return NextResponse.json({
-        success: true,
-        message: "If a user with that email exists, a magic link has been sent",
-      });
-    }
+    if (!user || !user.isActive) return;
 
     // Generate a verification token
     const token = crypto.randomBytes(32).toString("hex");
@@ -55,10 +132,6 @@ export const POST = withAuditContext(async (req: NextRequest) => {
 
     // Hash the token before storing - NextAuth uses sha256(token + secret)
     // When user clicks the link, NextAuth hashes the URL token and looks up the hash
-    const secret = process.env.NEXTAUTH_SECRET;
-    if (!secret) {
-      throw new Error("NEXTAUTH_SECRET is not configured");
-    }
     const hashedToken = crypto
       .createHash("sha256")
       .update(`${token}${secret}`)
@@ -72,9 +145,6 @@ export const POST = withAuditContext(async (req: NextRequest) => {
         expires,
       },
     });
-
-    // Build the magic link URL
-    const baseUrl = getAppBaseUrl(req);
 
     // Ensure callbackUrl has a trailing slash for proper routing
     let finalCallbackUrl = absoluteAppUrl(callbackUrl);
@@ -98,25 +168,7 @@ export const POST = withAuditContext(async (req: NextRequest) => {
       requestedEmail: email,
       authMethod: "magic-link",
     });
-
-    return NextResponse.json({
-      success: true,
-      message: "Magic link sent successfully",
-    });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Failed to send magic link:", error);
-    console.error("Error details:", {
-      message: error.message,
-      stack: error.stack,
-      name: error.name,
-    });
-
-    return NextResponse.json(
-      {
-        error: "Failed to send magic link",
-        details: error.message,
-      },
-      { status: 500 }
-    );
   }
-});
+}

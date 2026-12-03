@@ -13,8 +13,9 @@ export interface ProjectAccessRosterEntry {
   name: string;
   email: string | null;
   image: string | null;
+  /** The system access that decides the user's access here; USER when a role does. */
   systemAccess: "ADMIN" | "PROJECTADMIN" | "USER";
-  /** Null for system admins and project admins, whose system access decides. */
+  /** Null for system admins and assigned project admins, whose system access decides. */
   effectiveRole: { id: number; name: string } | null;
   source: ProjectAccessSource;
 }
@@ -25,8 +26,9 @@ export interface ProjectAccessRosterEntry {
  *
  * Membership comes from `getProjectEffectiveMemberIds` plus every active
  * system ADMIN, who reaches any project. System access is reported the way
- * `/api/get-user-permissions` reports it: ADMIN and PROJECTADMIN carry full
- * permissions, so no project role is resolved for them. Everyone else walks
+ * `/api/get-user-permissions` reports it: ADMIN, and PROJECTADMIN on a project
+ * they are assigned to, carry full permissions, so no project role is resolved
+ * for them. Everyone else walks
  * the ladder in `effectiveRole.ts`; a member the ladder cannot resolve to a
  * role (assigned under a NO_ACCESS default, say) cannot open the project and
  * is left out.
@@ -45,8 +47,22 @@ export async function getProjectAccessRoster(
     select: { id: true, name: true, email: true, image: true, access: true },
   });
 
+  const projectAdminIds = users
+    .filter((u) => u.access === "PROJECTADMIN")
+    .map((u) => u.id);
+  const assignedProjectAdminIds = new Set(
+    projectAdminIds.length === 0
+      ? []
+      : (
+          await baseDb.projectAssignment.findMany({
+            where: { projectId, userId: { in: projectAdminIds } },
+            select: { userId: true },
+          })
+        ).map((a) => a.userId)
+  );
+
   const ladderUserIds = users
-    .filter((u) => u.access !== "ADMIN" && u.access !== "PROJECTADMIN")
+    .filter((u) => u.access !== "ADMIN" && !assignedProjectAdminIds.has(u.id))
     .map((u) => u.id);
   const resolutions = await resolveEffectiveProjectAccessForUsers(
     ladderUserIds,
@@ -88,7 +104,7 @@ export async function getProjectAccessRoster(
       });
       continue;
     }
-    if (user.access === "PROJECTADMIN") {
+    if (assignedProjectAdminIds.has(user.id)) {
       entries.push({
         ...base,
         systemAccess: "PROJECTADMIN",

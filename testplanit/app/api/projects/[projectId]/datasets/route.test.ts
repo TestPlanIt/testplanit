@@ -30,10 +30,8 @@ vi.mock("~/lib/auth/utils", () => ({
   })),
 }));
 
-// The POST handler bypasses the enhanced client and uses raw `baseDb`
-// for the actual create (Phase 1 @@deny null-safety workaround). Mock
-// `~/lib/db` so the raw $transaction routes through the same
-// captured `dataSetCreateMock` as the enhanced path.
+// The POST handler creates through `baseDb`. Mock `~/lib/db` so the raw
+// $transaction routes through the same captured `dataSetCreateMock`.
 vi.mock("~/lib/db", () => ({
   baseDb: {
     $transaction: (cb: any) =>
@@ -41,6 +39,12 @@ vi.mock("~/lib/db", () => ({
         dataSet: { create: dataSetCreateMock },
       }),
   },
+}));
+
+const userHasAreaPermissionMock = vi.fn(async (..._args: unknown[]) => true);
+vi.mock("~/lib/services/areaPermission", () => ({
+  userHasAreaPermission: (...args: unknown[]) =>
+    userHasAreaPermissionMock(...args),
 }));
 
 const captureAuditEventMock = vi.fn(
@@ -169,6 +173,30 @@ describe("POST /api/projects/[projectId]/datasets", () => {
     const json = await res.json();
     expect(json.error).toBe("Validation failed");
     expect(Array.isArray(json.details)).toBe(true);
+  });
+
+  it("returns 403 without creating when the user cannot open the project", async () => {
+    (getServerSession as any).mockResolvedValue(mockSession);
+    projectsFindFirstMock.mockResolvedValueOnce(null as any);
+    const [req, ctx] = buildPost("1", { name: "X" });
+    const res = await POST(req, ctx);
+    expect(res.status).toBe(403);
+    expect(dataSetCreateMock).not.toHaveBeenCalled();
+  });
+
+  it("returns 403 without creating when the user lacks Add/Edit on Shared Steps", async () => {
+    (getServerSession as any).mockResolvedValue(mockSession);
+    userHasAreaPermissionMock.mockResolvedValueOnce(false);
+    const [req, ctx] = buildPost("1", { name: "X" });
+    const res = await POST(req, ctx);
+    expect(res.status).toBe(403);
+    expect(userHasAreaPermissionMock).toHaveBeenCalledWith(
+      "user-1",
+      1,
+      "SharedSteps",
+      "canAddEdit"
+    );
+    expect(dataSetCreateMock).not.toHaveBeenCalled();
   });
 
   it("creates a shared dataset with isShared:true and version:1", async () => {

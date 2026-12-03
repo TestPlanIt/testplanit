@@ -1,6 +1,6 @@
 import { DeleteObjectCommand } from "@aws-sdk/client-s3";
 import { getS3Client } from "~/lib/s3Client";
-import { storageKeyForSrc } from "~/lib/storageKeys";
+import { isStorageKeyInFolder, storageKeyForSrc } from "~/lib/storageKeys";
 import { NextRequest, NextResponse } from "next/server";
 import { withAuditContext } from "~/lib/auditContextWrappers";
 import { DELETED_USER_ID } from "~/lib/deletedUser";
@@ -38,6 +38,32 @@ async function deleteS3Object(bucketName: string, key: string) {
     );
     throw error;
   }
+}
+
+// Attachment uploads are stored here (lib/storageUploads.ts and the CLI
+// upload routes). A purge only ever deletes objects in this folder.
+const ATTACHMENT_FOLDER = "uploads/attachments";
+
+/**
+ * Whether any attachment row still points at `key`. Compared by storage key,
+ * not by URL text: one object has many URL spellings (query strings, an
+ * origin, percent-encoding, a path-style endpoint), and an attachment whose
+ * URL spells another row's file differently must not take that file with it.
+ */
+async function attachmentStillUsesKey(key: string): Promise<boolean> {
+  const fileName = key.slice(key.lastIndexOf("/") + 1);
+  const candidates = await db.attachments.findMany({
+    where: {
+      OR: [
+        { url: { contains: fileName } },
+        { url: { contains: encodeURIComponent(fileName) } },
+      ],
+    },
+    select: { url: true },
+  });
+  return candidates.some(
+    (row: { url: string }) => storageKeyForSrc(row.url) === key
+  );
 }
 
 // Coerces the URL segment to the model's primary-key type.
@@ -270,8 +296,9 @@ export const DELETE = withAuditContext(
       });
 
       // The stored file goes with the row, unless the row is an external link
-      // (no file was ever uploaded) or another attachment still points at the
-      // same file — copying a case copies its attachment rows, not the objects.
+      // (no file was ever uploaded), the file is not an attachment upload, or
+      // another attachment still points at the same file — copying a case
+      // copies its attachment rows, not the objects.
       const purgedAttachment = itemToPurge as {
         url?: string;
         mimeType?: string;
@@ -294,14 +321,12 @@ export const DELETE = withAuditContext(
             console.warn(
               `[S3 Delete] Could not determine S3 key from URL: ${attachmentUrl}`
             );
-          } else {
-            const stillReferenced = await db.attachments.findFirst({
-              where: { url: attachmentUrl },
-              select: { id: true },
-            });
-            if (!stillReferenced) {
-              await deleteS3Object(bucketName, s3Key);
-            }
+          } else if (!isStorageKeyInFolder(s3Key, ATTACHMENT_FOLDER)) {
+            console.warn(
+              `[S3 Delete] Not deleting ${s3Key}: it is not an attachment upload.`
+            );
+          } else if (!(await attachmentStillUsesKey(s3Key))) {
+            await deleteS3Object(bucketName, s3Key);
           }
         } catch (s3Error) {
           console.error(

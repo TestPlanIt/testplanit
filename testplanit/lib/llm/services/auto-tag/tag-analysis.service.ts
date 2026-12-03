@@ -133,7 +133,7 @@ export class TagAnalysisService {
     );
 
     // 5. Fetch entities
-    const entities = await this.fetchEntities(entityIds, entityType);
+    const entities = await this.fetchEntities(entityIds, entityType, projectId);
 
     // 6. Convert to EntityContent. Folder paths are memoized across entities —
     // cases share ancestors, so walking the tree per case would issue thousands
@@ -401,7 +401,8 @@ export class TagAnalysisService {
    */
   private async fetchEntities(
     entityIds: number[],
-    entityType: EntityType
+    entityType: EntityType,
+    projectId: number
   ): Promise<any[]> {
     // Linked-issue fields surfaced to the auto-tag LLM as prompt context.
     // Scalars (priority, issueTypeName, externalKey, title, externalStatus)
@@ -437,7 +438,7 @@ export class TagAnalysisService {
           // them directly. Fetch the joins, then flatten to the uniform
           // `tags`/`issues` shape the content-extractor reads.
           const cases = await (this.db as any).repositoryCases.findMany({
-            where: { id: { in: ids }, isDeleted: false },
+            where: { id: { in: ids }, projectId, isDeleted: false },
             include: {
               steps: {
                 where: { isDeleted: false },
@@ -464,7 +465,7 @@ export class TagAnalysisService {
 
         case "testRun": {
           const runs = await (this.db as any).testRuns.findMany({
-            where: { id: { in: ids }, isDeleted: false },
+            where: { id: { in: ids }, projectId, isDeleted: false },
             include: {
               tags: true,
               issues: {
@@ -479,7 +480,7 @@ export class TagAnalysisService {
 
         case "session": {
           const sessions = await (this.db as any).sessions.findMany({
-            where: { id: { in: ids }, isDeleted: false },
+            where: { id: { in: ids }, projectId, isDeleted: false },
             include: {
               sessionFieldValues: { include: { field: true } },
               tags: true,

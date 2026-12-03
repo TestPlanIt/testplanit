@@ -14,6 +14,7 @@ import {
   authenticateRequest,
   extractBearerToken,
   hasBearerToken,
+  isLiveApiToken,
   isMcpClient,
   isReadOnly,
 } from "./api-token-auth";
@@ -783,6 +784,44 @@ describe("API Token Authentication", () => {
 
       expect(result.authenticated).toBe(true);
       expect(findUnique).not.toHaveBeenCalled();
+    });
+  });
+  describe("isLiveApiToken", () => {
+    const liveRow = {
+      isActive: true,
+      expiresAt: null,
+      user: { isActive: true, isDeleted: false, isApi: true },
+    };
+
+    it("is false for a made-up token without a database lookup", async () => {
+      expect(await isLiveApiToken("tpi_madeup")).toBe(false);
+      expect(baseDb.apiToken.findUnique).not.toHaveBeenCalled();
+    });
+
+    it("is true for an active token of an active API user", async () => {
+      (baseDb.apiToken.findUnique as any).mockResolvedValue(liveRow);
+      expect(await isLiveApiToken(generateApiToken().plaintext)).toBe(true);
+    });
+
+    it.each([
+      ["unknown", null],
+      ["revoked", { ...liveRow, isActive: false }],
+      ["expired", { ...liveRow, expiresAt: new Date(Date.now() - 1000) }],
+      [
+        "of a deactivated user",
+        { ...liveRow, user: { ...liveRow.user, isActive: false } },
+      ],
+      [
+        "of a deleted user",
+        { ...liveRow, user: { ...liveRow.user, isDeleted: true } },
+      ],
+      [
+        "of a user without API access",
+        { ...liveRow, user: { ...liveRow.user, isApi: false } },
+      ],
+    ])("is false for a token that is %s", async (_label, row) => {
+      (baseDb.apiToken.findUnique as any).mockResolvedValue(row);
+      expect(await isLiveApiToken(generateApiToken().plaintext)).toBe(false);
     });
   });
 });

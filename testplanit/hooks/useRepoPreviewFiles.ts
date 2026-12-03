@@ -51,8 +51,11 @@ function failedPreview(error: string | undefined): RepoPreviewResult {
  * progress + result state for the repository settings pages.
  */
 export function useRepoPreviewFiles({
+  projectId,
   networkErrorMessage,
 }: {
+  /** The project whose settings page runs the preview; the route checks it. */
+  projectId: number;
   networkErrorMessage: string;
 }) {
   const [isPreviewing, setIsPreviewing] = useState(false);
@@ -74,7 +77,7 @@ export function useRepoPreviewFiles({
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(request),
+          body: JSON.stringify({ ...request, projectId }),
         }
       );
 

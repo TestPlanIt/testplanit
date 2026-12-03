@@ -119,6 +119,15 @@ const projectFindUnique = vi.fn(async () => ({
   reviewWorkflowEnabled: true,
 }));
 const rolePermissionFindUnique = vi.fn(async () => ({ canApprove: true }));
+const mockUserHasAreaPermission = vi.hoisted(() => vi.fn(async () => true));
+vi.mock("~/lib/services/areaPermission", () => ({
+  userHasAreaPermission: mockUserHasAreaPermission,
+}));
+
+const countIds = vi.hoisted(
+  () => async (args: any) => (args?.where?.id?.in ?? []).length
+);
+
 vi.mock("~/lib/db", () => ({
   baseDb: {
     projects: { findUnique: () => projectFindUnique() },
@@ -136,14 +145,15 @@ vi.mock("~/lib/db", () => ({
       ],
     },
     repositoryCases: {
+      count: countIds,
       findMany: async (args: any) =>
         (args?.where?.id?.in ?? []).map((id: number) => ({
           id,
           name: `Case ${id}`,
         })),
     },
-    testRuns: { findMany: async () => [] },
-    sessions: { findMany: async () => [] },
+    testRuns: { findMany: async () => [], count: countIds },
+    sessions: { findMany: async () => [], count: countIds },
   },
 }));
 
@@ -507,5 +517,12 @@ describe("bulkRequestReview", () => {
       locale: "en-US",
       namespace: "reviews.requester",
     });
+  });
+  it("refuses a requester who cannot edit the items", async () => {
+    mockUserHasAreaPermission.mockResolvedValueOnce(false);
+
+    const result = await bulkRequestReview(baseInput);
+
+    expect(result).toEqual({ success: false, error: "UNAUTHORIZED" });
   });
 });

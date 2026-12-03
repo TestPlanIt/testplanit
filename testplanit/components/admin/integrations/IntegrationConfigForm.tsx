@@ -37,6 +37,8 @@ interface IntegrationConfigFormProps {
   settings: Record<string, string>;
   onCredentialsChange: (credentials: Record<string, string>) => void;
   onSettingsChange: (settings: Record<string, string>) => void;
+  forgeApiKey?: string;
+  onForgeApiKeyChange?: (forgeApiKey: string) => void;
   isEdit?: boolean;
 }
 
@@ -364,6 +366,8 @@ export function IntegrationConfigForm({
   settings,
   onCredentialsChange,
   onSettingsChange,
+  forgeApiKey,
+  onForgeApiKeyChange,
   isEdit,
 }: IntegrationConfigFormProps) {
   const t = useTranslations("admin.integrations");
@@ -577,7 +581,7 @@ export function IntegrationConfigForm({
                 <Input
                   type="text"
                   readOnly
-                  value={settings.forgeApiKey || ""}
+                  value={forgeApiKey || ""}
                   placeholder={t("config.forgeApiKeyPlaceholder")}
                   className="font-mono text-xs"
                 />
@@ -585,21 +589,18 @@ export function IntegrationConfigForm({
                   type="button"
                   variant="outline"
                   size="sm"
-                  onClick={() => {
-                    const key = generateApiKey();
-                    onSettingsChange({ ...settings, forgeApiKey: key });
-                  }}
+                  onClick={() => onForgeApiKeyChange?.(generateApiKey())}
                 >
                   <RefreshCw className="h-3.5 w-3.5" />
                   {t("config.forgeApiKeyGenerate")}
                 </Button>
-                {settings.forgeApiKey && (
+                {forgeApiKey && (
                   <Button
                     type="button"
                     variant="outline"
                     size="sm"
                     onClick={() => {
-                      void navigator.clipboard.writeText(settings.forgeApiKey);
+                      void navigator.clipboard.writeText(forgeApiKey);
                       setCopied(true);
                       setTimeout(() => setCopied(false), 2000);
                     }}

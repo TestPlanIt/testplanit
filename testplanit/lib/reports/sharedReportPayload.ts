@@ -62,6 +62,13 @@ export function findReportType(reportTypeId: unknown) {
   return allReportTypes.find((rt) => rt.id === reportTypeId);
 }
 
+/** Whether the report type reads every project (Administration → Reports). */
+export function isCrossProjectReportType(reportTypeId: unknown): boolean {
+  return getCrossProjectReportTypes((key: string) => key).some(
+    (rt) => rt.id === reportTypeId
+  );
+}
+
 async function readError(response: Response, fallback: string) {
   const errorData = await response.json().catch(() => null);
   return errorData?.error || fallback;
@@ -79,6 +86,13 @@ export async function buildSharedReportPayload({
   const reportType = findReportType(config.reportType);
   if (!reportType) {
     return { ok: false, status: 400, error: "Unsupported report type" };
+  }
+
+  // A project report runs on the project it is given, never on one named in
+  // the stored configuration.
+  const crossProject = isCrossProjectReportType(reportType.id);
+  if (!crossProject && !projectId) {
+    return { ok: false, status: 400, error: "This report needs a project" };
   }
 
   const endpoint = reportType.endpoint;
@@ -117,12 +131,13 @@ export async function buildSharedReportPayload({
 
   // Forward ALL config parameters to the report endpoint (generic approach)
   // This ensures pre-built reports get all their required parameters
-  const { reportType: _, ...requestParams } = config;
+  const { reportType: _, ...storedParams } = config;
+  const { projectId: _configProjectId, ...projectParams } = storedParams;
+  const requestParams = crossProject ? storedParams : projectParams;
   const requestBody = {
     ...requestParams, // Spread all saved parameters from the config
-    // Always include the share's projectId — the saved config may not
-    // carry it (project-scoped reports historically relied on the URL
-    // query path), but every report route reads it from the body.
+    // A project report gets the share's own projectId, never the config's:
+    // every report route reads it from the body.
     ...(projectId ? { projectId } : {}),
     page: 1,
     pageSize: "All", // Always fetch all results for shared reports

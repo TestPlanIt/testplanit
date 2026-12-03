@@ -3,6 +3,7 @@
 import { runWithAuditContext } from "~/lib/auditContext";
 import { auditedTransaction } from "~/lib/audit/auditedTransaction";
 import { baseDb } from "~/lib/db";
+import { isProjectAdminFor } from "~/lib/services/areaPermission";
 import { getServerAuthSession } from "~/server/auth";
 
 /**
@@ -55,40 +56,18 @@ export async function removeIntegrationProjectMapping(
 
     const { id: projectIntegrationId, projectId } = mapping.projectIntegration;
 
-    // Authorize: only ADMIN or members with project access can manage
-    // integration mappings. Match the read-side authorization in the
-    // GET handler in `/api/projects/[projectId]/integrations/route.ts`.
-    const isAdmin = session.user.access === "ADMIN";
-    if (!isAdmin) {
-      const project = await baseDb.projects.findFirst({
-        where: {
-          id: projectId,
-          isDeleted: false,
-          OR: [
-            { userPermissions: { some: { userId: session.user.id } } },
-            {
-              groupPermissions: {
-                some: {
-                  group: {
-                    assignedUsers: { some: { userId: session.user.id } },
-                  },
-                },
-              },
-            },
-            {
-              assignedUsers: { some: { userId: session.user.id } },
-            },
-          ],
-        },
-      });
-      if (!project) {
-        return {
-          success: false,
-          error: "Forbidden",
-          cascadedToParent: false,
-          inboundWebhookDeletedCount: 0,
-        };
-      }
+    const authorized = await authorizeProjectIntegrationManagement(
+      projectId,
+      session.user.id,
+      session.user.access === "ADMIN"
+    );
+    if (!authorized) {
+      return {
+        success: false,
+        error: "Forbidden",
+        cascadedToParent: false,
+        inboundWebhookDeletedCount: 0,
+      };
     }
 
     return await auditedTransaction(async (tx) => {
@@ -159,35 +138,19 @@ export async function removeIntegrationProjectMapping(
 }
 
 /**
- * Authorize that the caller can manage integrations for `projectId`. Returns
- * the project row when allowed, null when not. Mirrors the access policy in
- * `GET /api/projects/[projectId]/integrations`.
+ * Whether the caller can manage integrations for `projectId`: the project
+ * admins the integration settings page opens for (`isProjectAdmin`).
  */
 async function authorizeProjectIntegrationManagement(
-  projectId: number,
+  projectId: unknown,
   userId: string,
   isAdmin: boolean
 ): Promise<boolean> {
+  if (typeof projectId !== "number" || !Number.isInteger(projectId)) {
+    return false;
+  }
   if (isAdmin) return true;
-  const project = await baseDb.projects.findFirst({
-    where: {
-      id: projectId,
-      isDeleted: false,
-      OR: [
-        { userPermissions: { some: { userId } } },
-        {
-          groupPermissions: {
-            some: {
-              group: { assignedUsers: { some: { userId } } },
-            },
-          },
-        },
-        { assignedUsers: { some: { userId } } },
-      ],
-    },
-    select: { id: true },
-  });
-  return project !== null;
+  return isProjectAdminFor(userId, projectId);
 }
 
 /**

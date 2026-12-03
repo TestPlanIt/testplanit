@@ -1,5 +1,6 @@
 "use server";
 
+import { actionUser, actionUserInProject } from "~/lib/auth/actionAccess";
 import { baseDb } from "~/lib/db";
 
 /**
@@ -25,6 +26,13 @@ export async function searchConfigurations(
   }>;
   total: number;
 }> {
+  if (
+    projectId !== undefined
+      ? !(await actionUserInProject(projectId))
+      : !(await actionUser())
+  ) {
+    return { results: [], total: 0 };
+  }
   try {
     const whereClause: any = {
       isDeleted: false,

@@ -264,7 +264,7 @@ Your app calls these TestPlanIt endpoints:
 - `GET /version.json` - Connection testing (returns app version)
 - `GET /api/integrations/jira/test-info` - Fetch linked test data (requires `X-Forge-Api-Key` header)
 
-The `test-info` endpoint validates the API key against the `forgeApiKey` stored in the Jira integration's settings. Make sure these endpoints are available in all TestPlanIt instances.
+The `test-info` endpoint validates the API key against the Forge API key stored on the Jira integration. Make sure these endpoints are available in all TestPlanIt instances.
 
 ---
 

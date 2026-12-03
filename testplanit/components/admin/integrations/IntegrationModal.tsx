@@ -45,6 +45,7 @@ const formSchema = z.object({
   authType: z.nativeEnum(IntegrationAuthType),
   credentials: z.record(z.string(), z.string()).optional(),
   settings: z.record(z.string(), z.string()).optional(),
+  forgeApiKey: z.string().optional(),
 });
 
 type FormData = z.infer<typeof formSchema>;
@@ -64,8 +65,19 @@ function editableSettings(settings: unknown): Record<string, string> {
   }
   return Object.fromEntries(
     Object.entries(settings).filter(
-      (entry): entry is [string, string] => typeof entry[1] === "string"
+      (entry): entry is [string, string] =>
+        typeof entry[1] === "string" && entry[0] !== "forgeApiKey"
     )
+  );
+}
+
+/** The Forge app key, which the admin page loads although the type omits it. */
+function storedForgeApiKey(
+  integration: Integration | null | undefined
+): string {
+  return (
+    (integration as { forgeApiKey?: string | null } | null | undefined)
+      ?.forgeApiKey ?? ""
   );
 }
 
@@ -132,6 +144,7 @@ export function IntegrationModal({
       authType: integration?.authType || undefined,
       credentials: {},
       settings: editableSettings(integration?.settings),
+      forgeApiKey: storedForgeApiKey(integration),
     },
   });
 
@@ -144,6 +157,10 @@ export function IntegrationModal({
     name: "credentials",
   });
   const watchedSettings = useWatch({ control: form.control, name: "settings" });
+  const watchedForgeApiKey = useWatch({
+    control: form.control,
+    name: "forgeApiKey",
+  });
 
   useEffect(() => {
     if (!isOpen) {
@@ -157,6 +174,7 @@ export function IntegrationModal({
         authType: integration.authType,
         credentials: {},
         settings,
+        forgeApiKey: storedForgeApiKey(integration),
       });
       // Explicit setValue calls are a belt-and-suspenders guard: form.reset()
       // doesn't always flush synchronously through watch() subscriptions in
@@ -178,6 +196,7 @@ export function IntegrationModal({
         authType: undefined,
         credentials: {},
         settings: {},
+        forgeApiKey: "",
       });
       setSelectedType(null);
     }
@@ -281,6 +300,12 @@ export function IntegrationModal({
       Object.entries(values.credentials || {}).filter(([, v]) => v !== "")
     );
     const hasNewCredentials = Object.keys(filteredCredentials).length > 0;
+    // The Forge app key is sent only when one was generated in this dialog.
+    const newForgeApiKey =
+      values.forgeApiKey &&
+      values.forgeApiKey !== storedForgeApiKey(integration)
+        ? { forgeApiKey: values.forgeApiKey }
+        : {};
 
     // Only a non-OAuth integration can be activated by a passing test.
     // OAuth 2.0 (3LO) stays in its default (awaiting-authorization) state
@@ -301,6 +326,7 @@ export function IntegrationModal({
               name: values.name,
               authType: values.authType,
               settings: values.settings || {},
+              ...newForgeApiKey,
               // Omitted entirely when nothing was retyped, so the stored
               // credentials are left untouched.
               ...(hasNewCredentials
@@ -317,6 +343,7 @@ export function IntegrationModal({
               authType: values.authType,
               config: filteredCredentials,
               settings: values.settings || {},
+              ...newForgeApiKey,
               ...(activateOnCreate ? { status: "ACTIVE" } : {}),
             }),
           });
@@ -449,6 +476,10 @@ export function IntegrationModal({
                   }
                   onSettingsChange={(settings: Record<string, string>) =>
                     form.setValue("settings", settings)
+                  }
+                  forgeApiKey={watchedForgeApiKey}
+                  onForgeApiKeyChange={(key: string) =>
+                    form.setValue("forgeApiKey", key)
                   }
                   isEdit={!!integration}
                 />

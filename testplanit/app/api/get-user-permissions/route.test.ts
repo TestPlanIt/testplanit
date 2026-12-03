@@ -374,7 +374,7 @@ describe("POST /api/get-user-permissions — group GLOBAL_ROLE resolution", () =
     expect(body.permissions.canAddEdit).toBe(true);
   });
 
-  it("gives a system PROJECTADMIN group member full permissions (accessDenied must not fire)", async () => {
+  it("gives an assigned system PROJECTADMIN group member full permissions (accessDenied must not fire)", async () => {
     const { getServerAuthSession } = await import("~/server/auth");
     (getServerAuthSession as any).mockResolvedValue({
       user: { id: "caller-user", access: "PROJECTADMIN" },
@@ -385,6 +385,9 @@ describe("POST /api/get-user-permissions — group GLOBAL_ROLE resolution", () =
       access: "PROJECTADMIN",
       role: { id: 9, name: "All Access", rolePermissions: [] },
       groups: [{ groupId: 7 }],
+    });
+    (baseDb as any).projectAssignment.findUnique.mockResolvedValueOnce({
+      userId: "caller-user",
     });
 
     const { POST } = await import("./route");
@@ -398,8 +401,51 @@ describe("POST /api/get-user-permissions — group GLOBAL_ROLE resolution", () =
     const body = await response.json();
 
     expect(body.hasAccess).toBe(true);
+    expect(body.effectiveRole).toBe("System Project Admin");
     expect(body.permissions.canAddEdit).toBe(true);
     expect(body.permissions.canDelete).toBe(true);
+  });
+
+  it("gives an unassigned system PROJECTADMIN only their role's permissions", async () => {
+    const { getServerAuthSession } = await import("~/server/auth");
+    (getServerAuthSession as any).mockResolvedValue({
+      user: { id: "caller-user", access: "PROJECTADMIN" },
+    });
+    const { baseDb } = await import("~/lib/db");
+    (baseDb as any).user.findUnique.mockResolvedValue({
+      id: "caller-user",
+      access: "PROJECTADMIN",
+      role: {
+        id: 9,
+        name: "Tester",
+        rolePermissions: [
+          {
+            area: "TestCaseRepository",
+            canAddEdit: true,
+            canDelete: false,
+            canClose: false,
+          },
+        ],
+      },
+      groups: [{ groupId: 7 }],
+    });
+    (baseDb as any).projectAssignment.findUnique.mockResolvedValueOnce(null);
+
+    const { POST } = await import("./route");
+    const response = await POST(
+      makeRequest({
+        userId: "caller-user",
+        projectId: 42,
+        area: "TestCaseRepository",
+      })
+    );
+    const body = await response.json();
+
+    expect(body.hasAccess).toBe(true);
+    expect(body.effectiveRole).toBe("Tester");
+    expect(body.isProjectAdmin).toBe(false);
+    expect(body.permissions.canAddEdit).toBe(true);
+    expect(body.permissions.canDelete).toBe(false);
   });
 
   it("still denies a group member whose account has no global role", async () => {

@@ -65,8 +65,8 @@ export interface GucPayload {
  * explicit actor id when the caller already resolved it (e.g. the RPC route's
  * unified `authenticatedUserId`, which covers web session / API token / SCIM).
  * A null `userId` is materialized by the correlation worker as the __system__
- * sentinel. Shared by injectAuditGuc (hooked-client $extends path), the
- * enhanceWithAudit factory (ZenStack enhanced path), and the fast-path create.
+ * sentinel. Shared by injectAuditGuc (hooked-client $extends path) and the
+ * enhanceWithAudit factory (ZenStack enhanced path).
  */
 export function buildGucPayload(
   explicitActor?:

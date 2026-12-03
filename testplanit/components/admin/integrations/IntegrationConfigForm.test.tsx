@@ -421,8 +421,9 @@ describe("IntegrationConfigForm", () => {
   });
 
   describe("Forge API key generation (JIRA)", () => {
-    it("calls onSettingsChange when generate button is clicked", () => {
+    it("hands a new key to onForgeApiKeyChange, never to the settings", () => {
       const onSettingsChange = vi.fn();
+      const onForgeApiKeyChange = vi.fn();
 
       render(
         <IntegrationConfigForm
@@ -431,21 +432,35 @@ describe("IntegrationConfigForm", () => {
           authType="API_KEY"
           settings={{}}
           onSettingsChange={onSettingsChange}
+          onForgeApiKeyChange={onForgeApiKeyChange}
         />
       );
 
-      const buttons = screen.getAllByRole("button");
-      const generateBtn = buttons.find((b) =>
-        b.textContent?.match(/forgeApiKeyGenerate|generate/i)
+      const generateBtn = screen
+        .getAllByRole("button")
+        .find((b) => b.textContent?.match(/forgeApiKeyGenerate|generate/i));
+      expect(generateBtn).toBeTruthy();
+      fireEvent.click(generateBtn!);
+
+      expect(onForgeApiKeyChange).toHaveBeenCalledWith(
+        expect.stringMatching(/^tpi_forge_[A-Za-z0-9]{48}$/)
       );
-      if (generateBtn) {
-        fireEvent.click(generateBtn);
-        expect(onSettingsChange).toHaveBeenCalledWith(
-          expect.objectContaining({
-            forgeApiKey: expect.stringContaining("tpi_forge_"),
-          })
-        );
-      }
+      expect(onSettingsChange).not.toHaveBeenCalled();
+    });
+
+    it("shows the stored key from its own prop", () => {
+      render(
+        <IntegrationConfigForm
+          {...defaultProps}
+          provider="JIRA"
+          authType="API_KEY"
+          settings={{ forgeApiKey: "tpi_forge_fromsettings" }}
+          forgeApiKey="tpi_forge_fromcolumn"
+        />
+      );
+
+      expect(screen.getByDisplayValue("tpi_forge_fromcolumn")).toBeTruthy();
+      expect(screen.queryByDisplayValue("tpi_forge_fromsettings")).toBeNull();
     });
   });
 });

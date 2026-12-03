@@ -49,6 +49,15 @@ const { evaluateRunReadiness } = vi.hoisted(() => ({
 }));
 vi.mock("~/lib/services/runReadyCheck", () => ({ evaluateRunReadiness }));
 
+const { mockUserCanMutateResults } = vi.hoisted(() => ({
+  mockUserCanMutateResults: vi.fn(),
+}));
+vi.mock("~/lib/services/resultGuards", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~/lib/services/resultGuards")>()),
+  userCanMutateResults: (...args: unknown[]) =>
+    mockUserCanMutateResults(...args),
+}));
+
 // The automated flip snapshots the case so Automation Trends can see the
 // manual→automated transition on the version timeline. The real service reads
 // the case back with its full relation graph, which the tx mock does not model.
@@ -120,9 +129,6 @@ describe("Submit Result API Route", () => {
   const baseUser = {
     id: "user-1",
     access: "USER",
-    role: {
-      rolePermissions: [{ canAddEdit: true }],
-    },
   };
 
   const baseRunCase = {
@@ -132,24 +138,11 @@ describe("Submit Result API Route", () => {
     repositoryCase: { automated: false, templateId: 7 },
     testRun: {
       id: 1,
+      projectId: 3,
       createdById: "run-owner",
       testRunType: "REGULAR",
       project: {
-        createdBy: "project-owner",
-        defaultAccessType: "DEFAULT",
         requireResultFlipJustification: true,
-        defaultRole: null,
-        assignedUsers: [],
-        userPermissions: [
-          {
-            accessType: "SPECIFIC_ROLE",
-            role: {
-              name: "Tester",
-              rolePermissions: [{ canAddEdit: true }],
-            },
-          },
-        ],
-        groupPermissions: [],
       },
     },
   };
@@ -208,6 +201,7 @@ describe("Submit Result API Route", () => {
       user: { userId: "user-1", access: "USER" },
     });
     (baseDb.user.findUnique as any).mockResolvedValue(baseUser);
+    mockUserCanMutateResults.mockResolvedValue(true);
     (baseDb.testRunCases.findFirst as any).mockResolvedValue(baseRunCase);
     // Run-progress default: work is still outstanding, so the
     // all-cases-completed prompt stays off for every pre-existing test path.
@@ -364,25 +358,19 @@ describe("Submit Result API Route", () => {
   it("returns 403 when user has no permission", async () => {
     (baseDb.testRunCases.findFirst as any).mockResolvedValue({
       ...baseRunCase,
-      testRun: {
-        ...baseRunCase.testRun,
-        project: {
-          ...baseRunCase.testRun.project,
-          userPermissions: [
-            {
-              accessType: "NO_ACCESS",
-              role: null,
-            },
-          ],
-        },
-      },
+      assignedToId: "tester-2",
     });
+    mockUserCanMutateResults.mockResolvedValue(false);
 
     const response = await POST(createRequest(validBody));
     const data = await response.json();
 
     expect(response.status).toBe(403);
     expect(data.code).toBe("PERMISSION_DENIED");
+    expect(mockUserCanMutateResults).toHaveBeenCalledWith("user-1", 3, {
+      testRunCreatedById: "run-owner",
+      assignedToId: "tester-2",
+    });
     expect(baseDb.$transaction).not.toHaveBeenCalled();
   });
 

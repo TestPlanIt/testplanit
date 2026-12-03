@@ -37,6 +37,7 @@ import {
   getVerifierCookieName,
   hashPasswordlessSecret,
   inspectPendingAuthLink,
+  isMagicLinkSignInEnabled,
   isValidPasswordlessCodeFormat,
   normalizePasswordlessCode,
   parseVerifierFromCookieHeader,
@@ -702,5 +703,27 @@ describe("authorizePasswordlessComplete (NextAuth provider)", () => {
     expect(
       await authorize({ pendingId: "x", linkToken: "y" }, makeReq())
     ).toBeNull();
+  });
+});
+
+describe("isMagicLinkSignInEnabled", () => {
+  it("asks for an enabled Magic Link provider", async () => {
+    const findFirst = vi.fn(async () => ({ id: "magic-link" }));
+
+    expect(
+      await isMagicLinkSignInEnabled({ ssoProvider: { findFirst } } as any)
+    ).toBe(true);
+    expect(findFirst).toHaveBeenCalledWith({
+      where: { type: "MAGIC_LINK", enabled: true },
+      select: { id: true },
+    });
+  });
+
+  it("is false when no enabled Magic Link provider exists", async () => {
+    const findFirst = vi.fn(async () => null);
+
+    expect(
+      await isMagicLinkSignInEnabled({ ssoProvider: { findFirst } } as any)
+    ).toBe(false);
   });
 });

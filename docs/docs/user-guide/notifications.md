@@ -242,7 +242,7 @@ When the last outstanding piece of work in a test run receives a final result, e
 - Cases removed from the run no longer hold it open.
 - A run with no cases at all never qualifies.
 
-**Recipients**: The users who could actually complete the run — anyone whose effective role in the project grants **canClose** on **Test Runs**, plus system administrators and project administrators with access to the project.
+**Recipients**: The users who could actually complete the run — anyone whose effective role in the project grants **canClose** on **Test Runs**, plus system administrators and users with Project Admin system access who are assigned to the project.
 
 **Features**:
 

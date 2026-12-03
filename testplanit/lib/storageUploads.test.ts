@@ -3,6 +3,7 @@ import {
   buildUploadKey,
   sanitizeFileName,
   sanitizeKeyPrefix,
+  storedObjectHeaders,
   validateUpload,
 } from "./storageUploads";
 
@@ -74,4 +75,48 @@ describe("validateUpload", () => {
     });
     expect(validateUpload(file, "avatar")).toContain("2MB");
   });
+});
+
+describe("storedObjectHeaders", () => {
+  it.each([
+    ["image/png"],
+    ["image/jpeg"],
+    ["application/pdf"],
+    ["text/plain"],
+    ["video/mp4"],
+    ["audio/mpeg"],
+  ])("stores %s to be shown inline", (type) => {
+    expect(storedObjectHeaders(type)).toEqual({ contentType: type });
+  });
+
+  it.each([
+    ["text/html"],
+    ["image/svg+xml"],
+    ["application/xhtml+xml"],
+    ["text/xml"],
+    ["application/javascript"],
+    ["application/zip"],
+  ])("stores %s as a download", (type) => {
+    expect(storedObjectHeaders(type)).toEqual({
+      contentType: type,
+      contentDisposition: "attachment",
+    });
+  });
+
+  it("drops parameters and case before deciding", () => {
+    expect(storedObjectHeaders("Text/HTML; charset=utf-8")).toEqual({
+      contentType: "text/html",
+      contentDisposition: "attachment",
+    });
+  });
+
+  it.each([[""], [null], [undefined], ["not a type"], ["text/html\r\nX: y"]])(
+    "stores %j as an octet-stream download",
+    (type) => {
+      expect(storedObjectHeaders(type)).toEqual({
+        contentType: "application/octet-stream",
+        contentDisposition: "attachment",
+      });
+    }
+  );
 });

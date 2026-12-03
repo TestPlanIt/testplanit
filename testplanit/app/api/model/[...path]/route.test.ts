@@ -71,10 +71,6 @@ vi.mock("~/lib/multiTenantDb", () => ({
   getCurrentTenantId: vi.fn(() => undefined),
 }));
 
-vi.mock("~/lib/access-fast-path", () => ({
-  tryFastPathCreate: vi.fn(async () => null),
-}));
-
 vi.mock("~/lib/services/auditLog", async (importOriginal) => {
   const actual =
     await importOriginal<typeof import("~/lib/services/auditLog")>();
@@ -89,6 +85,10 @@ vi.mock("~/lib/services/auditLog", async (importOriginal) => {
 
 vi.mock("~/lib/services/reviewGate", () => ({
   assertReviewGatePasses: vi.fn(async () => null),
+  resolveCreateStateRemap: vi.fn(
+    async (_db: unknown, _projectId: number, _scope: string, state: number) =>
+      state
+  ),
 }));
 
 vi.mock("~/services/issueSearch", () => ({
@@ -1073,7 +1073,7 @@ describe("search sync after step and custom field writes", () => {
 // ─────────────────────────────────────────────────────────────────────────────
 // Plan 01-04: Review & Approval gate at the auto-API chokepoint.
 // Verifies that PATCH/PUT to a gated model with `data.stateId` calls
-// `assertReviewGatePasses` before tryFastPathCreate / baseHandler, and that
+// `assertReviewGatePasses` before baseHandler, and that
 // ReviewGateError / AlreadyPendingError are translated to structured 403 / 409
 // responses with the typed code payload.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -1113,6 +1113,32 @@ describe("ZenStack chokepoint Review & Approval gate", () => {
     baseHandlerMock.mockResolvedValue(
       new Response(JSON.stringify({ data: { id: 7 } }), { status: 200 })
     );
+  });
+
+  it("sends the handler a create whose gated state was remapped", async () => {
+    const { resolveCreateStateRemap } =
+      await import("~/lib/services/reviewGate");
+    (resolveCreateStateRemap as any).mockResolvedValueOnce(11);
+
+    const { POST } = await import("./route");
+    const req = makeUpdateRequest({
+      data: {
+        name: "Gated",
+        project: { connect: { id: 5 } },
+        state: { connect: { id: 99 } },
+      },
+    });
+    (req as any).method = "POST";
+    await POST(req, {
+      params: Promise.resolve({ path: ["repositoryCases", "create"] }),
+    });
+
+    expect(baseHandlerMock).toHaveBeenCalled();
+    const forwarded = (
+      baseHandlerMock.mock.calls[0] as unknown[]
+    )[0] as Request;
+    const body = JSON.parse(await forwarded.text());
+    expect(body.data.state.connect.id).toBe(11);
   });
 
   it("translates ReviewGateError to a 403 with REVIEW_REQUIRED payload and skips baseHandler", async () => {

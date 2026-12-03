@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
 import { z } from "zod/v4";
 import { getAutoTagQueue } from "~/lib/queues";
+import { checkAutoTagAccess } from "~/lib/services/autoTagAccess";
 import { authOptions } from "~/server/auth";
 
 const submitSchema = z.object({
@@ -28,6 +29,26 @@ export async function POST(request: Request) {
         { error: "Invalid request", details: parsed.error.flatten() },
         { status: 400 }
       );
+    }
+
+    // The job reads these items and proposes tags for them, so the user has
+    // to be able to tag every one of them, and they all belong to the project.
+    const access = await checkAutoTagAccess(
+      session.user.id,
+      parsed.data.entityIds.map((entityId) => ({
+        entityType: parsed.data.entityType,
+        entityId,
+      })),
+      parsed.data.projectId
+    );
+    if (access === "not_found") {
+      return NextResponse.json(
+        { error: "Some items were not found in this project" },
+        { status: 404 }
+      );
+    }
+    if (access === "forbidden") {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
     const queue = getAutoTagQueue();

@@ -6,7 +6,7 @@ import { auditedTransaction } from "~/lib/audit/auditedTransaction";
 import { updateAuditContext } from "~/lib/auditContext";
 import { withAuditContext } from "~/lib/auditContextWrappers";
 import { baseDb } from "~/lib/db";
-import { buildProjectAccessWhere } from "~/lib/project-access";
+import { userHasProjectAccess } from "~/lib/services/projectAccess";
 import { userCanAddEditArea } from "~/lib/services/projectPermissions";
 import { createSessionVersionInTransaction } from "~/lib/services/sessionVersionService";
 import { authOptions } from "~/server/auth";
@@ -63,15 +63,7 @@ export const POST = withAuditContext(
       });
       const visible =
         target &&
-        (await baseDb.projects.findFirst({
-          where: buildProjectAccessWhere(
-            target.projectId,
-            userId,
-            auth.user.access === "ADMIN",
-            auth.user.access === "PROJECTADMIN"
-          ),
-          select: { id: true },
-        }));
+        (await userHasProjectAccess({ id: userId }, target.projectId));
       if (!target || !visible) {
         return NextResponse.json(
           { error: "Session not found" },

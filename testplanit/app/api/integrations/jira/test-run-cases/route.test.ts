@@ -29,7 +29,7 @@ const buildRequest = (query: string, key = FORGE_API_KEY): NextRequest =>
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(baseDb.integration.findMany).mockResolvedValue([
-    { id: 1, settings: { forgeApiKey: FORGE_API_KEY } },
+    { id: 1, forgeApiKey: FORGE_API_KEY },
   ] as any);
   // Run 7 reaches the issue only through a linked step result.
   vi.mocked(baseDb.issue.findMany).mockResolvedValue([

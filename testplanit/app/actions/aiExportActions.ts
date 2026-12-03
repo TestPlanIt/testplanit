@@ -7,7 +7,23 @@ import {
   type QuickScriptCaseData,
   type QuickScriptResult,
 } from "~/lib/services/quickscript-generation";
+import { userHasProjectAccess } from "~/lib/services/projectAccess";
 import { getServerAuthSession } from "~/server/auth";
+
+/**
+ * These read the project's LLM settings and code repository on the raw client,
+ * so each one checks the caller can open the project first.
+ */
+async function callerCanOpenProject(
+  user: { id: string },
+  projectId: unknown
+): Promise<boolean> {
+  return (
+    typeof projectId === "number" &&
+    Number.isInteger(projectId) &&
+    (await userHasProjectAccess(user, projectId))
+  );
+}
 
 /** @deprecated Prefer `QuickScriptResult` from `~/lib/services/quickscript-generation`. */
 export type AiExportResult = QuickScriptResult;
@@ -23,6 +39,9 @@ export async function checkAiExportAvailable(args: {
   const session = await getServerAuthSession();
   if (!session?.user) {
     return { available: false, reason: "not_authenticated" };
+  }
+  if (!(await callerCanOpenProject(session.user, args.projectId))) {
+    return { available: false, reason: "no_access" };
   }
 
   // Active LLM integration is the only hard requirement
@@ -56,6 +75,9 @@ export async function generateAiExportBatch(args: {
   if (!session?.user) {
     throw new Error("Not authenticated");
   }
+  if (!(await callerCanOpenProject(session.user, args.projectId))) {
+    throw new Error("Project not found");
+  }
 
   return generateQuickScript({
     projectId: args.projectId,
@@ -79,6 +101,9 @@ export async function generateAiExport(args: {
   const session = await getServerAuthSession();
   if (!session?.user) {
     throw new Error("Not authenticated");
+  }
+  if (!(await callerCanOpenProject(session.user, args.projectId))) {
+    throw new Error("Project not found");
   }
 
   return generateQuickScript({

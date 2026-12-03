@@ -1,5 +1,6 @@
 "use server";
 
+import { actionUserInProject } from "~/lib/auth/actionAccess";
 import { baseDb } from "~/lib/db";
 
 /**
@@ -19,6 +20,9 @@ export async function searchProjectStatuses(
   results: Array<{ id: number; name: string; color: string }>;
   total: number;
 }> {
+  if (!(await actionUserInProject(projectId))) {
+    return { results: [], total: 0 };
+  }
   try {
     const whereClause: {
       isDeleted: boolean;

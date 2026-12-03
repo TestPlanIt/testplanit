@@ -255,6 +255,10 @@ aws s3api put-bucket-cors --bucket your-bucket-name --cors-configuration '{
 }'
 ```
 
+If you list `AllowedHeaders` by name instead of `"*"`, include both
+`Content-Type` and `Content-Disposition`: an upload that is saved as a
+download, such as an HTML, SVG or Office file, sends both.
+
 This failure leaves **nothing in the application logs** — the browser blocks the
 request before it reaches your server — so check the browser console rather than
 the server when an upload fails silently.

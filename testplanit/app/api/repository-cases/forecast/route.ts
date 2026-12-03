@@ -1,13 +1,19 @@
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { z } from "zod/v4";
-import { db } from "~/server/db";
+import { getEnhancedDb } from "~/lib/auth/utils";
+import { getServerAuthSession } from "~/server/auth";
 
 const RequestBodySchema = z.object({
   caseIds: z.array(z.int().positive()).min(1),
 });
 
 export async function POST(request: NextRequest) {
+  const session = await getServerAuthSession();
+  if (!session?.user?.id) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
   let body;
   try {
     body = await request.json();
@@ -27,6 +33,9 @@ export async function POST(request: NextRequest) {
   const { caseIds } = validation.data;
 
   try {
+    // Read through the access policies: cases the caller cannot read count
+    // as missing, so the sums say nothing about other projects.
+    const db = await getEnhancedDb(session);
     const repositoryCases = await db.repositoryCases.findMany({
       where: {
         id: { in: caseIds },

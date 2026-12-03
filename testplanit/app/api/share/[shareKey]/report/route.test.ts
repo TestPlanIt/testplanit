@@ -18,6 +18,10 @@ vi.mock("~/lib/db", () => ({
   },
 }));
 
+vi.mock("~/lib/services/projectAccess", () => ({
+  userHasProjectAccess: vi.fn(),
+}));
+
 vi.mock("~/lib/config/reportTypes", () => ({
   getProjectReportTypes: vi.fn(),
   getCrossProjectReportTypes: vi.fn(),
@@ -30,6 +34,7 @@ import {
   getProjectReportTypes,
 } from "~/lib/config/reportTypes";
 import { baseDb } from "~/lib/db";
+import { userHasProjectAccess } from "~/lib/services/projectAccess";
 import { createShareAccessToken } from "~/lib/shareAccessToken";
 import { GET } from "./route";
 
@@ -71,8 +76,8 @@ const mockShareLink = {
     id: 10,
     name: "My Project",
     createdBy: "user-1",
-    userPermissions: [],
   },
+  createdBy: { access: "USER" },
 };
 
 const mockMetadataResponse = {
@@ -96,7 +101,13 @@ describe("GET /api/share/[shareKey]/report", () => {
     vi.clearAllMocks();
     mockFetch.mockReset();
     (getProjectReportTypes as any).mockReturnValue(mockReportTypes);
-    (getCrossProjectReportTypes as any).mockReturnValue([]);
+    (getCrossProjectReportTypes as any).mockReturnValue([
+      {
+        id: "cross-project-test-execution",
+        endpoint: "/api/report-builder/cross-project-test-execution",
+      },
+    ]);
+    (userHasProjectAccess as any).mockResolvedValue(false);
   });
 
   describe("Share link validation", () => {
@@ -189,7 +200,6 @@ describe("GET /api/share/[shareKey]/report", () => {
         project: {
           ...mockShareLink.project,
           createdBy: "user-1",
-          userPermissions: [],
         },
       });
 
@@ -199,6 +209,92 @@ describe("GET /api/share/[shareKey]/report", () => {
 
       expect(response.status).toBe(403);
       expect(data.error).toBe("Access denied");
+    });
+
+    it("checks AUTHENTICATED project access through the shared project check", async () => {
+      (getServerSession as any).mockResolvedValue({
+        user: { id: "member", access: "USER" },
+      });
+      (userHasProjectAccess as any).mockResolvedValue(true);
+      (baseDb.shareLink.findUnique as any).mockResolvedValue({
+        ...mockShareLink,
+        mode: "AUTHENTICATED",
+      });
+      mockFetch
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => mockMetadataResponse,
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => mockReportResponse,
+        });
+
+      const response = await GET(...createRequest("abc123"));
+
+      expect(response.status).toBe(200);
+      expect(userHasProjectAccess).toHaveBeenCalledWith({ id: "member" }, 10);
+    });
+
+    it("refuses a project report on a share without a project, without running it", async () => {
+      (getServerSession as any).mockResolvedValue(null);
+      (baseDb.shareLink.findUnique as any).mockResolvedValue({
+        ...mockShareLink,
+        projectId: null,
+        project: null,
+        entityConfig: { ...mockShareLink.entityConfig, projectId: 77 },
+      });
+
+      const response = await GET(...createRequest("abc123"));
+
+      expect(response.status).toBe(403);
+      expect(mockFetch).not.toHaveBeenCalled();
+    });
+
+    it("refuses a cross-project report whose creator is not a system admin", async () => {
+      (getServerSession as any).mockResolvedValue(null);
+      (baseDb.shareLink.findUnique as any).mockResolvedValue({
+        ...mockShareLink,
+        entityConfig: {
+          reportType: "cross-project-test-execution",
+          dimensions: [],
+          metrics: [],
+        },
+        createdBy: { access: "USER" },
+      });
+
+      const response = await GET(...createRequest("abc123"));
+
+      expect(response.status).toBe(403);
+      expect(mockFetch).not.toHaveBeenCalled();
+    });
+
+    it("runs a cross-project report an admin shared", async () => {
+      (getServerSession as any).mockResolvedValue(null);
+      (baseDb.shareLink.findUnique as any).mockResolvedValue({
+        ...mockShareLink,
+        projectId: null,
+        project: null,
+        entityConfig: {
+          reportType: "cross-project-test-execution",
+          dimensions: [],
+          metrics: [],
+        },
+        createdBy: { access: "ADMIN" },
+      });
+      mockFetch
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => mockMetadataResponse,
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => mockReportResponse,
+        });
+
+      const response = await GET(...createRequest("abc123"));
+
+      expect(response.status).toBe(200);
     });
 
     it("allows AUTHENTICATED mode for admin user", async () => {

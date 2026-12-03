@@ -1,5 +1,6 @@
 "use server";
 
+import { actionUserInProject } from "~/lib/auth/actionAccess";
 import { ApplicationArea } from "~/zenstack/models";
 import { baseDb } from "~/lib/db";
 
@@ -36,6 +37,9 @@ export async function getProjectRoleHolders(
     image: string | null;
   }>
 > {
+  if (!(await actionUserInProject(projectId))) {
+    return [];
+  }
   try {
     // When the canApprove filter is requested, short-circuit when the role
     // itself lacks the permission on the supplied area. The tooltip should

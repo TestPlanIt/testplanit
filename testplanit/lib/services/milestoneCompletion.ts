@@ -12,7 +12,7 @@ import {
 import { isReviewFeatureSystemEnabled } from "~/lib/services/reviewFeatureFlag";
 import { assertBulkReviewGatePasses } from "~/lib/services/reviewGate";
 import { calendarDateToInstant } from "~/utils/calendarDate";
-import { checkUserPermission } from "~/app/actions/permissions";
+import { userHasAreaPermission } from "~/lib/services/areaPermission";
 
 export const CompleteMilestoneSchema = z.object({
   milestoneId: z.number(),
@@ -103,11 +103,11 @@ export async function completeMilestoneWithCascade(
 
     const { projectId } = currentMilestone;
 
-    // Check user permission to complete milestones in this project
-    const hasPermission = await checkUserPermission(
+    // Check user permission to complete milestones in this project, with the
+    // ladder the Complete button is shown by.
+    const hasPermission = await userHasAreaPermission(
       session.user.id,
       projectId,
-      session,
       ApplicationArea.Milestones,
       "canClose"
     );
@@ -126,17 +126,15 @@ export async function completeMilestoneWithCascade(
     // degrades rather than failing: the milestone still completes, and the
     // caller is told which halves were skipped.
     const [canCloseTestRuns, canCloseSessions] = await Promise.all([
-      checkUserPermission(
+      userHasAreaPermission(
         session.user.id,
         projectId,
-        session,
         ApplicationArea.TestRuns,
         "canClose"
       ),
-      checkUserPermission(
+      userHasAreaPermission(
         session.user.id,
         projectId,
-        session,
         ApplicationArea.Sessions,
         "canClose"
       ),

@@ -34,6 +34,8 @@ export interface IterationRowProps {
   isSelected: boolean;
   /** Run is completed — row is read-only, menu items disabled. */
   isRunCompleted: boolean;
+  /** Add/Edit on Test Run Results; skip and reset record results. */
+  canRecordResults: boolean;
   /** Whether the bulk-selection band is open anywhere in the sidebar. */
   hasSelection: boolean;
   onActivate: () => void;
@@ -47,6 +49,7 @@ export function IterationRow({
   isActive,
   isSelected,
   isRunCompleted,
+  canRecordResults,
   hasSelection,
   onActivate,
   onToggleSelect,
@@ -201,7 +204,7 @@ export function IterationRow({
               </DropdownMenuItem>
               <DropdownMenuItem
                 onSelect={() => onMenuAction("skip")}
-                disabled={isRunCompleted}
+                disabled={isRunCompleted || !canRecordResults}
                 data-testid="iteration-menu-skip"
               >
                 <Plus className="me-2 h-4 w-4" />
@@ -212,7 +215,7 @@ export function IterationRow({
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
                     onSelect={() => onMenuAction("reset")}
-                    disabled={isRunCompleted}
+                    disabled={isRunCompleted || !canRecordResults}
                     className="text-destructive focus:text-destructive-text"
                     data-testid="iteration-menu-reset"
                   >

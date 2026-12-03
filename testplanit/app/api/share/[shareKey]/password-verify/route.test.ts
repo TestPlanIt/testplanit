@@ -16,17 +16,17 @@ vi.mock("bcrypt", () => ({
 }));
 
 vi.mock("~/lib/rate-limit", () => ({
-  checkPasswordAttemptLimit: vi.fn(),
-  clearPasswordAttempts: vi.fn(),
-  recordPasswordAttempt: vi.fn(),
+  checkSharePasswordAttempts: vi.fn(),
+  clearSharePasswordFailures: vi.fn(),
+  recordSharePasswordFailure: vi.fn(),
 }));
 
 import bcrypt from "bcrypt";
 import { baseDb } from "~/lib/db";
 import {
-  checkPasswordAttemptLimit,
-  clearPasswordAttempts,
-  recordPasswordAttempt,
+  checkSharePasswordAttempts,
+  clearSharePasswordFailures,
+  recordSharePasswordFailure,
 } from "~/lib/rate-limit";
 import { verifyShareAccessToken } from "~/lib/shareAccessToken";
 import { POST } from "./route";
@@ -65,9 +65,9 @@ describe("POST /api/share/[shareKey]/password-verify", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     // Resolved, not returned: these limiters are Valkey-backed and async.
-    (checkPasswordAttemptLimit as any).mockResolvedValue(mockAllowed);
-    (clearPasswordAttempts as any).mockResolvedValue(undefined);
-    (recordPasswordAttempt as any).mockResolvedValue(undefined);
+    (checkSharePasswordAttempts as any).mockResolvedValue(mockAllowed);
+    (clearSharePasswordFailures as any).mockResolvedValue(undefined);
+    (recordSharePasswordFailure as any).mockResolvedValue(undefined);
   });
 
   describe("Input validation", () => {
@@ -83,7 +83,7 @@ describe("POST /api/share/[shareKey]/password-verify", () => {
 
   describe("Rate limiting", () => {
     it("returns 429 when rate limited", async () => {
-      (checkPasswordAttemptLimit as any).mockResolvedValue({
+      (checkSharePasswordAttempts as any).mockResolvedValue({
         allowed: false,
         remainingAttempts: 0,
         resetAt: new Date("2030-01-01"),
@@ -172,7 +172,7 @@ describe("POST /api/share/[shareKey]/password-verify", () => {
     it("returns 401 for wrong password and records failed attempt", async () => {
       (baseDb.shareLink.findUnique as any).mockResolvedValue(mockShareLink);
       (bcrypt.compare as any).mockResolvedValue(false);
-      (checkPasswordAttemptLimit as any)
+      (checkSharePasswordAttempts as any)
         .mockResolvedValueOnce(mockAllowed) // initial check
         .mockResolvedValueOnce({
           allowed: true,
@@ -187,7 +187,34 @@ describe("POST /api/share/[shareKey]/password-verify", () => {
       expect(response.status).toBe(401);
       expect(data.error).toBe("Invalid password");
       expect(data.remainingAttempts).toBeDefined();
-      expect(recordPasswordAttempt).toHaveBeenCalledOnce();
+      expect(recordSharePasswordFailure).toHaveBeenCalledOnce();
+    });
+
+    it("limits by share link as well as by the client address", async () => {
+      (baseDb.shareLink.findUnique as any).mockResolvedValue(mockShareLink);
+      (bcrypt.compare as any).mockResolvedValue(false);
+
+      const req = new NextRequest(
+        "http://localhost/api/share/abc123/password-verify",
+        {
+          method: "POST",
+          body: JSON.stringify({ password: "wrongpassword" }),
+          headers: {
+            "Content-Type": "application/json",
+            "x-forwarded-for": "203.0.113.9, 10.0.0.1",
+          },
+        }
+      );
+      await POST(req, { params: Promise.resolve({ shareKey: "abc123" }) });
+
+      expect(checkSharePasswordAttempts).toHaveBeenCalledWith(
+        "abc123",
+        "203.0.113.9"
+      );
+      expect(recordSharePasswordFailure).toHaveBeenCalledWith(
+        "abc123",
+        "203.0.113.9"
+      );
     });
 
     it("returns success token for correct password", async () => {
@@ -219,8 +246,8 @@ describe("POST /api/share/[shareKey]/password-verify", () => {
       });
       await POST(req, ctx);
 
-      expect(clearPasswordAttempts).toHaveBeenCalledOnce();
-      expect(recordPasswordAttempt).not.toHaveBeenCalled();
+      expect(clearSharePasswordFailures).toHaveBeenCalledOnce();
+      expect(recordSharePasswordFailure).not.toHaveBeenCalled();
     });
 
     it("calls bcrypt.compare with provided password and stored hash", async () => {

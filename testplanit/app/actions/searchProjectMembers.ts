@@ -1,5 +1,6 @@
 "use server";
 
+import { actionUserInProject } from "~/lib/auth/actionAccess";
 import { ApplicationArea } from "~/zenstack/models";
 import { baseDb } from "~/lib/db";
 import { resolveEffectiveProjectRolesForUsers } from "~/lib/services/effectiveRole";
@@ -33,6 +34,9 @@ export async function searchProjectMembers(
   }>;
   total: number;
 }> {
+  if (!(await actionUserInProject(projectId))) {
+    return { results: [], total: 0 };
+  }
   try {
     // Get all user IDs with effective access to the project
     let effectiveMemberIds = await getProjectEffectiveMembers(projectId);

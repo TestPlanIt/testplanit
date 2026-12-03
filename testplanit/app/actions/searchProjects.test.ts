@@ -1,5 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+const auth = vi.hoisted(() => ({
+  session: vi.fn(async (): Promise<unknown> => ({
+    user: { id: "admin-1", access: "ADMIN" },
+  })),
+  policyProjects: {
+    findMany: vi.fn(async () => []),
+    count: vi.fn(async () => 0),
+  },
+}));
+vi.mock("~/server/auth", () => ({ getServerAuthSession: auth.session }));
+vi.mock("~/lib/auth/utils", () => ({
+  getEnhancedDb: vi.fn(async () => ({ projects: auth.policyProjects })),
+}));
+
 // Use vi.hoisted so the mock is available before the vi.mock factory runs
 const { mockProjects } = vi.hoisted(() => ({
   mockProjects: { findMany: vi.fn(), count: vi.fn() },
@@ -68,5 +82,15 @@ describe("searchProjects", () => {
     const result = await searchProjects("", 0, 20);
 
     expect(result).toEqual({ results: [], total: 0 });
+  });
+  it("answers nothing without a session", async () => {
+    auth.session.mockResolvedValueOnce(null);
+    expect(await searchProjects("", 0, 10)).toEqual({ results: [], total: 0 });
+  });
+
+  it("searches only the projects a non-admin can open", async () => {
+    auth.session.mockResolvedValueOnce({ user: { id: "u", access: "USER" } });
+    await searchProjects("x", 0, 10);
+    expect(auth.policyProjects.findMany).toHaveBeenCalled();
   });
 });
