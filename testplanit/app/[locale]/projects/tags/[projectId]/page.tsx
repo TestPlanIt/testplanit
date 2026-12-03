@@ -200,7 +200,13 @@ function TagList() {
   ).repositoryCases.useFindMany(
     {
       where: { projectId: projectIdNumber, isDeleted: false },
-      select: { id: true, caseTags: { select: { tagId: true } } },
+      select: {
+        id: true,
+        caseTags: {
+          where: { tag: { isDeleted: false } },
+          select: { tagId: true },
+        },
+      },
     },
     { enabled: queryEnabled && showAutoTagWizard && canTagCases }
   );
@@ -209,14 +215,20 @@ function TagList() {
   ).sessions.useFindMany(
     {
       where: { projectId: projectIdNumber, isDeleted: false },
-      select: { id: true, tags: { select: { id: true } } },
+      select: {
+        id: true,
+        tags: { where: { isDeleted: false }, select: { id: true } },
+      },
     },
     { enabled: queryEnabled && showAutoTagWizard && canTagSessions }
   );
   const { data: wizardRuns } = useClientQueries(schema).testRuns.useFindMany(
     {
       where: { projectId: projectIdNumber, isDeleted: false },
-      select: { id: true, tags: { select: { id: true } } },
+      select: {
+        id: true,
+        tags: { where: { isDeleted: false }, select: { id: true } },
+      },
     },
     { enabled: queryEnabled && showAutoTagWizard && canTagRuns }
   );

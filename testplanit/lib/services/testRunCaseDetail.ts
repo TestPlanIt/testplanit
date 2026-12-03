@@ -203,6 +203,7 @@ function selectFor(testRunId: number | undefined) {
           },
         },
         results: {
+          where: { isDeleted: false },
           select: {
             id: true,
             status: {

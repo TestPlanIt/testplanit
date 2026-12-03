@@ -386,6 +386,20 @@ describe("TestResultHistory", () => {
     expect(userNameCells[0]).toHaveTextContent("user-1");
   });
 
+  // #804: results and run cases are soft-deleted, and no access policy hides
+  // the flagged rows, so the history query has to exclude them itself. A
+  // deleted result stayed listed after a reload, and a case removed from a
+  // run still listed as Pending there.
+  it("asks only for live run cases and live results", () => {
+    renderWithQueryClient(<TestResultHistory {...defaultProps} />);
+
+    const [args] = mockUseFindFirstRepositoryCases.mock.calls[0];
+    expect(args.select.testRunCases.where).toEqual({ isDeleted: false });
+    expect(args.select.testRunCases.select.results.where).toEqual({
+      isDeleted: false,
+    });
+  });
+
   // #599: a result records the case version it ran against, but the snapshot
   // for that version may not exist — nothing guaranteed one was written. The
   // version column linked out regardless, landing the reader on a page that

@@ -168,5 +168,53 @@ describe("forecastService — soft-deleted cases are ignored", () => {
         data: { forecastManual: 100, forecastAutomated: 50 },
       });
     });
+
+    // The memberships are read a second time once a case forecast has been
+    // refreshed. That read used to drop the filter, so the cases removed from
+    // the run came back into its total.
+    it("keeps removed cases out of the membership refetch after a case refresh", async () => {
+      trcFindMany.mockImplementation((arg: any) =>
+        Promise.resolve(
+          arg?.where?.testRunId === 7
+            ? [{ repositoryCaseId: 1, status: null }]
+            : []
+        )
+      );
+      repoFindUnique.mockResolvedValue({
+        id: 1,
+        source: "MANUAL",
+        linksFrom: [],
+        linksTo: [],
+      });
+      repoFindMany.mockImplementation((arg: any) => {
+        if (arg?.select?.source) {
+          return Promise.resolve([{ id: 1, source: "MANUAL" }]);
+        }
+        if (arg?.select?.id) {
+          return Promise.resolve([
+            { id: 1, forecastManual: null, forecastAutomated: null },
+          ]);
+        }
+        return Promise.resolve([{ forecastManual: 100, forecastAutomated: 0 }]);
+      });
+      trrFindMany.mockResolvedValue([]);
+      junitFindMany.mockResolvedValue([]);
+      repoUpdate.mockResolvedValue({});
+      runsFindUnique.mockResolvedValue({
+        forecastManual: null,
+        forecastAutomated: null,
+      });
+      runsUpdate.mockResolvedValue({});
+
+      await updateTestRunForecast(7);
+
+      const membershipReads = trcFindMany.mock.calls
+        .map((call) => call[0]?.where)
+        .filter((where) => where?.testRunId === 7);
+      expect(membershipReads).toHaveLength(2);
+      for (const where of membershipReads) {
+        expect(where).toEqual({ testRunId: 7, isDeleted: false });
+      }
+    });
   });
 });

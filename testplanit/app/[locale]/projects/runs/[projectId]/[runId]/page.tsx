@@ -1057,7 +1057,9 @@ export default function TestRunPage() {
         stateId: testRunData.stateId,
         note: testRunData.note || JSON.stringify(emptyEditorContent),
         docs: testRunData.docs || JSON.stringify(emptyEditorContent),
-        attachments: testRunData.attachments || [],
+        attachments: (testRunData.attachments || []).filter(
+          (attachment) => !attachment.isDeleted
+        ),
         selectedIssues: testRunData.issues.map((issue) => issue.id),
         configurationGroupId: testRunData.configurationGroupId ?? null,
       };
@@ -1274,12 +1276,15 @@ export default function TestRunPage() {
           ? configurationGroupUpdateData(data.configurationGroupId)
           : {}),
         // A lone `set`: ZenStack applies `connect` before `set`, so
-        // `set: []` beside a `connect` clears the relation.
+        // `set: []` beside a `connect` clears the relation. Soft-deleted
+        // attachments stay listed: Trash finds them through the run.
         attachments: {
-          set:
-            data.attachments?.map((attachment) => ({
-              id: attachment.id,
-            })) || [],
+          set: [
+            ...(data.attachments || []),
+            ...(testRunData?.attachments || []).filter(
+              (attachment) => attachment.isDeleted
+            ),
+          ].map((attachment) => ({ id: attachment.id })),
         },
         tags: {
           set: selectedTags.map((tagId) => ({ id: tagId })),

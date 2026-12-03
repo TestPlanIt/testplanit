@@ -136,7 +136,7 @@ export async function syncTestRunToElasticsearch(
         state: true,
         configuration: true,
         milestone: true,
-        tags: true,
+        tags: { where: { isDeleted: false } },
       },
     });
 
@@ -190,7 +190,7 @@ export async function syncProjectTestRunsToElasticsearch(
       state: true,
       configuration: true,
       milestone: true,
-      tags: true,
+      tags: { where: { isDeleted: false } },
     },
   });
 

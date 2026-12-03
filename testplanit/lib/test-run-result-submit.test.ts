@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  deleteTestRunResult,
+  isResultNotFoundError,
   submitTestRunResult,
   TEST_RUN_ALL_CASES_COMPLETED_EVENT,
   type TestRunAllCasesCompletedDetail,
@@ -81,5 +83,35 @@ describe("submitTestRunResult", () => {
       code: "RUN_COMPLETED",
     });
     expect(received).toEqual([]);
+  });
+});
+
+describe("deleteTestRunResult", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("reports a result that is already gone as not found", async () => {
+    mockFetchResponse(
+      { error: "Test run result not found", code: "RESULT_NOT_FOUND" },
+      false,
+      404
+    );
+
+    const error = await deleteTestRunResult(18).catch((e: unknown) => e);
+
+    expect(isResultNotFoundError(error)).toBe(true);
+  });
+
+  it("does not treat other rejections as not found", async () => {
+    mockFetchResponse(
+      { error: "Permission denied", code: "PERMISSION_DENIED" },
+      false,
+      403
+    );
+
+    const error = await deleteTestRunResult(18).catch((e: unknown) => e);
+
+    expect(isResultNotFoundError(error)).toBe(false);
   });
 });

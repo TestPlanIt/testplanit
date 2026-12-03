@@ -713,6 +713,7 @@ const ProjectTestRuns: React.FC<ProjectTestRunsProps> = ({ params }) => {
     {
       where: {
         projectId: numericProjectId ?? undefined,
+        isDeleted: false,
         isCompleted: true,
         completedAt: { gte: sixMonthsAgo }, // Filter by date
       },
@@ -735,6 +736,7 @@ const ProjectTestRuns: React.FC<ProjectTestRunsProps> = ({ params }) => {
   ).testRunResults.useFindFirst(
     {
       where: {
+        isDeleted: false,
         testRun: { projectId: numericProjectId ?? undefined },
         status: {
           systemName: { not: "untested" },
@@ -764,6 +766,7 @@ const ProjectTestRuns: React.FC<ProjectTestRunsProps> = ({ params }) => {
     useClientQueries(schema).testRunResults.useFindMany(
       {
         where: {
+          isDeleted: false,
           testRun: { projectId: numericProjectId ?? undefined },
           status: {
             systemName: { not: "untested" },

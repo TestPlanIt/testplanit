@@ -105,6 +105,7 @@ async function handlePOST(request: Request) {
         },
         sessionResults: {
           where: {
+            isDeleted: false,
             session: {
               isDeleted: false,
               ...projectFilter,
@@ -119,6 +120,7 @@ async function handlePOST(request: Request) {
         },
         testRunResults: {
           where: {
+            isDeleted: false,
             testRun: {
               isDeleted: false,
               ...projectFilter,
@@ -129,7 +131,9 @@ async function handlePOST(request: Request) {
         },
         testRunStepResults: {
           where: {
+            isDeleted: false,
             testRunResult: {
+              isDeleted: false,
               testRun: {
                 isDeleted: false,
                 ...projectFilter,

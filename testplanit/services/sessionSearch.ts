@@ -149,7 +149,7 @@ export async function syncSessionToElasticsearch(
         template: true,
         configuration: true,
         milestone: true,
-        tags: true,
+        tags: { where: { isDeleted: false } },
       },
     });
 
@@ -199,7 +199,7 @@ export async function syncProjectSessionsToElasticsearch(
       template: true,
       configuration: true,
       milestone: true,
-      tags: true,
+      tags: { where: { isDeleted: false } },
     },
   });
 

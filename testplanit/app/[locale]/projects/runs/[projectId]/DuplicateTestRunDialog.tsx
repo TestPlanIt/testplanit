@@ -131,6 +131,7 @@ const DuplicateTestRunDialog: React.FC<DuplicateTestRunDialogProps> = ({
                 },
               },
               results: {
+                where: { isDeleted: false },
                 select: {
                   statusId: true,
                   status: { select: { systemName: true } },
@@ -169,6 +170,7 @@ const DuplicateTestRunDialog: React.FC<DuplicateTestRunDialogProps> = ({
           },
         },
         results: {
+          where: { isDeleted: false },
           select: {
             status: {
               select: {

@@ -255,6 +255,7 @@ async function handleGET(req: NextRequest) {
           },
         },
         tags: {
+          where: { isDeleted: false },
           select: {
             id: true,
             name: true,
@@ -270,7 +271,7 @@ async function handleGET(req: NextRequest) {
         _count: {
           select: {
             testCases: { where: { isDeleted: false } },
-            results: true,
+            results: { where: { isDeleted: false } },
           },
         },
       },
