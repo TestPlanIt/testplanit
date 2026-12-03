@@ -3,6 +3,7 @@ import { getAppUrl } from "~/lib/appUrl";
 import { getTenantConfig } from "~/lib/multiTenantDb";
 import { getTestRunSummary } from "~/lib/services/testRunSummary";
 import { unexecutedStatusName } from "~/lib/services/testRunSummary-shared";
+import { isUntestedStatus } from "~/utils/untestedStatus";
 import { escapeMarkdown } from "~/lib/tiptap/tiptapToMarkdown";
 import type { DbClient } from "~/lib/zenstack";
 import { isAutomatedTestRunType } from "~/utils/testResultTypes";
@@ -343,7 +344,7 @@ export class ResultCommentService {
         orderBy: [{ order: "asc" }, { id: "asc" }],
         select: {
           repositoryCaseId: true,
-          status: { select: STATUS_SELECT },
+          status: { select: { ...STATUS_SELECT, systemName: true } },
           repositoryCase: {
             select: {
               name: true,
@@ -380,12 +381,23 @@ export class ResultCommentService {
         addRow(issueIds, {
           caseId: runCase.repositoryCaseId,
           caseName: runCase.repositoryCase.name,
-          status: runCase.status ?? {
-            name: unexecutedStatusName(true),
-            isSuccess: false,
-            isFailure: false,
-            isCompleted: false,
-          },
+          // The run is completed, so a case holding the Untested status
+          // and one with no status are the same thing: one "Untested" line,
+          // whatever the status has been renamed to.
+          status:
+            runCase.status && !isUntestedStatus(runCase.status)
+              ? {
+                  name: runCase.status.name,
+                  isSuccess: runCase.status.isSuccess,
+                  isFailure: runCase.status.isFailure,
+                  isCompleted: runCase.status.isCompleted,
+                }
+              : {
+                  name: unexecutedStatusName(true),
+                  isSuccess: false,
+                  isFailure: false,
+                  isCompleted: false,
+                },
         });
       }
     }

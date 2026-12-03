@@ -58,6 +58,7 @@ import {
   SUGGESTIONS_DIMENSION,
 } from "~/lib/repository/filterDimensions";
 import { isReviewFeatureSystemEnabled } from "~/lib/services/reviewFeatureFlag";
+import { UNTESTED_STATUS_SYSTEM_NAME } from "~/utils/untestedStatus";
 import {
   compileRepoPredicates,
   extractPostFetchFilters,
@@ -230,6 +231,26 @@ export interface RunFacetRow {
   repositoryCaseId: number;
   statusId: number | null;
   assignedToId: string | null;
+  /** The row's status relation; only its systemName is read here. */
+  status?: { systemName?: string | null } | null;
+  /** The row's run; only its completion is read here. */
+  testRun?: { isCompleted?: boolean | null } | null;
+}
+
+function holdsUntestedStatus(row: RunFacetRow): boolean {
+  return row.status?.systemName === UNTESTED_STATUS_SYSTEM_NAME;
+}
+
+/**
+ * What the Status filter's untested sentinel matches: a row with no status,
+ * and on a completed run a row holding the seeded Untested status as well.
+ * Mirrors the two branches compileRunPredicates emits for the sentinel.
+ */
+function isUnexecutedRunRow(row: RunFacetRow): boolean {
+  return (
+    row.statusId === null ||
+    (row.testRun?.isCompleted === true && holdsUntestedStatus(row))
+  );
 }
 
 export type RunRowFilterMap = ReadonlyMap<
@@ -266,7 +287,7 @@ export function buildRunRowFilters(
         "status",
         (row) =>
           (row.statusId !== null && ids.has(row.statusId)) ||
-          (untested && row.statusId === null)
+          (untested && isUnexecutedRunRow(row))
       );
     } else if (predicate.dimension === "assignedTo") {
       const ids = new Set(
@@ -399,11 +420,16 @@ export interface RepositoryCaseFacetCounts {
     statuses: Array<{
       id: number;
       name: string;
+      /** The seeded Untested status (listed apart only on an open run). */
+      isUntested?: boolean;
       color?: { value: string } | null;
       count: number;
     }>;
     assignedTo: Array<{ id: string; name: string; count: number }>;
+    /** Rows the untested sentinel matches: Pending on an open run. */
     untestedCount: number;
+    /** Every run in view is completed, so the sentinel reads "Untested". */
+    allRunsCompleted: boolean;
     unassignedCount: number;
     totalCount: number;
   } | null;
@@ -628,6 +654,7 @@ export async function computeRepositoryCaseFacetCounts(
       status: {
         id: number;
         name: string;
+        systemName: string;
         color: { value: string } | null;
       } | null;
       assignedTo: { id: string; name: string } | null;
@@ -647,10 +674,12 @@ export async function computeRepositoryCaseFacetCounts(
         statusId: true,
         assignedToId: true,
         testRunId: true,
+        testRun: { select: { isCompleted: true } },
         status: {
           select: {
             id: true,
             name: true,
+            systemName: true,
             color: { select: { value: true } },
           },
         },
@@ -1580,6 +1609,7 @@ export async function computeRepositoryCaseFacetCounts(
       {
         id: number;
         name: string;
+        isUntested?: boolean;
         color?: { value: string } | null;
         count: number;
       }
@@ -1587,7 +1617,7 @@ export async function computeRepositoryCaseFacetCounts(
     let untestedCount = 0;
     for (const row of eligible) {
       if (!runRowPasses(runRowFilters, row, "status")) continue;
-      if (row.statusId && row.status) {
+      if (row.statusId && row.status && !isUnexecutedRunRow(row)) {
         const existing = statusMap.get(row.statusId);
         if (existing) {
           existing.count++;
@@ -1595,6 +1625,7 @@ export async function computeRepositoryCaseFacetCounts(
           statusMap.set(row.statusId, {
             id: row.statusId,
             name: row.status.name,
+            ...(holdsUntestedStatus(row) ? { isUntested: true } : {}),
             color: row.status.color,
             count: 1,
           });
@@ -1631,6 +1662,9 @@ export async function computeRepositoryCaseFacetCounts(
       statuses: [...statusMap.values()],
       assignedTo: [...assignedToMap.values()],
       untestedCount,
+      allRunsCompleted:
+        testRunRows.length > 0 &&
+        testRunRows.every((row) => row.testRun?.isCompleted === true),
       unassignedCount,
       totalCount: eligible.filter((row) => runRowPasses(runRowFilters, row))
         .length,

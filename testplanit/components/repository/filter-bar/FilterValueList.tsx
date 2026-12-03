@@ -1,6 +1,7 @@
 "use client";
 
 import DynamicIcon from "@/components/DynamicIcon";
+import { StatusDot } from "@/components/StatusDisplay";
 import {
   Command,
   CommandEmpty,
@@ -65,9 +66,10 @@ export function FilterValueList({
     ) : (
       <>
         {option.color ? (
-          <div
+          <StatusDot
+            color={option.color.value}
+            unfilled={option.unfilled}
             className="h-3 w-3 shrink-0 rounded-full"
-            style={{ backgroundColor: option.color.value }}
           />
         ) : option.icon ? (
           <DynamicIcon

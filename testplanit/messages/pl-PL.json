@@ -4424,6 +4424,10 @@
       "notInRun": "{count, plural, one {# przypadek, od którego zależy, nie jest w tym przebiegu i nie będzie blokować wykonania:} few {# przypadki, od których zależy, nie są w tym przebiegu i nie będą blokować wykonania:} many {# przypadków, od których zależy, nie jest w tym przebiegu i nie będzie blokować wykonania:} other {# przypadków, od których zależy, nie jest w tym przebiegu i nie będzie blokować wykonania:}}",
       "unblocked": "Wszystkie przypadki, od których zależy ten, przeszły w tym przebiegu."
     },
+    "pagingFiltered": {
+      "some": "{total, plural, one {Paging through {count} of the # case in this run, as filtered on the test run case list.} few {Paging through {count} of the # cases in this run, as filtered on the test run case list.} many {Paging through {count} of the # cases in this run, as filtered on the test run case list.} other {Paging through {count} of the # cases in this run, as filtered on the test run case list.}}",
+      "all": "{total, plural, =1 {Przeglądanie jedynego przypadku w tym przebiegu, zgodnie z filtrowaniem na liście przypadków przebiegu testów.} one {Przeglądanie # przypadku w tym przebiegu, zgodnie z filtrowaniem na liście przypadków przebiegu testów.} few {Przeglądanie # przypadków w tym przebiegu, zgodnie z filtrowaniem na liście przypadków przebiegu testów.} many {Przeglądanie # przypadków w tym przebiegu, zgodnie z filtrowaniem na liście przypadków przebiegu testów.} other {Przeglądanie wszystkich # przypadków w tym przebiegu, zgodnie z filtrowaniem na liście przypadków przebiegu testów.}}"
+    },
     "distribute": {
       "title": "Rozdziel przypisania",
       "description": "Równo przypisz przypadki testowe tego przebiegu między członków zespołu, zachowując powiązane przypadki razem.",
@@ -4445,11 +4449,16 @@
       "existingLabel": "Istniejące przypisania",
       "existingOnlyUnassigned": "Wypełniaj tylko nieprzypisane przypadki",
       "existingReassignAll": "Przypisz wszystko na nowo",
+      "onlyManualLabel": "Tylko przypadki manualne",
+      "onlyManualHint": "Pozostaw zautomatyzowane przypadki poza przydziałem.",
+      "executionInFlightHint": "Wykonanie zautomatyzowane jest wciąż w toku, więc przypadki zautomatyzowane, które nie zgłosiły jeszcze wyniku, są również przydzielane.",
       "previewTitle": "Podgląd",
       "previewNoUsers": "Wybierz członków zespołu, aby zobaczyć podgląd rozdziału.",
       "previewUser": "Członek zespołu",
       "previewCases": "Przypadki",
-      "previewSkipped": "{count, plural, one {# przypadek pominięty} few {# przypadki pominięte} many {# przypadków pominiętych} other {# przypadku pominiętego}} (już przypisane lub zakończone)",
+      "previewSkippedStatus": "{count, plural, one {# przypadek jest pomijany, ponieważ jego status nie został wybrany.} few {# przypadki są pomijane, ponieważ ich status nie został wybrany.} many {# przypadków jest pomijanych, ponieważ ich status nie został wybrany.} other {# przypadków jest pomijanych, ponieważ ich status nie został wybrany.}}",
+      "previewSkippedAutomated": "{count, plural, one {# zautomatyzowany przypadek jest pomijany.} few {# zautomatyzowane przypadki są pomijane.} many {# zautomatyzowanych przypadków jest pomijanych.} other {# zautomatyzowanych przypadków jest pomijanych.}}",
+      "previewSkippedAssigned": "{count, plural, one {# przypadek jest pomijany, ponieważ jest już przydzielony.} few {# przypadki są pomijane, ponieważ są już przydzielone.} many {# przypadków jest pomijanych, ponieważ są już przydzielone.} other {# przypadków jest pomijanych, ponieważ są już przydzielone.}}",
       "confirming": "Przypisywanie…",
       "success": "Rozdzielono {count, plural, one {# przypadek} few {# przypadki} many {# przypadków} other {# przypadku}} na {users, plural, one {# członka} few {# członków} many {# członków} other {# członka}} zespołu",
       "errorGeneric": "Nie udało się rozdzielić przypisań",
@@ -6306,7 +6315,7 @@
       "edit": {
         "title": "Edytuj status",
         "systemNameHelp": "Nazwa systemu identyfikuje ten status dla procesów zautomatyzowanych. Nie można go zmienić po utworzeniu.",
-        "untestedHelp": "Nazwa „nieprzetestowany” jest zarezerwowana dla statusu systemu i nie może być używana.",
+        "untestedHelp": "To jest wbudowany status Nieprzetestowane. Możesz zmienić jego nazwę, aliasy i kolor. Jego nazwa systemowa, przełączniki, zakres i projekty są ustalone.",
         "success": "Status zaktualizowano pomyślnie"
       },
       "delete": {

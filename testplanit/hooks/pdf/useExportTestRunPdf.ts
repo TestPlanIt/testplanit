@@ -6,7 +6,9 @@ import { useCallback, useState } from "react";
 import { logDataExport } from "~/lib/services/auditClient";
 import { useRecordKeyConfig } from "~/hooks/useRecordKeyConfig";
 import { RECORD_TYPES } from "~/lib/recordKey";
+import { unexecutedStatusName } from "~/lib/services/testRunSummary-shared";
 import { toHumanReadable } from "~/utils/duration";
+import { readsAsUnexecuted } from "~/utils/untestedStatus";
 import {
   extractJsonText,
   formatFieldValue,
@@ -42,7 +44,11 @@ const EXPORT_INCLUDE = {
       id: true,
       order: true,
       status: {
-        select: { name: true, color: { select: { value: true } } },
+        select: {
+          name: true,
+          systemName: true,
+          color: { select: { value: true } },
+        },
       },
       assignedTo: { select: { name: true } },
       repositoryCase: {
@@ -88,7 +94,11 @@ const EXPORT_INCLUDE = {
           notes: true,
           executedBy: { select: { name: true } },
           status: {
-            select: { name: true, color: { select: { value: true } } },
+            select: {
+              name: true,
+              systemName: true,
+              color: { select: { value: true } },
+            },
           },
           attachments: true,
           stepResults: {
@@ -296,11 +306,22 @@ export function useExportTestRunPdf({
       if (testCases.length > 0) {
         pdf.addSpace(5);
 
+        // A case with no status reads Pending on an open run and Untested on
+        // a completed one, when a case holding the Untested status reads the
+        // same. English, like the rest of the document.
+        const statusLabel = (
+          status: { name: string; systemName?: string | null } | null
+        ): string =>
+          status && !readsAsUnexecuted(status, testRunData.isCompleted)
+            ? status.name
+            : unexecutedStatusName(testRunData.isCompleted);
+
         // Summary stats from the latest result (or case-level) status.
         const statusCounts: Record<string, number> = {};
         testCases.forEach((tc: any) => {
-          const statusName =
-            tc.results?.[0]?.status?.name || tc.status?.name || "Untested";
+          const statusName = statusLabel(
+            tc.results?.[0]?.status || tc.status || null
+          );
           statusCounts[statusName] = (statusCounts[statusName] || 0) + 1;
         });
         const summaryParts = Object.entries(statusCounts)
@@ -315,7 +336,7 @@ export function useExportTestRunPdf({
           const caseName = tc.repositoryCase?.name || `Test Case #${tc.id}`;
           const latestResult = tc.results?.[0];
           const statusObj = latestResult?.status || tc.status;
-          const statusName = statusObj?.name || "Untested";
+          const statusName = statusLabel(statusObj || null);
 
           pdf.ensureSpace(20);
           pdf.renderSubHeader(caseName);

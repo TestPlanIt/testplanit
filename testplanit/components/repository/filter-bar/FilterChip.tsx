@@ -10,11 +10,9 @@ import {
 import { type LucideIcon, X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useMemo } from "react";
-import { formatFilterChipText } from "~/lib/repository/filterChipText";
 import type { FilterDimension } from "~/lib/repository/filterDimensions";
 import type { FilterPredicate } from "~/lib/schemas/repositoryFilterPredicates";
-import { getDateFnsLocale } from "~/utils/locales";
-import { chipOperatorLabelKey } from "./dimensionPresentation";
+import { buildFilterChipText } from "./chipHelpers";
 import { FilterChipEditor } from "./FilterChipEditor";
 import type { FilterValueOption } from "./valueOptions";
 
@@ -66,17 +64,7 @@ export function FilterChip({
 
   const chipText = useMemo(
     () =>
-      formatFilterChipText({
-        dimension,
-        predicate,
-        label,
-        operatorLabel: t(
-          chipOperatorLabelKey(predicate.operator, predicate.values.length)
-        ),
-        options,
-        localeTag: locale,
-        dateLocale: getDateFnsLocale(locale),
-      }),
+      buildFilterChipText({ dimension, predicate, label, options, t, locale }),
     [t, predicate, options, dimension, label, locale]
   );
 

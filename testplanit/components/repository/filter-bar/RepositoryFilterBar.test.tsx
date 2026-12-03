@@ -270,6 +270,220 @@ describe("RepositoryFilterBar", () => {
       values: ["other-user"],
     });
   });
+
+  it("names the viewer in the assignedTo chip when the run's assignee list does not include them", () => {
+    const props = makeProps({
+      registry: runRegistry,
+      isRunMode: true,
+      predicates: [{ dimension: "assignedTo", operator: "in", values: [ME] }],
+      // Nothing in the run is assigned to the viewer yet.
+      viewOptions: {
+        testRunOptions: {
+          statuses: [],
+          assignedTo: [],
+          untestedCount: 3,
+          unassignedCount: 3,
+        },
+      },
+    });
+    render(<RepositoryFilterBar {...props} />);
+    const bar = screen.getByTestId("filter-bar");
+    // The global next-auth mock names this user "Test User".
+    expect(bar).toHaveTextContent("Test User");
+    expect(bar).not.toHaveTextContent(ME);
+  });
+
+  it("omits the untested and manual quick chips outside run mode", () => {
+    render(
+      <RepositoryFilterBar {...makeProps({ runHasAutomatedCases: true })} />
+    );
+    expect(
+      screen.queryByTestId("filter-quick-untested")
+    ).not.toBeInTheDocument();
+    expect(screen.queryByTestId("filter-quick-manual")).not.toBeInTheDocument();
+  });
+
+  it("seeds the untested predicate from the quick chip in run mode", () => {
+    const props = makeProps({ registry: runRegistry, isRunMode: true });
+    render(<RepositoryFilterBar {...props} />);
+    const quick = screen.getByTestId("filter-quick-untested");
+    expect(quick).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(quick);
+    expect(props.onAdd).toHaveBeenCalledWith({
+      dimension: "status",
+      operator: "in",
+      values: ["untested"],
+    });
+  });
+
+  it("also selects the Untested status when the run lists it as a status of its own", () => {
+    // An open run: no-status cases are Pending and the Untested status is
+    // listed apart. Both are work still to do.
+    const props = makeProps({
+      registry: runRegistry,
+      isRunMode: true,
+      viewOptions: {
+        testRunOptions: {
+          statuses: [
+            { id: 1, name: "Untested", isUntested: true, count: 2 },
+            { id: 4, name: "Failed", count: 1 },
+          ],
+          assignedTo: [],
+          untestedCount: 3,
+          unassignedCount: 6,
+        },
+      },
+    });
+    const { rerender } = render(<RepositoryFilterBar {...props} />);
+    fireEvent.click(screen.getByTestId("filter-quick-untested"));
+    expect(props.onAdd).toHaveBeenCalledWith({
+      dimension: "status",
+      operator: "in",
+      values: ["untested", 1],
+    });
+
+    // Only the no-status half applied: the quick chip is not on yet.
+    rerender(
+      <RepositoryFilterBar
+        {...props}
+        predicates={[
+          { dimension: "status", operator: "in", values: ["untested"] },
+        ]}
+      />
+    );
+    expect(screen.getByTestId("filter-quick-untested")).toHaveAttribute(
+      "aria-pressed",
+      "false"
+    );
+
+    rerender(
+      <RepositoryFilterBar
+        {...props}
+        predicates={[
+          { dimension: "status", operator: "in", values: ["untested", 1, 4] },
+        ]}
+      />
+    );
+    const quick = screen.getByTestId("filter-quick-untested");
+    expect(quick).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(quick);
+    expect(props.onUpdate).toHaveBeenCalledWith("status", "in", {
+      dimension: "status",
+      operator: "in",
+      values: [4],
+    });
+  });
+
+  it("adds untested to an existing status predicate from the quick chip", () => {
+    const predicate: FilterPredicate = {
+      dimension: "status",
+      operator: "in",
+      values: [4],
+    };
+    const props = makeProps({
+      registry: runRegistry,
+      isRunMode: true,
+      predicates: [predicate],
+    });
+    render(<RepositoryFilterBar {...props} />);
+    fireEvent.click(screen.getByTestId("filter-quick-untested"));
+    expect(props.onUpdate).toHaveBeenCalledWith("status", "in", {
+      dimension: "status",
+      operator: "in",
+      values: [4, "untested"],
+    });
+  });
+
+  it("toggles untested back out of the status predicate from the quick chip", () => {
+    const predicate: FilterPredicate = {
+      dimension: "status",
+      operator: "in",
+      values: [4, "untested"],
+    };
+    const props = makeProps({
+      registry: runRegistry,
+      isRunMode: true,
+      predicates: [predicate],
+    });
+    render(<RepositoryFilterBar {...props} />);
+    const quick = screen.getByTestId("filter-quick-untested");
+    expect(quick).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(quick);
+    expect(props.onUpdate).toHaveBeenCalledWith("status", "in", {
+      dimension: "status",
+      operator: "in",
+      values: [4],
+    });
+  });
+
+  it("offers the manual quick chip only when the run holds automated cases", () => {
+    const manualOnly = makeProps({
+      registry: runRegistry,
+      isRunMode: true,
+      runHasAutomatedCases: false,
+    });
+    const { unmount } = render(<RepositoryFilterBar {...manualOnly} />);
+    expect(screen.queryByTestId("filter-quick-manual")).not.toBeInTheDocument();
+    unmount();
+
+    const mixed = makeProps({
+      registry: runRegistry,
+      isRunMode: true,
+      runHasAutomatedCases: true,
+    });
+    render(<RepositoryFilterBar {...mixed} />);
+    const quick = screen.getByTestId("filter-quick-manual");
+    expect(quick).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(quick);
+    expect(mixed.onAdd).toHaveBeenCalledWith({
+      dimension: "automated",
+      operator: "is",
+      values: [0],
+    });
+  });
+
+  it("keeps offering the manual quick chip when another filter leaves no automated case in view", () => {
+    // An assignee filter has narrowed the view to manual cases only, so the
+    // option counts report no automated case; the run still holds some.
+    const props = makeProps({
+      registry: runRegistry,
+      isRunMode: true,
+      runHasAutomatedCases: true,
+      predicates: [{ dimension: "assignedTo", operator: "in", values: [ME] }],
+      viewOptions: { automated: [{ value: true, count: 0 }] },
+    });
+    render(<RepositoryFilterBar {...props} />);
+    expect(screen.getByTestId("filter-quick-manual")).toBeInTheDocument();
+  });
+
+  it("removes the manual filter when the active quick chip is clicked", () => {
+    const props = makeProps({
+      registry: runRegistry,
+      isRunMode: true,
+      predicates: [{ dimension: "automated", operator: "is", values: [0] }],
+    });
+    render(<RepositoryFilterBar {...props} />);
+    const quick = screen.getByTestId("filter-quick-manual");
+    expect(quick).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(quick);
+    expect(props.onRemove).toHaveBeenCalledWith("automated", "is");
+  });
+
+  it("switches an automated-only filter to manual from the quick chip", () => {
+    const props = makeProps({
+      registry: runRegistry,
+      isRunMode: true,
+      predicates: [{ dimension: "automated", operator: "is", values: [1] }],
+      runHasAutomatedCases: true,
+    });
+    render(<RepositoryFilterBar {...props} />);
+    fireEvent.click(screen.getByTestId("filter-quick-manual"));
+    expect(props.onUpdate).toHaveBeenCalledWith("automated", "is", {
+      dimension: "automated",
+      operator: "is",
+      values: [0],
+    });
+  });
 });
 
 describe("RepositoryFilterBar cap feedback", () => {

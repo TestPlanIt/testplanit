@@ -4424,6 +4424,10 @@
       "notInRun": "{count, plural, one {此用例依赖的 # 个用例是} other {此用例依赖的 # 个用例是}} 不在此运行中，不会阻止执行：",
       "unblocked": "此用例依赖的所有用例都在此运行中通过。"
     },
+    "pagingFiltered": {
+      "some": "{total, plural, other {在此运行中按测试运行用例列表筛选后，分页查看第 {count} 个，共 # 个用例。}}",
+      "all": "{total, plural, =1 {在此运行中按测试运行用例列表筛选后，分页查看唯一的用例。} other {在此运行中按测试运行用例列表筛选后，分页查看全部 # 个用例。}}"
+    },
     "distribute": {
       "title": "分配任务",
       "description": "将此运行的测试用例平均分配给团队成员，同时保持相关用例集中在一起。",
@@ -4445,11 +4449,16 @@
       "existingLabel": "现有分配",
       "existingOnlyUnassigned": "仅填充未分配的用例",
       "existingReassignAll": "重新分配所有内容",
+      "onlyManualLabel": "仅手动用例",
+      "onlyManualHint": "将自动化用例排除在分配之外。",
+      "executionInFlightHint": "自动化执行仍在运行，因此尚未报告结果的自动化用例也会被分配。",
       "previewTitle": "预览",
       "previewNoUsers": "选择团队成员以预览分配情况。",
       "previewUser": "团队成员",
       "previewCases": "用例",
-      "previewSkipped": "{count, plural, other {# 个用例已跳过}}（已分配或已完成）",
+      "previewSkippedStatus": "{count, plural, one {# 个用例因其状态未被选中而被排除。} other {# 个用例因其状态未被选中而被排除。}}",
+      "previewSkippedAutomated": "{count, plural, one {# 个自动化用例被排除。} other {# 个自动化用例被排除。}}",
+      "previewSkippedAssigned": "{count, plural, one {# 个用例因已分配而被排除。} other {# 个用例因已分配而被排除。}}",
       "confirming": "正在分配…",
       "success": "已将 {count, plural, other {# 个用例}} 分配给 {users, plural, other {# 个成员}}",
       "errorGeneric": "分配任务失败",
@@ -6306,7 +6315,7 @@
       "edit": {
         "title": "编辑状态",
         "systemNameHelp": "系统名称用于标识自动化流程的此状态。创建后无法更改。",
-        "untestedHelp": "“未测试”这个名称保留用于系统状态，不能使用。",
+        "untestedHelp": "这是内置的未测试状态。您可以更改其名称、别名和颜色。其系统名称、开关、范围和项目是固定的。",
         "success": "状态已成功更新"
       },
       "delete": {

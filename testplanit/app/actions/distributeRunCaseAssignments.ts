@@ -2,16 +2,19 @@
 
 import { revalidatePath } from "next/cache";
 import { withActionAuditContext } from "~/lib/auditContextWrappers";
+import { ACTIVE_EXECUTION_STATUSES } from "~/lib/execution/types";
 import {
   buildDistributionPlan,
   type AssignableUnit,
   type DistributePlan,
+  type DistributeStatusFilter,
   type DistributeStrategy,
   type ReassignMode,
   type WeightBy,
 } from "~/lib/services/distributeAssignments";
 import { getEnhancedDb } from "~/lib/auth/utils";
 import { getServerAuthSession } from "~/server/auth";
+import { isUntestedStatus } from "~/utils/untestedStatus";
 import { getProjectEffectiveMembers } from "./getProjectEffectiveMembers";
 
 export interface DistributeAssignmentsInput {
@@ -24,15 +27,57 @@ export interface DistributeAssignmentsInput {
     groupBySections: boolean;
     reassignMode: ReassignMode;
     weightBy: WeightBy;
-    includeCompleted?: boolean;
+    /** The statuses a case may hold to be distributed. Omitted = any status. */
+    statusFilter?: DistributeStatusFilter;
+    /** Leave automated cases out. */
+    onlyManual?: boolean;
   };
   /** When true, compute and return the plan without writing anything. */
   dryRun: boolean;
 }
 
+export interface DistributeStatusFacet {
+  /** null is "pending": the case has no status yet. */
+  id: number | null;
+  name: string | null;
+  color: string | null;
+  /** The seeded Untested status: recorded as not tested, still work to do. */
+  isUntested?: boolean;
+  count: number;
+}
+
+/** What the runs hold, so the modal can offer the options that apply. */
+export interface DistributeFacets {
+  /**
+   * Pending first, then by status order. Counts are every case in the runs,
+   * whatever the options, so they agree with the run's own summary.
+   */
+  statuses: DistributeStatusFacet[];
+  automatedCount: number;
+  /** An automated execution of one of the runs has not finished yet. */
+  executionInFlight: boolean;
+}
+
 export type DistributeAssignmentsResult =
-  | { success: true; plan: DistributePlan; committed: boolean }
+  | {
+      success: true;
+      plan: DistributePlan;
+      facets: DistributeFacets;
+      committed: boolean;
+    }
   | { success: false; error: string };
+
+function sanitizeStatusFilter(
+  filter: DistributeStatusFilter | undefined
+): DistributeStatusFilter | undefined {
+  if (!filter) return undefined;
+  return {
+    includePending: filter.includePending === true,
+    statusIds: Array.isArray(filter.statusIds)
+      ? filter.statusIds.filter((id) => Number.isSafeInteger(id))
+      : [],
+  };
+}
 
 /**
  * Distribute test-run-case assignments across the selected team members using
@@ -79,10 +124,11 @@ export const distributeRunCaseAssignments = withActionAuditContext(
         return { success: false, error: "runCompleted" };
       }
 
-      // 2. Only distribute to real project members.
+      // 2. Only distribute to real project members. A preview may run before
+      //    anyone is picked: it still reports what the runs hold.
       const memberIds = new Set(await getProjectEffectiveMembers(projectId));
       const userIds = options.userIds.filter((id) => memberIds.has(id));
-      if (userIds.length === 0) {
+      if (userIds.length === 0 && (!dryRun || options.userIds.length > 0)) {
         return { success: false, error: "needUsers" };
       }
 
@@ -94,13 +140,23 @@ export const distributeRunCaseAssignments = withActionAuditContext(
           testRunId: true,
           repositoryCaseId: true,
           assignedToId: true,
-          isCompleted: true,
+          statusId: true,
+          status: {
+            select: {
+              id: true,
+              name: true,
+              order: true,
+              systemName: true,
+              color: { select: { value: true } },
+            },
+          },
           repositoryCase: {
             select: {
               folderId: true,
               order: true,
               estimate: true,
               repositoryId: true,
+              automated: true,
               caseTags: { select: { tagId: true } },
             },
           },
@@ -149,24 +205,76 @@ export const distributeRunCaseAssignments = withActionAuditContext(
         caseOrder: c.repositoryCase.order,
         estimate: c.repositoryCase.estimate,
         tagIds: c.repositoryCase.caseTags.map((t) => t.tagId),
-        isCaseCompleted: c.isCompleted,
+        statusId: c.statusId,
+        isAutomated: c.repositoryCase.automated,
         currentAssigneeId: c.assignedToId,
       }));
 
+      const onlyManual = options.onlyManual === true;
       const plan = buildDistributionPlan(units, {
         userIds,
         strategy: options.strategy,
         groupBySections: options.groupBySections,
         reassignMode: options.reassignMode,
-        includeCompleted: options.includeCompleted ?? false,
+        statusFilter: sanitizeStatusFilter(options.statusFilter),
+        onlyManual,
         weightBy: options.weightBy,
       });
 
+      // 5. Facets for the modal's options.
+      const statusFacets = new Map<number, DistributeStatusFacet>();
+      const statusOrder = new Map<number, number>();
+      let pendingCount = 0;
+      let automatedCount = 0;
+      for (const c of cases) {
+        if (c.repositoryCase.automated) automatedCount++;
+        if (c.statusId == null) {
+          pendingCount++;
+          continue;
+        }
+        const facet = statusFacets.get(c.statusId);
+        if (facet) {
+          facet.count++;
+        } else {
+          statusFacets.set(c.statusId, {
+            id: c.statusId,
+            name: c.status?.name ?? null,
+            color: c.status?.color?.value ?? null,
+            ...(c.status && isUntestedStatus(c.status)
+              ? { isUntested: true }
+              : {}),
+            count: 1,
+          });
+          statusOrder.set(c.statusId, c.status?.order ?? 0);
+        }
+      }
+      const executionInFlight =
+        automatedCount > 0 &&
+        (await db.testRunExecution.count({
+          where: {
+            testRunId: { in: uniqueRunIds },
+            status: { in: ACTIVE_EXECUTION_STATUSES },
+          },
+        })) > 0;
+      const facets: DistributeFacets = {
+        statuses: [
+          { id: null, name: null, color: null, count: pendingCount },
+          ...[...statusFacets.values()].sort(
+            (a, b) =>
+              (statusOrder.get(a.id as number) ?? 0) -
+                (statusOrder.get(b.id as number) ?? 0) ||
+              (a.id as number) - (b.id as number)
+          ),
+        ],
+        automatedCount,
+        executionInFlight,
+      };
+
       if (dryRun) {
-        return { success: true, plan, committed: false };
+        return { success: true, plan, facets, committed: false };
       }
 
-      // 5. Commit — one updateMany per target user, skipping no-ops.
+      // 6. Commit — one updateMany per target user, skipping no-ops.
       const currentAssignee = new Map(cases.map((c) => [c.id, c.assignedToId]));
       const idsByUser = new Map<string, number[]>();
       for (const a of plan.assignments) {
@@ -189,7 +297,7 @@ export const distributeRunCaseAssignments = withActionAuditContext(
         revalidatePath(`/projects/runs/${projectId}/${runId}`);
       }
 
-      return { success: true, plan, committed: true };
+      return { success: true, plan, facets, committed: true };
     } catch (error) {
       console.error("Error distributing run case assignments:", error);
       return { success: false, error: "internalError" };

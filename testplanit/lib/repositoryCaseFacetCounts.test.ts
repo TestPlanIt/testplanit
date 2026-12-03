@@ -218,6 +218,24 @@ describe("buildRunRowFilters / runRowPasses", () => {
     expect(passes(row(4, null))).toBe(false);
   });
 
+  it("the untested sentinel matches the Untested status only on a completed run", () => {
+    const passes = filters.get("status")!;
+    const untested = { ...row(9, null), status: { systemName: "untested" } };
+    // Open run: recorded as Untested is its own status, apart from Pending.
+    expect(passes({ ...untested, testRun: { isCompleted: false } })).toBe(
+      false
+    );
+    // Completed run: nothing is pending any more, so the two are one.
+    expect(passes({ ...untested, testRun: { isCompleted: true } })).toBe(true);
+    expect(
+      passes({
+        ...row(9, null),
+        status: { systemName: "blocked" },
+        testRun: { isCompleted: true },
+      })
+    ).toBe(false);
+  });
+
   it("assignedTo filter matches listed users and the unassigned sentinel", () => {
     const passes = filters.get("assignedTo")!;
     expect(passes(row(null, "u1"))).toBe(true);

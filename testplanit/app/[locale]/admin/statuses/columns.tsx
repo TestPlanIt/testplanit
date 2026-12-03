@@ -257,25 +257,15 @@ export const getColumns = (
       size: 80,
       cell: ({ row }) => (
         <div className="flex justify-end gap-1 bg-primary-foreground whitespace-nowrap">
-          {row.original.systemName === "untested" ? (
-            <Button
-              variant="ghost"
-              className="h-auto cursor-not-allowed px-2 py-1 text-muted-foreground"
-              disabled
-              aria-label={tCommon("actions.edit")}
-            >
-              <SquarePen className="h-5 w-5" />
-            </Button>
-          ) : (
-            <Button
-              variant="ghost"
-              className="h-auto px-2 py-1"
-              onClick={() => onEditStatus?.(row.original)}
-              aria-label={tCommon("actions.edit")}
-            >
-              <SquarePen className="h-5 w-5" />
-            </Button>
-          )}
+          <Button
+            variant="ghost"
+            className="h-auto px-2 py-1"
+            onClick={() => onEditStatus?.(row.original)}
+            aria-label={tCommon("actions.edit")}
+            data-testid={`edit-status-${row.original.systemName}`}
+          >
+            <SquarePen className="h-5 w-5" />
+          </Button>
           {row.original.systemName !== "untested" ? (
             <Button
               variant="destructive"

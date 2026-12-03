@@ -151,7 +151,13 @@ import { Link, usePathname, useRouter } from "~/lib/navigation";
 import { updateTestRunForecast } from "~/services/testRunService";
 import { IconName } from "~/types/globals";
 import { computeRetryMetrics } from "~/utils/automatedRunMetrics";
+import { isBlockedByDependencies } from "~/utils/caseDependencies";
 import { fetchSignedUrl } from "~/utils/fetchSignedUrl";
+import {
+  pickStartCase,
+  scopeRunCasesToFilter,
+} from "~/utils/runExecutionScope";
+import { isUntestedStatus } from "~/utils/untestedStatus";
 import { useExportTestRunPdf } from "~/hooks/pdf/useExportTestRunPdf";
 import {
   isAutomatedTestRunType,
@@ -297,6 +303,7 @@ type TestRunWithRelations = {
     status: {
       id: number;
       name: string;
+      systemName: string;
       color: {
         value: string;
       };
@@ -542,6 +549,7 @@ export default function TestRunPage() {
               select: {
                 id: true,
                 name: true,
+                systemName: true,
                 color: {
                   select: {
                     value: true,
@@ -745,6 +753,30 @@ export default function TestRunPage() {
     [runSelection, automatedRunCases]
   );
   const [executeDialogOpen, setExecuteDialogOpen] = useState(false);
+
+  // This run's cases behind the case table's active filters. Starting and
+  // stepping through execution stay inside that list.
+  const [filteredRunCaseIds, setFilteredRunCaseIds] = useState<number[] | null>(
+    null
+  );
+  const [runFilterTexts, setRunFilterTexts] = useState<string[]>([]);
+  const runTestCases = testRunData?.testCases;
+  const startCaseId = useMemo(() => {
+    const automated = new Set(automatedCaseIds);
+    return pickStartCase(
+      scopeRunCasesToFilter(runTestCases ?? [], filteredRunCaseIds, null).map(
+        (testCase) => ({
+          repositoryCaseId: testCase.repositoryCaseId,
+          order: testCase.order,
+          isUntested: isUntestedStatus(testCase.status),
+          isAutomated: automated.has(testCase.repositoryCaseId),
+          isBlocked: isBlockedByDependencies(
+            runDependencyState.get(testCase.repositoryCaseId)
+          ),
+        })
+      )
+    );
+  }, [runTestCases, filteredRunCaseIds, automatedCaseIds, runDependencyState]);
 
   // A manually recorded result just gave every case in this run a result:
   // offer to complete the run, but only to someone allowed to close runs.
@@ -2272,6 +2304,7 @@ export default function TestRunPage() {
                                   label: t("common.actions.assign"),
                                   onClick: () =>
                                     setIsDistributeDialogOpen(true),
+                                  testId: "run-distribute-assignments",
                                   hidden: !(
                                     canAddEditRun &&
                                     !isAutomatedTestRunType(
@@ -2559,6 +2592,10 @@ export default function TestRunPage() {
                             setSelectedConfigurations
                           }
                           onRunSelectionChange={setRunSelection}
+                          onRunFilteredCaseIdsChange={setFilteredRunCaseIds}
+                          startCaseId={startCaseId}
+                          runHasAutomatedCases={automatedCaseIds.length > 0}
+                          onRunFilterTextsChange={setRunFilterTexts}
                           headerActions={
                             !isJUnitRun ? (
                               <ExecuteAutomationButton
@@ -2913,6 +2950,17 @@ export default function TestRunPage() {
                 (tc) => tc.repositoryCaseId === selectedTestCaseId
               );
               if (!trc) return null;
+              const pagedCases = scopeRunCasesToFilter(
+                testRunData.testCases,
+                filteredRunCaseIds,
+                selectedTestCaseId
+              );
+              // The list's search box and folder selection narrow it without a
+              // chip, so a shorter list counts as filtered too.
+              const pagingIsFiltered =
+                filteredRunCaseIds !== null &&
+                (runFilterTexts.length > 0 ||
+                  pagedCases.length < testRunData.testCases.length);
               const innerProps = {
                 caseId: selectedTestCaseId,
                 projectId: Number(projectId),
@@ -2927,11 +2975,17 @@ export default function TestRunPage() {
                   router.replace(`${pathname}?${params.toString()}`);
                 },
                 isTransitioning,
-                testRunCasesData: testRunData.testCases.map((tc) => ({
+                testRunCasesData: pagedCases.map((tc) => ({
                   id: tc.id,
                   order: tc.order,
                   repositoryCaseId: tc.repositoryCaseId,
                 })),
+                pagingFilter: pagingIsFiltered
+                  ? {
+                      totalInRun: testRunData.testCases.length,
+                      filters: runFilterTexts,
+                    }
+                  : undefined,
                 isCompleted: testRunData.isCompleted,
                 dependencyState: runDependencyState.get(selectedTestCaseId),
                 onEditCase: canAddEditCases

@@ -32,6 +32,7 @@ import { toast } from "sonner";
 import { z } from "zod/v4";
 import LoadingSpinner from "~/components/LoadingSpinner";
 import LoadingSpinnerAlert from "~/components/LoadingSpinnerAlert";
+import { isUntestedStatus } from "~/utils/untestedStatus";
 
 interface DuplicateTestRunDialogProps {
   open: boolean;
@@ -112,6 +113,7 @@ const DuplicateTestRunDialog: React.FC<DuplicateTestRunDialogProps> = ({
           note: true,
           docs: true,
           configurationGroupId: true,
+          isCompleted: true,
           testCases: {
             where: {
               isDeleted: false,
@@ -122,13 +124,17 @@ const DuplicateTestRunDialog: React.FC<DuplicateTestRunDialogProps> = ({
             select: {
               repositoryCaseId: true,
               statusId: true,
+              status: { select: { systemName: true } },
               repositoryCase: {
                 select: {
                   isDeleted: true,
                 },
               },
               results: {
-                select: { statusId: true },
+                select: {
+                  statusId: true,
+                  status: { select: { systemName: true } },
+                },
                 orderBy: { executedAt: "desc" },
                 take: 1,
               },
@@ -158,6 +164,7 @@ const DuplicateTestRunDialog: React.FC<DuplicateTestRunDialogProps> = ({
             id: true,
             name: true,
             order: true,
+            systemName: true,
             color: { select: { value: true } },
           },
         },
@@ -168,6 +175,7 @@ const DuplicateTestRunDialog: React.FC<DuplicateTestRunDialogProps> = ({
                 id: true,
                 name: true,
                 order: true,
+                systemName: true,
                 color: { select: { value: true } },
               },
             },
@@ -182,6 +190,11 @@ const DuplicateTestRunDialog: React.FC<DuplicateTestRunDialogProps> = ({
 
   const UNTESTED_STATUS_ID = 0;
   const DEFAULT_UNTESTED_COLOR = "#9ca3af";
+
+  // A case with no status is Pending while the run is open; once the run is
+  // completed it is Untested, the same as one recorded with that status, so
+  // only then do the two share an entry.
+  const mergeUntested = originalRunData?.isCompleted === true;
 
   const availableStatuses = React.useMemo(() => {
     if (!testRunCasesDataForStatusList) return [];
@@ -207,7 +220,10 @@ const DuplicateTestRunDialog: React.FC<DuplicateTestRunDialogProps> = ({
 
       if (testCase.results && testCase.results.length > 0) {
         const latestResult = testCase.results[0];
-        if (latestResult.status) {
+        if (
+          latestResult.status &&
+          !(mergeUntested && isUntestedStatus(latestResult.status))
+        ) {
           effectiveStatus = {
             ...latestResult.status,
             order:
@@ -217,7 +233,10 @@ const DuplicateTestRunDialog: React.FC<DuplicateTestRunDialogProps> = ({
             colorValue: latestResult.status.color?.value ?? null,
           };
         }
-      } else if (testCase.status) {
+      } else if (
+        testCase.status &&
+        !(mergeUntested && isUntestedStatus(testCase.status))
+      ) {
         effectiveStatus = {
           ...testCase.status,
           order:
@@ -257,7 +276,9 @@ const DuplicateTestRunDialog: React.FC<DuplicateTestRunDialogProps> = ({
         if (!alreadyPresentAsRealStatus) {
           distinctStatuses.push({
             id: UNTESTED_STATUS_ID,
-            name: tGlobal("common.labels.untested"),
+            name: tGlobal(
+              mergeUntested ? "common.labels.untested" : "common.status.pending"
+            ),
             order: -1,
             colorValue: DEFAULT_UNTESTED_COLOR,
             count: untestedCaseCount,
@@ -276,6 +297,7 @@ const DuplicateTestRunDialog: React.FC<DuplicateTestRunDialogProps> = ({
     });
   }, [
     testRunCasesDataForStatusList,
+    mergeUntested,
     tGlobal,
     UNTESTED_STATUS_ID,
     DEFAULT_UNTESTED_COLOR,
@@ -316,14 +338,22 @@ const DuplicateTestRunDialog: React.FC<DuplicateTestRunDialogProps> = ({
       originalRunData.testCases.forEach((tc) => {
         if (tc.repositoryCase && !tc.repositoryCase.isDeleted) {
           let effectiveStatusId: number | null = null;
-          if (tc.results && tc.results.length > 0 && tc.results[0].statusId) {
-            effectiveStatusId = tc.results[0].statusId;
-          } else if (tc.statusId) {
+          const latestResult = tc.results?.[0];
+          if (latestResult?.statusId) {
+            effectiveStatusId =
+              mergeUntested && isUntestedStatus(latestResult.status)
+                ? null
+                : latestResult.statusId;
+          } else if (
+            tc.statusId &&
+            !(mergeUntested && isUntestedStatus(tc.status))
+          ) {
             effectiveStatusId = tc.statusId;
           }
 
           if (effectiveStatusId === null) {
-            // Case is "Untested" effectively
+            // No status: the entry labelled Pending (or Untested once the
+            // run is completed)
             if (data.statusesToInclude.includes(UNTESTED_STATUS_ID)) {
               repositoryCaseIdsToDuplicate.push(tc.repositoryCaseId);
             }
@@ -470,6 +500,10 @@ const DuplicateTestRunDialog: React.FC<DuplicateTestRunDialogProps> = ({
                                       DEFAULT_UNTESTED_COLOR
                                     }
                                     variant="filled"
+                                    unfilled={
+                                      status.id === UNTESTED_STATUS_ID &&
+                                      !mergeUntested
+                                    }
                                   />
                                   <span className="ms-1.5 text-muted-foreground">
                                     {`(${status.count} ${tCommon("plural.case", { count: status.count })})`}

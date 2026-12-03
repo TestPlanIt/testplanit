@@ -25,7 +25,9 @@ The Statuses page displays a table listing all configured statuses with the foll
 - **Actions**: Buttons to **Edit** or **Delete** the status.
 
   :::info Note on "Untested"
-  The system includes a special, non-editable, non-deletable status with the System Name `untested`. This status is typically used as the default for new test results and cannot be modified or deleted.
+  The system includes a special status with the System Name `untested`, recorded for a test case that was deliberately not tested. It cannot be deleted or disabled, and its System Name and its Success, Failure and Completed switches cannot be changed. Its name, aliases and color can be edited.
+
+  A test case in a run that has no result yet is not Untested: it is shown as **Pending** while the run is open, drawn as a dashed outline with no color so it stands apart from a recorded status. Once the run is completed, a case that never got a result is shown as **Untested**.
   :::
 
 ## Adding a New Status
@@ -47,7 +49,7 @@ The Statuses page displays a table listing all configured statuses with the foll
 ## Editing an Existing Status
 
 1. Locate the status you wish to modify in the table.
-2. Click the **Edit** icon in the **Actions** column. (Note: The "Untested" status cannot be edited).
+2. Click the **Edit** icon in the **Actions** column. (Note: For the "Untested" status only the name, aliases and color can be changed).
 3. A modal window will appear. You can modify:
     - Color
     - Name

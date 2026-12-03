@@ -96,6 +96,14 @@ const REVIEWED: Record<string, string> = {
     "Excludes the seeded, non-editable default from the execution log.",
   "app/api/milestones/[milestoneId]/export/route.ts":
     "Excludes the seeded, non-editable default from the milestone export.",
+  "lib/repository/filterWhereCompiler.ts":
+    "On a completed run, matches the seeded default as untested in the run list's Status filter.",
+  "lib/services/testRunSummary.ts":
+    "On a completed run, counts the seeded default with the never-executed cases in the run summary.",
+  "app/api/test-runs/summaries/route.ts":
+    "On a completed run, counts the seeded default with the never-executed cases in the batch run summaries.",
+  "lib/services/milestoneSummary.ts":
+    "On a completed run, counts the seeded default with the never-executed cases in the milestone summary.",
   "lib/services/runCaseStatusSync.ts":
     "Reads systemName to MAP a status, not to classify a result. No verdict is inferred here.",
 };

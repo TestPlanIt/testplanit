@@ -4424,6 +4424,10 @@
       "notInRun": "{count, plural, one {# případ, na kterém tento závisí, není v tomto běhu a nebude blokovat spuštění} few {# případy, na kterých tento závisí, nejsou v tomto běhu a nebudou blokovat spuštění} many {# případů, na kterých tento závisí, není v tomto běhu a nebude blokovat spuštění} other {# případů, na kterých tento závisí, není v tomto běhu a nebude blokovat spuštění}}:",
       "unblocked": "Všechny případy, na kterých tento závisí, v tomto běhu prošly."
     },
+    "pagingFiltered": {
+      "some": "{total, plural, one {Procházení {count} z # případu v tomto běhu, filtrováno dle seznamu případů testovacího běhu.} few {Procházení {count} z # případů v tomto běhu, filtrováno dle seznamu případů testovacího běhu.} many {Procházení {count} z # případů v tomto běhu, filtrováno dle seznamu případů testovacího běhu.} other {Procházení {count} z # případů v tomto běhu, filtrováno dle seznamu případů testovacího běhu.}}",
+      "all": "{total, plural, =1 {Procházení jediného případu v tomto běhu, filtrováno dle seznamu případů testovacího běhu.} one {Procházení # případu v tomto běhu, filtrováno dle seznamu případů testovacího běhu.} few {Procházení # případů v tomto běhu, filtrováno dle seznamu případů testovacího běhu.} many {Procházení # případů v tomto běhu, filtrováno dle seznamu případů testovacího běhu.} other {Procházení všech # případů v tomto běhu, filtrováno dle seznamu případů testovacího běhu.}}"
+    },
     "distribute": {
       "title": "Rozdělit přiřazení",
       "description": "Rovnoměrně rozdělte testovací případy tohoto běhu mezi členy týmu a přitom zachovejte související případy pohromadě.",
@@ -4445,11 +4449,16 @@
       "existingLabel": "Stávající přiřazení",
       "existingOnlyUnassigned": "Doplnit pouze nepřiřazené případy",
       "existingReassignAll": "Přeřadit vše",
+      "onlyManualLabel": "Pouze manuální případy",
+      "onlyManualHint": "Vyloučit automatizované případy z přiřazení.",
+      "executionInFlightHint": "Automatizované provádění stále běží, proto jsou přiřazeny i automatizované případy, které dosud nehlásily výsledek.",
       "previewTitle": "Náhled",
       "previewNoUsers": "Vyberte členy týmu pro zobrazení náhledu rozdělení.",
       "previewUser": "Člen týmu",
       "previewCases": "Případy",
-      "previewSkipped": "{count, plural, one {# případ přeskočen} few {# případy přeskočeny} many {# případu přeskočeno} other {# případů přeskočeno}} (již přiřazeno nebo dokončeno)",
+      "previewSkippedStatus": "{count, plural, one {# případ je vyloučen, protože jeho stav není vybrán.} few {# případy jsou vyloučeny, protože jejich stav není vybrán.} many {# případů je vyloučeno, protože jejich stav není vybrán.} other {# případů je vyloučeno, protože jejich stav není vybrán.}}",
+      "previewSkippedAutomated": "{count, plural, one {# automatizovaný případ je vyloučen.} few {# automatizované případy jsou vyloučeny.} many {# automatizovaných případů je vyloučeno.} other {# automatizovaných případů je vyloučeno.}}",
+      "previewSkippedAssigned": "{count, plural, one {# případ je vyloučen, protože je již přiřazen.} few {# případy jsou vyloučeny, protože jsou již přiřazeny.} many {# případů je vyloučeno, protože jsou již přiřazeny.} other {# případů je vyloučeno, protože jsou již přiřazeny.}}",
       "confirming": "Přiřazování…",
       "success": "{count, plural, one {Rozdělen # případ} few {Rozděleny # případy} many {Rozděleno # případu} other {Rozděleno # případů}} mezi {users, plural, one {# členem} few {# členy} many {# členy} other {# členy}}",
       "errorGeneric": "Nepodařilo se rozdělit přiřazení",
@@ -6306,7 +6315,7 @@
       "edit": {
         "title": "Upravit stav",
         "systemNameHelp": "Systémový název identifikuje tento stav pro automatizované procesy. Po vytvoření jej nelze změnit.",
-        "untestedHelp": "Název 'netestováno' je vyhrazen pro systémový stav a nelze jej použít.",
+        "untestedHelp": "Toto je vestavěný stav Netestováno. Můžete změnit jeho název, aliasy a barvu. Jeho systémový název, přepínače, rozsah a projekty jsou pevně nastaveny.",
         "success": "Stav byl úspěšně aktualizován"
       },
       "delete": {

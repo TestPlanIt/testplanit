@@ -36,8 +36,17 @@ export interface AssignableUnit {
   caseOrder: number;
   estimate: number | null;
   tagIds: number[];
-  isCaseCompleted: boolean;
+  /** The row's status in its run; null while it is pending (no result). */
+  statusId: number | null;
+  isAutomated: boolean;
   currentAssigneeId: string | null;
+}
+
+/** The statuses a row may hold to be distributed. */
+export interface DistributeStatusFilter {
+  /** Rows with no status yet. */
+  includePending: boolean;
+  statusIds: number[];
 }
 
 export interface DistributeOptions {
@@ -46,8 +55,10 @@ export interface DistributeOptions {
   strategy: DistributeStrategy;
   groupBySections: boolean;
   reassignMode: ReassignMode;
-  /** Completed cases can never be reassigned; default false. */
-  includeCompleted?: boolean;
+  /** Rows holding any other status are left out. Omitted = any status. */
+  statusFilter?: DistributeStatusFilter;
+  /** Leave automated cases out; default false. */
+  onlyManual?: boolean;
   /** Default ESTIMATE; degrades to COUNT when no unit has an estimate. */
   weightBy?: WeightBy;
   /** Split a section only when its weight exceeds this × fairShare. */
@@ -67,7 +78,7 @@ export interface PerUserConfigStat {
   runId: number;
   count: number;
 }
-export type SkipReason = "completed" | "kept-assigned";
+export type SkipReason = "status" | "automated" | "kept-assigned";
 export interface SkippedUnit {
   testRunCaseId: number;
   reason: SkipReason;
@@ -139,18 +150,30 @@ export function buildDistributionPlan(
     strategy,
     groupBySections,
     reassignMode,
-    includeCompleted = false,
+    statusFilter,
+    onlyManual = false,
     weightBy = "ESTIMATE",
     splitThreshold = DEFAULT_SPLIT_THRESHOLD,
   } = options;
 
   const skipped: SkippedUnit[] = [];
 
-  // 1. Drop completed rows (they can never be reassigned).
+  // 1. Leave out rows the status selection or the manual-only option excludes.
+  //    Status is checked first, so the "automated" count is exactly the rows
+  //    that turning the option off would add.
+  const selectedStatusIds = new Set(statusFilter?.statusIds ?? []);
+  const matchesStatus = (u: AssignableUnit): boolean => {
+    if (!statusFilter) return true;
+    return u.statusId === null
+      ? statusFilter.includePending
+      : selectedStatusIds.has(u.statusId);
+  };
   const active: AssignableUnit[] = [];
   for (const u of units) {
-    if (u.isCaseCompleted && !includeCompleted) {
-      skipped.push({ testRunCaseId: u.testRunCaseId, reason: "completed" });
+    if (!matchesStatus(u)) {
+      skipped.push({ testRunCaseId: u.testRunCaseId, reason: "status" });
+    } else if (onlyManual && u.isAutomated) {
+      skipped.push({ testRunCaseId: u.testRunCaseId, reason: "automated" });
     } else {
       active.push(u);
     }
@@ -176,7 +199,7 @@ export function buildDistributionPlan(
   const load = new Map<string, number>();
   for (const id of userIds) load.set(id, 0);
 
-  // No users → nothing to assign; only completed rows are already skipped.
+  // No users → nothing to assign; only the filtered-out rows are skipped.
   if (userIds.length === 0) {
     return finalize(
       active,

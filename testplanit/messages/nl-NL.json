@@ -4424,6 +4424,10 @@
       "notInRun": "{count, plural, one {# case waarvan deze afhangt, is niet in deze run en blokkeert de uitvoering niet:} other {# cases waarvan deze afhangt, zijn niet in deze run en blokkeren de uitvoering niet:}}",
       "unblocked": "Alle cases waarvan deze afhangt, zijn in deze run geslaagd."
     },
+    "pagingFiltered": {
+      "some": "{total, plural, one {Paginerend door # van de {count} gevallen in deze uitvoering, zoals gefilterd op de testuitvoering gevallijst.} other {Paginerend door # van de {count} gevallen in deze uitvoering, zoals gefilterd op de testuitvoering gevallijst.}}",
+      "all": "{total, plural, =1 {Het enige geval in deze uitvoering doorpaginerend, zoals gefilterd op de testuitvoering gevallijst.} one {# geval in deze uitvoering doorpaginerend, zoals gefilterd op de testuitvoering gevallijst.} other {# gevallen in deze uitvoering doorpaginerend, zoals gefilterd op de testuitvoering gevallijst.}}"
+    },
     "distribute": {
       "title": "Toewijzingen verdelen",
       "description": "Wijs de testgevallen van deze run gelijkmatig toe aan teamleden, waarbij verwante gevallen bij elkaar blijven.",
@@ -4445,11 +4449,16 @@
       "existingLabel": "Bestaande toewijzingen",
       "existingOnlyUnassigned": "Alleen niet-toegewezen gevallen invullen",
       "existingReassignAll": "Alles opnieuw toewijzen",
+      "onlyManualLabel": "Alleen handmatige gevallen",
+      "onlyManualHint": "Laat geautomatiseerde gevallen uit de toewijzing weg.",
+      "executionInFlightHint": "Een geautomatiseerde uitvoering wordt nog steeds uitgevoerd, dus geautomatiseerde gevallen die nog geen resultaat hebben gerapporteerd, worden ook toegewezen.",
       "previewTitle": "Voorbeeld",
       "previewNoUsers": "Selecteer teamleden om een voorbeeld van de verdeling te bekijken.",
       "previewUser": "Teamlid",
       "previewCases": "Gevallen",
-      "previewSkipped": "{count, plural, one {# geval overgeslagen} other {# gevallen overgeslagen}} (al toegewezen of voltooid)",
+      "previewSkippedStatus": "{count, plural, one {# geval wordt weggelaten omdat de status niet is geselecteerd.} other {# gevallen worden weggelaten omdat de status niet is geselecteerd.}}",
+      "previewSkippedAutomated": "{count, plural, one {# geautomatiseerd geval wordt weggelaten.} other {# geautomatiseerde gevallen worden weggelaten.}}",
+      "previewSkippedAssigned": "{count, plural, one {# geval wordt weggelaten omdat het al is toegewezen.} other {# gevallen worden weggelaten omdat ze al zijn toegewezen.}}",
       "confirming": "Toewijzen…",
       "success": "{count, plural, one {# geval} other {# gevallen}} verdeeld over {users, plural, one {# lid} other {# leden}}",
       "errorGeneric": "Toewijzingen konden niet worden verdeeld",
@@ -6306,7 +6315,7 @@
       "edit": {
         "title": "Bewerkingsstatus",
         "systemNameHelp": "De systeemnaam identificeert deze status voor geautomatiseerde processen. Kan na aanmaak niet meer worden gewijzigd.",
-        "untestedHelp": "De naam 'niet getest' is gereserveerd voor een systeemstatus en kan niet worden gebruikt.",
+        "untestedHelp": "Dit is de ingebouwde status Ongetest. U kunt de naam, aliassen en kleur ervan wijzigen. De systeemnaam, schakelaars, bereik en projecten zijn vast.",
         "success": "Status succesvol bijgewerkt"
       },
       "delete": {

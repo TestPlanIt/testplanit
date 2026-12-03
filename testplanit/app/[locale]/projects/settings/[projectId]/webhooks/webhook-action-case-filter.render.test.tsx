@@ -23,6 +23,7 @@ vi.mock("@tanstack/react-query", () => ({
 vi.mock("@zenstackhq/tanstack-query/react", () => ({
   useClientQueries: () => ({
     projects: { useFindUnique: (...a: unknown[]) => mockProject(...a) },
+    user: { useFindMany: () => ({ data: [] }) },
   }),
 }));
 vi.mock("~/hooks/useReviewFeatureEnabled", () => ({

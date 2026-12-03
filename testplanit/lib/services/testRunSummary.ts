@@ -1,6 +1,7 @@
 import type { TxClient } from "~/lib/zenstack";
 
 import type { baseDb } from "~/lib/db";
+import { UNTESTED_STATUS_SYSTEM_NAME } from "~/utils/untestedStatus";
 import {
   isAutomatedTestRunType,
   isHybridTestRunType,
@@ -243,7 +244,11 @@ export async function getRegularRunSummary(
 > {
   client ??= await defaultDbClient();
   // Cases with no status have never been executed: Pending while the run is
-  // open, Untested once it is completed and locked.
+  // open, Untested once it is completed and locked. A case holding the seeded
+  // Untested status was recorded as not tested, which is a different thing
+  // while the run is open and the same thing once it is completed: only then
+  // does the Status join leave that row out, so the case lands in the same
+  // bucket.
   const unexecutedLabel = unexecutedStatusName(isRunCompleted);
   // A failing status on a quarantined case (failure triage) is reported as
   // its own Quarantined bucket instead of as a failure.
@@ -260,7 +265,7 @@ export async function getRegularRunSummary(
     }>
   >`
     SELECT
-      trc."statusId",
+      s.id as "statusId",
       s.name as "statusName",
       COALESCE(c.value, '#9ca3af') as "colorValue",
       (q.id IS NOT NULL AND s."isFailure" = true) as quarantined,
@@ -270,12 +275,13 @@ export async function getRegularRunSummary(
       s."isFailure"
     FROM "TestRunCases" trc
     LEFT JOIN "Status" s ON trc."statusId" = s.id
+      AND NOT (${isRunCompleted}::boolean AND s."systemName" = ${UNTESTED_STATUS_SYSTEM_NAME})
     LEFT JOIN "Color" c ON s."colorId" = c.id
     LEFT JOIN "CaseQuarantine" q ON q."caseId" = trc."repositoryCaseId"
     WHERE trc."testRunId" = ${testRunId}
       AND trc."isDeleted" = false
-    GROUP BY trc."statusId", s.name, c.value, quarantined, s."isCompleted", s."isSuccess", s."isFailure"
-    ORDER BY trc."statusId" ASC NULLS LAST
+    GROUP BY s.id, s.name, c.value, quarantined, s."isCompleted", s."isSuccess", s."isFailure"
+    ORDER BY s.id ASC NULLS LAST
   `;
   const statusCounts = foldQuarantinedStatusCounts(
     rawStatusCounts.map((row) => ({
@@ -359,7 +365,7 @@ export async function getRegularRunSummary(
         trc."testRunId",
         conf.name as "configurationName",
         rc.name as "caseName",
-        trc."statusId",
+        s.id as "statusId",
         s.name as "statusName",
         COALESCE(c.value, '#9ca3af') as "colorValue",
         latest_result."executedAt",
@@ -375,6 +381,7 @@ export async function getRegularRunSummary(
       JOIN "TestRuns" tr ON trc."testRunId" = tr.id
       LEFT JOIN "Configurations" conf ON tr."configId" = conf.id
       LEFT JOIN "Status" s ON trc."statusId" = s.id
+        AND NOT (${isRunCompleted}::boolean AND s."systemName" = ${UNTESTED_STATUS_SYSTEM_NAME})
       LEFT JOIN "Color" c ON s."colorId" = c.id
       LEFT JOIN "CaseQuarantine" q ON q."caseId" = trc."repositoryCaseId"
       LEFT JOIN LATERAL (

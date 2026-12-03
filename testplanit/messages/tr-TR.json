@@ -4424,6 +4424,10 @@
       "notInRun": "{count, plural, one {Bu vakanın bağlı olduğu # vaka} other {Bu vakanın bağlı olduğu # vaka}} bu çalıştırmada değil ve yürütmeyi engellemeyecektir:",
       "unblocked": "Bu vakaya bağlı olan tüm vakalar bu çalıştırmada geçmiştir."
     },
+    "pagingFiltered": {
+      "some": "{total, plural, other {Bu çalıştırmadaki {count} örneğinin # durumu arasında sayfalanıyor, test çalıştırması durumu listesinde filtrelenerek.}}",
+      "all": "{total, plural, =1 {Bu çalıştırmadaki tek durumun arasında sayfalanıyor, test çalıştırması durumu listesinde filtrelenerek.} other {Bu çalıştırmadaki tüm # durumun arasında sayfalanıyor, test çalıştırması durumu listesinde filtrelenerek.}}"
+    },
     "distribute": {
       "title": "Atamaları dağıt",
       "description": "Bu çalıştırmanın test durumlarını, ilişkili durumları bir arada tutarak ekip üyeleri arasında eşit şekilde dağıtın.",
@@ -4445,11 +4449,16 @@
       "existingLabel": "Mevcut atamalar",
       "existingOnlyUnassigned": "Yalnızca atanmamış durumları doldur",
       "existingReassignAll": "Her şeyi yeniden ata",
+      "onlyManualLabel": "Yalnızca manuel durumlar",
+      "onlyManualHint": "Otomatikleştirilmiş durumları atamadan hariç tutun.",
+      "executionInFlightHint": "Otomatikleştirilmiş bir yürütme hala çalışıyor, bu nedenle sonuç bildirmemiş otomatikleştirilmiş durumlar da atanıyor.",
       "previewTitle": "Önizleme",
       "previewNoUsers": "Dağılımı önizlemek için ekip üyelerini seçin.",
       "previewUser": "Ekip Üyesi",
       "previewCases": "Durumlar",
-      "previewSkipped": "{count, plural, one {# durum atlandı} other {# durum atlandı}} (zaten atanmış veya tamamlanmış)",
+      "previewSkippedStatus": "{count, plural, one {# durum, durumu seçilmediği için dışarıda bırakılıyor.} other {# durum, durumu seçilmediği için dışarıda bırakılıyor.}}",
+      "previewSkippedAutomated": "{count, plural, one {# otomatikleştirilmiş durum dışarıda bırakılıyor.} other {# otomatikleştirilmiş durum dışarıda bırakılıyor.}}",
+      "previewSkippedAssigned": "{count, plural, one {# durum, zaten atandığı için dışarıda bırakılıyor.} other {# durum, zaten atandığı için dışarıda bırakılıyor.}}",
       "confirming": "Atanıyor…",
       "success": "{users, plural, one {# üye} other {# üye}} arasında {count, plural, one {# durum} other {# durum}} dağıtıldı",
       "errorGeneric": "Atamalar dağıtılamadı",
@@ -6306,7 +6315,7 @@
       "edit": {
         "title": "Düzenleme Durumu",
         "systemNameHelp": "Sistem adı, otomatikleştirilmiş süreçler için bu durumu tanımlar. Oluşturulduktan sonra değiştirilemez.",
-        "untestedHelp": "'Test edilmemiş' adı sistem durumu için ayrılmıştır ve kullanılamaz.",
+        "untestedHelp": "Bu yerleşik Sınanmamış durumudur. Adını, diğer adlarını ve rengini değiştirebilirsiniz. Sistem adı, anahtarları, kapsamı ve projeleri sabittir.",
         "success": "Durum başarıyla güncellendi."
       },
       "delete": {

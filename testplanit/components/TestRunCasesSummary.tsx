@@ -2,6 +2,7 @@ import { useClientQueries } from "@zenstackhq/tanstack-query/react";
 import { schema } from "~/zenstack/schema";
 import { DateFormatter } from "@/components/DateFormatter";
 import { IssuesListDisplay } from "@/components/tables/IssuesListDisplay";
+import { PENDING_SEGMENT_CLASS } from "@/components/StatusDisplay";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Tooltip,
@@ -672,6 +673,14 @@ export function TestRunCasesSummary({
 
           const segmentWidth = segmentWidths[index];
 
+          // Pending is nothing recorded yet, so its segment is left unfilled:
+          // an outline with no status colour, which keeps it apart from a
+          // recorded Untested of a similar grey.
+          const isPendingSegment =
+            !item.quarantined &&
+            item.statusId === null &&
+            !summaryData.isCompleted;
+
           // Use the item's testRunId if available (for multi-config), otherwise fall back to prop
           const itemTestRunId = item.testRunId || testRunId;
 
@@ -680,23 +689,33 @@ export function TestRunCasesSummary({
               <TooltipTrigger asChild>
                 <Link
                   href={`/projects/runs/${projectId}/${itemTestRunId}?selectedCase=${item.repositoryCaseId}`}
-                  className="h-full cursor-pointer rounded-sm border-x-[0.5px] border-primary-foreground transition-all hover:opacity-80"
+                  className={cn(
+                    "h-full cursor-pointer rounded-sm border-x-[0.5px] border-primary-foreground transition-all hover:opacity-80",
+                    isPendingSegment && PENDING_SEGMENT_CLASS
+                  )}
                   style={{
-                    backgroundColor: color,
+                    ...(isPendingSegment ? {} : { backgroundColor: color }),
                     width: `${segmentWidth}%`,
                     minWidth: "4px",
                   }}
+                  data-pending-segment={isPendingSegment ? "" : undefined}
                   aria-label={item.caseName || `Test case ${index + 1}`}
                 />
               </TooltipTrigger>
               <TooltipContent
-                className="border-0 px-3 py-2"
-                data-status-surface
-                style={{
-                  ...statusSurfaceVars(color),
-                  backgroundColor: color,
-                  color: contrastingTextColor(color),
-                }}
+                className={
+                  isPendingSegment ? "px-3 py-2" : "border-0 px-3 py-2"
+                }
+                {...(isPendingSegment
+                  ? {}
+                  : {
+                      "data-status-surface": true,
+                      style: {
+                        ...statusSurfaceVars(color),
+                        backgroundColor: color,
+                        color: contrastingTextColor(color),
+                      },
+                    })}
               >
                 <div className="flex items-center gap-1 text-sm font-semibold">
                   <div className="h-2 w-2 rounded-full bg-muted" />

@@ -4424,6 +4424,10 @@
       "notInRun": "{count, plural, one {# caso do qual este depende não está nesta execução e não bloqueará} other {# casos dos quais este depende não estão nesta execução e não bloquearão}} a execução:",
       "unblocked": "Todos os casos dos quais este depende passaram nesta execução."
     },
+    "pagingFiltered": {
+      "some": "{total, plural, other {Paginando através de {count} dos # casos nesta execução, conforme filtrado na lista de casos de execução de teste.}}",
+      "all": "{total, plural, =1 {Paginando através do único caso nesta execução, conforme filtrado na lista de casos de execução de teste.} other {Paginando através de todos os # casos nesta execução, conforme filtrado na lista de casos de execução de teste.}}"
+    },
     "distribute": {
       "title": "Distribuir atribuições",
       "description": "Atribua igualmente os casos de teste deste run entre os membros da equipe, mantendo casos relacionados juntos.",
@@ -4445,11 +4449,16 @@
       "existingLabel": "Atribuições existentes",
       "existingOnlyUnassigned": "Preencher apenas casos não atribuídos",
       "existingReassignAll": "Reatribuir tudo",
+      "onlyManualLabel": "Apenas casos manuais",
+      "onlyManualHint": "Deixar casos automatizados fora da atribuição.",
+      "executionInFlightHint": "Uma execução automatizada ainda está em andamento, portanto, casos automatizados que ainda não reportaram um resultado também são atribuídos.",
       "previewTitle": "Pré-visualização",
       "previewNoUsers": "Selecione os membros da equipe para pré-visualizar a distribuição.",
       "previewUser": "Membro da Equipe",
       "previewCases": "Casos",
-      "previewSkipped": "{count, plural, one {# caso ignorado} other {# casos ignorados}} (já atribuído ou concluído)",
+      "previewSkippedStatus": "{count, plural, one {# caso é deixado de fora porque seu status não foi selecionado.} other {# casos são deixados de fora porque seus status não foram selecionados.}}",
+      "previewSkippedAutomated": "{count, plural, one {# caso automatizado é deixado de fora.} other {# casos automatizados são deixados de fora.}}",
+      "previewSkippedAssigned": "{count, plural, one {# caso é deixado de fora porque já está atribuído.} other {# casos são deixados de fora porque já estão atribuídos.}}",
       "confirming": "Atribuindo…",
       "success": "{count, plural, one {Distribuído # caso} other {Distribuídos # casos}} entre {users, plural, one {# membro} other {# membros}}",
       "errorGeneric": "Falha ao distribuir atribuições",
@@ -6306,7 +6315,7 @@
       "edit": {
         "title": "Editar status",
         "systemNameHelp": "O nome do sistema identifica esse status para processos automatizados. Não pode ser alterado após a criação.",
-        "untestedHelp": "O nome 'não testado' é reservado para um estado do sistema e não pode ser usado.",
+        "untestedHelp": "Este é o status Não Testado integrado. Você pode alterar seu nome, aliases e cor. Seu nome do sistema, switches, escopo e projetos são fixos.",
         "success": "Status atualizado com sucesso"
       },
       "delete": {

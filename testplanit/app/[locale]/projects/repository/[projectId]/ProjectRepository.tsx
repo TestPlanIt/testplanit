@@ -39,6 +39,7 @@ import { DragTargetProvider } from "~/hooks/useDragTargetKind";
 import { Toggle } from "@/components/ui/toggle";
 import { ViewSelector } from "@/components/ViewSelector";
 import { RepositoryFilterBar } from "@/components/repository/filter-bar/RepositoryFilterBar";
+import { unexecutedLabelKey } from "~/utils/untestedStatus";
 import {
   buildFilterDimensions,
   IN_REVIEW_DIMENSION,
@@ -230,6 +231,12 @@ export interface ProjectRepositoryProps {
   isRunMode?: boolean;
   /** Run mode: the case table's bulk selection (see Cases). */
   onRunSelectionChange?: (selection: RunCaseSelection) => void;
+  /** Run mode: the viewed run's cases behind the active filters (see Cases). */
+  onRunFilteredCaseIdsChange?: (caseIds: number[] | null) => void;
+  /** Run mode: the run holds automated cases (offers the Manual quick filter). */
+  runHasAutomatedCases?: boolean;
+  /** Run mode: the applied filters, as the texts their chips show. */
+  onRunFilterTextsChange?: (texts: string[]) => void;
   onTestCaseClick?: (caseId: number) => void;
   isCompleted?: boolean;
   /** When the run's composition is locked, reordering is frozen — hides the
@@ -344,11 +351,13 @@ interface ViewOptions {
     statuses: Array<{
       id: number;
       name: string;
+      isUntested?: boolean;
       color?: { value: string };
       count: number;
     }>;
     assignedTo: Array<{ id: string; name: string; count: number }>;
     untestedCount: number;
+    allRunsCompleted?: boolean;
     unassignedCount: number;
     totalCount: number;
   };
@@ -449,6 +458,9 @@ const ProjectRepository: React.FC<ProjectRepositoryProps> = ({
   hideHeader = false,
   isRunMode = false,
   onRunSelectionChange,
+  onRunFilteredCaseIdsChange,
+  runHasAutomatedCases,
+  onRunFilterTextsChange,
   onTestCaseClick,
   isCompleted = false,
   compositionLocked = false,
@@ -1331,7 +1343,11 @@ const ProjectRepository: React.FC<ProjectRepositoryProps> = ({
         options: [
           {
             id: "untested",
-            name: t("common.labels.untested"),
+            name: t(
+              unexecutedLabelKey(
+                viewOptionsData?.testRunOptions?.allRunsCompleted
+              )
+            ),
             count: viewOptionsData?.testRunOptions?.untestedCount || 0,
           },
           ...(viewOptionsData?.testRunOptions?.statuses || []),
@@ -2632,6 +2648,8 @@ const ProjectRepository: React.FC<ProjectRepositoryProps> = ({
                             registry={filterRegistry}
                             viewOptions={viewOptions}
                             isRunMode={isRunMode && !isSelectionMode}
+                            runHasAutomatedCases={runHasAutomatedCases}
+                            onFilterTextsChange={onRunFilterTextsChange}
                             truncation={filterTruncation}
                             searchTruncated={
                               isEsSearchAvailable && esSearchTruncated
@@ -2686,6 +2704,9 @@ const ProjectRepository: React.FC<ProjectRepositoryProps> = ({
                               hideHeader={hideHeader}
                               isRunMode={isRunMode}
                               onRunSelectionChange={onRunSelectionChange}
+                              onRunFilteredCaseIdsChange={
+                                onRunFilteredCaseIdsChange
+                              }
                               onTestCaseClick={onTestCaseClick}
                               isCompleted={isCompleted}
                               compositionLocked={compositionLocked}

@@ -29,8 +29,13 @@ vi.mock("~/components/SessionNameDisplay", () => ({
   SessionNameDisplay: () => null,
 }));
 vi.mock("~/components/StatusDisplay", () => ({
-  default: ({ name }: { name: string }) => (
-    <span data-testid="status-display">{name}</span>
+  default: ({ name, unfilled }: { name: string; unfilled?: boolean }) => (
+    <span
+      data-testid="status-display"
+      data-unfilled={unfilled ? "" : undefined}
+    >
+      {name}
+    </span>
   ),
 }));
 vi.mock("~/components/tables/UserNameCell", () => ({
@@ -73,6 +78,7 @@ describe("useDrillDownColumns milestoneCompletion status column", () => {
       testRun: { id: 10, name: "Open run", isCompleted: false },
     });
     expect(container.textContent).toBe("status.pending");
+    expect(container.querySelector("[data-unfilled]")).not.toBeNull();
   });
 
   it("shows Untested for an unexecuted case in a completed run", () => {
@@ -82,6 +88,7 @@ describe("useDrillDownColumns milestoneCompletion status column", () => {
       testRun: { id: 11, name: "Done run", isCompleted: true },
     });
     expect(container.textContent).toBe("labels.untested");
+    expect(container.querySelector("[data-unfilled]")).toBeNull();
   });
 
   it("falls back to Pending when the row carries no run", () => {

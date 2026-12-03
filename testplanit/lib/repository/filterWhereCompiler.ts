@@ -28,6 +28,7 @@ import { codePinsWhereClause } from "~/lib/repositoryCaseCodePinsFilter";
 import { suggestionsWhereClause } from "~/lib/repositoryCaseSuggestionsFilter";
 import type { PostFetchFilter } from "~/lib/repositoryCaseFieldMatchers";
 import type { FilterPredicate } from "~/lib/schemas/repositoryFilterPredicates";
+import { UNTESTED_STATUS_SYSTEM_NAME } from "~/utils/untestedStatus";
 import {
   ASSIGNED_TO_UNASSIGNED_SENTINEL,
   IN_REVIEW_DIMENSION,
@@ -735,7 +736,9 @@ export function compileRepoPredicates(
 
 /**
  * Compiles run-scoped predicates (status / assignedTo) to self-contained
- * TestRunCases where fragments, one per predicate.
+ * TestRunCases where fragments, one per predicate. The untested sentinel is
+ * a row with no status: Pending on an open run. On a completed run a row
+ * holding the seeded Untested status is the same thing, so it matches too.
  *
  * IMPORTANT: every fragment carries an `OR` key, so two fragments spread as
  * siblings would silently overwrite each other. The caller MUST place them in
@@ -762,7 +765,15 @@ export function compileRunPredicates(
       const untested = predicate.values.includes(STATUS_UNTESTED_SENTINEL);
       const branches: TestRunCasesWhereInput[] = [
         ...(ids.length > 0 ? [{ statusId: { in: ids } }] : []),
-        ...(untested ? [{ statusId: null }] : []),
+        ...(untested
+          ? [
+              { statusId: null },
+              {
+                status: { systemName: UNTESTED_STATUS_SYSTEM_NAME },
+                testRun: { isCompleted: true },
+              },
+            ]
+          : []),
       ];
       if (branches.length > 0) fragments.push({ OR: branches });
     } else if (dimension.key === "assignedTo") {

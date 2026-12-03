@@ -4424,6 +4424,10 @@
       "notInRun": "{count, plural, one {# trường hợp cái này phụ thuộc vào là} other {# trường hợp cái này phụ thuộc vào là}} không nằm trong lần chạy này và sẽ không chặn thực thi:",
       "unblocked": "Tất cả các trường hợp cái này phụ thuộc vào đã vượt qua trong lần chạy này."
     },
+    "pagingFiltered": {
+      "some": "{total, plural, other {Phân trang qua {count} trong # trường hợp trong lần chạy này, được lọc theo danh sách trường hợp lần chạy kiểm tra.}}",
+      "all": "{total, plural, =1 {Phân trang qua trường hợp duy nhất trong lần chạy này, được lọc theo danh sách trường hợp lần chạy kiểm tra.} other {Phân trang qua tất cả # trường hợp trong lần chạy này, được lọc theo danh sách trường hợp lần chạy kiểm tra.}}"
+    },
     "distribute": {
       "title": "Phân bổ phân công",
       "description": "Phân công đồng đều các trường hợp thử nghiệm của lần chạy này cho các thành viên trong nhóm, đồng thời giữ các trường hợp liên quan với nhau.",
@@ -4445,11 +4449,16 @@
       "existingLabel": "Phân công hiện có",
       "existingOnlyUnassigned": "Chỉ điền vào các trường hợp chưa được phân công",
       "existingReassignAll": "Phân công lại toàn bộ",
+      "onlyManualLabel": "Chỉ các trường hợp thủ công",
+      "onlyManualHint": "Loại trừ các trường hợp tự động khỏi phân công.",
+      "executionInFlightHint": "Việc thực thi tự động vẫn đang chạy, vì vậy các trường hợp tự động chưa báo cáo kết quả cũng được phân công.",
       "previewTitle": "Xem trước",
       "previewNoUsers": "Chọn thành viên nhóm để xem trước việc phân bổ.",
       "previewUser": "Thành viên nhóm",
       "previewCases": "Trường hợp",
-      "previewSkipped": "{count, plural, other {# trường hợp bị bỏ qua}} (đã được phân công hoặc đã hoàn thành)",
+      "previewSkippedStatus": "{count, plural, one {# trường hợp bị loại trừ vì trạng thái của nó không được chọn.} other {# trường hợp bị loại trừ vì trạng thái của chúng không được chọn.}}",
+      "previewSkippedAutomated": "{count, plural, one {# trường hợp tự động bị loại trừ.} other {# trường hợp tự động bị loại trừ.}}",
+      "previewSkippedAssigned": "{count, plural, one {# trường hợp bị loại trừ vì nó đã được phân công.} other {# trường hợp bị loại trừ vì chúng đã được phân công.}}",
       "confirming": "Đang phân công…",
       "success": "Đã phân bổ {count, plural, other {# trường hợp}} cho {users, plural, other {# thành viên}}",
       "errorGeneric": "Không thể phân bổ phân công",
@@ -6306,7 +6315,7 @@
       "edit": {
         "title": "Chỉnh sửa trạng thái",
         "systemNameHelp": "Tên hệ thống xác định trạng thái này cho các quy trình tự động. Không thể thay đổi sau khi tạo.",
-        "untestedHelp": "Tên gọi 'chưa được kiểm thử' được dành riêng cho trạng thái hệ thống và không thể sử dụng.",
+        "untestedHelp": "Đây là trạng thái Chưa kiểm tra được tích hợp sẵn. Bạn có thể thay đổi tên, bí danh và màu sắc của nó. Tên hệ thống, công tắc, phạm vi và dự án của nó được cố định.",
         "success": "Trạng thái đã được cập nhật thành công."
       },
       "delete": {

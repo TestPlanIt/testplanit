@@ -1921,6 +1921,9 @@ function TestResultHistoryContent({
               variant="filled"
               name={result.status.name}
               color={result.status?.color?.value}
+              unfilled={
+                result.isPending && !result.associatedTestRun?.isCompleted
+              }
             />
           </TableCell>
           <TableCell className="max-w-[150px]">

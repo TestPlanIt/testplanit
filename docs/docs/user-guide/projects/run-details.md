@@ -50,9 +50,10 @@ The header displays:
 - **Test Cases Section**:
   - **Title**: "Cases in this Run".
   - **List**: Displays the [Test Case Repository](./repository.md) view, filtered to show only the test cases included in _this specific run_.
-    - **View Mode**: Shows test cases with their current execution status (pass, fail, blocked, untested) and allows clicking on a case to view its execution details in the right panel. Alongside the repository's own filters, the list adds **Status** and **Assigned To** dimensions. When you open a run that has cases assigned to you, an **Assigned to me** filter chip is applied for you — remove it like any other chip to see the whole run. The full-text search box is not offered here; use the filter chips to narrow the list.
+    - **View Mode**: Shows test cases with their current execution status (pass, fail, blocked, untested) and allows clicking on a case to view its execution details in the right panel. Alongside the repository's own filters, the list adds **Status** and **Assigned To** dimensions. When you open a run that has cases assigned to you, an **Assigned to me** filter chip is applied for you — remove it like any other chip to see the whole run. Beside it, **Untested** narrows the list to the cases still to be tested: those with no result yet, which the list calls **Pending**, and those recorded with the Untested status. **Manual** (offered when the run includes automated cases) hides the automated ones. A quick filter shows a plus while it is off and a check mark while it is on. The full-text search box is not offered here; use the filter chips to narrow the list.
     - **Edit Mode**: Allows selecting/deselecting test cases to be included in the run. This is the case-selection view: the folder tree and the filter chips work as they do in the [repository](./repository.md), and a full-text search box is offered alongside them — see [Searching](./repository.md#searching). Filters and search text applied here are not written to the page URL. A confirmation dialog appears if removing test cases, as this action deletes associated results.
     - **Run Mode**: When viewing a case in the right panel, the left panel shows the test cases list, allowing navigation between them.
+    - **Executing the filtered list**: **Start manual testing** opens the first case in the filtered list that is Pending or Untested, not automated, and not blocked by a dependency. When no such case is left, it opens the first case in the list. In the execution panel, **Previous**, **Next** and **Pass & Next** move through the filtered list in run order, so a list filtered to **Assigned to me** steps only through your cases. While the list is filtered, a filter icon beside the panel's case counter says how many of the run's cases are being paged through and which filters apply; the filters are changed on the case list, not in the panel.
 
 ## Multi-Configuration Support
 
@@ -112,6 +113,8 @@ Select one or more members to distribute the cases among. Only users with access
 
 ### Options
 
+- **Test Cases to Include**: the statuses a case must have in the run to be distributed. Cases with no result yet are listed as **Pending**, followed by every status in the run, each with its number of cases. **Pending** and **Untested** are selected by default. Select other statuses, such as Failed or Retest, to hand out a retest round, or use **Select All** to include every status. At least one must be selected.
+- **Only manual cases** (shown when the run includes automated cases; on by default): leaves automated cases out. Turn it off to also assign automated cases, for example ones that never reported a result. If an automated execution of the run is still running, the dialog warns that automated cases without a result yet are assigned too.
 - **Configurations** (multi-configuration runs only): distribute across **All configurations** in the group, or **This run only** (the currently viewed configuration).
 - **Configuration strategy** (multi-configuration runs only):
   - **Split by configuration** (default): each tester owns whole configurations. Best when environments are expensive to set up, or specific people own specific environments, since each tester stays in one environment.
@@ -122,13 +125,13 @@ Select one or more members to distribute the cases among. Only users with access
   - **Number of cases**: balances the case count so each tester receives roughly the same _number_ of cases.
 - **Existing assignments**:
   - **Only fill unassigned cases** (default): leaves already-assigned cases untouched and distributes the rest.
-  - **Reassign everything**: redistributes every case, overwriting existing assignees.
+  - **Reassign everything**: redistributes every included case, overwriting existing assignees.
 
-Completed cases are always skipped, as they can no longer be modified.
+In a multi-configuration run, these options apply to each configuration separately: a case that is tested in one configuration and untested in another is still distributed for the second.
 
 ### Preview
 
-A live preview updates as you change the options, showing each selected member with the number of **Cases** and the total **Estimate** they will receive. For multi-configuration runs, a column per configuration shows the per-environment breakdown; the **Team Member** and **Cases** columns stay pinned while the configuration columns scroll. Any skipped cases (already assigned, or completed) are noted below the table.
+A live preview updates as you change the options, showing each selected member with the number of **Cases** and the total **Estimate** they will receive. For multi-configuration runs, a column per configuration shows the per-environment breakdown; the **Team Member** and **Cases** columns stay pinned while the configuration columns scroll. Cases that are left out are counted below the table by reason: their status is not selected, they are automated, or they are already assigned.
 
 Click **Assign** to apply the distribution. Each assignee is notified of their newly assigned cases.
 
@@ -185,7 +188,7 @@ This table lists all the test cases included in the current test run:
 - **Assigned To**: The user assigned to execute this test case within this run. It can be changed here.
 - **Estimate** and **Forecast**: The case's estimated and forecast execution time, in a human-readable format (e.g., "5m").
 - **State**: The workflow state of the test case.
-- **Status**: The current execution status for this case _within this run_ (e.g., Untested, Passed, Failed), pinned at the right edge of the table. When the project [enforces test case dependencies](./settings/advanced.md#enforce-test-case-dependencies-in-test-runs), a case whose prerequisites haven't passed in this run shows a **Blocked** badge next to its status, and the status control is disabled until they do; hover the badge to see which cases it is waiting on.
+- **Status**: The current execution status for this case _within this run_ (e.g., Passed, Failed, Untested), pinned at the right edge of the table. A case with no result yet reads **Pending** while the run is open and **Untested** once the run is completed. When the project [enforces test case dependencies](./settings/advanced.md#enforce-test-case-dependencies-in-test-runs), a case whose prerequisites haven't passed in this run shows a **Blocked** badge next to its status, and the status control is disabled until they do; hover the badge to see which cases it is waiting on.
 - **Tags** and **Issues**: Tags and issues associated with the test case.
 
 The remaining repository columns (ID, Version, Risk Score, Automated, Template, Created At, Creator, Attachments, Steps, and template fields) can be shown from the **Columns** control. Rows have no actions menu: to remove a case from the run, switch the run to Edit mode and deselect it (not available once the run's [composition is locked](#composition-lock) or completed).

@@ -113,6 +113,15 @@ interface TestCasesSectionProps {
   headerActions?: React.ReactNode;
   /** The case table's bulk selection in view mode, for `headerActions`. */
   onRunSelectionChange?: (selection: RunCaseSelection) => void;
+  /** This run's cases behind the case table's active filters, in run order. */
+  onRunFilteredCaseIdsChange?: (caseIds: number[] | null) => void;
+  /** The case "Start manual testing" opens; null when the filtered list has
+   * no case to open. Omitted: the run's first case. */
+  startCaseId?: number | null;
+  /** The run holds automated cases (offers the Manual quick filter). */
+  runHasAutomatedCases?: boolean;
+  /** The case table's applied filters, as the texts their chips show. */
+  onRunFilterTextsChange?: (texts: string[]) => void;
 }
 
 export function TestCasesSection({
@@ -126,6 +135,10 @@ export function TestCasesSection({
   onSelectedConfigurationsChange,
   headerActions,
   onRunSelectionChange,
+  onRunFilteredCaseIdsChange,
+  startCaseId,
+  runHasAutomatedCases,
+  onRunFilterTextsChange,
 }: TestCasesSectionProps) {
   const t = useTranslations();
   // Below this width the header's action buttons fall back to icons that
@@ -480,7 +493,10 @@ export function TestCasesSection({
       const sortedTestCases = [...testRunData.testCases].sort(
         (a, b) => a.order - b.order
       );
-      const firstTestCaseId = sortedTestCases[0]?.repositoryCaseId;
+      const firstTestCaseId =
+        startCaseId !== undefined
+          ? startCaseId
+          : sortedTestCases[0]?.repositoryCaseId;
       if (firstTestCaseId) {
         const newSearchParams = new URLSearchParams(searchParams.toString());
         newSearchParams.set("selectedCase", firstTestCaseId.toString());
@@ -557,7 +573,7 @@ export function TestCasesSection({
                 variant="default"
                 size="sm"
                 onClick={handleStartTesting}
-                disabled={isLoadingPermissions}
+                disabled={isLoadingPermissions || startCaseId === null}
                 className={headerCompact ? collapsibleActionClass(true) : ""}
                 aria-label={t("common.actions.startTesting")}
                 data-testid="start-manual-testing-button"
@@ -642,6 +658,9 @@ export function TestCasesSection({
             // non-run, non-selection mode would otherwise show.
             isRunMode={!isEditMode || compositionLocked}
             onRunSelectionChange={onRunSelectionChange}
+            onRunFilteredCaseIdsChange={onRunFilteredCaseIdsChange}
+            runHasAutomatedCases={runHasAutomatedCases}
+            onRunFilterTextsChange={onRunFilterTextsChange}
             isCompleted={testRunData.isCompleted}
             compositionLocked={compositionLocked}
             projectId={params.projectId}

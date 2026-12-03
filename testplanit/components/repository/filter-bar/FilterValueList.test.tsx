@@ -37,6 +37,34 @@ describe("FilterValueList", () => {
     expect(screen.queryByTestId("filter-value-search")).not.toBeInTheDocument();
   });
 
+  it("draws an unfilled option as a dashed ring and the rest in their colour", () => {
+    render(
+      <FilterValueList
+        options={[
+          {
+            id: "untested",
+            name: "Pending",
+            color: { value: "#B1B2B3" },
+            unfilled: true,
+          },
+          { id: 1, name: "Untested", color: { value: "#B1B2B3" } },
+        ]}
+        selectedValues={[]}
+        onToggle={() => {}}
+      />
+    );
+    expect(
+      screen
+        .getByTestId("filter-value-option-untested")
+        .querySelector("[data-status-unfilled]")
+    ).toHaveClass("border-dashed");
+    expect(
+      screen
+        .getByTestId("filter-value-option-1")
+        .querySelector("[data-status-unfilled]")
+    ).toBeNull();
+  });
+
   it("shows the search input above the threshold and filters rows", () => {
     render(
       <FilterValueList

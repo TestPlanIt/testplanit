@@ -4424,6 +4424,10 @@
       "notInRun": "{count, plural, one {# cas dont celui-ci dépend est absent de cette exécution et ne bloquera pas l'exécution :} other {# cas dont celui-ci dépend sont absents de cette exécution et ne bloqueront pas l'exécution :}}",
       "unblocked": "Tous les cas dont celui-ci dépend ont réussi dans cette exécution."
     },
+    "pagingFiltered": {
+      "some": "{total, plural, other {Pagination parmi {count} des # cas dans cette exécution, filtrés selon la liste des cas d'exécution de test.}}",
+      "all": "{total, plural, =1 {Pagination parmi le seul cas dans cette exécution, filtré selon la liste des cas d'exécution de test.} other {Pagination parmi tous les # cas dans cette exécution, filtrés selon la liste des cas d'exécution de test.}}"
+    },
     "distribute": {
       "title": "Répartir les affectations",
       "description": "Répartissez uniformément les cas de test de cette exécution entre les membres de l'équipe, en regroupant les cas liés.",
@@ -4445,11 +4449,16 @@
       "existingLabel": "Affectations existantes",
       "existingOnlyUnassigned": "Remplir uniquement les cas non affectés",
       "existingReassignAll": "Tout réaffecter",
+      "onlyManualLabel": "Cas manuels uniquement",
+      "onlyManualHint": "Exclure les cas automatisés de l'assignation.",
+      "executionInFlightHint": "Une exécution automatisée est en cours, donc les cas automatisés qui n'ont pas encore signalé de résultat sont également assignés.",
       "previewTitle": "Aperçu",
       "previewNoUsers": "Sélectionnez les membres de l'équipe pour prévisualiser la répartition.",
       "previewUser": "Membre de l'équipe",
       "previewCases": "Cas",
-      "previewSkipped": "{count, plural, one {# cas ignoré (déjà affecté ou terminé)} other {# cas ignorés (déjà affectés ou terminés)}}",
+      "previewSkippedStatus": "{count, plural, one {# cas est exclu car son statut n'est pas sélectionné.} other {# cas sont exclus car leur statut n'est pas sélectionné.}}",
+      "previewSkippedAutomated": "{count, plural, one {# cas automatisé est exclu.} other {# cas automatisés sont exclus.}}",
+      "previewSkippedAssigned": "{count, plural, one {# cas est exclu car il est déjà assigné.} other {# cas sont exclus car ils sont déjà assignés.}}",
       "confirming": "Affectation…",
       "success": "Répartition de {count, plural, one {# cas} other {# cas}} entre {users, plural, one {# membre} other {# membres}}",
       "errorGeneric": "Échec de la répartition des affectations",
@@ -6306,7 +6315,7 @@
       "edit": {
         "title": "Statut de modification",
         "systemNameHelp": "Le nom du système identifie ce statut pour les processus automatisés. Il ne peut pas être modifié après sa création.",
-        "untestedHelp": "Le nom « non testé » est réservé à un état du système et ne peut pas être utilisé.",
+        "untestedHelp": "Ceci est le statut intégré « Non testé ». Vous pouvez modifier son nom, ses alias et sa couleur. Son nom système, les commutateurs, la portée et les projets sont fixes.",
         "success": "Statut mis à jour avec succès"
       },
       "delete": {

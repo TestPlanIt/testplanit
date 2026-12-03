@@ -361,6 +361,8 @@ const REPOSITORY_CASE_LIST_SELECT = {
   },
 } as const satisfies RepositoryCasesSelect;
 
+const RUN_ORDER = { order: "asc" } as const;
+
 // Select shape for the run-mode case list (TestRunCases rows with the
 // repository case nested under `repositoryCase`). Module-level so the query
 // key never has to hash it and so the run list and its id list agree.
@@ -373,6 +375,7 @@ const TEST_RUN_CASE_LIST_SELECT = {
     select: {
       id: true,
       name: true,
+      systemName: true,
       color: {
         select: {
           value: true,
@@ -534,6 +537,10 @@ interface CasesProps {
    * multi-configuration view (sibling runs share repository cases) and by
    * repository case id otherwise. Emitted empty when there is no selection. */
   onRunSelectionChange?: (selection: RunCaseSelection) => void;
+  /** Run mode only: the viewed run's case ids that match the active filters,
+   * in run order, for the run page's "Start manual testing" button and the
+   * execution panel's previous/next. Null while that list is not known. */
+  onRunFilteredCaseIdsChange?: (caseIds: number[] | null) => void;
   onTestCaseClick?: (caseId: number) => void;
   /** Lifts prev/next context for the selected `?case` up to ProjectRepository,
    * which renders the docked details panel. Null when no case is selected. */
@@ -602,6 +609,7 @@ export default function Cases({
   hideHeader = false,
   isRunMode = false,
   onRunSelectionChange,
+  onRunFilteredCaseIdsChange,
   onTestCaseClick,
   onCaseNavChange,
   isCompleted = false,
@@ -1770,6 +1778,43 @@ export default function Cases({
     },
     clientPaginated ? postFetchFilters : undefined,
     clientPaginated ? { skip: postQuerySkip, take: postQueryTake } : undefined
+  );
+
+  // The viewed run's cases behind the active filters, across every page and in
+  // run order. A multi-configuration view lists sibling runs too, but a result
+  // is always recorded against the viewed run, so only its rows are asked for.
+  const runFilteredIdsWanted =
+    isRunMode && !isSelectionMode && !!onRunFilteredCaseIdsChange && !!runId;
+  const runFilteredIdsResult = useRepositoryCasesQuery({
+    projectId,
+    testRunIds: runId ? [runId] : [],
+    where: testRunCasesWhere,
+    repositoryCaseWhere: repositoryCaseWhereClause,
+    orderBy: RUN_ORDER,
+    selectKey: "runFilteredIds",
+    idsOnly: true,
+    searchCaseIds: searchResultIds ?? undefined,
+    searchKey,
+    enabled: runFilteredIdsWanted && listEnabled,
+    // A previous filter's cases must never stand in for the current one's.
+    keepPreviousData: false,
+  });
+  const runFilteredCaseIds =
+    runFilteredIdsWanted && listEnabled
+      ? (runFilteredIdsResult.caseIds ?? null)
+      : null;
+  const onRunFilteredCaseIdsChangeRef = useRef(onRunFilteredCaseIdsChange);
+  useEffect(() => {
+    onRunFilteredCaseIdsChangeRef.current = onRunFilteredCaseIdsChange;
+  }, [onRunFilteredCaseIdsChange]);
+  useEffect(() => {
+    onRunFilteredCaseIdsChangeRef.current?.(runFilteredCaseIds);
+  }, [runFilteredCaseIds]);
+  useEffect(
+    () => () => {
+      onRunFilteredCaseIdsChangeRef.current?.(null);
+    },
+    []
   );
 
   // An id-resolved sort's page request above is scoped to one page of ids, so

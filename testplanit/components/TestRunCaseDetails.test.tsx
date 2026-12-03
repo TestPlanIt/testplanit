@@ -513,6 +513,42 @@ describe("TestRunCaseDetails", () => {
     expect(screen.getByTitle(/Index: 0/i)).toBeInTheDocument();
   });
 
+  describe("filtered paging", () => {
+    it("shows no filter icon when the run case list is not filtered", () => {
+      renderWithQueryClient(<TestRunCaseDetails {...defaultProps} />);
+      expect(screen.queryByTestId("run-paging-filtered")).toBeNull();
+    });
+
+    it("says how many of the run's cases are paged through", () => {
+      renderWithQueryClient(
+        <TestRunCaseDetails
+          {...defaultProps}
+          pagingFilter={{ totalInRun: 9, filters: ["Assigned To: Is me"] }}
+        />
+      );
+      expect(screen.getByTestId("run-paging-filtered")).toHaveAttribute(
+        "aria-label",
+        "runs.pagingFiltered.some"
+      );
+    });
+
+    it("says all cases when the filter leaves none out", () => {
+      renderWithQueryClient(
+        <TestRunCaseDetails
+          {...defaultProps}
+          pagingFilter={{
+            totalInRun: mockTestRunCasesData.length,
+            filters: ["Status: Is Pending"],
+          }}
+        />
+      );
+      expect(screen.getByTestId("run-paging-filtered")).toHaveAttribute(
+        "aria-label",
+        "runs.pagingFiltered.all"
+      );
+    });
+  });
+
   it("shows transitioning overlay when isTransitioning is true", () => {
     renderWithQueryClient(
       <TestRunCaseDetails {...defaultProps} isTransitioning={true} />
@@ -722,14 +758,37 @@ describe("TestRunCaseDetails", () => {
       expect(screen.queryByText("Untested")).not.toBeInTheDocument();
     });
 
-    it("falls back to Untested when the case has no result in either source", () => {
+    it("reads Pending when an open run's case has no result in either source", () => {
       mockUseFindManyJUnitTestResult.mockReturnValue({ data: [] });
 
       renderWithQueryClient(
         <TestRunCaseDetails {...defaultProps} currentStatus={null} />
       );
 
-      expect(screen.getByText("Untested")).toBeInTheDocument();
+      // The label is its own, not the Untested status's stored name.
+      expect(screen.getByText("common.status.pending")).toBeInTheDocument();
+      expect(screen.queryByText("Untested")).not.toBeInTheDocument();
+      expect(
+        document.querySelector("[data-status-unfilled]")
+      ).toBeInTheDocument();
+    });
+
+    it("reads Untested for the same case once the run is completed", () => {
+      mockUseFindManyJUnitTestResult.mockReturnValue({ data: [] });
+
+      renderWithQueryClient(
+        <TestRunCaseDetails
+          {...defaultProps}
+          currentStatus={null}
+          isCompleted={true}
+        />
+      );
+
+      expect(screen.getByText("common.labels.untested")).toBeInTheDocument();
+      expect(
+        screen.queryByText("common.status.pending")
+      ).not.toBeInTheDocument();
+      expect(document.querySelector("[data-status-unfilled]")).toBeNull();
     });
 
     it("prefers the run-case's own status over an automated result", () => {

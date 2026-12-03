@@ -7,6 +7,7 @@ import {
   STATUS_UNTESTED_SENTINEL,
   type FilterDimension,
 } from "~/lib/repository/filterDimensions";
+import { unexecutedLabelKey } from "~/utils/untestedStatus";
 
 /**
  * View-options-derived value lists for the FilterBar. Mirrors the shape the
@@ -21,6 +22,8 @@ export interface FilterValueOption {
   icon?: { name: string } | null;
   iconColor?: { value: string } | null;
   color?: { value: string } | null;
+  /** Drawn as an outline with no fill: a run case that is Pending. */
+  unfilled?: boolean;
 }
 
 export interface FilterBarViewOptions {
@@ -61,11 +64,16 @@ export interface FilterBarViewOptions {
     statuses: Array<{
       id: number;
       name: string;
+      /** The seeded Untested status (listed apart only on an open run). */
+      isUntested?: boolean;
       color?: { value: string };
       count: number;
     }>;
     assignedTo: Array<{ id: string; name: string; count: number }>;
+    /** Cases with no status: Pending on an open run. */
     untestedCount: number;
+    /** Every run in view is completed, so no-status cases read "Untested". */
+    allRunsCompleted?: boolean;
     unassignedCount: number;
     totalCount: number;
   };
@@ -154,8 +162,9 @@ export function getDimensionValueOptions(
       return [
         {
           id: STATUS_UNTESTED_SENTINEL,
-          name: t("common.labels.untested"),
+          name: t(unexecutedLabelKey(runOptions?.allRunsCompleted)),
           color: { value: UNTESTED_COLOR },
+          unfilled: !runOptions?.allRunsCompleted,
           count: runOptions?.untestedCount,
         },
         ...(runOptions?.statuses ?? []),

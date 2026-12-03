@@ -21,7 +21,8 @@ function makeUnit(overrides: Partial<AssignableUnit> = {}): AssignableUnit {
     caseOrder: overrides.caseOrder ?? 0,
     estimate: overrides.estimate ?? null,
     tagIds: overrides.tagIds ?? [],
-    isCaseCompleted: overrides.isCaseCompleted ?? false,
+    statusId: overrides.statusId ?? null,
+    isAutomated: overrides.isAutomated ?? false,
     currentAssigneeId: overrides.currentAssigneeId ?? null,
   };
 }
@@ -59,7 +60,8 @@ function baseOptions(over: Partial<DistributeOptions>): DistributeOptions {
     strategy: over.strategy ?? "KEEP_CONFIGS_TOGETHER",
     groupBySections: over.groupBySections ?? false,
     reassignMode: over.reassignMode ?? "REASSIGN_ALL",
-    includeCompleted: over.includeCompleted,
+    statusFilter: over.statusFilter,
+    onlyManual: over.onlyManual,
     weightBy: over.weightBy ?? "COUNT",
     splitThreshold: over.splitThreshold,
   };
@@ -287,18 +289,127 @@ describe("buildDistributionPlan", () => {
     expect(plan.assignments.find((a) => a.testRunCaseId === 1)).toBeUndefined();
   });
 
-  it("skips completed cases unless includeCompleted", () => {
+  it("distributes every status when no status filter is given", () => {
     const cases = makeCases(4);
-    cases[0].isCaseCompleted = true;
+    cases[0].statusId = 7;
     const plan = buildDistributionPlan(
       cases,
       baseOptions({ userIds: ["a", "b"], weightBy: "COUNT" })
     );
+    expect(plan.assignments.length).toBe(4);
+    expect(plan.skipped).toEqual([]);
+  });
+
+  it("leaves out rows whose status is not selected", () => {
+    const cases = makeCases(5);
+    cases[0].statusId = 7;
+    cases[1].statusId = 8;
+    const plan = buildDistributionPlan(
+      cases,
+      baseOptions({
+        userIds: ["a", "b"],
+        weightBy: "COUNT",
+        statusFilter: { includePending: true, statusIds: [] },
+      })
+    );
+    expect(plan.assignments.map((a) => a.testRunCaseId).sort()).toEqual([
+      3, 4, 5,
+    ]);
+    expect(plan.skipped).toEqual([
+      { testRunCaseId: 1, reason: "status" },
+      { testRunCaseId: 2, reason: "status" },
+    ]);
+  });
+
+  it("distributes only the picked statuses for a retest round", () => {
+    const cases = makeCases(5);
+    cases[0].statusId = 7;
+    cases[1].statusId = 8;
+    const plan = buildDistributionPlan(
+      cases,
+      baseOptions({
+        userIds: ["a", "b"],
+        weightBy: "COUNT",
+        statusFilter: { includePending: false, statusIds: [7] },
+      })
+    );
+    expect(plan.assignments.map((a) => a.testRunCaseId)).toEqual([1]);
+    expect(plan.skipped.filter((s) => s.reason === "status")).toHaveLength(4);
+  });
+
+  it("leaves automated cases out when only manual cases are wanted", () => {
+    const cases = makeCases(4);
+    cases[0].isAutomated = true;
+    const plan = buildDistributionPlan(
+      cases,
+      baseOptions({ userIds: ["a", "b"], weightBy: "COUNT", onlyManual: true })
+    );
     expect(plan.assignments.length).toBe(3);
-    expect(plan.skipped).toContainEqual({
-      testRunCaseId: 1,
-      reason: "completed",
-    });
+    expect(plan.skipped).toEqual([{ testRunCaseId: 1, reason: "automated" }]);
+  });
+
+  it("counts an automated row as skipped for its status when both apply", () => {
+    const cases = makeCases(3);
+    cases[0].isAutomated = true;
+    cases[0].statusId = 7;
+    cases[1].isAutomated = true;
+    const plan = buildDistributionPlan(
+      cases,
+      baseOptions({
+        userIds: ["a"],
+        weightBy: "COUNT",
+        onlyManual: true,
+        statusFilter: { includePending: true, statusIds: [] },
+      })
+    );
+    expect(plan.skipped).toEqual([
+      { testRunCaseId: 1, reason: "status" },
+      { testRunCaseId: 2, reason: "automated" },
+    ]);
+    expect(plan.assignments.map((a) => a.testRunCaseId)).toEqual([3]);
+  });
+
+  it("does not count a tested row toward its assignee's remaining load", () => {
+    // "a" already holds two tested cases; they are not remaining work, so the
+    // four untested cases still split evenly.
+    const cases = makeCases(6);
+    cases[0].statusId = 7;
+    cases[0].currentAssigneeId = "a";
+    cases[1].statusId = 7;
+    cases[1].currentAssigneeId = "a";
+    const plan = buildDistributionPlan(
+      cases,
+      baseOptions({
+        userIds: ["a", "b"],
+        weightBy: "COUNT",
+        reassignMode: "ONLY_UNASSIGNED",
+        statusFilter: { includePending: true, statusIds: [] },
+      })
+    );
+    expect(countsByUser(plan)).toEqual({ a: 2, b: 2 });
+  });
+
+  it("KEEP: filters each configuration's row on its own", () => {
+    // One case in two configurations: tested in run 1, untested in run 2.
+    const units = [
+      makeUnit({ testRunCaseId: 11, repositoryCaseId: 1, runId: 1 }),
+      makeUnit({ testRunCaseId: 12, repositoryCaseId: 1, runId: 2 }),
+    ];
+    units[0].statusId = 7;
+    units[0].currentAssigneeId = "z";
+    const plan = buildDistributionPlan(
+      units,
+      baseOptions({
+        userIds: ["a"],
+        strategy: KEEP.strategy,
+        reassignMode: "ONLY_UNASSIGNED",
+        statusFilter: { includePending: true, statusIds: [] },
+      })
+    );
+    expect(plan.assignments).toEqual([
+      { testRunCaseId: 12, assignedToId: "a" },
+    ]);
+    expect(plan.skipped).toEqual([{ testRunCaseId: 11, reason: "status" }]);
   });
 
   it("returns an empty plan with zero users", () => {

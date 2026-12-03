@@ -5,6 +5,7 @@ import { NextResponse } from "next/server";
 import { getUserAccessibleProjects } from "~/app/actions/getUserAccessibleProjects";
 import { baseDb } from "~/lib/db";
 import { resolveReportFolderFilter } from "~/utils/reportGrouping";
+import { isUntestedStatus } from "~/utils/untestedStatus";
 import {
   attachmentsWhereClause,
   shapeAttachmentsFacet,
@@ -501,10 +502,12 @@ async function handlePOST(request: Request) {
               statusId: true,
               assignedToId: true,
               testRunId: true,
+              testRun: { select: { isCompleted: true } },
               status: {
                 select: {
                   id: true,
                   name: true,
+                  systemName: true,
                   color: {
                     select: {
                       value: true,
@@ -1369,7 +1372,13 @@ async function handlePOST(request: Request) {
     if (testRunData) {
       const statusMap = new Map<
         number,
-        { id: number; name: string; color?: { value: string }; count: number }
+        {
+          id: number;
+          name: string;
+          isUntested?: boolean;
+          color?: { value: string };
+          count: number;
+        }
       >();
       const assignedToMap = new Map<
         string,
@@ -1379,7 +1388,15 @@ async function handlePOST(request: Request) {
       let unassignedCount = 0;
 
       testRunData.forEach((trc) => {
-        if (trc.statusId && trc.status) {
+        // The seeded Untested status joins the no-status cases only on a
+        // completed run; on an open run it is listed as its own status.
+        const holdsUntested =
+          !!trc.status && isUntestedStatus(trc.status) && !!trc.statusId;
+        if (
+          trc.statusId &&
+          trc.status &&
+          !(holdsUntested && trc.testRun?.isCompleted)
+        ) {
           const existing = statusMap.get(trc.statusId);
           if (existing) {
             existing.count++;
@@ -1387,6 +1404,7 @@ async function handlePOST(request: Request) {
             statusMap.set(trc.statusId, {
               id: trc.statusId,
               name: trc.status.name,
+              ...(holdsUntested ? { isUntested: true } : {}),
               color: trc.status.color,
               count: 1,
             });
@@ -1415,6 +1433,9 @@ async function handlePOST(request: Request) {
         statuses: Array.from(statusMap.values()),
         assignedTo: Array.from(assignedToMap.values()),
         untestedCount,
+        allRunsCompleted:
+          testRunData.length > 0 &&
+          testRunData.every((trc) => trc.testRun?.isCompleted === true),
         unassignedCount,
         totalCount: testRunData.length,
       };

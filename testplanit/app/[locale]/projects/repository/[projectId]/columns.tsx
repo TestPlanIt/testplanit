@@ -109,6 +109,7 @@ import LoadingSpinner from "~/components/LoadingSpinner";
 import { Link } from "~/lib/navigation";
 import { IconName } from "~/types/globals";
 import { isAutomatedCaseSource } from "~/utils/testResultTypes";
+import { isUntestedStatus, unexecutedLabelKey } from "~/utils/untestedStatus";
 import { RecordId } from "@/components/RecordId";
 import { RecordKeyMenuItem } from "@/components/RecordKeyMenuItem";
 import { RECORD_TYPES } from "~/lib/recordKey";
@@ -649,13 +650,32 @@ const TestRunStatusCell = React.memo(function TestRunStatusCell({
     },
   });
 
-  const defaultStatus = statuses?.[0];
   const successStatus = statuses?.find(
     (status: Status) => status.isSuccess === true
   );
 
-  const displayStatus = status || defaultStatus;
-  if (!displayStatus) return null;
+  // A case with no status has a name of its own, Pending, or Untested once
+  // the run is completed, when a case holding the Untested status reads the
+  // same. Only the colour is borrowed from that status.
+  const untestedStatus =
+    statuses?.find((option: Status) => isUntestedStatus(option)) ??
+    statuses?.[0];
+  const unexecuted =
+    !status || (!!isCompleted && status.id === untestedStatus?.id);
+  const displayStatus = unexecuted
+    ? {
+        id: null,
+        name: t(unexecutedLabelKey(isCompleted)),
+        color: untestedStatus?.color?.value,
+        pending: !status && !isCompleted,
+      }
+    : {
+        id: status.id,
+        name: status.name,
+        color:
+          "color" in status && status.color ? status.color.value : undefined,
+        pending: false,
+      };
 
   const handleOpenParameterizedSheet = () => {
     if (isSoftDeletedInRun) return;
@@ -782,12 +802,6 @@ const TestRunStatusCell = React.memo(function TestRunStatusCell({
     onModalOpen?.(true);
   };
 
-  const hasColor = (
-    s: typeof displayStatus
-  ): s is { id: number; name: string; color: { value: string } } => {
-    return "color" in s && s.color !== undefined;
-  };
-
   // Blocked: the status control becomes a read-only lock with the blockers
   // in its tooltip. A plain element rather than a disabled button, because a
   // disabled button swallows the hover the tooltip needs.
@@ -805,11 +819,8 @@ const TestRunStatusCell = React.memo(function TestRunStatusCell({
               <Lock className="h-3.5 w-3.5 shrink-0" />
               <StatusDisplay
                 name={displayStatus.name}
-                color={
-                  hasColor(displayStatus)
-                    ? displayStatus.color.value
-                    : undefined
-                }
+                color={displayStatus.color}
+                unfilled={displayStatus.pending}
                 className="flex min-w-0 items-center space-x-1 overflow-hidden"
                 nameClassName="truncate"
               />
@@ -849,9 +860,8 @@ const TestRunStatusCell = React.memo(function TestRunStatusCell({
           >
             <StatusDisplay
               name={displayStatus.name}
-              color={
-                hasColor(displayStatus) ? displayStatus.color.value : undefined
-              }
+              color={displayStatus.color}
+              unfilled={displayStatus.pending}
               className="flex min-w-0 items-center space-x-1 overflow-hidden"
               nameClassName="truncate"
             />
@@ -867,11 +877,8 @@ const TestRunStatusCell = React.memo(function TestRunStatusCell({
               >
                 <StatusDisplay
                   name={displayStatus.name}
-                  color={
-                    hasColor(displayStatus)
-                      ? displayStatus.color.value
-                      : undefined
-                  }
+                  color={displayStatus.color}
+                  unfilled={displayStatus.pending}
                   className="flex min-w-0 items-center space-x-1 overflow-hidden"
                   nameClassName="truncate"
                 />

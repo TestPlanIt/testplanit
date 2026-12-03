@@ -3,8 +3,12 @@
 import { useClientQueries } from "@zenstackhq/tanstack-query/react";
 import { schema } from "~/zenstack/schema";
 import { DurationDisplay } from "@/components/DurationDisplay";
+import LoadingSpinner from "@/components/LoadingSpinner";
+import StatusDisplay from "@/components/StatusDisplay";
 import { UserNameCell } from "@/components/tables/UserNameCell";
+import { AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -13,6 +17,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { HelpPopover } from "@/components/ui/help-popover";
 import { Label } from "@/components/ui/label";
 import { MultiAsyncCombobox } from "@/components/ui/multi-async-combobox";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -22,13 +27,15 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { Asterisk } from "lucide-react";
+import { WarningAlert } from "@/components/ui/warning-alert";
+import { Asterisk, TriangleAlert } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   distributeRunCaseAssignments,
   type DistributeAssignmentsResult,
+  type DistributeFacets,
 } from "~/app/actions/distributeRunCaseAssignments";
 import { searchProjectMembers } from "~/app/actions/searchProjectMembers";
 import {
@@ -38,8 +45,10 @@ import {
 } from "~/lib/configurationGroupSwitcher";
 import type {
   DistributePlan,
+  DistributeStatusFilter,
   DistributeStrategy,
   ReassignMode,
+  SkipReason,
   WeightBy,
 } from "~/lib/services/distributeAssignments";
 
@@ -60,6 +69,10 @@ interface DistributeAssignmentsModalProps {
 }
 
 type Scope = "THIS_RUN" | "ALL_CONFIGS";
+
+/** A status checkbox's key; a pending case has no status id. */
+type StatusKey = number | "pending";
+const DEFAULT_STATUS_KEYS: StatusKey[] = ["pending"];
 
 export function DistributeAssignmentsModal({
   isOpen,
@@ -101,8 +114,13 @@ export function DistributeAssignmentsModal({
   const [reassignMode, setReassignMode] =
     useState<ReassignMode>("ONLY_UNASSIGNED");
   const [weightBy, setWeightBy] = useState<WeightBy>("ESTIMATE");
+  const [statusKeys, setStatusKeys] =
+    useState<StatusKey[]>(DEFAULT_STATUS_KEYS);
+  const [onlyManual, setOnlyManual] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [plan, setPlan] = useState<DistributePlan | null>(null);
+  const [facets, setFacets] = useState<DistributeFacets | null>(null);
+  const hasLoadedFacetsRef = useRef(false);
   const [isPreviewLoading, setIsPreviewLoading] = useState(false);
   const [previewError, setPreviewError] = useState<string | null>(null);
 
@@ -115,7 +133,11 @@ export function DistributeAssignmentsModal({
       setGroupBySections(true);
       setReassignMode("ONLY_UNASSIGNED");
       setWeightBy("ESTIMATE");
+      setStatusKeys(DEFAULT_STATUS_KEYS);
+      setOnlyManual(true);
       setPlan(null);
+      setFacets(null);
+      hasLoadedFacetsRef.current = false;
       setPreviewError(null);
     }
   }, [isOpen]);
@@ -171,32 +193,66 @@ export function DistributeAssignmentsModal({
     ? strategy
     : "KEEP_CONFIGS_TOGETHER";
 
-  // Debounced live preview via the same server action used to commit.
+  const statusFilter = useMemo<DistributeStatusFilter>(
+    () => ({
+      includePending: statusKeys.includes("pending"),
+      statusIds: statusKeys.filter(
+        (key): key is number => typeof key === "number"
+      ),
+    }),
+    [statusKeys]
+  );
+
+  // Debounced live preview via the same server action used to commit. It runs
+  // before anyone is picked too: the response carries what the runs hold, which
+  // the status list and the manual-only switch are built from.
   useEffect(() => {
-    if (!isOpen || selectedUsers.length === 0) {
+    if (!isOpen) {
       setPlan(null);
       return;
     }
     let cancelled = false;
     setIsPreviewLoading(true);
-    const handle = setTimeout(async () => {
-      const result = await distributeRunCaseAssignments({
-        runIds,
-        projectId,
-        options: {
-          userIds: selectedUsers.map((u) => u.id),
-          strategy: effectiveStrategy,
-          groupBySections,
-          reassignMode,
-          weightBy,
-        },
-        dryRun: true,
-      });
-      if (cancelled) return;
-      setPlan(result.success ? result.plan : null);
-      setPreviewError(result.success ? null : result.error);
-      setIsPreviewLoading(false);
-    }, 300);
+    const handle = setTimeout(
+      async () => {
+        const result = await distributeRunCaseAssignments({
+          runIds,
+          projectId,
+          options: {
+            userIds: selectedUsers.map((u) => u.id),
+            strategy: effectiveStrategy,
+            groupBySections,
+            reassignMode,
+            weightBy,
+            statusFilter,
+            onlyManual,
+          },
+          dryRun: true,
+        });
+        if (cancelled) return;
+        setPlan(result.success ? result.plan : null);
+        if (result.success) {
+          setFacets(result.facets);
+          if (!hasLoadedFacetsRef.current) {
+            // Work still to do is ticked to start with: the pending cases and
+            // any recorded as Untested, whose id is only known now.
+            const untestedIds = result.facets.statuses.flatMap((status) =>
+              status.isUntested && status.id !== null ? [status.id] : []
+            );
+            if (untestedIds.length > 0) {
+              setStatusKeys((current) => [
+                ...current,
+                ...untestedIds.filter((id) => !current.includes(id)),
+              ]);
+            }
+          }
+          hasLoadedFacetsRef.current = true;
+        }
+        setPreviewError(result.success ? null : result.error);
+        setIsPreviewLoading(false);
+      },
+      hasLoadedFacetsRef.current ? 300 : 0
+    );
     return () => {
       cancelled = true;
       clearTimeout(handle);
@@ -210,7 +266,47 @@ export function DistributeAssignmentsModal({
     groupBySections,
     reassignMode,
     weightBy,
+    statusFilter,
+    onlyManual,
   ]);
+
+  const hasAutomatedCases = (facets?.automatedCount ?? 0) > 0;
+
+  const toggleStatusKey = (key: StatusKey, checked: boolean) =>
+    setStatusKeys((current) =>
+      checked
+        ? [...current.filter((k) => k !== key), key]
+        : current.filter((k) => k !== key)
+    );
+
+  const allStatusKeys: StatusKey[] =
+    facets?.statuses.map((status) => status.id ?? "pending") ?? [];
+  const allStatusesSelected =
+    allStatusKeys.length > 0 &&
+    allStatusKeys.every((key) => statusKeys.includes(key));
+
+  const skippedCount = (reason: SkipReason): number =>
+    plan?.skipped.filter((unit) => unit.reason === reason).length ?? 0;
+  const skippedLines = [
+    {
+      reason: "status" as const,
+      text: t("runs.distribute.previewSkippedStatus", {
+        count: skippedCount("status"),
+      }),
+    },
+    {
+      reason: "automated" as const,
+      text: t("runs.distribute.previewSkippedAutomated", {
+        count: skippedCount("automated"),
+      }),
+    },
+    {
+      reason: "kept-assigned" as const,
+      text: t("runs.distribute.previewSkippedAssigned", {
+        count: skippedCount("kept-assigned"),
+      }),
+    },
+  ].filter((line) => skippedCount(line.reason) > 0);
 
   const showEffort = plan?.hasEstimates ?? false;
   const showConfigColumns = runIds.length > 1;
@@ -252,6 +348,8 @@ export function DistributeAssignmentsModal({
             groupBySections,
             reassignMode,
             weightBy,
+            statusFilter,
+            onlyManual,
           },
           dryRun: false,
         });
@@ -316,6 +414,112 @@ export function DistributeAssignmentsModal({
               showTotal
             />
           </div>
+
+          {/* Cases to include */}
+          <div className="grid gap-2">
+            <div className="flex items-center justify-between gap-2">
+              <Label className="flex items-center">
+                {t("runs.duplicateDialog.fields.statusesToInclude.label")}
+                <sup>
+                  <Asterisk className="h-3 w-3 text-destructive" />
+                </sup>
+              </Label>
+              {allStatusKeys.length > 1 && (
+                <Button
+                  type="button"
+                  variant="link"
+                  size="sm"
+                  className="h-auto p-0"
+                  onClick={() =>
+                    setStatusKeys(allStatusesSelected ? [] : allStatusKeys)
+                  }
+                  disabled={isSubmitting}
+                  data-testid="distribute-status-select-all"
+                >
+                  {t(
+                    allStatusesSelected
+                      ? "common.actions.deselectAll"
+                      : "common.actions.selectAll"
+                  )}
+                </Button>
+              )}
+            </div>
+            {facets ? (
+              <div
+                className="grid max-h-40 grid-cols-1 gap-x-4 gap-y-2 overflow-y-auto rounded-md border p-2 sm:grid-cols-2"
+                data-testid="distribute-status-list"
+              >
+                {facets.statuses.map((status) => {
+                  const key: StatusKey = status.id ?? "pending";
+                  const inputId = `distribute-status-${key}`;
+                  return (
+                    <div key={key} className="flex items-center gap-2">
+                      <Checkbox
+                        id={inputId}
+                        data-testid={inputId}
+                        checked={statusKeys.includes(key)}
+                        onCheckedChange={(checked) =>
+                          toggleStatusKey(key, checked === true)
+                        }
+                        disabled={isSubmitting}
+                      />
+                      <Label
+                        htmlFor={inputId}
+                        className="flex cursor-pointer items-center font-normal"
+                      >
+                        <StatusDisplay
+                          name={status.name ?? t("common.status.pending")}
+                          color={status.color ?? undefined}
+                          variant="filled"
+                          unfilled={status.id === null}
+                        />
+                        <span className="ms-1.5 text-muted-foreground">
+                          {`(${status.count} ${t("common.plural.case", { count: status.count })})`}
+                        </span>
+                      </Label>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : previewError ? (
+              <span className="text-sm text-destructive">
+                {errorMessage(previewError)}
+              </span>
+            ) : (
+              <LoadingSpinner />
+            )}
+          </div>
+
+          {/* Manual only (runs holding automated cases) */}
+          {hasAutomatedCases && (
+            <div className="grid gap-2">
+              <div className="flex items-center justify-between gap-4">
+                <div className="flex items-center">
+                  <Label htmlFor="distribute-only-manual">
+                    {t("runs.distribute.onlyManualLabel")}
+                  </Label>
+                  <HelpPopover
+                    helpKey={`## ${t("runs.distribute.onlyManualLabel")}\n\n${t("runs.distribute.onlyManualHint")}`}
+                  />
+                </div>
+                <Switch
+                  id="distribute-only-manual"
+                  data-testid="distribute-only-manual"
+                  checked={onlyManual}
+                  onCheckedChange={setOnlyManual}
+                  disabled={isSubmitting}
+                />
+              </div>
+              {!onlyManual && facets?.executionInFlight && (
+                <WarningAlert data-testid="distribute-execution-in-flight">
+                  <TriangleAlert className="h-4 w-4" />
+                  <AlertDescription>
+                    {t("runs.distribute.executionInFlightHint")}
+                  </AlertDescription>
+                </WarningAlert>
+              )}
+            </div>
+          )}
 
           {/* Scope (multi-config only) */}
           {hasConfigGroup && (
@@ -403,14 +607,14 @@ export function DistributeAssignmentsModal({
           )}
 
           {/* Grouping */}
-          <div className="flex items-start justify-between gap-4">
-            <div className="grid gap-1">
+          <div className="flex items-center justify-between gap-4">
+            <div className="flex items-center">
               <Label htmlFor="distribute-grouping">
                 {t("runs.distribute.groupingLabel")}
               </Label>
-              <span className="text-xs text-muted-foreground">
-                {t("runs.distribute.groupingHint")}
-              </span>
+              <HelpPopover
+                helpKey={`## ${t("runs.distribute.groupingLabel")}\n\n${t("runs.distribute.groupingHint")}`}
+              />
             </div>
             <Switch
               id="distribute-grouping"
@@ -569,6 +773,7 @@ export function DistributeAssignmentsModal({
                           <div
                             className="sticky z-10 shrink-0 border-e bg-background px-3 py-2 text-end"
                             style={{ width: CASES_W, left: MEMBER_W }}
+                            data-testid={`distribute-preview-cases-${user.id}`}
                           >
                             {stat?.caseCount ?? 0}
                           </div>
@@ -596,11 +801,14 @@ export function DistributeAssignmentsModal({
                     })}
                   </div>
                 </div>
-                {plan && plan.skipped.length > 0 && (
-                  <div className="border-t px-3 py-2 text-xs text-muted-foreground">
-                    {t("runs.distribute.previewSkipped", {
-                      count: plan.skipped.length,
-                    })}
+                {skippedLines.length > 0 && (
+                  <div
+                    className="grid gap-0.5 border-t px-3 py-2 text-xs text-muted-foreground"
+                    data-testid="distribute-skipped"
+                  >
+                    {skippedLines.map((line) => (
+                      <span key={line.reason}>{line.text}</span>
+                    ))}
                   </div>
                 )}
               </div>
@@ -620,6 +828,7 @@ export function DistributeAssignmentsModal({
               disabled={
                 isSubmitting ||
                 selectedUsers.length === 0 ||
+                statusKeys.length === 0 ||
                 !plan ||
                 plan.assignments.length === 0
               }

@@ -384,6 +384,7 @@ import {
 import { DataTable } from "@/components/tables/DataTable";
 import React from "react";
 import * as NextAuth from "next-auth/react";
+import * as NextNavigation from "next/navigation";
 import { useFindManyRepositoryCasesByDescendants } from "~/hooks/useRepositoryCasesByDescendants";
 import { useRepositoryCasesQuery } from "~/hooks/useRepositoryCasesQuery";
 import { useExportData } from "~/hooks/useExportData";
@@ -1420,10 +1421,19 @@ describe("Search x filter intersection (spec §9)", () => {
 });
 
 // The POST select-all request (idsOnly), whose `enabled` mirrors the in-flight
-// select-all state.
+// select-all state. The run view's filtered-ids request is ids-only too, so
+// the select shape's name tells the two apart.
 const idsOnlyCall = () =>
   (useRepositoryCasesQuery as any).mock.calls
-    .filter(([args]: any[]) => args?.idsOnly === true)
+    .filter(
+      ([args]: any[]) =>
+        args?.idsOnly === true && args?.selectKey !== "runFilteredIds"
+    )
+    .at(-1)?.[0];
+
+const runFilteredIdsCall = () =>
+  (useRepositoryCasesQuery as any).mock.calls
+    .filter(([args]: any[]) => args?.selectKey === "runFilteredIds")
     .at(-1)?.[0];
 
 describe("Unresolved search never falls back to the unfiltered list (spec §9)", () => {
@@ -1755,5 +1765,90 @@ describe("One transport for the list", () => {
     // `repositoryCase`.
     expect(JSON.stringify(runCall.repositoryCaseWhere)).toContain("projectId");
     expect(runCall.where.isDeleted).toBe(false);
+  });
+});
+
+describe("Run view filtered case ids", () => {
+  const statusUntested: FilterPredicate = {
+    dimension: "status",
+    operator: "in",
+    values: ["untested"],
+  };
+  const runRegistry = buildFilterDimensions({ includeRunDimensions: true });
+
+  afterEach(() => {
+    (NextNavigation.useParams as any).mockImplementation(() => ({
+      projectId: "42",
+    }));
+  });
+
+  it("asks for the viewed run's filtered case ids in run order and lifts them", async () => {
+    (NextNavigation.useParams as any).mockImplementation(() => ({
+      projectId: "42",
+      runId: "31",
+    }));
+    setupMocks({ data: [] });
+    (useRepositoryCasesQuery as any).mockImplementation((args: any) => ({
+      data: [],
+      ids: args?.selectKey === "runFilteredIds" ? [501, 502] : [],
+      caseIds: args?.selectKey === "runFilteredIds" ? [7, 9] : undefined,
+      isLoading: false,
+      isFetching: false,
+      error: null,
+      totalCount: 0,
+      refetch: vi.fn(),
+    }));
+    const onRunFilteredCaseIdsChange = vi.fn();
+
+    render(
+      <Cases
+        {...defaultProps}
+        isRunMode
+        selectedRunIds={[31, 32]}
+        viewType="all"
+        filterRegistry={runRegistry}
+        predicates={[statusUntested]}
+        predicatesKey={canonicalPredicateKey([statusUntested])}
+        onRunFilteredCaseIdsChange={onRunFilteredCaseIdsChange}
+      />
+    );
+    await screen.findByTestId("column-selection");
+
+    const call = runFilteredIdsCall();
+    expect(call.enabled).toBe(true);
+    expect(call.idsOnly).toBe(true);
+    // Results are recorded against the viewed run, so a sibling
+    // configuration's rows are not part of what execution steps through.
+    expect(call.testRunIds).toEqual([31]);
+    expect(call.orderBy).toEqual({ order: "asc" });
+    // Same predicates as the list, so the two cannot disagree.
+    const listCall = (useRepositoryCasesQuery as any).mock.calls.find(
+      ([args]: any[]) => args?.selectKey === "runList"
+    )?.[0];
+    expect(call.where).toEqual(listCall.where);
+    expect(call.repositoryCaseWhere).toEqual(listCall.repositoryCaseWhere);
+    expect(JSON.stringify(call.where)).toContain("untested");
+
+    await waitFor(() =>
+      expect(onRunFilteredCaseIdsChange).toHaveBeenLastCalledWith([7, 9])
+    );
+  });
+
+  it("reports the list as unknown outside the run view", async () => {
+    setupMocks({ data: [mockCase] });
+    const onRunFilteredCaseIdsChange = vi.fn();
+
+    render(
+      <Cases
+        {...defaultProps}
+        viewType="folders"
+        folderId={1}
+        onRunFilteredCaseIdsChange={onRunFilteredCaseIdsChange}
+      />
+    );
+    await screen.findByTestId("data-table");
+
+    expect(runFilteredIdsCall().enabled).toBe(false);
+    expect(onRunFilteredCaseIdsChange).toHaveBeenLastCalledWith(null);
   });
 });

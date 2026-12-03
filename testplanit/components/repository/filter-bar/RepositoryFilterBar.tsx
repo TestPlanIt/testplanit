@@ -1,12 +1,15 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
+import { useClientQueries } from "@zenstackhq/tanstack-query/react";
+import { Check, Plus } from "lucide-react";
 import { useSession } from "next-auth/react";
-import { useTranslations } from "next-intl";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   dynamicFieldDimensionKey,
   getOperatorArity,
+  STATUS_UNTESTED_SENTINEL,
   type FilterDimension,
   type FilterDimensionRegistry,
 } from "~/lib/repository/filterDimensions";
@@ -19,13 +22,20 @@ import {
 } from "~/lib/schemas/repositoryFilterPredicates";
 import type { SavedRepositoryViewCriteria } from "~/lib/schemas/savedRepositoryView";
 import { AddFilterButton } from "./AddFilterButton";
-import { chipKey, defaultPredicateFor, isCommittable } from "./chipHelpers";
+import {
+  buildFilterChipText,
+  chipKey,
+  defaultPredicateFor,
+  isCommittable,
+} from "./chipHelpers";
+import { schema } from "~/zenstack/schema";
 import { getDimensionIcon, getDimensionLabel } from "./dimensionPresentation";
 import { FilterChip } from "./FilterChip";
 import { SavedViewsMenu } from "./SavedViewsMenu";
 import {
   getDimensionValueOptions,
   type FilterBarViewOptions,
+  type FilterValueOption,
 } from "./valueOptions";
 
 /**
@@ -62,6 +72,19 @@ export interface RepositoryFilterBarProps {
   viewOptions?: FilterBarViewOptions;
   isRunMode: boolean;
   /**
+   * Run mode: the run holds automated cases, so a Manual quick filter has
+   * something to narrow. Given by the host, not read from the option counts:
+   * those follow the other active filters, and the toggle would come and go
+   * with them.
+   */
+  runHasAutomatedCases?: boolean;
+  /**
+   * Reports the applied filters as the texts their chips show, for a host that
+   * names them somewhere the chips are not visible (the run's execution
+   * panel). Called when the texts change, with an empty list for no filters.
+   */
+  onFilterTextsChange?: (texts: string[]) => void;
+  /**
    * The active search matched more cases than Elasticsearch's result window
    * could return, so filters and counts apply to the top `searchWindow`
    * matches only (spec §9). Rendered as a notice beside the chips.
@@ -97,9 +120,41 @@ interface ChipEntry {
 }
 
 /**
+ * A one-click filter offered beside Add-filter. Off, it carries the same plus
+ * as Add-filter so it reads as something to add, not as a filter in effect;
+ * on, it is filled and checked.
+ */
+function QuickFilterToggle({
+  active,
+  label,
+  onClick,
+  testId,
+}: {
+  active: boolean;
+  label: string;
+  onClick: () => void;
+  testId: string;
+}) {
+  const Icon = active ? Check : Plus;
+  return (
+    <Button
+      variant={active ? "secondary" : "ghost"}
+      size="sm"
+      className="h-6 text-xs"
+      aria-pressed={active}
+      onClick={onClick}
+      data-testid={testId}
+    >
+      <Icon className="h-3.5 w-3.5" />
+      {label}
+    </Button>
+  );
+}
+
+/**
  * The FilterBar above the case table: live editable chips, an Add-filter
- * picker, the run-mode "assigned to me" quick toggle, Clear-all, and the
- * results count. Fully controlled — predicate state lives in
+ * picker, the run-mode quick toggles (assigned to me, untested, manual),
+ * Clear-all, and the results count. Fully controlled — predicate state lives in
  * useRepositoryFilters, wired in by ProjectRepository.
  */
 export function RepositoryFilterBar({
@@ -111,6 +166,8 @@ export function RepositoryFilterBar({
   registry,
   viewOptions,
   isRunMode,
+  runHasAutomatedCases = false,
+  onFilterTextsChange,
   searchTruncated = false,
   searchWindow = 0,
   countsMuted = false,
@@ -118,6 +175,7 @@ export function RepositoryFilterBar({
   savedViews,
 }: RepositoryFilterBarProps) {
   const t = useTranslations();
+  const locale = useLocale();
   const { data: session } = useSession();
   const meId = session?.user?.id;
 
@@ -331,6 +389,158 @@ export function RepositoryFilterBar({
     onUpdate("assignedTo", "in", { ...assignedToMePredicate, values });
   }, [meId, assignedToMePredicate, onAdd, onUpdate]);
 
+  const statusDimension = registry.get("status");
+  const statusInPredicate = useMemo(
+    () =>
+      predicates.find(
+        (predicate) =>
+          predicate.dimension === "status" && predicate.operator === "in"
+      ),
+    [predicates]
+  );
+  // The quick filter means "still to be tested": the cases with no result
+  // (Pending) and those recorded with the Untested status, which an open run
+  // lists as a status of its own. One string keeps the value list stable
+  // across counts refetches.
+  const untestedStatusIdsKey = (viewOptions?.testRunOptions?.statuses ?? [])
+    .filter((status) => status.isUntested)
+    .map((status) => status.id)
+    .join(",");
+  const quickUntestedValues = useMemo<Array<string | number>>(
+    () => [
+      STATUS_UNTESTED_SENTINEL,
+      ...(untestedStatusIdsKey
+        ? untestedStatusIdsKey.split(",").map(Number)
+        : []),
+    ],
+    [untestedStatusIdsKey]
+  );
+  const untestedActive =
+    !!statusInPredicate &&
+    quickUntestedValues.every((value) =>
+      statusInPredicate.values.includes(value)
+    );
+
+  const handleQuickUntested = useCallback(() => {
+    if (!statusInPredicate) {
+      onAdd({
+        dimension: "status",
+        operator: "in",
+        values: quickUntestedValues,
+      });
+      return;
+    }
+    const values = untestedActive
+      ? statusInPredicate.values.filter(
+          (value) => !quickUntestedValues.includes(value)
+        )
+      : [
+          ...statusInPredicate.values,
+          ...quickUntestedValues.filter(
+            (value) => !statusInPredicate.values.includes(value)
+          ),
+        ];
+    onUpdate("status", "in", { ...statusInPredicate, values });
+  }, [statusInPredicate, untestedActive, quickUntestedValues, onAdd, onUpdate]);
+
+  const automatedDimension = registry.get("automated");
+  const automatedPredicate = useMemo(
+    () =>
+      predicates.find(
+        (predicate) =>
+          predicate.dimension === "automated" && predicate.operator === "is"
+      ),
+    [predicates]
+  );
+  const manualActive = automatedPredicate?.values[0] === 0;
+
+  const handleQuickManual = useCallback(() => {
+    const manual: FilterPredicate = {
+      dimension: "automated",
+      operator: "is",
+      values: [0],
+    };
+    if (!automatedPredicate) {
+      onAdd(manual);
+    } else if (automatedPredicate.values[0] === 0) {
+      onRemove("automated", "is");
+    } else {
+      onUpdate("automated", "is", manual);
+    }
+  }, [automatedPredicate, onAdd, onUpdate, onRemove]);
+
+  // A user-valued chip names its users from the counts payload, which lists
+  // only users who have rows in view. A picked user outside it (the viewer,
+  // with nothing assigned to them in this run) would show as a raw id, so those
+  // names are looked up; the viewer's comes from the session at once.
+  const unnamedUserIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const predicate of predicates) {
+      const dimension = registry.get(predicate.dimension);
+      if (dimension?.valueType !== "userList") continue;
+      const named = new Set(
+        getDimensionValueOptions(dimension, viewOptions, t).map((option) =>
+          String(option.id)
+        )
+      );
+      for (const value of predicate.values) {
+        if (!named.has(String(value))) ids.add(String(value));
+      }
+    }
+    return [...ids].sort();
+  }, [predicates, registry, viewOptions, t]);
+  const { data: lookedUpUsers } = useClientQueries(schema).user.useFindMany(
+    { where: { id: { in: unnamedUserIds } }, select: { id: true, name: true } },
+    { enabled: unnamedUserIds.length > 0 }
+  );
+  const viewerName = session?.user?.name;
+  const extraUserOptions = useMemo<FilterValueOption[]>(() => {
+    const byId = new Map<string, string>();
+    if (meId && viewerName) byId.set(meId, viewerName);
+    for (const user of lookedUpUsers ?? []) byId.set(user.id, user.name);
+    return unnamedUserIds.flatMap((id) => {
+      const name = byId.get(id);
+      return name ? [{ id, name }] : [];
+    });
+  }, [unnamedUserIds, lookedUpUsers, meId, viewerName]);
+
+  const chipOptions = (dimension: FilterDimension): FilterValueOption[] => {
+    const options = getDimensionValueOptions(dimension, viewOptions, t);
+    return dimension.valueType === "userList" && extraUserOptions.length > 0
+      ? [...options, ...extraUserOptions]
+      : options;
+  };
+
+  // One string, so the report below fires when a text changes and not on every
+  // render that rebuilds the option lists.
+  const chipTextsKey = chips
+    .map(({ predicate, dimension }) =>
+      buildFilterChipText({
+        dimension,
+        predicate,
+        label: getDimensionLabel(dimension, t, dynamicFieldLabels),
+        options: chipOptions(dimension),
+        t,
+        locale,
+      })
+    )
+    .join("\n");
+  const onFilterTextsChangeRef = useRef(onFilterTextsChange);
+  useEffect(() => {
+    onFilterTextsChangeRef.current = onFilterTextsChange;
+  }, [onFilterTextsChange]);
+  useEffect(() => {
+    onFilterTextsChangeRef.current?.(
+      chipTextsKey ? chipTextsKey.split("\n") : []
+    );
+  }, [chipTextsKey]);
+  useEffect(
+    () => () => {
+      onFilterTextsChangeRef.current?.([]);
+    },
+    []
+  );
+
   const renderChip = (entry: ChipEntry, index: number | null) => {
     const key = chipKey(entry.predicate);
     const isDraft = index === null;
@@ -345,7 +555,7 @@ export function RepositoryFilterBar({
         predicate={entry.predicate}
         label={getDimensionLabel(entry.dimension, t, dynamicFieldLabels)}
         icon={getDimensionIcon(entry.dimension)}
-        options={getDimensionValueOptions(entry.dimension, viewOptions, t)}
+        options={chipOptions(entry.dimension)}
         open={isDraft ? true : openChipKey === key}
         /* The close handlers read the pending-edit ref, but only when the
            popover actually closes — never during render. Same exemption the
@@ -417,17 +627,31 @@ export function RepositoryFilterBar({
         {chips.map((entry, index) => renderChip(entry, index))}
         {draft && renderChip(draft, null)}
         {isRunMode && assignedToDimension && meId && (
-          <Button
-            variant={assignedToMeActive ? "secondary" : "ghost"}
-            size="sm"
-            className="h-6 text-xs"
-            aria-pressed={assignedToMeActive}
+          <QuickFilterToggle
+            active={assignedToMeActive}
+            label={t("repository.filterBar.assignedToMe")}
             onClick={handleQuickAssignedMe}
-            data-testid="filter-quick-assigned-me"
-          >
-            {t("repository.filterBar.assignedToMe")}
-          </Button>
+            testId="filter-quick-assigned-me"
+          />
         )}
+        {isRunMode && statusDimension && (
+          <QuickFilterToggle
+            active={untestedActive}
+            label={t("common.labels.untested")}
+            onClick={handleQuickUntested}
+            testId="filter-quick-untested"
+          />
+        )}
+        {isRunMode &&
+          automatedDimension &&
+          (runHasAutomatedCases || manualActive) && (
+            <QuickFilterToggle
+              active={manualActive}
+              label={t("common.fields.manual")}
+              onClick={handleQuickManual}
+              testId="filter-quick-manual"
+            />
+          )}
         <AddFilterButton
           registry={registry}
           dynamicFieldLabels={dynamicFieldLabels}

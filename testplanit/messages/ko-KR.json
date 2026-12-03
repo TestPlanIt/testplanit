@@ -4424,6 +4424,10 @@
       "notInRun": "{count, plural, one {이 사례가 의존하는 # 사례가} other {이 사례가 의존하는 # 사례가}} 이 실행에 없으므로 실행을 차단하지 않습니다:",
       "unblocked": "이 사례가 의존하는 모든 사례가 이 실행에서 통과했습니다."
     },
+    "pagingFiltered": {
+      "some": "{total, plural, other {이 실행에서 테스트 실행 케이스 목록에 필터링된 {count}개 중 # 케이스로 페이징 중입니다.}}",
+      "all": "{total, plural, =1 {이 실행에서 테스트 실행 케이스 목록에 필터링된 유일한 케이스 중에서 페이징 중입니다.} other {이 실행에서 테스트 실행 케이스 목록에 필터링된 모든 # 케이스 중에서 페이징 중입니다.}}"
+    },
     "distribute": {
       "title": "할당 배분",
       "description": "관련 케이스를 함께 유지하면서 이 실행의 테스트 케이스를 팀원들에게 균등하게 할당합니다.",
@@ -4445,11 +4449,16 @@
       "existingLabel": "기존 할당",
       "existingOnlyUnassigned": "할당되지 않은 케이스만 채우기",
       "existingReassignAll": "모두 재할당",
+      "onlyManualLabel": "수동 케이스만",
+      "onlyManualHint": "할당에서 자동화된 케이스를 제외합니다.",
+      "executionInFlightHint": "자동화된 실행이 계속 실행 중이므로 아직 결과를 보고하지 않은 자동화된 케이스도 할당됩니다.",
       "previewTitle": "미리보기",
       "previewNoUsers": "배분을 미리 보려면 팀원을 선택하세요.",
       "previewUser": "팀원",
       "previewCases": "케이스",
-      "previewSkipped": "{count, plural, other {케이스 #개 건너뜀}} (이미 할당됨 또는 완료됨)",
+      "previewSkippedStatus": "{count, plural, one {# 케이스는 상태가 선택되지 않아 제외됩니다.} other {# 케이스는 상태가 선택되지 않아 제외됩니다.}}",
+      "previewSkippedAutomated": "{count, plural, one {# 자동화된 케이스는 제외됩니다.} other {# 자동화된 케이스는 제외됩니다.}}",
+      "previewSkippedAssigned": "{count, plural, one {# 케이스는 이미 할당되어 제외됩니다.} other {# 케이스는 이미 할당되어 제외됩니다.}}",
       "confirming": "할당 중…",
       "success": "{users, plural, other {팀원 #명}}에게 {count, plural, other {케이스 #개}}를 배분했습니다",
       "errorGeneric": "할당을 배분하는 데 실패했습니다",
@@ -6306,7 +6315,7 @@
       "edit": {
         "title": "상태 수정",
         "systemNameHelp": "시스템 이름은 자동화된 프로세스의 상태를 식별하는 데 사용됩니다. 생성 후에는 변경할 수 없습니다.",
-        "untestedHelp": "'테스트되지 않음'이라는 이름은 시스템 상태에 대해 예약되어 있으므로 사용할 수 없습니다.",
+        "untestedHelp": "이것은 내장된 테스트되지 않음 상태입니다. 이름, 별칭 및 색상을 변경할 수 있습니다. 시스템 이름, 스위치, 범위 및 프로젝트는 고정되어 있습니다.",
         "success": "상태가 성공적으로 업데이트되었습니다."
       },
       "delete": {

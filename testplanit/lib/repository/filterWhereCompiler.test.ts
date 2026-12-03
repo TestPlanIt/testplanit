@@ -785,22 +785,43 @@ describe("compileRunPredicates", () => {
     ).toEqual([{ OR: [{ statusId: { in: [1, 2] } }] }]);
   });
 
-  it("status with untested sentinel → adds the null branch", () => {
+  it("status with untested sentinel → adds the no-status branch and the Untested status on completed runs", () => {
     expect(
       compileRunPredicates(
         [predicate("status", "in", [1, "untested"])],
         runRegistry
       )
-    ).toEqual([{ OR: [{ statusId: { in: [1] } }, { statusId: null }] }]);
+    ).toEqual([
+      {
+        OR: [
+          { statusId: { in: [1] } },
+          { statusId: null },
+          {
+            status: { systemName: "untested" },
+            testRun: { isCompleted: true },
+          },
+        ],
+      },
+    ]);
   });
 
-  it("status untested only → null branch only", () => {
+  it("status untested only → the two sentinel branches only", () => {
     expect(
       compileRunPredicates(
         [predicate("status", "in", ["untested"])],
         runRegistry
       )
-    ).toEqual([{ OR: [{ statusId: null }] }]);
+    ).toEqual([
+      {
+        OR: [
+          { statusId: null },
+          {
+            status: { systemName: "untested" },
+            testRun: { isCompleted: true },
+          },
+        ],
+      },
+    ]);
   });
 
   it("assignedTo in users → single-branch OR", () => {
@@ -838,7 +859,16 @@ describe("compileRunPredicates", () => {
       runRegistry
     );
     expect(fragments).toEqual([
-      { OR: [{ statusId: { in: [1] } }, { statusId: null }] },
+      {
+        OR: [
+          { statusId: { in: [1] } },
+          { statusId: null },
+          {
+            status: { systemName: "untested" },
+            testRun: { isCompleted: true },
+          },
+        ],
+      },
       { OR: [{ assignedToId: { in: ["u1"] } }] },
     ]);
     // The OR-key collision guard: spreading the fragments as siblings would
@@ -847,7 +877,16 @@ describe("compileRunPredicates", () => {
     expect(spread).toEqual({ OR: [{ assignedToId: { in: ["u1"] } }] });
     expect({ AND: fragments }).toEqual({
       AND: [
-        { OR: [{ statusId: { in: [1] } }, { statusId: null }] },
+        {
+          OR: [
+            { statusId: { in: [1] } },
+            { statusId: null },
+            {
+              status: { systemName: "untested" },
+              testRun: { isCompleted: true },
+            },
+          ],
+        },
         { OR: [{ assignedToId: { in: ["u1"] } }] },
       ],
     });

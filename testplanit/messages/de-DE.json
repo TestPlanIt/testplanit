@@ -4424,6 +4424,10 @@
       "notInRun": "{count, plural, one {# Fall, von dem dieser abhängt, ist nicht in diesem Lauf und blockiert die Ausführung nicht:} other {# Fälle, von denen dieser abhängt, sind nicht in diesem Lauf und blockieren die Ausführung nicht:}}",
       "unblocked": "Alle Fälle, von denen dieser abhängt, haben in diesem Lauf bestanden."
     },
+    "pagingFiltered": {
+      "some": "{total, plural, other {Blättern Sie durch {count} der # Fälle in diesem Testlauf, gefiltert nach der Testfall-Liste des Testlaufs.}}",
+      "all": "{total, plural, =1 {Blättern Sie durch den einzigen Fall in diesem Testlauf, gefiltert nach der Testfall-Liste des Testlaufs.} other {Blättern Sie durch alle # Fälle in diesem Testlauf, gefiltert nach der Testfall-Liste des Testlaufs.}}"
+    },
     "distribute": {
       "title": "Zuweisungen verteilen",
       "description": "Verteile die Testfälle dieses Laufs gleichmäßig auf die Teammitglieder und halte zusammengehörige Fälle zusammen.",
@@ -4445,11 +4449,16 @@
       "existingLabel": "Vorhandene Zuweisungen",
       "existingOnlyUnassigned": "Nur nicht zugewiesene Fälle auffüllen",
       "existingReassignAll": "Alles neu zuweisen",
+      "onlyManualLabel": "Nur manuelle Fälle",
+      "onlyManualHint": "Automatisierte Fälle aus der Zuweisung ausschließen.",
+      "executionInFlightHint": "Eine automatisierte Ausführung wird noch ausgeführt, daher werden auch automatisierte Fälle zugewiesen, die noch kein Ergebnis gemeldet haben.",
       "previewTitle": "Vorschau",
       "previewNoUsers": "Wählen Sie Teammitglieder aus, um die Verteilung in der Vorschau anzuzeigen.",
       "previewUser": "Teammitglied",
       "previewCases": "Fälle",
-      "previewSkipped": "{count, plural, one {# Fall übersprungen} other {# Fälle übersprungen}} (bereits zugewiesen oder abgeschlossen)",
+      "previewSkippedStatus": "{count, plural, one {# Fall wird ausgelassen, weil sein Status nicht ausgewählt ist.} other {# Fälle werden ausgelassen, weil ihr Status nicht ausgewählt ist.}}",
+      "previewSkippedAutomated": "{count, plural, one {# automatisierter Fall wird ausgelassen.} other {# automatisierte Fälle werden ausgelassen.}}",
+      "previewSkippedAssigned": "{count, plural, one {# Fall wird ausgelassen, weil er bereits zugewiesen ist.} other {# Fälle werden ausgelassen, weil sie bereits zugewiesen sind.}}",
       "confirming": "Wird zugewiesen…",
       "success": "{count, plural, one {# Fall} other {# Fälle}} auf {users, plural, one {# Mitglied} other {# Mitglieder}} verteilt",
       "errorGeneric": "Zuweisungen konnten nicht verteilt werden",
@@ -6306,7 +6315,7 @@
       "edit": {
         "title": "Status bearbeiten",
         "systemNameHelp": "Der Systemname kennzeichnet diesen Status für automatisierte Prozesse. Er kann nach der Erstellung nicht mehr geändert werden.",
-        "untestedHelp": "Die Bezeichnung „ungetestet“ ist für einen Systemstatus reserviert und kann nicht verwendet werden.",
+        "untestedHelp": "Dies ist der integrierte Status \"Nicht getestet\". Sie können seinen Namen, Aliase und Farbe ändern. Der Systemname, Schalter, der Umfang und die Projekte sind fest definiert.",
         "success": "Status erfolgreich aktualisiert"
       },
       "delete": {

@@ -4424,6 +4424,10 @@
       "notInRun": "{count, plural, one {これが依存する # ケースはこの実行内にありません} other {これが依存する # ケースはこの実行内にありません}}、実行をブロックしません:",
       "unblocked": "このケースが依存するすべてのケースがこの実行でパスしました。"
     },
+    "pagingFiltered": {
+      "some": "{total, plural, other {このテスト実行のフィルター済みテストケースリストでフィルターされた、このテスト実行の#個のケースのうち{count}個をページングしています。}}",
+      "all": "{total, plural, =1 {このテスト実行のフィルター済みテストケースリストでフィルターされた、このテスト実行の唯一のケースをページングしています。} other {このテスト実行のフィルター済みテストケースリストでフィルターされた、このテスト実行の全#個のケースをページングしています。}}"
+    },
     "distribute": {
       "title": "割り当てを分配",
       "description": "関連するケースをまとめながら、この実行のテストケースをチームメンバーに均等に割り当てます。",
@@ -4445,11 +4449,16 @@
       "existingLabel": "既存の割り当て",
       "existingOnlyUnassigned": "未割り当てのケースのみ埋める",
       "existingReassignAll": "すべて再割り当て",
+      "onlyManualLabel": "手動ケースのみ",
+      "onlyManualHint": "自動ケースを割り当てから除外します。",
+      "executionInFlightHint": "自動実行がまだ実行中であるため、結果がまだ報告されていない自動ケースも割り当てられます。",
       "previewTitle": "プレビュー",
       "previewNoUsers": "分配をプレビューするにはチームメンバーを選択してください。",
       "previewUser": "チームメンバー",
       "previewCases": "ケース",
-      "previewSkipped": "{count, plural, other {#件のケースがスキップされました}}（既に割り当てまたは完了済み）",
+      "previewSkippedStatus": "{count, plural, one {ステータスが選択されていないため、#個のケースが除外されます。} other {ステータスが選択されていないため、#個のケースが除外されます。}}",
+      "previewSkippedAutomated": "{count, plural, one {#個の自動ケースが除外されます。} other {#個の自動ケースが除外されます。}}",
+      "previewSkippedAssigned": "{count, plural, one {既に割り当てられているため、#個のケースが除外されます。} other {既に割り当てられているため、#個のケースが除外されます。}}",
       "confirming": "割り当て中…",
       "success": "{count, plural, other {#件のケース}}を{users, plural, other {#人のメンバー}}に分配しました",
       "errorGeneric": "割り当ての分配に失敗しました",
@@ -6306,7 +6315,7 @@
       "edit": {
         "title": "編集ステータス",
         "systemNameHelp": "システム名は、自動プロセスのこのステータスを識別します。作成後は変更できません。",
-        "untestedHelp": "「未テスト」という名前はシステム ステータス用に予約されており、使用できません。",
+        "untestedHelp": "これは組み込みの「未テスト」ステータスです。名前、エイリアス、色を変更できます。システム名、スイッチ、スコープ、プロジェクトは固定されています。",
         "success": "ステータスが正常に更新されました"
       },
       "delete": {

@@ -4424,6 +4424,10 @@
       "notInRun": "{count, plural, one {此案例相依的 # 個案例不在} other {此案例相依的 # 個案例不在}}此執行中且不會屏蔽執行：",
       "unblocked": "此案例相依的所有案例都已在此執行中通過。"
     },
+    "pagingFiltered": {
+      "some": "{total, plural, other {在此執行回合中逐頁瀏覽 # 個案例中篩選後的 {count} 個。}}",
+      "all": "{total, plural, =1 {在此執行回合中逐頁瀏覽唯一的案例，已根據測試執行案例清單進行篩選。} other {在此執行回合中逐頁瀏覽所有篩選後的 # 個案例。}}"
+    },
     "distribute": {
       "title": "分配任務",
       "description": "將此執行的測試案例平均分配給團隊成員，並保持相關案例集中在一起。",
@@ -4445,11 +4449,16 @@
       "existingLabel": "現有任務",
       "existingOnlyUnassigned": "僅填補未指派的案例",
       "existingReassignAll": "重新指派所有項目",
+      "onlyManualLabel": "僅限手動案例",
+      "onlyManualHint": "將自動化案例排除在指派之外。",
+      "executionInFlightHint": "自動化執行仍在進行中，尚未報告結果的自動化案例也會被指派。",
       "previewTitle": "預覽",
       "previewNoUsers": "選擇團隊成員以預覽分配結果。",
       "previewUser": "團隊成員",
       "previewCases": "案例",
-      "previewSkipped": "{count, plural, other {# 個案例已跳過}}（已指派或已完成）",
+      "previewSkippedStatus": "{count, plural, one {# 個案例因為其狀態未被選中而被排除。} other {# 個案例因為其狀態未被選中而被排除。}}",
+      "previewSkippedAutomated": "{count, plural, one {# 個自動化案例被排除。} other {# 個自動化案例被排除。}}",
+      "previewSkippedAssigned": "{count, plural, one {# 個案例因為已經被指派而被排除。} other {# 個案例因為已經被指派而被排除。}}",
       "confirming": "指派中…",
       "success": "已將 {count, plural, other {# 個案例}} 分配給 {users, plural, other {# 位成員}}",
       "errorGeneric": "分配任務失敗",
@@ -6306,7 +6315,7 @@
       "edit": {
         "title": "編輯狀態",
         "systemNameHelp": "系統名稱用於標識自動化流程的此狀態。創建後無法更改。",
-        "untestedHelp": "“未測試”這個名稱保留用於系統狀態，不能使用。",
+        "untestedHelp": "這是內建的「未測試」狀態。您可以變更其名稱、別名和顏色。其系統名稱、開關、範圍和專案是固定的。",
         "success": "狀態已成功更新"
       },
       "delete": {

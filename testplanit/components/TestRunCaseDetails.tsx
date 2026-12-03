@@ -9,6 +9,7 @@ import { AttachmentsCarousel } from "@/components/AttachmentsCarousel";
 import { DurationDisplay } from "@/components/DurationDisplay";
 import DynamicIcon from "@/components/DynamicIcon";
 import LoadingSpinner from "@/components/LoadingSpinner";
+import StatusDisplay, { StatusDot } from "@/components/StatusDisplay";
 import { CodePinsPanel } from "@/components/impact/CodePinsPanel";
 import LinkedRequirementsPanel from "@/components/requirements/LinkedRequirementsPanel";
 import { AttachmentsListDisplay } from "@/components/tables/AttachmentsListDisplay";
@@ -54,6 +55,7 @@ import {
   Bot,
   Combine,
   ExternalLink,
+  Filter,
   LayoutTemplate,
   Loader2,
   Lock,
@@ -64,6 +66,7 @@ import {
 import { useSession } from "next-auth/react";
 import { useLocale, useTranslations } from "next-intl";
 import { toHumanReadable } from "~/utils/duration";
+import { isUntestedStatus, unexecutedLabelKey } from "~/utils/untestedStatus";
 import React, { useCallback, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { searchProjectMembers } from "~/app/actions/searchProjectMembers";
@@ -111,6 +114,13 @@ interface TestRunCaseDetailsProps {
   isTransitioning?: boolean;
   isCompleted?: boolean;
   /**
+   * Set when `testRunCasesData` is narrower than the run because the run's
+   * case list is filtered: the paging counter then carries a filter icon that
+   * says so. `filters` are the list's applied filters as its chips word them;
+   * empty when only its search box or folder selection narrows it.
+   */
+  pagingFilter?: { totalInRun: number; filters: string[] };
+  /**
    * Dependency gate state for this run case (only when the project enforces
    * dependencies). A blocked case shows why and takes no result.
    */
@@ -154,6 +164,7 @@ export function TestRunCaseDetails({
   testRunCasesData,
   isTransitioning = false,
   isCompleted = false,
+  pagingFilter,
   dependencyState,
   stepParameters,
   activeIterationId,
@@ -383,13 +394,32 @@ export function TestRunCaseDetails({
     },
   });
 
-  const defaultStatus = statuses?.[0];
   const successStatus = statuses?.find(
     (status: Status) => status.isSuccess === true
   );
 
-  const displayStatus = currentStatus || automatedStatus || defaultStatus;
-  if (!displayStatus) return null;
+  // With no status of its own and no automated one, the case has its own
+  // name: Pending, or Untested once the run is completed, when a case holding
+  // the Untested status reads the same. Only the colour is borrowed from it.
+  const untestedStatus =
+    statuses?.find((option: Status) => isUntestedStatus(option)) ??
+    statuses?.[0];
+  const shownStatus = currentStatus || automatedStatus;
+  const unexecuted =
+    !shownStatus || (isCompleted && shownStatus.id === untestedStatus?.id);
+  const displayStatus = unexecuted
+    ? {
+        id: null,
+        name: tGlobal(unexecutedLabelKey(isCompleted)),
+        color: untestedStatus?.color?.value,
+        pending: !shownStatus && !isCompleted,
+      }
+    : {
+        id: shownStatus.id,
+        name: shownStatus.name,
+        color: shownStatus.color?.value,
+        pending: false,
+      };
 
   const handleStatusChange = (statusId: string) => {
     setSelectedStatusId(statusId);
@@ -402,12 +432,6 @@ export function TestRunCaseDetails({
     setEscalatedForRequiredField(false);
     setFlipErrorOnOpen(false);
     setIssueErrorOnOpen(false);
-  };
-
-  const hasColor = (
-    s: typeof displayStatus
-  ): s is { id: number; name: string; color: { value: string } } => {
-    return "color" in s && s.color !== undefined;
   };
 
   if (isLoading || !testcase) return null;
@@ -561,6 +585,20 @@ export function TestRunCaseDetails({
     !canAddEditResults;
   const isNavigationDisabled =
     isSubmitting || isLoading || isLoadingPermissions || isTransitioning;
+
+  // A filter that leaves every case in still gets said, as "all".
+  const pagingFilterText =
+    pagingFilter && testRunCasesData
+      ? tGlobal(
+          testRunCasesData.length >= pagingFilter.totalInRun
+            ? "runs.pagingFiltered.all"
+            : "runs.pagingFiltered.some",
+          {
+            count: testRunCasesData.length,
+            total: pagingFilter.totalInRun,
+          }
+        )
+      : null;
 
   // --- Previous/Next Case Logic ---
   const currentCaseIndex =
@@ -796,6 +834,31 @@ export function TestRunCaseDetails({
                   {tCommon("actions.previousCase")}
                 </TooltipContent>
               </Tooltip>
+              {pagingFilter && pagingFilterText && (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <span
+                      tabIndex={0}
+                      role="img"
+                      aria-label={pagingFilterText}
+                      className="flex items-center text-primary-foreground"
+                      data-testid="run-paging-filtered"
+                    >
+                      <Filter className="h-4 w-4" />
+                    </span>
+                  </TooltipTrigger>
+                  <TooltipContent className="max-w-xs">
+                    <p>{pagingFilterText}</p>
+                    {pagingFilter.filters.length > 0 && (
+                      <ul className="mt-1 list-disc ps-4">
+                        {pagingFilter.filters.map((filter) => (
+                          <li key={filter}>{filter}</li>
+                        ))}
+                      </ul>
+                    )}
+                  </TooltipContent>
+                </Tooltip>
+              )}
               {/* Index Indicator */}
               {testRunCasesData &&
                 currentCaseIndex !== undefined &&
@@ -1057,13 +1120,9 @@ export function TestRunCaseDetails({
               data-testid="case-status-readonly"
               title="Case status is computed from iteration results"
             >
-              <div
-                className="h-3 w-3 rounded-full"
-                style={{
-                  backgroundColor: hasColor(displayStatus)
-                    ? displayStatus.color.value
-                    : "#B1B2B3",
-                }}
+              <StatusDot
+                color={displayStatus.color}
+                unfilled={displayStatus.pending}
               />
               <div className="whitespace-nowrap">{displayStatus.name}</div>
               <SquareStack
@@ -1080,17 +1139,11 @@ export function TestRunCaseDetails({
                     disabled={isDisabled}
                     className="h-8 justify-start bg-transparent hover:bg-muted"
                   >
-                    <div className="flex items-center space-x-1 whitespace-nowrap">
-                      <div
-                        className="h-3 w-3 rounded-full"
-                        style={{
-                          backgroundColor: hasColor(displayStatus)
-                            ? displayStatus.color.value
-                            : "#B1B2B3",
-                        }}
-                      />
-                      <div>{displayStatus.name}</div>
-                    </div>
+                    <StatusDisplay
+                      name={displayStatus.name}
+                      color={displayStatus.color}
+                      unfilled={displayStatus.pending}
+                    />
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="start" className="w-[140px]">

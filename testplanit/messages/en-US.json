@@ -4424,6 +4424,10 @@
       "notInRun": "{count, plural, one {# case this one depends on is} other {# cases this one depends on are}} not in this run and won't block execution:",
       "unblocked": "All cases this one depends on have passed in this run."
     },
+    "pagingFiltered": {
+      "some": "{total, plural, other {Paging through {count} of the # cases in this run, as filtered on the test run case list.}}",
+      "all": "{total, plural, =1 {Paging through the only case in this run, as filtered on the test run case list.} other {Paging through all # cases in this run, as filtered on the test run case list.}}"
+    },
     "distribute": {
       "title": "Distribute assignments",
       "description": "Evenly assign this run's test cases across team members, keeping related cases together.",
@@ -4445,11 +4449,16 @@
       "existingLabel": "Existing assignments",
       "existingOnlyUnassigned": "Only fill unassigned cases",
       "existingReassignAll": "Reassign everything",
+      "onlyManualLabel": "Only manual cases",
+      "onlyManualHint": "Leave automated cases out of the assignment.",
+      "executionInFlightHint": "An automated execution is still running, so automated cases that have not reported a result yet are assigned too.",
       "previewTitle": "Preview",
       "previewNoUsers": "Select team members to preview the distribution.",
       "previewUser": "Team Member",
       "previewCases": "Cases",
-      "previewSkipped": "{count, plural, one {# case skipped} other {# cases skipped}} (already assigned or completed)",
+      "previewSkippedStatus": "{count, plural, one {# case is left out because its status is not selected.} other {# cases are left out because their status is not selected.}}",
+      "previewSkippedAutomated": "{count, plural, one {# automated case is left out.} other {# automated cases are left out.}}",
+      "previewSkippedAssigned": "{count, plural, one {# case is left out because it is already assigned.} other {# cases are left out because they are already assigned.}}",
       "confirming": "Assigning…",
       "success": "Distributed {count, plural, one {# case} other {# cases}} across {users, plural, one {# member} other {# members}}",
       "errorGeneric": "Failed to distribute assignments",
@@ -6306,7 +6315,7 @@
       "edit": {
         "title": "Edit Status",
         "systemNameHelp": "System name identifies this status for automated processes. Cannot be changed after creation.",
-        "untestedHelp": "The name 'untested' is reserved for a system status and cannot be used.",
+        "untestedHelp": "This is the built-in Untested status. You can change its name, aliases and color. Its system name, switches, scope and projects are fixed.",
         "success": "Status updated successfully"
       },
       "delete": {

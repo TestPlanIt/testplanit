@@ -4424,6 +4424,10 @@
       "notInRun": "{count, plural, one {# caso da cui dipende questo non è in questa esecuzione e non bloccherà} other {# casi da cui dipende questo non sono in questa esecuzione e non bloccheranno}} l'esecuzione:",
       "unblocked": "Tutti i casi da cui dipende questo hanno avuto esito positivo in questa esecuzione."
     },
+    "pagingFiltered": {
+      "some": "{total, plural, other {Sfogliamento attraverso {count} dei # casi in questa esecuzione, come filtrato nell'elenco dei casi di esecuzione test.}}",
+      "all": "{total, plural, =1 {Sfogliamento attraverso l'unico caso in questa esecuzione, come filtrato nell'elenco dei casi di esecuzione test.} other {Sfogliamento attraverso tutti i # casi in questa esecuzione, come filtrato nell'elenco dei casi di esecuzione test.}}"
+    },
     "distribute": {
       "title": "Distribuisci assegnazioni",
       "description": "Assegna in modo uniforme i casi di test di questa esecuzione tra i membri del team, mantenendo insieme i casi correlati.",
@@ -4445,11 +4449,16 @@
       "existingLabel": "Assegnazioni esistenti",
       "existingOnlyUnassigned": "Riempi solo i casi non assegnati",
       "existingReassignAll": "Riassegna tutto",
+      "onlyManualLabel": "Solo casi manuali",
+      "onlyManualHint": "Escludere i casi automatizzati dall'assegnazione.",
+      "executionInFlightHint": "Un'esecuzione automatizzata è ancora in corso, quindi i casi automatizzati che non hanno ancora segnalato un risultato vengono assegnati anche.",
       "previewTitle": "Anteprima",
       "previewNoUsers": "Seleziona i membri del team per visualizzare l'anteprima della distribuzione.",
       "previewUser": "Membro del team",
       "previewCases": "Casi",
-      "previewSkipped": "{count, plural, one {# caso saltato (già assegnato o completato)} other {# casi saltati (già assegnati o completati)}}",
+      "previewSkippedStatus": "{count, plural, one {# caso viene escluso perché il suo stato non è selezionato.} other {# casi vengono esclusi perché il loro stato non è selezionato.}}",
+      "previewSkippedAutomated": "{count, plural, one {# caso automatizzato viene escluso.} other {# casi automatizzati vengono esclusi.}}",
+      "previewSkippedAssigned": "{count, plural, one {# caso viene escluso perché è già assegnato.} other {# casi vengono esclusi perché sono già assegnati.}}",
       "confirming": "Assegnazione in corso…",
       "success": "Distribuiti {count, plural, one {# caso} other {# casi}} tra {users, plural, one {# membro} other {# membri}}",
       "errorGeneric": "Impossibile distribuire le assegnazioni",
@@ -6306,7 +6315,7 @@
       "edit": {
         "title": "Modifica stato",
         "systemNameHelp": "Il nome del sistema identifica questo stato per i processi automatizzati. Non può essere modificato dopo la creazione.",
-        "untestedHelp": "Il nome \"non testato\" è riservato allo stato del sistema e non può essere utilizzato.",
+        "untestedHelp": "Questo è lo stato Untested integrato. Puoi modificarne il nome, gli alias e il colore. Il nome del sistema, le opzioni, l'ambito e i progetti sono fissi.",
         "success": "Stato aggiornato con successo"
       },
       "delete": {

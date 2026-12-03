@@ -275,12 +275,19 @@ export function useDrillDownColumns({
             if (!row.status) {
               // A completed run is locked, so a case with no status there can
               // no longer be executed: it is Untested, not Pending.
+              if (row.testRun?.isCompleted) {
+                return (
+                  <span className="text-muted-foreground">
+                    {translations.statusUntested}
+                  </span>
+                );
+              }
               return (
-                <span className="text-muted-foreground">
-                  {row.testRun?.isCompleted
-                    ? translations.statusUntested
-                    : translations.statusPending}
-                </span>
+                <StatusDisplay
+                  name={translations.statusPending}
+                  nameClassName="text-muted-foreground"
+                  unfilled
+                />
               );
             }
             return (

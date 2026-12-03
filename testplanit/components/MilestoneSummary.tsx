@@ -8,6 +8,7 @@ import {
   statusSurfaceVars,
 } from "~/utils/contrastingTextColor";
 import { Skeleton } from "@/components/ui/skeleton";
+import { PENDING_SEGMENT_CLASS } from "@/components/StatusDisplay";
 import {
   Popover,
   PopoverContent,
@@ -228,6 +229,10 @@ export function MilestoneSummary({
               ? segment.colorValue
               : (firstStatus?.color?.value ?? segment.colorValue);
           const segmentWidth = segmentWidths[index];
+          const isPendingSegment =
+            segment.type === "test-run" &&
+            segment.statusId === null &&
+            segment.runIsCompleted === false;
 
           const targetUrl =
             segment.type === "test-run"
@@ -239,27 +244,44 @@ export function MilestoneSummary({
               <TooltipTrigger asChild>
                 <Link
                   href={targetUrl}
-                  className="h-full cursor-pointer rounded-sm border-x-[0.5px] border-primary-foreground transition-all hover:opacity-80"
+                  className={cn(
+                    "h-full cursor-pointer rounded-sm border-x-[0.5px] border-primary-foreground transition-all hover:opacity-80",
+                    isPendingSegment && PENDING_SEGMENT_CLASS
+                  )}
                   style={{
-                    backgroundColor: color,
+                    ...(isPendingSegment ? {} : { backgroundColor: color }),
                     width: `${segmentWidth}%`,
                     minWidth: "4px",
                   }}
+                  data-pending-segment={isPendingSegment ? "" : undefined}
                   aria-label={segment.sourceName}
                 />
               </TooltipTrigger>
               <TooltipContent
-                data-status-surface
-                className="border-0 px-3 py-2"
-                style={{
-                  ...statusSurfaceVars(color),
-                  backgroundColor: color,
-                  color: contrastingTextColor(color),
-                }}
+                className={
+                  isPendingSegment ? "px-3 py-2" : "border-0 px-3 py-2"
+                }
+                {...(isPendingSegment
+                  ? {}
+                  : {
+                      "data-status-surface": true,
+                      style: {
+                        ...statusSurfaceVars(color),
+                        backgroundColor: color,
+                        color: contrastingTextColor(color),
+                      },
+                    })}
               >
                 <div className="flex items-center gap-1 text-sm font-semibold">
                   <div className="h-2 w-2 rounded-full bg-muted" />
-                  {segment.statusName || tCommon("labels.untested")}
+                  {segment.statusId === null &&
+                  segment.runIsCompleted !== undefined
+                    ? tCommon(
+                        segment.runIsCompleted
+                          ? "labels.untested"
+                          : "status.pending"
+                      )
+                    : segment.statusName || tCommon("labels.untested")}
                 </div>
                 <div className="mt-1 text-xs opacity-90">
                   <div className="flex items-center gap-1">

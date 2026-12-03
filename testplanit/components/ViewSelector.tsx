@@ -1,4 +1,5 @@
 import DynamicIcon from "@/components/DynamicIcon";
+import { StatusDot } from "@/components/StatusDisplay";
 import { UserNameCell } from "@/components/tables/UserNameCell";
 import { MultiAsyncCombobox } from "@/components/ui/multi-async-combobox";
 import {
@@ -143,6 +144,7 @@ interface ViewSelectorProps {
       }>;
       assignedTo: Array<{ id: string; name: string; count: number }>;
       untestedCount: number;
+      allRunsCompleted?: boolean;
       unassignedCount: number;
       totalCount: number;
     };
@@ -408,6 +410,9 @@ export function ViewSelector({
     () => viewOptions?.creators ?? [],
     [viewOptions?.creators]
   );
+
+  const allRunsCompleted =
+    viewOptions?.testRunOptions?.allRunsCompleted === true;
 
   const statusOptions = useMemo<FilterListOption[]>(
     () =>
@@ -791,11 +796,15 @@ export function ViewSelector({
                 (viewOptions as any)?.testRunOptions?.untestedCount || 0
               )}
             >
-              <div
+              <StatusDot
+                unfilled={!allRunsCompleted}
                 className="h-3 w-3 shrink-0 rounded-full"
-                style={{ backgroundColor: "#B1B2B3" }}
               />
-              <span className="truncate">{tCommon("labels.untested")}</span>
+              <span className="truncate">
+                {tCommon(
+                  allRunsCompleted ? "labels.untested" : "status.pending"
+                )}
+              </span>
             </FilterRow>
             <FilterOptionList
               {...listProps}
