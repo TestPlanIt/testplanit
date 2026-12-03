@@ -3,6 +3,11 @@ import { captureAuditEvent } from "@/lib/services/auditLog";
 import { EncryptionService, getMasterKey } from "@/utils/encryption";
 import crypto from "crypto";
 
+/** The key a pending OAuth state is stored under. */
+function hashOAuthState(state: string): string {
+  return crypto.createHash("sha256").update(state).digest("hex");
+}
+
 /**
  * Service for handling integration authentication flows
  */
@@ -15,7 +20,9 @@ export class AuthenticationService {
   }
 
   /**
-   * Store OAuth state for verification
+   * Store OAuth state for verification. Integration settings are readable by
+   * every signed-in user, so a pending state is kept under its SHA-256 hash:
+   * the raw value, which completes the flow, appears only in the redirect.
    */
   static async storeOAuthState(
     userId: string,
@@ -24,22 +31,32 @@ export class AuthenticationService {
     expiresIn: number = 600, // 10 minutes
     returnUrl?: string
   ): Promise<void> {
-    const expiresAt = new Date(Date.now() + expiresIn * 1000);
+    const now = Date.now();
+    const expiresAt = new Date(now + expiresIn * 1000);
 
-    // Store state in a temporary storage (could be Valkey in production)
-    // For now, we'll use the integration's settings field
+    const integration = await rawDb.integration.findUnique({
+      where: { id: integrationId },
+      select: { settings: true },
+    });
+    const settings = (integration?.settings as Record<string, any>) || {};
+
+    // Other users' flows that are still pending stay; expired ones go.
+    const pending: Record<string, any> = {};
+    for (const [key, entry] of Object.entries(settings.oauthState ?? {})) {
+      const expires = Date.parse(
+        (entry as { expiresAt?: string })?.expiresAt ?? ""
+      );
+      if (Number.isFinite(expires) && expires > now) pending[key] = entry;
+    }
+
     await rawDb.integration.update({
       where: { id: integrationId },
       data: {
         settings: {
-          ...(((
-            await rawDb.integration.findUnique({
-              where: { id: integrationId },
-              select: { settings: true },
-            })
-          )?.settings as object) || {}),
+          ...settings,
           oauthState: {
-            [state]: {
+            ...pending,
+            [hashOAuthState(state)]: {
               userId,
               expiresAt: expiresAt.toISOString(),
               ...(returnUrl ? { returnUrl } : {}),
@@ -63,7 +80,7 @@ export class AuthenticationService {
     });
 
     const settings = integration?.settings as any;
-    const stateData = settings?.oauthState?.[state];
+    const stateData = settings?.oauthState?.[hashOAuthState(state)];
 
     if (!stateData) {
       return { valid: false };
@@ -99,8 +116,9 @@ export class AuthenticationService {
     });
 
     const settings = integration?.settings as any;
-    if (settings?.oauthState?.[state]) {
-      delete settings.oauthState[state];
+    const key = hashOAuthState(state);
+    if (settings?.oauthState?.[key]) {
+      delete settings.oauthState[key];
 
       await rawDb.integration.update({
         where: { id: integrationId },
