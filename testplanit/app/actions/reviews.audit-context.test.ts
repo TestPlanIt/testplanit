@@ -79,6 +79,15 @@ vi.mock("~/server/auth", () => ({
 // the assertions can pin it.
 const REVIEW_REQUEST_ID = "rr-audit-ctx-fixture";
 
+const mockUserHasAreaPermission = vi.hoisted(() => vi.fn(async () => true));
+vi.mock("~/lib/services/areaPermission", () => ({
+  userHasAreaPermission: mockUserHasAreaPermission,
+}));
+
+const countIds = vi.hoisted(
+  () => async (args: any) => (args?.where?.id?.in ?? []).length
+);
+
 vi.mock("~/lib/db", () => ({
   baseDb: {
     appConfig: { findUnique: vi.fn(async () => null) },
@@ -109,12 +118,15 @@ vi.mock("~/lib/db", () => ({
       updateMany: vi.fn(async () => ({ count: 1 })),
     },
     repositoryCases: {
+      count: countIds,
       findUnique: vi.fn(async () => ({ name: "case-name" })),
     },
     testRuns: {
+      count: countIds,
       findUnique: vi.fn(async () => ({ name: "run-name" })),
     },
     sessions: {
+      count: countIds,
       findUnique: vi.fn(async () => ({ name: "session-name" })),
     },
     workflows: {

@@ -40,7 +40,7 @@ describe("useRepoPreviewFiles", () => {
       body: sseBody([]),
     });
     const { result } = renderHook(() =>
-      useRepoPreviewFiles({ networkErrorMessage: "net" })
+      useRepoPreviewFiles({ projectId: 7, networkErrorMessage: "net" })
     );
 
     await act(async () => {
@@ -51,7 +51,7 @@ describe("useRepoPreviewFiles", () => {
       "/api/code-repositories/7/preview-files",
       expect.objectContaining({
         method: "POST",
-        body: JSON.stringify(request),
+        body: JSON.stringify({ ...request, projectId: 7 }),
       })
     );
   });
@@ -84,7 +84,7 @@ describe("useRepoPreviewFiles", () => {
       ]),
     });
     const { result } = renderHook(() =>
-      useRepoPreviewFiles({ networkErrorMessage: "net" })
+      useRepoPreviewFiles({ projectId: 7, networkErrorMessage: "net" })
     );
 
     await act(async () => {
@@ -102,7 +102,7 @@ describe("useRepoPreviewFiles", () => {
       json: async () => ({ error: "Forbidden" }),
     });
     const { result } = renderHook(() =>
-      useRepoPreviewFiles({ networkErrorMessage: "net" })
+      useRepoPreviewFiles({ projectId: 7, networkErrorMessage: "net" })
     );
 
     await act(async () => {
@@ -131,7 +131,7 @@ describe("useRepoPreviewFiles", () => {
       new Error("offline")
     );
     const { result } = renderHook(() =>
-      useRepoPreviewFiles({ networkErrorMessage: "Network down" })
+      useRepoPreviewFiles({ projectId: 7, networkErrorMessage: "Network down" })
     );
 
     await act(async () => {

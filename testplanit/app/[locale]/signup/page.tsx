@@ -9,7 +9,6 @@ import { signIn } from "next-auth/react";
 import { notFound } from "next/navigation";
 import { useEffect, useState } from "react";
 import { isEmailDomainAllowed } from "~/app/actions/auth";
-import { createUserRegistrationNotification } from "~/app/actions/notifications";
 import { translateServerError } from "~/lib/i18n/translateServerError";
 import { useRouter } from "~/lib/navigation";
 
@@ -233,21 +232,6 @@ const Signup: NextPage = () => {
     } catch (err: any) {
       setSubmissionError(err.message || t("common.errors.unknown"));
       return;
-    }
-
-    // Notify system administrators about the new user registration
-    if (newUser) {
-      try {
-        await createUserRegistrationNotification(
-          data.name,
-          data.email,
-          newUser.id,
-          "form"
-        );
-      } catch (error) {
-        console.error("Failed to send user registration notifications:", error);
-        // Don't fail the signup process if notifications fail
-      }
     }
 
     // An account that still has to confirm its address can't sign in yet.

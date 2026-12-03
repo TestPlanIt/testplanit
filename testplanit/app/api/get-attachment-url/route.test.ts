@@ -113,4 +113,52 @@ describe("GET /api/get-attachment-url", () => {
     expect(response.status).toBe(500);
     expect(data.error).toBe("Error generating signed URL");
   });
+  it("signs the stored type and returns the headers the upload must send", async () => {
+    const response = await GET(createRequest({ contentType: "image/png" }));
+    const data = await response.json();
+
+    expect(mockPutObjectCommand).toHaveBeenCalledWith(
+      expect.objectContaining({
+        ContentType: "image/png",
+        ContentDisposition: undefined,
+      })
+    );
+    expect(mockGetSignedUrl).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.anything(),
+      expect.objectContaining({
+        signableHeaders: new Set(["content-type", "content-disposition"]),
+      })
+    );
+    expect(data.success.headers).toEqual({ "Content-Type": "image/png" });
+  });
+
+  it.each([["text/html"], ["image/svg+xml"], ["application/xhtml+xml"]])(
+    "stores %s as a download",
+    async (contentType) => {
+      const response = await GET(createRequest({ contentType }));
+      const data = await response.json();
+
+      expect(mockPutObjectCommand).toHaveBeenCalledWith(
+        expect.objectContaining({
+          ContentType: contentType,
+          ContentDisposition: "attachment",
+        })
+      );
+      expect(data.success.headers).toEqual({
+        "Content-Type": contentType,
+        "Content-Disposition": "attachment",
+      });
+    }
+  );
+
+  it("stores a missing type as an octet-stream download", async () => {
+    const response = await GET(createRequest({}));
+    const data = await response.json();
+
+    expect(data.success.headers).toEqual({
+      "Content-Type": "application/octet-stream",
+      "Content-Disposition": "attachment",
+    });
+  });
 });

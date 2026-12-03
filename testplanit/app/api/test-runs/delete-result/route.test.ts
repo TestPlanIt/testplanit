@@ -7,6 +7,14 @@ vi.mock("next-auth", () => ({ getServerSession: vi.fn() }));
 vi.mock("~/server/auth", () => ({ authOptions: {} }));
 vi.mock("~/lib/api-token-auth", () => ({ authenticateRequest: vi.fn() }));
 
+const { mockUserCanMutateResults } = vi.hoisted(() => ({
+  mockUserCanMutateResults: vi.fn(),
+}));
+vi.mock("~/lib/services/resultGuards", () => ({
+  userCanMutateResults: (...args: unknown[]) =>
+    mockUserCanMutateResults(...args),
+}));
+
 vi.mock("~/lib/db", () => ({
   baseDb: {
     user: { findUnique: vi.fn() },
@@ -56,14 +64,6 @@ describe("Delete Result API Route", () => {
         createdById: "user-1",
         projectId: 2,
         isCompleted: false,
-        project: {
-          createdBy: "user-1",
-          defaultAccessType: "GLOBAL_ROLE",
-          assignedUsers: [],
-          userPermissions: [],
-          groupPermissions: [],
-          defaultRole: null,
-        },
       },
     },
   };
@@ -80,8 +80,8 @@ describe("Delete Result API Route", () => {
     vi.mocked(baseDb.user.findUnique).mockResolvedValue({
       id: "user-1",
       access: "USER",
-      role: { rolePermissions: [{ canAddEdit: true }] },
     } as never);
+    mockUserCanMutateResults.mockResolvedValue(true);
     txMock.testRunResults.update.mockResolvedValue({ id: 468927 });
     txMock.testRunCases.findUnique.mockResolvedValue({
       testRun: { testRunType: "REGULAR" },
@@ -141,28 +141,19 @@ describe("Delete Result API Route", () => {
     vi.mocked(baseDb.user.findUnique).mockResolvedValue({
       id: "user-2",
       access: "USER",
-      role: { rolePermissions: [] },
     } as never);
-    vi.mocked(baseDb.testRunResults.findFirst).mockResolvedValue({
-      ...baseExisting,
-      testRunCase: {
-        ...baseExisting.testRunCase,
-        assignedToId: "someone-else",
-        testRun: {
-          ...baseExisting.testRunCase.testRun,
-          createdById: "someone-else",
-          project: {
-            ...baseExisting.testRunCase.testRun.project,
-            createdBy: "someone-else",
-            defaultAccessType: "SPECIFIC_ROLE",
-          },
-        },
-      },
-    } as never);
+    vi.mocked(baseDb.testRunResults.findFirst).mockResolvedValue(
+      baseExisting as never
+    );
+    mockUserCanMutateResults.mockResolvedValue(false);
 
     const res = await POST(createRequest({ resultId: 468927 }));
 
     expect(res.status).toBe(403);
+    expect(mockUserCanMutateResults).toHaveBeenCalledWith("user-2", 2, {
+      testRunCreatedById: "user-1",
+      assignedToId: "user-1",
+    });
     expect(txMock.testRunResults.update).not.toHaveBeenCalled();
   });
 

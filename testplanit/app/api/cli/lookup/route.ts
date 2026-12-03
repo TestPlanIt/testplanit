@@ -8,7 +8,8 @@
 import { baseDb } from "@/lib/db";
 import { WorkflowScope } from "~/zenstack/models";
 import { NextRequest, NextResponse } from "next/server";
-import { authenticateApiToken } from "~/lib/api-token-auth";
+import { authenticateApiToken, isReadOnly } from "~/lib/api-token-auth";
+import { userHasProjectAccess } from "~/lib/services/projectAccess";
 import { resolveTagByName } from "~/lib/services/tagResolution";
 import { getServerAuthSession } from "~/server/auth";
 import { withRequestRouting } from "~/lib/db/requestRouting";
@@ -31,6 +32,8 @@ async function handlePOST(request: NextRequest) {
   // Authenticate
   const session = await getServerAuthSession();
   let userId: string | undefined = session?.user?.id;
+  // A read-only token may look things up but not create a tag.
+  let readOnlyToken = false;
 
   if (!userId) {
     const apiAuth = await authenticateApiToken(request);
@@ -41,6 +44,7 @@ async function handlePOST(request: NextRequest) {
       );
     }
     userId = apiAuth.userId;
+    readOnlyToken = isReadOnly(apiAuth.scopes);
   }
 
   if (!userId) {
@@ -71,6 +75,19 @@ async function handlePOST(request: NextRequest) {
     );
   }
 
+  // Lookups inside a project need the caller to be able to open it, the same
+  // as the lists the web UI shows.
+  if (
+    projectId &&
+    type !== "project" &&
+    !(await userHasProjectAccess({ id: userId }, projectId))
+  ) {
+    return NextResponse.json(
+      { error: `Project ${projectId} not found`, code: "NOT_FOUND" },
+      { status: 404 }
+    );
+  }
+
   try {
     let result: LookupResponse | null = null;
 
@@ -85,7 +102,10 @@ async function handlePOST(request: NextRequest) {
           select: { id: true, name: true },
         });
 
-        if (!project) {
+        if (
+          !project ||
+          !(await userHasProjectAccess({ id: userId }, project.id))
+        ) {
           return NextResponse.json(
             { error: `Project "${name}" not found`, code: "NOT_FOUND" },
             { status: 404 }
@@ -178,8 +198,17 @@ async function handlePOST(request: NextRequest) {
         // restoring a deleted variant) is shared with bulk-create and matches
         // the web UI's tag manager.
         const tag = await resolveTagByName(name, {
-          createIfMissing: Boolean(createIfMissing),
+          createIfMissing: Boolean(createIfMissing) && !readOnlyToken,
         });
+        if (!tag && createIfMissing && readOnlyToken) {
+          return NextResponse.json(
+            {
+              error: "Token is read-only; write operations are not permitted.",
+              code: "READ_ONLY_TOKEN",
+            },
+            { status: 403 }
+          );
+        }
         if (!tag) {
           return NextResponse.json(
             { error: `Tag "${name}" not found`, code: "NOT_FOUND" },

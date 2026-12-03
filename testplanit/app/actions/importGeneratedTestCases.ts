@@ -1,5 +1,8 @@
 "use server";
 
+import { ApplicationArea } from "~/zenstack/models";
+import { baseDb } from "~/lib/db";
+import { userHasAreaPermission } from "~/lib/services/areaPermission";
 import {
   persistGeneratedTestCases,
   type ImportInput,
@@ -10,6 +13,61 @@ import { runWithAuditContext } from "~/lib/auditContext";
 
 export type { ImportInput, ImportResult } from "~/lib/services/testCaseImport";
 
+/**
+ * The importer writes on the raw client, so the caller must be able to add
+ * cases to the project, the repository and folders must be the project's
+ * (folder pickers list the project's folders, not one repository's), and
+ * a source issue must come from one of the project's active integrations.
+ */
+async function callerMayImport(
+  userId: string,
+  input: ImportInput
+): Promise<boolean> {
+  const { projectId, repositoryId, folderId, destinationFolder, issue } =
+    input ?? ({} as ImportInput);
+  if (!Number.isInteger(projectId) || !Number.isInteger(repositoryId)) {
+    return false;
+  }
+  // The seeded flows send a placeholder folder id and name the destination.
+  const folderIds = [
+    ...(destinationFolder ? [destinationFolder.parentId] : []),
+    ...(!destinationFolder || folderId > 0 ? [folderId] : []),
+  ].filter((id): id is number => id !== null);
+  if (!folderIds.every((id) => Number.isInteger(id))) return false;
+  if (issue && !Number.isInteger(issue.integrationId)) return false;
+
+  if (
+    !(await userHasAreaPermission(
+      userId,
+      projectId,
+      ApplicationArea.TestCaseRepository,
+      "canAddEdit"
+    ))
+  ) {
+    return false;
+  }
+  const repository = await baseDb.repositories.findFirst({
+    where: { id: repositoryId, projectId },
+    select: { id: true },
+  });
+  if (!repository) return false;
+  const uniqueFolderIds = Array.from(new Set(folderIds));
+  if (uniqueFolderIds.length > 0) {
+    const folders = await baseDb.repositoryFolders.count({
+      where: { id: { in: uniqueFolderIds }, projectId },
+    });
+    if (folders !== uniqueFolderIds.length) return false;
+  }
+  if (issue) {
+    const integration = await baseDb.projectIntegration.findFirst({
+      where: { projectId, integrationId: issue.integrationId, isActive: true },
+      select: { id: true },
+    });
+    if (!integration) return false;
+  }
+  return true;
+}
+
 export async function importGeneratedTestCases(
   input: ImportInput
 ): Promise<ImportResult> {
@@ -18,6 +76,17 @@ export async function importGeneratedTestCases(
     return {
       status: "error",
       message: "User not authenticated",
+      importedCount: 0,
+      importedIds: [],
+      errors: [],
+      results: [],
+    };
+  }
+
+  if (!(await callerMayImport(session.user.id, input))) {
+    return {
+      status: "error",
+      message: "You do not have permission to add test cases here",
       importedCount: 0,
       importedIds: [],
       errors: [],

@@ -1,19 +1,6 @@
-import { baseDb as db } from "@/lib/db";
-import { IntegrationProvider } from "~/zenstack/models";
-import { timingSafeEqual } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { withRequestRouting } from "~/lib/db/requestRouting";
-
-function constantTimeCompare(a: string, b: string): boolean {
-  try {
-    const bufA = Buffer.from(a);
-    const bufB = Buffer.from(b);
-    if (bufA.length !== bufB.length) return false;
-    return timingSafeEqual(bufA, bufB);
-  } catch {
-    return false;
-  }
-}
+import { authenticateForgeIntegration } from "~/lib/services/forge-jira-auth";
 
 const headers = {
   "Access-Control-Allow-Origin": "*",
@@ -33,23 +20,8 @@ async function handleGET(request: NextRequest) {
       );
     }
 
-    const jiraIntegrations = await db.integration.findMany({
-      where: {
-        provider: IntegrationProvider.JIRA,
-        isDeleted: false,
-      },
-      select: {
-        id: true,
-        settings: true,
-      },
-    });
-
-    const authenticatedIntegration = jiraIntegrations.find((integration) => {
-      const settings = integration.settings as Record<string, unknown> | null;
-      const storedKey = settings?.forgeApiKey as string | undefined;
-      if (!storedKey || !forgeApiKey) return false;
-      return constantTimeCompare(storedKey, forgeApiKey);
-    });
+    const authenticatedIntegration =
+      await authenticateForgeIntegration(forgeApiKey);
 
     if (!authenticatedIntegration) {
       return NextResponse.json(

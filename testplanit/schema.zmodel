@@ -134,7 +134,7 @@ model User {
     emailVerified                            DateTime?
     emailVerifToken                          String?                           @omit @deny('read', true)
     emailTokenExpires                        DateTime?
-    password                                 String?                           @omit @length(4)
+    password                                 String?                           @omit @length(4) @deny('read', true)
     image                                    String?
     accounts                                 Account[]
     authMethod                               AuthMethod                        @default(INTERNAL)
@@ -241,8 +241,8 @@ model User {
 
     // Two-factor authentication
     twoFactorEnabled                         Boolean                           @default(false)
-    twoFactorSecret                          String?                           @omit // Encrypted TOTP secret
-    twoFactorBackupCodes                     String?                           @omit // JSON array of hashed backup codes
+    twoFactorSecret                          String?                           @omit @deny('read', true) // Encrypted TOTP secret
+    twoFactorBackupCodes                     String?                           @omit @deny('read', true) // JSON array of hashed backup codes
 
     // Account lockout and password management
     failedLoginAttempts                      Int                               @default(0)
@@ -331,7 +331,8 @@ model ApiToken {
     @@index([token])
     @@index([isActive, expiresAt])
     @@deny('all', auth() == null)
-    @@allow('create, read, update, delete', auth().id == userId || auth().access == 'ADMIN')
+    @@allow('create, read, delete', auth().id == userId || auth().access == 'ADMIN')
+    @@allow('update', auth().access == 'ADMIN')
 }
 
 // WebAuthn credentials for passkey sign-in
@@ -697,17 +698,17 @@ model Roles {
 
 model Projects {
     id                               Int                                   @id @default(autoincrement())
-    name                             String                                @unique @length(1)
-    key                              String?                               @unique
-    iconUrl                          String?
-    note                             String?
+    name                             String                                @unique @length(1) @deny('update', auth().access != 'ADMIN' && !(id in auth().adminProjectIds) && creator.id != auth().id)
+    key                              String?                               @unique @deny('update', auth().access != 'ADMIN' && !(id in auth().adminProjectIds) && creator.id != auth().id)
+    iconUrl                          String?                               @deny('update', auth().access != 'ADMIN' && !(id in auth().adminProjectIds) && creator.id != auth().id)
+    note                             String?                               @deny('update', auth().access != 'ADMIN' && !(id in auth().adminProjectIds) && creator.id != auth().id)
     docs                             String?
-    isCompleted                      Boolean                               @default(false)
-    isDemo                           Boolean                               @default(false)
-    isDeleted                        Boolean                               @default(false)
-    deletedAt                        DateTime?                             @db.Timestamptz(6)
-    deletedById                      String?
-    completedAt                      DateTime?                             @db.Date
+    isCompleted                      Boolean                               @default(false) @deny('update', auth().access != 'ADMIN' && !(id in auth().adminProjectIds) && creator.id != auth().id)
+    isDemo                           Boolean                               @default(false) @deny('update', auth().access != 'ADMIN' && !(id in auth().adminProjectIds) && creator.id != auth().id)
+    isDeleted                        Boolean                               @default(false) @deny('update', auth().access != 'ADMIN' && !(id in auth().adminProjectIds) && creator.id != auth().id)
+    deletedAt                        DateTime?                             @db.Timestamptz(6) @deny('update', auth().access != 'ADMIN' && !(id in auth().adminProjectIds) && creator.id != auth().id)
+    deletedById                      String?                               @deny('update', auth().access != 'ADMIN' && !(id in auth().adminProjectIds) && creator.id != auth().id)
+    completedAt                      DateTime?                             @db.Date @deny('update', auth().access != 'ADMIN' && !(id in auth().adminProjectIds) && creator.id != auth().id)
     createdAt                        DateTime                              @default(now()) @db.Timestamptz(6)
     createdBy                        String                                @deny('update', true)
     creator                          User                                  @relation("ProjectCreator", fields: [createdBy], references: [id])
@@ -715,7 +716,7 @@ model Projects {
     assignedStatuses                 ProjectStatusAssignment[]
     milestoneTypes                   MilestoneTypesAssignment[]
     assignedTemplates                TemplateProjectAssignment[]
-    defaultTemplateId                Int?
+    defaultTemplateId                Int?                                  @deny('update', auth().access != 'ADMIN' && !(id in auth().adminProjectIds) && creator.id != auth().id)
     defaultTemplate                  Templates?                            @relation("ProjectDefaultTemplate", fields: [defaultTemplateId], references: [id], onDelete: SetNull)
     assignedWorkflows                ProjectWorkflowAssignment[]
     assignedConfigurations           ProjectConfigurationAssignment[]
@@ -727,8 +728,8 @@ model Projects {
     sessions                         Sessions[]
     sessionVersions                  SessionVersions[]
     testRuns                         TestRuns[]
-    defaultAccessType                ProjectAccessType                     @default(GLOBAL_ROLE)
-    defaultRoleId                    Int?
+    defaultAccessType                ProjectAccessType                     @default(GLOBAL_ROLE) @deny('update', auth().access != 'ADMIN' && !(id in auth().adminProjectIds) && creator.id != auth().id)
+    defaultRoleId                    Int?                                  @deny('update', auth().access != 'ADMIN' && !(id in auth().adminProjectIds) && creator.id != auth().id)
     defaultRole                      Roles?                                @relation("ProjectDefaultRole", fields: [defaultRoleId], references: [id])
     userPermissions                  UserProjectPermission[]
     groupPermissions                 GroupProjectPermission[]
@@ -744,7 +745,7 @@ model Projects {
     impactAnalyses                   ImpactAnalysis[]
     executionTargets                 ExecutionTarget[]
     testRunExecutions                TestRunExecution[]
-    promptConfigId                   String?
+    promptConfigId                   String?                               @deny('update', auth().access != 'ADMIN' && !(id in auth().adminProjectIds) && creator.id != auth().id)
     promptConfig                     PromptConfig?                         @relation(fields: [promptConfigId], references: [id])
     issues                           Issue[]
     issueMemberships                 IssueProjectMembership[]
@@ -758,10 +759,10 @@ model Projects {
     shareLinks                       ShareLink[]
     reportBuilderStates              ReportBuilderState[]
     assignedExportTemplates          CaseExportTemplateProjectAssignment[]
-    defaultCaseExportTemplateId      Int?
+    defaultCaseExportTemplateId      Int?                                  @deny('update', auth().access != 'ADMIN' && !(id in auth().adminProjectIds) && creator.id != auth().id)
     defaultCaseExportTemplate        CaseExportTemplate?                   @relation("ProjectDefaultExportTemplate", fields: [defaultCaseExportTemplateId], references: [id], onDelete: SetNull)
-    quickScriptEnabled               Boolean                               @default(false)
-    impactEnabled                    Boolean                               @default(false)
+    quickScriptEnabled               Boolean                               @default(false) @deny('update', auth().access != 'ADMIN' && !(id in auth().adminProjectIds) && creator.id != auth().id)
+    impactEnabled                    Boolean                               @default(false) @deny('update', auth().access != 'ADMIN' && !(id in auth().adminProjectIds) && creator.id != auth().id)
     /// Off stops every AI feature in the project, whatever model is configured.
     aiEnabled                        Boolean                               @default(true) @deny('update', auth().access != 'ADMIN' && !(id in auth().adminProjectIds) && creator.id != auth().id)
     /// With no model of its own, the project's screens use the system default model.
@@ -787,17 +788,17 @@ model Projects {
     riskCriticalityField             CaseFields?                           @relation("ProjectRiskCriticalityField", fields: [riskCriticalityFieldId], references: [id], onDelete: SetNull)
     /// Empty = default ['iteration']. Lookup is case-insensitive at read time.
     junitIterationPropertyNames      String[]                              @default([])
-    reviewWorkflowEnabled            Boolean                               @default(false)
-    requireResultFlipJustification   Boolean                               @default(false)
-    editResultsDurationSeconds       Int?
-    revertDecisionDurationSeconds    Int?
-    requireIssueOnFailure            Boolean                               @default(false)
-    excludeNotStartedFromRuns        Boolean                               @default(false)
-    requirementsEnabled              Boolean                               @default(false)
-    autoLockCompositionOnInProgress  Boolean                               @default(false)
-    enforceCaseDependencies          Boolean                               @default(false)
-    abandonedRunIdleMinutes          Int?
-    abandonedRunStateId              Int?
+    reviewWorkflowEnabled            Boolean                               @default(false) @deny('update', auth().access != 'ADMIN' && !(id in auth().adminProjectIds) && creator.id != auth().id)
+    requireResultFlipJustification   Boolean                               @default(false) @deny('update', auth().access != 'ADMIN' && !(id in auth().adminProjectIds) && creator.id != auth().id)
+    editResultsDurationSeconds       Int?                                  @deny('update', auth().access != 'ADMIN' && !(id in auth().adminProjectIds) && creator.id != auth().id)
+    revertDecisionDurationSeconds    Int?                                  @deny('update', auth().access != 'ADMIN' && !(id in auth().adminProjectIds) && creator.id != auth().id)
+    requireIssueOnFailure            Boolean                               @default(false) @deny('update', auth().access != 'ADMIN' && !(id in auth().adminProjectIds) && creator.id != auth().id)
+    excludeNotStartedFromRuns        Boolean                               @default(false) @deny('update', auth().access != 'ADMIN' && !(id in auth().adminProjectIds) && creator.id != auth().id)
+    requirementsEnabled              Boolean                               @default(false) @deny('update', auth().access != 'ADMIN' && !(id in auth().adminProjectIds) && creator.id != auth().id)
+    autoLockCompositionOnInProgress  Boolean                               @default(false) @deny('update', auth().access != 'ADMIN' && !(id in auth().adminProjectIds) && creator.id != auth().id)
+    enforceCaseDependencies          Boolean                               @default(false) @deny('update', auth().access != 'ADMIN' && !(id in auth().adminProjectIds) && creator.id != auth().id)
+    abandonedRunIdleMinutes          Int?                                  @deny('update', auth().access != 'ADMIN' && !(id in auth().adminProjectIds) && creator.id != auth().id)
+    abandonedRunStateId              Int?                                  @deny('update', auth().access != 'ADMIN' && !(id in auth().adminProjectIds) && creator.id != auth().id)
     abandonedRunState                Workflows?                            @relation("ProjectAbandonedRunState", fields: [abandonedRunStateId], references: [id], onDelete: SetNull)
     duplicateScanResults             DuplicateScanResult[]
     stepSequenceMatches              StepSequenceMatch[]
@@ -873,6 +874,12 @@ model Projects {
     @@allow('update',
         userPermissions?[user.id == auth().id && accessType == 'SPECIFIC_ROLE' &&
                         role.rolePermissions?[area == 'Documentation' && canAddEdit]] ||
+        userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE' &&
+                                 auth().role.rolePermissions?[area == 'Documentation' && canAddEdit]] ||
+        (defaultAccessType == 'GLOBAL_ROLE' && auth().role != null && auth().access != 'NONE' &&
+         auth().role.rolePermissions?[area == 'Documentation' && canAddEdit]) ||
+        (defaultAccessType == 'SPECIFIC_ROLE' && auth().access != 'NONE' &&
+         defaultRole.rolePermissions?[area == 'Documentation' && canAddEdit]) ||
         groupPermissions?[
             group.assignedUsers?[user.id == auth().id] &&
             ((accessType == 'SPECIFIC_ROLE' &&
@@ -883,17 +890,6 @@ model Projects {
     )
 
     // Delete access for authorized users
-    @@allow('delete',
-        userPermissions?[user.id == auth().id && accessType == 'SPECIFIC_ROLE' &&
-                        role.rolePermissions?[area == 'Documentation' && canDelete]] ||
-        groupPermissions?[
-            group.assignedUsers?[user.id == auth().id] &&
-            ((accessType == 'SPECIFIC_ROLE' &&
-              role.rolePermissions?[area == 'Documentation' && canDelete]) ||
-             (accessType == 'GLOBAL_ROLE' && auth().role != null &&
-              auth().role.rolePermissions?[area == 'Documentation' && canDelete]))
-         ]
-    )
 
     @@deny('all', isDeleted)
 }
@@ -1015,6 +1011,7 @@ model Milestones {
     @@index([deletedById, deletedAt])
     @@deny('all', auth() == null)
     @@deny('all', auth().access == 'NONE')
+    @@deny('create,update,delete', auth().access != 'ADMIN' && project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
 
 
     // Read access - inherit from project (simplified)
@@ -1024,6 +1021,8 @@ model Milestones {
     // out - creator, per-user SPECIFIC_ROLE/GLOBAL_ROLE, group grants, and the
     // project-default branches - and already excludes any project denied by a
     // per-user NO_ACCESS row, which is why the paired @@deny is gone.
+    @@deny('create', auth().access != 'ADMIN' && parentId != null && parent.projectId != projectId)
+    @@deny('post-update', auth().access != 'ADMIN' && parentId != null && parent.projectId != projectId)
     @@allow('read', projectId in auth().accessibleProjectIds)
 
     // Create/update/delete access for users with milestone permissions
@@ -1032,6 +1031,8 @@ model Milestones {
         projectId in auth().adminProjectIds ||
         project.userPermissions?[user.id == auth().id && accessType == 'SPECIFIC_ROLE' &&
                                  role.rolePermissions?[area == 'Milestones' && canAddEdit]] ||
+        project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE' &&
+                                 auth().role.rolePermissions?[area == 'Milestones' && canAddEdit]] ||
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
         project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
                                   ((accessType == 'SPECIFIC_ROLE' &&
@@ -1095,11 +1096,14 @@ model MilestoneIssue {
 
     @@deny('all', auth() == null)
     @@deny('all', auth().access == 'NONE')
+    @@deny('create,update,delete', auth().access != 'ADMIN' && milestone.project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
 
     // Project membership resolved once per request via
     // auth().accessibleProjectIds (see AuthCtx). Replaces the per-row
     // milestone.project traversal; the id list already
     // excludes NO_ACCESS-denied projects, so the paired @@deny is gone.
+    @@deny('post-update', auth().access != 'ADMIN' && (milestoneId != before().milestoneId || issueId != before().issueId))
+    @@deny('create', auth().access != 'ADMIN' && issue.integrationId == null && issue.projectId != null && issue.projectId != milestone.projectId)
     @@allow('read',
         milestone.projectId in auth().accessibleProjectIds
     )
@@ -1109,6 +1113,8 @@ model MilestoneIssue {
         milestone.projectId in auth().adminProjectIds ||
         milestone.project.userPermissions?[user.id == auth().id && accessType == 'SPECIFIC_ROLE' &&
                                  role.rolePermissions?[area == 'Milestones' && canAddEdit]] ||
+        milestone.project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE' &&
+                                 auth().role.rolePermissions?[area == 'Milestones' && canAddEdit]] ||
         milestone.project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
         milestone.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
                                   ((accessType == 'SPECIFIC_ROLE' &&
@@ -1296,6 +1302,7 @@ model TemplateProjectAssignment {
 
     @@id([templateId, projectId])
     @@deny('all', auth() == null)
+    @@deny('create,update,delete', auth().access != 'ADMIN' && project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
     @@allow('all', auth().access == 'ADMIN')
     // Project admins with explicit SPECIFIC_ROLE can manage assignments for their projects
     @@allow('create,delete', projectId in auth().adminProjectIds)
@@ -1366,6 +1373,7 @@ model CaseExportTemplateProjectAssignment {
 
     @@id([templateId, projectId])
     @@deny('all', auth() == null)
+    @@deny('create,update,delete', auth().access != 'ADMIN' && project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
     @@allow('all', auth().access == 'ADMIN')
     // Project admins with explicit SPECIFIC_ROLE can manage assignments for their projects
     @@allow('create,delete', projectId in auth().adminProjectIds)
@@ -1598,7 +1606,8 @@ model Tags {
     @@deny('all', auth() == null)
     @@deny('all', auth().access == 'NONE')
     @@allow('all', auth().access == 'ADMIN')
-    @@allow('create,read,update,delete', auth().access != null)
+    @@allow('create,read,update', auth().access != null)
+    @@deny('post-update', auth().access != 'ADMIN' && (name != before().name || (isDeleted && !before().isDeleted)))
 }
 
 model Repositories {
@@ -1615,6 +1624,7 @@ model Repositories {
 
     @@deny('all', auth() == null)
     @@deny('all', auth().access == 'NONE')
+    @@deny('create,update,delete', auth().access != 'ADMIN' && project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
 
 
     // Inherit read access from project (simplified)
@@ -1636,6 +1646,7 @@ model Repositories {
     // Create access for users with appropriate permissions
     @@allow('create',
         project.creator.id == auth().id ||
+        projectId in auth().adminProjectIds ||
     // User with SPECIFIC_ROLE access type
         project.userPermissions?[user.id == auth().id && accessType == 'SPECIFIC_ROLE' &&
                                 role.rolePermissions?[area == 'TestCaseRepository' && canAddEdit]] ||
@@ -1695,8 +1706,13 @@ model RepositoryFolders {
     @@index([deletedById, deletedAt])
     @@deny('all', auth() == null)
     @@deny('all', auth().access == 'NONE')
+    @@deny('create,update,delete', auth().access != 'ADMIN' && project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
 
     // Admin override at the top
+    @@deny('create', auth().access != 'ADMIN' && repository.projectId != projectId)
+    @@deny('post-update', auth().access != 'ADMIN' && repository.projectId != projectId)
+    @@deny('create', auth().access != 'ADMIN' && parentId != null && parent.projectId != projectId)
+    @@deny('post-update', auth().access != 'ADMIN' && parentId != null && parent.projectId != projectId)
     @@allow('all', auth().access == 'ADMIN')
 
 
@@ -1778,12 +1794,14 @@ model RepositoryCaseLink {
     @@unique([caseAId, caseBId, type])
     @@deny('all', auth() == null)
     @@deny('all', auth().access == 'NONE')
+    @@deny('create,update,delete', auth().access != 'ADMIN' && caseA.project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
 
 
     // Project membership resolved once per request via
     // auth().accessibleProjectIds (see AuthCtx). Replaces the per-row
     // caseA.project traversal; the id list already
     // excludes NO_ACCESS-denied projects, so the paired @@deny is gone.
+    @@deny('post-update', auth().access != 'ADMIN' && (caseAId != before().caseAId || caseBId != before().caseBId))
     @@allow('read',
         caseA.projectId in auth().accessibleProjectIds
     )
@@ -1836,11 +1854,13 @@ model RepositoryCaseTag {
 
     @@deny('all', auth() == null)
     @@deny('all', auth().access == 'NONE')
+    @@deny('create,update,delete', auth().access != 'ADMIN' && case.project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
 
     // Project membership resolved once per request via
     // auth().accessibleProjectIds (see AuthCtx). Replaces the per-row
     // case.project traversal; the id list already
     // excludes NO_ACCESS-denied projects, so the paired @@deny is gone.
+    @@deny('post-update', auth().access != 'ADMIN' && (caseId != before().caseId))
     @@allow('read',
         case.projectId in auth().accessibleProjectIds
     )
@@ -1889,11 +1909,14 @@ model RepositoryCaseIssue {
 
     @@deny('all', auth() == null)
     @@deny('all', auth().access == 'NONE')
+    @@deny('create,update,delete', auth().access != 'ADMIN' && case.project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
+    @@deny('create', auth().access != 'ADMIN' && issue.integrationId == null && issue.projectId != null && issue.projectId != case.projectId)
 
     // Project membership resolved once per request via
     // auth().accessibleProjectIds (see AuthCtx). Replaces the per-row
     // case.project traversal; the id list already
     // excludes NO_ACCESS-denied projects, so the paired @@deny is gone.
+    @@deny('post-update', auth().access != 'ADMIN' && (caseId != before().caseId))
     @@allow('read',
         case.projectId in auth().accessibleProjectIds
     )
@@ -1952,7 +1975,9 @@ model RequirementIssueReference {
 
     @@deny('all', auth() == null)
     @@deny('all', auth().access == 'NONE')
+    @@deny('create,update,delete', auth().access != 'ADMIN' && requirement.project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
     @@deny('create', requirementId == referencedIssueId)
+    @@deny('create', auth().access != 'ADMIN' && referencedIssue.integrationId == null && referencedIssue.projectId != null && referencedIssue.projectId != requirement.projectId)
 
     @@allow('read',
         requirement.projectId in auth().accessibleProjectIds
@@ -2039,6 +2064,7 @@ model DuplicateScanResult {
 
     @@deny('all', auth() == null)
     @@deny('all', auth().access == 'NONE')
+    @@deny('create,update,delete', auth().access != 'ADMIN' && project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
 
 
     // Project membership resolved once per request via
@@ -2107,6 +2133,7 @@ model StepSequenceMatch {
 
     @@deny('all', auth() == null)
     @@deny('all', auth().access == 'NONE')
+    @@deny('create,update,delete', auth().access != 'ADMIN' && project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
 
     @@deny('read', project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
 
@@ -2123,6 +2150,8 @@ model StepSequenceMatch {
         projectId in auth().adminProjectIds ||
         project.userPermissions?[user.id == auth().id && accessType == 'SPECIFIC_ROLE' &&
                                   role.rolePermissions?[area == 'TestCaseRepository' && canAddEdit]] ||
+        project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE' &&
+                                 auth().role.rolePermissions?[area == 'TestCaseRepository' && canAddEdit]] ||
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
         project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
                                   ((accessType == 'SPECIFIC_ROLE' &&
@@ -2161,12 +2190,14 @@ model StepSequenceMatchCase {
 
     @@deny('all', auth() == null)
     @@deny('all', auth().access == 'NONE')
+    @@deny('create,update,delete', auth().access != 'ADMIN' && match.project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
 
 
     // Project membership resolved once per request via
     // auth().accessibleProjectIds (see AuthCtx). Replaces the per-row
     // match.project traversal; the id list already
     // excludes NO_ACCESS-denied projects, so the paired @@deny is gone.
+    @@deny('post-update', auth().access != 'ADMIN' && (matchId != before().matchId || caseId != before().caseId))
     @@allow('read',
         match.projectId in auth().accessibleProjectIds
     )
@@ -2295,6 +2326,7 @@ model RepositoryCases {
     @@index([deletedById, deletedAt])
     @@deny('all', auth() == null)
     @@deny('all', auth().access == 'NONE')
+    @@deny('create,update,delete', auth().access != 'ADMIN' && project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
 
 
     // Read access is inherited from the project, resolved once per request
@@ -2303,6 +2335,10 @@ model RepositoryCases {
     // out - creator, per-user SPECIFIC_ROLE/GLOBAL_ROLE, group grants, and the
     // project-default branches - and already excludes any project denied by a
     // per-user NO_ACCESS row, which is why the paired @@deny is gone.
+    @@deny('create', auth().access != 'ADMIN' && folder.projectId != projectId)
+    @@deny('post-update', auth().access != 'ADMIN' && folder.projectId != projectId)
+    @@deny('create', auth().access != 'ADMIN' && repository.projectId != projectId)
+    @@deny('post-update', auth().access != 'ADMIN' && repository.projectId != projectId)
     @@allow('read', projectId in auth().accessibleProjectIds)
 
     // Create/update/delete access based on role permissions
@@ -2467,6 +2503,7 @@ model RepositoryCaseVersions {
     @@unique([repositoryCaseId, version])
     @@deny('all', auth() == null)
     @@deny('all', auth().access == 'NONE')
+    @@deny('create,update,delete', auth().access != 'ADMIN' && project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
 
 
     // Read access is inherited from the project, resolved once per request
@@ -2475,6 +2512,7 @@ model RepositoryCaseVersions {
     // out - creator, per-user SPECIFIC_ROLE/GLOBAL_ROLE, group grants, and the
     // project-default branches - and already excludes any project denied by a
     // per-user NO_ACCESS row, which is why the paired @@deny is gone.
+    @@deny('post-update', auth().access != 'ADMIN' && (repositoryCaseId != before().repositoryCaseId))
     @@allow('read', projectId in auth().accessibleProjectIds)
 
     // Create/update/delete access based on role permissions
@@ -2524,12 +2562,14 @@ model CaseFieldValues {
     @@index([fieldId])
     @@deny('all', auth() == null)
     @@deny('all', auth().access == 'NONE')
+    @@deny('create,update,delete', auth().access != 'ADMIN' && testCase.project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
 
 
     // Project membership resolved once per request via
     // auth().accessibleProjectIds (see AuthCtx). Replaces the per-row
     // testCase.project traversal; the id list already
     // excludes NO_ACCESS-denied projects, so the paired @@deny is gone.
+    @@deny('post-update', auth().access != 'ADMIN' && (testCaseId != before().testCaseId))
     @@allow('read',
         testCase.projectId in auth().accessibleProjectIds
     )
@@ -2576,6 +2616,7 @@ model CaseFieldVersionValues {
 
     @@deny('all', auth() == null)
     @@deny('all', auth().access == 'NONE')
+    @@deny('create,update,delete', auth().access != 'ADMIN' && version.project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
 
 
     // Project membership resolved once per request via
@@ -2636,8 +2677,29 @@ model ResultFieldValues {
     @@index([fieldId])
     @@deny('all', auth() == null)
     @@allow('all', auth().access == 'ADMIN')
-    @@allow('read', auth().access != null)
-    @@allow('create', auth() != null)
+    @@deny('create,update,delete', auth().access != 'ADMIN' && sessionResults != null && sessionResults.session.project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
+    @@allow('read',
+        (sessionResults != null && sessionResults.session.projectId in auth().accessibleProjectIds) ||
+        (testRunResults != null && testRunResults.testRun.projectId in auth().accessibleProjectIds) ||
+        (testCase != null && testCase.projectId in auth().accessibleProjectIds))
+    @@allow('create,update', sessionResults != null && (
+        (sessionResults.createdById == auth().id && sessionResults.session.projectId in auth().accessibleProjectIds) ||
+        sessionResults.session.project.creator.id == auth().id ||
+        sessionResults.session.projectId in auth().adminProjectIds ||
+        sessionResults.session.project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
+        sessionResults.session.project.userPermissions?[user.id == auth().id && accessType == 'SPECIFIC_ROLE' &&
+                              role.rolePermissions?[area == 'SessionResults' && canAddEdit]] ||
+        sessionResults.session.project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE' &&
+                              auth().role.rolePermissions?[area == 'SessionResults' && canAddEdit]] ||
+        sessionResults.session.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] && accessType == 'SPECIFIC_ROLE' &&
+                               role.rolePermissions?[area == 'SessionResults' && canAddEdit]] ||
+        sessionResults.session.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] && accessType == 'GLOBAL_ROLE' &&
+                               auth().role != null && auth().role.rolePermissions?[area == 'SessionResults' && canAddEdit]] ||
+        (sessionResults.session.project.defaultAccessType == 'GLOBAL_ROLE' && auth().role != null && auth().access != 'NONE' &&
+         auth().role.rolePermissions?[area == 'SessionResults' && canAddEdit]) ||
+        (sessionResults.session.project.defaultAccessType == 'SPECIFIC_ROLE' && auth().access != 'NONE' &&
+         sessionResults.session.project.defaultRole.rolePermissions?[area == 'SessionResults' && canAddEdit])))
+    @@deny('post-update', auth().access != 'ADMIN' && ((sessionResultsId != before().sessionResultsId || (sessionResultsId == null && before().sessionResultsId != null) || (sessionResultsId != null && before().sessionResultsId == null)) || (testRunResultsId != before().testRunResultsId || (testRunResultsId == null && before().testRunResultsId != null) || (testRunResultsId != null && before().testRunResultsId == null)) || (testCaseId != before().testCaseId || (testCaseId == null && before().testCaseId != null) || (testCaseId != null && before().testCaseId == null))))
     @@index([testCaseId])
 }
 
@@ -2674,7 +2736,40 @@ model Attachments {
     @@deny('all', auth() == null)
     @@deny('all', auth().access == 'NONE')
     @@allow('all', auth().access == 'ADMIN')
-    @@allow('create, read, update', auth().access != null)
+    @@allow('read', createdById == auth().id ||
+        (testCase != null && testCase.projectId in auth().accessibleProjectIds) ||
+        (session != null && session.projectId in auth().accessibleProjectIds) ||
+        (sessionResults != null && sessionResults.session.projectId in auth().accessibleProjectIds) ||
+        (testRuns != null && testRuns.projectId in auth().accessibleProjectIds) ||
+        (testRunResults != null && testRunResults.testRun.projectId in auth().accessibleProjectIds) ||
+        (testRunStepResult != null && testRunStepResult.testRunResult.testRun.projectId in auth().accessibleProjectIds) ||
+        (junitTestResult != null && junitTestResult.testSuite.testRun.projectId in auth().accessibleProjectIds) ||
+        (issue != null && (issue.projectId == null || issue.projectId in auth().accessibleProjectIds)))
+    @@allow('create', createdById == auth().id && (
+        (testCase != null && testCase.projectId in auth().accessibleProjectIds) ||
+        (session != null && session.projectId in auth().accessibleProjectIds) ||
+        (sessionResults != null && sessionResults.session.projectId in auth().accessibleProjectIds) ||
+        (testRuns != null && testRuns.projectId in auth().accessibleProjectIds) ||
+        (testRunResults != null && testRunResults.testRun.projectId in auth().accessibleProjectIds) ||
+        (testRunStepResult != null && testRunStepResult.testRunResult.testRun.projectId in auth().accessibleProjectIds) ||
+        (junitTestResult != null && junitTestResult.testSuite.testRun.projectId in auth().accessibleProjectIds) ||
+        (issue != null && (issue.projectId == null || issue.projectId in auth().accessibleProjectIds))))
+    @@allow('update', (testCase != null && testCase.projectId in auth().accessibleProjectIds) ||
+        (session != null && session.projectId in auth().accessibleProjectIds) ||
+        (sessionResults != null && sessionResults.session.projectId in auth().accessibleProjectIds) ||
+        (testRuns != null && testRuns.projectId in auth().accessibleProjectIds) ||
+        (testRunResults != null && testRunResults.testRun.projectId in auth().accessibleProjectIds) ||
+        (testRunStepResult != null && testRunStepResult.testRunResult.testRun.projectId in auth().accessibleProjectIds) ||
+        (junitTestResult != null && junitTestResult.testSuite.testRun.projectId in auth().accessibleProjectIds) ||
+        (issue != null && (issue.projectId == null || issue.projectId in auth().accessibleProjectIds)))
+    @@deny('post-update', auth().access != 'ADMIN' && !((testCase != null && testCase.projectId in auth().accessibleProjectIds) ||
+        (session != null && session.projectId in auth().accessibleProjectIds) ||
+        (sessionResults != null && sessionResults.session.projectId in auth().accessibleProjectIds) ||
+        (testRuns != null && testRuns.projectId in auth().accessibleProjectIds) ||
+        (testRunResults != null && testRunResults.testRun.projectId in auth().accessibleProjectIds) ||
+        (testRunStepResult != null && testRunStepResult.testRunResult.testRun.projectId in auth().accessibleProjectIds) ||
+        (junitTestResult != null && junitTestResult.testSuite.testRun.projectId in auth().accessibleProjectIds) ||
+        (issue != null && (issue.projectId == null || issue.projectId in auth().accessibleProjectIds))) && !(testCaseId == null && sessionId == null && sessionResultsId == null && testRunsId == null && testRunResultsId == null && testRunStepResultId == null && junitTestResultId == null && issueId == null))
     @@index([testCaseId])
     @@index([sessionId])
     @@index([sessionResultsId])
@@ -2705,12 +2800,16 @@ model Steps {
 
     @@deny('all', auth() == null)
     @@deny('all', auth().access == 'NONE')
+    @@deny('create,update,delete', auth().access != 'ADMIN' && testCase.project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
 
 
     // Project membership resolved once per request via
     // auth().accessibleProjectIds (see AuthCtx). Replaces the per-row
     // testCase.project traversal; the id list already
     // excludes NO_ACCESS-denied projects, so the paired @@deny is gone.
+    @@deny('post-update', auth().access != 'ADMIN' && (testCaseId != before().testCaseId))
+    @@deny('create', auth().access != 'ADMIN' && sharedStepGroupId != null && sharedStepGroup.projectId != testCase.projectId)
+    @@deny('post-update', auth().access != 'ADMIN' && sharedStepGroupId != null && sharedStepGroup.projectId != testCase.projectId)
     @@allow('read',
         testCase.projectId in auth().accessibleProjectIds
     )
@@ -2781,12 +2880,16 @@ model TestCaseParameter {
 
     @@deny('all', auth() == null)
     @@deny('all', auth().access == 'NONE')
+    @@deny('create,update,delete', auth().access != 'ADMIN' && testCase.project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
 
 
     // Project membership resolved once per request via
     // auth().accessibleProjectIds (see AuthCtx). Replaces the per-row
     // testCase.project traversal; the id list already
     // excludes NO_ACCESS-denied projects, so the paired @@deny is gone.
+    @@deny('post-update', auth().access != 'ADMIN' && (testCaseId != before().testCaseId))
+    @@deny('create', auth().access != 'ADMIN' && lookupDataSetId != null && lookupDataSet.projectId != testCase.projectId)
+    @@deny('post-update', auth().access != 'ADMIN' && lookupDataSetId != null && lookupDataSet.projectId != testCase.projectId)
     @@allow('read',
         testCase.projectId in auth().accessibleProjectIds
     )
@@ -2883,6 +2986,7 @@ model Sessions {
     @@index([deletedById, deletedAt])
     @@deny('all', auth() == null)
     @@deny('all', auth().access == 'NONE')
+    @@deny('create,update,delete', auth().access != 'ADMIN' && project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
 
 
     // Read access - inherit from project (simplified)
@@ -2892,6 +2996,8 @@ model Sessions {
     // out - creator, per-user SPECIFIC_ROLE/GLOBAL_ROLE, group grants, and the
     // project-default branches - and already excludes any project denied by a
     // per-user NO_ACCESS row, which is why the paired @@deny is gone.
+    @@deny('create', auth().access != 'ADMIN' && milestoneId != null && milestone.projectId != projectId)
+    @@deny('post-update', auth().access != 'ADMIN' && milestoneId != null && milestone.projectId != projectId)
     @@allow('read', projectId in auth().accessibleProjectIds)
 
     // Create access for users with session permissions
@@ -2900,6 +3006,10 @@ model Sessions {
         projectId in auth().adminProjectIds ||
         project.userPermissions?[user.id == auth().id && accessType == 'SPECIFIC_ROLE' &&
                                  role.rolePermissions?[area == 'Sessions' && canAddEdit]] ||
+        project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE' &&
+                                 auth().role.rolePermissions?[area == 'Sessions' && canAddEdit]] ||
+        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] && accessType == 'GLOBAL_ROLE' &&
+                                  auth().role != null && auth().role.rolePermissions?[area == 'Sessions' && canAddEdit]] ||
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
         project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'SPECIFIC_ROLE' &&
@@ -2918,7 +3028,7 @@ model Sessions {
 
     // Update/delete access based on role permissions
     @@allow('update,delete',
-        auth().id == createdById ||
+        (auth().id == createdById && projectId in auth().accessibleProjectIds) ||
         project.creator.id == auth().id ||
     // User with SPECIFIC_ROLE access type
         projectId in auth().adminProjectIds ||
@@ -2984,6 +3094,7 @@ model SessionResults {
     @@index([createdAt])
     @@deny('all', auth() == null)
     @@deny('all', auth().access == 'NONE')
+    @@deny('create,update,delete', auth().access != 'ADMIN' && session.project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
 
 
     // Inherit read access from session's project
@@ -2991,6 +3102,8 @@ model SessionResults {
     // auth().accessibleProjectIds (see AuthCtx). Replaces the per-row
     // session.project traversal; the id list already
     // excludes NO_ACCESS-denied projects, so the paired @@deny is gone.
+    @@deny('post-update', auth().access != 'ADMIN' && (sessionId != before().sessionId))
+    @@deny('create', auth().access != 'ADMIN' && createdById != auth().id)
     @@allow('read',
         session.projectId in auth().accessibleProjectIds
     )
@@ -3029,7 +3142,7 @@ model SessionResults {
 
     // Update/delete access based on role permissions
     @@allow('update,delete',
-        auth().id == createdById ||
+        (auth().id == createdById && session.projectId in auth().accessibleProjectIds) ||
         session.project.creator.id == auth().id ||
     // User with SPECIFIC_ROLE access type
         session.projectId in auth().adminProjectIds ||
@@ -3102,6 +3215,7 @@ model SessionVersions {
     @@unique([sessionId, version])
     @@deny('all', auth() == null)
     @@deny('all', auth().access == 'NONE')
+    @@deny('create,update,delete', auth().access != 'ADMIN' && project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
 
 
     // Read access is inherited from the project, resolved once per request
@@ -3159,12 +3273,14 @@ model SessionFieldValues {
     @@index([fieldId])
     @@deny('all', auth() == null)
     @@deny('all', auth().access == 'NONE')
+    @@deny('create,update,delete', auth().access != 'ADMIN' && session.project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
 
 
     // Project membership resolved once per request via
     // auth().accessibleProjectIds (see AuthCtx). Replaces the per-row
     // session.project traversal; the id list already
     // excludes NO_ACCESS-denied projects, so the paired @@deny is gone.
+    @@deny('post-update', auth().access != 'ADMIN' && (sessionId != before().sessionId))
     @@allow('read',
         session.projectId in auth().accessibleProjectIds
     )
@@ -3272,6 +3388,7 @@ model TestRuns {
     @@index([deletedById, deletedAt])
     @@deny('all', auth() == null)
     @@deny('all', auth().access == 'NONE')
+    @@deny('create,update,delete', auth().access != 'ADMIN' && project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
 
 
     // Read access - inherit from project (simplified)
@@ -3281,6 +3398,8 @@ model TestRuns {
     // out - creator, per-user SPECIFIC_ROLE/GLOBAL_ROLE, group grants, and the
     // project-default branches - and already excludes any project denied by a
     // per-user NO_ACCESS row, which is why the paired @@deny is gone.
+    @@deny('create', auth().access != 'ADMIN' && milestoneId != null && milestone.projectId != projectId)
+    @@deny('post-update', auth().access != 'ADMIN' && milestoneId != null && milestone.projectId != projectId)
     @@allow('read', projectId in auth().accessibleProjectIds)
 
     // Create access for users with test run permissions
@@ -3289,6 +3408,10 @@ model TestRuns {
         projectId in auth().adminProjectIds ||
         project.userPermissions?[user.id == auth().id && accessType == 'SPECIFIC_ROLE' &&
                                  role.rolePermissions?[area == 'TestRuns' && canAddEdit]] ||
+        project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE' &&
+                                 auth().role.rolePermissions?[area == 'TestRuns' && canAddEdit]] ||
+        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] && accessType == 'GLOBAL_ROLE' &&
+                                  auth().role != null && auth().role.rolePermissions?[area == 'TestRuns' && canAddEdit]] ||
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
         project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'SPECIFIC_ROLE' &&
@@ -3307,7 +3430,7 @@ model TestRuns {
 
     // Update/delete access based on role permissions
     @@allow('update,delete',
-        auth().id == createdById ||
+        (auth().id == createdById && projectId in auth().accessibleProjectIds) ||
         project.creator.id == auth().id ||
     // User with SPECIFIC_ROLE access type
         projectId in auth().adminProjectIds ||
@@ -3406,6 +3529,7 @@ model TestRunCases {
     @@index([isDeleted])
     @@deny('all', auth() == null)
     @@deny('all', auth().access == 'NONE')
+    @@deny('create,update,delete', auth().access != 'ADMIN' && testRun.project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
 
     // Structural completion lock: once a run is completed its case set is
     // frozen — no adding, removing, or reordering. There is no in-app reopen;
@@ -3428,13 +3552,16 @@ model TestRunCases {
     // auth().accessibleProjectIds (see AuthCtx). Replaces the per-row
     // testRun.project traversal; the id list already
     // excludes NO_ACCESS-denied projects, so the paired @@deny is gone.
+    @@deny('post-update', auth().access != 'ADMIN' && (testRunId != before().testRunId || repositoryCaseId != before().repositoryCaseId))
+    @@deny('create', auth().access != 'ADMIN' && repositoryCase.projectId != testRun.projectId)
+    @@deny('post-update', auth().access != 'ADMIN' && repositoryCase.projectId != testRun.projectId)
     @@allow('read',
         testRun.projectId in auth().accessibleProjectIds
     )
 
     // Create access - creator or users with test run permissions
     @@allow('create',
-        auth().id == testRun.createdById ||
+        (auth().id == testRun.createdById && testRun.projectId in auth().accessibleProjectIds) ||
         testRun.project.creator.id == auth().id ||
     // User with SPECIFIC_ROLE access type
         testRun.projectId in auth().adminProjectIds ||
@@ -3467,8 +3594,7 @@ model TestRunCases {
 
     // Update access - creator, assignee, or users with test run permissions
     @@allow('update',
-        auth().id == testRun.createdById ||
-        auth().id == assignedToId ||
+        ((auth().id == testRun.createdById || auth().id == assignedToId) && testRun.projectId in auth().accessibleProjectIds) ||
         testRun.project.creator.id == auth().id ||
     // User with SPECIFIC_ROLE access type
         testRun.projectId in auth().adminProjectIds ||
@@ -3497,6 +3623,22 @@ model TestRunCases {
     // Default access for all users (not just assigned)
         (testRun.project.defaultAccessType == 'SPECIFIC_ROLE' && auth().access != 'NONE' &&
          testRun.project.defaultRole.rolePermissions?[area == 'TestRuns' && canAddEdit])
+     ||
+        testRun.project.creator.id == auth().id ||
+        testRun.projectId in auth().adminProjectIds ||
+        testRun.project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
+        testRun.project.userPermissions?[user.id == auth().id && accessType == 'SPECIFIC_ROLE' &&
+                              role.rolePermissions?[area == 'TestRunResults' && canAddEdit]] ||
+        testRun.project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE' &&
+                              auth().role.rolePermissions?[area == 'TestRunResults' && canAddEdit]] ||
+        testRun.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] && accessType == 'SPECIFIC_ROLE' &&
+                               role.rolePermissions?[area == 'TestRunResults' && canAddEdit]] ||
+        testRun.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] && accessType == 'GLOBAL_ROLE' &&
+                               auth().role != null && auth().role.rolePermissions?[area == 'TestRunResults' && canAddEdit]] ||
+        (testRun.project.defaultAccessType == 'GLOBAL_ROLE' && auth().role != null && auth().access != 'NONE' &&
+         auth().role.rolePermissions?[area == 'TestRunResults' && canAddEdit]) ||
+        (testRun.project.defaultAccessType == 'SPECIFIC_ROLE' && auth().access != 'NONE' &&
+         testRun.project.defaultRole.rolePermissions?[area == 'TestRunResults' && canAddEdit])
     )
 
     @@allow('all', auth().access == 'ADMIN')
@@ -3539,6 +3681,7 @@ model TestRunResults {
     @@index([iterationId])
     @@deny('all', auth() == null)
     @@deny('all', auth().access == 'NONE')
+    @@deny('create,update,delete', auth().access != 'ADMIN' && testRun.project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
 
     // Structural completion lock: results on a completed run are frozen
     // (no recording or editing). Mirrors the case-level lock on TestRunCases.
@@ -3550,13 +3693,20 @@ model TestRunResults {
     // auth().accessibleProjectIds (see AuthCtx). Replaces the per-row
     // testRun.project traversal; the id list already
     // excludes NO_ACCESS-denied projects, so the paired @@deny is gone.
+    @@deny('post-update', auth().access != 'ADMIN' && (testRunId != before().testRunId || testRunCaseId != before().testRunCaseId))
+    @@deny('create', auth().access != 'ADMIN' && testRunCase.testRunId != testRunId)
+    @@deny('create', auth().access != 'ADMIN' && executedById != auth().id)
     @@allow('read',
         testRun.projectId in auth().accessibleProjectIds
     )
 
     // Create/update access - executor or users with result permissions
+    @@allow('create',
+        (auth().id == executedById && testRun.projectId in auth().accessibleProjectIds &&
+         (auth().id == testRun.createdById || auth().id == testRunCase.assignedToId)))
+    @@allow('update',
+        auth().id == executedById && testRun.projectId in auth().accessibleProjectIds)
     @@allow('create,update',
-        auth().id == executedById ||
         testRun.project.creator.id == auth().id ||
     // User with SPECIFIC_ROLE access type
         testRun.projectId in auth().adminProjectIds ||
@@ -3615,6 +3765,7 @@ model TestRunStepResults {
     @@unique([testRunResultId, stepId, sharedStepItemId], map: "uq_tsr_res_step_shareditem")
     @@deny('all', auth() == null)
     @@deny('all', auth().access == 'NONE')
+    @@deny('create,update,delete', auth().access != 'ADMIN' && testRunResult.testRun.project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
 
     // Structural completion lock: step results on a completed run are frozen.
     @@deny('create,update,delete', testRunResult.testRun.isCompleted)
@@ -3625,13 +3776,14 @@ model TestRunStepResults {
     // auth().accessibleProjectIds (see AuthCtx). Replaces the per-row
     // testRunResult.testRun.project traversal; the id list already
     // excludes NO_ACCESS-denied projects, so the paired @@deny is gone.
+    @@deny('post-update', auth().access != 'ADMIN' && (testRunResultId != before().testRunResultId))
     @@allow('read',
         testRunResult.testRun.projectId in auth().accessibleProjectIds
     )
 
     // Create/update access - executor or users with result permissions
     @@allow('create,update',
-        auth().id == testRunResult.executedById ||
+        (auth().id == testRunResult.executedById && testRunResult.testRun.projectId in auth().accessibleProjectIds) ||
         testRunResult.testRun.project.creator.id == auth().id ||
     // User with SPECIFIC_ROLE access type
         testRunResult.testRun.projectId in auth().adminProjectIds ||
@@ -3696,6 +3848,7 @@ model TestRunCaseIteration {
     @@index([assignedToId])
     @@deny('all', auth() == null)
     @@deny('all', auth().access == 'NONE')
+    @@deny('create,update,delete', auth().access != 'ADMIN' && testRunCase.testRun.project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
 
 
     // Inherit read access from test run case's project
@@ -3703,6 +3856,7 @@ model TestRunCaseIteration {
     // auth().accessibleProjectIds (see AuthCtx). Replaces the per-row
     // testRunCase.testRun.project traversal; the id list already
     // excludes NO_ACCESS-denied projects, so the paired @@deny is gone.
+    @@deny('post-update', auth().access != 'ADMIN' && (testRunCaseId != before().testRunCaseId))
     @@allow('read',
         testRunCase.testRun.projectId in auth().accessibleProjectIds
     )
@@ -3734,7 +3888,7 @@ model TestRunCaseIteration {
 
     // Update access - assignee or users with test run result permissions
     @@allow('update',
-        auth().id == assignedToId ||
+        (auth().id == assignedToId && testRunCase.testRun.projectId in auth().accessibleProjectIds) ||
         testRunCase.testRun.project.creator.id == auth().id ||
     // User with SPECIFIC_ROLE access type
         testRunCase.testRun.projectId in auth().adminProjectIds ||
@@ -3821,12 +3975,12 @@ model TestRunCaseDataSetSnapshot {
 
 model Issue {
     id                    Int                         @id @default(autoincrement())
-    name                  String                      @length(1)
-    title                 String                      @length(1) @deny('update', isRequirement == true && integrationId != null && requirementDetachedAt == null)
-    description           String?                     @deny('update', isRequirement == true && integrationId != null && requirementDetachedAt == null)
-    status                String?                     @deny('update', isRequirement == true && integrationId != null && requirementDetachedAt == null)
-    priority              String?                     @default("medium") @deny('update', isRequirement == true && integrationId != null && requirementDetachedAt == null)
-    externalId            String?
+    name                  String                      @length(1) @deny('update', auth().access != 'ADMIN' && integrationId == null && !(projectId != null && projectId in auth().accessibleProjectIds))
+    title                 String                      @length(1) @deny('update', (isRequirement == true && integrationId != null && requirementDetachedAt == null) || (auth().access != 'ADMIN' && integrationId == null && !(projectId != null && projectId in auth().accessibleProjectIds)))
+    description           String?                     @deny('update', (isRequirement == true && integrationId != null && requirementDetachedAt == null) || (auth().access != 'ADMIN' && integrationId == null && !(projectId != null && projectId in auth().accessibleProjectIds)))
+    status                String?                     @deny('update', (isRequirement == true && integrationId != null && requirementDetachedAt == null) || (auth().access != 'ADMIN' && integrationId == null && !(projectId != null && projectId in auth().accessibleProjectIds)))
+    priority              String?                     @default("medium") @deny('update', (isRequirement == true && integrationId != null && requirementDetachedAt == null) || (auth().access != 'ADMIN' && integrationId == null && !(projectId != null && projectId in auth().accessibleProjectIds)))
+    externalId            String?                     @deny('update', auth().access != 'ADMIN' && !(projectId != null && projectId in auth().accessibleProjectIds))
     externalKey           String?
     externalUrl           String?                     @url
     externalStatus        String?
@@ -3843,8 +3997,8 @@ model Issue {
     // scripts/apply-triggers.ts) sets this column, never the app.
     contentUpdatedAt      DateTime?                   @db.Timestamptz(6)
     data                  Json?
-    note                  Json?
-    isDeleted             Boolean                     @default(false)
+    note                  Json?                       @deny('update', auth().access != 'ADMIN' && !(projectId != null && projectId in auth().accessibleProjectIds))
+    isDeleted             Boolean                     @default(false) @deny('update', auth().access != 'ADMIN')
     deletedAt             DateTime?                   @db.Timestamptz(6)
     deletedById           String?
     createdAt             DateTime                    @default(now()) @db.Timestamptz(6)
@@ -3865,12 +4019,12 @@ model Issue {
     // Home project (requirements); other projects see the issue through projectMemberships and links.
     projectId             Int?                        @deny('update', true)
     project               Projects?                   @relation(fields: [projectId], references: [id], onDelete: Cascade)
-    integrationId         Int?
+    integrationId         Int?                        @deny('update', auth().access != 'ADMIN' && !(projectId != null && projectId in auth().accessibleProjectIds))
     integration           Integration?                @relation(fields: [integrationId], references: [id], onDelete: SetNull)
     milestoneIssues       MilestoneIssue[]
     failureSignatures     FailureSignatureIssue[]
     projectMemberships    IssueProjectMembership[]
-    parentId              Int?                        @deny('update', isRequirement == true && integrationId != null && requirementDetachedAt == null)
+    parentId              Int?                        @deny('update', (isRequirement == true && integrationId != null && requirementDetachedAt == null) || (auth().access != 'ADMIN' && !(projectId != null && projectId in auth().accessibleProjectIds)))
     parent                Issue?                      @relation("IssueParent", fields: [parentId], references: [id], onDelete: Cascade)
     children              Issue[]                     @relation("IssueParent")
     attachments           Attachments[]
@@ -3879,9 +4033,9 @@ model Issue {
     // locked), detached/local (requirementDetachedAt set — locks lift,
     // integrationId stays non-null for badge/identity), native
     // (integrationId null — never locked).
-    requirementDetachedAt DateTime?                   @db.Timestamptz(6)
+    requirementDetachedAt DateTime?                   @db.Timestamptz(6) @deny('update', auth().access != 'ADMIN' && !(projectId != null && projectId in auth().accessibleProjectIds))
     // Set by the classification write path; not derived per read.
-    isRequirement         Boolean                     @default(false)
+    isRequirement         Boolean                     @default(false) @deny('update', auth().access != 'ADMIN' && !(projectId != null && projectId in auth().accessibleProjectIds))
     // Tri-state per-issue classification override: FORCE_ON/FORCE_OFF pin
     // isRequirement regardless of the type config; null inherits the config.
     requirementOverride   RequirementOverride?
@@ -3914,8 +4068,13 @@ model Issue {
     @@deny('delete', true)
     @@deny('all', auth() == null)
     @@deny('all', auth().access == 'NONE')
+    @@deny('create', auth().access != 'ADMIN' && !(projectId != null && projectId in auth().accessibleProjectIds))
+    @@deny('create', auth().access != 'ADMIN' && createdById != auth().id)
+    @@deny('update', auth().access != 'ADMIN' && integrationId == null && projectId != null && !(projectId in auth().accessibleProjectIds))
     @@allow('all', auth().access == 'ADMIN')
-    @@allow('create, read, update', auth().access != null)
+    @@allow('create, update', auth().access != null)
+    // Tracker issues are shared by every project; an internal issue belongs to its project.
+    @@allow('read', integrationId != null || projectId == null || projectId in auth().accessibleProjectIds)
 }
 
 // A project that imported or resolved a synced issue. One Issue row per
@@ -3932,6 +4091,7 @@ model IssueProjectMembership {
 
     @@deny('all', auth() == null)
     @@deny('all', auth().access == 'NONE')
+    @@deny('create', auth().access != 'ADMIN' && issue.integrationId == null && issue.projectId != null && issue.projectId != projectId)
     @@allow('read', projectId in auth().accessibleProjectIds)
     @@allow('create', projectId in auth().accessibleProjectIds)
     @@allow('all', auth().access == 'ADMIN')
@@ -4075,6 +4235,8 @@ model Integration {
     status               IntegrationStatus     @default(INACTIVE)
     credentials          Json                  @omit @deny('read', auth().access != 'ADMIN')
     settings             Json?                    // Provider-specific settings
+    // Key the Atlassian Forge app sends in X-Forge-Api-Key (Jira only).
+    forgeApiKey          String?               @omit @deny('read', auth().access != 'ADMIN')
     lastSyncAt           DateTime?
     isDeleted            Boolean               @default(false)
     deletedAt            DateTime?             @db.Timestamptz(6)
@@ -4338,7 +4500,11 @@ model RepositoryCaseCodePin {
 
     @@deny('all', auth() == null)
     @@deny('all', auth().access == 'NONE')
+    @@deny('create,update,delete', auth().access != 'ADMIN' && case.project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
 
+    @@deny('post-update', auth().access != 'ADMIN' && (caseId != before().caseId || configId != before().configId))
+    @@deny('create', auth().access != 'ADMIN' && config.projectId != case.projectId)
+    @@deny('post-update', auth().access != 'ADMIN' && config.projectId != case.projectId)
     @@allow('read',
         case.projectId in auth().accessibleProjectIds
     )
@@ -4434,7 +4600,10 @@ model ImpactAnalysis {
 
     @@deny('all', auth() == null)
     @@deny('all', auth().access == 'NONE')
+    @@deny('create,update,delete', auth().access != 'ADMIN' && project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
 
+    @@deny('create', auth().access != 'ADMIN' && testRunId != null && testRun.projectId != projectId)
+    @@deny('post-update', auth().access != 'ADMIN' && testRunId != null && testRun.projectId != projectId)
     @@allow('read', projectId in auth().accessibleProjectIds)
 
     // Same gate as creating a test run: the analysis exists to compose one.
@@ -4443,6 +4612,10 @@ model ImpactAnalysis {
         projectId in auth().adminProjectIds ||
         project.userPermissions?[user.id == auth().id && accessType == 'SPECIFIC_ROLE' &&
                                  role.rolePermissions?[area == 'TestRuns' && canAddEdit]] ||
+        project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE' &&
+                                 auth().role.rolePermissions?[area == 'TestRuns' && canAddEdit]] ||
+        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] && accessType == 'GLOBAL_ROLE' &&
+                                  auth().role != null && auth().role.rolePermissions?[area == 'TestRuns' && canAddEdit]] ||
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
         project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'SPECIFIC_ROLE' &&
@@ -4457,7 +4630,7 @@ model ImpactAnalysis {
     )
 
     @@allow('update,delete',
-        auth().id == createdById ||
+        (auth().id == createdById && projectId in auth().accessibleProjectIds) ||
         project.creator.id == auth().id ||
         projectId in auth().adminProjectIds ||
         project.userPermissions?[user.id == auth().id && accessType == 'SPECIFIC_ROLE' &&
@@ -4508,7 +4681,9 @@ model ImpactAnalysisCase {
 
     @@deny('all', auth() == null)
     @@deny('all', auth().access == 'NONE')
+    @@deny('create,update,delete', auth().access != 'ADMIN' && analysis.project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
 
+    @@deny('post-update', auth().access != 'ADMIN' && (analysisId != before().analysisId || caseId != before().caseId))
     @@allow('read', analysis.projectId in auth().accessibleProjectIds)
 
     @@allow('create,update,delete',
@@ -4516,6 +4691,10 @@ model ImpactAnalysisCase {
         analysis.projectId in auth().adminProjectIds ||
         analysis.project.userPermissions?[user.id == auth().id && accessType == 'SPECIFIC_ROLE' &&
                                           role.rolePermissions?[area == 'TestRuns' && canAddEdit]] ||
+        analysis.project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE' &&
+                                 auth().role.rolePermissions?[area == 'TestRuns' && canAddEdit]] ||
+        analysis.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] && accessType == 'GLOBAL_ROLE' &&
+                                  auth().role != null && auth().role.rolePermissions?[area == 'TestRuns' && canAddEdit]] ||
         analysis.project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
         analysis.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
                                            accessType == 'SPECIFIC_ROLE' &&
@@ -4678,6 +4857,7 @@ model UserProjectPermission {
 
     // Access policies - only admins and project admins can manage explicit permissions
     @@deny('all', auth() == null)
+    @@deny('create,update,delete', auth().access != 'ADMIN' && project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
 
     // System admins have full access
     @@allow('all', auth().access == 'ADMIN')
@@ -4699,6 +4879,8 @@ model UserProjectPermission {
 
     // Validate that SPECIFIC_ROLE requires a roleId
     @@deny('create,update', accessType == 'SPECIFIC_ROLE' && roleId == null)
+    @@deny('post-update', accessType == 'SPECIFIC_ROLE' && roleId == null)
+    @@deny('post-update', auth().access != 'ADMIN' && (projectId != before().projectId || userId != before().userId))
 }
 
 model GroupProjectPermission {
@@ -4719,6 +4901,7 @@ model GroupProjectPermission {
 
     // Access policies
     @@deny('all', auth() == null)
+    @@deny('create,update,delete', auth().access != 'ADMIN' && project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
 
     // System admins have full access
     @@allow('all', auth().access == 'ADMIN')
@@ -4740,6 +4923,8 @@ model GroupProjectPermission {
 
     // Validate that SPECIFIC_ROLE requires a roleId
     @@deny('create,update', accessType == 'SPECIFIC_ROLE' && roleId == null)
+    @@deny('post-update', accessType == 'SPECIFIC_ROLE' && roleId == null)
+    @@deny('post-update', auth().access != 'ADMIN' && (projectId != before().projectId || groupId != before().groupId))
 }
 
 model JUnitTestSuite {
@@ -4780,7 +4965,9 @@ model JUnitTestSuite {
     @@allow('read',
         testRun.projectId in auth().accessibleProjectIds
     )
-    @@allow('create,update', auth().id == createdById)
+    @@allow('create,update', auth().id == createdById && testRun.projectId in auth().accessibleProjectIds)
+    @@deny('post-update', auth().access != 'ADMIN' && testRunId != before().testRunId)
+    @@deny('create', auth().access != 'ADMIN' && parentId != null && parent.testRunId != testRunId)
     @@allow('all', auth().access == 'ADMIN')
     @@allow('all', auth().access == 'PROJECTADMIN' && testRun.projectId in auth().accessibleProjectIds)
     @@allow('all', testRun.projectId in auth().adminProjectIds)
@@ -4834,7 +5021,9 @@ model JUnitTestResult {
 
     @@deny('create', failureSignatureId != null)
 
-    @@allow('create,update', auth().id == createdById)
+    @@allow('create,update', auth().id == createdById && testSuite.testRun.projectId in auth().accessibleProjectIds)
+    @@deny('create', auth().access != 'ADMIN' && repositoryCase.projectId != testSuite.testRun.projectId)
+    @@deny('post-update', auth().access != 'ADMIN' && (testSuiteId != before().testSuiteId || repositoryCaseId != before().repositoryCaseId))
     @@allow('all', auth().access == 'ADMIN')
 }
 
@@ -4897,7 +5086,9 @@ model JUnitProperty {
         ))
     )
 
-    @@allow('create,update', auth().id == createdById)
+    @@allow('create,update', auth().id == createdById && (
+        (testSuite != null && testSuite.testRun.projectId in auth().accessibleProjectIds) ||
+        (repositoryCase != null && repositoryCase.projectId in auth().accessibleProjectIds)))
     @@allow('all', auth().access == 'ADMIN')
     @@index([testSuiteId])
     @@index([repositoryCaseId])
@@ -4927,7 +5118,7 @@ model JUnitAttachment {
         repositoryCase.projectId in auth().accessibleProjectIds
     )
 
-    @@allow('create,update', auth().id == createdById)
+    @@allow('create,update', auth().id == createdById && repositoryCase.projectId in auth().accessibleProjectIds)
     @@allow('all', auth().access == 'ADMIN')
     @@index([repositoryCaseId])
 }
@@ -4957,7 +5148,7 @@ model JUnitTestStep {
         repositoryCase.projectId in auth().accessibleProjectIds
     )
 
-    @@allow('create,update', auth().id == createdById)
+    @@allow('create,update', auth().id == createdById && repositoryCase.projectId in auth().accessibleProjectIds)
     @@allow('all', auth().access == 'ADMIN')
     @@index([repositoryCaseId])
 }
@@ -5003,6 +5194,7 @@ model SharedStepGroup {
     @@index([deletedById, deletedAt])
     @@deny('all', auth() == null)
     @@deny('all', auth().access == 'NONE')
+    @@deny('create,update,delete', auth().access != 'ADMIN' && project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
 
 
     // Read access is inherited from the project, resolved once per request
@@ -5019,6 +5211,10 @@ model SharedStepGroup {
         projectId in auth().adminProjectIds ||
         project.userPermissions?[user.id == auth().id && accessType == 'SPECIFIC_ROLE' &&
                                  role.rolePermissions?[area == 'SharedSteps' && (canAddEdit || canDelete)]] ||
+        project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE' &&
+                                 auth().role.rolePermissions?[area == 'SharedSteps' && (canAddEdit || canDelete)]] ||
+        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] && accessType == 'GLOBAL_ROLE' &&
+                                  auth().role != null && auth().role.rolePermissions?[area == 'SharedSteps' && (canAddEdit || canDelete)]] ||
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
         project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'SPECIFIC_ROLE' &&
@@ -5052,6 +5248,7 @@ model SharedStepItem {
     @@index([sharedStepGroupId])
     @@deny('all', auth() == null)
     @@deny('all', auth().access == 'NONE')
+    @@deny('create,update,delete', auth().access != 'ADMIN' && sharedStepGroup.project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
 
 
     // Inherit read access from shared step group's project
@@ -5059,6 +5256,7 @@ model SharedStepItem {
     // auth().accessibleProjectIds (see AuthCtx). Replaces the per-row
     // sharedStepGroup.project traversal; the id list already
     // excludes NO_ACCESS-denied projects, so the paired @@deny is gone.
+    @@deny('post-update', auth().access != 'ADMIN' && (sharedStepGroupId != before().sharedStepGroupId))
     @@allow('read',
         sharedStepGroup.projectId in auth().accessibleProjectIds
     )
@@ -5069,6 +5267,10 @@ model SharedStepItem {
         sharedStepGroup.projectId in auth().adminProjectIds ||
         sharedStepGroup.project.userPermissions?[user.id == auth().id && accessType == 'SPECIFIC_ROLE' &&
                                                   role.rolePermissions?[area == 'SharedSteps' && (canAddEdit || canDelete)]] ||
+        sharedStepGroup.project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE' &&
+                                 auth().role.rolePermissions?[area == 'SharedSteps' && (canAddEdit || canDelete)]] ||
+        sharedStepGroup.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] && accessType == 'GLOBAL_ROLE' &&
+                                  auth().role != null && auth().role.rolePermissions?[area == 'SharedSteps' && (canAddEdit || canDelete)]] ||
         sharedStepGroup.project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
         sharedStepGroup.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
                                                   accessType == 'SPECIFIC_ROLE' &&
@@ -5116,6 +5318,7 @@ model DataSet {
     @@index([deletedById, deletedAt])
     @@deny('all', auth() == null)
     @@deny('all', auth().access == 'NONE')
+    @@deny('create,update,delete', auth().access != 'ADMIN' && project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
 
     // ownerCase must be in the same project (cross-project denial at policy).
     // The explicit `ownerCase != null` guard prevents ZenStack v2's policy
@@ -5124,6 +5327,8 @@ model DataSet {
     // because the Zod input schema for the policy expression treats
     // `ownerCase` as a non-null record.
     @@deny('create,update', ownerCaseId != null && ownerCase != null && ownerCase.projectId != projectId)
+    @@deny('post-update', ownerCaseId != null && ownerCase != null && ownerCase.projectId != projectId)
+    @@deny('post-update', projectId != before().projectId)
 
 
     // Read access is inherited from the project, resolved once per request
@@ -5140,6 +5345,10 @@ model DataSet {
         projectId in auth().adminProjectIds ||
         project.userPermissions?[user.id == auth().id && accessType == 'SPECIFIC_ROLE' &&
                                  role.rolePermissions?[area == 'SharedSteps' && (canAddEdit || canDelete)]] ||
+        project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE' &&
+                                 auth().role.rolePermissions?[area == 'SharedSteps' && (canAddEdit || canDelete)]] ||
+        project.groupPermissions?[group.assignedUsers?[user.id == auth().id] && accessType == 'GLOBAL_ROLE' &&
+                                  auth().role != null && auth().role.rolePermissions?[area == 'SharedSteps' && (canAddEdit || canDelete)]] ||
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
         project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'SPECIFIC_ROLE' &&
@@ -5188,6 +5397,7 @@ model DataSetRow {
     @@index([dataSetId, leaseExpiresAt]) // acquire "next free row in pool" scan
     @@deny('all', auth() == null)
     @@deny('all', auth().access == 'NONE')
+    @@deny('create,update,delete', auth().access != 'ADMIN' && dataSet.project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
 
 
     // Inherit read access from data set's project
@@ -5195,6 +5405,7 @@ model DataSetRow {
     // auth().accessibleProjectIds (see AuthCtx). Replaces the per-row
     // dataSet.project traversal; the id list already
     // excludes NO_ACCESS-denied projects, so the paired @@deny is gone.
+    @@deny('post-update', auth().access != 'ADMIN' && (dataSetId != before().dataSetId))
     @@allow('read',
         dataSet.projectId in auth().accessibleProjectIds
     )
@@ -5205,6 +5416,10 @@ model DataSetRow {
         dataSet.projectId in auth().adminProjectIds ||
         dataSet.project.userPermissions?[user.id == auth().id && accessType == 'SPECIFIC_ROLE' &&
                                           role.rolePermissions?[area == 'SharedSteps' && (canAddEdit || canDelete)]] ||
+        dataSet.project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE' &&
+                                 auth().role.rolePermissions?[area == 'SharedSteps' && (canAddEdit || canDelete)]] ||
+        dataSet.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] && accessType == 'GLOBAL_ROLE' &&
+                                  auth().role != null && auth().role.rolePermissions?[area == 'SharedSteps' && (canAddEdit || canDelete)]] ||
         dataSet.project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
         dataSet.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
                                           accessType == 'SPECIFIC_ROLE' &&
@@ -5248,12 +5463,14 @@ model DataSetVersion {
 
     @@deny('all', auth() == null)
     @@deny('all', auth().access == 'NONE')
+    @@deny('create,update,delete', auth().access != 'ADMIN' && dataSet.project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
 
 
     // Project membership resolved once per request via
     // auth().accessibleProjectIds (see AuthCtx). Replaces the per-row
     // dataSet.project traversal; the id list already
     // excludes NO_ACCESS-denied projects, so the paired @@deny is gone.
+    @@deny('post-update', auth().access != 'ADMIN' && (dataSetId != before().dataSetId))
     @@allow('read',
         dataSet.projectId in auth().accessibleProjectIds
     )
@@ -5264,6 +5481,10 @@ model DataSetVersion {
         dataSet.projectId in auth().adminProjectIds ||
         dataSet.project.userPermissions?[user.id == auth().id && accessType == 'SPECIFIC_ROLE' &&
                                           role.rolePermissions?[area == 'SharedSteps' && (canAddEdit || canDelete)]] ||
+        dataSet.project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE' &&
+                                 auth().role.rolePermissions?[area == 'SharedSteps' && (canAddEdit || canDelete)]] ||
+        dataSet.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] && accessType == 'GLOBAL_ROLE' &&
+                                  auth().role != null && auth().role.rolePermissions?[area == 'SharedSteps' && (canAddEdit || canDelete)]] ||
         dataSet.project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
         dataSet.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
                                           accessType == 'SPECIFIC_ROLE' &&
@@ -5309,10 +5530,15 @@ model CaseSharedDataSetAssignment {
 
     @@deny('all', auth() == null)
     @@deny('all', auth().access == 'NONE')
+    @@deny('create,update,delete', auth().access != 'ADMIN' && case.project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
 
     // Cross-project denial (defense-in-depth). The shared dataset must
     // live in the same project as the case being assigned.
     @@deny('create,update', sharedDataSet.projectId != case.projectId)
+    @@deny('post-update', sharedDataSet.projectId != case.projectId)
+    @@deny('create', pinnedVersionId != null && pinnedVersion.dataSetId != sharedDataSetId)
+    @@deny('post-update', pinnedVersionId != null && pinnedVersion.dataSetId != sharedDataSetId)
+    @@deny('post-update', caseId != before().caseId)
 
 
     // Project membership resolved once per request via
@@ -5361,16 +5587,16 @@ model Notification {
     id                String           @id @default(cuid())
     userId            String           @deny('update', true)
     user              User             @relation(fields: [userId], references: [id], onDelete: Cascade)
-    type              NotificationType
-    title             String
-    message           String
-    data              Json?
+    type              NotificationType @deny('update', auth().access != 'ADMIN')
+    title             String           @deny('update', auth().access != 'ADMIN')
+    message           String           @deny('update', auth().access != 'ADMIN')
+    data              Json?            @deny('update', auth().access != 'ADMIN')
     isRead            Boolean          @default(false)
     isDeleted         Boolean          @default(false)
     deletedAt         DateTime?        @db.Timestamptz(6)
     deletedById       String?
-    relatedEntityId   String?
-    relatedEntityType String?
+    relatedEntityId   String?          @deny('update', auth().access != 'ADMIN')
+    relatedEntityType String?          @deny('update', auth().access != 'ADMIN')
     createdAt         DateTime         @default(now()) @db.Timestamptz(6)
     updatedAt         DateTime         @updatedAt
 
@@ -5381,7 +5607,7 @@ model Notification {
     @@allow('read', auth().id == userId || auth().access == 'ADMIN')
     @@allow('update', auth().id == userId || auth().access == 'ADMIN')
     @@deny('post-update', auth().access != 'ADMIN' && isRead == before().isRead && isDeleted == before().isDeleted)
-    @@allow('create', auth().access != null)
+    @@allow('create', auth().access == 'ADMIN')
     @@allow('delete', auth().access == 'ADMIN')
 }
 
@@ -5513,6 +5739,7 @@ model ReviewRequest {
     // Access policies (SCHEMA-08, T-1-06/07/08).
     @@deny('all', auth() == null)
 
+    @@deny('create', auth().access != 'ADMIN' && (status != 'PENDING' || requestedByUserId != auth().id || decidedByUserId != null || decidedAt != null || consumedAt != null || revertedAt != null || revertedByUserId != null || revertCount != 0))
     @@allow('read',
         project.creator.id == auth().id ||
         assigneeUser.id == auth().id ||
@@ -5603,12 +5830,12 @@ model ShareLink {
     // Ownership
     projectId    Int?                 @deny('update', true) // Optional for cross-project reports
     project      Projects?            @relation(fields: [projectId], references: [id], onDelete: Cascade)
-    createdById  String
+    createdById  String               @deny('update', true)
     createdBy    User                 @relation("ShareLinkCreator", fields: [createdById], references: [id], onDelete: Cascade)
 
     // Settings
     mode         ShareLinkMode        @default(PUBLIC)
-    passwordHash String?              @omit
+    passwordHash String?              @omit @deny('read', true)
     expiresAt    DateTime?            @db.Timestamptz(6)
     notifyOnView Boolean              @default(false)
 
@@ -5637,6 +5864,7 @@ model ShareLink {
 
     // Access control
     @@deny('all', auth() == null)
+    @@deny('create,update,delete', projectId != null && auth().access != 'ADMIN' && project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
     @@allow('all', auth().access == 'ADMIN')
 
     // PROJECTADMIN users can manage shares in projects they're assigned to
@@ -5646,14 +5874,7 @@ model ShareLink {
     @@allow('all', projectId != null && project.creator.id == auth().id)
     @@allow('all', projectId != null && projectId in auth().adminProjectIds)
     @@allow('read,update,delete', createdBy.id == auth().id)
-    @@allow('create',
-        createdById == auth().id && projectId != null && projectId in auth().accessibleProjectIds && (
-            project.creator.id == auth().id ||
-            project.userPermissions?[user.id == auth().id && accessType != 'NO_ACCESS'] ||
-            project.assignedUsers?[user.id == auth().id] ||
-            (project.defaultAccessType == 'GLOBAL_ROLE' && auth().role != null && auth().access != 'NONE')
-        )
-    )
+    @@allow('create', createdById == auth().id && projectId != null && projectId in auth().accessibleProjectIds)
     @@allow('read',
         projectId != null && projectId in auth().accessibleProjectIds && (
             project.creator.id == auth().id ||
@@ -5663,8 +5884,10 @@ model ShareLink {
     )
     @@allow('read', projectId == null && createdBy.id == auth().id)
 
-    // Cross-project shares (projectId == null) - only creator or admin can manage
-    @@allow('create', createdById == auth().id && projectId == null && auth().access != 'NONE')
+    // Shares without a project: a cross-project report (REPORT) is created by
+    // a system admin only, through the rule above; a saved report or a saved
+    // view by its owner.
+    @@allow('create', createdById == auth().id && projectId == null && entityType != 'REPORT' && auth().access != 'NONE')
 }
 
 enum ImportMappingWizard {
@@ -5768,7 +5991,6 @@ model ShareLinkAccessLog {
     @@deny('all', auth() == null)
     @@allow('all', auth().access == 'ADMIN')
     @@allow('read', shareLink.createdBy.id == auth().id)
-    @@allow('create', true)
 }
 
 // Report Builder selection persisted server-side; the page URL carries only its id.
@@ -5789,6 +6011,7 @@ model ReportBuilderState {
 
     // Access control
     @@deny('all', auth() == null)
+    @@deny('create,update,delete', projectId != null && auth().access != 'ADMIN' && project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
     @@allow('all', auth().access == 'ADMIN')
     @@allow('read', projectId != null && project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'])
     @@allow('read', projectId != null && project.creator.id == auth().id)
@@ -5833,6 +6056,7 @@ model ProjectIntegration {
     @@index([integrationId])
     @@index([isActive])
     @@deny('all', auth() == null)
+    @@deny('create,update,delete', auth().access != 'ADMIN' && project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
 
 
     // Read access - inherit from project (simplified)
@@ -5842,6 +6066,7 @@ model ProjectIntegration {
     // out - creator, per-user SPECIFIC_ROLE/GLOBAL_ROLE, group grants, and the
     // project-default branches - and already excludes any project denied by a
     // per-user NO_ACCESS row, which is why the paired @@deny is gone.
+    @@deny('post-update', auth().access != 'ADMIN' && (projectId != before().projectId))
     @@allow('read', projectId in auth().accessibleProjectIds)
 
     // Managing integrations follows the role's Settings permissions
@@ -5934,10 +6159,12 @@ model IntegrationProject {
 
     // Access control — mirrors ProjectIntegration pattern
     @@deny('all', auth() == null)
+    @@deny('create,update,delete', auth().access != 'ADMIN' && projectIntegration.project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
     // Project membership resolved once per request via
     // auth().accessibleProjectIds (see AuthCtx). Replaces the per-row
     // projectIntegration.project traversal; the id list already
     // excludes NO_ACCESS-denied projects, so the paired @@deny is gone.
+    @@deny('post-update', auth().access != 'ADMIN' && (projectIntegrationId != before().projectIntegrationId))
     @@allow('read',
         projectIntegration.projectId in auth().accessibleProjectIds
     )
@@ -6478,7 +6705,6 @@ model LlmUsage {
     @@index([createdAt])
     @@deny('all', auth() == null)
     @@allow('read', auth().id == userId || (project != null && project.assignedUsers?[user.id == auth().id]))
-    @@allow('create', auth().access != null)
     @@allow('all', auth().access == 'ADMIN')
 }
 
@@ -6513,6 +6739,7 @@ model LlmFeatureConfig {
     @@unique([projectId, feature])
     @@index([llmIntegrationId])
     @@deny('all', auth() == null)
+    @@deny('create,update,delete', auth().access != 'ADMIN' && project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
     @@allow('read', project.assignedUsers?[user.id == auth().id])
     @@allow('create,update,delete', project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'])
     @@allow('create,update,delete', projectId in auth().adminProjectIds)
@@ -6551,8 +6778,6 @@ model LlmResponseCache {
     @@index([lastAccessedAt])
     @@index([projectId, feature])
     @@deny('all', auth() == null)
-    @@allow('read', auth().access != null)
-    @@allow('create,delete', auth().access == 'ADMIN' || auth().access == 'PROJECTADMIN')
     @@allow('all', auth().access == 'ADMIN')
 }
 
@@ -6581,6 +6806,7 @@ model LlmReportSnapshot {
 
     @@deny('all', auth() == null)
     @@deny('all', auth().access == 'NONE')
+    @@deny('create,update,delete', auth().access != 'ADMIN' && project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
 
     // Soft-delete: hide rows where isDeleted is true from every non-admin path.
     @@deny('read', isDeleted)
@@ -6601,6 +6827,8 @@ model LlmReportSnapshot {
         projectId in auth().adminProjectIds ||
         project.userPermissions?[user.id == auth().id && accessType == 'SPECIFIC_ROLE' &&
                                  role.rolePermissions?[area == 'Reporting' && canAddEdit]] ||
+        project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE' &&
+                                 auth().role.rolePermissions?[area == 'Reporting' && canAddEdit]] ||
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
         project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
                                   ((accessType == 'SPECIFIC_ROLE' &&
@@ -6625,6 +6853,8 @@ model LlmReportSnapshot {
         projectId in auth().adminProjectIds ||
         project.userPermissions?[user.id == auth().id && accessType == 'SPECIFIC_ROLE' &&
                                  role.rolePermissions?[area == 'Reporting' && canDelete]] ||
+        project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE' &&
+                                 auth().role.rolePermissions?[area == 'Reporting' && canDelete]] ||
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
         project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
                                   ((accessType == 'SPECIFIC_ROLE' &&
@@ -6685,6 +6915,7 @@ model RequirementTraceabilitySnapshot {
 
     @@deny('all', auth() == null)
     @@deny('all', auth().access == 'NONE')
+    @@deny('create,update,delete', auth().access != 'ADMIN' && project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
 
     @@deny('read', isDeleted)
 
@@ -6697,6 +6928,8 @@ model RequirementTraceabilitySnapshot {
         projectId in auth().adminProjectIds ||
         project.userPermissions?[user.id == auth().id && accessType == 'SPECIFIC_ROLE' &&
                                  role.rolePermissions?[area == 'Reporting' && canAddEdit]] ||
+        project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE' &&
+                                 auth().role.rolePermissions?[area == 'Reporting' && canAddEdit]] ||
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
         project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
                                   ((accessType == 'SPECIFIC_ROLE' &&
@@ -6717,6 +6950,8 @@ model RequirementTraceabilitySnapshot {
         projectId in auth().adminProjectIds ||
         project.userPermissions?[user.id == auth().id && accessType == 'SPECIFIC_ROLE' &&
                                  role.rolePermissions?[area == 'Reporting' && canDelete]] ||
+        project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE' &&
+                                 auth().role.rolePermissions?[area == 'Reporting' && canDelete]] ||
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
         project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
                                   ((accessType == 'SPECIFIC_ROLE' &&
@@ -7149,6 +7384,7 @@ model Comment {
     @@index([creatorId])
     @@deny('all', auth() == null)
     @@deny('all', auth().access == 'NONE')
+    @@deny('create,update,delete', auth().access != 'ADMIN' && project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
 
 
     // Read access - inherit from project (same as other entities)
@@ -7158,25 +7394,17 @@ model Comment {
     // out - creator, per-user SPECIFIC_ROLE/GLOBAL_ROLE, group grants, and the
     // project-default branches - and already excludes any project denied by a
     // per-user NO_ACCESS row, which is why the paired @@deny is gone.
+    @@deny('create', auth().access != 'ADMIN' && creatorId != auth().id)
+    @@deny('create', repositoryCaseId != null && repositoryCase.projectId != projectId)
+    @@deny('create', testRunId != null && testRun.projectId != projectId)
+    @@deny('create', sessionId != null && session.projectId != projectId)
+    @@deny('create', milestoneId != null && milestone.projectId != projectId)
+    @@deny('create', reviewRequestId != null && reviewRequest.projectId != projectId)
+    @@deny('post-update', auth().access != 'ADMIN' && ((repositoryCaseId != before().repositoryCaseId || (repositoryCaseId == null && before().repositoryCaseId != null) || (repositoryCaseId != null && before().repositoryCaseId == null)) || (testRunId != before().testRunId || (testRunId == null && before().testRunId != null) || (testRunId != null && before().testRunId == null)) || (sessionId != before().sessionId || (sessionId == null && before().sessionId != null) || (sessionId != null && before().sessionId == null)) || (milestoneId != before().milestoneId || (milestoneId == null && before().milestoneId != null) || (milestoneId != null && before().milestoneId == null)) || (reviewRequestId != before().reviewRequestId || (reviewRequestId == null && before().reviewRequestId != null) || (reviewRequestId != null && before().reviewRequestId == null))))
     @@allow('read', projectId in auth().accessibleProjectIds)
 
     // Create - same as read access
-    @@allow('create',
-        project.creator.id == auth().id ||
-        project.userPermissions?[user.id == auth().id && accessType == 'SPECIFIC_ROLE'] ||
-        project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE'] ||
-        project.groupPermissions?[
-            group.assignedUsers?[user.id == auth().id] &&
-            ((accessType == 'SPECIFIC_ROLE' && role != null) ||
-             (accessType == 'GLOBAL_ROLE' && auth().role != null))
-        ] ||
-        (project.defaultAccessType == 'GLOBAL_ROLE' && auth().role != null && auth().access != 'NONE') ||
-        (project.assignedUsers?[user.id == auth().id] &&
-         project.defaultAccessType == 'SPECIFIC_ROLE' && project.defaultRole != null) ||
-    // Default access for all users (not just assigned)
-        (project.defaultAccessType == 'SPECIFIC_ROLE' && project.defaultRole != null && auth().access != 'NONE') ||
-        (project.defaultAccessType == 'DEFAULT' && auth().access != 'NONE')
-    )
+    @@allow('create', projectId in auth().accessibleProjectIds)
 
     // Update - creator can edit their own comments (with time limit handled in app logic)
     @@allow('update', creator.id == auth().id && !isDeleted)
@@ -7200,8 +7428,7 @@ model CommentMention {
     @@index([userId, createdAt])
     @@index([commentId])
     @@deny('all', auth() == null)
-    @@allow('read', auth().access != null)
-    @@allow('create', auth().access != null)
+    @@allow('read', auth().id == userId || comment.projectId in auth().accessibleProjectIds)
     @@allow('all', auth().access == 'ADMIN')
 }
 
@@ -7773,6 +8000,7 @@ model FailureSignature {
 
     @@deny('all', auth() == null)
     @@deny('all', auth().access == 'NONE')
+    @@deny('create,update,delete', auth().access != 'ADMIN' && project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
 
     @@allow('read', projectId in auth().accessibleProjectIds)
 
@@ -7829,6 +8057,8 @@ model FailureSignatureIssue {
 
     @@deny('all', auth() == null)
     @@deny('all', auth().access == 'NONE')
+    @@deny('create,update,delete', auth().access != 'ADMIN' && signature.project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
+    @@deny('create', auth().access != 'ADMIN' && issue.integrationId == null && issue.projectId != null && issue.projectId != signature.projectId)
 
     @@allow('read', signature.projectId in auth().accessibleProjectIds)
 
@@ -7881,6 +8111,7 @@ model CaseQuarantine {
 
     @@deny('all', auth() == null)
     @@deny('all', auth().access == 'NONE')
+    @@deny('create,update,delete', auth().access != 'ADMIN' && project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
 
     // The case and the pattern belong to the quarantine's own project, and the
     // quarantine is recorded in the name of whoever creates it.

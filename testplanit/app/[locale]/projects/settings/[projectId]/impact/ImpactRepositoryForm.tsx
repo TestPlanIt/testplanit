@@ -267,7 +267,10 @@ export function ImpactRepositoryForm({
   }, [refetchConfigs]);
 
   const { isPreviewing, preview, previewProgress, runPreview } =
-    useRepoPreviewFiles({ networkErrorMessage: tRepo("networkError") });
+    useRepoPreviewFiles({
+      projectId,
+      networkErrorMessage: tRepo("networkError"),
+    });
 
   const { isRefreshing, refreshStep, refreshError, refreshCache } =
     useRepoCacheRefresh({

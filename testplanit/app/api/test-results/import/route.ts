@@ -18,7 +18,7 @@ import { NextRequest } from "next/server";
 import { MANUAL_TEST_RUN_TYPES } from "~/utils/testResultTypes";
 import { promoteRunToHybrid } from "~/lib/services/hybridRunProjection";
 import { markExecutionResultsReceived } from "~/lib/execution/service";
-import { authenticateApiToken } from "~/lib/api-token-auth";
+import { authenticateApiTokenForMethod } from "~/lib/api-token-auth";
 import {
   enrichFromApiAuth,
   withAuditContext,
@@ -99,11 +99,14 @@ const handlePOST = withAuditContext(async (request: NextRequest) => {
   let userId: string | undefined = session?.user?.id;
 
   if (!userId) {
-    const apiAuth = await authenticateApiToken(request);
+    const apiAuth = await authenticateApiTokenForMethod(request);
     if (!apiAuth.authenticated) {
       return new Response(
         JSON.stringify({ error: apiAuth.error, code: apiAuth.errorCode }),
-        { status: 401, headers: { "Content-Type": "application/json" } }
+        {
+          status: apiAuth.errorCode === "READ_ONLY_TOKEN" ? 403 : 401,
+          headers: { "Content-Type": "application/json" },
+        }
       );
     }
     userId = apiAuth.userId;

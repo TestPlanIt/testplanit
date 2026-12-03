@@ -24,16 +24,7 @@ vi.mock("next/cache", () => ({
   revalidatePath: vi.fn(),
 }));
 
-const mockCreateUserRegistrationNotification = vi.fn();
-vi.mock("~/lib/services/notificationService", () => ({
-  NotificationService: {
-    createUserRegistrationNotification: (...args: any[]) =>
-      mockCreateUserRegistrationNotification(...args),
-  },
-}));
-
 import {
-  createUserRegistrationNotification,
   deleteAllNotifications,
   deleteNotification,
   getUnreadNotificationCount,
@@ -79,7 +70,7 @@ describe("notifications actions", () => {
 
       expect(result).toEqual({ success: true, notification: mockNotification });
       expect(mockUpdate).toHaveBeenCalledWith({
-        where: { id: "notif-1" },
+        where: { id: "notif-1", userId: "user-123" },
         data: { isRead: true },
       });
     });
@@ -101,6 +92,24 @@ describe("notifications actions", () => {
     });
   });
 
+  it("only touches the caller's own notifications", async () => {
+    // Another user's id matches nothing, so the update throws and nothing
+    // changes.
+    mockUpdate.mockRejectedValue(new Error("No record found"));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    for (const action of [
+      markNotificationAsRead,
+      markNotificationAsUnread,
+      deleteNotification,
+    ]) {
+      expect(await action("someone-elses")).toMatchObject({ success: false });
+    }
+    for (const [args] of mockUpdate.mock.calls) {
+      expect(args.where).toEqual({ id: "someone-elses", userId: "user-123" });
+    }
+  });
+
   describe("markNotificationAsUnread", () => {
     it("should throw error when not authenticated", async () => {
       mockGetServerAuthSession.mockResolvedValue(null);
@@ -118,7 +127,7 @@ describe("notifications actions", () => {
 
       expect(result).toEqual({ success: true, notification: mockNotification });
       expect(mockUpdate).toHaveBeenCalledWith({
-        where: { id: "notif-1" },
+        where: { id: "notif-1", userId: "user-123" },
         data: { isRead: false },
       });
     });
@@ -157,7 +166,7 @@ describe("notifications actions", () => {
 
       expect(result).toEqual({ success: true, notification: mockNotification });
       expect(mockUpdate).toHaveBeenCalledWith({
-        where: { id: "notif-1" },
+        where: { id: "notif-1", userId: "user-123" },
         data: { isDeleted: true },
       });
     });
@@ -317,69 +326,6 @@ describe("notifications actions", () => {
       const result = await getUnreadNotificationCount();
 
       expect(result).toBe(0);
-
-      consoleSpy.mockRestore();
-    });
-  });
-
-  describe("createUserRegistrationNotification", () => {
-    it("should create notification for form registration", async () => {
-      mockCreateUserRegistrationNotification.mockResolvedValue(undefined);
-
-      const result = await createUserRegistrationNotification(
-        "John Doe",
-        "john@example.com",
-        "user-456",
-        "form"
-      );
-
-      expect(result).toEqual({ success: true });
-      expect(mockCreateUserRegistrationNotification).toHaveBeenCalledWith(
-        "John Doe",
-        "john@example.com",
-        "user-456",
-        "form"
-      );
-    });
-
-    it("should create notification for SSO registration", async () => {
-      mockCreateUserRegistrationNotification.mockResolvedValue(undefined);
-
-      const result = await createUserRegistrationNotification(
-        "Jane Doe",
-        "jane@example.com",
-        "user-789",
-        "sso"
-      );
-
-      expect(result).toEqual({ success: true });
-      expect(mockCreateUserRegistrationNotification).toHaveBeenCalledWith(
-        "Jane Doe",
-        "jane@example.com",
-        "user-789",
-        "sso"
-      );
-    });
-
-    it("should return error on failure", async () => {
-      mockCreateUserRegistrationNotification.mockRejectedValue(
-        new Error("Notification error")
-      );
-      const consoleSpy = vi
-        .spyOn(console, "error")
-        .mockImplementation(() => {});
-
-      const result = await createUserRegistrationNotification(
-        "Test User",
-        "test@example.com",
-        "user-000",
-        "form"
-      );
-
-      expect(result).toEqual({
-        success: false,
-        error: "Failed to create notification",
-      });
 
       consoleSpy.mockRestore();
     });

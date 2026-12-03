@@ -203,13 +203,41 @@ describeIntegration("ShareLink access policy", () => {
     ).toBe(true);
   });
 
-  it("still lets a user create a cross-project share link", async () => {
+  it("still lets a user create a project-less link that is not a report", async () => {
     const f = fixture!;
     const blockedDb = (await getAuthDb(f.defaultBlocked)) as any;
 
     const created = await blockedDb.shareLink.create({
-      data: shareData(null, f.defaultBlocked.id),
+      data: { ...shareData(null, f.defaultBlocked.id), entityType: "SEARCH" },
     });
     expect(created.id).toBeTruthy();
+  });
+
+  it("keeps project-less report links to administrators", async () => {
+    const f = fixture!;
+    const memberDb = (await getAuthDb(f.member)) as any;
+
+    expect(
+      await isDenied(() =>
+        memberDb.shareLink.create({ data: shareData(null, f.member.id) })
+      )
+    ).toBe(true);
+  });
+
+  it("keeps a link's owner fixed", async () => {
+    const f = fixture!;
+    const memberDb = (await getAuthDb(f.member)) as any;
+
+    await expect(
+      memberDb.shareLink.update({
+        where: { id: f.memberShareId },
+        data: { createdById: f.defaultBlocked.id },
+      })
+    ).rejects.toThrow();
+    const row = await db.shareLink.findUnique({
+      where: { id: f.memberShareId },
+      select: { createdById: true },
+    });
+    expect(row?.createdById).toBe(f.member.id);
   });
 });

@@ -737,6 +737,31 @@ describe("execution-targets actions", () => {
       expect(findMany).not.toHaveBeenCalled();
     });
 
+    it("asks the project ladder for AutomatedExecution add/edit in the requested project", async () => {
+      // userCanAddEditArea resolves lib/services/areaPermission.ts, the ladder
+      // the UI gets, so creators, assigned project admins, Settings-role
+      // admins, group grants and the project default all count.
+      mockedSession.mockResolvedValue({
+        user: { id: "creator-1", access: "USER" },
+      } as any);
+      mockedCanEdit.mockResolvedValue(true);
+      findMany.mockResolvedValue([]);
+
+      const result = await listExecutionTargetChoices(PROJECT_ID);
+
+      expect(result).toEqual({ success: true, targets: [] });
+      expect(mockedCanEdit).toHaveBeenCalledWith(
+        "creator-1",
+        PROJECT_ID,
+        "AutomatedExecution",
+        "USER"
+      );
+      expect(findMany.mock.calls[0][0].where).toEqual({
+        projectId: PROJECT_ID,
+        isDeleted: false,
+      });
+    });
+
     it("refuses an unauthenticated caller", async () => {
       mockedSession.mockResolvedValue(null as any);
 

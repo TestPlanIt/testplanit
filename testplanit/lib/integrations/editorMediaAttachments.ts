@@ -33,6 +33,15 @@ import {
 
 export { extractEditorMediaSrcs, filenameForEditorMediaSrc };
 
+export interface ResolveEditorMediaOptions {
+  /**
+   * Asked for each storage key before it is read; a key it refuses is
+   * skipped. Without it, any key in this instance's storage is read. Data
+   * URIs are not affected.
+   */
+  canReadKey?: (key: string) => boolean | Promise<boolean>;
+}
+
 /**
  * Resolve the media embedded in a TipTap description to attachment payloads.
  * Only base64 data URIs and this instance's own storage are read; srcs that
@@ -40,7 +49,8 @@ export { extractEditorMediaSrcs, filenameForEditorMediaSrc };
  * the caller uploads whatever could be resolved.
  */
 export async function resolveEditorMediaAttachments(
-  description: unknown
+  description: unknown,
+  options: ResolveEditorMediaOptions = {}
 ): Promise<EditorMediaAttachment[]> {
   if (!description || typeof description !== "object") {
     return [];
@@ -73,6 +83,7 @@ export async function resolveEditorMediaAttachments(
 
       const key = storageKeyForSrc(src);
       if (!key || !bucketName) continue;
+      if (options.canReadKey && !(await options.canReadKey(key))) continue;
 
       s3Client ??= getS3Client();
 

@@ -12,10 +12,12 @@
 import { PutObjectCommand } from "@aws-sdk/client-s3";
 import { getS3Client } from "~/lib/s3Client";
 import { NextRequest, NextResponse } from "next/server";
-import { authenticateApiToken, extractBearerToken } from "~/lib/api-token-auth";
+import { authenticateRequest } from "~/lib/api-token-auth";
 import { updateAuditContext } from "~/lib/auditContext";
 import { withAuditContext } from "~/lib/auditContextWrappers";
 import { baseDb } from "~/lib/db";
+import { userHasAreaPermission } from "~/lib/services/areaPermission";
+import { ApplicationArea } from "~/zenstack/models";
 import { getServerAuthSession } from "~/server/auth";
 import { withRequestRouting } from "~/lib/db/requestRouting";
 
@@ -28,30 +30,18 @@ interface UploadResult {
 }
 
 const handlePOST = withAuditContext(async (request: NextRequest) => {
-  // Authenticate user (session or API token)
-  const session = await getServerAuthSession();
-  let userId = session?.user?.id;
-
-  if (!userId) {
-    const token = extractBearerToken(request);
-    if (token) {
-      const apiAuth = await authenticateApiToken(request);
-      if (!apiAuth.authenticated) {
-        return NextResponse.json(
-          { error: apiAuth.error, code: apiAuth.errorCode },
-          { status: 401 }
-        );
-      }
-      userId = apiAuth.userId;
-    }
-  }
-
-  if (!userId) {
+  // Session or API token; a read-only token is refused (403).
+  const auth = await authenticateRequest(request, await getServerAuthSession());
+  if (!auth.authenticated) {
     return NextResponse.json(
-      { error: "Authentication required" },
-      { status: 401 }
+      {
+        error: auth.status === 401 ? "Authentication required" : auth.error,
+        code: auth.errorCode,
+      },
+      { status: auth.status }
     );
   }
+  const userId = auth.user.userId;
 
   updateAuditContext({ userId });
 
@@ -77,9 +67,10 @@ const handlePOST = withAuditContext(async (request: NextRequest) => {
       return NextResponse.json({ error: "Invalid testRunId" }, { status: 400 });
     }
 
-    // Verify the test run exists
-    const testRun = await baseDb.testRuns.findUnique({
-      where: { id: testRunId },
+    // The run must exist outside the trash, and attaching to it needs Add/Edit
+    // on Test Runs in its project.
+    const testRun = await baseDb.testRuns.findFirst({
+      where: { id: testRunId, isDeleted: false, project: { isDeleted: false } },
       select: { id: true, projectId: true },
     });
 
@@ -88,6 +79,17 @@ const handlePOST = withAuditContext(async (request: NextRequest) => {
         { error: "Test run not found" },
         { status: 404 }
       );
+    }
+
+    if (
+      !(await userHasAreaPermission(
+        userId,
+        testRun.projectId,
+        ApplicationArea.TestRuns,
+        "canAddEdit"
+      ))
+    ) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
     // Initialize S3 client

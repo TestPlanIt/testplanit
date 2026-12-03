@@ -3,12 +3,7 @@ import { baseDb } from "~/lib/db";
 import valkeyConnection from "./valkey";
 
 /**
- * Cache for the resolved project scopes (accessible + administered ids).
- *
- * 60s to match MANIFEST_CACHE_TTL_SECONDS in ./access-manifest, which caches the
- * same class of data (project defaults + user/group permissions + assignments)
- * read from the same tables. Both are permission data with the same staleness
- * consequence, so they should expire on the same clock.
+ * Cache for the resolved project scopes (accessible + administered ids), 60s.
  */
 const PROJECT_IDS_CACHE_TTL_SECONDS = 60;
 const PROJECT_IDS_CACHE_PREFIX = "acl:projectscopes:";
@@ -159,11 +154,6 @@ function parseCachedScopes(raw: string): ProjectScopes | null {
 /**
  * Invalidate one user's resolved project list. Call wherever permissions, role
  * assignments, group membership, or project defaults change.
- *
- * NOTE: ./access-manifest exports the equivalent `invalidateAccessManifest`, and
- * as of 2026-08-13 it has NO callers anywhere — that cache relies purely on TTL
- * expiry. Wiring both from the permission-mutation endpoints is a follow-up; do
- * them together, since they cache the same underlying data.
  */
 export async function invalidateAccessibleProjectIds(
   userId: string
@@ -316,7 +306,10 @@ async function computeProjectScopes(user: UserForAuth): Promise<ProjectScopes> {
       (project.defaultAccessType === ProjectAccessType.SPECIFIC_ROLE &&
         project.defaultRoleId != null &&
         notNoAccess) ||
-      (project.defaultAccessType === ProjectAccessType.DEFAULT && notNoAccess);
+      (project.defaultAccessType === ProjectAccessType.DEFAULT &&
+        notNoAccess) ||
+      // A system PROJECTADMIN administers, and so opens, assigned projects.
+      (isSystemProjectAdmin && assignedProjectIds.has(project.id));
 
     if (granted) accessibleProjectIds.push(project.id);
 
@@ -649,8 +642,7 @@ export async function resolveViewerProjectScope(
  * underneath is now cached for 60s — this comment previously said caching would
  * be a security regression, which was aimed at caching in the SESSION, where a
  * revoked permission would survive until the user next signed in. A 60s TTL is a
- * different trade, and the one already made for the same data in
- * ./access-manifest.
+ * different trade.
  *
  * Why it changed: the four uncached queries this fans out to were 37% of ALL
  * database queries on the instance, and 69% of query volume was permission

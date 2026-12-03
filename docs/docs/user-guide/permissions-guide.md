@@ -363,7 +363,7 @@ Roles can be assigned at multiple levels:
 **Effective Role Resolution** (highest to lowest priority):
 
 1. System `ADMIN` access level → full permissions everywhere, role is irrelevant
-2. System `PROJECTADMIN` access level → full permissions on every project they can access through any path below (an explicit NO_ACCESS permission still denies them)
+2. System `PROJECTADMIN` access level → full permissions on projects they are assigned to (an explicit NO_ACCESS permission still denies them); on other projects the steps below decide, as for any user
 3. Explicit user-project permission with `SPECIFIC_ROLE` → uses the assigned project role
 4. Explicit user-project permission with `GLOBAL_ROLE` → uses the user's global role
 5. Group-project permission with `SPECIFIC_ROLE` → uses the group's assigned project role
@@ -454,7 +454,8 @@ Understanding how TestPlanIt resolves permissions when multiple rules apply:
    - Overrides the project creator, group, and default access
 
 3. **System Project Admin Check**
-   - If user has PROJECTADMIN access level and any check below grants access → Full permissions on that project
+   - If user has PROJECTADMIN access level and is assigned to the project → Full permissions on that project
+   - On projects they are not assigned to, the checks below decide, as for any user
 
 4. **Project Creator Check**
    - If user created the project → Full project access

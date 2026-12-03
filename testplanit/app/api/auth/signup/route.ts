@@ -6,6 +6,7 @@ import { isEmailServerConfigured } from "~/lib/email/emailConfig";
 import { isUniqueConstraintError } from "~/lib/utils/errors";
 import { isEmailDomainAllowed } from "~/lib/utils/email-domain-validation";
 import { isForceSsoEnabled } from "~/lib/utils/force-sso";
+import { NotificationService } from "~/lib/services/notificationService";
 import { db } from "~/server/db";
 import { withRequestRouting } from "~/lib/db/requestRouting";
 
@@ -155,6 +156,19 @@ async function handlePOST(req: NextRequest) {
 
       return newUser;
     });
+
+    // Tell the administrators. Sent here, where the account is known to
+    // exist, rather than by the browser after the fact.
+    try {
+      await NotificationService.createUserRegistrationNotification(
+        user.name,
+        user.email,
+        user.id,
+        "form"
+      );
+    } catch (error) {
+      console.error("[Signup API] Registration notification failed:", error);
+    }
 
     return NextResponse.json({ data: user }, { status: 201 });
   } catch (error: any) {

@@ -1,6 +1,6 @@
 import { baseDb } from "@/lib/db";
 import { NextRequest, NextResponse } from "next/server";
-import { authenticateApiToken } from "~/lib/api-token-auth";
+import { authenticateApiTokenForMethod } from "~/lib/api-token-auth";
 import {
   enrichFromApiAuth,
   withAuditContext,
@@ -23,12 +23,12 @@ async function checkAdminAuth(
   let userAccess: string | undefined;
 
   if (!userId) {
-    const apiAuth = await authenticateApiToken(request);
+    const apiAuth = await authenticateApiTokenForMethod(request);
     if (!apiAuth.authenticated) {
       return {
         error: NextResponse.json(
           { error: apiAuth.error, code: apiAuth.errorCode },
-          { status: 401 }
+          { status: apiAuth.errorCode === "READ_ONLY_TOKEN" ? 403 : 401 }
         ),
       };
     }

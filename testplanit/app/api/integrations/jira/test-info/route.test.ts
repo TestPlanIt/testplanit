@@ -176,7 +176,7 @@ beforeEach(() => {
   vi.mocked(baseDb.testRunResults.findMany).mockResolvedValue([] as never);
   vi.mocked(baseDb.jUnitTestResult.findMany).mockResolvedValue([] as never);
   vi.mocked(baseDb.integration.findMany).mockResolvedValue([
-    { id: 1, settings: { forgeApiKey: FORGE_API_KEY } },
+    { id: 1, forgeApiKey: FORGE_API_KEY },
   ] as any);
   vi.mocked(baseDb.status.findFirst).mockResolvedValue({
     name: "Untested",

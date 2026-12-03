@@ -26,12 +26,15 @@ import {
   trackerRefusalMessage,
 } from "~/lib/integrations/errors";
 import { upsertLinkedIssueShell } from "~/lib/services/linkedIssueUpsert";
+import { userHasProjectAccess } from "~/lib/services/projectAccess";
+import { isStorageKeyInFolder, storageKeyForSrc } from "~/lib/storageKeys";
 import type { JsonValue } from "@zenstackhq/orm";
 import { getServerSession } from "next-auth/next";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod/v4";
 import { authOptions } from "~/server/auth";
 import { withRequestRouting } from "~/lib/db/requestRouting";
+import { ApplicationArea } from "~/zenstack/models";
 
 const createIssueSchema = z.object({
   title: z.string(),
@@ -67,6 +70,108 @@ const createIssueSchema = z.object({
   testRunStepResultId: z.string().optional(),
   failureSignatureId: z.string().optional(),
 });
+
+/**
+ * Whether a stored file embedded in the issue description may be copied to
+ * the tracker. Images and videos added in the editor are stored under
+ * uploads/document-images and are allowed. A file under uploads/attachments
+ * is allowed when it belongs to an attachment in the issue's project. Nothing
+ * else in storage (other projects' attachments, avatars, import files) is.
+ */
+async function canAttachStoredFile(
+  key: string,
+  projectId: number
+): Promise<boolean> {
+  if (isStorageKeyInFolder(key, "uploads/document-images")) return true;
+  if (!isStorageKeyInFolder(key, "uploads/attachments")) return false;
+
+  const fileName = key.slice(key.lastIndexOf("/") + 1);
+  const rows = await baseDb.attachments.findMany({
+    where: {
+      url: { contains: fileName },
+      OR: [
+        { testCase: { projectId } },
+        { testRuns: { projectId } },
+        { session: { projectId } },
+        { sessionResults: { session: { projectId } } },
+        { testRunResults: { testRun: { projectId } } },
+        { testRunStepResult: { testRunResult: { testRun: { projectId } } } },
+        { junitTestResult: { testSuite: { testRun: { projectId } } } },
+        { issue: { projectId } },
+      ],
+    },
+    select: { url: true },
+  });
+  return rows.some((row) => storageKeyForSrc(row.url) === key);
+}
+
+type LinkArea =
+  | typeof ApplicationArea.TestCaseRepository
+  | typeof ApplicationArea.TestRuns
+  | typeof ApplicationArea.Sessions
+  | typeof ApplicationArea.TestRunResults;
+
+/**
+ * The project and area of every TestPlanIt item the request links, or null
+ * when one of them does not exist or is in the trash.
+ */
+async function resolveLinkedItems(
+  data: z.infer<typeof createIssueSchema>
+): Promise<Array<{ projectId: number; area: LinkArea }> | null> {
+  const id = (value: string) => {
+    const parsed = Number(value);
+    return Number.isInteger(parsed) && parsed > 0 ? parsed : -1;
+  };
+  const items: Array<{ projectId: number; area: LinkArea }> = [];
+  const add = (projectId: number | undefined, area: LinkArea) => {
+    if (projectId === undefined) return false;
+    items.push({ projectId, area });
+    return true;
+  };
+
+  if (data.testCaseId !== undefined) {
+    const row = await baseDb.repositoryCases.findFirst({
+      where: { id: id(data.testCaseId), isDeleted: false },
+      select: { projectId: true },
+    });
+    if (!add(row?.projectId, ApplicationArea.TestCaseRepository)) return null;
+  }
+  if (data.testRunId !== undefined) {
+    const row = await baseDb.testRuns.findFirst({
+      where: { id: id(data.testRunId), isDeleted: false },
+      select: { projectId: true },
+    });
+    if (!add(row?.projectId, ApplicationArea.TestRuns)) return null;
+  }
+  if (data.sessionId !== undefined) {
+    const row = await baseDb.sessions.findFirst({
+      where: { id: id(data.sessionId), isDeleted: false },
+      select: { projectId: true },
+    });
+    if (!add(row?.projectId, ApplicationArea.Sessions)) return null;
+  }
+  if (data.testRunResultId !== undefined) {
+    const row = await baseDb.testRunResults.findFirst({
+      where: { id: id(data.testRunResultId), isDeleted: false },
+      select: { testRun: { select: { projectId: true } } },
+    });
+    if (!add(row?.testRun.projectId, ApplicationArea.TestRunResults))
+      return null;
+  }
+  if (data.testRunStepResultId !== undefined) {
+    const row = await baseDb.testRunStepResults.findFirst({
+      where: { id: id(data.testRunStepResultId), isDeleted: false },
+      select: {
+        testRunResult: { select: { testRun: { select: { projectId: true } } } },
+      },
+    });
+    if (
+      !add(row?.testRunResult.testRun.projectId, ApplicationArea.TestRunResults)
+    )
+      return null;
+  }
+  return items;
+}
 
 async function handlePOST(
   request: NextRequest,
@@ -175,66 +280,10 @@ async function handlePOST(
       // API_KEY and PERSONAL_ACCESS_TOKEN integrations can proceed
     }
 
-    // Get the internal TestPlanIt project ID from the request or from linked entities
-    let internalProjectId: number = validatedData.testplanitProjectId || 0;
-
-    // Check project permissions if linking to TestPlanit entities
-    if (
-      validatedData.testCaseId ||
-      validatedData.testRunId ||
-      validatedData.sessionId
-    ) {
-      // Get the project ID from the linked entity
-      let entityProjectId: number | null = null;
-
-      if (validatedData.testCaseId) {
-        const testCase = await baseDb.repositoryCases.findUnique({
-          where: { id: parseInt(validatedData.testCaseId) },
-          select: { projectId: true },
-        });
-        entityProjectId = testCase?.projectId || null;
-      } else if (validatedData.testRunId) {
-        const testRun = await baseDb.testRuns.findUnique({
-          where: { id: parseInt(validatedData.testRunId) },
-          select: { projectId: true },
-        });
-        entityProjectId = testRun?.projectId || null;
-      } else if (validatedData.sessionId) {
-        const sessionEntity = await baseDb.sessions.findUnique({
-          where: { id: parseInt(validatedData.sessionId) },
-          select: { projectId: true },
-        });
-        entityProjectId = sessionEntity?.projectId || null;
-      }
-
-      // Use entity's project ID as fallback if not provided in request
-      if (!internalProjectId && entityProjectId) {
-        internalProjectId = entityProjectId;
-      }
-
-      if (entityProjectId) {
-        // Check if user has access to the project
-        const projectAssignment = await baseDb.projectAssignment.findUnique({
-          where: {
-            userId_projectId: {
-              userId: session.user.id,
-              projectId: entityProjectId,
-            },
-          },
-        });
-
-        if (!projectAssignment) {
-          return NextResponse.json(
-            { error: "You do not have access to this project" },
-            { status: 403 }
-          );
-        }
-      }
-    }
-
     // An issue created from a failure pattern is linked to it. The pattern
     // decides the project, and linking needs the same right as linking from
     // the pattern page. Checked before anything is created in the tracker.
+    let internalProjectId = 0;
     let failureSignatureId: number | null = null;
     if (validatedData.failureSignatureId !== undefined) {
       const rawId = validatedData.failureSignatureId.trim();
@@ -283,6 +332,73 @@ async function handlePOST(
         );
       }
       internalProjectId = signature.projectId;
+    }
+
+    // The issue belongs to one TestPlanIt project: the one the request names,
+    // the failure pattern's, and every linked item's. The user has to be able
+    // to open it, the integration has to be its active tracker, and linking an
+    // item needs Add/Edit where that item lives. All of it is checked before
+    // anything is created in the tracker.
+    const linked = await resolveLinkedItems(validatedData);
+    if (linked === null) {
+      return NextResponse.json(
+        { error: "Linked item not found" },
+        { status: 404 }
+      );
+    }
+    const projectIds = new Set<number>(linked.map((item) => item.projectId));
+    if (validatedData.testplanitProjectId !== undefined) {
+      projectIds.add(validatedData.testplanitProjectId);
+    }
+    if (internalProjectId) projectIds.add(internalProjectId);
+    if (projectIds.size === 0) {
+      return NextResponse.json(
+        { error: "testplanitProjectId is required" },
+        { status: 400 }
+      );
+    }
+    if (projectIds.size > 1) {
+      return NextResponse.json(
+        { error: "The linked items belong to different projects" },
+        { status: 400 }
+      );
+    }
+    internalProjectId = [...projectIds][0];
+
+    if (!(await userHasProjectAccess(session.user, internalProjectId))) {
+      return NextResponse.json(
+        { error: "You do not have access to this project" },
+        { status: 403 }
+      );
+    }
+    const projectIntegration = await baseDb.projectIntegration.findFirst({
+      where: {
+        projectId: internalProjectId,
+        integrationId: parseInt(integrationId),
+        isActive: true,
+      },
+      select: { id: true },
+    });
+    if (!projectIntegration) {
+      return NextResponse.json(
+        { error: "This integration is not active on the project" },
+        { status: 400 }
+      );
+    }
+    for (const area of new Set(linked.map((item) => item.area))) {
+      if (
+        !(await userHasAreaPermission(
+          session.user.id,
+          internalProjectId,
+          area,
+          "canAddEdit"
+        ))
+      ) {
+        return NextResponse.json(
+          { error: "You do not have permission to link issues here" },
+          { status: 403 }
+        );
+      }
     }
 
     // Initialize adapter through IntegrationManager. OAuth integrations carry a
@@ -487,7 +603,8 @@ async function handlePOST(
     if (adapter.uploadAttachment && adapter.getCapabilities().attachments) {
       const externalIssueId = createdIssue.key || createdIssue.id;
       const embeddedMedia = await resolveEditorMediaAttachments(
-        validatedData.description
+        validatedData.description,
+        { canReadKey: (key) => canAttachStoredFile(key, internalProjectId) }
       );
       for (const { filename, buffer } of embeddedMedia) {
         try {

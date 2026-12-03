@@ -1,5 +1,7 @@
 import { getServerSession } from "next-auth/next";
 import { NextRequest, NextResponse } from "next/server";
+import { baseDb } from "~/lib/db";
+import { userHasAreaPermission } from "~/lib/services/areaPermission";
 import type { QuickScriptCaseData } from "~/lib/services/quickscript-generation";
 import {
   streamQuickScript,
@@ -7,6 +9,7 @@ import {
 } from "~/lib/services/quickscript-generation";
 import { authOptions } from "~/server/auth";
 import { withRequestRouting } from "~/lib/db/requestRouting";
+import { ApplicationArea } from "~/zenstack/models";
 
 interface SingleExportBody {
   mode: "single";
@@ -33,6 +36,32 @@ async function handlePOST(req: NextRequest) {
   }
 
   const body = (await req.json()) as ExportStreamBody;
+
+  // The export reads the project's connected repository into the prompt, so
+  // it needs what the QuickScript button in the repository needs: Add/Edit on
+  // the Test Case Repository of a project that is not deleted.
+  const projectId = body?.projectId;
+  if (!Number.isInteger(projectId) || projectId <= 0) {
+    return NextResponse.json(
+      { error: "projectId is required" },
+      { status: 400 }
+    );
+  }
+  const project = await baseDb.projects.findFirst({
+    where: { id: projectId, isDeleted: false },
+    select: { id: true },
+  });
+  if (
+    !project ||
+    !(await userHasAreaPermission(
+      session.user.id,
+      project.id,
+      ApplicationArea.TestCaseRepository,
+      "canAddEdit"
+    ))
+  ) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
 
   const input: QuickScriptGenerationInput =
     body.mode === "single"

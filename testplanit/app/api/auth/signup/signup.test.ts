@@ -45,6 +45,13 @@ vi.mock("~/lib/utils/email-domain-validation", () => ({
   isEmailDomainAllowed: mockIsEmailDomainAllowed,
 }));
 
+const mockRegistrationNotification = vi.hoisted(() => vi.fn());
+vi.mock("~/lib/services/notificationService", () => ({
+  NotificationService: {
+    createUserRegistrationNotification: mockRegistrationNotification,
+  },
+}));
+
 // Import the route after mocking
 import { POST as signup } from "./route";
 
@@ -135,6 +142,29 @@ describe("POST /api/auth/signup", () => {
         }),
         select: expect.any(Object),
       });
+    });
+
+    it("tells the administrators about the new account", async () => {
+      mockDb.user.findFirst.mockResolvedValue(null);
+      mockDb.$transaction.mockImplementation(async (callback) => {
+        const tx = {
+          user: {
+            create: mockDb.user.create,
+          },
+        };
+        return callback(tx);
+      });
+      mockDb.user.create.mockResolvedValue(mockNewUser);
+
+      const response = await signup(createRequest(validSignupData));
+
+      expect(response.status).toBe(201);
+      expect(mockRegistrationNotification).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.any(String),
+        expect.any(String),
+        "form"
+      );
     });
 
     it("should store a server-generated emailVerifToken when verification is required, never the submitted one", async () => {

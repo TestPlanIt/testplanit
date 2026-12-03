@@ -1,7 +1,6 @@
-import { baseDb } from "@/lib/db";
-import { ProjectAccessType } from "~/zenstack/models";
 import { getServerSession } from "next-auth";
 import { NextRequest, NextResponse } from "next/server";
+import { userHasProjectAccess } from "~/lib/services/projectAccess";
 import { authOptions } from "~/server/auth";
 import { generateTestCasesForProject } from "./core";
 import type {
@@ -47,9 +46,7 @@ async function handlePOST(request: NextRequest) {
       );
     }
 
-    // Verify user has access to the project and check for active LLM integration
     const isAdmin = session.user.access === "ADMIN";
-    const isProjectAdmin = session.user.access === "PROJECTADMIN";
 
     // CR-03 (T-06-04-01): server-side admin gate on the
     // `includeParameters` flag. The wizard hides the toggle for
@@ -65,64 +62,7 @@ async function handlePOST(request: NextRequest) {
       );
     }
 
-    // Build the where clause for project access
-    // This needs to account for all access paths: userPermissions, groupPermissions,
-    // assignedUsers, and project defaultAccessType (GLOBAL_ROLE)
-    const projectAccessWhere = isAdmin
-      ? { id: projectId, isDeleted: false }
-      : {
-          id: projectId,
-          isDeleted: false,
-          OR: [
-            // Direct user permissions
-            {
-              userPermissions: {
-                some: {
-                  userId: session.user.id,
-                  accessType: { not: ProjectAccessType.NO_ACCESS },
-                },
-              },
-            },
-            // Group permissions
-            {
-              groupPermissions: {
-                some: {
-                  group: {
-                    assignedUsers: {
-                      some: {
-                        userId: session.user.id,
-                      },
-                    },
-                  },
-                  accessType: { not: ProjectAccessType.NO_ACCESS },
-                },
-              },
-            },
-            // Project default GLOBAL_ROLE (any authenticated user with a role)
-            {
-              defaultAccessType: ProjectAccessType.GLOBAL_ROLE,
-            },
-            // Direct assignment to project with PROJECTADMIN access
-            ...(isProjectAdmin
-              ? [
-                  {
-                    assignedUsers: {
-                      some: {
-                        userId: session.user.id,
-                      },
-                    },
-                  },
-                ]
-              : []),
-          ],
-        };
-
-    const project = await baseDb.projects.findFirst({
-      where: projectAccessWhere,
-      select: { id: true },
-    });
-
-    if (!project) {
+    if (!(await userHasProjectAccess(session.user, projectId))) {
       return NextResponse.json(
         { error: "Project not found or access denied" },
         { status: 404 }

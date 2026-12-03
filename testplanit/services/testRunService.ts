@@ -1,5 +1,6 @@
 "use server";
 import type { TestRunCases } from "~/zenstack/models";
+import { actionUserInProject } from "~/lib/auth/actionAccess";
 import { rawDb } from "~/lib/rawDb";
 import { syncTestRunToElasticsearch } from "./testRunSearch";
 
@@ -19,6 +20,15 @@ type TestRunCaseWithForecast = TestRunCases & {
  * @param testRunId The ID of the TestRun to update.
  */
 export async function updateTestRunForecast(testRunId: number): Promise<void> {
+  // A server action: the caller has to be signed in and able to open the
+  // run's project.
+  if (!Number.isInteger(testRunId)) return;
+  const run = await rawDb.testRuns.findUnique({
+    where: { id: testRunId },
+    select: { projectId: true },
+  });
+  if (!run || !(await actionUserInProject(run.projectId))) return;
+
   try {
     // Fetch the TestRunCases and their associated RepositoryCase forecasts.
     // Exclude soft-deleted run memberships (cases removed from the run) so

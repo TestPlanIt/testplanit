@@ -5,9 +5,11 @@ import { withAuditContext } from "~/lib/auditContextWrappers";
 import { baseDb } from "~/lib/db";
 import { frozenReportMeta } from "~/lib/reports/frozenReportMeta";
 import { verifyShareAccessToken } from "~/lib/shareAccessToken";
+import { viewerHasShareAccess } from "~/lib/shareViewerAccess";
 import {
   buildSharedReportPayload,
   callerAuthHeaders,
+  isCrossProjectReportType,
 } from "~/lib/reports/sharedReportPayload";
 import { authOptions } from "~/server/auth";
 import { withRequestRouting } from "~/lib/db/requestRouting";
@@ -41,16 +43,12 @@ const handleGET = withAuditContext(
               id: true,
               name: true,
               createdBy: true,
-              userPermissions: {
-                where: session?.user?.id
-                  ? { userId: session.user.id }
-                  : undefined,
-              },
             },
           },
           snapshot: {
             include: { capturedBy: { select: { name: true } } },
           },
+          createdBy: { select: { access: true } },
         },
         // passwordHash is @omit; the access token is bound to it.
         omit: { passwordHash: false },
@@ -94,11 +92,10 @@ const handleGET = withAuditContext(
         );
         // Check if user has project access (bypass password)
         if (session) {
-          const hasProjectAccess =
-            session.user.access === "ADMIN" ||
-            !shareLink.project ||
-            shareLink.project.createdBy === session.user.id ||
-            shareLink.project.userPermissions.length > 0;
+          const hasProjectAccess = await viewerHasShareAccess(
+            session.user,
+            shareLink
+          );
 
           if (!hasProjectAccess && !hasValidToken) {
             return NextResponse.json(
@@ -126,11 +123,10 @@ const handleGET = withAuditContext(
           );
         }
 
-        const hasProjectAccess =
-          session.user.access === "ADMIN" ||
-          !shareLink.project ||
-          shareLink.project.createdBy === session.user.id ||
-          shareLink.project.userPermissions.length > 0;
+        const hasProjectAccess = await viewerHasShareAccess(
+          session.user,
+          shareLink
+        );
 
         if (!hasProjectAccess) {
           return NextResponse.json({ error: "Access denied" }, { status: 403 });
@@ -158,6 +154,24 @@ const handleGET = withAuditContext(
 
       const config = shareLink.entityConfig as any;
       const isSavedReport = shareLink.entityType === "SAVED_REPORT";
+
+      // A share link replays its report with the share-replay token, which
+      // skips the report routes' own checks. So a project report replays
+      // only on the share's own project, and a cross-project report only
+      // while the link's creator is still a system admin.
+      if (!isSavedReport) {
+        const crossProject = isCrossProjectReportType(config?.reportType);
+        if (
+          crossProject
+            ? shareLink.createdBy?.access !== "ADMIN"
+            : shareLink.projectId === null
+        ) {
+          return NextResponse.json(
+            { error: "This share link can no longer show its report" },
+            { status: 403 }
+          );
+        }
+      }
       const result = await buildSharedReportPayload({
         config,
         // Saved reports keep their project inside the config (the row itself

@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useClientQueries } from "@zenstackhq/tanstack-query/react";
+import { ApplicationArea } from "~/zenstack/models";
 import { schema } from "~/zenstack/schema";
 import { AutoTagWizardDialog } from "@/components/auto-tag/AutoTagWizardDialog";
 import { ProjectIcon } from "@/components/ProjectIcon";
@@ -21,6 +22,7 @@ import { Tags } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useParams, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import { useProjectPermissions } from "~/hooks/useProjectPermissions";
 import { useRequireAuth } from "~/hooks/useRequireAuth";
 import { useRouter } from "~/lib/navigation";
 import { ExtendedTags, useColumns } from "./columns";
@@ -149,6 +151,24 @@ function TagList() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Tagging an item edits it, so each kind is offered only to users who can
+  // edit it (the auto-tag routes check the same).
+  const { permissions: casePermissions } = useProjectPermissions(
+    projectIdNumber,
+    ApplicationArea.TestCaseRepository
+  );
+  const { permissions: sessionPermissions } = useProjectPermissions(
+    projectIdNumber,
+    ApplicationArea.Sessions
+  );
+  const { permissions: runPermissions } = useProjectPermissions(
+    projectIdNumber,
+    ApplicationArea.TestRuns
+  );
+  const canTagCases = casePermissions?.canAddEdit ?? false;
+  const canTagSessions = sessionPermissions?.canAddEdit ?? false;
+  const canTagRuns = runPermissions?.canAddEdit ?? false;
+
   // The button's enabled state only needs to know whether the project has any
   // taggable entities — cheap COUNT queries instead of loading every row.
   const { data: caseTaggableCount } = useClientQueries(
@@ -168,9 +188,9 @@ function TagList() {
     { enabled: queryEnabled }
   );
   const hasTaggableEntities =
-    (caseTaggableCount ?? 0) +
-      (sessionTaggableCount ?? 0) +
-      (runTaggableCount ?? 0) >
+    (canTagCases ? (caseTaggableCount ?? 0) : 0) +
+      (canTagSessions ? (sessionTaggableCount ?? 0) : 0) +
+      (canTagRuns ? (runTaggableCount ?? 0) : 0) >
     0;
 
   // The wizard needs the full id lists (all + untagged) per entity type. These
@@ -182,7 +202,7 @@ function TagList() {
       where: { projectId: projectIdNumber, isDeleted: false },
       select: { id: true, caseTags: { select: { tagId: true } } },
     },
-    { enabled: queryEnabled && showAutoTagWizard }
+    { enabled: queryEnabled && showAutoTagWizard && canTagCases }
   );
   const { data: wizardSessions } = useClientQueries(
     schema
@@ -191,14 +211,14 @@ function TagList() {
       where: { projectId: projectIdNumber, isDeleted: false },
       select: { id: true, tags: { select: { id: true } } },
     },
-    { enabled: queryEnabled && showAutoTagWizard }
+    { enabled: queryEnabled && showAutoTagWizard && canTagSessions }
   );
   const { data: wizardRuns } = useClientQueries(schema).testRuns.useFindMany(
     {
       where: { projectId: projectIdNumber, isDeleted: false },
       select: { id: true, tags: { select: { id: true } } },
     },
-    { enabled: queryEnabled && showAutoTagWizard }
+    { enabled: queryEnabled && showAutoTagWizard && canTagRuns }
   );
 
   const activeCaseIds = useMemo(

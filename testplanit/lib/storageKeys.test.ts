@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { isOnAnotherHost, storageKeyForSrc } from "./storageKeys";
+import {
+  isOnAnotherHost,
+  isStorageKeyInFolder,
+  storageKeyForSrc,
+} from "./storageKeys";
 
 describe("storageKeyForSrc", () => {
   beforeEach(() => {
@@ -99,5 +103,43 @@ describe("isOnAnotherHost", () => {
 
   it("is true for any other absolute URL", () => {
     expect(isOnAnotherHost("https://placeholder.com/a.png")).toBe(true);
+  });
+});
+
+describe("isStorageKeyInFolder", () => {
+  it("accepts a key inside the folder, with or without a trailing slash", () => {
+    expect(
+      isStorageKeyInFolder("uploads/attachments/a.png", "uploads/attachments")
+    ).toBe(true);
+    expect(
+      isStorageKeyInFolder("uploads/attachments/a.png", "uploads/attachments/")
+    ).toBe(true);
+  });
+
+  it("refuses keys in another folder or naming the folder itself", () => {
+    expect(
+      isStorageKeyInFolder("uploads/avatars/a.png", "uploads/attachments")
+    ).toBe(false);
+    expect(
+      isStorageKeyInFolder(
+        "uploads/attachments-old/a.png",
+        "uploads/attachments"
+      )
+    ).toBe(false);
+    expect(
+      isStorageKeyInFolder("uploads/attachments/", "uploads/attachments")
+    ).toBe(false);
+  });
+
+  it("refuses keys that could leave the folder", () => {
+    for (const key of [
+      "uploads/attachments/../avatars/a.png",
+      "uploads/attachments/./a.png",
+      "uploads/attachments//a.png",
+      "uploads/attachments/a\\..\\b.png",
+      "uploads/attachments/a\0.png",
+    ]) {
+      expect(isStorageKeyInFolder(key, "uploads/attachments")).toBe(false);
+    }
   });
 });

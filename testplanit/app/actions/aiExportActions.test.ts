@@ -6,6 +6,8 @@ const {
   mockGetServerAuthSession,
   mockCheckProjectHasCodeContext,
   mockGetProjectAiGate,
+  mockUserHasProjectAccess,
+  mockGenerateQuickScript,
 } = vi.hoisted(() => ({
   mockDb: {
     projectLlmIntegration: { findFirst: vi.fn() },
@@ -14,12 +16,23 @@ const {
   mockGetServerAuthSession: vi.fn(),
   mockCheckProjectHasCodeContext: vi.fn(),
   mockGetProjectAiGate: vi.fn(),
+  mockUserHasProjectAccess: vi.fn(),
+  mockGenerateQuickScript: vi.fn(),
 }));
 
 // Mock all server-side dependencies to prevent env var access errors
 vi.mock("~/lib/db", () => ({ baseDb: mockDb }));
 vi.mock("~/server/auth", () => ({
   getServerAuthSession: mockGetServerAuthSession,
+}));
+vi.mock("~/lib/services/projectAccess", () => ({
+  userHasProjectAccess: mockUserHasProjectAccess,
+}));
+vi.mock("~/lib/services/quickscript-generation", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("~/lib/services/quickscript-generation")
+  >()),
+  generateQuickScript: mockGenerateQuickScript,
 }));
 vi.mock("~/lib/llm/services/llm-manager.service", () => ({
   LlmManager: {
@@ -40,7 +53,11 @@ vi.mock("~/lib/llm/services/code-context.service", () => ({
 }));
 
 import { formatAiError, stripMarkdownFences } from "~/utils/ai-export-helpers";
-import { checkAiExportAvailable } from "./aiExportActions";
+import {
+  checkAiExportAvailable,
+  generateAiExport,
+  generateAiExportBatch,
+} from "./aiExportActions";
 
 describe("stripMarkdownFences", () => {
   it("strips opening fence with language tag", () => {
@@ -137,6 +154,18 @@ describe("checkAiExportAvailable", () => {
       enabled: true,
       systemDefaultModelId: null,
     });
+    mockUserHasProjectAccess.mockResolvedValue(true);
+  });
+
+  it("answers nothing about a project the caller cannot open", async () => {
+    mockGetServerAuthSession.mockResolvedValue({ user: { id: "u1" } });
+    mockUserHasProjectAccess.mockResolvedValue(false);
+
+    const result = await checkAiExportAvailable({ projectId: 2 });
+    expect(result).toEqual({ available: false, reason: "no_access" });
+    expect(mockUserHasProjectAccess).toHaveBeenCalledWith({ id: "u1" }, 2);
+    expect(mockDb.projectLlmIntegration.findFirst).not.toHaveBeenCalled();
+    expect(mockCheckProjectHasCodeContext).not.toHaveBeenCalled();
   });
 
   it("returns unavailable when not authenticated", async () => {
@@ -205,5 +234,96 @@ describe("checkAiExportAvailable", () => {
 
     const result = await checkAiExportAvailable({ projectId: 1 });
     expect(result).toEqual({ available: true, hasCodeContext: false });
+  });
+});
+
+describe("generateAiExport / generateAiExportBatch", () => {
+  const caseData = {
+    id: 1,
+    name: "Login",
+    folder: "",
+    state: "",
+    estimate: null,
+    automated: false,
+    tags: "",
+    createdBy: "",
+    createdAt: "",
+    steps: [],
+    fields: {},
+  } as any;
+  const result = { code: "test()", generatedBy: "ai" };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockGetServerAuthSession.mockResolvedValue({ user: { id: "u1" } });
+    mockUserHasProjectAccess.mockResolvedValue(true);
+    mockGenerateQuickScript.mockResolvedValue(result);
+  });
+
+  it("refuses a caller who is not signed in", async () => {
+    mockGetServerAuthSession.mockResolvedValue(null);
+
+    await expect(
+      generateAiExport({ caseId: 1, projectId: 1, templateId: 3, caseData })
+    ).rejects.toThrow("Not authenticated");
+    await expect(
+      generateAiExportBatch({
+        caseIds: [1],
+        projectId: 1,
+        templateId: 3,
+        cases: [caseData],
+      })
+    ).rejects.toThrow("Not authenticated");
+    expect(mockGenerateQuickScript).not.toHaveBeenCalled();
+  });
+
+  it("never reaches another project's LLM or code repository", async () => {
+    mockUserHasProjectAccess.mockResolvedValue(false);
+
+    await expect(
+      generateAiExport({ caseId: 1, projectId: 2, templateId: 3, caseData })
+    ).rejects.toThrow("Project not found");
+    await expect(
+      generateAiExportBatch({
+        caseIds: [1],
+        projectId: 2,
+        templateId: 3,
+        cases: [caseData],
+      })
+    ).rejects.toThrow("Project not found");
+    expect(mockUserHasProjectAccess).toHaveBeenCalledWith({ id: "u1" }, 2);
+    expect(mockGenerateQuickScript).not.toHaveBeenCalled();
+  });
+
+  it("refuses a project id that is not a number", async () => {
+    await expect(
+      generateAiExport({
+        caseId: 1,
+        projectId: "1" as unknown as number,
+        templateId: 3,
+        caseData,
+      })
+    ).rejects.toThrow("Project not found");
+    expect(mockGenerateQuickScript).not.toHaveBeenCalled();
+  });
+
+  it("generates for a project member", async () => {
+    await expect(
+      generateAiExport({ caseId: 1, projectId: 1, templateId: 3, caseData })
+    ).resolves.toEqual(result);
+    await expect(
+      generateAiExportBatch({
+        caseIds: [1],
+        projectId: 1,
+        templateId: 3,
+        cases: [caseData],
+      })
+    ).resolves.toEqual(result);
+    expect(mockGenerateQuickScript).toHaveBeenCalledWith(
+      expect.objectContaining({ projectId: 1, userId: "u1", mode: "single" })
+    );
+    expect(mockGenerateQuickScript).toHaveBeenCalledWith(
+      expect.objectContaining({ projectId: 1, userId: "u1", mode: "batch" })
+    );
   });
 });

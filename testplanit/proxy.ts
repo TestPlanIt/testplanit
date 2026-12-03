@@ -6,6 +6,7 @@ import {
   primaryStickyCookie,
 } from "~/lib/db/replicaConfig";
 import { checkApiRateLimit, type RateLimitResult } from "~/lib/api-rate-limit";
+import { extractBearerToken, isLiveApiToken } from "~/lib/api-token-auth";
 import { isLinkPreviewBot, matchPreviewRoute } from "~/lib/linkPreview";
 import { normalizeRecordKeyPath } from "~/lib/recordKeyRoutes";
 import { sanitizeCallbackUrl } from "~/lib/auth-security";
@@ -246,8 +247,11 @@ async function middlewareWithPreferences(request: NextRequest) {
       );
     }
 
-    // Rate limit only applies to API token requests (Bearer tpi_*)
-    const isProgrammatic = hasApiToken(request);
+    // Rate limit only applies to API token requests (Bearer tpi_*), and only
+    // to live tokens: a made-up token must not use up the instance's quota.
+    // The route still answers it, with the precise reason it was refused.
+    const bearer = hasApiToken(request) ? extractBearerToken(request) : null;
+    const isProgrammatic = bearer !== null && (await isLiveApiToken(bearer));
 
     // Check rate limit for programmatic API requests
     let rateLimit: RateLimitResult | null = null;
@@ -291,19 +295,16 @@ async function middlewareWithPreferences(request: NextRequest) {
       return response;
     };
 
-    // If request has an API token (Bearer tpi_*), let the API route handle authentication
-    // API routes will use authenticateApiToken() to validate the token
-    if (hasApiToken(request)) {
-      return withRateLimitHeaders(NextResponse.next());
-    }
-
-    // Get the JWT token for API routes (session-based auth)
+    // Get the JWT token for API routes (session-based auth). It is read even
+    // when the request also carries an API token: routes that accept both
+    // answer with the session, so the session checks below apply to it.
     const token = await getToken({
       req: request,
       secret: process.env.NEXTAUTH_SECRET,
     });
 
-    // If no token, let the API route handler deal with it (return 401)
+    // No session: an API token request (the route validates the token with
+    // authenticateApiToken()), or a request the route refuses with a 401.
     if (!token) {
       return withRateLimitHeaders(NextResponse.next());
     }
@@ -705,5 +706,12 @@ export const config = {
     // enforces; otherwise the locale strip below treats "scim" as a locale
     // and the request gets redirected to /signin).
     "/((?!_next|.*\\..*|_vercel|favicon.ico|scim).*)",
+    // Server action calls on any page path, a dotted one included: the
+    // pattern above leaves dotted paths out as static files, and an action
+    // posted to one would otherwise skip the sign-in checks.
+    {
+      source: "/((?!_next|_vercel|favicon.ico|scim).*)",
+      has: [{ type: "header", key: "next-action" }],
+    },
   ],
 };

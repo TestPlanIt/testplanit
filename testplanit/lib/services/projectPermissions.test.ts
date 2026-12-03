@@ -1,163 +1,151 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ApplicationArea } from "~/zenstack/models";
+import { ApplicationArea, ProjectAccessType } from "~/zenstack/models";
 
-vi.mock("~/lib/db", () => ({
-  baseDb: { roles: { findUnique: vi.fn() } },
-}));
-vi.mock("~/lib/services/effectiveRole", () => ({
-  resolveEffectiveProjectRoleId: vi.fn(),
+import type { EffectiveProjectAccess } from "~/lib/services/areaPermission";
+
+const { mockResolve } = vi.hoisted(() => ({ mockResolve: vi.fn() }));
+
+vi.mock("~/lib/services/areaPermission", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~/lib/services/areaPermission")>()),
+  resolveEffectiveProjectAccess: mockResolve,
 }));
 
-import { baseDb } from "~/lib/db";
-import { resolveEffectiveProjectRoleId } from "~/lib/services/effectiveRole";
 import { userCanAddEditArea, userCanAddEditAreas } from "./projectPermissions";
 
-const mockedResolve = resolveEffectiveProjectRoleId as unknown as ReturnType<
-  typeof vi.fn
->;
-const mockedRoleFind = baseDb.roles.findUnique as unknown as ReturnType<
-  typeof vi.fn
->;
+function role(
+  grants: Partial<Record<ApplicationArea, boolean>>
+): EffectiveProjectAccess["effectiveRole"] {
+  return {
+    id: 7,
+    name: "Role",
+    rolePermissions: Object.entries(grants).map(([area, canAddEdit]) => ({
+      area: area as ApplicationArea,
+      canAddEdit: Boolean(canAddEdit),
+      canDelete: false,
+      canClose: false,
+    })),
+  };
+}
+
+function resolution(
+  overrides: Partial<EffectiveProjectAccess>
+): EffectiveProjectAccess {
+  return {
+    isSystemAdmin: false,
+    isSystemProjectAdmin: false,
+    isProjectAdmin: false,
+    accessDenied: false,
+    effectiveRole: null,
+    userAccessType: null,
+    groupAccessType: null,
+    projectDefaultAccessType: ProjectAccessType.GLOBAL_ROLE,
+    resolved: true,
+    ...overrides,
+  };
+}
+
+const AREAS = [
+  ApplicationArea.TestRunResults,
+  ApplicationArea.AutomatedExecution,
+] as const;
 
 describe("userCanAddEditArea", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("system ADMIN is always allowed without resolving a role", async () => {
-    const ok = await userCanAddEditArea(
-      "u1",
-      1,
-      ApplicationArea.TestRuns,
-      "ADMIN"
-    );
-    expect(ok).toBe(true);
-    expect(mockedResolve).not.toHaveBeenCalled();
+  it("asks the ladder the UI uses, for the given user and project", async () => {
+    mockResolve.mockResolvedValue(resolution({ isSystemAdmin: true }));
+    expect(
+      await userCanAddEditArea("u1", 3, ApplicationArea.TestRuns, "USER")
+    ).toBe(true);
+    expect(mockResolve).toHaveBeenCalledWith("u1", 3);
   });
 
-  it("denies when no role resolves (NO_ACCESS), even for PROJECTADMIN", async () => {
-    mockedResolve.mockResolvedValue(null);
-    const ok = await userCanAddEditArea(
-      "u1",
-      1,
-      ApplicationArea.TestRuns,
-      "PROJECTADMIN"
-    );
-    expect(ok).toBe(false);
-    expect(mockedRoleFind).not.toHaveBeenCalled();
+  it.each([
+    ["a system admin", resolution({ isSystemAdmin: true })],
+    [
+      "a project admin with no role (creator, assigned Project Admin, Settings role)",
+      resolution({ isProjectAdmin: true, accessDenied: true }),
+    ],
+    [
+      "a user whose role grants the area",
+      resolution({ effectiveRole: role({ TestRuns: true }) }),
+    ],
+  ])("allows %s", async (_label, r) => {
+    mockResolve.mockResolvedValue(r);
+    expect(
+      await userCanAddEditArea("u1", 1, ApplicationArea.TestRuns, "USER")
+    ).toBe(true);
   });
 
-  it("allows a system PROJECTADMIN who has a resolvable role", async () => {
-    mockedResolve.mockResolvedValue(42);
-    const ok = await userCanAddEditArea(
-      "u1",
-      1,
-      ApplicationArea.TestRuns,
-      "PROJECTADMIN"
-    );
-    expect(ok).toBe(true);
-    expect(mockedRoleFind).not.toHaveBeenCalled();
-  });
-
-  it("honors the role's TestRuns canAddEdit permission for a regular user", async () => {
-    mockedResolve.mockResolvedValue(7);
-    mockedRoleFind.mockResolvedValue({
-      rolePermissions: [{ area: ApplicationArea.TestRuns, canAddEdit: true }],
-    });
-    const ok = await userCanAddEditArea(
-      "u1",
-      1,
-      ApplicationArea.TestRuns,
-      "USER"
-    );
-    expect(ok).toBe(true);
-  });
-
-  it("denies when the role lacks TestRuns canAddEdit", async () => {
-    mockedResolve.mockResolvedValue(7);
-    mockedRoleFind.mockResolvedValue({ rolePermissions: [] });
-    const ok = await userCanAddEditArea(
-      "u1",
-      1,
-      ApplicationArea.TestRuns,
-      "USER"
-    );
-    expect(ok).toBe(false);
+  it.each([
+    [
+      "a system Project Admin the project denies",
+      resolution({ isSystemProjectAdmin: true, accessDenied: true }),
+    ],
+    [
+      "a system Project Admin not assigned to the project, with no role there",
+      resolution({ isSystemProjectAdmin: true }),
+    ],
+    [
+      "a user whose role does not grant the area",
+      resolution({ effectiveRole: role({ TestRuns: false, Sessions: true }) }),
+    ],
+    [
+      "a user with a role but a No access entry",
+      resolution({
+        accessDenied: true,
+        effectiveRole: role({ TestRuns: true }),
+      }),
+    ],
+    ["a user with no role on the project", resolution({})],
+    ["a user or project that does not exist", resolution({ resolved: false })],
+  ])("refuses %s", async (_label, r) => {
+    mockResolve.mockResolvedValue(r);
+    expect(
+      await userCanAddEditArea("u1", 1, ApplicationArea.TestRuns, "ADMIN")
+    ).toBe(false);
   });
 });
 
 describe("userCanAddEditAreas", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  const AREAS = [
-    ApplicationArea.TestRunResults,
-    ApplicationArea.AutomatedExecution,
-  ] as const;
-
-  it("system ADMIN is always allowed without resolving a role", async () => {
-    expect(await userCanAddEditAreas("u1", 1, AREAS, "ADMIN")).toBe(true);
-    expect(mockedResolve).not.toHaveBeenCalled();
-  });
-
-  it("denies when no role resolves, even for PROJECTADMIN", async () => {
-    mockedResolve.mockResolvedValue(null);
-    expect(await userCanAddEditAreas("u1", 1, AREAS, "PROJECTADMIN")).toBe(
-      false
-    );
-    expect(mockedRoleFind).not.toHaveBeenCalled();
-  });
-
-  it("allows a system PROJECTADMIN who has a resolvable role", async () => {
-    mockedResolve.mockResolvedValue(7);
-    expect(await userCanAddEditAreas("u1", 1, AREAS, "PROJECTADMIN")).toBe(
-      true
-    );
-    expect(mockedRoleFind).not.toHaveBeenCalled();
-  });
-
-  it("requires canAddEdit on EVERY area, resolved with one role lookup", async () => {
-    mockedResolve.mockResolvedValue(7);
-    mockedRoleFind.mockResolvedValue({
-      rolePermissions: [
-        { area: ApplicationArea.TestRunResults, canAddEdit: true },
-        { area: ApplicationArea.AutomatedExecution, canAddEdit: true },
-      ],
-    });
-    expect(await userCanAddEditAreas("u1", 1, AREAS, "USER")).toBe(true);
-    expect(mockedRoleFind).toHaveBeenCalledTimes(1);
-    expect(mockedRoleFind).toHaveBeenCalledWith(
-      expect.objectContaining({
-        select: {
-          rolePermissions: {
-            where: { area: { in: [...AREAS] } },
-            select: { area: true, canAddEdit: true },
-          },
-        },
+  it("requires canAddEdit on every area, with one ladder walk", async () => {
+    mockResolve.mockResolvedValue(
+      resolution({
+        effectiveRole: role({ TestRunResults: true, AutomatedExecution: true }),
       })
     );
+    expect(await userCanAddEditAreas("u1", 1, AREAS, "USER")).toBe(true);
+    expect(mockResolve).toHaveBeenCalledTimes(1);
   });
 
-  it("denies when one of the areas is missing or not granted", async () => {
-    mockedResolve.mockResolvedValue(7);
-    mockedRoleFind.mockResolvedValue({
-      rolePermissions: [
-        { area: ApplicationArea.TestRunResults, canAddEdit: true },
-        { area: ApplicationArea.AutomatedExecution, canAddEdit: false },
-      ],
-    });
+  it("refuses when one of the areas is missing or not granted", async () => {
+    mockResolve.mockResolvedValue(
+      resolution({
+        effectiveRole: role({
+          TestRunResults: true,
+          AutomatedExecution: false,
+        }),
+      })
+    );
     expect(await userCanAddEditAreas("u1", 1, AREAS, "USER")).toBe(false);
 
-    mockedRoleFind.mockResolvedValue({
-      rolePermissions: [
-        { area: ApplicationArea.TestRunResults, canAddEdit: true },
-      ],
-    });
+    mockResolve.mockResolvedValue(
+      resolution({ effectiveRole: role({ TestRunResults: true }) })
+    );
     expect(await userCanAddEditAreas("u1", 1, AREAS, "USER")).toBe(false);
   });
 
   it("ignores grants on areas that were not asked for", async () => {
-    mockedResolve.mockResolvedValue(7);
-    mockedRoleFind.mockResolvedValue({
-      rolePermissions: [{ area: ApplicationArea.TestRuns, canAddEdit: true }],
-    });
+    mockResolve.mockResolvedValue(
+      resolution({ effectiveRole: role({ TestRuns: true }) })
+    );
     expect(await userCanAddEditAreas("u1", 1, AREAS, "USER")).toBe(false);
+  });
+
+  it("refuses an empty area list without resolving anything", async () => {
+    expect(await userCanAddEditAreas("u1", 1, [], "ADMIN")).toBe(false);
+    expect(mockResolve).not.toHaveBeenCalled();
   });
 });

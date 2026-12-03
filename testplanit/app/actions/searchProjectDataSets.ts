@@ -1,5 +1,6 @@
 "use server";
 
+import { actionUserInProject } from "~/lib/auth/actionAccess";
 import { baseDb } from "~/lib/db";
 
 /**
@@ -23,6 +24,9 @@ export async function searchProjectDataSets(
   }>;
   total: number;
 }> {
+  if (!(await actionUserInProject(projectId))) {
+    return { results: [], total: 0 };
+  }
   try {
     const whereClause: {
       projectId: number;

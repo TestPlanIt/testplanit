@@ -1,34 +1,11 @@
 import { GetObjectCommand } from "@aws-sdk/client-s3";
 import { authenticateRequest } from "~/lib/api-token-auth";
 import { getS3Client } from "~/lib/s3Client";
+import { isInlineContentType } from "~/lib/storageUploads";
 import { getServerAuthSession } from "~/server/auth";
 import { NextRequest, NextResponse } from "next/server";
 import { Readable } from "stream";
 import { withRequestRouting } from "~/lib/db/requestRouting";
-
-// Types the app renders inline when the URL is opened directly. Anything else
-// (HTML, SVG, XML, scripts, archives…) is served as a download so uploaded
-// content can never run as a page on the app origin.
-const INLINE_CONTENT_TYPES = new Set([
-  "image/png",
-  "image/jpeg",
-  "image/gif",
-  "image/webp",
-  "image/avif",
-  "image/bmp",
-  "image/x-icon",
-  "image/vnd.microsoft.icon",
-  "application/pdf",
-  "text/plain",
-]);
-
-function isInlineContentType(contentType: string): boolean {
-  return (
-    INLINE_CONTENT_TYPES.has(contentType) ||
-    contentType.startsWith("video/") ||
-    contentType.startsWith("audio/")
-  );
-}
 
 function isValidObjectPath(path: string[]): boolean {
   return (

@@ -55,7 +55,8 @@ export class CommentService {
     }
 
     const { baseDb } = await import("~/lib/db");
-    const { buildProjectAccessWhere } = await import("~/lib/project-access");
+    const { userHasProjectAccess } =
+      await import("~/lib/services/projectAccess");
 
     // Fetch the mentioned user records — `access` is the Access enum
     // (ADMIN / PROJECTADMIN / USER / NONE) used to gate the project
@@ -82,23 +83,15 @@ export class CommentService {
     //     so the bell-icon link routes to the case/run/session/milestone.
     //   - no access  → message is a redacted "you were mentioned, but
     //     you don't have access to this project" line, no entity ID.
-    // Reuses the canonical `buildProjectAccessWhere` access predicate
-    // (direct user permissions, group permissions, GLOBAL_ROLE
-    // default-access projects, PROJECTADMIN direct assignment) so the
-    // policy stays in lock-step with the rest of the app.
+    // `userHasProjectAccess` asks the project access rules, so the answer is
+    // the one the mentioned user's project list gives them.
     const accessByUserId = new Map<string, boolean>();
     await Promise.all(
       mentionedUsers.map(async (user) => {
-        const hit = await baseDb.projects.findFirst({
-          where: buildProjectAccessWhere(
-            projectId,
-            user.id,
-            user.access === "ADMIN",
-            user.access === "PROJECTADMIN"
-          ),
-          select: { id: true },
-        });
-        accessByUserId.set(user.id, hit !== null);
+        accessByUserId.set(
+          user.id,
+          await userHasProjectAccess(user, projectId)
+        );
       })
     );
 

@@ -3,9 +3,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { withAuditContext } from "~/lib/auditContextWrappers";
 import { baseDb } from "~/lib/db";
 import {
-  checkPasswordAttemptLimit,
-  clearPasswordAttempts,
-  recordPasswordAttempt,
+  checkSharePasswordAttempts,
+  clearSharePasswordFailures,
+  recordSharePasswordFailure,
 } from "~/lib/rate-limit";
 import { auditAuthEvent } from "~/lib/services/auditLog";
 import {
@@ -44,11 +44,9 @@ const handlePOST = withAuditContext(
         req.headers.get("x-real-ip") ||
         "unknown";
 
-      // Create rate limit identifier (shareKey + IP)
-      const rateLimitId = `${shareKey}:${ipAddress}`;
-
-      // Check rate limit
-      const rateLimit = await checkPasswordAttemptLimit(rateLimitId);
+      // Limited per share link and address, and per share link alone (the
+      // address comes from a header the client can set).
+      const rateLimit = await checkSharePasswordAttempts(shareKey, ipAddress);
       if (!rateLimit.allowed) {
         return NextResponse.json(
           {
@@ -116,10 +114,13 @@ const handlePOST = withAuditContext(
       if (!isValid) {
         // Record failed attempt. Awaited before the re-read below so the
         // updated count reflects this attempt.
-        await recordPasswordAttempt(rateLimitId);
+        await recordSharePasswordFailure(shareKey, ipAddress);
 
         // Get updated rate limit info
-        const updatedRateLimit = await checkPasswordAttemptLimit(rateLimitId);
+        const updatedRateLimit = await checkSharePasswordAttempts(
+          shareKey,
+          ipAddress
+        );
 
         // Audit failed share-link password attempt (brute-force signal per
         // D-05). The attempted password value is NOT logged — only the
@@ -140,7 +141,7 @@ const handlePOST = withAuditContext(
       }
 
       // Password is valid, clear rate limit
-      await clearPasswordAttempts(rateLimitId);
+      await clearSharePasswordFailures(shareKey, ipAddress);
 
       // Audit successful share-link password verification.
       await auditAuthEvent("SHARE_LINK_PASSWORD_VERIFY", null, "", {

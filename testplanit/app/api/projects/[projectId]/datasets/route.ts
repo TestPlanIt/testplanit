@@ -8,9 +8,11 @@ import { withAuditContext } from "~/lib/auditContextWrappers";
 import { baseDb } from "~/lib/db";
 import { paginatedFindManyWithRelations } from "~/lib/paginatedFindMany";
 import { sharedDatasetCreateSchema } from "~/lib/schemas/sharedDatasetCreateSchema";
+import { userHasAreaPermission } from "~/lib/services/areaPermission";
 import { captureAuditEvent } from "~/lib/services/auditLog";
 import { authOptions } from "~/server/auth";
 import { withRequestRouting } from "~/lib/db/requestRouting";
+import { ApplicationArea } from "~/zenstack/models";
 
 /**
  * Project-scoped shared-dataset list + create endpoint.
@@ -140,22 +142,25 @@ const handlePOST = withAuditContext(
       const body = await request.json();
       const data = sharedDatasetCreateSchema.parse(body);
 
-      // First verify the user can READ this project via the enhanced client.
-      // The DataSet @@deny chain inherits read access from the project, so
-      // findFirst returning null means the caller has no business creating a
-      // shared dataset here. This replaces the @@deny('create') validation
-      // which can't run in ZenStack v2 against a null `ownerCase` relation —
-      // the policy expression `ownerCaseId != null && ownerCase.projectId !=
-      // projectId` is logically null-safe via &&, but the runtime Zod
-      // validator dereferences `ownerCase` regardless and rejects the null.
-      // We use the raw `baseDb` client only for the create itself; the read
-      // gate above is the access check.
+      // The create below uses `baseDb`, which skips the access rules, so the
+      // route checks what the DataSet rule would: the user opens the project
+      // and has Add/Edit on Shared Steps there.
       const db = await getEnhancedDb(session);
       const project = await db.projects.findFirst({
         where: { id: projectId, isDeleted: false },
         select: { id: true },
       });
       if (!project) {
+        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      }
+      if (
+        !(await userHasAreaPermission(
+          session.user.id,
+          projectId,
+          ApplicationArea.SharedSteps,
+          "canAddEdit"
+        ))
+      ) {
         return NextResponse.json({ error: "Forbidden" }, { status: 403 });
       }
 

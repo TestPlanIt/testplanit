@@ -15,7 +15,8 @@
  */
 
 import { baseDb as db } from "@/lib/db";
-import { IntegrationProvider, ProjectAccessType } from "~/zenstack/models";
+import { IntegrationProvider } from "~/zenstack/models";
+import { userHasProjectAccess } from "~/lib/services/projectAccess";
 import { createHmac, timingSafeEqual } from "crypto";
 
 /** CORS headers shared by the Forge endpoints (mirrors `test-info`). */
@@ -51,19 +52,19 @@ export async function authenticateForgeIntegration(
     where: {
       provider: IntegrationProvider.JIRA,
       isDeleted: false,
+      forgeApiKey: { not: null },
     },
     select: {
       id: true,
-      settings: true,
+      forgeApiKey: true,
     },
   });
 
-  const match = jiraIntegrations.find((integration) => {
-    const settings = integration.settings as Record<string, unknown> | null;
-    const storedKey = settings?.forgeApiKey as string | undefined;
-    if (!storedKey) return false;
-    return constantTimeCompare(storedKey, apiKey);
-  });
+  const match = jiraIntegrations.find(
+    (integration) =>
+      !!integration.forgeApiKey &&
+      constantTimeCompare(integration.forgeApiKey, apiKey)
+  );
 
   return match ? { id: match.id } : null;
 }
@@ -117,61 +118,14 @@ export async function resolveForgeUser(identity: {
 }
 
 /**
- * Whether `user` may generate/create test cases in `projectId`. Mirrors the
- * project-access where clause used by `/api/llm/generate-test-cases` so the
- * Forge path enforces exactly the same access paths (direct user permissions,
- * group permissions, GLOBAL_ROLE default, and PROJECTADMIN assignment).
+ * Whether `user` may open `projectId`: the same answer the project list gives
+ * them in TestPlanIt (see `userHasProjectAccess`).
  */
 export async function forgeUserHasProjectAccess(
   user: ForgeUser,
   projectId: number
 ): Promise<boolean> {
-  const isAdmin = user.access === "ADMIN";
-  const isProjectAdmin = user.access === "PROJECTADMIN";
-
-  const where = isAdmin
-    ? { id: projectId, isDeleted: false }
-    : {
-        id: projectId,
-        isDeleted: false,
-        OR: [
-          {
-            userPermissions: {
-              some: {
-                userId: user.id,
-                accessType: { not: ProjectAccessType.NO_ACCESS },
-              },
-            },
-          },
-          {
-            groupPermissions: {
-              some: {
-                group: {
-                  assignedUsers: {
-                    some: { userId: user.id },
-                  },
-                },
-                accessType: { not: ProjectAccessType.NO_ACCESS },
-              },
-            },
-          },
-          {
-            defaultAccessType: ProjectAccessType.GLOBAL_ROLE,
-          },
-          ...(isProjectAdmin
-            ? [
-                {
-                  assignedUsers: {
-                    some: { userId: user.id },
-                  },
-                },
-              ]
-            : []),
-        ],
-      };
-
-  const project = await db.projects.findFirst({ where, select: { id: true } });
-  return !!project;
+  return userHasProjectAccess(user, projectId);
 }
 
 /**

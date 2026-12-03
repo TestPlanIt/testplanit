@@ -24,8 +24,10 @@ import GoogleProvider from "next-auth/providers/google";
 
 import { updateAuditContext } from "~/lib/auditContext";
 import { authorizePasskey } from "~/lib/passkey";
+import { checkRateLimit } from "~/lib/auth-security";
 import {
   authorizePasswordlessComplete,
+  isMagicLinkSignInEnabled,
   isPasswordlessDeviceBoundEnabled,
 } from "~/lib/passwordless";
 import { getCachedSessionUser, touchLastActive } from "~/lib/session-cache";
@@ -664,7 +666,12 @@ export async function getAuthOptions(): Promise<NextAuthOptions> {
                 linkToken: { type: "text" },
                 code: { type: "text" },
               },
-              authorize: authorizePasswordlessComplete(db),
+              // Off while Magic Link is turned off in Admin → Authentication,
+              // including for sign-ins requested before it was.
+              authorize: async (credentials: any, req: any) =>
+                (await isMagicLinkSignInEnabled(db))
+                  ? authorizePasswordlessComplete(db)(credentials, req)
+                  : null,
             }),
           ]
         : []),
@@ -1086,6 +1093,8 @@ export const authOptions: NextAuthOptions = {
   ] as any[],
 };
 
+const TOO_MANY_2FA_ATTEMPTS = "Too many 2FA attempts";
+
 function authorize(db: DbClient) {
   return async (
     credentials:
@@ -1117,6 +1126,25 @@ function authorize(db: DbClient) {
 
         if (!pendingAuth?.twoFactorPending) {
           throw new Error("Invalid pending auth token");
+        }
+
+        // Five codes a minute per user. The pending token can be replayed for
+        // its five minutes, so without a limit a six-digit code falls to
+        // guessing. Shares its budget with /api/auth/two-factor/verify, so the
+        // two ways in cannot be alternated for more guesses.
+        if (
+          !(await checkRateLimit(`2fa-verify:${pendingAuth.userId}`, {
+            windowMs: 60000,
+            maxAttempts: 5,
+          }))
+        ) {
+          auditAuthEvent(
+            "LOGIN_FAILED",
+            pendingAuth.userId,
+            pendingAuth.email,
+            { reason: "2fa_rate_limited", provider: "credentials" }
+          ).catch(console.error);
+          throw new Error(TOO_MANY_2FA_ATTEMPTS);
         }
 
         const user = await db.user.findUnique({
@@ -1206,7 +1234,11 @@ function authorize(db: DbClient) {
           name: user.name,
         };
       } catch (error) {
-        if (error instanceof Error && error.message === "Invalid 2FA code") {
+        if (
+          error instanceof Error &&
+          (error.message === "Invalid 2FA code" ||
+            error.message === TOO_MANY_2FA_ATTEMPTS)
+        ) {
           throw error;
         }
         throw new Error("2FA verification failed");

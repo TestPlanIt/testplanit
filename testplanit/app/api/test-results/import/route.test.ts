@@ -8,7 +8,7 @@ vi.mock("~/server/auth", () => ({
 }));
 
 vi.mock("~/lib/api-token-auth", () => ({
-  authenticateApiToken: vi.fn(),
+  authenticateApiTokenForMethod: vi.fn(),
 }));
 
 vi.mock("@/lib/db", () => {
@@ -152,7 +152,7 @@ vi.mock("~/lib/services/testResultsParser", () => ({
   },
 }));
 
-import { authenticateApiToken } from "~/lib/api-token-auth";
+import { authenticateApiTokenForMethod } from "~/lib/api-token-auth";
 import { baseDb } from "@/lib/db";
 import { userHasAreaPermission } from "~/lib/services/areaPermission";
 import { routeToIteration } from "~/lib/services/junitIterationRouter";
@@ -612,7 +612,7 @@ describe("Test Results Import API Route", () => {
   describe("Authentication", () => {
     it("returns 401 in stream when no session and no API token", async () => {
       (getServerAuthSession as any).mockResolvedValue(null);
-      (authenticateApiToken as any).mockResolvedValue({
+      (authenticateApiTokenForMethod as any).mockResolvedValue({
         authenticated: false,
         error: "No token",
         errorCode: "NO_TOKEN",
@@ -625,9 +625,22 @@ describe("Test Results Import API Route", () => {
       expect(response.status).toBe(401);
     });
 
+    it("returns 403 for a read-only API token", async () => {
+      (getServerAuthSession as any).mockResolvedValue(null);
+      (authenticateApiTokenForMethod as any).mockResolvedValue({
+        authenticated: false,
+        error: "Token is read-only; write operations are not permitted.",
+        errorCode: "READ_ONLY_TOKEN",
+      });
+
+      const response = await POST(createFormDataRequest(new FormData()));
+      expect(response.status).toBe(403);
+      expect((await response.json()).code).toBe("READ_ONLY_TOKEN");
+    });
+
     it("allows access with valid API token when no session", async () => {
       (getServerAuthSession as any).mockResolvedValue(null);
-      (authenticateApiToken as any).mockResolvedValue({
+      (authenticateApiTokenForMethod as any).mockResolvedValue({
         authenticated: true,
         userId: "api-user-456",
       });
@@ -681,7 +694,7 @@ describe("Test Results Import API Route", () => {
 
     it("returns 403 for an API token user without Test Runs add/edit", async () => {
       (getServerAuthSession as any).mockResolvedValue(null);
-      (authenticateApiToken as any).mockResolvedValue({
+      (authenticateApiTokenForMethod as any).mockResolvedValue({
         authenticated: true,
         userId: "api-user-456",
       });

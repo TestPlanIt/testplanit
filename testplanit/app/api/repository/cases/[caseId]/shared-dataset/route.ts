@@ -11,9 +11,11 @@ import {
   SKIP_MAPPING_SENTINEL,
   sharedDatasetAssignmentSchema,
 } from "~/lib/schemas/sharedDatasetAssignmentSchema";
+import { userHasAreaPermission } from "~/lib/services/areaPermission";
 import { captureAuditEvent } from "~/lib/services/auditLog";
 import { authOptions } from "~/server/auth";
 import { withRequestRouting } from "~/lib/db/requestRouting";
+import { ApplicationArea } from "~/zenstack/models";
 
 /**
  * Per-case shared-dataset assignment endpoint.
@@ -169,16 +171,25 @@ const handlePUT = withAuditContext(
 
       const db = await getEnhancedDb(session);
 
-      // The enhanced client enforces write access on the case via the
-      // assignment model's @@allow chain. We still read the case row to
-      // discover its projectId for the cross-project comparison and to
-      // surface a precise 404.
+      // The write below uses `baseDb`, which skips the access rules, so the
+      // route checks Add/Edit on the Test Case Repository itself, the case
+      // editor's gate.
       const testCase = await db.repositoryCases.findFirst({
-        where: { id: caseId, isDeleted: false },
+        where: { id: caseId, isDeleted: false, project: { isDeleted: false } },
         select: { id: true, projectId: true, name: true },
       });
       if (!testCase) {
         return NextResponse.json({ error: "Not found" }, { status: 404 });
+      }
+      if (
+        !(await userHasAreaPermission(
+          session.user.id,
+          testCase.projectId,
+          ApplicationArea.TestCaseRepository,
+          "canAddEdit"
+        ))
+      ) {
+        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
       }
 
       const sharedDataSet = await db.dataSet.findFirst({
@@ -385,6 +396,16 @@ const handleDELETE = withAuditContext(
       });
       if (!existing) {
         return NextResponse.json({ error: "Not found" }, { status: 404 });
+      }
+      if (
+        !(await userHasAreaPermission(
+          session.user.id,
+          existing.case.projectId,
+          ApplicationArea.TestCaseRepository,
+          "canAddEdit"
+        ))
+      ) {
+        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
       }
 
       await baseDb.$transaction(async (tx) => {

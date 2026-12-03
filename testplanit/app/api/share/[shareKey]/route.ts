@@ -4,8 +4,14 @@ import { getServerSession, type Session } from "next-auth";
 import { NextRequest, NextResponse } from "next/server";
 import { withAuditContext } from "~/lib/auditContextWrappers";
 import { baseDb } from "~/lib/db";
+import {
+  checkSharePasswordAttempts,
+  clearSharePasswordFailures,
+  recordSharePasswordFailure,
+} from "~/lib/rate-limit";
 import { frozenReportMeta } from "~/lib/reports/frozenReportMeta";
 import { verifyShareAccessToken } from "~/lib/shareAccessToken";
+import { viewerHasShareAccess } from "~/lib/shareViewerAccess";
 import { NotificationService } from "~/lib/services/notificationService";
 import { authOptions } from "~/server/auth";
 import { withRequestRouting } from "~/lib/db/requestRouting";
@@ -44,6 +50,43 @@ async function resolveProjectName(shareLink: {
     select: { name: true },
   });
   return project?.name ?? null;
+}
+
+/**
+ * Checks a password sent with the request itself. It counts against the same
+ * attempt limits as password-verify, so this route is no way around them.
+ * Returns the refusal to send, or null when the password is right.
+ */
+async function refusePassword(
+  req: NextRequest,
+  shareKey: string,
+  password: string,
+  passwordHash: string
+): Promise<NextResponse | null> {
+  const ipAddress =
+    req.headers.get("x-forwarded-for")?.split(",")[0].trim() ||
+    req.headers.get("x-real-ip") ||
+    "unknown";
+
+  const rateLimit = await checkSharePasswordAttempts(shareKey, ipAddress);
+  if (!rateLimit.allowed) {
+    return NextResponse.json(
+      {
+        error: "Too many failed attempts. Please try again later.",
+        rateLimited: true,
+        resetAt: rateLimit.resetAt,
+      },
+      { status: 429 }
+    );
+  }
+
+  if (!(await bcrypt.compare(password, passwordHash))) {
+    await recordSharePasswordFailure(shareKey, ipAddress);
+    return NextResponse.json({ error: "Invalid password" }, { status: 401 });
+  }
+
+  await clearSharePasswordFailures(shareKey, ipAddress);
+  return null;
 }
 
 /** A saved report is private: only the user who saved it can open it. */
@@ -182,11 +225,6 @@ const handlePOST = withAuditContext(
               id: true,
               name: true,
               createdBy: true,
-              userPermissions: {
-                where: session?.user?.id
-                  ? { userId: session.user.id }
-                  : undefined,
-              },
             },
           },
           createdBy: {
@@ -243,11 +281,10 @@ const handlePOST = withAuditContext(
         }
 
         // Check if user has project access (or if it's a cross-project report)
-        const hasProjectAccess =
-          session.user.access === "ADMIN" ||
-          !shareLink.project || // Cross-project reports accessible to all authenticated users
-          shareLink.project.createdBy === session.user.id ||
-          shareLink.project.userPermissions.length > 0;
+        const hasProjectAccess = await viewerHasShareAccess(
+          session.user,
+          shareLink
+        );
 
         if (!hasProjectAccess) {
           return NextResponse.json(
@@ -267,11 +304,10 @@ const handlePOST = withAuditContext(
         );
         // Check if user has project access (bypass password)
         if (session) {
-          const hasProjectAccess =
-            session.user.access === "ADMIN" ||
-            !shareLink.project || // Cross-project reports accessible to all authenticated users
-            shareLink.project.createdBy === session.user.id ||
-            shareLink.project.userPermissions.length > 0;
+          const hasProjectAccess = await viewerHasShareAccess(
+            session.user,
+            shareLink
+          );
 
           if (!hasProjectAccess && !hasValidToken) {
             // User is logged in but doesn't have project access, require password
@@ -282,17 +318,13 @@ const handlePOST = withAuditContext(
               );
             }
 
-            // Verify password
-            const isValid = await bcrypt.compare(
+            const refusal = await refusePassword(
+              req,
+              shareKey,
               password,
               shareLink.passwordHash
             );
-            if (!isValid) {
-              return NextResponse.json(
-                { error: "Invalid password" },
-                { status: 401 }
-              );
-            }
+            if (refusal) return refusal;
           }
           // User has project access, bypass password
         } else {
@@ -306,17 +338,13 @@ const handlePOST = withAuditContext(
               );
             }
 
-            // Verify password
-            const isValid = await bcrypt.compare(
+            const refusal = await refusePassword(
+              req,
+              shareKey,
               password,
               shareLink.passwordHash
             );
-            if (!isValid) {
-              return NextResponse.json(
-                { error: "Invalid password" },
-                { status: 401 }
-              );
-            }
+            if (refusal) return refusal;
           }
         }
       }

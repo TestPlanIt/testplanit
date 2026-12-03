@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 
 export interface IterationBulkToolbarProps {
   selectedCount: number;
+  /** Add/Edit on Test Run Results; marking iterations records results. */
+  canRecordResults: boolean;
   onSkip: () => void;
   onCancel: () => void;
 }
@@ -19,6 +21,7 @@ export interface IterationBulkToolbarProps {
  */
 export function IterationBulkToolbar({
   selectedCount,
+  canRecordResults,
   onSkip,
   onCancel,
 }: IterationBulkToolbarProps) {
@@ -38,6 +41,7 @@ export function IterationBulkToolbar({
         variant="outline"
         size="sm"
         onClick={onSkip}
+        disabled={!canRecordResults}
         data-testid="iteration-bulk-skip"
       >
         <Plus className="h-4 w-4" />

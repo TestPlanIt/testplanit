@@ -7,6 +7,26 @@ function safeDecode(value: string): string {
 }
 
 /**
+ * Whether `key` names an object inside `folder` (for example
+ * "uploads/attachments"). Empty, "." and ".." segments, backslashes and NULs
+ * are refused, so a key cannot leave the folder on a backend that normalizes
+ * paths.
+ */
+export function isStorageKeyInFolder(key: string, folder: string): boolean {
+  const prefix = folder.endsWith("/") ? folder : `${folder}/`;
+  if (!key.startsWith(prefix) || key.length === prefix.length) return false;
+  return key
+    .split("/")
+    .every(
+      (segment) =>
+        segment.length > 0 &&
+        segment !== "." &&
+        segment !== ".." &&
+        !/[\\\0]/.test(segment)
+    );
+}
+
+/**
  * Map a stored file URL (an attachment's `url`, an editor media `src`) to an
  * object key in this instance's storage bucket, or null when the URL does not
  * point at our storage. Recognized shapes:

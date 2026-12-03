@@ -1,5 +1,6 @@
 "use server";
 
+import { actionUserInProject } from "~/lib/auth/actionAccess";
 import { getProjectEffectiveMemberIds } from "~/lib/services/projectMembers";
 
 /**
@@ -10,5 +11,6 @@ import { getProjectEffectiveMemberIds } from "~/lib/services/projectMembers";
 export async function getProjectEffectiveMembers(
   projectId: number
 ): Promise<string[]> {
+  if (!(await actionUserInProject(projectId))) return [];
   return getProjectEffectiveMemberIds(projectId);
 }

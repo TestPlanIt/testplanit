@@ -107,41 +107,42 @@ describe("authorizeProjectMilestoneSyncAdmin", () => {
     expect(baseDb.projects.findFirst).not.toHaveBeenCalled();
   });
 
-  it("rejects (403) a plain project MEMBER that authorizeProjectImport would have ALLOWED", async () => {
+  it("rejects (403) a plain project member in both checks", async () => {
+    // The import dialog sits on the project's integration settings, which
+    // open for the project's admins only, so both gates now ask the same
+    // ladder and a plain member passes neither.
     mockValidMapping();
-    // authorizeProjectImport's own member check passes (baseDb.projects.findFirst
-    // is called twice in this flow — once by authorizeProjectImport's member
-    // check, once by the admin gate). Both calls resolve via the same mock;
-    // simulate: base membership check finds the project (any member allowed),
-    // but the STRICTER admin-only query (this test's actual target) finds
-    // nothing because the mocked implementation below distinguishes by query
-    // shape isn't practical here, so we mock sequential calls explicitly.
-    // Three total baseDb.projects.findFirst calls happen across this test:
-    // (1) authorizeProjectMilestoneSyncAdmin's internal authorizeProjectImport
-    //     member check — allowed, (2) the stricter admin gate — not an admin,
-    // (3) the standalone authorizeProjectImport baseline call below — allowed.
-    (baseDb.projects.findFirst as any)
-      .mockResolvedValueOnce({ id: PROJECT_ID }) // authorizeProjectImport member check: allowed
-      .mockResolvedValueOnce({ id: PROJECT_ID }) // admin gate: project exists
-      .mockResolvedValueOnce({ id: PROJECT_ID }); // baseline authorizeProjectImport call: allowed
-    (isProjectAdminFor as any).mockResolvedValue(false); // admin gate: not an admin
+    (baseDb.projects.findFirst as any).mockResolvedValue({ id: PROJECT_ID });
+    (isProjectAdminFor as any).mockResolvedValue(false);
 
     const result = await authorizeProjectMilestoneSyncAdmin(
       session({ id: "user-1", access: "USER" }),
       INTEGRATION_ID,
       MAPPING_ID
     );
-
     expect(result.ok).toBe(false);
     expect(result.status).toBe(403);
     expect(isProjectAdminFor).toHaveBeenCalledWith("user-1", PROJECT_ID);
-    // Confirm the SAME user was in fact allowed by authorizeProjectImport.
-    const baseline = await authorizeProjectImport(
+
+    const importResult = await authorizeProjectImport(
       session({ id: "user-1", access: "USER" }),
       INTEGRATION_ID,
       MAPPING_ID
     );
-    expect(baseline.ok).toBe(true);
+    expect(importResult).toMatchObject({ ok: false, status: 403 });
+  });
+
+  it("refuses an import into a deleted or missing project", async () => {
+    mockValidMapping();
+    (baseDb.projects.findFirst as any).mockResolvedValue(null);
+    (isProjectAdminFor as any).mockResolvedValue(true);
+
+    const result = await authorizeProjectImport(
+      session({ id: "project-admin-1", access: "USER" }),
+      INTEGRATION_ID,
+      MAPPING_ID
+    );
+    expect(result).toMatchObject({ ok: false, status: 403 });
   });
 
   it("allows a member the project-admin ladder admits (creator, Settings-bit role, assigned PROJECTADMIN)", async () => {

@@ -47,7 +47,6 @@ async function handlePOST(request: NextRequest) {
   // ── Authentication (session, else API token) ──────────────────────────────
   const session = await getServerAuthSession();
   let userId: string | undefined = session?.user?.id;
-  let userAccess: string | null | undefined = session?.user?.access;
 
   if (!userId) {
     const token = extractBearerToken(request);
@@ -63,7 +62,6 @@ async function handlePOST(request: NextRequest) {
       );
     }
     userId = apiAuth.userId;
-    userAccess = apiAuth.access;
   }
 
   if (!userId) {
@@ -84,10 +82,7 @@ async function handlePOST(request: NextRequest) {
   const { projectId, caseIds, templateId, outputMode } = body;
 
   // ── Project access ────────────────────────────────────────────────────────
-  const hasAccess = await userHasProjectAccess(
-    { id: userId, access: userAccess },
-    projectId
-  );
+  const hasAccess = await userHasProjectAccess({ id: userId }, projectId);
   if (!hasAccess) {
     return NextResponse.json(
       { error: "Project not found or access denied" },

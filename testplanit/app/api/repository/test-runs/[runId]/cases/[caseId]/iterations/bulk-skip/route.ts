@@ -15,6 +15,7 @@ import {
   type RollupStatus,
 } from "~/lib/services/iterationRollup";
 import { captureAuditEvent } from "~/lib/services/auditLog";
+import { userCanMutateResults } from "~/lib/services/resultGuards";
 import { assertDependencyGateOpen } from "~/lib/services/dependencyGate";
 import { isDependencyGateError } from "~/lib/utils/errors";
 import {
@@ -143,14 +144,16 @@ const handlePOST = withAuditContext(
           id: caseId,
           testRunId: runId,
           isDeleted: false,
-          testRun: { isDeleted: false },
+          testRun: { isDeleted: false, project: { isDeleted: false } },
         },
         select: {
           id: true,
           repositoryCaseId: true,
+          assignedToId: true,
           testRun: {
             select: {
               projectId: true,
+              createdById: true,
               isCompleted: true,
               project: { select: { enforceCaseDependencies: true } },
             },
@@ -160,6 +163,23 @@ const handlePOST = withAuditContext(
       });
       if (!runCase) {
         return NextResponse.json({ error: "Not found" }, { status: 404 });
+      }
+
+      // Skipping records results, so it needs what recording one needs.
+      if (
+        !(await userCanMutateResults(
+          session.user.id,
+          runCase.testRun.projectId,
+          {
+            testRunCreatedById: runCase.testRun.createdById,
+            assignedToId: runCase.assignedToId,
+          }
+        ))
+      ) {
+        return NextResponse.json(
+          { error: "Permission denied", code: "PERMISSION_DENIED" },
+          { status: 403 }
+        );
       }
 
       // A completed run is frozen. The writes below run on the raw client, so

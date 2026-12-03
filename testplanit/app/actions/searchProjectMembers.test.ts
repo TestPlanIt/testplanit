@@ -1,5 +1,22 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+type ActionUser = { id: string; access: string };
+const actionAccess = vi.hoisted(() => ({
+  actionUser: vi.fn(async (): Promise<ActionUser | null> => ({
+    id: "user-1",
+    access: "USER",
+  })),
+  actionUserInProject: vi.fn(async (): Promise<ActionUser | null> => ({
+    id: "user-1",
+    access: "USER",
+  })),
+  actionUserAdministering: vi.fn(async (): Promise<ActionUser | null> => ({
+    id: "user-1",
+    access: "ADMIN",
+  })),
+}));
+vi.mock("~/lib/auth/actionAccess", () => actionAccess);
+
 // Mock getProjectEffectiveMembers first
 const mockGetProjectEffectiveMembers = vi.fn();
 vi.mock("./getProjectEffectiveMembers", () => ({
@@ -265,6 +282,13 @@ describe("searchProjectMembers", () => {
           take: 1,
         })
       );
+    });
+  });
+  it("answers nothing to a caller the action does not let in", async () => {
+    actionAccess.actionUserInProject.mockResolvedValueOnce(null);
+    expect(await searchProjectMembers(1, "", 0, 10)).toEqual({
+      results: [],
+      total: 0,
     });
   });
 });

@@ -5,9 +5,11 @@ import { getEnhancedDb } from "~/lib/auth/utils";
 import { updateAuditContext } from "~/lib/auditContext";
 import { withAuditContext } from "~/lib/auditContextWrappers";
 import { baseDb } from "~/lib/db";
+import { userHasAreaPermission } from "~/lib/services/areaPermission";
 import { captureAuditEvent } from "~/lib/services/auditLog";
 import { authOptions } from "~/server/auth";
 import { withRequestRouting } from "~/lib/db/requestRouting";
+import { ApplicationArea } from "~/zenstack/models";
 
 /**
  * Project-scoped shared dataset detail + soft-delete endpoint.
@@ -139,11 +141,25 @@ const handleDELETE = withAuditContext(
           projectId,
           isShared: true,
           isDeleted: false,
+          project: { isDeleted: false },
         },
         select: { id: true, name: true },
       });
       if (!dataset) {
         return NextResponse.json({ error: "Not found" }, { status: 404 });
+      }
+
+      // The writes below bypass the access rules, so check Delete on Shared
+      // Steps here (the DataSet rule's area).
+      if (
+        !(await userHasAreaPermission(
+          session.user.id,
+          projectId,
+          ApplicationArea.SharedSteps,
+          "canDelete"
+        ))
+      ) {
+        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
       }
 
       const assignmentCount = await db.caseSharedDataSetAssignment.count({

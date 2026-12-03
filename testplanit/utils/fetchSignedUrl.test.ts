@@ -125,8 +125,11 @@ describe("fetchSignedUrl", () => {
 
     expect(result).toBe(expectedBaseUrl);
     expect(mockFetch).toHaveBeenCalledTimes(2);
-    // Check first call args
-    expect(mockFetch).toHaveBeenNthCalledWith(1, apiEndpoint);
+    // Check first call args: the file's type goes to the signer
+    expect(mockFetch).toHaveBeenNthCalledWith(
+      1,
+      `${apiEndpoint}?contentType=image%2Fjpeg`
+    );
     // Check second call args
     expect(mockFetch).toHaveBeenNthCalledWith(2, mockSignedUrl, {
       method: "PUT",
@@ -137,10 +140,34 @@ describe("fetchSignedUrl", () => {
     });
   });
 
+  it("sends back exactly the headers the URL was signed with", async () => {
+    const file = createMockFile("report.html", "text/html", 1024);
+    const mockSignedUrl = "https://s3.bucket/upload/report.html?sig=xyz";
+    const signedHeaders = {
+      "Content-Type": "text/html",
+      "Content-Disposition": "attachment",
+    };
+    mockFetch.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        success: { url: mockSignedUrl, headers: signedHeaders },
+      }),
+    });
+    mockFetch.mockResolvedValueOnce({ ok: true });
+
+    await fetchSignedUrl(file, apiEndpoint);
+
+    expect(mockFetch).toHaveBeenNthCalledWith(2, mockSignedUrl, {
+      method: "PUT",
+      body: file,
+      headers: signedHeaders,
+    });
+  });
+
   it("should use prependString when fetching signed URL", async () => {
     const file = createMockFile("image.jpg", "image/jpeg", 1024);
     const prepend = "user/data/";
-    const expectedApiUrl = `${apiEndpoint}?prependString=${prepend}`;
+    const expectedApiUrl = `${apiEndpoint}?contentType=image%2Fjpeg&prependString=user%2Fdata%2F`;
     const mockSignedUrl =
       "https://s3.bucket/upload/image.jpg?sig=xyz&expiry=123";
 
@@ -379,7 +406,10 @@ describe("fetchSignedUrl", () => {
       expect(result).toBe("https://s3.bucket/upload/image.jpg");
       expect(mockFetch).toHaveBeenCalledTimes(2);
       // First call: get presigned URL
-      expect(mockFetch).toHaveBeenNthCalledWith(1, "/api/get-docimage-url");
+      expect(mockFetch).toHaveBeenNthCalledWith(
+        1,
+        "/api/get-docimage-url?contentType=image%2Fjpeg"
+      );
       // Second call: PUT to S3
       expect(mockFetch).toHaveBeenNthCalledWith(2, mockSignedUrl, {
         method: "PUT",

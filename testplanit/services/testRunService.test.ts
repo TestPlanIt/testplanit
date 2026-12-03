@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // Mock rawDb
 const mockFindMany = vi.fn();
 const mockUpdate = vi.fn();
+const mockRunFindUnique = vi.fn();
+const mockActionUserInProject = vi.fn();
 
 vi.mock("~/lib/rawDb", () => ({
   rawDb: {
@@ -10,9 +12,18 @@ vi.mock("~/lib/rawDb", () => ({
       findMany: (...args: any[]) => mockFindMany(...args),
     },
     testRuns: {
+      findUnique: (...args: any[]) => mockRunFindUnique(...args),
       update: (...args: any[]) => mockUpdate(...args),
     },
   },
+}));
+
+vi.mock("~/lib/auth/actionAccess", () => ({
+  actionUserInProject: (...args: any[]) => mockActionUserInProject(...args),
+}));
+
+vi.mock("./testRunSearch", () => ({
+  syncTestRunToElasticsearch: vi.fn().mockResolvedValue(undefined),
 }));
 
 import { updateTestRunForecast } from "./testRunService";
@@ -20,10 +31,44 @@ import { updateTestRunForecast } from "./testRunService";
 describe("testRunService", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockRunFindUnique.mockResolvedValue({ projectId: 7 });
+    mockActionUserInProject.mockResolvedValue({ id: "user-1" });
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  describe("caller checks", () => {
+    it("does nothing for a caller who cannot open the run's project", async () => {
+      mockActionUserInProject.mockResolvedValue(null);
+
+      await updateTestRunForecast(1);
+
+      expect(mockRunFindUnique).toHaveBeenCalledWith({
+        where: { id: 1 },
+        select: { projectId: true },
+      });
+      expect(mockActionUserInProject).toHaveBeenCalledWith(7);
+      expect(mockFindMany).not.toHaveBeenCalled();
+      expect(mockUpdate).not.toHaveBeenCalled();
+    });
+
+    it("does nothing for a run that does not exist", async () => {
+      mockRunFindUnique.mockResolvedValue(null);
+
+      await updateTestRunForecast(1);
+
+      expect(mockActionUserInProject).not.toHaveBeenCalled();
+      expect(mockUpdate).not.toHaveBeenCalled();
+    });
+
+    it("ignores a run id that is not an integer", async () => {
+      await updateTestRunForecast({ gt: 0 } as unknown as number);
+
+      expect(mockRunFindUnique).not.toHaveBeenCalled();
+      expect(mockUpdate).not.toHaveBeenCalled();
+    });
   });
 
   describe("updateTestRunForecast", () => {

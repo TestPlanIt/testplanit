@@ -87,26 +87,29 @@ export async function fetchSignedUrl(
 
       return result.success!.url;
     } else {
-      // Standard presigned URL approach (for public S3/MinIO)
-      const urlWithPrepend = prependString
-        ? `${apiEndpoint}?prependString=${prependString}`
-        : apiEndpoint;
+      // Standard presigned URL approach (for public S3/MinIO). The signed URL
+      // fixes the stored headers, so the PUT sends back exactly those.
+      const params = new URLSearchParams({ contentType: file.type });
+      if (prependString) params.set("prependString", prependString);
 
-      const signedUrlResponse = await fetch(urlWithPrepend);
+      const signedUrlResponse = await fetch(
+        `${apiEndpoint}?${params.toString()}`
+      );
       if (!signedUrlResponse.ok) {
         throw new Error(`HTTP error! status: ${signedUrlResponse.status}`);
       }
       const signedUrlData = await signedUrlResponse.json();
       if (signedUrlData.error) throw new Error(signedUrlData.error);
 
-      const { url } = signedUrlData.success;
+      const { url, headers } = signedUrlData.success as {
+        url: string;
+        headers?: Record<string, string>;
+      };
 
       const uploadResponse = await fetch(url, {
         method: "PUT",
         body: file,
-        headers: {
-          "Content-Type": file.type,
-        },
+        headers: headers ?? { "Content-Type": file.type },
       });
 
       if (!uploadResponse.ok) {

@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   txDataSetUpdate: vi.fn(),
   txAssignmentFindMany: vi.fn(),
   txAssignmentDelete: vi.fn(),
+  userHasAreaPermission: vi.fn(),
   // Cast through unknown so the wrapper can call `mocks.captureAuditEvent(...args)`
   // with an `any[]` arg list while preserving the resolved-promise return.
   captureAuditEvent: vi.fn(async () => undefined) as unknown as ReturnType<
@@ -45,6 +46,10 @@ vi.mock("~/lib/db", () => ({
         },
       }),
   },
+}));
+
+vi.mock("~/lib/services/areaPermission", () => ({
+  userHasAreaPermission: mocks.userHasAreaPermission,
 }));
 
 vi.mock("~/lib/services/auditLog", () => ({
@@ -175,6 +180,43 @@ describe("GET /api/projects/[projectId]/datasets/[dataSetId]", () => {
 describe("DELETE /api/projects/[projectId]/datasets/[dataSetId]", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.userHasAreaPermission.mockResolvedValue(true);
+  });
+
+  it("looks the dataset up outside the trash, in a live project", async () => {
+    (getServerSession as any).mockResolvedValue(mockSession);
+    mocks.dataSetFindFirst.mockResolvedValue(null);
+    await DELETE(...buildDelete("1", "7"));
+    expect(mocks.dataSetFindFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          id: 7,
+          projectId: 1,
+          isShared: true,
+          isDeleted: false,
+          project: { isDeleted: false },
+        },
+      })
+    );
+  });
+
+  it("returns 403 and changes nothing without Delete on Shared Steps", async () => {
+    (getServerSession as any).mockResolvedValue(mockSession);
+    mocks.dataSetFindFirst.mockResolvedValue({ id: 7, name: "Test users" });
+    mocks.assignmentCount.mockResolvedValue(2);
+    mocks.userHasAreaPermission.mockResolvedValue(false);
+
+    const res = await DELETE(...buildDelete("1", "7", "?confirm=true"));
+
+    expect(res.status).toBe(403);
+    expect(mocks.userHasAreaPermission).toHaveBeenCalledWith(
+      "user-1",
+      1,
+      "SharedSteps",
+      "canDelete"
+    );
+    expect(mocks.txDataSetUpdate).not.toHaveBeenCalled();
+    expect(mocks.txAssignmentDelete).not.toHaveBeenCalled();
   });
 
   it("returns 401 when unauthenticated", async () => {

@@ -207,12 +207,10 @@ async function checkDatabase(): Promise<ServiceCheck> {
       responseTime: Date.now() - startTime,
     };
   } catch (error) {
+    // The driver's message (host, user, database) stays in the log: this
+    // route is public.
     console.error("Database health check failed:", error);
-    return {
-      status: "error",
-      message:
-        error instanceof Error ? error.message : "Unknown database error",
-    };
+    return { status: "error", message: "Database check failed" };
   }
 }
 
@@ -233,10 +231,7 @@ async function checkRedis(): Promise<ServiceCheck> {
     };
   } catch (error) {
     console.error("Redis health check failed:", error);
-    return {
-      status: "error",
-      message: error instanceof Error ? error.message : "Unknown Redis error",
-    };
+    return { status: "error", message: "Redis/Valkey check failed" };
   }
 }
 
@@ -259,11 +254,7 @@ async function checkElasticsearch(): Promise<ServiceCheck> {
     };
   } catch (error) {
     console.error("Elasticsearch health check failed:", error);
-    return {
-      status: "error",
-      message:
-        error instanceof Error ? error.message : "Unknown Elasticsearch error",
-    };
+    return { status: "error", message: "Elasticsearch check failed" };
   }
 }
 
@@ -297,9 +288,6 @@ async function checkStorage(): Promise<ServiceCheck> {
     };
   } catch (error) {
     console.error("Storage health check failed:", error);
-    return {
-      status: "error",
-      message: error instanceof Error ? error.message : "Unknown storage error",
-    };
+    return { status: "error", message: "Storage check failed" };
   }
 }

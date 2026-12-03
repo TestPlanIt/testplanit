@@ -128,7 +128,7 @@ describe("buildSharedReportPayload", () => {
 
     const result = await buildSharedReportPayload({
       config: {
-        reportType: "test-execution",
+        reportType: "cross-project-test-execution",
         dimensions: ["status"],
         metrics: ["testResults"],
       },
@@ -140,7 +140,7 @@ describe("buildSharedReportPayload", () => {
       { value: "status", label: "status" },
     ]);
     expect(mockFetch.mock.calls[0][0]).toBe(
-      "http://app.test/api/report-builder/test-execution"
+      "http://app.test/api/report-builder/cross-project-test-execution"
     );
   });
 
@@ -319,13 +319,71 @@ describe("buildSharedReportPayload", () => {
 
     await buildSharedReportPayload({
       config: { reportType: "test-execution", dimensions: [], metrics: [] },
-      projectId: null,
+      projectId: 7,
       authHeaders: {},
     });
 
     expect(mockFetch.mock.calls[0][0]).toBe(
-      "http://container-1:3000/api/report-builder/test-execution"
+      "http://container-1:3000/api/report-builder/test-execution?projectId=7"
     );
+  });
+
+  it("refuses a project report without a project, before any request", async () => {
+    const result = await buildSharedReportPayload({
+      config: {
+        reportType: "test-execution",
+        projectId: 99,
+        dimensions: [],
+        metrics: [],
+      },
+      projectId: null,
+      authHeaders: {},
+    });
+
+    expect(result).toEqual({
+      ok: false,
+      status: 400,
+      error: "This report needs a project",
+    });
+    expect(mockFetch).not.toHaveBeenCalled();
+  });
+
+  it("runs a project report on the given project, never the stored one", async () => {
+    mockFetch
+      .mockResolvedValueOnce(respond(metadata))
+      .mockResolvedValueOnce(respond({ results: [] }));
+
+    await buildSharedReportPayload({
+      config: {
+        reportType: "test-execution",
+        projectId: 99,
+        dimensions: [],
+        metrics: [],
+      },
+      projectId: 7,
+      authHeaders: {},
+    });
+
+    expect(JSON.parse(mockFetch.mock.calls[1][1].body).projectId).toBe(7);
+  });
+
+  it("keeps a cross-project report's stored parameters", async () => {
+    mockFetch
+      .mockResolvedValueOnce(respond(metadata))
+      .mockResolvedValueOnce(respond({ results: [] }));
+
+    await buildSharedReportPayload({
+      config: {
+        reportType: "cross-project-test-execution",
+        projectId: 5,
+        dimensions: [],
+        metrics: [],
+      },
+      projectId: null,
+      authHeaders: {},
+    });
+
+    expect(JSON.parse(mockFetch.mock.calls[1][1].body).projectId).toBe(5);
   });
 });
 

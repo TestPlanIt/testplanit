@@ -24,6 +24,13 @@ vi.mock("~/lib/db", () => ({
   },
 }));
 
+vi.mock("~/lib/services/projectAccess", () => ({
+  userHasProjectAccess: vi.fn(),
+}));
+
+// The password limits run on the in-memory fallback.
+vi.mock("~/lib/valkey", () => ({ default: null }));
+
 vi.mock("bcrypt", () => ({
   default: {
     compare: vi.fn(),
@@ -41,8 +48,10 @@ import { getServerSession } from "next-auth";
 import { getAuditContext, type AuditContext } from "~/lib/auditContext";
 import { baseDb } from "~/lib/db";
 import { expectAuditRowComplete } from "~/lib/testing/auditAssertions";
+import { _resetForTesting as resetPasswordLimits } from "~/lib/rate-limit";
 import { createShareAccessToken } from "~/lib/shareAccessToken";
 import { NotificationService } from "~/lib/services/notificationService";
+import { userHasProjectAccess } from "~/lib/services/projectAccess";
 import { GET, POST } from "./route";
 
 const createGetRequest = (
@@ -87,7 +96,6 @@ const mockShareLink = {
     id: 10,
     name: "My Project",
     createdBy: "user-1",
-    userPermissions: [],
   },
   createdBy: {
     id: "user-1",
@@ -203,6 +211,8 @@ describe("GET /api/share/[shareKey]", () => {
 describe("POST /api/share/[shareKey]", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    resetPasswordLimits();
+    (userHasProjectAccess as any).mockResolvedValue(false);
     (baseDb.shareLinkAccessLog.create as any).mockResolvedValue({});
     (baseDb.shareLink.update as any).mockResolvedValue({});
     (baseDb.auditLog.create as any).mockResolvedValue({});
@@ -294,6 +304,7 @@ describe("POST /api/share/[shareKey]", () => {
     (getServerSession as any).mockResolvedValue({
       user: { id: "user-1", access: "USER" },
     });
+    (userHasProjectAccess as any).mockResolvedValue(true);
     (baseDb.shareLink.findUnique as any).mockResolvedValue({
       ...mockShareLink,
       mode: "AUTHENTICATED",
@@ -321,7 +332,6 @@ describe("POST /api/share/[shareKey]", () => {
       project: {
         ...mockShareLink.project,
         createdBy: "someone-else",
-        userPermissions: [],
       },
     });
 
@@ -390,7 +400,6 @@ describe("POST /api/share/[shareKey]", () => {
       ...mockShareLink,
       mode: "PASSWORD_PROTECTED",
       passwordHash: "$2b$10$hashvalue",
-      project: { ...mockShareLink.project, userPermissions: [] },
     });
 
     const [req, ctx] = createPostRequest("abc123", {
@@ -399,6 +408,80 @@ describe("POST /api/share/[shareKey]", () => {
     const response = await POST(req, ctx);
 
     expect(response.status).toBe(200);
+  });
+
+  it("refuses AUTHENTICATED mode to a signed-in user who cannot open the project", async () => {
+    (getServerSession as any).mockResolvedValue({
+      user: { id: "blocked", access: "USER" },
+    });
+    (baseDb.shareLink.findUnique as any).mockResolvedValue({
+      ...mockShareLink,
+      mode: "AUTHENTICATED",
+    });
+
+    const [req, ctx] = createPostRequest("abc123", {});
+    const response = await POST(req, ctx);
+
+    expect(response.status).toBe(403);
+    expect(userHasProjectAccess).toHaveBeenCalledWith({ id: "blocked" }, 10);
+    expect(baseDb.shareLinkAccessLog.create).not.toHaveBeenCalled();
+  });
+
+  it("keeps an AUTHENTICATED cross-project report to system admins", async () => {
+    const crossProject = {
+      ...mockShareLink,
+      mode: "AUTHENTICATED",
+      projectId: null,
+      project: null,
+      entityConfig: { reportType: "cross-project-test-execution" },
+    };
+    (baseDb.shareLink.findUnique as any).mockResolvedValue(crossProject);
+
+    (getServerSession as any).mockResolvedValue({
+      user: { id: "member", access: "USER" },
+    });
+    const [req, ctx] = createPostRequest("abc123", {});
+    expect((await POST(req, ctx)).status).toBe(403);
+
+    (getServerSession as any).mockResolvedValue({
+      user: { id: "admin", access: "ADMIN" },
+    });
+    const [req2, ctx2] = createPostRequest("abc123", {});
+    expect((await POST(req2, ctx2)).status).toBe(200);
+  });
+
+  it("asks a signed-in non-admin for the password of a password-protected cross-project report", async () => {
+    (getServerSession as any).mockResolvedValue({
+      user: { id: "member", access: "USER" },
+    });
+    (baseDb.shareLink.findUnique as any).mockResolvedValue({
+      ...mockShareLink,
+      mode: "PASSWORD_PROTECTED",
+      passwordHash: "$2b$10$hashvalue",
+      projectId: null,
+      project: null,
+    });
+
+    const [req, ctx] = createPostRequest("abc123", {});
+    const response = await POST(req, ctx);
+
+    expect(response.status).toBe(401);
+    expect((await response.json()).requiresPassword).toBe(true);
+  });
+
+  it("lets a signed-in user who can open the project skip the password", async () => {
+    (getServerSession as any).mockResolvedValue({
+      user: { id: "member", access: "USER" },
+    });
+    (userHasProjectAccess as any).mockResolvedValue(true);
+    (baseDb.shareLink.findUnique as any).mockResolvedValue({
+      ...mockShareLink,
+      mode: "PASSWORD_PROTECTED",
+      passwordHash: "$2b$10$hashvalue",
+    });
+
+    const [req, ctx] = createPostRequest("abc123", {});
+    expect((await POST(req, ctx)).status).toBe(200);
   });
 
   it("returns 401 for PASSWORD_PROTECTED mode with wrong password", async () => {
@@ -418,6 +501,76 @@ describe("POST /api/share/[shareKey]", () => {
 
     expect(response.status).toBe(401);
     expect(data.error).toBe("Invalid password");
+  });
+
+  it("stops checking passwords sent here after five failures from one address", async () => {
+    (getServerSession as any).mockResolvedValue(null);
+    (baseDb.shareLink.findUnique as any).mockResolvedValue({
+      ...mockShareLink,
+      mode: "PASSWORD_PROTECTED",
+      passwordHash: "$2b$10$hashvalue",
+    });
+    (bcrypt.compare as any).mockResolvedValue(false);
+
+    for (let i = 0; i < 5; i++) {
+      const [req, ctx] = createPostRequest("abc123", { password: `guess${i}` });
+      expect((await POST(req, ctx)).status).toBe(401);
+    }
+
+    (bcrypt.compare as any).mockResolvedValue(true);
+    const [req, ctx] = createPostRequest("abc123", { password: "right" });
+    const response = await POST(req, ctx);
+
+    expect(response.status).toBe(429);
+    expect((await response.json()).rateLimited).toBe(true);
+    expect(bcrypt.compare).toHaveBeenCalledTimes(5);
+  });
+
+  it("limits the link when each guess claims a different address", async () => {
+    (getServerSession as any).mockResolvedValue(null);
+    (baseDb.shareLink.findUnique as any).mockResolvedValue({
+      ...mockShareLink,
+      mode: "PASSWORD_PROTECTED",
+      passwordHash: "$2b$10$hashvalue",
+    });
+    (bcrypt.compare as any).mockResolvedValue(false);
+
+    const guessFrom = (address: string) =>
+      POST(
+        new NextRequest("http://localhost/api/share/abc123", {
+          method: "POST",
+          body: JSON.stringify({ password: "guess" }),
+          headers: {
+            "Content-Type": "application/json",
+            "x-forwarded-for": address,
+          },
+        }),
+        { params: Promise.resolve({ shareKey: "abc123" }) }
+      );
+
+    for (let i = 0; i < 25; i++) {
+      expect((await guessFrom(`198.51.100.${i}`)).status).toBe(401);
+    }
+    expect((await guessFrom("203.0.113.200")).status).toBe(429);
+  });
+
+  it("counts a wrong password from a signed-in user without project access", async () => {
+    (getServerSession as any).mockResolvedValue({
+      user: { id: "member", access: "USER" },
+    });
+    (baseDb.shareLink.findUnique as any).mockResolvedValue({
+      ...mockShareLink,
+      mode: "PASSWORD_PROTECTED",
+      passwordHash: "$2b$10$hashvalue",
+    });
+    (bcrypt.compare as any).mockResolvedValue(false);
+
+    for (let i = 0; i < 5; i++) {
+      const [req, ctx] = createPostRequest("abc123", { password: `guess${i}` });
+      expect((await POST(req, ctx)).status).toBe(401);
+    }
+    const [req, ctx] = createPostRequest("abc123", { password: "again" });
+    expect((await POST(req, ctx)).status).toBe(429);
   });
 
   it("allows PASSWORD_PROTECTED mode with correct password", async () => {
@@ -474,6 +627,7 @@ describe("POST /api/share/[shareKey]", () => {
         access: "USER",
       },
     });
+    (userHasProjectAccess as any).mockResolvedValue(true);
     (baseDb.shareLink.findUnique as any).mockResolvedValue({
       ...mockShareLink,
       mode: "AUTHENTICATED",

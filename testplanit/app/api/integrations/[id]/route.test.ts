@@ -255,3 +255,75 @@ describe("PUT for an OAuth integration someone has signed in to", () => {
     expect(data.settings).toEqual({ baseUrl: "https://op.example.org" });
   });
 });
+
+describe("PUT /api/integrations/[id] Forge app key", () => {
+  const KEY = `tpi_forge_${"A1b2".repeat(12)}`;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    getServerSessionMock.mockResolvedValue({ user: { id: "user-1" } });
+    userFindUniqueMock.mockResolvedValue({ access: "ADMIN" });
+    integrationUpdateMock.mockResolvedValue({ id: 3 });
+    integrationFindUniqueMock.mockResolvedValue({
+      provider: "JIRA",
+      credentials: null,
+      settings: { baseUrl: "https://jira.example.com" },
+    });
+  });
+
+  const put = (body: Record<string, unknown>) =>
+    PUT(
+      new NextRequest("http://localhost:3000/api/integrations/3", {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+      }),
+      params
+    );
+
+  it("stores a new key in its own column", async () => {
+    const response = await put({ forgeApiKey: KEY });
+
+    expect(response.status).toBe(200);
+    const { data } = integrationUpdateMock.mock.calls[0]![0];
+    expect(data.forgeApiKey).toBe(KEY);
+    expect(data.settings).toBeUndefined();
+  });
+
+  it("never writes a key into the settings", async () => {
+    await put({
+      settings: { baseUrl: "https://jira.example.com", forgeApiKey: KEY },
+    });
+
+    const { data } = integrationUpdateMock.mock.calls[0]![0];
+    expect(data.settings).toEqual({ baseUrl: "https://jira.example.com" });
+    expect(data.forgeApiKey).toBeUndefined();
+  });
+
+  it("keeps the stored key when none is sent", async () => {
+    await put({ name: "Renamed" });
+
+    const { data } = integrationUpdateMock.mock.calls[0]![0];
+    expect("forgeApiKey" in data).toBe(false);
+  });
+
+  it("refuses a key that is not a generated one", async () => {
+    const response = await put({ forgeApiKey: "guessable" });
+
+    expect(response.status).toBe(400);
+    expect(integrationUpdateMock).not.toHaveBeenCalled();
+  });
+
+  it("ignores a key for a provider other than Jira", async () => {
+    integrationFindUniqueMock.mockResolvedValue({
+      provider: "GITHUB",
+      credentials: null,
+      settings: {},
+    });
+
+    await put({ forgeApiKey: KEY });
+
+    const { data } = integrationUpdateMock.mock.calls[0]![0];
+    expect("forgeApiKey" in data).toBe(false);
+  });
+});

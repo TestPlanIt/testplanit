@@ -1,10 +1,11 @@
-import { ApplicationArea, ProjectAccessType } from "~/zenstack/models";
+import { ApplicationArea } from "~/zenstack/models";
 import { getServerSession } from "next-auth";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod/v4";
 import { withAuditContext } from "~/lib/auditContextWrappers";
 import { baseDb } from "~/lib/db";
 import { userHasAreaPermission } from "~/lib/services/areaPermission";
+import { userHasProjectAccess } from "~/lib/services/projectAccess";
 import { authOptions } from "~/server/auth";
 import { withRequestRouting } from "~/lib/db/requestRouting";
 
@@ -12,65 +13,6 @@ const createProjectIntegrationSchema = z.object({
   integrationId: z.number(),
   config: z.record(z.string(), z.any()).optional(),
 });
-
-// Helper function to build project access where clause
-function buildProjectAccessWhere(
-  projectId: number,
-  userId: string,
-  isAdmin: boolean,
-  isProjectAdmin: boolean
-) {
-  if (isAdmin) {
-    return { id: projectId, isDeleted: false };
-  }
-
-  return {
-    id: projectId,
-    isDeleted: false,
-    OR: [
-      // Direct user permissions
-      {
-        userPermissions: {
-          some: {
-            userId: userId,
-            accessType: { not: ProjectAccessType.NO_ACCESS },
-          },
-        },
-      },
-      // Group permissions
-      {
-        groupPermissions: {
-          some: {
-            group: {
-              assignedUsers: {
-                some: {
-                  userId: userId,
-                },
-              },
-            },
-            accessType: { not: ProjectAccessType.NO_ACCESS },
-          },
-        },
-      },
-      // Project default GLOBAL_ROLE (any authenticated user with a role)
-      {
-        defaultAccessType: ProjectAccessType.GLOBAL_ROLE,
-      },
-      // Direct assignment to project with PROJECTADMIN access
-      ...(isProjectAdmin
-        ? [
-            {
-              assignedUsers: {
-                some: {
-                  userId: userId,
-                },
-              },
-            },
-          ]
-        : []),
-    ],
-  };
-}
 
 async function handleGET(
   request: NextRequest,
@@ -85,22 +27,10 @@ async function handleGET(
     const { projectId: projectIdParam } = await params;
     const projectId = parseInt(projectIdParam);
 
-    // Check if user has access to this project
-    const isAdmin = session.user.access === "ADMIN";
-    const isProjectAdmin = session.user.access === "PROJECTADMIN";
-
-    const projectAccessWhere = buildProjectAccessWhere(
-      projectId,
-      session.user.id,
-      isAdmin,
-      isProjectAdmin
-    );
-
-    const project = await baseDb.projects.findFirst({
-      where: projectAccessWhere,
-    });
-
-    if (!project) {
+    if (
+      Number.isNaN(projectId) ||
+      !(await userHasProjectAccess(session.user, projectId))
+    ) {
       return NextResponse.json({ error: "Project not found" }, { status: 404 });
     }
 

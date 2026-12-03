@@ -4,7 +4,6 @@ import { PromptResolver } from "@/lib/llm/services/prompt-resolver.service";
 import type { LlmRequest } from "@/lib/llm/types";
 import { baseDb } from "@/lib/db";
 import { getCurrentTenantId } from "~/lib/multiTenantDb";
-import { ProjectAccessType } from "~/zenstack/models";
 import { getServerSession } from "next-auth";
 import { NextRequest, NextResponse } from "next/server";
 import { authOptions } from "~/server/auth";
@@ -32,6 +31,7 @@ import {
 } from "~/lib/llm/context-images";
 import { readContextImages } from "~/lib/llm/context-image-stash";
 import { withRequestRouting } from "~/lib/db/requestRouting";
+import { userHasProjectAccess } from "~/lib/services/projectAccess";
 
 /** Token budget for the style exemplars folded into each expand prompt. */
 const EXPAND_EXEMPLAR_TOKEN_BUDGET = 1500;
@@ -138,44 +138,12 @@ async function handlePOST(req: NextRequest) {
       try {
         keepAlive(controller);
 
-        const isAdmin = session.user.access === "ADMIN";
-        const isProjectAdmin = session.user.access === "PROJECTADMIN";
-
-        const projectAccessWhere = isAdmin
-          ? { id: projectId, isDeleted: false }
-          : {
-              id: projectId,
-              isDeleted: false,
-              OR: [
-                {
-                  userPermissions: {
-                    some: {
-                      userId: session.user.id,
-                      accessType: { not: ProjectAccessType.NO_ACCESS },
-                    },
-                  },
-                },
-                {
-                  groupPermissions: {
-                    some: {
-                      group: {
-                        assignedUsers: { some: { userId: session.user.id } },
-                      },
-                      accessType: { not: ProjectAccessType.NO_ACCESS },
-                    },
-                  },
-                },
-                { defaultAccessType: ProjectAccessType.GLOBAL_ROLE },
-                ...(isProjectAdmin
-                  ? [{ assignedUsers: { some: { userId: session.user.id } } }]
-                  : []),
-              ],
-            };
-
-        const project = await baseDb.projects.findFirst({
-          where: projectAccessWhere,
-          select: { id: true },
-        });
+        const project = (await userHasProjectAccess(session.user, projectId))
+          ? await baseDb.projects.findFirst({
+              where: { id: projectId, isDeleted: false },
+              select: { id: true },
+            })
+          : null;
 
         if (!project) {
           send(controller, {

@@ -157,6 +157,17 @@ export function useAutoTagJob(persistKey?: string): UseAutoTagJobReturn {
     const poll = async () => {
       try {
         const res = await apiFetch(`/api/auto-tag/status/${jobId}`);
+        if (res.status === 404) {
+          // The job expired, or was started by someone else: forget it.
+          if (persistKey) clearPersistedJobId(persistKey);
+          if (intervalRef.current) {
+            clearInterval(intervalRef.current);
+            intervalRef.current = null;
+          }
+          setJobId(null);
+          setStatus("idle");
+          return;
+        }
         if (!res.ok) {
           throw new Error(`Status check failed (${res.status})`);
         }

@@ -164,7 +164,7 @@ const processor = async (
     switch (job.data.entityType) {
       case "repositoryCase": {
         const entities = await db.repositoryCases.findMany({
-          where: { id: { in: ids } },
+          where: { id: { in: ids }, projectId: job.data.projectId },
           select: {
             id: true,
             name: true,
@@ -185,7 +185,7 @@ const processor = async (
       }
       case "testRun": {
         const entities = await db.testRuns.findMany({
-          where: { id: { in: ids } },
+          where: { id: { in: ids }, projectId: job.data.projectId },
           select: {
             id: true,
             name: true,
@@ -204,7 +204,7 @@ const processor = async (
       }
       case "session": {
         const entities = await db.sessions.findMany({
-          where: { id: { in: ids } },
+          where: { id: { in: ids }, projectId: job.data.projectId },
           select: { id: true, name: true, tags: { select: { name: true } } },
         });
         for (const e of entities) {

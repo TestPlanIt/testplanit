@@ -8,9 +8,10 @@
 // (which the AuthCtx change widened for group-GLOBAL_ROLE members) does NOT leak
 // into write access.
 //
-// Two nuances are asserted deliberately, matching the rules verbatim:
-//   - Group GLOBAL_ROLE grants update/delete but NOT create (the create rule
-//     only admits group SPECIFIC_ROLE). This asymmetry predates the refactor.
+// Two nuances are asserted deliberately:
+//   - A group GLOBAL_ROLE grant creates as well as updates, as the permission
+//     ladder the UI asks does (the create rule used to admit only group
+//     SPECIFIC_ROLE grants).
 //   - A group member whose global role lacks TestRuns canAddEdit/canDelete can
 //     READ a run but cannot UPDATE it — the role.rolePermissions negative case,
 //     now evaluated from the AuthCtx rather than a subquery.
@@ -306,11 +307,12 @@ describeIntegration("write authorization under AuthCtx", () => {
     );
   });
 
-  // --- Nuance: group GLOBAL_ROLE grants update/delete but NOT create ---
+  // --- A group GLOBAL_ROLE grant creates as well, as the permission ladder
+  // (and so the UI) allows ---
 
-  it("group GLOBAL_ROLE member (writer) is still DENIED create — create admits only SPECIFIC_ROLE groups", async () => {
+  it("group GLOBAL_ROLE member (writer) may create", async () => {
     expect(await isDenied(() => tryCreate(fixture!.groupGlobalWriter))).toBe(
-      true
+      false
     );
   });
 

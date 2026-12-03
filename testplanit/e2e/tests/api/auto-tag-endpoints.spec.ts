@@ -106,17 +106,64 @@ test.describe("Auto-Tag API Endpoints", () => {
       });
     });
 
+    test("returns 404 for a case that belongs to another project", async ({
+      request,
+      baseURL,
+      api,
+    }) => {
+      const ts = Date.now();
+      let projectId: number | undefined;
+      let otherCaseId: number | undefined;
+      await test.step("Create two projects with a case in the second", async () => {
+        projectId = await api.createProject(`E2E AutoTag Scope A ${ts}`);
+        const otherProjectId = await api.createProject(
+          `E2E AutoTag Scope B ${ts}`
+        );
+        const folderId = await api.getRootFolderId(otherProjectId);
+        otherCaseId = await api.createTestCase(
+          otherProjectId,
+          folderId,
+          `Auto Tag Other Case ${ts}`
+        );
+      });
+
+      await test.step("Submit the other project's case under the first project", async () => {
+        const response = await request.post(`${baseURL}/api/auto-tag/submit`, {
+          data: {
+            entityIds: [otherCaseId!],
+            entityType: "repositoryCase",
+            projectId: projectId!,
+          },
+        });
+        expect(response.status()).toBe(404);
+      });
+    });
+
     test("returns 503 or jobId for valid submit request", async ({
       request,
       baseURL,
+      api,
     }) => {
+      const ts = Date.now();
+      let projectId: number | undefined;
+      let caseId: number | undefined;
+      await test.step("Create a project and a test case to tag", async () => {
+        projectId = await api.createProject(`E2E AutoTag Submit Test ${ts}`);
+        const folderId = await api.getRootFolderId(projectId);
+        caseId = await api.createTestCase(
+          projectId,
+          folderId,
+          `Auto Tag Submit Case ${ts}`
+        );
+      });
+
       let response: APIResponse | undefined;
       await test.step("Submit a valid auto-tag request", async () => {
         response = await request.post(`${baseURL}/api/auto-tag/submit`, {
           data: {
-            entityIds: [1],
+            entityIds: [caseId!],
             entityType: "repositoryCase",
-            projectId: 1,
+            projectId: projectId!,
           },
         });
       });

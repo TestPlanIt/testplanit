@@ -29,77 +29,96 @@ const { auditAuthEvent } = vi.hoisted(() => ({
 }));
 vi.mock("~/lib/services/auditLog", () => ({ auditAuthEvent }));
 
-const { fakeDb, rows, resetFakeDb, userFindUnique } = vi.hoisted(() => {
-  const rows = new Map<string, any>();
-  let seq = 0;
-  const matches = (row: any, where: any): boolean => {
-    if (where.id !== undefined && row.id !== where.id) return false;
-    if (where.email !== undefined) {
-      // Supports both the scalar shorthand and the { equals, mode } filter.
-      const filter =
-        typeof where.email === "object" && where.email !== null
-          ? where.email
-          : { equals: where.email };
-      const ok =
-        filter.mode === "insensitive"
-          ? row.email?.toLowerCase() === filter.equals?.toLowerCase()
-          : row.email === filter.equals;
-      if (!ok) return false;
-    }
-    if (where.status !== undefined && row.status !== where.status) return false;
-    if (
-      where.expiresAt?.lt !== undefined &&
-      !(row.expiresAt < where.expiresAt.lt)
-    )
-      return false;
-    return true;
-  };
-  const userFindUnique = { fn: async (_args: any): Promise<any> => null };
-  const fakeDb = {
-    pendingAuth: {
-      create: async ({ data }: any) => {
-        const row = {
-          id: `pa_${++seq}`,
-          status: "PENDING",
-          attempts: 0,
-          createdAt: new Date(),
-          consumedAt: null,
-          ...data,
-        };
-        rows.set(row.id, row);
-        return { ...row };
+const { fakeDb, rows, resetFakeDb, userFindUnique, magicLink } = vi.hoisted(
+  () => {
+    const rows = new Map<string, any>();
+    let seq = 0;
+    const matches = (row: any, where: any): boolean => {
+      if (where.id !== undefined && row.id !== where.id) return false;
+      if (where.email !== undefined) {
+        // Supports both the scalar shorthand and the { equals, mode } filter.
+        const filter =
+          typeof where.email === "object" && where.email !== null
+            ? where.email
+            : { equals: where.email };
+        const ok =
+          filter.mode === "insensitive"
+            ? row.email?.toLowerCase() === filter.equals?.toLowerCase()
+            : row.email === filter.equals;
+        if (!ok) return false;
+      }
+      if (where.status !== undefined && row.status !== where.status)
+        return false;
+      if (
+        where.expiresAt?.lt !== undefined &&
+        !(row.expiresAt < where.expiresAt.lt)
+      )
+        return false;
+      return true;
+    };
+    const userFindUnique = { fn: async (_args: any): Promise<any> => null };
+    // The Magic Link switch in Admin → Authentication.
+    const magicLink = { enabled: true };
+    const fakeDb = {
+      ssoProvider: {
+        findFirst: async ({ where }: any) =>
+          where.type === "MAGIC_LINK" &&
+          where.enabled === true &&
+          magicLink.enabled
+            ? { id: "magic-link" }
+            : null,
       },
-      findUnique: async ({ where }: any) => {
-        const row = rows.get(where.id);
-        return row ? { ...row } : null;
-      },
-      updateMany: async ({ where, data }: any) => {
-        let count = 0;
-        for (const row of rows.values()) {
-          if (!matches(row, where)) continue;
-          Object.assign(row, data);
-          count++;
-        }
-        return { count };
-      },
-      deleteMany: async ({ where }: any) => {
-        let count = 0;
-        for (const [id, row] of rows.entries()) {
-          if (matches(row, where)) {
-            rows.delete(id);
+      pendingAuth: {
+        create: async ({ data }: any) => {
+          const row = {
+            id: `pa_${++seq}`,
+            status: "PENDING",
+            attempts: 0,
+            createdAt: new Date(),
+            consumedAt: null,
+            ...data,
+          };
+          rows.set(row.id, row);
+          return { ...row };
+        },
+        findUnique: async ({ where }: any) => {
+          const row = rows.get(where.id);
+          return row ? { ...row } : null;
+        },
+        updateMany: async ({ where, data }: any) => {
+          let count = 0;
+          for (const row of rows.values()) {
+            if (!matches(row, where)) continue;
+            Object.assign(row, data);
             count++;
           }
-        }
-        return { count };
+          return { count };
+        },
+        deleteMany: async ({ where }: any) => {
+          let count = 0;
+          for (const [id, row] of rows.entries()) {
+            if (matches(row, where)) {
+              rows.delete(id);
+              count++;
+            }
+          }
+          return { count };
+        },
       },
-    },
-    user: {
-      findUnique: (args: any) => userFindUnique.fn(args),
-      findFirst: async (): Promise<any> => null,
-    },
-  };
-  return { fakeDb, rows, resetFakeDb: () => rows.clear(), userFindUnique };
-});
+      user: {
+        findUnique: (args: any) => userFindUnique.fn(args),
+        findFirst: async (): Promise<any> => null,
+      },
+    };
+    return {
+      fakeDb,
+      rows,
+      resetFakeDb: () => rows.clear(),
+      userFindUnique,
+      magicLink,
+    };
+  }
+);
 
 vi.mock("~/server/db", () => ({ db: fakeDb }));
 
@@ -149,6 +168,7 @@ beforeEach(() => {
   sendPasswordlessEmail.mockClear();
   auditAuthEvent.mockClear();
   userFindUnique.fn = async () => null;
+  magicLink.enabled = true;
 });
 
 describe("anti-enumeration (ACCEPTANCE #7)", () => {
@@ -328,5 +348,37 @@ describe("feature flag", () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ enabled: false });
     expect(rows.size).toBe(0);
+  });
+});
+
+describe("Magic Link switch", () => {
+  it("refuses while Magic Link is turned off, and sends nothing", async () => {
+    magicLink.enabled = false;
+    userFindUnique.fn = async () => activeUser;
+
+    const res = await POST(
+      makePost({ email: "real@example.com", csrfToken: CSRF_TOKEN })
+    );
+
+    expect(res.status).toBe(403);
+    expect(rows.size).toBe(0);
+    expect(res.headers.getSetCookie().join()).not.toContain(
+      "tpi.passwordless-verifier"
+    );
+    await flush();
+    expect(sendPasswordlessEmail).not.toHaveBeenCalled();
+  });
+
+  it("answers the same 403 for unknown addresses", async () => {
+    magicLink.enabled = false;
+
+    const res = await POST(
+      makePost({ email: "ghost@example.com", csrfToken: CSRF_TOKEN })
+    );
+
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({
+      error: "Magic link sign-in is not enabled",
+    });
   });
 });

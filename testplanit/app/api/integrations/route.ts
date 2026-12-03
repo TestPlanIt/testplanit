@@ -4,6 +4,10 @@ import { IntegrationStatus } from "~/zenstack/models";
 import { getServerSession } from "next-auth/next";
 import { NextRequest, NextResponse } from "next/server";
 import { withAuditContext } from "~/lib/auditContextWrappers";
+import {
+  parseForgeApiKeyInput,
+  withoutForgeApiKey,
+} from "~/lib/integrations/forgeApiKey";
 import { authOptions } from "~/server/auth";
 import { withRequestRouting } from "~/lib/db/requestRouting";
 
@@ -81,6 +85,11 @@ const handlePOST = withAuditContext(async (request: NextRequest) => {
       );
     }
 
+    const forgeApiKey = parseForgeApiKeyInput(body.forgeApiKey);
+    if (!forgeApiKey.ok) {
+      return NextResponse.json({ error: forgeApiKey.error }, { status: 400 });
+    }
+
     // Reject only if an ACTIVE row already exists with this name. A
     // soft-deleted row gets resurrected by the upsert below — without
     // that path, a plain create against a soft-deleted name 23505s and
@@ -109,7 +118,12 @@ const handlePOST = withAuditContext(async (request: NextRequest) => {
       // are stored in the clear, but they are required for the adapter to
       // reach the instance at all — dropping them here left every new
       // integration unable to build a request.
-      ...(settings !== undefined ? { settings } : {}),
+      ...(settings !== undefined
+        ? { settings: withoutForgeApiKey(settings) }
+        : {}),
+      ...(type === "JIRA" && forgeApiKey.value
+        ? { forgeApiKey: forgeApiKey.value }
+        : {}),
       // An integration is only ACTIVE once something has vouched for it: a
       // passing connection test on create, or a completed OAuth handshake.
       // Defaulting to ACTIVE marked OAuth2 rows connected before any token

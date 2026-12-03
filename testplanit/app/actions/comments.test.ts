@@ -11,6 +11,10 @@ const {
 } = vi.hoisted(() => ({
   mockGetServerAuthSession: vi.fn(),
   mockDb: {
+    repositoryCases: { findFirst: vi.fn() },
+    testRuns: { findFirst: vi.fn() },
+    sessions: { findFirst: vi.fn() },
+    milestones: { findFirst: vi.fn() },
     comment: {
       create: vi.fn(),
       findUnique: vi.fn(),
@@ -40,6 +44,11 @@ vi.mock("~/lib/services/commentService", () => ({
   CommentService: mockCommentService,
 }));
 
+const mockUserHasProjectAccess = vi.hoisted(() => vi.fn());
+vi.mock("~/lib/services/projectAccess", () => ({
+  userHasProjectAccess: mockUserHasProjectAccess,
+}));
+
 vi.mock("next/cache", () => ({
   revalidatePath: mockRevalidatePath,
 }));
@@ -61,6 +70,80 @@ describe("comments actions", () => {
     vi.clearAllMocks();
     mockIsValidTipTapContent.mockReturnValue(true);
     mockExtractMentionedUserIds.mockReturnValue([]);
+    mockUserHasProjectAccess.mockResolvedValue(true);
+    for (const model of [
+      mockDb.repositoryCases,
+      mockDb.testRuns,
+      mockDb.sessions,
+      mockDb.milestones,
+    ]) {
+      model.findFirst.mockResolvedValue({ projectId: 1 });
+    }
+  });
+
+  describe("project checks", () => {
+    beforeEach(() => {
+      mockGetServerAuthSession.mockResolvedValue({ user: { id: "user-1" } });
+    });
+
+    it("refuses a comment on an item from another project", async () => {
+      mockDb.repositoryCases.findFirst.mockResolvedValue({ projectId: 2 });
+
+      const result = await createComment({
+        content: { type: "doc", content: [] },
+        projectId: 1,
+        repositoryCaseId: 5,
+      });
+
+      expect(result).toEqual({ success: false, error: "Not found" });
+      expect(mockDb.comment.create).not.toHaveBeenCalled();
+    });
+
+    it("refuses a comment in a project the user cannot open", async () => {
+      mockUserHasProjectAccess.mockResolvedValue(false);
+
+      const result = await createComment({
+        content: { type: "doc", content: [] },
+        projectId: 1,
+        testRunId: 5,
+      });
+
+      expect(result).toEqual({ success: false, error: "Not found" });
+      expect(mockDb.comment.create).not.toHaveBeenCalled();
+    });
+
+    it("refuses a comment on a deleted or missing item", async () => {
+      mockDb.sessions.findFirst.mockResolvedValue(null);
+
+      const result = await createComment({
+        content: { type: "doc", content: [] },
+        projectId: 1,
+        sessionId: 5,
+      });
+
+      expect(result).toEqual({ success: false, error: "Not found" });
+    });
+
+    it("lists no comments for an item the user cannot open", async () => {
+      mockUserHasProjectAccess.mockResolvedValue(false);
+
+      const result = await getCommentsForEntity("milestone", 5);
+
+      expect(result).toEqual({ success: false, error: "Not found" });
+      expect(mockDb.comment.findMany).not.toHaveBeenCalled();
+    });
+
+    it("lists only the item's own project's comments", async () => {
+      mockDb.comment.findMany.mockResolvedValue([]);
+
+      await getCommentsForEntity("repositoryCase", 5);
+
+      expect(mockDb.comment.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ projectId: 1, repositoryCaseId: 5 }),
+        })
+      );
+    });
   });
 
   afterEach(() => {

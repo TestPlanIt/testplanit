@@ -9,6 +9,9 @@ const {
   mockFindSimilarCases,
   mockFindMany,
   mockUpsert,
+  mockProjectFindFirst,
+  mockCaseFindFirst,
+  mockUserHasAreaPermission,
 } = vi.hoisted(() => ({
   mockGetServerSession: vi.fn(),
   mockGetCurrentTenantId: vi.fn(),
@@ -16,6 +19,9 @@ const {
   mockFindSimilarCases: vi.fn(),
   mockFindMany: vi.fn(),
   mockUpsert: vi.fn(),
+  mockProjectFindFirst: vi.fn(),
+  mockCaseFindFirst: vi.fn(),
+  mockUserHasAreaPermission: vi.fn(),
 }));
 
 // ─── Mocks ───────────────────────────────────────────────────────────────────
@@ -50,10 +56,18 @@ vi.mock("~/lib/services/duplicateScanService", () => ({
   },
 }));
 
+vi.mock("~/lib/services/areaPermission", () => ({
+  userHasAreaPermission: (...args: any[]) => mockUserHasAreaPermission(...args),
+}));
+
 vi.mock("~/lib/db", () => ({
   baseDb: {
+    projects: {
+      findFirst: (...args: any[]) => mockProjectFindFirst(...args),
+    },
     repositoryCases: {
       findMany: (...args: any[]) => mockFindMany(...args),
+      findFirst: (...args: any[]) => mockCaseFindFirst(...args),
     },
     duplicateScanResult: {
       upsert: (...args: any[]) => mockUpsert(...args),
@@ -97,6 +111,70 @@ describe("POST /api/duplicate-scan/check-new", () => {
     mockFindSimilarCases.mockResolvedValue([]);
     mockFindMany.mockResolvedValue([]);
     mockUpsert.mockResolvedValue({});
+    mockProjectFindFirst.mockResolvedValue({ id: 1 });
+    mockCaseFindFirst.mockImplementation(async ({ where }: any) => ({
+      id: where.id,
+    }));
+    mockUserHasAreaPermission.mockResolvedValue(true);
+  });
+
+  it("returns 403 without searching when the user cannot add cases in the project", async () => {
+    mockUserHasAreaPermission.mockResolvedValue(false);
+
+    const { POST } = await import("./route");
+    const res = await POST(makeRequest({ projectId: 1, name: "Test" }));
+
+    expect(res.status).toBe(403);
+    expect(mockUserHasAreaPermission).toHaveBeenCalledWith(
+      "user-1",
+      1,
+      "TestCaseRepository",
+      "canAddEdit"
+    );
+    expect(mockFindSimilarCases).not.toHaveBeenCalled();
+  });
+
+  it("returns 403 for a project in the trash or missing", async () => {
+    mockProjectFindFirst.mockResolvedValue(null);
+
+    const { POST } = await import("./route");
+    const res = await POST(makeRequest({ projectId: 1, name: "Test" }));
+
+    expect(res.status).toBe(403);
+    expect(mockProjectFindFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: 1, isDeleted: false } })
+    );
+    expect(mockFindSimilarCases).not.toHaveBeenCalled();
+  });
+
+  it("returns 404 and records nothing when the case is not in the project", async () => {
+    mockCaseFindFirst.mockResolvedValue(null);
+    mockFindSimilarCases.mockResolvedValue([makePair(5, 0.9, 10)]);
+
+    const { POST } = await import("./route");
+    const res = await POST(
+      makeRequest({ projectId: 1, caseId: 10, name: "Test" })
+    );
+
+    expect(res.status).toBe(404);
+    expect(mockCaseFindFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 10, projectId: 1, isDeleted: false },
+      })
+    );
+    expect(mockFindSimilarCases).not.toHaveBeenCalled();
+    expect(mockUpsert).not.toHaveBeenCalled();
+  });
+
+  it("only names candidates from the same project", async () => {
+    mockFindSimilarCases.mockResolvedValue([makePair(5)]);
+
+    const { POST } = await import("./route");
+    await POST(makeRequest({ projectId: 1, name: "Test" }));
+
+    expect(mockFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: { in: [5] }, projectId: 1 } })
+    );
   });
 
   it("returns 401 when not authenticated", async () => {

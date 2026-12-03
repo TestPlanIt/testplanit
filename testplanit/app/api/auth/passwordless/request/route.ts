@@ -12,6 +12,7 @@ import {
   encodeVerifierCookie,
   getVerifierCookieName,
   getVerifierCookieOptions,
+  isMagicLinkSignInEnabled,
   isPasswordlessDeviceBoundEnabled,
   validateNextAuthCsrf,
 } from "~/lib/passwordless";
@@ -40,6 +41,13 @@ const handlePOST = withAuditContext(async (req: NextRequest) => {
   if (!isPasswordlessDeviceBoundEnabled()) {
     // Client falls back to the stock EmailProvider flow.
     return NextResponse.json({ enabled: false });
+  }
+
+  if (!(await isMagicLinkSignInEnabled(db))) {
+    return NextResponse.json(
+      { error: "Magic link sign-in is not enabled" },
+      { status: 403 }
+    );
   }
 
   let body: z.infer<typeof RequestSchema>;

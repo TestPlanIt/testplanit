@@ -1,53 +1,35 @@
+import { getUserWithRole } from "~/lib/auth/utils";
 import { baseDb } from "~/lib/db";
-import { ProjectAccessType } from "~/zenstack/models";
+import { getAuthDb } from "~/lib/zenstack";
 
 /**
- * Whether a user (identified by id + global access level) may access a project.
- * This is the same access model the token-authenticated routes and the Forge
- * (Jira panel) endpoints enforce: an ADMIN reaches any project; otherwise the
- * user needs a direct user permission, a group permission, the project's
- * GLOBAL_ROLE default, or (for PROJECTADMIN) an explicit project assignment —
- * all excluding NO_ACCESS.
+ * Whether a user can open a project. It asks the project access rules in
+ * schema.zmodel, so the answer is the one the project list and every project
+ * page get: the user's own role, group grants, the project default, project
+ * admin authority, and a "No access" entry all count the same way.
+ *
+ * A system admin reaches every project that is not deleted. A user whose
+ * system access is None, or who no longer exists, reaches none.
  */
 export async function userHasProjectAccess(
-  user: { id: string; access: string | null | undefined },
+  user: { id: string },
   projectId: number
 ): Promise<boolean> {
-  const isAdmin = user.access === "ADMIN";
-  const isProjectAdmin = user.access === "PROJECTADMIN";
+  const fullUser = await getUserWithRole(user.id);
+  if (!fullUser || fullUser.access === "NONE") return false;
 
-  const where = isAdmin
-    ? { id: projectId, isDeleted: false }
-    : {
-        id: projectId,
-        isDeleted: false,
-        OR: [
-          {
-            userPermissions: {
-              some: {
-                userId: user.id,
-                accessType: { not: ProjectAccessType.NO_ACCESS },
-              },
-            },
-          },
-          {
-            groupPermissions: {
-              some: {
-                group: { assignedUsers: { some: { userId: user.id } } },
-                accessType: { not: ProjectAccessType.NO_ACCESS },
-              },
-            },
-          },
-          { defaultAccessType: ProjectAccessType.GLOBAL_ROLE },
-          ...(isProjectAdmin
-            ? [{ assignedUsers: { some: { userId: user.id } } }]
-            : []),
-        ],
-      };
+  if (fullUser.access === "ADMIN") {
+    const project = await baseDb.projects.findFirst({
+      where: { id: projectId, isDeleted: false },
+      select: { id: true },
+    });
+    return project !== null;
+  }
 
-  const project = await baseDb.projects.findFirst({
-    where,
+  const authDb = await getAuthDb(fullUser);
+  const project = await authDb.projects.findFirst({
+    where: { id: projectId, isDeleted: false },
     select: { id: true },
   });
-  return !!project;
+  return project !== null;
 }

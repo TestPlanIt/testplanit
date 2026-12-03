@@ -230,6 +230,36 @@ describe("editorMediaAttachments", () => {
       expect(await resolveEditorMediaAttachments("just text")).toEqual([]);
       expect(await resolveEditorMediaAttachments(undefined)).toEqual([]);
     });
+
+    it("reads only the keys canReadKey allows", async () => {
+      mockS3Send.mockResolvedValueOnce(s3Response("mine", "image/png"));
+      const canReadKey = vi.fn(async (key: string) =>
+        key.startsWith("uploads/document-images/")
+      );
+
+      const result = await resolveEditorMediaAttachments(
+        docWith(
+          "/api/storage/uploads/attachments/other-project.pdf",
+          "/api/storage/uploads/document-images/5shotpng_1753651200000",
+          `data:image/png;base64,${Buffer.from("inline").toString("base64")}`
+        ),
+        { canReadKey }
+      );
+
+      expect(canReadKey).toHaveBeenCalledWith(
+        "uploads/attachments/other-project.pdf"
+      );
+      expect(canReadKey).toHaveBeenCalledTimes(2);
+      expect(GetObjectCommand).toHaveBeenCalledTimes(1);
+      expect(GetObjectCommand).toHaveBeenCalledWith({
+        Bucket: "test-bucket",
+        Key: "uploads/document-images/5shotpng_1753651200000",
+      });
+      expect(result.map((a) => a.src)).toEqual([
+        "/api/storage/uploads/document-images/5shotpng_1753651200000",
+        `data:image/png;base64,${Buffer.from("inline").toString("base64")}`,
+      ]);
+    });
   });
 
   describe("resolveFormAttachments", () => {
