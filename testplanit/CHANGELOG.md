@@ -1,3 +1,9 @@
+## [1.2.27](https://github.com/TestPlanIt/testplanit/compare/v1.2.26...v1.2.27) (2026-12-03)
+
+### Bug Fixes
+
+* **fields:** keep removed field options removed and stop the seed undoing admin edits ([#787](https://github.com/TestPlanIt/testplanit/issues/787)) ([1e7083f](https://github.com/TestPlanIt/testplanit/commit/1e7083fedb8328bf8608e0e977f8704bffc87f7c))
+
 ## [1.2.26](https://github.com/TestPlanIt/testplanit/compare/v1.2.25...v1.2.26) (2026-12-02)
 
 ### Bug Fixes
