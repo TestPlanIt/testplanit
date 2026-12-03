@@ -347,7 +347,7 @@
     "@types/micromatch": "^4.0.10",
     "@types/multiparty": "^4.2.1",
     "@types/mustache": "^4.2.6",
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "@types/nodemailer": "^8.0.2",
     "@types/papaparse": "^5.5.2",
     "@types/pdf-parse": "^1.1.5",
