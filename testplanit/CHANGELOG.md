@@ -1,3 +1,9 @@
+## [1.2.29](https://github.com/TestPlanIt/testplanit/compare/v1.2.28...v1.2.29) (2026-12-03)
+
+### Bug Fixes
+
+* **security:** close permission gaps in access rules, actions and routes ([0a9c515](https://github.com/TestPlanIt/testplanit/commit/0a9c515a1ee4ecec1b9c7eed653835710849ca5b))
+
 ## [1.2.28](https://github.com/TestPlanIt/testplanit/compare/v1.2.27...v1.2.28) (2026-12-03)
 
 ### Bug Fixes
