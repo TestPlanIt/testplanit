@@ -1,3 +1,9 @@
+## [1.2.28](https://github.com/TestPlanIt/testplanit/compare/v1.2.27...v1.2.28) (2026-12-03)
+
+### Bug Fixes
+
+* **storage:** show files from buckets not named testplanit-* ([#793](https://github.com/TestPlanIt/testplanit/issues/793)) ([6e20560](https://github.com/TestPlanIt/testplanit/commit/6e20560eb6c8bc5c886f6aced39cae2cee142e19))
+
 ## [1.2.27](https://github.com/TestPlanIt/testplanit/compare/v1.2.26...v1.2.27) (2026-12-03)
 
 ### Bug Fixes
