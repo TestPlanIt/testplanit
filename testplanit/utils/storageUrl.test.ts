@@ -134,11 +134,23 @@ describe("getStorageUrlClient", () => {
       );
     });
 
-    it("should handle path without testplanit- prefix", () => {
+    it("should strip a bucket name without the testplanit- prefix", () => {
       const url = "http://minio:9000/other-bucket/uploads/file.png";
-      // Should use full path since it doesn't match testplanit- pattern
+      expect(getStorageUrlClient(url)).toBe("/api/storage/uploads/file.png");
+    });
+
+    it("should strip the default testplanit bucket from a LAN public endpoint", () => {
+      const url =
+        "http://192.168.1.20:9000/testplanit/uploads/attachments/abc_123";
       expect(getStorageUrlClient(url)).toBe(
-        "/api/storage/other-bucket/uploads/file.png"
+        "/api/storage/uploads/attachments/abc_123"
+      );
+    });
+
+    it("should keep a path that has no bucket segment", () => {
+      const url = "http://minio:9000/uploads/project-icons/icon.png";
+      expect(getStorageUrlClient(url)).toBe(
+        "/api/storage/uploads/project-icons/icon.png"
       );
     });
   });

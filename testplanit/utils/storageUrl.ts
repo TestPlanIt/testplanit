@@ -79,9 +79,8 @@ export function getStorageUrlClient(
         objectKey = objectKey.substring(1);
       }
 
-      // Remove bucket name prefix (extract from URL or guess pattern)
-      // Bucket names typically follow pattern: testplanit-{subdomain}
-      const bucketMatch = objectKey.match(/^testplanit-[^/]+\/(.*)/);
+      // Remove the bucket name prefix: every object key starts with uploads/
+      const bucketMatch = objectKey.match(/^[^/]+\/(uploads\/.*)/);
       if (bucketMatch) {
         objectKey = bucketMatch[1];
       }
