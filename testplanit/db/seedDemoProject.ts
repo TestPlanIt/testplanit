@@ -1,5 +1,6 @@
 import { TestRunType } from "~/zenstack/models";
 import { createRawDbClient } from "~/lib/rawDbClient";
+import { SYSTEM_PROJECT_ID } from "../lib/scim/constants";
 
 const db = createRawDbClient();
 
@@ -26,10 +27,20 @@ function tiptapText(text: string) {
  * Documentation, Milestones, Repository Cases, Test Runs, Sessions, and Tags.
  *
  * Uses only existing seeded entities (admin user, default template, workflows, statuses).
- * Idempotent: skips creation if Demo Project already has data.
+ * Only seeded on a fresh install: once projects exist, a renamed or deleted
+ * Demo Project stays that way.
  */
 export async function seedDemoProject() {
   console.log("\n--- Seeding Demo Project ---");
+
+  const existingProject = await db.projects.findFirst({
+    where: { id: { not: SYSTEM_PROJECT_ID } },
+    select: { id: true },
+  });
+  if (existingProject) {
+    console.log("Projects already exist; no Demo Project seeded.");
+    return;
+  }
 
   // --- Look up prerequisite entities ---
 
@@ -307,10 +318,8 @@ export async function seedDemoProject() {
     ],
   });
 
-  const demoProject = await db.projects.upsert({
-    where: { name: "Demo Project" },
-    update: { docs: docsContent, isDemo: true },
-    create: {
+  const demoProject = await db.projects.create({
+    data: {
       name: "Demo Project",
       isDemo: true,
       docs: docsContent,
@@ -318,7 +327,7 @@ export async function seedDemoProject() {
       defaultAccessType: "GLOBAL_ROLE",
     },
   });
-  console.log(`Created/updated Demo Project (ID: ${demoProject.id})`);
+  console.log(`Created Demo Project (ID: ${demoProject.id})`);
 
   // Assign all enabled statuses to the project (required for status dropdowns)
   const allStatuses = await db.status.findMany({
@@ -347,15 +356,6 @@ export async function seedDemoProject() {
     create: { templateId: defaultTemplate.id, projectId: demoProject.id },
   });
   console.log("Assigned Default Template to Demo Project");
-
-  // Check if demo project already has data (idempotency)
-  const existingCases = await db.repositoryCases.count({
-    where: { projectId: demoProject.id, isDeleted: false },
-  });
-  if (existingCases > 0) {
-    console.log("Demo Project already has data - skipping child data creation");
-    return;
-  }
 
   // --- 3. Milestones ---
 
