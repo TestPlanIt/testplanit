@@ -1,3 +1,14 @@
+## [1.3.0-beta.25](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.24...v1.3.0-beta.25) (2026-12-03)
+
+### Features
+
+* **runs:** assign and execute only the untested or manual cases of a run ([dd60cab](https://github.com/TestPlanIt/testplanit/commit/dd60cab3f7ffbd74603419c9caa2da9af3c74bd1))
+
+### Bug Fixes
+
+* **runs:** cover the soft-delete fixes with regression tests ([c8fba81](https://github.com/TestPlanIt/testplanit/commit/c8fba8133e4015145b291c9d8feb56d71da8f396)), closes [#804](https://github.com/TestPlanIt/testplanit/issues/804) [#805](https://github.com/TestPlanIt/testplanit/issues/805)
+* **runs:** stop showing soft-deleted results, attachments and other deleted records ([1021051](https://github.com/TestPlanIt/testplanit/commit/1021051c44832affc9197d4aff993a7da9e53a7e)), closes [#804](https://github.com/TestPlanIt/testplanit/issues/804) [#805](https://github.com/TestPlanIt/testplanit/issues/805)
+
 ## [1.3.0-beta.24](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.23...v1.3.0-beta.24) (2026-12-03)
 
 ### Bug Fixes
