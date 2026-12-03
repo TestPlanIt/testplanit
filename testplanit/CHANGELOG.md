@@ -1,3 +1,16 @@
+## [1.3.0-beta.24](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.23...v1.3.0-beta.24) (2026-12-03)
+
+### Bug Fixes
+
+* **dependencies:** update http-proxy-middleware and websocket-driver versions ([0a2a663](https://github.com/TestPlanIt/testplanit/commit/0a2a66373ff997f307cd3468f2c5d04233a3ce44))
+* **fields:** keep removed field options removed and stop the seed undoing admin edits ([#787](https://github.com/TestPlanIt/testplanit/issues/787)) ([e6d5ed8](https://github.com/TestPlanIt/testplanit/commit/e6d5ed8d6ab5cdba08b8326f4616cf1681f1fd0f))
+* **security:** close permission gaps in access rules, actions and routes ([2f70606](https://github.com/TestPlanIt/testplanit/commit/2f70606bf4236a8e03929c0dcb93d75544ff7078))
+* **security:** close permission gaps in features new to 1.3 ([123feb0](https://github.com/TestPlanIt/testplanit/commit/123feb04d5d91c3966105d4bafd6211945a3d305))
+* **security:** refuse read-only tokens in admin trash and check chat project access ([6f995ec](https://github.com/TestPlanIt/testplanit/commit/6f995ec2517e0bc660dc762251a8c51bf0fa5ef5))
+* **storage:** show files from buckets not named testplanit-* ([#793](https://github.com/TestPlanIt/testplanit/issues/793)) ([bdc4313](https://github.com/TestPlanIt/testplanit/commit/bdc4313adcb94aa52f0c3412011ba164e877e2fa))
+* **ui:** keep case field names intact when the browser translates the page ([eb027a1](https://github.com/TestPlanIt/testplanit/commit/eb027a130c09db42603e43822bcb1ff1ec649dcd))
+* **ui:** keep pages working when the browser translates them ([4c604c1](https://github.com/TestPlanIt/testplanit/commit/4c604c1724fb00391a78e7db8b67694a6733a31e)), closes [#789](https://github.com/TestPlanIt/testplanit/issues/789) [#789](https://github.com/TestPlanIt/testplanit/issues/789)
+
 ## [1.3.0-beta.23](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.22...v1.3.0-beta.23) (2026-12-02)
 
 ### Bug Fixes
