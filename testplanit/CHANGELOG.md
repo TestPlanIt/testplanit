@@ -1,3 +1,10 @@
+## [1.2.30](https://github.com/TestPlanIt/testplanit/compare/v1.2.29...v1.2.30) (2026-12-03)
+
+### Bug Fixes
+
+* **deps:** resolve 11 open Dependabot alerts ([45e5600](https://github.com/TestPlanIt/testplanit/commit/45e560071571793870292987b282bea5ed019c06))
+* **security:** refuse read-only tokens in admin trash and check chat project access ([5c2b853](https://github.com/TestPlanIt/testplanit/commit/5c2b853ef84acfb03a6c6318e5995d75056cd5bb))
+
 ## [1.2.29](https://github.com/TestPlanIt/testplanit/compare/v1.2.28...v1.2.29) (2026-12-03)
 
 ### Bug Fixes
