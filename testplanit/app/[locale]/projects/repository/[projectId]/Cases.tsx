@@ -312,6 +312,7 @@ const REPOSITORY_CASE_LIST_SELECT = {
   caseTags: CASE_TAGS_SELECT,
   caseIssues: CASE_ISSUES_SELECT,
   testRunCases: {
+    where: { isDeleted: false },
     select: {
       id: true,
       testRun: {
@@ -434,6 +435,7 @@ const TEST_RUN_CASE_LIST_SELECT = {
       caseTags: CASE_TAGS_SELECT,
       caseIssues: CASE_ISSUES_SELECT,
       testRunCases: {
+        where: { isDeleted: false },
         select: {
           id: true,
           testRun: {

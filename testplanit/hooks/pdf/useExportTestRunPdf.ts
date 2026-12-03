@@ -27,7 +27,7 @@ const EXPORT_INCLUDE = {
   state: { select: { name: true } },
   createdBy: { select: { name: true } },
   attachments: true,
-  tags: { select: { id: true, name: true } },
+  tags: { where: { isDeleted: false }, select: { id: true, name: true } },
   issues: {
     select: {
       name: true,

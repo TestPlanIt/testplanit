@@ -134,6 +134,7 @@ import { Link } from "~/lib/navigation";
 import { IconName } from "~/types/globals";
 import { toHumanReadable } from "~/utils/duration";
 import { fetchSignedUrl } from "~/utils/fetchSignedUrl";
+import { liveOnly, setKeepingDeleted } from "~/utils/softDeleted";
 import {
   CompletableSession,
   CompleteSessionDialog,
@@ -233,9 +234,10 @@ interface SessionFormControlsProps {
         createdBy: { id: string; name: string };
         versions: any[];
         attachments: Attachments[];
-        tags: { id: number; name: string }[];
+        tags: { id: number; name: string; isDeleted: boolean }[];
         issues: {
           id: number;
+          isDeleted: boolean;
           name: string;
           externalId?: string | null;
           externalUrl?: string | null;
@@ -271,6 +273,7 @@ interface SessionFormControlsProps {
   issues:
     | {
         id: number;
+        isDeleted: boolean;
         name: string;
         externalId?: string | null;
         externalUrl?: string | null;
@@ -345,6 +348,10 @@ function SessionFormControls({
   });
 
   if (!testSession) return null;
+
+  const liveTags = liveOnly(testSession.tags);
+  const liveIssues = liveOnly(issues);
+  const liveAttachments = liveOnly(testSession.attachments);
 
   return (
     <div className="space-y-4 [&_label]:text-base [&_label]:font-bold">
@@ -688,7 +695,7 @@ function SessionFormControls({
         ) : (
           // View mode remains unchanged
           <div className="flex flex-wrap gap-2">
-            {testSession.tags.map((tag) => (
+            {liveTags.map((tag) => (
               <TagsDisplay
                 key={tag.id}
                 id={tag.id}
@@ -698,12 +705,11 @@ function SessionFormControls({
               />
             ))}
             {/* Display 'None' if no tags in view mode */}
-            {!testSession.tags ||
-              (testSession.tags.length === 0 && (
-                <span className="text-sm text-muted-foreground">
-                  {tCommon("access.none")}
-                </span>
-              ))}
+            {liveTags.length === 0 && (
+              <span className="text-sm text-muted-foreground">
+                {tCommon("access.none")}
+              </span>
+            )}
           </div>
         )}
       </div>
@@ -728,7 +734,7 @@ function SessionFormControls({
                 />
               ) : (
                 <div className="flex flex-wrap gap-2">
-                  {issues?.map((issue) => (
+                  {liveIssues.map((issue) => (
                     <IssuesDisplay
                       key={issue.id}
                       id={issue.id}
@@ -750,7 +756,7 @@ function SessionFormControls({
                       issueTypeIconUrl={issue.issueTypeIconUrl}
                     />
                   ))}
-                  {(!issues || issues.length === 0) && (
+                  {liveIssues.length === 0 && (
                     <span className="text-sm text-muted-foreground">
                       {tCommon("access.none")}
                     </span>
@@ -810,7 +816,7 @@ function SessionFormControls({
                     attachments={
                       isEditMode
                         ? (field.value as Attachments[]) || []
-                        : testSession.attachments
+                        : liveAttachments
                     }
                     preventEditing={false}
                     onSelect={(attachments, index) => {
@@ -819,13 +825,11 @@ function SessionFormControls({
                     deferredMode={isEditMode}
                     onPendingChanges={onAttachmentPendingChanges}
                   />
-                  {!isEditMode &&
-                    (!testSession.attachments ||
-                      testSession.attachments.length === 0) && (
-                      <span className="text-sm text-muted-foreground">
-                        {tCommon("access.none")}
-                      </span>
-                    )}
+                  {!isEditMode && liveAttachments.length === 0 && (
+                    <span className="text-sm text-muted-foreground">
+                      {tCommon("access.none")}
+                    </span>
+                  )}
                 </div>
               </FormControl>
               <FormMessage />
@@ -1066,11 +1070,9 @@ export default function SessionPage() {
       assignedTo: true,
       createdBy: true,
       versions: true,
-      attachments: {
-        where: {
-          isDeleted: false,
-        },
-      },
+      // Loaded with the soft-deleted ones so a save keeps their links; each
+      // place that shows them filters.
+      attachments: true,
       tags: true,
       sessionFieldValues: {
         include: {
@@ -1078,9 +1080,9 @@ export default function SessionPage() {
         },
       },
       issues: {
-        where: { isDeleted: false },
         select: {
           id: true,
+          isDeleted: true,
           name: true,
           externalId: true,
           externalUrl: true,
@@ -1225,6 +1227,8 @@ export default function SessionPage() {
   const sessionExportData = sessionData
     ? {
         ...sessionData,
+        tags: liveOnly(sessionData.tags),
+        issues: liveOnly(sessionData.issues),
         sessionResults: sessionResultsForExport || [],
       }
     : null;
@@ -1337,6 +1341,14 @@ export default function SessionPage() {
     orderBy: [{ startedAt: "asc" }, { isStarted: "asc" }],
   }) as { data: Milestone[]; isLoading: boolean };
 
+  // Memoized so a refetch that leaves the attachments alone hands the form
+  // the same array: AttachmentsDisplay drops its pending deletes when the
+  // array changes.
+  const liveAttachments = useMemo(
+    () => liveOnly(sessionData?.attachments),
+    [sessionData?.attachments]
+  );
+
   // Update form initialization
   useEffect(() => {
     if (sessionData) {
@@ -1355,7 +1367,7 @@ export default function SessionPage() {
           : "",
         note: sessionData.note,
         mission: sessionData.mission,
-        attachments: sessionData.attachments || [],
+        attachments: liveAttachments,
         tags: sessionData.tags.map((tag) => tag.id),
         issueIds: sessionData.issues?.map((issue) => issue.id) || [],
         forecastManual: sessionData.forecastManual,
@@ -1374,7 +1386,7 @@ export default function SessionPage() {
         setIsFormInitialized(true);
       });
     }
-  }, [sessionData, form, locale]);
+  }, [sessionData, liveAttachments, form, locale]);
 
   // Handle edit mode changes
   useEffect(() => {
@@ -1597,10 +1609,10 @@ export default function SessionPage() {
           // A lone `set` per relation: ZenStack applies `connect` before
           // `set`, so `set: []` beside a `connect` clears the relation.
           attachments: {
-            set:
-              transformedData.attachments?.map((attachment) => ({
-                id: attachment.id,
-              })) || [],
+            set: setKeepingDeleted(
+              transformedData.attachments,
+              sessionData?.attachments
+            ),
           },
           tags: {
             set: selectedTags.map((tagId) => ({
@@ -1877,7 +1889,7 @@ export default function SessionPage() {
   const completableSession: CompletableSession = {
     ...sessionData,
     tags: JSON.stringify(
-      sessionData.tags
+      liveOnly(sessionData.tags)
         .map((tag) => ({
           id: tag.id,
           name: tag.name,
@@ -1885,7 +1897,7 @@ export default function SessionPage() {
         .sort((a, b) => a.name.localeCompare(b.name))
     ),
     attachments: JSON.stringify(
-      sessionData.attachments.map((attachment) => ({
+      liveOnly(sessionData.attachments).map((attachment) => ({
         ...attachment,
         size: attachment.size.toString(),
         createdAt: attachment.createdAt.toISOString(),

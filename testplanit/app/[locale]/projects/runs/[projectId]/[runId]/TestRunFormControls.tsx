@@ -36,6 +36,7 @@ import { Asterisk } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useTestRunResultWindow } from "~/hooks/useResultWindow";
 import { IconName } from "~/types/globals";
+import { liveOnly } from "~/utils/softDeleted";
 import { SelectedConfigurationInfo } from "./TestCasesSection";
 
 type MilestoneWithType = {
@@ -210,6 +211,12 @@ function TestRunFormControls({
   });
 
   if (!testRun) return null;
+
+  // Deleted tags and attachments stay linked to the run, so the view filters
+  // them. Issues are not filtered: a re-linked tracker issue keeps its
+  // deleted flag, so its link decides whether it shows.
+  const liveTags = liveOnly(testRun.tags);
+  const liveAttachments = liveOnly(testRun.attachments);
 
   return (
     <div className="space-y-4 [&_label]:text-base [&_label]:font-bold">
@@ -426,8 +433,8 @@ function TestRunFormControls({
           />
         ) : (
           <div className="flex flex-wrap gap-2">
-            {testRun?.tags && testRun.tags.length > 0 ? (
-              testRun.tags.map((tag) => (
+            {liveTags.length > 0 ? (
+              liveTags.map((tag) => (
                 <TagsDisplay
                   key={tag.id}
                   size="small"
@@ -466,7 +473,7 @@ function TestRunFormControls({
                     attachments={
                       isEditMode
                         ? (field.value as Attachments[]) || []
-                        : testRun.attachments
+                        : liveAttachments
                     }
                     preventEditing={!canAddEdit}
                     onSelect={(attachments, index) => {
@@ -475,13 +482,11 @@ function TestRunFormControls({
                     deferredMode={isEditMode}
                     onPendingChanges={onAttachmentPendingChanges}
                   />
-                  {!isEditMode &&
-                    (!testRun.attachments ||
-                      testRun.attachments.length === 0) && (
-                      <span className="text-muted-foreground text-sm">
-                        {t("common.access.none")}
-                      </span>
-                    )}
+                  {!isEditMode && liveAttachments.length === 0 && (
+                    <span className="text-muted-foreground text-sm">
+                      {t("common.access.none")}
+                    </span>
+                  )}
                 </div>
               </FormControl>
               <FormMessage />

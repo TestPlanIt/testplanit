@@ -1876,6 +1876,7 @@ export function EditResultModal({
                       type="button"
                       disabled={isDeleting || isLoadingPermissions}
                       className="flex items-center gap-2"
+                      data-testid="delete-result-button"
                     >
                       <Trash className="h-4 w-4" />
                       {tCommon("actions.delete")}
@@ -1895,6 +1896,7 @@ export function EditResultModal({
                       <AlertDialogAction
                         onClick={handleDelete}
                         className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                        data-testid="confirm-delete-result-button"
                       >
                         {isDeleting ? (
                           <>{tCommon("actions.deleting")}</>

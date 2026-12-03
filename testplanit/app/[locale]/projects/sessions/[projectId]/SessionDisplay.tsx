@@ -431,7 +431,7 @@ const SessionDisplay: React.FC<SessionDisplayProps> = ({
           note: true,
           mission: true,
           configuration: { select: { id: true, name: true } },
-          tags: { select: { id: true } },
+          tags: { where: { isDeleted: false }, select: { id: true } },
           issues: { select: { id: true } },
         },
       },

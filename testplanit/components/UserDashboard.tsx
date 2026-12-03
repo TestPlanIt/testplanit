@@ -563,10 +563,11 @@ export function UserDashboard() {
         where: {
           testRunId: { in: allOpenRunIds },
           assignedToId: userId, // Correct field from schema
-          // No isDeleted field on TestRunCases per schema
+          isDeleted: false,
         },
         include: {
           results: {
+            where: { isDeleted: false },
             orderBy: { executedAt: "desc" },
             take: 1,
             select: { statusId: true },

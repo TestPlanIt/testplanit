@@ -1228,6 +1228,8 @@ function TestResultHistoryContent({
             orderBy: { order: "asc" },
           },
           testRunCases: {
+            // A case removed from a run keeps its soft-deleted row.
+            where: { isDeleted: false },
             select: {
               id: true, // TestRunCases.id
               testRun: {
@@ -1245,6 +1247,7 @@ function TestResultHistoryContent({
               },
               results: {
                 // TestRunResult records for this TestRunCases
+                where: { isDeleted: false },
                 select: {
                   id: true,
                   testRunCaseId: true, // This is TestRunCases.id
@@ -2144,7 +2147,7 @@ function TestResultHistoryContent({
     : 0;
 
   return (
-    <Card shadow="none">
+    <Card shadow="none" data-testid="test-result-history">
       <CardHeader
         ref={headerRef}
         className="flex flex-row items-center justify-between p-4"

@@ -254,6 +254,7 @@ export async function GET(req: NextRequest) {
           },
         },
         tags: {
+          where: { isDeleted: false },
           select: {
             id: true,
             name: true,
@@ -269,7 +270,7 @@ export async function GET(req: NextRequest) {
         _count: {
           select: {
             testCases: { where: { isDeleted: false } },
-            results: true,
+            results: { where: { isDeleted: false } },
           },
         },
       },

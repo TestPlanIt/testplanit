@@ -183,6 +183,7 @@ const TestRunItem: React.FC<TestRunItemProps> = ({
           },
         },
         results: {
+          where: { isDeleted: false },
           select: {
             executedBy: {
               select: {

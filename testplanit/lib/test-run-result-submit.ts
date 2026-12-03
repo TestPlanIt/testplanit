@@ -233,6 +233,9 @@ export async function deleteTestRunResult(resultId: number): Promise<void> {
       error?: string;
       code?: string;
     } | null;
+    // Already deleted from another tab or by another user: the caller's list
+    // is stale and what it asked for already holds.
+    if (payload?.code === "RESULT_NOT_FOUND") return;
     const error = new Error(
       payload?.error || "Failed to delete test run result"
     ) as SubmitResultError;

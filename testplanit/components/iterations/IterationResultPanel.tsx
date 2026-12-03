@@ -102,7 +102,7 @@ export function IterationResultPanel({
         id: true,
         name: true,
         currentVersion: true,
-        steps: true,
+        steps: { where: { isDeleted: false }, orderBy: { order: "asc" } },
         template: { select: { id: true } },
       },
     },

@@ -79,7 +79,9 @@ export function AddUser({ open, onClose }: AddUserProps) {
     useClientQueries(schema).groupAssignment.useCreateMany();
 
   // Fetch roles, projects, groups, and registration settings...
-  const { data: roles } = useClientQueries(schema).roles.useFindMany();
+  const { data: roles } = useClientQueries(schema).roles.useFindMany({
+    where: { isDeleted: false },
+  });
   const defaultRoleId = roles?.find((role) => role.isDefault)?.id;
   const { data: registrationSettings } =
     useClientQueries(schema).registrationSettings.useFindFirst();
