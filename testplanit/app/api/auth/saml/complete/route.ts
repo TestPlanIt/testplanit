@@ -39,11 +39,22 @@ async function handleGET(request: NextRequest) {
         passwordChangedAt: true,
         mustChangePassword: true,
         twoFactorEnabled: true,
+        isActive: true,
+        isDeleted: true,
       },
     });
 
     if (!user) {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
+    }
+
+    // This route mints the session, so it refuses a deactivated or deleted
+    // account itself.
+    if (!user.isActive || user.isDeleted) {
+      return NextResponse.json(
+        { error: "This account is disabled" },
+        { status: 403 }
+      );
     }
 
     // Mirror NextAuth's force-2FA-for-SSO gate (the jwt callback in server/auth):

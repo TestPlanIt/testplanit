@@ -58,6 +58,16 @@ const mockGetCachedSessionUser = getCachedSessionUser as ReturnType<
   typeof vi.fn
 >;
 
+// A signed-in account as the session cache returns it. A page request whose
+// account row is missing is sent to sign-in, so a test of a live session
+// supplies one.
+const liveSessionUser = {
+  authMethod: "SSO",
+  passwordChangedAt: null,
+  isActive: true,
+  isDeleted: false,
+};
+
 // Helper to create a mock NextRequest
 function createMockRequest(
   url: string,
@@ -585,6 +595,25 @@ describe("External API Access Control", () => {
       );
     });
 
+    it("redirects a deleted user whatever their auth method", async () => {
+      mockGetToken.mockResolvedValue({ sub: "user-123", access: "USER" });
+      mockGetCachedSessionUser.mockResolvedValue({
+        authMethod: "SSO",
+        passwordChangedAt: null,
+        isActive: true,
+        isDeleted: true,
+      });
+
+      const response = await middlewareWithPreferences(
+        createMockRequest("/en-US/projects", pageHeaders)
+      );
+
+      expect(response.status).toBe(307);
+      const location = new URL(response.headers.get("location")!);
+      expect(location.pathname).toBe("/en-US/signin");
+      expect(location.searchParams.get("error")).toBe("SessionEnded");
+    });
+
     it("passes through when the token carries the current timestamp", async () => {
       mockGetToken.mockResolvedValue({
         sub: "user-123",
@@ -623,7 +652,7 @@ describe("External API Access Control", () => {
       expect(response.status).not.toBe(307);
     });
 
-    it("passes through on a cache miss and never runs the check on public routes", async () => {
+    it("sends a token whose account row is gone to sign-in, and never runs the check on public routes", async () => {
       mockGetToken.mockResolvedValue({
         sub: "user-123",
         access: "USER",
@@ -634,7 +663,11 @@ describe("External API Access Control", () => {
       let response = await middlewareWithPreferences(
         createMockRequest("/en-US/projects", pageHeaders)
       );
-      expect(response.status).not.toBe(307);
+      expect(response.status).toBe(307);
+      const location = new URL(response.headers.get("location")!);
+      expect(location.pathname).toBe("/en-US/signin");
+      expect(location.searchParams.get("error")).toBe("SessionEnded");
+      expect(response.headers.get("set-cookie")).toBeNull();
 
       mockGetCachedSessionUser.mockClear();
       response = await middlewareWithPreferences(
@@ -770,6 +803,32 @@ describe("External API Access Control", () => {
       );
     });
 
+    it("sends a token whose account row is gone back with the reason, without touching the cookie", async () => {
+      mockGetToken.mockResolvedValue({ sub: "user-gone", access: "USER" });
+      mockGetCachedSessionUser.mockResolvedValue(null);
+
+      const response = await middlewareWithPreferences(
+        createMockRequest("/en-US/signin", pageHeaders)
+      );
+
+      expect(response.status).toBe(307);
+      const location = new URL(response.headers.get("location")!);
+      expect(location.pathname).toBe("/en-US/signin");
+      expect(location.searchParams.get("error")).toBe("SessionEnded");
+      expect(response.headers.get("set-cookie")).toBeNull();
+    });
+
+    it("renders the page for a token whose account row is gone once it carries the reason", async () => {
+      mockGetToken.mockResolvedValue({ sub: "user-gone", access: "USER" });
+      mockGetCachedSessionUser.mockResolvedValue(null);
+
+      const response = await middlewareWithPreferences(
+        createMockRequest("/en-US/signin?error=SessionEnded", pageHeaders)
+      );
+
+      expect(response.status).not.toBe(307);
+    });
+
     it("lets an anonymous visitor through", async () => {
       mockGetToken.mockResolvedValue(null);
 
@@ -828,7 +887,7 @@ describe("Path-prefixed install (basePath)", () => {
     vi.clearAllMocks();
     process.env.NEXTAUTH_SECRET = "test-secret";
     process.env.NEXTAUTH_URL = `http://localhost:3000${BASE}/api/auth`;
-    mockGetCachedSessionUser.mockResolvedValue(null);
+    mockGetCachedSessionUser.mockResolvedValue(liveSessionUser);
   });
 
   afterEach(() => {
@@ -1075,7 +1134,7 @@ describe("Content-Security-Policy", () => {
     vi.clearAllMocks();
     process.env.NEXTAUTH_SECRET = "test-secret";
     delete process.env.CSP_MODE;
-    mockGetCachedSessionUser.mockResolvedValue(null);
+    mockGetCachedSessionUser.mockResolvedValue(liveSessionUser);
     mockGetToken.mockResolvedValue(signedIn);
   });
 
@@ -1481,7 +1540,7 @@ describe("server actions while a sign-in step is still owed", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     process.env.NEXTAUTH_SECRET = "test-secret";
-    mockGetCachedSessionUser.mockResolvedValue(null);
+    mockGetCachedSessionUser.mockResolvedValue(liveSessionUser);
   });
 
   afterEach(() => {

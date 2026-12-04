@@ -70,7 +70,7 @@ const baseToken = {
 
 async function invoke(opts?: {
   cachedUser?: Record<string, unknown> | null;
-  freshRow?: { isActive: boolean } | null;
+  freshRow?: { isActive: boolean; isDeleted?: boolean } | null;
   freshUserPasswordChangedAt?: Date | null;
   tokenPasswordChangedAt?: string | null;
 }) {
@@ -99,7 +99,7 @@ async function invoke(opts?: {
   findUniqueMock.mockReset();
   findUniqueMock.mockImplementation(
     async (args: { select?: Record<string, unknown> }) => {
-      // `freshRow: null` models a deleted user — no row at all.
+      // `freshRow: null` models a row that no longer exists.
       if (opts?.freshRow === null) return null;
 
       const select = args?.select ?? {};
@@ -110,6 +110,9 @@ async function invoke(opts?: {
       if ("isActive" in select) {
         row.isActive =
           opts?.freshRow === undefined ? true : opts.freshRow.isActive;
+      }
+      if ("isDeleted" in select) {
+        row.isDeleted = opts?.freshRow?.isDeleted ?? false;
       }
       return Object.keys(row).length > 0 ? row : null;
     }
@@ -239,13 +242,22 @@ describe("session callback - deactivation forces re-auth", () => {
     expect(updateAuditContextMock).toHaveBeenCalledTimes(1);
   });
 
-  it("B3: fresh-read returns null (user deleted) does NOT short-circuit", async () => {
+  it("B3: a missing row returns empty session and skips updateAuditContext", async () => {
     const result = await invoke({
       freshRow: null,
     });
 
-    expect(result).not.toEqual({});
-    expect(updateAuditContextMock).toHaveBeenCalledTimes(1);
+    expect(result).toEqual({});
+    expect(updateAuditContextMock).not.toHaveBeenCalled();
+  });
+
+  it("B4: isDeleted=true returns empty session and skips updateAuditContext", async () => {
+    const result = await invoke({
+      freshRow: { isActive: true, isDeleted: true },
+    });
+
+    expect(result).toEqual({});
+    expect(updateAuditContextMock).not.toHaveBeenCalled();
   });
 });
 
@@ -361,7 +373,7 @@ describe("session callback - placement invariants", () => {
 describe("session callback - source-shape sanity", () => {
   const source = readFileSync(join(__dirname, "auth.ts"), "utf-8");
 
-  it("D1: session callbacks select passwordChangedAt, isActive and the verification fields in ONE read", () => {
+  it("D1: session callbacks select passwordChangedAt, isActive, isDeleted and the verification fields in ONE read", () => {
     // Was /select:\s*{\s*isActive:\s*true\s*}/ — a standalone isActive select,
     // which is exactly the second round trip that got merged away. Both session
     // callbacks in this file (the `authOptions` const used by ~176
@@ -369,7 +381,7 @@ describe("session callback - source-shape sanity", () => {
     // NextAuth route handler) must carry the merged shape, or one path silently
     // keeps double-querying.
     const merged = source.match(
-      /select:\s*{\s*passwordChangedAt:\s*true,\s*isActive:\s*true,\s*emailVerified:\s*true,\s*authMethod:\s*true,?\s*}/g
+      /select:\s*{\s*passwordChangedAt:\s*true,\s*isActive:\s*true,\s*isDeleted:\s*true,\s*emailVerified:\s*true,\s*authMethod:\s*true,?\s*}/g
     );
     expect(merged).not.toBeNull();
     expect(merged!.length).toBe(2);
@@ -383,6 +395,14 @@ describe("session callback - source-shape sanity", () => {
     );
     expect(refreshed).not.toBeNull();
     expect(refreshed!.length).toBe(2);
+  });
+
+  it("D5: BOTH session callbacks end the session of a deleted account or a missing row", () => {
+    const guarded = source.match(
+      /if \(\s*!freshUser \|\|\s*freshUser\.isActive === false \|\|\s*freshUser\.isDeleted\s*\) {/g
+    );
+    expect(guarded).not.toBeNull();
+    expect(guarded!.length).toBe(2);
   });
 
   it("D2: file does NOT call invalidateSessionUserCache (Path A — no cache coordination)", () => {

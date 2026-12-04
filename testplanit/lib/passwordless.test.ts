@@ -543,6 +543,7 @@ describe("authorizePasswordlessComplete (NextAuth provider)", () => {
         email: true,
         name: true,
         isActive: true,
+        isDeleted: true,
         emailVerified: true,
       },
     });
@@ -667,7 +668,7 @@ describe("authorizePasswordlessComplete (NextAuth provider)", () => {
     ).rejects.toThrow("PASSWORDLESS_LOCKED");
   });
 
-  it("fails generically when the account does not exist or is inactive", async () => {
+  it("fails generically when the account does not exist, is inactive or is deleted", async () => {
     const { db } = makeFakeDb();
     const authorize = authorizePasswordlessComplete(db);
 
@@ -692,6 +693,21 @@ describe("authorizePasswordlessComplete (NextAuth provider)", () => {
       authorize(
         { pendingId: inactive.id, linkToken: inactive.linkToken },
         makeReq(encodeVerifierCookie(inactive.id, inactive.verifier))
+      )
+    ).rejects.toThrow("PASSWORDLESS_INVALID");
+
+    const deleted = await createPendingAuth(db, { email: "gone@example.com" });
+    db.user.findUnique.mockResolvedValue({
+      id: "user-3",
+      email: "gone@example.com",
+      name: null,
+      isActive: true,
+      isDeleted: true,
+    });
+    await expect(
+      authorize(
+        { pendingId: deleted.id, linkToken: deleted.linkToken },
+        makeReq(encodeVerifierCookie(deleted.id, deleted.verifier))
       )
     ).rejects.toThrow("PASSWORDLESS_INVALID");
   });

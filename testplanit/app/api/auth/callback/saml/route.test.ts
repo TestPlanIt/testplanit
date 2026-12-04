@@ -105,6 +105,8 @@ describe("POST /api/auth/callback/saml — ACS validator", () => {
       email: "bob@example.com",
       name: "Bob",
       authMethod: "SSO",
+      isActive: true,
+      isDeleted: false,
       externalId: "bob",
     });
     (db.account.upsert as any).mockResolvedValue({});
@@ -184,6 +186,8 @@ describe("POST /api/auth/callback/saml — ACS validator", () => {
       email: "carol@example.com",
       name: "Carol",
       authMethod: "SSO",
+      isActive: true,
+      isDeleted: false,
       externalId: "carol",
     });
     (db.account.upsert as any).mockResolvedValue({});
@@ -227,6 +231,8 @@ describe("POST /api/auth/callback/saml — ACS validator", () => {
       email: "dave@example.com",
       name: "Dave",
       authMethod: "SSO",
+      isActive: true,
+      isDeleted: false,
       externalId: "dave",
       emailVerified: null,
     });
@@ -260,6 +266,8 @@ describe("POST /api/auth/callback/saml — ACS validator", () => {
       email: "frank@example.com",
       name: "Frank",
       authMethod: "SSO",
+      isActive: true,
+      isDeleted: false,
       externalId: "frank",
       emailVerified: new Date("2024-01-01"),
     });
@@ -294,6 +302,8 @@ describe("POST /api/auth/callback/saml — ACS validator", () => {
       email: "grace@example.com",
       name: "  ",
       authMethod: "SSO",
+      isActive: true,
+      isDeleted: false,
       externalId: "grace",
       emailVerified: new Date("2024-01-01"),
     });
@@ -326,6 +336,8 @@ describe("POST /api/auth/callback/saml — ACS validator", () => {
       email: "eve@example.com",
       name: "Eve",
       authMethod: "SSO",
+      isActive: true,
+      isDeleted: false,
       externalId: "eve",
       emailVerified: verifiedAt,
     });
@@ -372,6 +384,8 @@ describe("POST /api/auth/callback/saml — email resolution & guard ordering", (
       email: "testaccount@example.com",
       name: "Test Account",
       authMethod: "SSO",
+      isActive: true,
+      isDeleted: false,
       externalId: "TestAccount@example.com",
       emailVerified: new Date(),
     });
@@ -401,6 +415,8 @@ describe("POST /api/auth/callback/saml — email resolution & guard ordering", (
       email: "dave@example.com",
       name: "Dave",
       authMethod: "SSO",
+      isActive: true,
+      isDeleted: false,
       externalId: "dave@example.com",
     });
     (db.user.update as any).mockResolvedValue({});
@@ -443,6 +459,8 @@ describe("POST /api/auth/callback/saml — email resolution & guard ordering", (
       email: "erin@example.com",
       name: "Erin",
       authMethod: "SSO",
+      isActive: true,
+      isDeleted: false,
       externalId: "other@example.com",
     });
     (db.user.update as any).mockResolvedValue({});
@@ -468,6 +486,8 @@ describe("POST /api/auth/callback/saml — email resolution & guard ordering", (
       email: "frank@example.com",
       name: "Frank",
       authMethod: "SSO",
+      isActive: true,
+      isDeleted: false,
       externalId: "frank",
     });
     (db.user.update as any).mockResolvedValue({});
@@ -503,4 +523,51 @@ describe("POST /api/auth/callback/saml — email resolution & guard ordering", (
     );
     expect(res.status).not.toBe(500);
   });
+});
+
+describe("POST /api/auth/callback/saml — disabled accounts", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    (db.samlConfiguration.findMany as any).mockResolvedValue([]);
+    (db.user.findFirst as any).mockResolvedValue(null);
+    (db.samlConfiguration.findUnique as any).mockResolvedValue({
+      id: "cfg",
+      entryPoint: "e",
+      cert: "c",
+      issuer: "i",
+      attributeMapping: {},
+      autoProvisionUsers: true,
+      provider: { name: "okta", enabled: true },
+    });
+    validateSAMLResponse.mockResolvedValue({
+      email: "bob@example.com",
+      nameID: "bob",
+    });
+  });
+
+  it.each([
+    ["deactivated", { isActive: false, isDeleted: false }],
+    ["deleted", { isActive: true, isDeleted: true }],
+  ])(
+    "refuses a %s account without touching it or handing off",
+    async (_label, flags) => {
+      (db.user.findUnique as any).mockResolvedValue({
+        id: "user_7",
+        email: "bob@example.com",
+        name: "Bob",
+        authMethod: "INTERNAL",
+        externalId: null,
+        emailVerified: null,
+        ...flags,
+      });
+
+      const res = await POST(makeReq(relayFor("ssoprovider_9")));
+
+      expect(res.status).toBe(403);
+      expect(res.headers.get("location")).toBeNull();
+      expect(db.user.update).not.toHaveBeenCalled();
+      expect(db.user.create).not.toHaveBeenCalled();
+      expect(db.account.upsert).not.toHaveBeenCalled();
+    }
+  );
 });

@@ -431,7 +431,8 @@ async function middlewareWithPreferences(request: NextRequest) {
       const first = pathname.split("/").filter(Boolean)[0];
       const locale = locales.includes(first as any) ? first : defaultLocale;
       const cached = token.sub ? await getCachedSessionUser(token.sub) : null;
-      const ended = cached !== null && isSessionEnded(token, cached);
+      // A token whose account row is gone is an ended session too.
+      const ended = cached === null || isSessionEnded(token, cached);
       if (ended && error !== "SessionEnded") {
         const redirectUrl = request.nextUrl.clone();
         redirectUrl.search = "";
@@ -510,7 +511,8 @@ async function middlewareWithPreferences(request: NextRequest) {
 
     // A session cookie stays cryptographically valid after the server has
     // stopped honouring it (password changed in another browser, account
-    // deactivated): the session callback then returns an empty session, page
+    // deactivated or deleted, account row gone): the session callback then
+    // returns an empty session, page
     // queries fail, and the browser falls through to a 404 instead of being
     // asked to sign in. Catch it here against the short-TTL user cache — the
     // password routes and the user PATCH route invalidate it, so for those
@@ -525,7 +527,7 @@ async function middlewareWithPreferences(request: NextRequest) {
     // the page itself clears the cookies of one that does not.
     if (token.sub) {
       const cached = await getCachedSessionUser(token.sub);
-      if (cached && isSessionEnded(token, cached)) {
+      if (cached === null || isSessionEnded(token, cached)) {
         const first = pathname.split("/").filter(Boolean)[0];
         const locale = locales.includes(first as any) ? first : defaultLocale;
         const redirectUrl = request.nextUrl.clone();

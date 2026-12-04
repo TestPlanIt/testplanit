@@ -606,6 +606,7 @@ export function authorizePasswordlessComplete(prisma: PendingAuthDb) {
           email: true,
           name: true,
           isActive: true,
+          isDeleted: true,
           emailVerified: true,
         },
       })) ??
@@ -616,15 +617,20 @@ export function authorizePasswordlessComplete(prisma: PendingAuthDb) {
           email: true,
           name: true,
           isActive: true,
+          isDeleted: true,
           emailVerified: true,
         },
       }));
-    if (!user || !user.isActive) {
-      // Row was created for an unknown address (anti-enumeration) or the
-      // account was deactivated since the request. Generic failure.
+    if (!user || !user.isActive || user.isDeleted) {
+      // Row was created for an unknown address (anti-enumeration), or the
+      // account is deactivated or deleted. Generic failure.
       auditAuthEvent("LOGIN_FAILED", user?.id ?? null, result.email, {
         provider: "passwordless-complete",
-        reason: user ? "user_inactive" : "user_not_found",
+        reason: !user
+          ? "user_not_found"
+          : user.isDeleted
+            ? "user_deleted"
+            : "user_inactive",
       }).catch(console.error);
       throw new Error(PASSWORDLESS_ERRORS.invalid);
     }

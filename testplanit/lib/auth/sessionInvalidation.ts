@@ -18,7 +18,7 @@ export function passwordChangedSinceIssue(
 
 /**
  * Mirrors the session callback's mid-session guards against a user
- * projection (cached or fresh): a deactivated account, or — for
+ * projection (cached or fresh): a deactivated or deleted account, or — for
  * credential-based users only — a password changed since the token was
  * issued. Fields missing from an older cache entry never end a session.
  */
@@ -28,9 +28,11 @@ export function isSessionEnded(
     authMethod?: AuthMethod | null;
     passwordChangedAt?: string | null;
     isActive?: boolean;
+    isDeleted?: boolean;
   }
 ): boolean {
   if (user.isActive === false) return true;
+  if (user.isDeleted === true) return true;
   if (user.authMethod !== "INTERNAL" && user.authMethod !== "BOTH") {
     return false;
   }

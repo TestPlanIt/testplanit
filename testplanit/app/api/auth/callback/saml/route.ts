@@ -252,6 +252,17 @@ async function handlePOST(request: NextRequest) {
       });
     }
 
+    // A deactivated or deleted account does not sign in, whatever the IdP
+    // asserts.
+    if (user && (!user.isActive || user.isDeleted)) {
+      return NextResponse.json(
+        {
+          error: "This account is disabled. Please contact your administrator.",
+        },
+        { status: 403 }
+      );
+    }
+
     if (!user && samlConfig.autoProvisionUsers) {
       // Check domain restrictions for new users
       const isDomainAllowed = await isEmailDomainAllowed(email);

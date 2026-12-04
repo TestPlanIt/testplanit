@@ -116,6 +116,7 @@ async function sendMagicLink({
     const select = {
       id: true,
       isActive: true,
+      isDeleted: true,
       userPreferences: { select: { locale: true } },
     } as const;
     const user =
@@ -125,7 +126,7 @@ async function sendMagicLink({
         select,
       }));
 
-    if (!user || !user.isActive) return;
+    if (!user || !user.isActive || user.isDeleted) return;
 
     // Generate a verification token
     const token = crypto.randomBytes(32).toString("hex");
