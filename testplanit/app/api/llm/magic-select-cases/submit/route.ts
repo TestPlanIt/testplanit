@@ -3,6 +3,10 @@ import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
 import { z } from "zod/v4";
 import { getMagicSelectQueue } from "~/lib/queues";
+import {
+  readableIssueIds,
+  userHasProjectAccess,
+} from "~/lib/services/projectAccess";
 import { authOptions } from "~/server/auth";
 import { withRequestRouting } from "~/lib/db/requestRouting";
 
@@ -36,6 +40,21 @@ async function handlePOST(request: Request) {
       );
     }
 
+    const { projectId, testRunMetadata } = parsed.data;
+
+    // The job reads every case in the project and the linked issues with an
+    // unrestricted client, so both are checked against the user here.
+    if (!(await userHasProjectAccess(session.user, projectId))) {
+      return NextResponse.json(
+        { error: "Project not found or access denied" },
+        { status: 404 }
+      );
+    }
+    const linkedIssueIds = await readableIssueIds(
+      session.user,
+      testRunMetadata.linkedIssueIds
+    );
+
     const queue = getMagicSelectQueue();
     if (!queue) {
       return NextResponse.json(
@@ -46,6 +65,7 @@ async function handlePOST(request: Request) {
 
     const job = await queue.add("select-cases", {
       ...parsed.data,
+      testRunMetadata: { ...testRunMetadata, linkedIssueIds },
       userId: session.user.id,
       tenantId: getCurrentTenantId(),
     });

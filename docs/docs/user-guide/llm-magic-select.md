@@ -296,6 +296,8 @@ Add specific guidance when needed:
 
 Magic Select uses a submit/poll pattern backed by a background worker. See [Background Processes](/docs/background-processes) for worker setup.
 
+The count and submit endpoints require a signed-in user who can open the project, and return **404** otherwise. Linked issues the user cannot read are left out of the analysis. The status of a job is returned only to the user who submitted it.
+
 ### Count Only (synchronous)
 
 Returns the number of test cases that would be analyzed, without making any LLM calls.

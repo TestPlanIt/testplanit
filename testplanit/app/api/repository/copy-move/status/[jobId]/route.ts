@@ -28,7 +28,8 @@ async function handleGET(
     const { jobId } = await params;
     const job = await queue.getJob(jobId);
 
-    if (!job) {
+    // Only the user who started the job sees it.
+    if (!job || job.data?.userId !== session.user.id) {
       return NextResponse.json({ error: "Job not found" }, { status: 404 });
     }
 

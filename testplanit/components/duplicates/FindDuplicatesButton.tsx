@@ -130,6 +130,10 @@ export function FindDuplicatesButton({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ projectId: parseInt(projectId) }),
       });
+      if (!res.ok) {
+        setScanState("failed");
+        return;
+      }
       const data = await res.json();
       setScanJobId(data.jobId);
       sessionStorage.setItem(storageKey, data.jobId);

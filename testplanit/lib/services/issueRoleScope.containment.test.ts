@@ -336,6 +336,10 @@ const EXEMPT_IDENTITY_LOOKUP_FILES = [
   // the test run's own linked-issue id set — the caller already named the
   // specific rows.
   "workers/magicSelectWorker.ts",
+  // Narrows a caller-supplied id list to the issues the user may read,
+  // through the policy client and selecting ids only. Either row kind can
+  // be named, so no role predicate applies.
+  "lib/services/projectAccess.ts",
   // Phase 25's four requirement routes (reparent, delete-subtree, restore,
   // detach) each resolve the addressed row by id via baseDb.issue.findFirst
   // before authorizing/operating on it — an identity lookup, same reasoning

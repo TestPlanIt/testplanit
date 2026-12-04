@@ -4,6 +4,7 @@ import { baseDb } from "@/lib/db";
 import { getServerSession } from "next-auth/next";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod/v4";
+import { getUserAccessibleProjects } from "~/app/actions/getUserAccessibleProjects";
 import { authOptions } from "~/server/auth";
 import { withRequestRouting } from "~/lib/db/requestRouting";
 
@@ -99,6 +100,7 @@ async function handleGET(request: NextRequest) {
                 select: {
                   id: true,
                   name: true,
+                  projectId: true,
                 },
               },
             },
@@ -107,12 +109,14 @@ async function handleGET(request: NextRequest) {
             select: {
               id: true,
               name: true,
+              projectId: true,
             },
           },
           sessions: {
             select: {
               id: true,
               name: true,
+              projectId: true,
             },
           },
         },
@@ -122,6 +126,21 @@ async function handleGET(request: NextRequest) {
     const existingIssueMap = new Map(
       existingIssues.map((issue) => [issue.externalId, issue])
     );
+
+    // What an issue is linked to is listed only from projects the user can
+    // open.
+    type LinkedItem = { id: number; name: string; projectId: number };
+    const openProjectIds = new Set(
+      existingIssues.length > 0
+        ? (await getUserAccessibleProjects(session.user.id)).map(
+            (p) => p.projectId
+          )
+        : []
+    );
+    const visibleItems = (items: LinkedItem[]) =>
+      items
+        .filter((item) => openProjectIds.has(item.projectId))
+        .map(({ id, name }) => ({ id, name }));
 
     // Format response
     const issues = searchResults.issues.map((issue) => {
@@ -143,11 +162,13 @@ async function handleGET(request: NextRequest) {
         linkedTo: existingIssue
           ? {
               issueId: existingIssue.id,
-              testCases: existingIssue.caseIssues.map(
-                (ci: { case: { id: number; name: string } }) => ci.case
+              testCases: visibleItems(
+                existingIssue.caseIssues.map(
+                  (ci: { case: LinkedItem }) => ci.case
+                )
               ),
-              testRuns: existingIssue.testRuns,
-              sessions: existingIssue.sessions,
+              testRuns: visibleItems(existingIssue.testRuns),
+              sessions: visibleItems(existingIssue.sessions),
             }
           : null,
       };

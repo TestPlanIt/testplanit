@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
 import { z } from "zod/v4";
 import { getGenerateFromUrlQueue } from "~/lib/queues";
+import { userHasProjectAccess } from "~/lib/services/projectAccess";
 import { authOptions } from "~/server/auth";
 import { withRequestRouting } from "~/lib/db/requestRouting";
 
@@ -39,6 +40,13 @@ async function handlePOST(request: Request) {
       return NextResponse.json(
         { error: "Invalid request", details: z.flattenError(parsed.error) },
         { status: 400 }
+      );
+    }
+
+    if (!(await userHasProjectAccess(session.user, parsed.data.projectId))) {
+      return NextResponse.json(
+        { error: "Project not found or access denied" },
+        { status: 404 }
       );
     }
 

@@ -53,8 +53,10 @@ import {
   assertReviewGatePasses,
   resolveCreateStateRemap,
 } from "~/lib/services/reviewGate";
+import { isReviewFeatureSystemEnabled } from "~/lib/services/reviewFeatureFlag";
 import {
   assertCanFlipCompletion,
+  type CompletionGateDb,
   isCompletionGatedModel,
   isCompletionPermissionError,
 } from "~/lib/services/completionGate";
@@ -392,7 +394,11 @@ function parseZenStackPath(
   // ZenStack paths are like: /api/model/{model}/{operation}
   // e.g., ["repositoryCases", "create"] or ["repositoryCases", "findMany"]
   if (path.length >= 2) {
-    return { model: path[0], operation: path[1] };
+    // The handler accepts a capitalised model segment and lower-cases its
+    // first letter, so everything keyed on the model here reads it the same
+    // way.
+    const model = path[0].charAt(0).toLowerCase() + path[0].slice(1);
+    return { model, operation: path[1] };
   }
   return null;
 }
@@ -517,6 +523,24 @@ async function handleRequest(
         })
         .then((actor) => actor?.access);
       return actorAccessPromise;
+    };
+
+    // Whether the caller can read a row through their own client. Every write
+    // rule implies that much, so the access rules go on to refuse a caller
+    // who cannot. The checks below that run ahead of those rules use this so
+    // they neither name rows to such a caller nor spend an approval on one.
+    let callerDb: Awaited<ReturnType<typeof getDb>> | undefined;
+    const callerCanRead = async (
+      model: string,
+      id: number
+    ): Promise<boolean> => {
+      if (!authenticatedUserId) return false;
+      callerDb ??= await getDb();
+      const row = await (callerDb as any)[model].findFirst({
+        where: { id },
+        select: { id: true },
+      });
+      return row !== null;
     };
 
     // Clone the request body for audit logging and potential modification
@@ -764,11 +788,23 @@ async function handleRequest(
               ? Number(rawStateId)
               : NaN;
 
-        if (Number.isFinite(entityIdNum) && Number.isFinite(toStateIdNum)) {
+        // An anonymous caller is left to the access rules, which refuse it.
+        if (
+          Number.isFinite(entityIdNum) &&
+          Number.isFinite(toStateIdNum) &&
+          authenticatedUserId
+        ) {
           // Resolved outside the Serializable transaction below: it is an
           // actor lookup, not part of the gate read that has to stay
           // conflict-serializable with a concurrent decide/consume.
           const actorAccess = await getActorAccess();
+          // Likewise resolved out here, and only where a gate can apply at
+          // all: a system admin, or an instance with the review feature off,
+          // never reaches the stamp. Left unresolved it counts as unreadable.
+          const callerReadsEntity =
+            actorAccess !== "ADMIN" &&
+            (await isReviewFeatureSystemEnabled(baseDb)) &&
+            (await callerCanRead(parsedPath.model, entityIdNum));
           try {
             // CR-04: the auto-API path cannot share a transaction with
             // ZenStack's internal handler (baseHandler manages its own
@@ -809,6 +845,18 @@ async function handleRequest(
                   actorAccess
                 );
                 if (gateResult) {
+                  // An approval is spent only on a caller who can read the
+                  // entity. One who cannot is answered as if there were no
+                  // approval: the access rules would refuse the write, and
+                  // the approval would be gone.
+                  if (!callerReadsEntity) {
+                    throw new ReviewGateError(
+                      "REVIEW_REQUIRED",
+                      gatedEntityType,
+                      entityIdNum,
+                      toStateIdNum
+                    );
+                  }
                   // Strict transitive gates: a single transition can cross
                   // multiple gates (e.g. target 6 with gates at 4 and 5).
                   // Stamp every approval the gate matched in one updateMany
@@ -919,7 +967,7 @@ async function handleRequest(
     // Payloads that neither assign `configurationGroupId` nor remove the row
     // short-circuit in `readConfigurationGroupIntent` and pay no query cost.
     const configGroupModel =
-      isMutation && parsedPath
+      isMutation && parsedPath && authenticatedUserId
         ? resolveConfigurationGroupModel(parsedPath.model)
         : null;
     let configGroupVacated: string[] = [];
@@ -1009,6 +1057,7 @@ async function handleRequest(
     if (
       isMutation &&
       parsedPath &&
+      authenticatedUserId &&
       parsedPath.model === "testRunResults" &&
       ["create", "createMany", "upsert"].includes(parsedPath.operation)
     ) {
@@ -1043,6 +1092,8 @@ async function handleRequest(
         if (Number.isFinite(runCaseId)) runCaseIds.add(runCaseId);
       }
       for (const runCaseId of runCaseIds) {
+        // The answer names the prerequisite cases.
+        if (!(await callerCanRead("testRunCases", runCaseId))) continue;
         const runCase = await baseDb.testRunCases.findUnique({
           where: { id: runCaseId },
           select: {
@@ -1096,6 +1147,7 @@ async function handleRequest(
     if (
       isMutation &&
       parsedPath &&
+      authenticatedUserId &&
       parsedPath.model === "sessionResults" &&
       parsedPath.operation === "create"
     ) {
@@ -1243,6 +1295,9 @@ async function handleRequest(
             webhookMutation?.model === parsedPath.model
               ? webhookPreSnapshot
               : null,
+          db: (async () =>
+            (callerDb ??=
+              await getDb())) as unknown as () => Promise<CompletionGateDb>,
         });
       } catch (err) {
         if (isCompletionPermissionError(err)) {

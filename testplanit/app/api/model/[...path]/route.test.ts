@@ -91,6 +91,28 @@ vi.mock("~/lib/services/reviewGate", () => ({
   ),
 }));
 
+vi.mock("~/lib/services/reviewFeatureFlag", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("~/lib/services/reviewFeatureFlag")>();
+  return {
+    ...actual,
+    isReviewFeatureSystemEnabled: vi.fn(async () => true),
+  };
+});
+
+vi.mock("~/lib/services/dependencyGate", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("~/lib/services/dependencyGate")>();
+  return {
+    ...actual,
+    findBlockingPrerequisites: vi.fn(async () => []),
+  };
+});
+
+vi.mock("~/lib/audit/enhanceWithAudit", () => ({
+  enhanceWithAudit: vi.fn(),
+}));
+
 vi.mock("~/services/issueSearch", () => ({
   syncIssueToElasticsearch: vi.fn(),
 }));
@@ -212,7 +234,8 @@ function parseZenStackPath(
   path: string[]
 ): { model: string; operation: string } | null {
   if (path.length >= 2) {
-    return { model: path[0], operation: path[1] };
+    const model = path[0].charAt(0).toLowerCase() + path[0].slice(1);
+    return { model, operation: path[1] };
   }
   return null;
 }
@@ -319,6 +342,20 @@ describe("ZenStack API Route Audit Interception", () => {
       expect(parseZenStackPath(["user", "update", "extra"])).toEqual({
         model: "user",
         operation: "update",
+      });
+    });
+
+    it("should lower-case the first letter of a capitalised model segment", () => {
+      expect(parseZenStackPath(["TestRuns", "update"])).toEqual({
+        model: "testRuns",
+        operation: "update",
+      });
+    });
+
+    it("should leave the $transaction segment unchanged", () => {
+      expect(parseZenStackPath(["$transaction", "sequential"])).toEqual({
+        model: "$transaction",
+        operation: "sequential",
       });
     });
 
@@ -1095,6 +1132,12 @@ describe("ZenStack chokepoint Review & Approval gate", () => {
     } as unknown as NextRequest;
   }
 
+  const callerDb = {
+    repositoryCases: { findFirst: vi.fn() },
+    testRuns: { findFirst: vi.fn() },
+    sessions: { findFirst: vi.fn() },
+  };
+
   beforeEach(async () => {
     vi.clearAllMocks();
     const { getServerAuthSession } = await import("~/server/auth");
@@ -1109,6 +1152,16 @@ describe("ZenStack chokepoint Review & Approval gate", () => {
       email: "u@e.com",
       name: "U",
     });
+    for (const delegate of Object.values(callerDb)) {
+      delegate.findFirst.mockImplementation(
+        async ({ where }: { where: { id: number } }) => ({ id: where.id })
+      );
+    }
+    const { enhanceWithAudit } = await import("~/lib/audit/enhanceWithAudit");
+    (enhanceWithAudit as any).mockResolvedValue(callerDb);
+    const { isReviewFeatureSystemEnabled } =
+      await import("~/lib/services/reviewFeatureFlag");
+    (isReviewFeatureSystemEnabled as any).mockResolvedValue(true);
     baseHandlerMock.mockClear();
     baseHandlerMock.mockResolvedValue(
       new Response(JSON.stringify({ data: { id: 7 } }), { status: 200 })
@@ -1666,6 +1719,251 @@ describe("ZenStack chokepoint Review & Approval gate", () => {
     expect(res.status).toBe(200);
     expect((baseDb as any).reviewRequest.updateMany).not.toHaveBeenCalled();
     expect(baseHandlerMock).toHaveBeenCalled();
+  });
+
+  describe("the gate and the caller's own read of the entity", () => {
+    const readabilityQuestion = { where: { id: 42 }, select: { id: true } };
+
+    async function sendGatedStateChange() {
+      const { PATCH } = await import("./route");
+      return PATCH(
+        makeUpdateRequest({ where: { id: 42 }, data: { stateId: 99 } }),
+        { params: Promise.resolve({ path: ["repositoryCases", "update"] }) }
+      );
+    }
+
+    beforeEach(async () => {
+      const { assertReviewGatePasses } =
+        await import("~/lib/services/reviewGate");
+      (assertReviewGatePasses as any).mockResolvedValue({
+        approvedRequestIds: ["approval-1"],
+      });
+      const { baseDb } = await import("~/lib/db");
+      (baseDb as any).reviewRequest.updateMany.mockResolvedValue({ count: 1 });
+      (baseDb as any).repositoryCases = {
+        findUnique: vi.fn().mockResolvedValue(null),
+        findFirst: vi.fn(),
+      };
+    });
+
+    it("consults the gate and consumes the approval for a caller whose own client can read the entity", async () => {
+      const { assertReviewGatePasses } =
+        await import("~/lib/services/reviewGate");
+      const { isReviewFeatureSystemEnabled } =
+        await import("~/lib/services/reviewFeatureFlag");
+      const { enhanceWithAudit } = await import("~/lib/audit/enhanceWithAudit");
+      const { baseDb } = await import("~/lib/db");
+
+      const res = await sendGatedStateChange();
+
+      expect(res.status).toBe(200);
+      expect(isReviewFeatureSystemEnabled).toHaveBeenCalledWith(baseDb);
+      expect(enhanceWithAudit).toHaveBeenCalledTimes(1);
+      expect(enhanceWithAudit).toHaveBeenCalledWith({
+        id: "user-1",
+        email: "u@e.com",
+        name: "U",
+      });
+      expect(callerDb.repositoryCases.findFirst).toHaveBeenCalledWith(
+        readabilityQuestion
+      );
+      expect((baseDb as any).repositoryCases.findFirst).not.toHaveBeenCalled();
+      expect(
+        (baseDb as any).repositoryCases.findUnique
+      ).not.toHaveBeenCalledWith(readabilityQuestion);
+      expect(assertReviewGatePasses).toHaveBeenCalledTimes(1);
+      expect((baseDb as any).reviewRequest.updateMany).toHaveBeenCalledWith({
+        where: { id: { in: ["approval-1"] }, consumedAt: null },
+        data: { consumedAt: expect.any(Date) },
+      });
+      expect(baseHandlerMock).toHaveBeenCalledTimes(1);
+    });
+
+    it("answers 403 REVIEW_REQUIRED and consumes no approval when the gate passes for a signed-in caller whose own client cannot read the entity", async () => {
+      callerDb.repositoryCases.findFirst.mockResolvedValue(null);
+      const { assertReviewGatePasses } =
+        await import("~/lib/services/reviewGate");
+      const { baseDb } = await import("~/lib/db");
+
+      const res = await sendGatedStateChange();
+
+      expect(res.status).toBe(403);
+      expect((await res.json()).error).toEqual({
+        code: "REVIEW_REQUIRED",
+        entityType: "CASE",
+        entityId: 42,
+        toStateId: 99,
+      });
+      expect(assertReviewGatePasses).toHaveBeenCalledTimes(1);
+      expect(callerDb.repositoryCases.findFirst).toHaveBeenCalledWith(
+        readabilityQuestion
+      );
+      expect((baseDb as any).repositoryCases.findFirst).not.toHaveBeenCalled();
+      expect((baseDb as any).reviewRequest.updateMany).not.toHaveBeenCalled();
+      expect(baseHandlerMock).not.toHaveBeenCalled();
+    });
+
+    it("answers the gate's own refusal with 403 REVIEW_REQUIRED to a signed-in caller who cannot read the entity, as to anyone", async () => {
+      callerDb.repositoryCases.findFirst.mockResolvedValue(null);
+      const { assertReviewGatePasses } =
+        await import("~/lib/services/reviewGate");
+      const { ReviewGateError } = await import("~/lib/utils/errors");
+      (assertReviewGatePasses as any).mockRejectedValue(
+        new ReviewGateError("REVIEW_REQUIRED", "CASE", 42, 99)
+      );
+      const { baseDb } = await import("~/lib/db");
+
+      const res = await sendGatedStateChange();
+
+      expect(res.status).toBe(403);
+      expect((await res.json()).error).toEqual({
+        code: "REVIEW_REQUIRED",
+        entityType: "CASE",
+        entityId: 42,
+        toStateId: 99,
+      });
+      expect(assertReviewGatePasses).toHaveBeenCalledTimes(1);
+      expect((baseDb as any).reviewRequest.updateMany).not.toHaveBeenCalled();
+      expect(baseHandlerMock).not.toHaveBeenCalled();
+    });
+
+    it("leaves a state change no gate applies to with the handler, even for a caller who cannot read the entity", async () => {
+      callerDb.repositoryCases.findFirst.mockResolvedValue(null);
+      const { assertReviewGatePasses } =
+        await import("~/lib/services/reviewGate");
+      (assertReviewGatePasses as any).mockResolvedValue(null);
+      const { baseDb } = await import("~/lib/db");
+
+      const res = await sendGatedStateChange();
+
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ data: { id: 7 } });
+      expect(assertReviewGatePasses).toHaveBeenCalledTimes(1);
+      expect((baseDb as any).reviewRequest.updateMany).not.toHaveBeenCalled();
+      expect(baseHandlerMock).toHaveBeenCalledTimes(1);
+    });
+
+    it("reads neither the review flag nor the entity for a system admin", async () => {
+      const { getServerAuthSession } = await import("~/server/auth");
+      (getServerAuthSession as any).mockResolvedValue({
+        user: { id: "admin-1", email: "a@e.com", name: "A", access: "ADMIN" },
+      });
+      const { assertReviewGatePasses } =
+        await import("~/lib/services/reviewGate");
+      (assertReviewGatePasses as any).mockResolvedValue(null);
+      const { isReviewFeatureSystemEnabled } =
+        await import("~/lib/services/reviewFeatureFlag");
+      const { enhanceWithAudit } = await import("~/lib/audit/enhanceWithAudit");
+      const { baseDb } = await import("~/lib/db");
+
+      const res = await sendGatedStateChange();
+
+      expect(res.status).toBe(200);
+      expect(assertReviewGatePasses).toHaveBeenCalledWith(
+        expect.anything(),
+        "CASE",
+        42,
+        99,
+        "ADMIN"
+      );
+      expect(isReviewFeatureSystemEnabled).not.toHaveBeenCalled();
+      expect(enhanceWithAudit).not.toHaveBeenCalled();
+      expect(callerDb.repositoryCases.findFirst).not.toHaveBeenCalled();
+      expect((baseDb as any).reviewRequest.updateMany).not.toHaveBeenCalled();
+      expect(baseHandlerMock).toHaveBeenCalledTimes(1);
+    });
+
+    it("does not ask whether the caller can read the entity when the review feature is off", async () => {
+      const { isReviewFeatureSystemEnabled } =
+        await import("~/lib/services/reviewFeatureFlag");
+      (isReviewFeatureSystemEnabled as any).mockResolvedValue(false);
+      const { assertReviewGatePasses } =
+        await import("~/lib/services/reviewGate");
+      (assertReviewGatePasses as any).mockResolvedValue(null);
+      const { enhanceWithAudit } = await import("~/lib/audit/enhanceWithAudit");
+      const { baseDb } = await import("~/lib/db");
+
+      const res = await sendGatedStateChange();
+
+      expect(res.status).toBe(200);
+      expect(isReviewFeatureSystemEnabled).toHaveBeenCalledWith(baseDb);
+      expect(enhanceWithAudit).not.toHaveBeenCalled();
+      expect(callerDb.repositoryCases.findFirst).not.toHaveBeenCalled();
+      expect(assertReviewGatePasses).toHaveBeenCalledTimes(1);
+      expect((baseDb as any).reviewRequest.updateMany).not.toHaveBeenCalled();
+      expect(baseHandlerMock).toHaveBeenCalledTimes(1);
+    });
+
+    it("does not consult the gate, read the review flag, consume an approval or build a client for a caller with no session and no token", async () => {
+      const { getServerAuthSession } = await import("~/server/auth");
+      (getServerAuthSession as any).mockResolvedValue(null);
+      const { assertReviewGatePasses } =
+        await import("~/lib/services/reviewGate");
+      const { isReviewFeatureSystemEnabled } =
+        await import("~/lib/services/reviewFeatureFlag");
+      const { enhanceWithAudit } = await import("~/lib/audit/enhanceWithAudit");
+      const { baseDb } = await import("~/lib/db");
+
+      const res = await sendGatedStateChange();
+
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ data: { id: 7 } });
+      expect(isReviewFeatureSystemEnabled).not.toHaveBeenCalled();
+      expect(enhanceWithAudit).not.toHaveBeenCalled();
+      expect(callerDb.repositoryCases.findFirst).not.toHaveBeenCalled();
+      expect((baseDb as any).repositoryCases.findFirst).not.toHaveBeenCalled();
+      expect(assertReviewGatePasses).not.toHaveBeenCalled();
+      expect((baseDb as any).reviewRequest.updateMany).not.toHaveBeenCalled();
+      expect(baseHandlerMock).toHaveBeenCalledTimes(1);
+    });
+
+    it("asks through the client built for the token's user when the caller has no session", async () => {
+      const { getServerAuthSession } = await import("~/server/auth");
+      (getServerAuthSession as any).mockResolvedValue(null);
+      const { extractBearerToken, authenticateApiTokenForMethod } =
+        await import("~/lib/api-token-auth");
+      (extractBearerToken as any).mockReturnValue("tpi_test_token");
+      (authenticateApiTokenForMethod as any).mockResolvedValue({
+        authenticated: true,
+        userId: "token-user",
+        scopes: [],
+      });
+      const { baseDb } = await import("~/lib/db");
+      (baseDb as any).user.findUnique.mockImplementation(
+        async ({ where }: { where: { id: string } }) => ({ id: where.id })
+      );
+      const { assertReviewGatePasses } =
+        await import("~/lib/services/reviewGate");
+      const { enhanceWithAudit } = await import("~/lib/audit/enhanceWithAudit");
+
+      const res = await sendGatedStateChange();
+
+      expect(res.status).toBe(200);
+      expect(enhanceWithAudit).toHaveBeenCalledTimes(1);
+      expect(enhanceWithAudit).toHaveBeenCalledWith({ id: "token-user" });
+      expect(callerDb.repositoryCases.findFirst).toHaveBeenCalledWith(
+        readabilityQuestion
+      );
+      expect(assertReviewGatePasses).toHaveBeenCalledTimes(1);
+    });
+
+    it("reads no review flag and builds no client for an update that changes no state", async () => {
+      const { isReviewFeatureSystemEnabled } =
+        await import("~/lib/services/reviewFeatureFlag");
+      const { enhanceWithAudit } = await import("~/lib/audit/enhanceWithAudit");
+
+      const { PATCH } = await import("./route");
+      const res = await PATCH(
+        makeUpdateRequest({ where: { id: 42 }, data: { name: "renamed" } }),
+        { params: Promise.resolve({ path: ["repositoryCases", "update"] }) }
+      );
+
+      expect(res.status).toBe(200);
+      expect(isReviewFeatureSystemEnabled).not.toHaveBeenCalled();
+      expect(enhanceWithAudit).not.toHaveBeenCalled();
+      expect(callerDb.repositoryCases.findFirst).not.toHaveBeenCalled();
+      expect(baseHandlerMock).toHaveBeenCalledTimes(1);
+    });
   });
 });
 
@@ -2942,5 +3240,366 @@ describe("ZenStack chokepoint Issue hard-delete guard", () => {
 
     expect(res.status).toBe(200);
     expect(surviving()).toEqual(ALL_IDS);
+  });
+});
+
+describe("ZenStack chokepoint checks ahead of the handler", () => {
+  function makeRequest(
+    method: string,
+    pathSegments: string[],
+    body?: unknown
+  ): NextRequest {
+    const headers = new Headers();
+    headers.set("content-type", "application/json");
+    const json = body === undefined ? "" : JSON.stringify(body);
+    return {
+      method,
+      headers,
+      url: `http://localhost:3000/api/model/${pathSegments.join("/")}`,
+      clone() {
+        return this;
+      },
+      async text() {
+        return json;
+      },
+    } as unknown as NextRequest;
+  }
+
+  const callerDb = {
+    repositoryCases: { findFirst: vi.fn() },
+    testRuns: { findFirst: vi.fn(), findMany: vi.fn() },
+    sessions: { findFirst: vi.fn(), findMany: vi.fn() },
+    testRunCases: { findFirst: vi.fn() },
+  };
+
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    const { getServerAuthSession } = await import("~/server/auth");
+    (getServerAuthSession as any).mockResolvedValue({
+      user: { id: "user-1", email: "u@e.com", name: "U" },
+    });
+    const { extractBearerToken } = await import("~/lib/api-token-auth");
+    (extractBearerToken as any).mockReturnValue(null);
+    const { baseDb } = await import("~/lib/db");
+    (baseDb as any).user.findUnique.mockResolvedValue({
+      id: "user-1",
+      email: "u@e.com",
+      name: "U",
+    });
+    for (const delegate of Object.values(callerDb)) {
+      delegate.findFirst.mockImplementation(
+        async ({ where }: { where: { id: number } }) => ({ id: where.id })
+      );
+    }
+    callerDb.testRuns.findMany.mockResolvedValue([]);
+    callerDb.sessions.findMany.mockResolvedValue([]);
+    const { enhanceWithAudit } = await import("~/lib/audit/enhanceWithAudit");
+    (enhanceWithAudit as any).mockResolvedValue(callerDb);
+    const { isReviewFeatureSystemEnabled } =
+      await import("~/lib/services/reviewFeatureFlag");
+    (isReviewFeatureSystemEnabled as any).mockResolvedValue(true);
+    baseHandlerMock.mockClear();
+    baseHandlerMock.mockResolvedValue(
+      new Response(JSON.stringify({ data: { id: 1 } }), { status: 200 })
+    );
+  });
+
+  describe("dependency preflight on a direct result write", () => {
+    const blockedBy = [
+      { testRunCaseId: 54, repositoryCaseId: 3, name: "Log in" },
+    ];
+    const readabilityQuestion = { where: { id: 55 }, select: { id: true } };
+
+    async function createResult() {
+      const { POST } = await import("./route");
+      return POST(
+        makeRequest("POST", ["testRunResults", "create"], {
+          data: { testRunCaseId: 55, statusId: 2 },
+        }),
+        { params: Promise.resolve({ path: ["testRunResults", "create"] }) }
+      );
+    }
+
+    beforeEach(async () => {
+      const { baseDb } = await import("~/lib/db");
+      (baseDb as any).testRunCases = {
+        findUnique: vi.fn().mockResolvedValue({
+          testRunId: 9,
+          repositoryCaseId: 4,
+          testRun: { project: { enforceCaseDependencies: true } },
+        }),
+        findFirst: vi.fn(),
+      };
+      (baseDb as any).testRunResults = {
+        findUnique: vi.fn().mockResolvedValue(null),
+      };
+      const { findBlockingPrerequisites } =
+        await import("~/lib/services/dependencyGate");
+      (findBlockingPrerequisites as any).mockResolvedValue(blockedBy);
+    });
+
+    it("answers 409 naming the blocking prerequisites to a caller whose own client can read the run case", async () => {
+      const { findBlockingPrerequisites } =
+        await import("~/lib/services/dependencyGate");
+      const { baseDb } = await import("~/lib/db");
+
+      const res = await createResult();
+      const body = await res.json();
+
+      expect(res.status).toBe(409);
+      expect(body.error.code).toBe("DEPENDENCIES_NOT_PASSED");
+      expect(body.error.blockedBy).toEqual(blockedBy);
+      expect(callerDb.testRunCases.findFirst).toHaveBeenCalledWith(
+        readabilityQuestion
+      );
+      expect((baseDb as any).testRunCases.findFirst).not.toHaveBeenCalled();
+      expect(findBlockingPrerequisites).toHaveBeenCalledWith(baseDb, {
+        testRunId: 9,
+        repositoryCaseId: 4,
+      });
+      expect(baseHandlerMock).not.toHaveBeenCalled();
+    });
+
+    it("names no prerequisite and reads nothing about a run case the signed-in caller's own client cannot read, leaving the write to the handler", async () => {
+      callerDb.testRunCases.findFirst.mockResolvedValue(null);
+      const { findBlockingPrerequisites } =
+        await import("~/lib/services/dependencyGate");
+      const { baseDb } = await import("~/lib/db");
+
+      const res = await createResult();
+
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ data: { id: 1 } });
+      expect(callerDb.testRunCases.findFirst).toHaveBeenCalledWith(
+        readabilityQuestion
+      );
+      expect((baseDb as any).testRunCases.findFirst).not.toHaveBeenCalled();
+      expect((baseDb as any).testRunCases.findUnique).not.toHaveBeenCalled();
+      expect(findBlockingPrerequisites).not.toHaveBeenCalled();
+      expect(baseHandlerMock).toHaveBeenCalledTimes(1);
+    });
+
+    it("reads nothing about the run case and builds no client for a caller with no session and no token, leaving the write to the handler", async () => {
+      const { getServerAuthSession } = await import("~/server/auth");
+      (getServerAuthSession as any).mockResolvedValue(null);
+      const { enhanceWithAudit } = await import("~/lib/audit/enhanceWithAudit");
+      const { findBlockingPrerequisites } =
+        await import("~/lib/services/dependencyGate");
+      const { baseDb } = await import("~/lib/db");
+
+      const res = await createResult();
+
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ data: { id: 1 } });
+      expect(enhanceWithAudit).not.toHaveBeenCalled();
+      expect(callerDb.testRunCases.findFirst).not.toHaveBeenCalled();
+      expect((baseDb as any).testRunCases.findUnique).not.toHaveBeenCalled();
+      expect(findBlockingPrerequisites).not.toHaveBeenCalled();
+      expect(baseHandlerMock).toHaveBeenCalledTimes(1);
+    });
+
+    it("asks about every run case of a batch on one client and reads only the ones the caller can read", async () => {
+      callerDb.testRunCases.findFirst.mockImplementation(
+        async ({ where }: { where: { id: number } }) =>
+          where.id === 56 ? { id: 56 } : null
+      );
+      const { enhanceWithAudit } = await import("~/lib/audit/enhanceWithAudit");
+      const { baseDb } = await import("~/lib/db");
+
+      const { POST } = await import("./route");
+      const res = await POST(
+        makeRequest("POST", ["testRunResults", "createMany"], {
+          data: [
+            { testRunCaseId: 55, statusId: 2 },
+            { testRunCaseId: 56, statusId: 2 },
+          ],
+        }),
+        { params: Promise.resolve({ path: ["testRunResults", "createMany"] }) }
+      );
+
+      expect(res.status).toBe(409);
+      expect(enhanceWithAudit).toHaveBeenCalledTimes(1);
+      expect(
+        callerDb.testRunCases.findFirst.mock.calls.map(
+          ([args]) => args.where.id
+        )
+      ).toEqual([55, 56]);
+      expect(
+        (baseDb as any).testRunCases.findUnique.mock.calls.map(
+          ([args]: [{ where: { id: number } }]) => args.where.id
+        )
+      ).toEqual([56]);
+      expect(baseHandlerMock).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("completion gate on updateMany", () => {
+    async function completeRunsOfMilestone() {
+      const { POST } = await import("./route");
+      return POST(
+        makeRequest("POST", ["testRuns", "updateMany"], {
+          where: { milestoneId: 7 },
+          data: { isCompleted: true },
+        }),
+        { params: Promise.resolve({ path: ["testRuns", "updateMany"] }) }
+      );
+    }
+
+    beforeEach(async () => {
+      const { baseDb } = await import("~/lib/db");
+      (baseDb as any).testRuns = {
+        findUnique: vi.fn().mockResolvedValue(null),
+        findMany: vi.fn(),
+      };
+      baseHandlerMock.mockResolvedValue(
+        new Response(JSON.stringify({ data: { count: 0 } }), { status: 200 })
+      );
+    });
+
+    it("looks up the runs it would complete with the caller's own client, not the unrestricted one", async () => {
+      const { enhanceWithAudit } = await import("~/lib/audit/enhanceWithAudit");
+      const { baseDb } = await import("~/lib/db");
+
+      const res = await completeRunsOfMilestone();
+
+      expect(res.status).toBe(200);
+      expect(enhanceWithAudit).toHaveBeenCalledWith({
+        id: "user-1",
+        email: "u@e.com",
+        name: "U",
+      });
+      expect(callerDb.testRuns.findMany).toHaveBeenCalledWith({
+        where: { milestoneId: 7, isCompleted: false },
+        select: { id: true, projectId: true },
+      });
+      expect((baseDb as any).testRuns.findMany).not.toHaveBeenCalled();
+      expect(baseHandlerMock).toHaveBeenCalledTimes(1);
+    });
+
+    it("builds that client for the token's user when the caller has no session", async () => {
+      const { getServerAuthSession } = await import("~/server/auth");
+      (getServerAuthSession as any).mockResolvedValue(null);
+      const { extractBearerToken, authenticateApiTokenForMethod } =
+        await import("~/lib/api-token-auth");
+      (extractBearerToken as any).mockReturnValue("tpi_test_token");
+      (authenticateApiTokenForMethod as any).mockResolvedValue({
+        authenticated: true,
+        userId: "token-user",
+        scopes: [],
+      });
+      const { baseDb } = await import("~/lib/db");
+      (baseDb as any).user.findUnique.mockImplementation(
+        async ({ where }: { where: { id: string } }) => ({ id: where.id })
+      );
+      const { enhanceWithAudit } = await import("~/lib/audit/enhanceWithAudit");
+
+      const res = await completeRunsOfMilestone();
+
+      expect(res.status).toBe(200);
+      expect(enhanceWithAudit).toHaveBeenCalledWith({ id: "token-user" });
+      expect(callerDb.testRuns.findMany).toHaveBeenCalledTimes(1);
+      expect((baseDb as any).testRuns.findMany).not.toHaveBeenCalled();
+    });
+
+    it("builds one client for a request that asks both the readability question and the completion lookup", async () => {
+      const { assertReviewGatePasses } =
+        await import("~/lib/services/reviewGate");
+      (assertReviewGatePasses as any).mockResolvedValue({
+        approvedRequestIds: ["approval-1"],
+      });
+      const { baseDb } = await import("~/lib/db");
+      (baseDb as any).reviewRequest.updateMany.mockResolvedValue({ count: 1 });
+      const { enhanceWithAudit } = await import("~/lib/audit/enhanceWithAudit");
+
+      const { POST } = await import("./route");
+      const res = await POST(
+        makeRequest("POST", ["testRuns", "updateMany"], {
+          where: { id: 5 },
+          data: { stateId: 88, isCompleted: true },
+        }),
+        { params: Promise.resolve({ path: ["testRuns", "updateMany"] }) }
+      );
+
+      expect(res.status).toBe(200);
+      expect(callerDb.testRuns.findFirst).toHaveBeenCalledWith({
+        where: { id: 5 },
+        select: { id: true },
+      });
+      expect(callerDb.testRuns.findMany).toHaveBeenCalledWith({
+        where: { id: 5, isCompleted: false },
+        select: { id: true, projectId: true },
+      });
+      expect(enhanceWithAudit).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe("capitalised model segment", () => {
+    const gatedSegments: Array<[string, "CASE" | "RUN" | "SESSION"]> = [
+      ["repositoryCases", "CASE"],
+      ["RepositoryCases", "CASE"],
+      ["testRuns", "RUN"],
+      ["TestRuns", "RUN"],
+      ["sessions", "SESSION"],
+      ["Sessions", "SESSION"],
+    ];
+
+    it.each(gatedSegments)(
+      "has the review gate refuse a state change sent to %s/update",
+      async (segment, entityType) => {
+        const { assertReviewGatePasses } =
+          await import("~/lib/services/reviewGate");
+        const { ReviewGateError } = await import("~/lib/utils/errors");
+        (assertReviewGatePasses as any).mockRejectedValue(
+          new ReviewGateError("REVIEW_REQUIRED", entityType, 42, 99)
+        );
+
+        const { PATCH } = await import("./route");
+        const res = await PATCH(
+          makeRequest("PATCH", [segment, "update"], {
+            where: { id: 42 },
+            data: { stateId: 99 },
+          }),
+          { params: Promise.resolve({ path: [segment, "update"] }) }
+        );
+
+        expect(res.status).toBe(403);
+        expect((await res.json()).error).toEqual({
+          code: "REVIEW_REQUIRED",
+          entityType,
+          entityId: 42,
+          toStateId: 99,
+        });
+        expect(assertReviewGatePasses).toHaveBeenCalledWith(
+          expect.anything(),
+          entityType,
+          42,
+          99,
+          undefined
+        );
+        expect(baseHandlerMock).not.toHaveBeenCalled();
+      }
+    );
+
+    it("still hands a read on a capitalised model segment to the handler, with the path as sent", async () => {
+      const { GET } = await import("./route");
+      const req = makeRequest("GET", ["TestRuns", "findMany"]);
+
+      const res = await GET(req, {
+        params: Promise.resolve({ path: ["TestRuns", "findMany"] }),
+      });
+
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ data: { id: 1 } });
+      expect(baseHandlerMock).toHaveBeenCalledTimes(1);
+      const [forwardedRequest, forwardedContext] = baseHandlerMock.mock
+        .calls[0] as unknown as [
+        NextRequest,
+        { params: Promise<{ path: string[] }> },
+      ];
+      expect(forwardedRequest).toBe(req);
+      expect(await forwardedContext.params).toEqual({
+        path: ["TestRuns", "findMany"],
+      });
+    });
   });
 });

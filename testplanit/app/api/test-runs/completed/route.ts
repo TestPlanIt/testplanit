@@ -2,6 +2,7 @@ import type { JsonValue } from "@zenstackhq/orm";
 import { getServerSession } from "next-auth";
 import { NextRequest, NextResponse } from "next/server";
 import { baseDb } from "~/lib/db";
+import { userHasProjectAccess } from "~/lib/services/projectAccess";
 import { authOptions } from "~/server/auth";
 import {
   AUTOMATED_TEST_RUN_TYPES,
@@ -110,6 +111,13 @@ async function handleGET(req: NextRequest) {
       return NextResponse.json(
         { error: "Invalid project ID" },
         { status: 400 }
+      );
+    }
+
+    if (!(await userHasProjectAccess(session.user, projectId))) {
+      return NextResponse.json(
+        { error: "Project not found or access denied" },
+        { status: 404 }
       );
     }
 

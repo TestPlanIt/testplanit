@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
 import { z } from "zod/v4";
 import { getDuplicateScanQueue } from "~/lib/queues";
+import { userCanScanForDuplicates } from "~/lib/services/duplicateScanAccess";
 import { authOptions } from "~/server/auth";
 import { withRequestRouting } from "~/lib/db/requestRouting";
 
@@ -26,6 +27,12 @@ async function handlePOST(request: Request) {
         { error: "Invalid request", details: z.flattenError(parsed.error) },
         { status: 400 }
       );
+    }
+
+    if (
+      !(await userCanScanForDuplicates(session.user.id, parsed.data.projectId))
+    ) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
     const queue = getDuplicateScanQueue();

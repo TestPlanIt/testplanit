@@ -33,3 +33,24 @@ export async function userHasProjectAccess(
   });
   return project !== null;
 }
+
+/**
+ * The ids among `issueIds` that the user may read, by the Issue access rules
+ * in schema.zmodel. For callers that go on to read those issues with an
+ * unrestricted client.
+ */
+export async function readableIssueIds(
+  user: { id: string },
+  issueIds: number[]
+): Promise<number[]> {
+  if (issueIds.length === 0) return [];
+  const fullUser = await getUserWithRole(user.id);
+  if (!fullUser || fullUser.access === "NONE") return [];
+
+  const authDb = await getAuthDb(fullUser);
+  const issues = await authDb.issue.findMany({
+    where: { id: { in: issueIds } },
+    select: { id: true },
+  });
+  return issues.map((issue) => issue.id);
+}

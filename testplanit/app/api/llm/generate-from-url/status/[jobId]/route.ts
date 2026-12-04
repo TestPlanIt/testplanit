@@ -1,10 +1,44 @@
 import { getCurrentTenantId, isMultiTenantMode } from "@/lib/multiTenantDb";
+import type { Job, Queue } from "bullmq";
 import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
 import { getGenerateFromUrlQueue } from "~/lib/queues";
 import { authOptions } from "~/server/auth";
 import { withRequestRouting } from "~/lib/db/requestRouting";
 import { finishedJob } from "~/lib/finishedJob";
+
+/**
+ * The job, when the user started it, or the response that refuses it. The
+ * stored pages and generated cases are keyed by job id alone, so every handler
+ * below goes through this first.
+ */
+async function findOwnJob(
+  queue: Queue,
+  jobId: string,
+  userId: string
+): Promise<Job | NextResponse> {
+  const job = await queue.getJob(jobId);
+
+  if (!job || job.data?.userId !== userId) {
+    return NextResponse.json({ error: "Job not found" }, { status: 404 });
+  }
+
+  // Multi-tenant isolation: don't reveal job exists to other tenants
+  if (isMultiTenantMode()) {
+    const currentTenantId = getCurrentTenantId();
+    if (!currentTenantId) {
+      return NextResponse.json(
+        { error: "Multi-tenant mode enabled but tenant ID not configured" },
+        { status: 500 }
+      );
+    }
+    if (job.data?.tenantId !== currentTenantId) {
+      return NextResponse.json({ error: "Job not found" }, { status: 404 });
+    }
+  }
+
+  return job;
+}
 
 async function handleGET(
   _request: Request,
@@ -26,25 +60,8 @@ async function handleGET(
     }
 
     const { jobId } = await params;
-    const job = await queue.getJob(jobId);
-
-    if (!job) {
-      return NextResponse.json({ error: "Job not found" }, { status: 404 });
-    }
-
-    // Multi-tenant isolation: don't reveal job exists to other tenants
-    if (isMultiTenantMode()) {
-      const currentTenantId = getCurrentTenantId();
-      if (!currentTenantId) {
-        return NextResponse.json(
-          { error: "Multi-tenant mode enabled but tenant ID not configured" },
-          { status: 500 }
-        );
-      }
-      if (job.data?.tenantId !== currentTenantId) {
-        return NextResponse.json({ error: "Job not found" }, { status: 404 });
-      }
-    }
+    const job = await findOwnJob(queue, jobId, session.user.id);
+    if (job instanceof NextResponse) return job;
 
     const state = await job.getState();
     const current = await finishedJob(queue, job, state);
@@ -129,6 +146,9 @@ async function handlePUT(
     }
 
     const { jobId } = await params;
+    const refusal = await findOwnJob(queue, jobId, session.user.id);
+    if (refusal instanceof NextResponse) return refusal;
+
     const body = await request.json();
 
     const connection = await queue.getBackend().client;
@@ -173,6 +193,9 @@ async function handleDELETE(
     }
 
     const { jobId } = await params;
+    const refusal = await findOwnJob(queue, jobId, session.user.id);
+    if (refusal instanceof NextResponse) return refusal;
+
     const connection = await queue.getBackend().client;
     await connection.del(
       `generate-from-url:pages:${jobId}`,

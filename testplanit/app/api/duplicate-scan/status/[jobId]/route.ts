@@ -2,6 +2,7 @@ import { getCurrentTenantId, isMultiTenantMode } from "@/lib/multiTenantDb";
 import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
 import { getDuplicateScanQueue } from "~/lib/queues";
+import { userCanScanForDuplicates } from "~/lib/services/duplicateScanAccess";
 import { authOptions } from "~/server/auth";
 import { withRequestRouting } from "~/lib/db/requestRouting";
 import { finishedJob } from "~/lib/finishedJob";
@@ -44,6 +45,16 @@ async function handleGET(
       if (job.data?.tenantId !== currentTenantId) {
         return NextResponse.json({ error: "Job not found" }, { status: 404 });
       }
+    }
+
+    // One scan runs per project and submit hands the running job to whoever
+    // asks next, so the job is open to everyone who could have started it.
+    const projectId = job.data?.projectId;
+    if (
+      typeof projectId !== "number" ||
+      !(await userCanScanForDuplicates(session.user.id, projectId))
+    ) {
+      return NextResponse.json({ error: "Job not found" }, { status: 404 });
     }
 
     const state = await job.getState();

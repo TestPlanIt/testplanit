@@ -31,8 +31,13 @@ vi.mock("~/utils/testResultTypes", () => ({
   MANUAL_TEST_RUN_TYPES: ["REGULAR", "HYBRID"],
 }));
 
+vi.mock("~/lib/services/projectAccess", () => ({
+  userHasProjectAccess: vi.fn(),
+}));
+
 import { getServerSession } from "next-auth";
 import { baseDb } from "~/lib/db";
+import { userHasProjectAccess } from "~/lib/services/projectAccess";
 
 describe("Completed Test Runs API Route", () => {
   const mockSession = {
@@ -93,6 +98,7 @@ describe("Completed Test Runs API Route", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     (getServerSession as any).mockResolvedValue(mockSession);
+    (userHasProjectAccess as any).mockResolvedValue(true);
     (baseDb.testRuns.count as any).mockResolvedValue(1);
     (baseDb.testRuns.findMany as any).mockResolvedValue([mockRun]);
   });
@@ -118,6 +124,48 @@ describe("Completed Test Runs API Route", () => {
 
       expect(response.status).toBe(401);
       expect(data.error).toBe("Unauthorized");
+    });
+  });
+
+  describe("Project access", () => {
+    it("answers 404 and neither counts nor lists runs of a project the user cannot open", async () => {
+      (userHasProjectAccess as any).mockResolvedValue(false);
+
+      const request = createRequest({ projectId: "9" });
+      const response = await GET(request);
+      const data = await response.json();
+
+      expect(response.status).toBe(404);
+      expect(data).toEqual({ error: "Project not found or access denied" });
+      expect(userHasProjectAccess).toHaveBeenCalledWith(mockSession.user, 9);
+      expect(baseDb.testRuns.count).not.toHaveBeenCalled();
+      expect(baseDb.testRuns.findMany).not.toHaveBeenCalled();
+    });
+
+    it("lists the completed runs of the project it checked", async () => {
+      const request = createRequest({ projectId: "9" });
+      const response = await GET(request);
+      const data = await response.json();
+
+      expect(response.status).toBe(200);
+      expect(data.runs).toHaveLength(1);
+      expect(userHasProjectAccess).toHaveBeenCalledTimes(1);
+      expect(userHasProjectAccess).toHaveBeenCalledWith(mockSession.user, 9);
+      const countCall = (baseDb.testRuns.count as any).mock.calls[0][0];
+      const findCall = (baseDb.testRuns.findMany as any).mock.calls[0][0];
+      expect(countCall.where.projectId).toBe(9);
+      expect(findCall.where.projectId).toBe(9);
+    });
+
+    it("still rejects a project id that is not a number before checking access", async () => {
+      const request = createRequest({ projectId: "abc" });
+      const response = await GET(request);
+      const data = await response.json();
+
+      expect(response.status).toBe(400);
+      expect(data).toEqual({ error: "Invalid project ID" });
+      expect(userHasProjectAccess).not.toHaveBeenCalled();
+      expect(baseDb.testRuns.count).not.toHaveBeenCalled();
     });
   });
 

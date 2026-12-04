@@ -274,3 +274,119 @@ describe("assertCanFlipCompletion", () => {
     expect(userHasAreaPermission).toHaveBeenCalledTimes(2);
   });
 });
+
+describe("a db passed as a getter", () => {
+  const callerDb = {
+    testRuns: { findMany: vi.fn() },
+    sessions: { findMany: vi.fn() },
+  };
+  const getDb = vi.fn(async () => callerDb);
+
+  beforeEach(() => {
+    callerDb.testRuns.findMany.mockResolvedValue([]);
+    callerDb.sessions.findMany.mockResolvedValue([]);
+  });
+
+  it("is awaited and its client used to look up the rows of an updateMany", async () => {
+    callerDb.testRuns.findMany.mockResolvedValue([{ id: 1, projectId: 3 }]);
+
+    await assertCanFlipCompletion({
+      model: "testRuns",
+      operation: "updateMany",
+      body: { where: { milestoneId: 7 }, data: { isCompleted: true } },
+      actorUserId: "u1",
+      preSnapshot: null,
+      db: getDb,
+    });
+
+    expect(getDb).toHaveBeenCalledTimes(1);
+    expect(callerDb.testRuns.findMany).toHaveBeenCalledWith({
+      where: { milestoneId: 7, isCompleted: false },
+      select: { id: true, projectId: true },
+    });
+    expect(userHasAreaPermission).toHaveBeenCalledWith(
+      "u1",
+      3,
+      "TestRuns",
+      "canClose"
+    );
+  });
+
+  it("is used for an update that arrives without a pre-snapshot", async () => {
+    callerDb.sessions.findMany.mockResolvedValue([{ id: 8, projectId: 4 }]);
+    userHasAreaPermission.mockResolvedValue(false);
+
+    await expect(
+      assertCanFlipCompletion({
+        model: "sessions",
+        operation: "update",
+        body: { where: { name: "Smoke" }, data: { isCompleted: true } },
+        actorUserId: "u1",
+        preSnapshot: null,
+        db: getDb,
+      })
+    ).rejects.toMatchObject({
+      code: "COMPLETE_NOT_PERMITTED",
+      entityType: "SESSION",
+      entityIds: [8],
+    });
+
+    expect(getDb).toHaveBeenCalledTimes(1);
+    expect(callerDb.sessions.findMany).toHaveBeenCalledWith({
+      where: { name: "Smoke", isCompleted: false },
+      select: { id: true, projectId: true },
+    });
+  });
+
+  it("is not called on the single-row pre-snapshot path", async () => {
+    await assertCanFlipCompletion({
+      model: "testRuns",
+      operation: "update",
+      body: { where: { id: 5 }, data: { isCompleted: true } },
+      actorUserId: "u1",
+      preSnapshot: { id: 5, projectId: 9, isCompleted: false },
+      db: getDb,
+    });
+
+    expect(getDb).not.toHaveBeenCalled();
+    expect(userHasAreaPermission).toHaveBeenCalledWith(
+      "u1",
+      9,
+      "TestRuns",
+      "canClose"
+    );
+  });
+
+  it("is not called on a create", async () => {
+    await assertCanFlipCompletion({
+      model: "sessions",
+      operation: "create",
+      body: { data: { projectId: 12, isCompleted: true } },
+      actorUserId: "u1",
+      preSnapshot: null,
+      db: getDb,
+    });
+
+    expect(getDb).not.toHaveBeenCalled();
+    expect(userHasAreaPermission).toHaveBeenCalledWith(
+      "u1",
+      12,
+      "Sessions",
+      "canClose"
+    );
+  });
+
+  it("is not called when the payload does not touch isCompleted", async () => {
+    await assertCanFlipCompletion({
+      model: "testRuns",
+      operation: "updateMany",
+      body: { where: { milestoneId: 7 }, data: { stateId: 3 } },
+      actorUserId: "u1",
+      preSnapshot: null,
+      db: getDb,
+    });
+
+    expect(getDb).not.toHaveBeenCalled();
+    expect(userHasAreaPermission).not.toHaveBeenCalled();
+  });
+});

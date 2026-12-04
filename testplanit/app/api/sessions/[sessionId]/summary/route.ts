@@ -1,6 +1,7 @@
 import { getServerSession } from "next-auth";
 import { NextRequest, NextResponse } from "next/server";
 import { baseDb } from "~/lib/db";
+import { userHasProjectAccess } from "~/lib/services/projectAccess";
 import { authOptions } from "~/server/auth";
 import { withRequestRouting } from "~/lib/db/requestRouting";
 
@@ -85,6 +86,7 @@ async function handleGET(
       where: { id: sessionId },
       select: {
         id: true,
+        projectId: true,
         estimate: true,
         issues: {
           select: {
@@ -110,7 +112,10 @@ async function handleGET(
       },
     });
 
-    if (!sessionData) {
+    if (
+      !sessionData ||
+      !(await userHasProjectAccess(session.user, sessionData.projectId))
+    ) {
       return NextResponse.json({ error: "Session not found" }, { status: 404 });
     }
 

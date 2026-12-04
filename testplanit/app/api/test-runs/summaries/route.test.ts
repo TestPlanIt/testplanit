@@ -24,8 +24,13 @@ vi.mock("~/utils/testResultTypes", () => ({
   isHybridTestRunType: vi.fn(() => false),
 }));
 
+vi.mock("~/lib/services/projectAccess", () => ({
+  userHasProjectAccess: vi.fn(),
+}));
+
 import { getServerSession } from "next-auth";
 import { baseDb } from "~/lib/db";
+import { userHasProjectAccess } from "~/lib/services/projectAccess";
 import {
   isAutomatedTestRunType,
   isHybridTestRunType,
@@ -94,6 +99,7 @@ describe("Test Run Summaries (Batch) API Route", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     (getServerSession as any).mockResolvedValue(mockSession);
+    (userHasProjectAccess as any).mockResolvedValue(true);
     (isAutomatedTestRunType as any).mockReturnValue(false);
     (baseDb.testRuns.findMany as any).mockResolvedValue(mockTestRuns);
     // $queryRaw called multiple times: comments, status counts, elapsed, estimates, forecasts, case details
@@ -151,6 +157,83 @@ describe("Test Run Summaries (Batch) API Route", () => {
 
       expect(response.status).toBe(400);
       expect(data.error).toBe("Maximum 100 test runs per batch");
+    });
+  });
+
+  describe("Project access", () => {
+    const runsInTwoProjects = [
+      { ...mockTestRuns[0], id: 1, projectId: 10 },
+      { ...mockTestRuns[0], id: 2, projectId: 20 },
+    ];
+
+    beforeEach(() => {
+      (baseDb.testRuns.findMany as any).mockImplementation(
+        async ({ where }: { where: { id: { in: number[] } } }) =>
+          runsInTwoProjects.filter((run) => where.id.in.includes(run.id))
+      );
+    });
+
+    it("summarises only the runs of projects the user can open", async () => {
+      (userHasProjectAccess as any).mockImplementation(
+        async (_user: unknown, projectId: number) => projectId === 10
+      );
+      (baseDb.$queryRaw as any)
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([mockStatusCounts[0]]);
+
+      const response = await GET(createRequest({ testRunIds: "1,2" }));
+      const data = await response.json();
+
+      expect(response.status).toBe(200);
+      expect(Object.keys(data.summaries)).toEqual(["1"]);
+      expect(data.summaries[1].totalCases).toBe(5);
+      expect(userHasProjectAccess).toHaveBeenCalledTimes(2);
+      expect(userHasProjectAccess).toHaveBeenCalledWith(mockSession.user, 10);
+      expect(userHasProjectAccess).toHaveBeenCalledWith(mockSession.user, 20);
+    });
+
+    it("leaves the refused run's id out of every query after the first", async () => {
+      (userHasProjectAccess as any).mockImplementation(
+        async (_user: unknown, projectId: number) => projectId === 10
+      );
+
+      await GET(createRequest({ testRunIds: "1,2" }));
+
+      const findManyCalls = (baseDb.testRuns.findMany as any).mock.calls;
+      expect(findManyCalls[0][0].where).toEqual({ id: { in: [1, 2] } });
+      expect(
+        findManyCalls.slice(1).map((call: any[]) => call[0].where)
+      ).toEqual([{ id: { in: [1] } }]);
+      const rawQueryValues = (baseDb.$queryRaw as any).mock.calls.map(
+        (call: any[]) => call.slice(1)
+      );
+      expect(rawQueryValues.length).toBeGreaterThan(0);
+      for (const values of rawQueryValues) {
+        expect(values.filter(Array.isArray)).toEqual([[1]]);
+      }
+    });
+
+    it("asks about each project once, however many of its runs are requested", async () => {
+      (baseDb.testRuns.findMany as any).mockResolvedValue(mockTestRuns);
+
+      const response = await GET(createRequest({ testRunIds: "1,2" }));
+      const data = await response.json();
+
+      expect(Object.keys(data.summaries)).toEqual(["1", "2"]);
+      expect(userHasProjectAccess).toHaveBeenCalledTimes(1);
+      expect(userHasProjectAccess).toHaveBeenCalledWith(mockSession.user, 10);
+    });
+
+    it("answers with no summaries and runs no further query when every run is refused", async () => {
+      (userHasProjectAccess as any).mockResolvedValue(false);
+
+      const response = await GET(createRequest({ testRunIds: "1,2" }));
+      const data = await response.json();
+
+      expect(response.status).toBe(200);
+      expect(data).toEqual({ summaries: {} });
+      expect(baseDb.$queryRaw).not.toHaveBeenCalled();
+      expect(baseDb.testRuns.findMany).toHaveBeenCalledTimes(1);
     });
   });
 

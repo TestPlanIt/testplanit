@@ -22,8 +22,13 @@ vi.mock("~/lib/db", () => ({
   },
 }));
 
+vi.mock("~/lib/services/projectAccess", () => ({
+  userHasProjectAccess: vi.fn(),
+}));
+
 import { getServerSession } from "next-auth";
 import { baseDb } from "~/lib/db";
+import { userHasProjectAccess } from "~/lib/services/projectAccess";
 
 describe("Session Summary API Route", () => {
   const mockSession = {
@@ -37,6 +42,7 @@ describe("Session Summary API Route", () => {
 
   const mockSessionData = {
     id: 1,
+    projectId: 7,
     estimate: 3600,
     issues: [
       {
@@ -88,6 +94,7 @@ describe("Session Summary API Route", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     (getServerSession as any).mockResolvedValue(mockSession);
+    (userHasProjectAccess as any).mockResolvedValue(true);
     (baseDb.sessions.findUnique as any).mockResolvedValue(mockSessionData);
     (baseDb.$queryRaw as any)
       .mockResolvedValueOnce(mockResults) // session results
@@ -141,6 +148,50 @@ describe("Session Summary API Route", () => {
 
       expect(response.status).toBe(404);
       expect(data.error).toBe("Session not found");
+    });
+  });
+
+  describe("Project access", () => {
+    it("answers 404 and reads nothing more when the user cannot open the session's project", async () => {
+      (userHasProjectAccess as any).mockResolvedValue(false);
+
+      const [request, context] = createRequest();
+      const response = await GET(request, context);
+      const data = await response.json();
+
+      expect(response.status).toBe(404);
+      expect(data).toEqual({ error: "Session not found" });
+      expect(userHasProjectAccess).toHaveBeenCalledWith(mockSession.user, 7);
+      expect(baseDb.$queryRaw).not.toHaveBeenCalled();
+      expect(baseDb.issue.findMany).not.toHaveBeenCalled();
+    });
+
+    it("answers a session that does not exist the same way, without a project check", async () => {
+      (baseDb.sessions.findUnique as any).mockResolvedValue(null);
+
+      const [request, context] = createRequest();
+      const response = await GET(request, context);
+      const data = await response.json();
+
+      expect(response.status).toBe(404);
+      expect(data).toEqual({ error: "Session not found" });
+      expect(userHasProjectAccess).not.toHaveBeenCalled();
+      expect(baseDb.$queryRaw).not.toHaveBeenCalled();
+    });
+
+    it("checks the session's own project before returning its summary", async () => {
+      const [request, context] = createRequest();
+      const response = await GET(request, context);
+
+      expect(response.status).toBe(200);
+      expect(baseDb.sessions.findUnique).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 1 },
+          select: expect.objectContaining({ projectId: true }),
+        })
+      );
+      expect(userHasProjectAccess).toHaveBeenCalledTimes(1);
+      expect(userHasProjectAccess).toHaveBeenCalledWith(mockSession.user, 7);
     });
   });
 
