@@ -1,3 +1,11 @@
+## [1.2.34](https://github.com/TestPlanIt/testplanit/compare/v1.2.33...v1.2.34) (2026-12-04)
+
+### Bug Fixes
+
+* **auth:** refuse deleted accounts at sign-in and end sessions whose account is deleted or gone ([1fa915e](https://github.com/TestPlanIt/testplanit/commit/1fa915eef6ca17962661ce440a23b136c24ff96d))
+* **security:** apply review, completion and edit-window checks to every model API write ([5c2fc39](https://github.com/TestPlanIt/testplanit/commit/5c2fc393a3e444d2aeb197c4b767ce2645277172))
+* **security:** limit tracker lookups to users of the integration and lock review request targets and result times ([dce9eed](https://github.com/TestPlanIt/testplanit/commit/dce9eed9f79d7e5738591567dd12a0df155849e4))
+
 ## [1.2.33](https://github.com/TestPlanIt/testplanit/compare/v1.2.32...v1.2.33) (2026-12-04)
 
 ### Bug Fixes
