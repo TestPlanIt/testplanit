@@ -11,7 +11,9 @@ vi.mock("./customFields.js", () => ({
 import * as customFieldsModule from "./customFields.js";
 import { buildCasesWhere, type CasesFilterInput } from "./where.js";
 
-const resolveCustomFieldsMock = vi.mocked(customFieldsModule.resolveCustomFields);
+const resolveCustomFieldsMock = vi.mocked(
+  customFieldsModule.resolveCustomFields
+);
 
 const env = { apiUrl: "https://host.example.com", apiToken: "tpi_testtoken" };
 
@@ -37,7 +39,7 @@ describe("buildCasesWhere", () => {
 
     const subtree = await buildCasesWhere(
       input({ folderId: 12, includeDescendants: true }),
-      env,
+      env
     );
     expect(subtree.folderId).toBeUndefined();
   });
@@ -45,13 +47,13 @@ describe("buildCasesWhere", () => {
   it("hasAutomatedResults: true → AND some, false → AND none", async () => {
     const has = await buildCasesWhere(
       input({ hasAutomatedResults: true }),
-      env,
+      env
     );
     expect(has.AND).toEqual([{ junitResults: { some: {} } }]);
 
     const hasNot = await buildCasesWhere(
       input({ hasAutomatedResults: false }),
-      env,
+      env
     );
     expect(hasNot.AND).toEqual([{ junitResults: { none: {} } }]);
   });
@@ -59,7 +61,7 @@ describe("buildCasesWhere", () => {
   it("automatedResultSince / noAutomatedResultSince: gte-bounded some / none on junitResults.executedAt", async () => {
     const since = await buildCasesWhere(
       input({ automatedResultSince: "2026-07-15T00:00:00.000Z" }),
-      env,
+      env
     );
     expect(since.AND).toEqual([
       {
@@ -74,7 +76,7 @@ describe("buildCasesWhere", () => {
         automated: true,
         noAutomatedResultSince: "2026-07-15T00:00:00.000Z",
       }),
-      env,
+      env
     );
     // §4.6 acceptance: "flagged automated with no automated result since X"
     // is a single expressible where.
@@ -95,10 +97,21 @@ describe("buildCasesWhere", () => {
         hasAutomatedResults: false,
         noAutomatedResultSince: "2026-07-15T00:00:00.000Z",
       }),
-      env,
+      env
     );
-    expect(where.junitResults).toEqual({ none: {} });
-    expect(where.testRunCases).toEqual({ none: { results: { some: {} } } });
+    expect(where.junitResults).toEqual({
+      none: { NOT: { status: { systemName: "untested" } } },
+    });
+    expect(where.testRunCases).toEqual({
+      none: {
+        results: {
+          some: {
+            isDeleted: false,
+            status: { systemName: { not: "untested" } },
+          },
+        },
+      },
+    });
     expect(where.AND).toEqual([
       { junitResults: { none: {} } },
       {
@@ -121,13 +134,13 @@ describe("buildCasesWhere", () => {
 
     const where = await buildCasesWhere(
       input({ customField: { name: "Priority", value: "High" } }),
-      env,
+      env
     );
 
     expect(resolveCustomFieldsMock).toHaveBeenCalledWith(
       { Priority: "High" },
       undefined,
-      env,
+      env
     );
     expect(where.caseFieldValues).toEqual({
       some: { fieldId: 55, value: { equals: 3 } },

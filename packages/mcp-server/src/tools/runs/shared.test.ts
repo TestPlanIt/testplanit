@@ -86,7 +86,7 @@ describe("computeStatusRollup", () => {
   it("only null statusId (every case untested)", () => {
     const result = computeStatusRollup(
       [{ statusId: null, _count: { id: 7 } }],
-      toStatusNames([]),
+      toStatusNames([])
     );
     expect(result).toEqual({
       statusCounts: [],
@@ -98,7 +98,7 @@ describe("computeStatusRollup", () => {
   it("unknown statusId falls back to 'Unknown' name", () => {
     const result = computeStatusRollup(
       [{ statusId: 99, _count: { id: 2 } }],
-      toStatusNames([]),
+      toStatusNames([])
     );
     expect(result.statusCounts).toEqual([
       { id: 99, name: "Unknown", count: 2 },
@@ -149,9 +149,7 @@ describe("extractStatusNames", () => {
   });
 
   it("R6: skips status findMany when all statusIds are null", async () => {
-    mockZenstack.mockResolvedValueOnce([
-      { statusId: null, _count: { id: 3 } },
-    ]);
+    mockZenstack.mockResolvedValueOnce([{ statusId: null, _count: { id: 3 } }]);
 
     const result = await extractStatusNames(99, ENV);
 
@@ -224,7 +222,7 @@ describe("extractJunitStatusNames", () => {
         { id: 1, name: "Passed", count: 87 },
         { id: 2, name: "Failed", count: 44 },
         { id: 3, name: "Skipped", count: 6 },
-      ]),
+      ])
     );
   });
 
@@ -288,7 +286,7 @@ describe("extractJunitStatusGroupsByRun", () => {
       expect.arrayContaining([
         { statusId: 1, _count: { id: 8 } },
         { statusId: 2, _count: { id: 2 } },
-      ]),
+      ])
     );
     expect(byRun.get(10)!.length).toBe(2);
     // Null statusId survives the fold (flows into `untested` downstream).
@@ -360,7 +358,7 @@ describe("mapRunRow", () => {
         "tags",
         "testRunType",
         "issues",
-      ].sort(),
+      ].sort()
     );
   });
 
@@ -408,6 +406,25 @@ describe("mapRunDetailTestCase", () => {
     expect(result.latestResult).toBeNull();
   });
 
+  it("folds no status and the Untested status into untested, like the rollups", () => {
+    expect(mapRunDetailTestCase(baseRaw)).toMatchObject({
+      status: null,
+      untested: true,
+    });
+    expect(
+      mapRunDetailTestCase({
+        ...baseRaw,
+        status: { id: 4, name: "Not tested yet", systemName: "untested" },
+      })
+    ).toMatchObject({ status: null, untested: true });
+    expect(
+      mapRunDetailTestCase({
+        ...baseRaw,
+        status: { id: 1, name: "Passed", systemName: "passed" },
+      })
+    ).toMatchObject({ status: { id: 1, name: "Passed" }, untested: false });
+  });
+
   it("latestResult mapped from results[0] with executedBy + status + executedAt — list-level shape (no attempt/notes/evidence)", () => {
     const result = mapRunDetailTestCase({
       ...baseRaw,
@@ -448,9 +465,7 @@ describe("mapRunDetailTestCase", () => {
 describe("mapStepResult", () => {
   const proseDoc = (text: string) => ({
     type: "doc",
-    content: [
-      { type: "paragraph", content: [{ type: "text", text }] },
-    ],
+    content: [{ type: "paragraph", content: [{ type: "text", text }] }],
   });
 
   it("reads from raw.stepStatus, NOT raw.status", () => {
@@ -619,7 +634,7 @@ describe("mapRunResultRow", () => {
         "repositoryCase",
         "testRun",
         "testRunCase",
-      ].sort(),
+      ].sort()
     );
     expect(result.source).toBe("TestRun");
     // Normalized top-level case/run identity mirrors the testRunCase nesting.
@@ -666,9 +681,7 @@ describe("mapRunResultDetail", () => {
         repositoryCase: { id: 100, name: "Case", source: "MANUAL" },
         testRun: { id: 7, name: "Run A" },
       },
-      attachments: [
-        { id: 1, name: "screen.png", url: "https://x" },
-      ],
+      attachments: [{ id: 1, name: "screen.png", url: "https://x" }],
       issues: [],
       resultFieldValues: [
         {
@@ -920,7 +933,12 @@ describe("mapRunDetailTestCase latestResult union", () => {
     const result = mapRunDetailTestCase({
       ...base,
       status: null,
-      repositoryCase: { id: 50, name: "spec", source: "JUNIT", junitResults: [] },
+      repositoryCase: {
+        id: 50,
+        name: "spec",
+        source: "JUNIT",
+        junitResults: [],
+      },
       results: [],
     });
     expect(result.status).toBeNull();
@@ -972,7 +990,7 @@ describe("mergeResultsPage", () => {
       [tr(1, "2026-01-04T00:00:00Z"), tr(2, "2026-01-02T00:00:00Z")],
       [ju(9, "2026-01-03T00:00:00Z"), ju(8, "2026-01-01T00:00:00Z")],
       10,
-      {},
+      {}
     );
     expect(page.items.map((i) => `${i.source}:${i.id}`)).toEqual([
       "TestRun:1",
@@ -989,7 +1007,7 @@ describe("mergeResultsPage", () => {
       [tr(1, "2026-01-04T00:00:00Z")],
       [ju(9, null)],
       10,
-      {},
+      {}
     );
     expect(page.items.map((i) => `${i.source}:${i.id}`)).toEqual([
       "JUnit:9",
@@ -1008,7 +1026,7 @@ describe("mergeResultsPage", () => {
       [tr(5, "2026-01-05T00:00:00Z"), tr(4, "2026-01-01T00:00:00Z")],
       [ju(9, "2026-01-04T00:00:00Z"), ju(8, "2026-01-03T00:00:00Z")],
       2,
-      {},
+      {}
     );
     expect(page.items.map((i) => `${i.source}:${i.id}`)).toEqual([
       "TestRun:5",
@@ -1024,10 +1042,14 @@ describe("mergeResultsPage", () => {
     // Page 2 of a merged feed: incoming ju position 9; this page consumes
     // only TestRun rows (all newer), so ju:9 must persist in nextCursor.
     const page = mergeResultsPage(
-      [tr(5, "2026-01-05T00:00:00Z"), tr(4, "2026-01-04T00:00:00Z"), tr(3, "2026-01-03T00:00:00Z")],
+      [
+        tr(5, "2026-01-05T00:00:00Z"),
+        tr(4, "2026-01-04T00:00:00Z"),
+        tr(3, "2026-01-03T00:00:00Z"),
+      ],
       [ju(8, "2026-01-01T00:00:00Z")],
       2,
-      { ju: 9 },
+      { ju: 9 }
     );
     expect(page.items.map((i) => `${i.source}:${i.id}`)).toEqual([
       "TestRun:5",
@@ -1040,9 +1062,13 @@ describe("mergeResultsPage", () => {
   it("single-source page (automated run: no TestRun rows) paginates on ju only", () => {
     const page = mergeResultsPage(
       [],
-      [ju(9, "2026-01-03T00:00:00Z"), ju(8, "2026-01-02T00:00:00Z"), ju(7, "2026-01-01T00:00:00Z")],
+      [
+        ju(9, "2026-01-03T00:00:00Z"),
+        ju(8, "2026-01-02T00:00:00Z"),
+        ju(7, "2026-01-01T00:00:00Z"),
+      ],
       2,
-      {},
+      {}
     );
     expect(page.items.map((i) => i.id)).toEqual([9, 8]);
     expect(page.hasNextPage).toBe(true);

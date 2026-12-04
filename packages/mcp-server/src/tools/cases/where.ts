@@ -1,9 +1,14 @@
 import type { RepositoryCasesWhereInput } from "@db/input";
 import type { JsonValue } from "@zenstackhq/orm";
 import * as z from "zod/v4";
-import { dateBoundSchema, DATE_BOUND_HELP, parseDateBound } from "../../dateBounds.js";
+import {
+  dateBoundSchema,
+  DATE_BOUND_HELP,
+  parseDateBound,
+} from "../../dateBounds.js";
 import type { EnvConfig } from "../../env.js";
 import { resolveCustomFields } from "./customFields.js";
+import { UNTESTED_STATUS_SYSTEM_NAME } from "../runs/shared.js";
 
 /**
  * Shared RepositoryCases filter surface for cases_list and cases_count.
@@ -100,7 +105,7 @@ export type CasesFilterInput = z.infer<typeof casesFilterObject>;
 
 export async function buildCasesWhere(
   input: CasesFilterInput,
-  env: EnvConfig,
+  env: EnvConfig
 ): Promise<RepositoryCasesWhereInput> {
   // Use the typed where so reintroducing an unknown
   // column or forgetting a relation accessor TS2353s at compile time.
@@ -140,7 +145,7 @@ export async function buildCasesWhere(
       const [resolved] = await resolveCustomFields(
         { [input.customField.name]: input.customField.value },
         undefined,
-        env,
+        env
       );
       const canonical = resolved!.value as JsonValue;
       where.caseFieldValues = {
@@ -173,11 +178,22 @@ export async function buildCasesWhere(
     where.repositoryId = input.repositoryId;
   }
   if (input.hasNeverExecuted) {
-    // Pure-where — no execution exists when
-    // junitResults has no rows AND no TestRunCases junction has any
-    // associated results.
-    where.junitResults = { none: {} };
-    where.testRunCases = { none: { results: { some: {} } } };
+    // Pure-where — no execution exists when the case has no automated result
+    // and no live manual result. A result recorded as Untested is not an
+    // execution, and a deleted one no longer counts.
+    where.junitResults = {
+      none: { NOT: { status: { systemName: UNTESTED_STATUS_SYSTEM_NAME } } },
+    };
+    where.testRunCases = {
+      none: {
+        results: {
+          some: {
+            isDeleted: false,
+            status: { systemName: { not: UNTESTED_STATUS_SYSTEM_NAME } },
+          },
+        },
+      },
+    };
   }
   // Automation-reality filters accumulate as AND terms so they compose with
   // each other and with hasNeverExecuted's direct `junitResults` key instead
@@ -194,7 +210,11 @@ export async function buildCasesWhere(
   if (input.automatedResultSince !== undefined) {
     junitConds.push({
       junitResults: {
-        some: { executedAt: { gte: parseDateBound(input.automatedResultSince, "start") } },
+        some: {
+          executedAt: {
+            gte: parseDateBound(input.automatedResultSince, "start"),
+          },
+        },
       },
     });
   }
@@ -205,15 +225,16 @@ export async function buildCasesWhere(
     // run since" (the safe default for a maintenance report).
     junitConds.push({
       junitResults: {
-        none: { executedAt: { gte: parseDateBound(input.noAutomatedResultSince, "start") } },
+        none: {
+          executedAt: {
+            gte: parseDateBound(input.noAutomatedResultSince, "start"),
+          },
+        },
       },
     });
   }
   if (junitConds.length > 0) where.AND = junitConds;
-  if (
-    input.updatedAfter !== undefined ||
-    input.updatedBefore !== undefined
-  ) {
+  if (input.updatedAfter !== undefined || input.updatedBefore !== undefined) {
     // RepositoryCases has no updatedAt column — go through
     // the repositoryCaseVersions relation (the row matching
     // currentVersion carries the canonical lastUpdatedAt).

@@ -66,7 +66,7 @@ Show me test runs in project Acme that completed in the last 7 days with failure
 
 1. `testplanit_test_runs_list({ projectId: <P>, from: "<7-days-ago ISO>", to: "<today ISO>", isCompleted: true })`.
 
-**What comes back:** each row carries inline `statusCounts: [{ id, name, count }]` plus `untested` and `total`. `untested` counts the cases with no result, including the cases recorded with the Untested status, which is never a `statusCounts` entry. The agent filters to rows where the failed-status count is non-zero locally — no follow-up call needed for status rollup.
+**What comes back:** each row carries inline `statusCounts: [{ id, name, count }]` plus `untested` and `total`. `untested` counts the cases with no result, including the cases recorded with the Untested status, which is never a `statusCounts` entry. Per case, `testplanit_test_runs_cases_list` reads those cases the same way (`untested: true`, `status: null`), and its `untested: true` filter lists them. The agent filters to rows where the failed-status count is non-zero locally — no follow-up call needed for status rollup.
 
 ## "What automated tests are stale?"
 
@@ -78,7 +78,7 @@ or have never been run?
 **Tool calls (1–2):**
 
 1. `testplanit_cases_list({ projectId: <P>, automated: true, staleSinceUpdate: true })` → automated tests whose latest execution is older than the latest update.
-2. (Optional) `testplanit_cases_list({ projectId: <P>, automated: true, hasNeverExecuted: true })` → automated tests with no execution history at all.
+2. (Optional) `testplanit_cases_list({ projectId: <P>, automated: true, hasNeverExecuted: true })` → automated tests with no execution history at all. A result recorded as Untested, or a deleted one, does not count as an execution.
 
 **What comes back:** each row carries `lastUpdatedAt` and `latestResult` inline so the agent can describe staleness without a follow-up call. The response stamps `truncated: true` when the post-filter scan cap (400) is hit; combine with `repositoryId` to scope.
 

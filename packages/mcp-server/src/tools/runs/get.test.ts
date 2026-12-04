@@ -65,7 +65,8 @@ function makeRawRun(overrides: Record<string, unknown> = {}) {
 async function setupClient() {
   const server = new McpServer({ name: "test", version: "0.0.0" });
   registerRunsGet(server, deps);
-  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+  const [clientTransport, serverTransport] =
+    InMemoryTransport.createLinkedPair();
   const client = new Client({ name: "test-client", version: "0.0.0" });
   await server.connect(serverTransport);
   await client.connect(clientTransport);
@@ -78,7 +79,8 @@ function structured(result: unknown): Record<string, unknown> {
 }
 
 function getCallBody(index: number) {
-  return mockZenstack.mock.calls[index]?.[2] as Record<string, unknown> | undefined;
+  return mockZenstack.mock.calls[index]?.[2] as
+    Record<string, unknown> | undefined;
 }
 
 describe("registerRunsGet", () => {
@@ -108,12 +110,16 @@ describe("registerRunsGet", () => {
     const data = structured(result);
     expect(data.id).toBe(50);
     expect(data.name).toBe("Sprint 21");
-    const sc = data.statusCounts as Array<{ id: number; name: string; count: number }>;
+    const sc = data.statusCounts as Array<{
+      id: number;
+      name: string;
+      count: number;
+    }>;
     expect(sc).toEqual(
       expect.arrayContaining([
         { id: 1, name: "Passed", count: 2 },
         { id: 2, name: "Failed", count: 1 },
-      ]),
+      ])
     );
     expect(data.untested).toBe(0);
     expect(data.total).toBe(3);
@@ -122,7 +128,9 @@ describe("registerRunsGet", () => {
   });
 
   it("counts SUM to total — including untested groups", async () => {
-    mockZenstack.mockResolvedValueOnce(makeRawRun({ testCases: [makeTestCase(1)] }));
+    mockZenstack.mockResolvedValueOnce(
+      makeRawRun({ testCases: [makeTestCase(1)] })
+    );
     mockZenstack.mockResolvedValueOnce([
       { statusId: 1, _count: { id: 5 } },
       { statusId: null, _count: { id: 3 } },
@@ -136,16 +144,16 @@ describe("registerRunsGet", () => {
     });
     const data = structured(result);
     const sc = data.statusCounts as Array<{ count: number }>;
-    expect(sc.reduce((s, c) => s + c.count, 0) + (data.untested as number)).toBe(
-      data.total,
-    );
+    expect(
+      sc.reduce((s, c) => s + c.count, 0) + (data.untested as number)
+    ).toBe(data.total);
     expect(data.total).toBe(8);
     expect(data.untested).toBe(3);
   });
 
   it("counts no-status cases and the Untested status together as untested", async () => {
     mockZenstack.mockResolvedValueOnce(
-      makeRawRun({ testCases: [makeTestCase(1)] }),
+      makeRawRun({ testCases: [makeTestCase(1)] })
     );
     mockZenstack.mockResolvedValueOnce([
       { statusId: 1, _count: { id: 5 } },
@@ -177,7 +185,8 @@ describe("registerRunsGet", () => {
       arguments: { runId: 999 },
     });
     expect(result.isError).toBe(true);
-    const text = (result.content as Array<{ type: string; text: string }>)[0].text;
+    const text = (result.content as Array<{ type: string; text: string }>)[0]
+      .text;
     expect(text).toContain("Test run");
     expect(text).toContain("999");
   });
@@ -185,9 +194,7 @@ describe("registerRunsGet", () => {
   it("first 50 cases inline + nextCursor when total > 50", async () => {
     const cases = Array.from({ length: 50 }, (_, i) => makeTestCase(i + 1));
     mockZenstack.mockResolvedValueOnce(makeRawRun({ testCases: cases }));
-    mockZenstack.mockResolvedValueOnce([
-      { statusId: 1, _count: { id: 120 } },
-    ]);
+    mockZenstack.mockResolvedValueOnce([{ statusId: 1, _count: { id: 120 } }]);
     mockZenstack.mockResolvedValueOnce([{ id: 1, name: "Passed" }]);
 
     const { client } = await setupClient();
@@ -243,7 +250,7 @@ describe("registerRunsGet", () => {
       results: [],
     };
     mockZenstack.mockResolvedValueOnce(
-      makeRawRun({ testRunType: "MOCHA", testCases: [automatedCase] }),
+      makeRawRun({ testRunType: "MOCHA", testCases: [automatedCase] })
     );
     mockZenstack.mockResolvedValueOnce([
       { statusId: 1, _count: { id: 87 } },
@@ -271,7 +278,7 @@ describe("registerRunsGet", () => {
       testSuite: { testRunId: 50 },
     });
     expect(
-      mockZenstack.mock.calls.filter((c) => c[0] === "testRunCases").length,
+      mockZenstack.mock.calls.filter((c) => c[0] === "testRunCases").length
     ).toBe(0);
 
     const data = structured(result);
@@ -280,7 +287,7 @@ describe("registerRunsGet", () => {
         { id: 1, name: "Passed", count: 87 },
         { id: 2, name: "Failed", count: 44 },
         { id: 3, name: "Skipped", count: 6 },
-      ]),
+      ])
     );
     expect(data.untested).toBe(0);
     // Attempt count (result rows incl. retries), matching the web UI.
@@ -300,7 +307,7 @@ describe("registerRunsGet", () => {
     // attempt total can't gate case pagination for automated runs.
     const cases = Array.from({ length: 50 }, (_, i) => makeTestCase(i + 1));
     mockZenstack.mockResolvedValueOnce(
-      makeRawRun({ testRunType: "JUNIT", testCases: cases }),
+      makeRawRun({ testRunType: "JUNIT", testCases: cases })
     );
     mockZenstack.mockResolvedValueOnce([{ statusId: 1, _count: { id: 3 } }]);
     mockZenstack.mockResolvedValueOnce([{ id: 1, name: "Passed" }]);
@@ -356,6 +363,7 @@ describe("registerRunsGet", () => {
     };
     expect(rc.select.junitResults.where).toEqual({
       testSuite: { testRunId: 50 },
+      NOT: { status: { systemName: "untested" } },
     });
   });
 
@@ -365,7 +373,8 @@ describe("registerRunsGet", () => {
     expect(detailInclude).toHaveProperty("state");
     expect(detailInclude).toHaveProperty("createdBy");
     expect(detailInclude).toHaveProperty("testCases");
-    const tc = (detailInclude as { testCases: Record<string, unknown> }).testCases;
+    const tc = (detailInclude as { testCases: Record<string, unknown> })
+      .testCases;
     expect(tc.take).toBe(50);
     expect(tc.orderBy).toEqual([{ order: "asc" }, { id: "asc" }]);
   });
@@ -423,7 +432,7 @@ describe("registerRunsGet", () => {
   it("error path: extractStatusNames groupBy throws -> mapHttpErrorToToolResult", async () => {
     mockZenstack.mockResolvedValueOnce(makeRawRun({ testCases: [] }));
     mockZenstack.mockRejectedValueOnce(
-      new TestPlanItHttpError("rollup boom", { statusCode: 500 }),
+      new TestPlanItHttpError("rollup boom", { statusCode: 500 })
     );
     const { client } = await setupClient();
     const result = await client.callTool({
@@ -431,7 +440,8 @@ describe("registerRunsGet", () => {
       arguments: { runId: 50 },
     });
     expect(result.isError).toBe(true);
-    const text = (result.content as Array<{ type: string; text: string }>)[0].text;
+    const text = (result.content as Array<{ type: string; text: string }>)[0]
+      .text;
     expect(text).toMatch(/HTTP 500|Request failed/);
   });
 
@@ -439,14 +449,15 @@ describe("registerRunsGet", () => {
     mockZenstack.mockRejectedValueOnce(
       new TestPlanItHttpError("internal: tpi_test_secret_token leaked", {
         statusCode: 500,
-      }),
+      })
     );
     const { client } = await setupClient();
     const result = await client.callTool({
       name: "testplanit_test_runs_get",
       arguments: { runId: 50 },
     });
-    const text = (result.content as Array<{ type: string; text: string }>)[0].text;
+    const text = (result.content as Array<{ type: string; text: string }>)[0]
+      .text;
     expect(text).not.toContain("tpi_test_secret");
   });
 

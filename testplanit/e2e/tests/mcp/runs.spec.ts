@@ -69,6 +69,12 @@ async function findFirst(
   return body.data ?? null;
 }
 
+interface RunCaseRow {
+  repositoryCase: { id: number } | null;
+  status: { id: number; name: string } | null;
+  untested: boolean;
+}
+
 interface RunRollup {
   id: number;
   name: string;
@@ -290,6 +296,30 @@ test.describe("MCP test-run read tools (Phase 7 EXEC-01..05)", () => {
       expect(detail.untested).toBe(2);
       expect(detail.statusCounts).toEqual([
         expect.objectContaining({ id: passedStatusId, count: 1 }),
+      ]);
+      // Each case reads the same way: the two untested ones carry no status.
+      const perCase = (
+        detail as unknown as { testCases: RunCaseRow[] }
+      ).testCases.map((tc) => ({
+        caseId: tc.repositoryCase?.id,
+        status: tc.status?.id ?? null,
+        untested: tc.untested,
+      }));
+      expect(perCase).toEqual([
+        { caseId: caseIds[0], status: passedStatusId, untested: false },
+        { caseId: caseIds[1], status: null, untested: true },
+        { caseId: caseIds[2], status: null, untested: true },
+      ]);
+    });
+
+    await test.step("testplanit_test_runs_cases_list with untested: true", async () => {
+      const page = await callTool<{ items: RunCaseRow[] }>(
+        "testplanit_test_runs_cases_list",
+        { runId, untested: true }
+      );
+      expect(page.items.map((tc) => tc.repositoryCase?.id)).toEqual([
+        caseIds[1],
+        caseIds[2],
       ]);
     });
 

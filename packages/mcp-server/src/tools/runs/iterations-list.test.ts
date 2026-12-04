@@ -14,7 +14,8 @@ const env = { apiUrl: "https://tpi.example.com", apiToken: "tpi_x" };
 async function call(args: Record<string, unknown>) {
   const server = new McpServer({ name: "test", version: "0.0.0" });
   registerRunCaseIterationsList(server, { env });
-  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+  const [clientTransport, serverTransport] =
+    InMemoryTransport.createLinkedPair();
   const client = new Client({ name: "c", version: "0.0.0" });
   await server.connect(serverTransport);
   await client.connect(clientTransport);
@@ -66,6 +67,50 @@ describe("testplanit_test_run_case_iterations_list", () => {
     expect(JSON.stringify(out)).not.toContain("hunter2");
     const where = (mockZenstack.mock.calls[1]![2] as any).where;
     expect(where).toEqual({ testRunCaseId: 50, isDeleted: false });
+  });
+
+  it("reads an iteration with no status and one recorded as Untested as untested", async () => {
+    mockZenstack.mockResolvedValueOnce({
+      id: 50,
+      totalIterations: 3,
+      dataSetSnapshot: null,
+    });
+    mockZenstack.mockResolvedValueOnce([
+      {
+        id: 7,
+        rowIndex: 0,
+        label: null,
+        valuesJson: {},
+        isCompleted: true,
+        status: { id: 1, name: "Passed", systemName: "passed" },
+      },
+      {
+        id: 8,
+        rowIndex: 1,
+        label: null,
+        valuesJson: {},
+        isCompleted: false,
+        status: { id: 4, name: "Untested", systemName: "untested" },
+      },
+      {
+        id: 9,
+        rowIndex: 2,
+        label: null,
+        valuesJson: {},
+        isCompleted: false,
+        status: null,
+      },
+    ]);
+
+    const out = (await call({ testRunCaseId: 50 })).structuredContent as any;
+
+    expect(
+      out.items.map((i: any) => ({ status: i.status, untested: i.untested }))
+    ).toEqual([
+      { status: { id: 1, name: "Passed" }, untested: false },
+      { status: null, untested: true },
+      { status: null, untested: true },
+    ]);
   });
 
   it("reports a missing run case", async () => {

@@ -32,6 +32,7 @@ type RegisterTool = (server: McpToolRegistry, deps: { env: McpEnv }) => void;
 const RUN_TOOL_MODULES: Array<[file: string, register: string]> = [
   ["runs/list", "registerRunsList"],
   ["runs/get", "registerRunsGet"],
+  ["runs/cases", "registerRunsCasesList"],
 ];
 
 export type McpToolCaller = <T>(

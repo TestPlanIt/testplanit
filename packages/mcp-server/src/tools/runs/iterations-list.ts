@@ -5,6 +5,7 @@ import type { EnvConfig } from "../../env.js";
 import { mapHttpErrorToToolResult } from "../../errors.js";
 import { TestPlanItHttpError } from "../../http.js";
 import { READS } from "../annotations.js";
+import { UNTESTED_STATUS_SYSTEM_NAME } from "./shared.js";
 
 export interface RunCaseIterationsListDeps {
   env: EnvConfig;
@@ -18,7 +19,7 @@ interface RawIteration {
   label: string | null;
   valuesJson: unknown;
   isCompleted: boolean;
-  status: { id: number; name: string } | null;
+  status: { id: number; name: string; systemName: string | null } | null;
 }
 
 interface RawRunCase {
@@ -42,20 +43,22 @@ function sensitiveNames(parametersJson: unknown): Set<string> {
 
 export function registerRunCaseIterationsList(
   server: McpServer,
-  deps: RunCaseIterationsListDeps,
+  deps: RunCaseIterationsListDeps
 ): void {
   server.registerTool(
     "testplanit_test_run_case_iterations_list",
     {
       annotations: READS,
       description:
-        "List the iterations of a data-driven (parameterized) case in a run: one per data row, each with its id, rowIndex, label, parameter values (sensitive values redacted), status and completion. Record a result against one iteration by passing its id as `iterationId` to testplanit_test_run_results_create; a case with iterations takes results per iteration. Returns an empty list for a case without iterations.",
+        "List the iterations of a data-driven (parameterized) case in a run: one per data row, each with its id, rowIndex, label, parameter values (sensitive values redacted), status and completion. An iteration with no status and one recorded as Untested both read `untested: true` with `status: null`. Record a result against one iteration by passing its id as `iterationId` to testplanit_test_run_results_create; a case with iterations takes results per iteration. Returns an empty list for a case without iterations.",
       inputSchema: {
         testRunCaseId: z
           .number()
           .int()
           .positive()
-          .describe("ID of the TestRunCase (from testplanit_test_runs_cases_list)."),
+          .describe(
+            "ID of the TestRunCase (from testplanit_test_runs_cases_list)."
+          ),
       },
     },
     async (input) => {
@@ -71,12 +74,12 @@ export function registerRunCaseIterationsList(
               dataSetSnapshot: { select: { parametersJson: true } },
             },
           },
-          deps.env,
+          deps.env
         );
         if (!runCase) {
           throw new TestPlanItHttpError(
             `TestRunCase ${input.testRunCaseId} not found.`,
-            { statusCode: 404 },
+            { statusCode: 404 }
           );
         }
 
@@ -92,10 +95,10 @@ export function registerRunCaseIterationsList(
               label: true,
               valuesJson: true,
               isCompleted: true,
-              status: { select: { id: true, name: true } },
+              status: { select: { id: true, name: true, systemName: true } },
             },
           },
-          deps.env,
+          deps.env
         );
 
         const hidden = sensitiveNames(runCase.dataSetSnapshot?.parametersJson);
@@ -104,8 +107,11 @@ export function registerRunCaseIterationsList(
             row.valuesJson && typeof row.valuesJson === "object"
               ? Object.fromEntries(
                   Object.entries(row.valuesJson as Record<string, unknown>).map(
-                    ([name, value]) => [name, hidden.has(name) ? REDACTED : value],
-                  ),
+                    ([name, value]) => [
+                      name,
+                      hidden.has(name) ? REDACTED : value,
+                    ]
+                  )
                 )
               : {};
           return {
@@ -113,7 +119,15 @@ export function registerRunCaseIterationsList(
             rowIndex: row.rowIndex,
             label: row.label,
             values,
-            status: row.status,
+            // No status and the Untested status both read as untested.
+            status:
+              row.status &&
+              row.status.systemName !== UNTESTED_STATUS_SYSTEM_NAME
+                ? { id: row.status.id, name: row.status.name }
+                : null,
+            untested:
+              !row.status ||
+              row.status.systemName === UNTESTED_STATUS_SYSTEM_NAME,
             isCompleted: row.isCompleted,
           };
         });
@@ -130,6 +144,6 @@ export function registerRunCaseIterationsList(
       } catch (err) {
         return mapHttpErrorToToolResult(err);
       }
-    },
+    }
   );
 }
