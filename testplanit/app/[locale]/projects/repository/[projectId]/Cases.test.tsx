@@ -382,7 +382,6 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { DataTable } from "@/components/tables/DataTable";
-import React from "react";
 import * as NextAuth from "next-auth/react";
 import * as NextNavigation from "next/navigation";
 import { useFindManyRepositoryCasesByDescendants } from "~/hooks/useRepositoryCasesByDescendants";

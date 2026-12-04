@@ -15,7 +15,6 @@
 
 import { fireEvent, render, renderHook } from "@testing-library/react";
 import { format } from "date-fns";
-import React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getDateFnsLocale } from "~/utils/locales";
 

@@ -9,7 +9,6 @@
  */
 import { fireEvent, render, screen } from "@testing-library/react";
 import { CirclePlus, Download, Sparkles } from "lucide-react";
-import React from "react";
 import { describe, expect, it, vi } from "vitest";
 import { ActionOverflow, useContainerCompact } from "./action-bar";
 

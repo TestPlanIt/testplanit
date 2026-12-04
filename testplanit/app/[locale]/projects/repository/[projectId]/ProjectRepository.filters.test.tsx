@@ -31,7 +31,6 @@
  * handleViewChange / seed effect rather than a reimplementation.
  */
 
-import React from "react";
 import {
   act,
   cleanup,

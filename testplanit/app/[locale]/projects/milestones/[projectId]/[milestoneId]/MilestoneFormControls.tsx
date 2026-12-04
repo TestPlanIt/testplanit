@@ -34,7 +34,7 @@ import { Asterisk, ExternalLink } from "lucide-react";
 import { TrackerGlyph } from "@/components/MilestoneSourceBadge";
 import { useTranslations } from "next-intl";
 import { useTheme } from "next-themes";
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useFormContext } from "react-hook-form";
 import { isTiptapEmpty } from "~/lib/tiptap/isTiptapEmpty";
 import { safeExternalUrl } from "~/utils/externalUrl";

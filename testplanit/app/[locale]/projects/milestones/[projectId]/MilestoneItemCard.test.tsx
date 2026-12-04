@@ -1,6 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { contrastRatio } from "~/utils/contrastingTextColor";
-import React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // --- vi.hoisted for stable mock refs ---

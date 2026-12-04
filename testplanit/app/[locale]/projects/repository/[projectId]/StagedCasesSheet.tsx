@@ -48,7 +48,7 @@ import {
 } from "lucide-react";
 import { useSession } from "next-auth/react";
 import { useLocale, useTranslations } from "next-intl";
-import React, { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { useRangeSelect } from "~/hooks/useRangeSelect";
 import { notifyRepositoryCasesChanged } from "~/hooks/useRepositoryCasesQuery";
