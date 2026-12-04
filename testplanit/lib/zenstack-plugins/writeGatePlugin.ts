@@ -206,7 +206,8 @@ function updateIsChecked(
 function createIsChecked(gate: ModelApiWriteGate, model: string): boolean {
   return (
     COMPLETION_CHECKED[model] !== undefined ||
-    (gate.actorAccess !== ADMIN_ACCESS && STATE_CHECKED[model] !== undefined)
+    (gate.actorAccess !== ADMIN_ACCESS &&
+      (STATE_CHECKED[model] !== undefined || model === RESULT_MODEL))
   );
 }
 
@@ -604,6 +605,29 @@ async function checkResultEdits(
   }
 }
 
+/** How far ahead of now a new result's recorded time may be. */
+const RECORDED_AHEAD_TOLERANCE_MS = 60_000;
+
+/**
+ * The edit window is measured from when a result was recorded, and the
+ * client supplies that time. One recorded as in the future would stay
+ * editable until then, so it is given the current time.
+ */
+async function capRecordedTime(after: Row[], tx: Tx): Promise<void> {
+  const limit = Date.now() + RECORDED_AHEAD_TOLERANCE_MS;
+  const ahead = after.filter((row) => {
+    const recordedAt = row.executedAt as Date | string | null | undefined;
+    return recordedAt != null && new Date(recordedAt).getTime() > limit;
+  });
+  if (ahead.length === 0) return;
+  await tx.$queryRaw`
+    UPDATE "TestRunResults"
+       SET "executedAt" = now()
+     WHERE id = ANY(${distinctNumbers(ahead.map((row) => row.id))}::int[])
+       AND "executedAt" > now()
+    RETURNING id`;
+}
+
 /**
  * Exported for the unit tests, which drive it with hand-built rows.
  * `setColumns` is what {@link updatedColumns} read from an update; null means
@@ -640,6 +664,10 @@ export async function checkModelApiWrite(params: {
     else if (maySet("stateId")) {
       await checkStateChanges(gate, state, after, before, tx);
     }
+  }
+
+  if (model === RESULT_MODEL && action === "create") {
+    await capRecordedTime(after, tx);
   }
 
   if (model === RESULT_MODEL && action === "update") {

@@ -20,6 +20,7 @@ vi.mock("~/lib/db", () => ({
 import {
   readableIssueIds,
   userCanReadTrackerIssue,
+  userCanUseIntegration,
   userHasProjectAccess,
 } from "./projectAccess";
 
@@ -101,6 +102,45 @@ describe("projectAccess", () => {
     ])("keeps none for %s", async (_label, user) => {
       mocks.getUserWithRole.mockResolvedValue(user);
       expect(await readableIssueIds({ id: "u1" }, [11])).toEqual([]);
+      expect(mocks.getAuthDb).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("userCanUseIntegration", () => {
+    it("says yes to a user who can open a project that uses the integration", async () => {
+      mocks.policyProjectFindFirst.mockResolvedValue({ id: 7 });
+
+      expect(await userCanUseIntegration({ id: "u1" }, 3)).toBe(true);
+      expect(mocks.getAuthDb).toHaveBeenCalledWith(member);
+      expect(mocks.policyProjectFindFirst).toHaveBeenCalledWith({
+        where: {
+          isDeleted: false,
+          projectIntegrations: { some: { integrationId: 3, isActive: true } },
+        },
+        select: { id: true },
+      });
+    });
+
+    it("says no to a user who can open no such project", async () => {
+      mocks.policyProjectFindFirst.mockResolvedValue(null);
+
+      expect(await userCanUseIntegration({ id: "u1" }, 3)).toBe(false);
+    });
+
+    it("says yes to a system admin without asking", async () => {
+      mocks.getUserWithRole.mockResolvedValue({ id: "a1", access: "ADMIN" });
+
+      expect(await userCanUseIntegration({ id: "a1" }, 3)).toBe(true);
+      expect(mocks.getAuthDb).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["a user with no system access", { id: "u1", access: "NONE" }],
+      ["a user who no longer exists", null],
+    ])("says no to %s without asking", async (_label, user) => {
+      mocks.getUserWithRole.mockResolvedValue(user);
+
+      expect(await userCanUseIntegration({ id: "u1" }, 3)).toBe(false);
       expect(mocks.getAuthDb).not.toHaveBeenCalled();
     });
   });

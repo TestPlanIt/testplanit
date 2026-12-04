@@ -238,6 +238,8 @@ Besides the access rules of each model, these checks apply to writes made throug
 
 An approval is used up only when the state change it allows is saved.
 
+The time a test result was recorded (`executedAt`) is set when the result is created and can then be changed only by a system administrator. A result created with a time more than a minute in the future is stored with the current time.
+
 Complete or reopen a run or session with an operation on that model itself (`update`, `updateMany`, `upsert` or `create`). Inside `$transaction`, or nested under another model's write, it is refused for everyone but system administrators.
 
 ## JUnit Import API

@@ -3656,7 +3656,7 @@ model TestRunResults {
     status             Status                @relation(fields: [statusId], references: [id])
     executedById       String                @deny('update', true)
     executedBy         User                  @relation(fields: [executedById], references: [id])
-    executedAt         DateTime              @default(now()) @db.Timestamptz(6)
+    executedAt         DateTime              @default(now()) @db.Timestamptz(6) @deny('update', auth().access != 'ADMIN')
     editedById         String?               @deny('update', true)
     editedBy           User?                 @relation("TestRunResultEditor", fields: [editedById], references: [id])
     editedAt           DateTime?
@@ -5648,12 +5648,12 @@ enum CommentType {
 
 model ReviewRequest {
     id                String           @id @default(cuid())
-    projectId         Int
+    projectId         Int              @deny('update', true)
     project           Projects         @relation(fields: [projectId], references: [id], onDelete: Cascade)
 
     // Polymorphic entity reference (no FK back-relation; mirrors ShareLink/AuditLog pattern). D-14.
-    entityType        ReviewEntityType
-    entityId          Int
+    entityType        ReviewEntityType @deny('update', auth().access != 'ADMIN')
+    entityId          Int              @deny('update', auth().access != 'ADMIN')
 
     // Who asked, who may decide and what is under review are all fixed once
     // the request exists. The decision itself is written by the decide service

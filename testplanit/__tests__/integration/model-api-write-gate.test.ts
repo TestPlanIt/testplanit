@@ -18,6 +18,7 @@ import {
   type ModelApiWriteGate,
 } from "~/lib/modelApiWriteGate";
 import { createRawDbClient } from "~/lib/rawDbClient";
+import { decideReviewRequest } from "~/lib/services/reviewDecisions";
 import { getAuthDb } from "~/lib/zenstack";
 import { ApplicationArea, WorkflowScope } from "~/zenstack/models";
 import { schema } from "~/zenstack/schema";
@@ -752,6 +753,77 @@ describeIntegration("model API write checks hold for every write shape", () => {
       expect(await consumedAt(fx.viewerApprovalId)).toBeNull();
     });
 
+    it("cannot be asked for one record and then pointed at another", async () => {
+      const pending = await raw.reviewRequest.create({
+        data: {
+          projectId: fx.projectId,
+          entityType: "CASE",
+          entityId: fx.caseId,
+          requestedByUserId: fx.editor.id,
+          assigneeUserId: fx.viewer.id,
+          fromStateId: fx.openStateId,
+          toStateId: fx.gatedStateId,
+          status: "PENDING",
+        },
+      });
+      try {
+        for (const data of [
+          { entityId: fx.viewerCaseId },
+          { entityType: "RUN" as const },
+          { projectId: fx.ungatedProject.id },
+        ]) {
+          const { error } = await throughModelApi(fx.editor, (db) =>
+            db.reviewRequest.update({ where: { id: pending.id }, data })
+          );
+          expect(error).not.toBeNull();
+        }
+        const row = await raw.reviewRequest.findUniqueOrThrow({
+          where: { id: pending.id },
+        });
+        expect(row).toMatchObject({
+          entityId: fx.caseId,
+          entityType: "CASE",
+          projectId: fx.projectId,
+        });
+      } finally {
+        await raw.reviewRequest.delete({ where: { id: pending.id } });
+      }
+    });
+
+    it("cannot be approved through a request filed in another project", async () => {
+      const misfiled = await raw.reviewRequest.create({
+        data: {
+          projectId: fx.ungatedProject.id,
+          entityType: "CASE",
+          entityId: fx.caseId,
+          requestedByUserId: fx.editor.id,
+          assigneeUserId: fx.viewer.id,
+          fromStateId: fx.openStateId,
+          toStateId: fx.gatedStateId,
+          status: "PENDING",
+        },
+      });
+      try {
+        await expect(
+          decideReviewRequest(
+            {
+              user: { id: fx.admin.id, access: "ADMIN" },
+              expires: new Date(Date.now() + 3_600_000).toISOString(),
+            } as never,
+            misfiled.id,
+            "APPROVED"
+          )
+        ).rejects.toThrow(/No record found/);
+        const row = await raw.reviewRequest.findUniqueOrThrow({
+          where: { id: misfiled.id },
+        });
+        expect(row.status).toBe("PENDING");
+        expect(await caseState(fx.caseId)).toBe(fx.openStateId);
+      } finally {
+        await raw.reviewRequest.delete({ where: { id: misfiled.id } });
+      }
+    });
+
     it("is open to a system administrator", async () => {
       const { error } = await throughModelApi(fx.admin, (db) =>
         db.repositoryCases.update({
@@ -818,14 +890,6 @@ describeIntegration("model API write checks hold for every write shape", () => {
             }),
           ]),
       ],
-      [
-        "an update that also moves the execution time",
-        (db) =>
-          db.testRunResults.update({
-            where: { id: fx.oldResultId },
-            data: { elapsed: 5, executedAt: new Date() },
-          }),
-      ],
     ];
 
     it.each(shapes)("is refused through %s", async (_label, write) => {
@@ -870,6 +934,58 @@ describeIntegration("model API write checks hold for every write shape", () => {
         where: { id: fx.oldResultId },
         data: { isDeleted: false },
       });
+    });
+
+    it.each([
+      ["a result still in its window", () => fx.freshResultId],
+      ["an old result, to bring it back into the window", () => fx.oldResultId],
+    ])(
+      "does not let the time a result was recorded at be changed: %s",
+      async (_label, resultId) => {
+        const before = await raw.testRunResults.findUniqueOrThrow({
+          where: { id: resultId() },
+        });
+        const { error } = await throughModelApi(fx.editor, (db) =>
+          db.testRunResults.update({
+            where: { id: resultId() },
+            data: { elapsed: 5, executedAt: new Date() },
+          })
+        );
+
+        expect(error).not.toBeNull();
+        const after = await raw.testRunResults.findUniqueOrThrow({
+          where: { id: resultId() },
+        });
+        expect(after.executedAt).toEqual(before.executedAt);
+        expect(after.elapsed).toBe(before.elapsed);
+      }
+    );
+
+    it("gives a result recorded as in the future the current time", async () => {
+      const template = await raw.testRunResults.findUniqueOrThrow({
+        where: { id: fx.freshResultId },
+      });
+      const { error, rejection } = await throughModelApi(fx.editor, (db) =>
+        db.testRunResults.create({
+          data: {
+            testRunId: fx.runId,
+            testRunCaseId: fx.runCaseId,
+            statusId: template.statusId,
+            executedById: fx.editor.id,
+            executedAt: new Date(Date.now() + 365 * 86_400_000),
+            elapsed: 4242,
+          },
+        })
+      );
+
+      expect(error).toBeNull();
+      expect(rejection).toBeUndefined();
+      const created = await raw.testRunResults.findFirstOrThrow({
+        where: { testRunId: fx.runId, elapsed: 4242 },
+      });
+      expect(Math.abs(created.executedAt.getTime() - Date.now())).toBeLessThan(
+        60_000
+      );
     });
 
     it("allows the edit while the window is open", async () => {

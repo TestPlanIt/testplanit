@@ -10,6 +10,10 @@ vi.mock("~/server/auth", () => ({
   authOptions: {},
 }));
 
+vi.mock("~/lib/services/projectAccess", () => ({
+  userCanUseIntegration: vi.fn(),
+}));
+
 vi.mock("@/lib/auth/utils", () => ({
   getEnhancedDb: vi.fn(),
 }));
@@ -34,6 +38,7 @@ vi.mock("@/lib/integrations/IntegrationManager", () => ({
 import { IntegrationManager } from "@/lib/integrations/IntegrationManager";
 import { getEnhancedDb } from "@/lib/auth/utils";
 import { getServerSession } from "next-auth";
+import { userCanUseIntegration } from "~/lib/services/projectAccess";
 import { RefreshTokenRevokedError } from "~/lib/integrations/errors";
 
 import { GET } from "./route";
@@ -65,6 +70,7 @@ const mockDb = {
 describe("GET /api/integrations/[id]/search", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    (userCanUseIntegration as any).mockResolvedValue(true);
     (getEnhancedDb as any).mockResolvedValue(mockDb);
     (IntegrationManager.getInstance as any).mockReturnValue({
       getAdapter: vi.fn().mockResolvedValue(mockAdapter),
@@ -79,6 +85,24 @@ describe("GET /api/integrations/[id]/search", () => {
   });
 
   describe("Authentication", () => {
+    it("returns 404 to a caller who can open no project that uses the integration", async () => {
+      (getServerSession as any).mockResolvedValue(mockSession);
+      mockDb.integration.findUnique.mockResolvedValue({
+        id: 1,
+        provider: "JIRA",
+        authType: "API_KEY",
+        credentials: { apiToken: "x" },
+        userIntegrationAuths: [],
+      });
+      (userCanUseIntegration as any).mockResolvedValue(false);
+
+      const response = await GET(createRequest("test"), params);
+
+      expect(response.status).toBe(404);
+      expect(userCanUseIntegration).toHaveBeenCalledWith(mockSession.user, 1);
+      expect(mockAdapter.searchIssues).not.toHaveBeenCalled();
+    });
+
     it("returns 401 when no session", async () => {
       (getServerSession as any).mockResolvedValue(null);
 
