@@ -24,6 +24,7 @@ import {
 } from "~/lib/services/parameterRedaction";
 import { authOptions } from "~/server/auth";
 import { withRequestRouting } from "~/lib/db/requestRouting";
+import { completionStamp } from "~/utils/untestedStatus";
 
 /**
  * Phase 3 Wave 5 (Task 13) — Bulk-apply-status endpoint for parameterized
@@ -205,7 +206,7 @@ const handlePOST = withAuditContext(
           projects: { some: { projectId: runCase.testRun.projectId } },
           scope: { some: { scope: { name: "Test Run" } } },
         },
-        select: { id: true },
+        select: { id: true, systemName: true },
       });
       if (!chosenStatus) {
         return NextResponse.json(
@@ -264,6 +265,7 @@ const handlePOST = withAuditContext(
         if (iterations.length === 0) return 0;
 
         // 1. Per-iteration writes.
+        const completion = completionStamp(chosenStatus);
         for (const iter of iterations) {
           await tx.testRunResults.create({
             data: {
@@ -283,11 +285,7 @@ const handlePOST = withAuditContext(
 
           await tx.testRunCaseIteration.update({
             where: { id: iter.id },
-            data: {
-              statusId: appliedStatusId,
-              isCompleted: true,
-              completedAt: new Date(),
-            },
+            data: { statusId: appliedStatusId, ...completion },
           });
 
           auditPayloads.push({

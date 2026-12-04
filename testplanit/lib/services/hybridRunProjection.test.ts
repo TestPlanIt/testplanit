@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   projectJUnitResultOntoRunCase,
   promoteRunToHybrid,
-  runCaseCompletionStamp,
 } from "./hybridRunProjection";
 
 function makeClient(overrides: {
@@ -57,23 +56,6 @@ describe("promoteRunToHybrid", () => {
 
     client.testRuns.updateMany.mockResolvedValueOnce({ count: 0 });
     await expect(promoteRunToHybrid(client, 7)).resolves.toBe(false);
-  });
-});
-
-describe("runCaseCompletionStamp", () => {
-  it("completes the case for any status but the Untested one", () => {
-    expect(runCaseCompletionStamp({ systemName: "passed" })).toEqual({
-      isCompleted: true,
-      completedAt: expect.any(Date),
-    });
-    expect(runCaseCompletionStamp({ systemName: "untested" })).toEqual({
-      isCompleted: false,
-      completedAt: null,
-    });
-  });
-
-  it("completes the case when the status could not be read", () => {
-    expect(runCaseCompletionStamp(null).isCompleted).toBe(true);
   });
 });
 

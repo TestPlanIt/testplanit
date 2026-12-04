@@ -549,6 +549,35 @@ describe("Submit Result API Route", () => {
     });
   });
 
+  it("completes an iteration when a result is recorded on it", async () => {
+    const response = await POST(
+      createRequest({ ...validBody, iterationId: 7 })
+    );
+
+    expect(response.status).toBe(200);
+    expect(txMocks.testRunCaseIteration.update).toHaveBeenCalledWith({
+      where: { id: 7 },
+      data: { statusId: 2, isCompleted: true, completedAt: expect.any(Date) },
+    });
+  });
+
+  it("leaves an iteration not completed when the result is recorded as Untested", async () => {
+    // What "Reset iteration result" sends: a result with the Untested status.
+    txMocks.status.findMany.mockResolvedValue([
+      { ...rollupPassed, systemName: "untested", isSuccess: false, order: 0 },
+    ]);
+
+    const response = await POST(
+      createRequest({ ...validBody, iterationId: 7 })
+    );
+
+    expect(response.status).toBe(200);
+    expect(txMocks.testRunCaseIteration.update).toHaveBeenCalledWith({
+      where: { id: 7 },
+      data: { statusId: 2, isCompleted: false, completedAt: null },
+    });
+  });
+
   it("stores plain-string notes as a Tiptap document, one paragraph per line", async () => {
     const response = await POST(
       createRequest({ ...validBody, notes: "Badge shown.\nRetried once." })

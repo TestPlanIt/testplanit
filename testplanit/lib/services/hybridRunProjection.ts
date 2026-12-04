@@ -20,7 +20,7 @@
  */
 
 import { MANUAL_TEST_RUN_TYPES } from "~/utils/testResultTypes";
-import { isUntestedStatus } from "~/utils/untestedStatus";
+import { completionStamp } from "~/utils/untestedStatus";
 
 type ProjectionClient = {
   testRuns: {
@@ -64,18 +64,6 @@ type ProjectionClient = {
     }) => Promise<{ systemName: string } | null>;
   };
 };
-
-/**
- * What a result stamps on its run case, given the result's status. Every
- * writer of a run case's completion uses this, so they agree.
- */
-export function runCaseCompletionStamp(
-  status: Parameters<typeof isUntestedStatus>[0]
-): { isCompleted: boolean; completedAt: Date | null } {
-  return status != null && isUntestedStatus(status)
-    ? { isCompleted: false, completedAt: null }
-    : { isCompleted: true, completedAt: new Date() };
-}
 
 /**
  * Flip a REGULAR run to HYBRID. A no-op for every other type (including runs
@@ -147,6 +135,6 @@ export async function projectJUnitResultOntoRunCase(
   });
   await client.testRunCases.update({
     where: { id: runCase.id },
-    data: { statusId: row.statusId, ...runCaseCompletionStamp(status) },
+    data: { statusId: row.statusId, ...completionStamp(status) },
   });
 }

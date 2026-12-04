@@ -58,11 +58,19 @@ function makeTx() {
     },
     testRunCaseIteration: {
       update: vi.fn().mockResolvedValue({}),
+      updateMany: vi.fn().mockResolvedValue({ count: 0 }),
       findMany: vi.fn().mockResolvedValue([]),
     },
-    status: { findMany: vi.fn().mockResolvedValue(STATUSES) },
+    status: {
+      findMany: vi.fn(async (args?: { where?: { id?: number } }) => {
+        const id = args?.where?.id;
+        return id == null ? STATUSES : STATUSES.filter((s) => s.id === id);
+      }),
+    },
   };
 }
+
+const EXECUTED_AT = new Date("2026-11-30T10:00:00Z");
 
 describe("syncRunCaseStatusAfterResultEdit", () => {
   let tx: ReturnType<typeof makeTx>;
@@ -163,6 +171,45 @@ describe("syncRunCaseStatusAfterResultEdit", () => {
           skippedIterations: 0,
         },
       });
+    });
+
+    it("completes an iteration that was not completed when its result is edited to a real status", async () => {
+      tx.testRunCaseIteration.findMany.mockResolvedValue(iterations([2]));
+
+      await syncRunCaseStatusAfterResultEdit(tx, {
+        testRunCaseId: 10,
+        resultId: 99,
+        iterationId: 500,
+        statusId: 2,
+      });
+
+      // The first write leaves the completion time of an iteration that was
+      // already completed; the second only reaches one that was not.
+      expect(tx.testRunCaseIteration.update).toHaveBeenCalledWith({
+        where: { id: 500 },
+        data: { statusId: 2 },
+      });
+      expect(tx.testRunCaseIteration.updateMany).toHaveBeenCalledWith({
+        where: { id: 500, isCompleted: false },
+        data: { isCompleted: true, completedAt: expect.any(Date) },
+      });
+    });
+
+    it("leaves an iteration not completed when its result is edited to Untested", async () => {
+      tx.testRunCaseIteration.findMany.mockResolvedValue(iterations([1, 2]));
+
+      await syncRunCaseStatusAfterResultEdit(tx, {
+        testRunCaseId: 10,
+        resultId: 99,
+        iterationId: 500,
+        statusId: 1,
+      });
+
+      expect(tx.testRunCaseIteration.update).toHaveBeenCalledWith({
+        where: { id: 500 },
+        data: { statusId: 1, isCompleted: false, completedAt: null },
+      });
+      expect(tx.testRunCaseIteration.updateMany).not.toHaveBeenCalled();
     });
 
     it("rolls back to passed when the last failing iteration is edited away", async () => {
@@ -300,7 +347,11 @@ describe("syncRunCaseStatusAfterResultRemoval", () => {
   });
 
   it("re-points the iteration at its surviving result and re-rolls the case", async () => {
-    tx.testRunResults.findFirst.mockResolvedValue({ statusId: 2 });
+    tx.testRunResults.findFirst.mockResolvedValue({
+      statusId: 2,
+      executedAt: EXECUTED_AT,
+      status: { systemName: "passed" },
+    });
     tx.testRunCaseIteration.findMany.mockResolvedValue([
       { statusId: 2, status: statusById(2) },
       { statusId: 2, status: statusById(2) },
@@ -311,9 +362,10 @@ describe("syncRunCaseStatusAfterResultRemoval", () => {
       iterationId: 500,
     });
 
+    // Completed as of the result it now stands on.
     expect(tx.testRunCaseIteration.update).toHaveBeenCalledWith({
       where: { id: 500 },
-      data: { statusId: 2 },
+      data: { statusId: 2, isCompleted: true, completedAt: EXECUTED_AT },
     });
     expect(tx.testRunCases.update).toHaveBeenCalledWith({
       where: { id: 10 },
@@ -323,6 +375,28 @@ describe("syncRunCaseStatusAfterResultRemoval", () => {
         failedIterations: 0,
         skippedIterations: 0,
       },
+    });
+  });
+
+  it("leaves the iteration not completed when its surviving result was recorded as Untested", async () => {
+    // A pass recorded after a reset was deleted; the reset result survives.
+    tx.testRunResults.findFirst.mockResolvedValue({
+      statusId: 1,
+      executedAt: EXECUTED_AT,
+      status: { systemName: "untested" },
+    });
+    tx.testRunCaseIteration.findMany.mockResolvedValue([
+      { statusId: 1, status: statusById(1) },
+    ]);
+
+    await syncRunCaseStatusAfterResultRemoval(tx, {
+      testRunCaseId: 10,
+      iterationId: 500,
+    });
+
+    expect(tx.testRunCaseIteration.update).toHaveBeenCalledWith({
+      where: { id: 500 },
+      data: { statusId: 1, isCompleted: false, completedAt: null },
     });
   });
 

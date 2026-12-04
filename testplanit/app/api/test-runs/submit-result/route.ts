@@ -12,7 +12,6 @@ import { baseDb } from "~/lib/db";
 import { isTiptapEmpty } from "~/lib/tiptap/isTiptapEmpty";
 import { normalizeTiptapInput } from "~/lib/tiptap/normalizeTiptapInput";
 import { captureAuditEvent } from "~/lib/services/auditLog";
-import { runCaseCompletionStamp } from "~/lib/services/hybridRunProjection";
 import {
   failsIssueOnFailureGate,
   hasMissingRequiredResultField,
@@ -47,6 +46,7 @@ import {
 import { authOptions } from "~/server/auth";
 import { syncRepositoryCaseToElasticsearch } from "~/services/repositoryCaseSync";
 import { isAutomatedTestRunType } from "~/utils/testResultTypes";
+import { completionStamp } from "~/utils/untestedStatus";
 import { withRequestRouting } from "~/lib/db/requestRouting";
 
 const submitResultSchema = z.object({
@@ -504,45 +504,8 @@ const handlePOST = withAuditContext(async (req: NextRequest) => {
           );
         }
 
-        // 2. Mark the iteration as completed. The submitted status is the
-        //    iteration's new statusId; isCompleted is forced true regardless
-        //    of the Status row's own `isCompleted` flag — submission is the
-        //    completion signal at the iteration level (per PLAN.md Task 6
-        //    step 3, completedAt = now()).
-        await tx.testRunCaseIteration.update({
-          where: { id: input.iterationId },
-          data: {
-            statusId: input.statusId,
-            isCompleted: true,
-            completedAt: new Date(),
-          },
-        });
-
-        // 3. Reload all live iterations (post-update) plus their statuses
-        //    so we can compute the rollup against the freshest data.
-        const iterations = await tx.testRunCaseIteration.findMany({
-          where: {
-            testRunCaseId: input.testRunCaseId,
-            isDeleted: false,
-          },
-          select: {
-            statusId: true,
-            status: {
-              select: {
-                id: true,
-                systemName: true,
-                isSuccess: true,
-                isFailure: true,
-                isCompleted: true,
-              },
-            },
-          },
-        });
-
-        // Build the lookup map for the rollup helper. Add the seeded
-        // `untested` row up-front so iterations with statusId=null still
-        // resolve cleanly. Using findMany on Status with a small set is
-        // cheap (Status table has < 10 rows).
+        // 2. Load the statuses once: the stamp below needs the submitted
+        //    one, the rollup needs them all (the table has < 10 rows).
         const allStatuses = await tx.status.findMany({
           where: { isDeleted: false },
           select: {
@@ -567,6 +530,38 @@ const handlePOST = withAuditContext(async (req: NextRequest) => {
             },
           ])
         );
+
+        // 3. Stamp the iteration with the submitted status. Any status but
+        //    the Untested one completes it, whatever that Status row's own
+        //    `isCompleted` flag says.
+        await tx.testRunCaseIteration.update({
+          where: { id: input.iterationId },
+          data: {
+            statusId: input.statusId,
+            ...completionStamp(statusMap.get(input.statusId)),
+          },
+        });
+
+        // Reload all live iterations (post-update) so the rollup runs
+        // against the freshest data.
+        const iterations = await tx.testRunCaseIteration.findMany({
+          where: {
+            testRunCaseId: input.testRunCaseId,
+            isDeleted: false,
+          },
+          select: {
+            statusId: true,
+            status: {
+              select: {
+                id: true,
+                systemName: true,
+                isSuccess: true,
+                isFailure: true,
+                isCompleted: true,
+              },
+            },
+          },
+        });
 
         const rollupStatusId = computeWorstOfStatus(
           iterations.map((it) => ({ statusId: it.statusId })),
@@ -659,7 +654,7 @@ const handlePOST = withAuditContext(async (req: NextRequest) => {
         // describing the earlier automated one.
         const isHybridRun = runCase.testRun.testRunType === "HYBRID";
         const completion = isHybridRun
-          ? runCaseCompletionStamp(
+          ? completionStamp(
               await tx.status.findUnique({
                 where: { id: input.statusId },
                 select: { systemName: true },

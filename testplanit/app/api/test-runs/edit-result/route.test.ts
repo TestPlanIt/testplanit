@@ -37,7 +37,11 @@ const { txMock } = vi.hoisted(() => ({
   txMock: {
     testRunResults: { update: vi.fn(), findFirst: vi.fn() },
     testRunCases: { update: vi.fn(), findUnique: vi.fn() },
-    testRunCaseIteration: { update: vi.fn(), findMany: vi.fn() },
+    testRunCaseIteration: {
+      update: vi.fn(),
+      updateMany: vi.fn(),
+      findMany: vi.fn(),
+    },
     resultFieldValues: { update: vi.fn(), create: vi.fn() },
     status: { findMany: vi.fn() },
   },
@@ -321,6 +325,11 @@ describe("Edit Result API Route — run-case status sync", () => {
     expect(txMock.testRunCaseIteration.update).toHaveBeenCalledWith({
       where: { id: 500 },
       data: { statusId: 3 },
+    });
+    // A real status completes the iteration if it was not completed already.
+    expect(txMock.testRunCaseIteration.updateMany).toHaveBeenCalledWith({
+      where: { id: 500, isCompleted: false },
+      data: { isCompleted: true, completedAt: expect.any(Date) },
     });
     expect(txMock.testRunCases.update).toHaveBeenCalledWith({
       where: { id: 850743 },

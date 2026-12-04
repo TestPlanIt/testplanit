@@ -138,6 +138,8 @@ The **Add Result** form on the iteration row is the same form used for non-param
 
 The **Pass & Next iteration** button is a convenience that records Pass on the current iteration and advances to the next one in the same run — useful for happy-path tables where most rows pass.
 
+The count at the top of the iteration list (for example **2/3**) is the number of completed iterations. An iteration is completed when it holds a recorded result, whether a tester recorded it or a [CI import](#ci-imports) did. An iteration recorded as **Untested** is not completed. **Reset iteration result** records that status: the iteration returns to Untested and leaves the count, and its earlier results stay in the history.
+
 ### Worst-of rollup
 
 The case-level status in the run rolls up from its iterations using these rules, in order. An iteration recorded as **Untested** does not count as a recorded result, so it never outvotes a real outcome.

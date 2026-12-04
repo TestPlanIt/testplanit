@@ -26,6 +26,7 @@ import {
   computeWorstOfStatus,
   type RollupStatus,
 } from "~/lib/services/iterationRollup";
+import { completionStamp } from "~/utils/untestedStatus";
 
 const RUN_INTEGRATION = process.env.RUN_DB_INTEGRATION === "1";
 const HAS_DB_URL = Boolean(process.env.DATABASE_URL);
@@ -213,6 +214,12 @@ describeIntegration("iteration bulk-skip (live DB)", () => {
       },
       select: { id: true, rowIndex: true, valuesJson: true },
     });
+    const completion = completionStamp(
+      await tx.status.findUnique({
+        where: { id: args.skippedStatusId },
+        select: { systemName: true },
+      })
+    );
     for (const iter of iterations) {
       await tx.testRunResults.create({
         data: {
@@ -228,11 +235,7 @@ describeIntegration("iteration bulk-skip (live DB)", () => {
       });
       await tx.testRunCaseIteration.update({
         where: { id: iter.id },
-        data: {
-          statusId: args.skippedStatusId,
-          isCompleted: true,
-          completedAt: new Date(),
-        },
+        data: { statusId: args.skippedStatusId, ...completion },
       });
     }
     const allIterations = await tx.testRunCaseIteration.findMany({
@@ -339,6 +342,60 @@ describeIntegration("iteration bulk-skip (live DB)", () => {
       // untested tier 3 since "skipped" iterations are `isCompleted=true`
       // and not failure/success).
       expect(runCase!.statusId).toBe(skipped!.id);
+    });
+  });
+
+  it("marking iterations Untested leaves them not completed", async () => {
+    const { baseDb, materializeIterations } = await importDeps();
+    await withRollback(baseDb, async (tx) => {
+      const fixture = await seedFixture(tx);
+      await materializeIterations(fixture.testRunId, tx);
+
+      const skipped = await tx.status.findUnique({
+        where: { systemName: "skipped" },
+        select: { id: true },
+      });
+      const untested = await tx.status.findUnique({
+        where: { systemName: "untested" },
+        select: { id: true },
+      });
+      const iters = await tx.testRunCaseIteration.findMany({
+        where: { testRunCaseId: fixture.testRunCaseId },
+        select: { id: true },
+        orderBy: { rowIndex: "asc" },
+      });
+      const mark = (statusId: number, iterationIds: number[]) =>
+        bulkSkip(tx, {
+          testRunId: fixture.testRunId,
+          testRunCaseId: fixture.testRunCaseId,
+          iterationIds,
+          skippedStatusId: statusId,
+          executedById: fixture.creatorId,
+        });
+
+      await mark(
+        skipped!.id,
+        iters.map((i: any) => i.id)
+      );
+      await mark(untested!.id, [iters[0].id]);
+
+      const rows = await tx.testRunCaseIteration.findMany({
+        where: { testRunCaseId: fixture.testRunCaseId },
+        select: { statusId: true, isCompleted: true, completedAt: true },
+        orderBy: { rowIndex: "asc" },
+      });
+      expect(rows[0]).toEqual({
+        statusId: untested!.id,
+        isCompleted: false,
+        completedAt: null,
+      });
+      for (const row of rows.slice(1)) {
+        expect(row).toMatchObject({
+          statusId: skipped!.id,
+          isCompleted: true,
+          completedAt: expect.any(Date),
+        });
+      }
     });
   });
 

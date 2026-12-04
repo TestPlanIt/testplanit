@@ -144,7 +144,10 @@ export function IterationSidebar({
             </h2>
             <IterationStatusLegendPopover projectId={projectId} />
           </div>
-          <span className="text-xs font-medium text-muted-foreground tabular-nums">
+          <span
+            className="text-xs font-medium text-muted-foreground tabular-nums"
+            data-testid="iteration-sidebar-count"
+          >
             {showGeneratingState
               ? t("iterationsHeaderCountPending", {
                   total: String(generatingJob?.total ?? 0),

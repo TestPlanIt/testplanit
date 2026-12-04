@@ -33,6 +33,7 @@ import {
   type ParameterSchemaEntry,
 } from "~/lib/services/parameterRedaction";
 import { emitIterationResultRecorded } from "~/lib/webhooks/event-emitters/iterationEvents";
+import { completionStamp } from "~/utils/untestedStatus";
 
 const RUN_INTEGRATION = process.env.RUN_DB_INTEGRATION === "1";
 const HAS_DB_URL = Boolean(process.env.DATABASE_URL);
@@ -265,12 +266,26 @@ describeIntegration("submit-result iteration branch (live DB)", () => {
       select: { rowIndex: true, valuesJson: true },
     });
 
+    const allStatuses = await tx.status.findMany({
+      where: { isDeleted: false },
+      select: {
+        id: true,
+        systemName: true,
+        isSuccess: true,
+        isFailure: true,
+        isCompleted: true,
+        order: true,
+      },
+    });
+    const statusMap = new Map<number, RollupStatus>(
+      allStatuses.map((s: RollupStatus) => [s.id, s])
+    );
+
     await tx.testRunCaseIteration.update({
       where: { id: args.iterationId },
       data: {
         statusId: args.statusId,
-        isCompleted: true,
-        completedAt: new Date(),
+        ...completionStamp(statusMap.get(args.statusId)),
       },
     });
 
@@ -292,20 +307,6 @@ describeIntegration("submit-result iteration branch (live DB)", () => {
         },
       },
     });
-    const allStatuses = await tx.status.findMany({
-      where: { isDeleted: false },
-      select: {
-        id: true,
-        systemName: true,
-        isSuccess: true,
-        isFailure: true,
-        isCompleted: true,
-        order: true,
-      },
-    });
-    const statusMap = new Map<number, RollupStatus>(
-      allStatuses.map((s: RollupStatus) => [s.id, s])
-    );
     const rollupStatusId = computeWorstOfStatus(
       iterations.map((it: any) => ({ statusId: it.statusId })),
       statusMap
@@ -500,6 +501,131 @@ describeIntegration("submit-result iteration branch (live DB)", () => {
       expect(runCase.statusId).toBe(passed.id);
       expect(runCase.passedIterations).toBe(3);
       expect(runCase.failedIterations).toBe(0);
+    });
+  });
+
+  it("an iteration's completion follows the result it stands on: recorded, edited, deleted, imported", async () => {
+    const { baseDb, materializeIterations } = await importDeps();
+    const {
+      syncRunCaseStatusAfterResultEdit,
+      syncRunCaseStatusAfterResultRemoval,
+    } = await import("~/lib/services/runCaseStatusSync");
+    const { routeToIteration } =
+      await import("~/lib/services/junitIterationRouter");
+
+    await withRollback(baseDb, async (tx) => {
+      const fx = await seedFixture(tx);
+      await materializeIterations(fx.testRunId, tx);
+
+      const passed = await tx.status.findUnique({
+        where: { systemName: "passed" },
+      });
+      const untested = await tx.status.findUnique({
+        where: { systemName: "untested" },
+      });
+      const [first, second] = await tx.testRunCaseIteration.findMany({
+        where: { testRunCaseId: fx.testRunCaseId },
+        orderBy: { rowIndex: "asc" },
+      });
+
+      const completion = (id: number) =>
+        tx.testRunCaseIteration.findUnique({
+          where: { id },
+          select: { statusId: true, isCompleted: true, completedAt: true },
+        });
+      const submit = (statusId: number) =>
+        submitOneIterationResult(tx, {
+          testRunId: fx.testRunId,
+          testRunCaseId: fx.testRunCaseId,
+          iterationId: first.id,
+          statusId,
+          executedById: fx.creatorId,
+          projectId: fx.projectId,
+          emitWebhook: false,
+        });
+      const edit = async (resultId: number, statusId: number) => {
+        await tx.testRunResults.update({
+          where: { id: resultId },
+          data: { statusId },
+        });
+        await syncRunCaseStatusAfterResultEdit(tx, {
+          testRunCaseId: fx.testRunCaseId,
+          resultId,
+          iterationId: first.id,
+          statusId,
+        });
+      };
+
+      // Recorded: a pass completes it, a reset (Untested) does not.
+      const pass = (await submit(passed.id)).createdResult;
+      expect(await completion(first.id)).toMatchObject({
+        statusId: passed.id,
+        isCompleted: true,
+        completedAt: expect.any(Date),
+      });
+      const reset = (await submit(untested.id)).createdResult;
+      expect(await completion(first.id)).toEqual({
+        statusId: untested.id,
+        isCompleted: false,
+        completedAt: null,
+      });
+
+      // Edited: to a real status completes it, back to Untested does not.
+      await edit(reset.id, passed.id);
+      expect(await completion(first.id)).toMatchObject({
+        statusId: passed.id,
+        isCompleted: true,
+        completedAt: expect.any(Date),
+      });
+      await edit(reset.id, untested.id);
+      expect(await completion(first.id)).toEqual({
+        statusId: untested.id,
+        isCompleted: false,
+        completedAt: null,
+      });
+
+      // Deleted: the iteration falls back to the pass, completed when that
+      // result was recorded.
+      await tx.testRunResults.update({
+        where: { id: reset.id },
+        data: { isDeleted: true },
+      });
+      await syncRunCaseStatusAfterResultRemoval(tx, {
+        testRunCaseId: fx.testRunCaseId,
+        iterationId: first.id,
+      });
+      expect(await completion(first.id)).toEqual({
+        statusId: passed.id,
+        isCompleted: true,
+        completedAt: pass.executedAt,
+      });
+
+      // Imported: a CI result completes its iteration like a manual one.
+      const allStatuses = await tx.status.findMany({
+        where: { isDeleted: false },
+      });
+      const statusMap = new Map<number, RollupStatus>(
+        allStatuses.map((s: RollupStatus) => [s.id, s])
+      );
+      const route = (statusId: number) =>
+        routeToIteration(tx, {
+          testRunCaseId: fx.testRunCaseId,
+          iterationIndex: second.rowIndex + 1,
+          statusId,
+          statusMap,
+        });
+      await route(passed.id);
+      expect(await completion(second.id)).toMatchObject({
+        statusId: passed.id,
+        isCompleted: true,
+        completedAt: expect.any(Date),
+      });
+      await route(untested.id);
+      expect(await completion(second.id)).toEqual({
+        statusId: untested.id,
+        isCompleted: false,
+        completedAt: null,
+      });
     });
   });
 

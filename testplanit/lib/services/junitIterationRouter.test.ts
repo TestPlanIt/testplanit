@@ -248,6 +248,70 @@ describe("routeToIteration — rollup respects soft-delete (CR-04)", () => {
   });
 });
 
+describe("routeToIteration — iteration completion", () => {
+  const status = (id: number, systemName: string, isSuccess: boolean) =>
+    [
+      id,
+      {
+        id,
+        systemName,
+        isSuccess,
+        isFailure: false,
+        isCompleted: isSuccess,
+        order: id,
+      },
+    ] as const;
+  const statusMap = new Map([
+    status(1, "untested", false),
+    status(10, "passed", true),
+  ]);
+  const makeTx = (statusId: number) => ({
+    testRunCaseIteration: {
+      upsert: vi.fn().mockResolvedValue({ id: 99, ciExtended: false }),
+      findMany: vi.fn().mockResolvedValue([{ statusId }]),
+    },
+    testRunCases: { update: vi.fn().mockResolvedValue({}) },
+  });
+
+  it("completes the iteration an imported result lands on, new or existing", async () => {
+    const tx = makeTx(10);
+
+    await routeToIteration(tx as any, {
+      testRunCaseId: 1,
+      iterationIndex: 3,
+      statusId: 10,
+      statusMap,
+    });
+
+    const completion = { isCompleted: true, completedAt: expect.any(Date) };
+    expect(tx.testRunCaseIteration.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        create: expect.objectContaining({ statusId: 10, ...completion }),
+        update: { statusId: 10, ...completion },
+      })
+    );
+  });
+
+  it("leaves the iteration not completed when the imported status is Untested", async () => {
+    const tx = makeTx(1);
+
+    await routeToIteration(tx as any, {
+      testRunCaseId: 1,
+      iterationIndex: 3,
+      statusId: 1,
+      statusMap,
+    });
+
+    const completion = { isCompleted: false, completedAt: null };
+    expect(tx.testRunCaseIteration.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        create: expect.objectContaining({ statusId: 1, ...completion }),
+        update: { statusId: 1, ...completion },
+      })
+    );
+  });
+});
+
 describe("validateIterationCaps — pre-flight refusal (WR-07)", () => {
   const propertyNames = ["iteration"];
 

@@ -4,6 +4,7 @@ import {
   computeWorstOfStatus,
   type RollupStatus,
 } from "~/lib/services/iterationRollup";
+import { completionStamp } from "~/utils/untestedStatus";
 
 /**
  * JUnit iteration router (INT-02).
@@ -233,6 +234,9 @@ export async function routeToIteration(
   //     CI extension, both calls accurately report
   //     `autoCreated: true` — the marker is "CI-extended", which the
   //     row remains.)
+  //
+  //     An imported result completes the iteration like a manual one.
+  const completion = completionStamp(statusMap.get(statusId));
   const iteration = await tx.testRunCaseIteration.upsert({
     where: { testRunCaseId_rowIndex: { testRunCaseId, rowIndex } },
     create: {
@@ -241,8 +245,9 @@ export async function routeToIteration(
       valuesJson: {},
       ciExtended: true,
       statusId,
+      ...completion,
     },
-    update: { statusId },
+    update: { statusId, ...completion },
     select: { id: true, ciExtended: true },
   });
   const autoCreated = iteration.ciExtended === true;

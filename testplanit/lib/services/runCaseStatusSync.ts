@@ -22,6 +22,7 @@ import {
   type RollupStatus,
 } from "~/lib/services/iterationRollup";
 import { isAutomatedTestRunType } from "~/utils/testResultTypes";
+import { completionStamp } from "~/utils/untestedStatus";
 
 /**
  * Minimal structural shape of the client used here — accepts both the
@@ -36,6 +37,7 @@ type SyncTx = {
   };
   testRunCaseIteration: {
     update: (args: any) => Promise<any>;
+    updateMany: (args: any) => Promise<any>;
     findMany: (args: any) => Promise<any[]>;
   };
   status: { findMany: (args: any) => Promise<any[]> };
@@ -67,10 +69,23 @@ export async function syncRunCaseStatusAfterResultEdit(
     // Parameterized path: the result belongs to one iteration, so re-point
     // that iteration at the edited status and roll the case up from ALL live
     // iterations — the same two steps `submit-result` performs on record.
+    const [editedStatus] = await tx.status.findMany({
+      where: { id: statusId },
+      select: { systemName: true },
+    });
+    const stamp = completionStamp(editedStatus);
     await tx.testRunCaseIteration.update({
       where: { id: iterationId },
-      data: { statusId },
+      data: stamp.isCompleted ? { statusId } : { statusId, ...stamp },
     });
+    if (stamp.isCompleted) {
+      // An iteration that was not completed becomes completed now; one that
+      // already was keeps the time it had.
+      await tx.testRunCaseIteration.updateMany({
+        where: { id: iterationId, isCompleted: false },
+        data: stamp,
+      });
+    }
     await rollupRunCaseFromIterations(tx, testRunCaseId, statusId);
     return;
   }
@@ -124,16 +139,27 @@ export async function syncRunCaseStatusAfterResultRemoval(
 
   if (iterationId != null) {
     // Re-point the iteration at its newest surviving result, or clear it back
-    // to untested when the removal took the last one.
+    // to untested when the removal took the last one. Its completion follows
+    // the result it now stands on.
     const latestForIteration = await tx.testRunResults.findFirst({
       where: { iterationId, isDeleted: false },
       orderBy: [{ executedAt: "desc" }, { id: "desc" }],
-      select: { statusId: true },
+      select: {
+        statusId: true,
+        executedAt: true,
+        status: { select: { systemName: true } },
+      },
     });
     await tx.testRunCaseIteration.update({
       where: { id: iterationId },
       data: latestForIteration
-        ? { statusId: latestForIteration.statusId }
+        ? {
+            statusId: latestForIteration.statusId,
+            ...completionStamp(
+              latestForIteration.status,
+              latestForIteration.executedAt
+            ),
+          }
         : { statusId: null, isCompleted: false, completedAt: null },
     });
     await rollupRunCaseFromIterations(tx, testRunCaseId, null);

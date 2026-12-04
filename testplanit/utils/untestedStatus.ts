@@ -20,6 +20,20 @@ export function isUntestedStatus(
 }
 
 /**
+ * What a result stamps on the row it lands on: an iteration, or a run case on
+ * a hybrid run. A result recorded as Untested is not an execution, so it
+ * leaves the row not completed. Every writer of those flags uses this.
+ */
+export function completionStamp(
+  status: StatusIdentity | null | undefined,
+  at: Date = new Date()
+): { isCompleted: boolean; completedAt: Date | null } {
+  return status != null && isUntestedStatus(status)
+    ? { isCompleted: false, completedAt: null }
+    : { isCompleted: true, completedAt: at };
+}
+
+/**
  * What a run case with no result to show is called: Pending while its run is
  * open, Untested once the run is completed and the case can no longer be run.
  */
