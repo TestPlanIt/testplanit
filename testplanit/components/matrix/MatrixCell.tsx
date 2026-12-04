@@ -52,14 +52,14 @@ export function MatrixCell({
   caseId: number;
 }) {
   const t = useTranslations("projects.matrix");
-  const tCommon = useTranslations("common");
+  const tCoverage = useTranslations("requirements.coverage");
 
   if (!cell || cell.iterationCount === 0) {
     return (
       <div
         className="flex h-full w-full items-center justify-center text-muted-foreground/40"
         data-testid={`matrix-cell-not-run-${caseId}-${configId}-${rowIndex}`}
-        aria-label={tCommon("labels.untested")}
+        aria-label={tCoverage("statusNotRun")}
       >
         {"—"}
       </div>

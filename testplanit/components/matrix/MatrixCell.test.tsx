@@ -66,7 +66,10 @@ describe("<MatrixCell />", () => {
         caseId={1}
       />
     );
-    expect(screen.getByTestId("matrix-cell-not-run-1-2-0")).toBeInTheDocument();
+    expect(screen.getByTestId("matrix-cell-not-run-1-2-0")).toHaveAttribute(
+      "aria-label",
+      "requirements.coverage.statusNotRun"
+    );
     expect(screen.getByText("—")).toBeInTheDocument();
   });
 
