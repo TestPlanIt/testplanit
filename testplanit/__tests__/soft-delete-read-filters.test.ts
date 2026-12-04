@@ -161,6 +161,11 @@ const RELATION_SITES: RelationSite[] = [
     relation: "steps",
     shows: "deleted steps in the iteration result form",
   },
+  {
+    file: "app/[locale]/projects/repository/[projectId]/EditResultModal.tsx",
+    relation: "attachments",
+    shows: "deleted attachments in the Edit Result dialog (#807)",
+  },
 ];
 
 const READ_SITES: ReadSite[] = [
