@@ -12,7 +12,8 @@
  *
  * Mirrors the execution model of submitResult.integration.test.ts:
  *   - Opt-in via `RUN_DB_INTEGRATION=1`.
- *   - Each test wraps writes in a transaction that always rolls back.
+ *   - Each test wraps writes in a transaction that always rolls back; the
+ *     atomicity test lets its own transaction fail instead.
  *   - We exercise the route's transactional contract directly, not via
  *     HTTP — the auth + Zod layers are covered by unit-style tests.
  */
@@ -418,43 +419,62 @@ describeIntegration("iteration bulk-skip (live DB)", () => {
 
   it("rolls back atomically on per-iteration error", async () => {
     const { baseDb, materializeIterations } = await importDeps();
-    await withRollback(baseDb, async (tx) => {
-      const fixture = await seedFixture(tx);
-      await materializeIterations(fixture.testRunId, tx);
-      const skipped = await tx.status.findUnique({
-        where: { systemName: "skipped" },
-        select: { id: true },
-      });
-      const iters = await tx.testRunCaseIteration.findMany({
-        where: { testRunCaseId: fixture.testRunCaseId },
-        select: { id: true },
-        orderBy: { rowIndex: "asc" },
-      });
-      // Inner rollback test — wrap in nested $transaction to assert nothing
-      // committed when the inner call throws.
-      let threw = false;
-      try {
-        await tx.$transaction(async (innerTx: any) => {
-          await bulkSkip(innerTx, {
-            testRunId: fixture.testRunId,
-            testRunCaseId: fixture.testRunCaseId,
-            iterationIds: [iters[0].id],
-            skippedStatusId: skipped!.id,
-            executedById: fixture.creatorId,
-          });
-          throw new Error("force-rollback");
-        });
-      } catch {
-        threw = true;
-      }
-      expect(threw).toBe(true);
+    // The route does its writes in one top-level transaction, so this test
+    // runs one too. A $transaction opened on a transaction client joins its
+    // parent and cannot roll back on its own.
+    let testRunCaseId: number | undefined;
+    let resultsBeforeFailure = -1;
 
-      const results = await tx.testRunResults.findMany({
-        where: { testRunCaseId: fixture.testRunCaseId, isDeleted: false },
-      });
-      // No results should have committed (inner tx rolled back).
-      expect(results.length).toBe(0);
-    });
+    await expect(
+      baseDb.$transaction(async (tx: any) => {
+        const fixture = await seedFixture(tx);
+        testRunCaseId = fixture.testRunCaseId;
+        await materializeIterations(fixture.testRunId, tx);
+        const skipped = await tx.status.findUnique({
+          where: { systemName: "skipped" },
+          select: { id: true },
+        });
+        const iters = await tx.testRunCaseIteration.findMany({
+          where: { testRunCaseId: fixture.testRunCaseId },
+          select: { id: true },
+          orderBy: { rowIndex: "asc" },
+        });
+        const args = {
+          testRunId: fixture.testRunId,
+          testRunCaseId: fixture.testRunCaseId,
+          executedById: fixture.creatorId,
+        };
+
+        // The first iteration is written; the second fails on a status that
+        // does not exist.
+        await bulkSkip(tx, {
+          ...args,
+          iterationIds: [iters[0].id],
+          skippedStatusId: skipped!.id,
+        });
+        resultsBeforeFailure = await tx.testRunResults.count({
+          where: { testRunCaseId: fixture.testRunCaseId },
+        });
+        await bulkSkip(tx, {
+          ...args,
+          iterationIds: [iters[1].id],
+          skippedStatusId: -1,
+        });
+      })
+    ).rejects.toThrow();
+
+    expect(resultsBeforeFailure).toBe(1);
+    expect(testRunCaseId).toBeDefined();
+    // Nothing from the failed batch is left, the first iteration included.
+    expect(
+      await baseDb.testRunResults.count({ where: { testRunCaseId } })
+    ).toBe(0);
+    expect(
+      await baseDb.testRunCases.findUnique({
+        where: { id: testRunCaseId },
+        select: { id: true },
+      })
+    ).toBeNull();
   });
 
   afterAll(async () => {
