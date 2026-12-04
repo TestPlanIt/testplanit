@@ -400,38 +400,62 @@ describeIntegration("runMatrixAggregation (live DB)", () => {
   });
 
   // -------------------------------------------------------------------
-  // Cell-cap refusal at the 50001-cell boundary.
+  // Cell-cap refusal above 50,000 cells.
   // -------------------------------------------------------------------
   it("cell-cap refusal: throws MatrixCellCapExceededError above 50,000 cells", async () => {
-    const { baseDb, runMatrixAggregation, MatrixCellCapExceededError } =
-      await importDeps();
-    await withRollback(baseDb, async (tx) => {
-      const sc = await seedProjectScaffold(tx, "matrix-cap");
-      // One parameterized case with 50,001 dataset rows × 1 config = 50,001 cells.
-      const caseA = await createParamCase(tx, sc, "Big", [{ name: "n" }]);
-      const rows = Array.from({ length: 50001 }, (_, i) => ({
-        label: `r${i}`,
-        values: { n: `v${i}` },
-      }));
-      await attachOwnerDataset(tx, sc, caseA, rows);
-      const r = await createRunWithCase(tx, sc, caseA, sc.chromeConfigId);
-      await (
-        await import("~/lib/services/iterationFanOut")
-      ).materializeForOneCase(sc.projectId, r.testRunCaseId, caseA, tx);
+    const {
+      baseDb,
+      runMatrixAggregation,
+      MatrixCellCapExceededError,
+      materializeForOneCase,
+    } = await importDeps();
+    // 11 cases of 5,000 rows on one configuration: 55,000 cells. One case
+    // with all of them would not fit in a single insert.
+    const CASES = 11;
+    const ROWS_PER_CASE = 5000;
+    const rows = Array.from({ length: ROWS_PER_CASE }, (_, i) => ({
+      label: `r${i}`,
+      values: { n: `v${i}` },
+    }));
+    await withRollback(
+      baseDb,
+      async (tx) => {
+        const sc = await seedProjectScaffold(tx, "matrix-cap");
+        for (let i = 0; i < CASES; i++) {
+          const caseId = await createParamCase(tx, sc, `Big ${i}`, [
+            { name: "n" },
+          ]);
+          await attachOwnerDataset(tx, sc, caseId, rows);
+          const r = await createRunWithCase(
+            tx,
+            sc,
+            caseId,
+            sc.chromeConfigId,
+            `Cap run ${i}`
+          );
+          await materializeForOneCase(
+            sc.projectId,
+            r.testRunCaseId,
+            caseId,
+            tx
+          );
+        }
 
-      let thrown: unknown = null;
-      try {
-        await runMatrixAggregation(tx, sc.projectId, {}, true);
-      } catch (err) {
-        thrown = err;
-      }
-      expect(thrown).toBeInstanceOf(MatrixCellCapExceededError);
-      const err = thrown as InstanceType<typeof MatrixCellCapExceededError>;
-      expect(err.result.willRefuse).toBe(true);
-      expect(err.result.cellCount).toBeGreaterThanOrEqual(50001);
-      expect(err.result.threshold).toBe(50000);
-    });
-  });
+        let thrown: unknown = null;
+        try {
+          await runMatrixAggregation(tx, sc.projectId, {}, true);
+        } catch (err) {
+          thrown = err;
+        }
+        expect(thrown).toBeInstanceOf(MatrixCellCapExceededError);
+        const err = thrown as InstanceType<typeof MatrixCellCapExceededError>;
+        expect(err.result.willRefuse).toBe(true);
+        expect(err.result.cellCount).toBe(CASES * ROWS_PER_CASE);
+        expect(err.result.threshold).toBe(50000);
+      },
+      180_000
+    );
+  }, 200_000);
 
   // -------------------------------------------------------------------
   // Sensitive parameter redaction: viewerCanReadSensitive=false hides
