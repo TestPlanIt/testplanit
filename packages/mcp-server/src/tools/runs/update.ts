@@ -232,10 +232,10 @@ export function registerRunsUpdate(
         // (testRunType != REGULAR) roll up JUnitTestResult attempts; REGULAR
         // runs roll up TestRunCases.statusId.
         const isAutomated = isAutomatedRunType(raw.testRunType);
-        const { groups, nameById } = isAutomated
+        const { groups, names } = isAutomated
           ? await extractJunitStatusNames(input.runId, deps.env)
           : await extractStatusNames(input.runId, deps.env);
-        const rollup = computeStatusRollup(groups, nameById);
+        const rollup = computeStatusRollup(groups, names);
 
         const testCases = (raw.testCases ?? []).map(mapRunDetailTestCase);
         const inlinePageFull = testCases.length === TESTCASES_INLINE_LIMIT;

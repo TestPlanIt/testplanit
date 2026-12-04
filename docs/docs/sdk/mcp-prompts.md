@@ -66,7 +66,7 @@ Show me test runs in project Acme that completed in the last 7 days with failure
 
 1. `testplanit_test_runs_list({ projectId: <P>, from: "<7-days-ago ISO>", to: "<today ISO>", isCompleted: true })`.
 
-**What comes back:** each row carries inline `statusCounts: [{ id, name, count }]` plus `untested` and `total`. The agent filters to rows where the failed-status count is non-zero locally — no follow-up call needed for status rollup.
+**What comes back:** each row carries inline `statusCounts: [{ id, name, count }]` plus `untested` and `total`. `untested` counts the cases with no result, including the cases recorded with the Untested status, which is never a `statusCounts` entry. The agent filters to rows where the failed-status count is non-zero locally — no follow-up call needed for status rollup.
 
 ## "What automated tests are stale?"
 

@@ -241,7 +241,13 @@ export const RUN_RESULT_DETAIL_INCLUDE = {
 //     untested; the UI ignores TestRunCases entirely for these runs and so do
 //     we. `untested` for an automated run counts only null-status result rows
 //     (the UI has no untested bucket at all — its total is the row count).
+//
+// `untested` counts the cases with no status together with the cases holding
+// the seeded Untested status; the latter is never a `statusCounts` entry.
 // ─────────────────────────────────────────────────────────────────────────────
+
+/** The seeded default status; its systemName cannot be changed. */
+export const UNTESTED_STATUS_SYSTEM_NAME = "untested";
 
 /**
  * Mirrors AUTOMATED_TEST_RUN_TYPES in testplanit/utils/testResultTypes.ts:
@@ -265,32 +271,53 @@ export interface StatusRollup {
   total: number;
 }
 
+/** Status names by id, and which of them is the seeded Untested status. */
+export interface StatusNames {
+  nameById: Map<number, string>;
+  untestedStatusId: number | null;
+}
+
+export function toStatusNames(
+  statuses: Array<{ id: number; name: string; systemName?: string | null }>,
+): StatusNames {
+  return {
+    nameById: new Map<number, string>(statuses.map((s) => [s.id, s.name])),
+    untestedStatusId:
+      statuses.find((s) => s.systemName === UNTESTED_STATUS_SYSTEM_NAME)?.id ??
+      null,
+  };
+}
+
 export function computeStatusRollup(
   groups: StatusGroup[],
-  nameById: Map<number, string>,
+  { nameById, untestedStatusId }: StatusNames,
 ): StatusRollup {
-  const untested = groups.find((g) => g.statusId === null)?._count.id ?? 0;
+  let untested = 0;
   // total summed from groups, NEVER a separate count call. Splitting these
   // two queries (rollup + count) lets them disagree on race; keep the source
   // of truth as the groupBy result.
-  const total = groups.reduce((s, g) => s + g._count.id, 0);
-  const statusCounts = groups
-    .filter(
-      (g): g is { statusId: number; _count: { id: number } } =>
-        g.statusId !== null,
-    )
-    .map((g) => ({
-      id: g.statusId,
-      name: nameById.get(g.statusId) ?? "Unknown",
-      count: g._count.id,
-    }));
+  let total = 0;
+  const statusCounts: StatusRollup["statusCounts"] = [];
+  for (const g of groups) {
+    const count = g._count.id;
+    total += count;
+    if (g.statusId === null || g.statusId === untestedStatusId) {
+      untested += count;
+    } else {
+      statusCounts.push({
+        id: g.statusId,
+        name: nameById.get(g.statusId) ?? "Unknown",
+        count,
+      });
+    }
+  }
   return { statusCounts, untested, total };
 }
 
 /**
  * Two-call status-name resolution: groupBy on TestRunCases.statusId for the
  * run, then status.findMany for the non-null statusIds. Returns the raw groups
- * + a name-by-id Map so callers pass both into `computeStatusRollup`.
+ * + the status names so callers pass both into `computeStatusRollup`.
  *
  * R6 efficiency: when every grouped statusId is null (run with no executed
  * cases yet), skip the second call.
@@ -298,7 +325,7 @@ export function computeStatusRollup(
 export async function extractStatusNames(
   runId: number,
   env: EnvConfig,
-): Promise<{ groups: StatusGroup[]; nameById: Map<number, string> }> {
+): Promise<{ groups: StatusGroup[]; names: StatusNames }> {
   const groups = await zenstack<StatusGroup[]>(
     "testRunCases",
     "groupBy",
@@ -311,11 +338,11 @@ export async function extractStatusNames(
     env,
   );
   const safeGroups = groups ?? [];
-  const nameById = await resolveStatusNames(
+  const names = await resolveStatusNames(
     safeGroups.map((g) => g.statusId),
     env,
   );
-  return { groups: safeGroups, nameById };
+  return { groups: safeGroups, names };
 }
 
 /**
@@ -326,22 +353,31 @@ export async function extractStatusNames(
 export async function resolveStatusNames(
   statusIds: Array<number | null>,
   env: EnvConfig,
-): Promise<Map<number, string>> {
+): Promise<StatusNames> {
   const ids = Array.from(
     new Set(statusIds.filter((id): id is number => id !== null)),
   );
-  if (ids.length === 0) return new Map();
-  const statuses = await zenstack<Array<{ id: number; name: string }>>(
+  if (ids.length === 0) return toStatusNames([]);
+  const statuses = await zenstack<
+    Array<{ id: number; name: string; systemName: string }>
+  >(
     "status",
     "findMany",
     {
       where: { id: { in: ids } },
-      select: { id: true, name: true },
+      select: STATUS_NAME_SELECT,
     } satisfies StatusFindManyArgs,
     env,
   );
-  return new Map<number, string>((statuses ?? []).map((s) => [s.id, s.name]));
+  return toStatusNames(statuses ?? []);
 }
+
+/** What a rollup reads from a Status row. */
+export const STATUS_NAME_SELECT = {
+  id: true,
+  name: true,
+  systemName: true,
+} as const;
 
 /**
  * Automated-run twin of `extractStatusNames`: groupBy on
@@ -353,7 +389,7 @@ export async function resolveStatusNames(
 export async function extractJunitStatusNames(
   runId: number,
   env: EnvConfig,
-): Promise<{ groups: StatusGroup[]; nameById: Map<number, string> }> {
+): Promise<{ groups: StatusGroup[]; names: StatusNames }> {
   const groups = await zenstack<StatusGroup[]>(
     "jUnitTestResult",
     "groupBy",
@@ -365,11 +401,11 @@ export async function extractJunitStatusNames(
     env,
   );
   const safeGroups = groups ?? [];
-  const nameById = await resolveStatusNames(
+  const names = await resolveStatusNames(
     safeGroups.map((g) => g.statusId),
     env,
   );
-  return { groups: safeGroups, nameById };
+  return { groups: safeGroups, names };
 }
 
 /**

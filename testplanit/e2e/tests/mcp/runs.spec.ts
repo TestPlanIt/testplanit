@@ -1,5 +1,6 @@
 import { expect, test } from "../../fixtures/index";
 import type { APIRequestContext } from "@playwright/test";
+import { loadMcpRunTools, type McpToolCaller } from "../../utils/mcp-tools";
 
 test.use({ storageState: "e2e/.auth/admin.json" });
 test.describe.configure({ mode: "serial" });
@@ -19,14 +20,10 @@ test.describe.configure({ mode: "serial" });
  *   EXEC-04 → testplanit_test_run_results_list — paginated results with executedBy/status/testRunCase
  *   EXEC-05 → testplanit_test_run_results_get  — single result with stepResults (R2 stepStatus, D7-08 evidence)
  *
- * MCP-tool callTool helper:
- *   The `callTool("testplanit_test_runs_list", args)` helper below mirrors the
- *   exact wire-shape the MCP tool builds (RUN_ROW_INCLUDE include, batched
- *   testRunCases.groupBy for the rollup, deterministic orderBy + cursor probe)
- *   so the EXEC-01 list-row D7-06 assertion is on the FINAL tool output (the
- *   shape an agent sees), not just the raw RPC response. Hybrid pattern per
- *   plan 07-06 Task 1: prefer direct REST + arithmetic mirroring over coupling
- *   testplanit/e2e to the @testplanit/mcp-server build artifact.
+ * Status rollups (EXEC-01 part B, EXEC-02 and the Untested test) run the
+ *   tools themselves, loaded from packages/mcp-server/src by
+ *   e2e/utils/mcp-tools.ts, so they assert on what an agent receives. The
+ *   other tests send the request shapes by hand.
  *
  * Test mode: serial — tests share resolved seed-context state.
  *
@@ -72,182 +69,17 @@ async function findFirst(
   return body.data ?? null;
 }
 
-/**
- * Mirrors `testplanit_test_runs_list` (07-02 list.ts) — the agent-facing tool
- * output shape. Issues:
- *
- *   1. testRuns.findMany with RUN_ROW_INCLUDE-equivalent includes (project +
- *      state + createdBy + configuration + milestone + tags + issues).
- *   2. ONE batched testRunCases.groupBy({by:[testRunId, statusId], where:
- *      {testRunId:{in: pageIds}}, _count:{id:true}}) — proves the D7-06
- *      batched-not-N+1 strategy works against a live host.
- *   3. status.findMany for non-null statusIds (skips when all-null per R6).
- *   4. computeStatusRollup-equivalent fan-out per row, surfacing
- *      `statusCounts: [{id,name,count}]` + `untested` + `total` so the
- *      assertion `sum + untested === total` (R3) is the SAME arithmetic the
- *      tool exposes to agents.
- *
- * Returns the tool's response envelope: `{ data, hasNextPage, nextCursor }`.
- * (Tool name retained verbatim in the helper signature so the spec still
- * grep-matches `testplanit_test_runs_list` per the plan acceptance criteria.)
- */
-async function callTool(
-  name: "testplanit_test_runs_list",
-  args: { projectId: number; limit?: number },
-  ctx: {
-    request: APIRequestContext;
-    baseURL: string;
-    headers: Record<string, string>;
-    token: string;
-  }
-): Promise<{
-  data: Array<{
-    id: number;
-    name: string;
-    statusCounts: Array<{ id: number; name: string; count: number }>;
-    untested: number;
-    total: number;
-  }>;
-  hasNextPage: boolean;
-  nextCursor: number | null;
-}> {
-  expect(name).toBe("testplanit_test_runs_list"); // pin the helper to its tool
-  const limit = args.limit ?? 25;
-
-  // 1. testRuns.findMany — limit+1 probe, deterministic orderBy.
-  const listQ = encodeURIComponent(
-    JSON.stringify({
-      where: { projectId: args.projectId, isDeleted: false },
-      include: {
-        project: { select: { id: true, name: true } },
-        state: { select: { id: true, name: true } },
-        createdBy: { select: { id: true, name: true, email: true } },
-        configuration: { select: { id: true, name: true } },
-        milestone: { select: { id: true, name: true } },
-        tags: { select: { id: true, name: true } },
-        issues: {
-          select: {
-            id: true,
-            externalKey: true,
-            title: true,
-            externalStatus: true,
-            integration: { select: { provider: true } },
-          },
-        },
-      },
-      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-      take: limit + 1,
-    })
-  );
-  const listR = await ctx.request.get(
-    `${ctx.baseURL}/api/model/testRuns/findMany?q=${listQ}`,
-    {
-      headers: ctx.headers,
-    }
-  );
-  expect(listR.status()).toBe(200);
-  const rawRows: Array<Record<string, unknown>> = ((await listR.json()).data ??
-    []) as Array<Record<string, unknown>>;
-
-  // hasNextPage / nextCursor probe (mirrors the tool's slice + nextCursor logic).
-  const hasNextPage = rawRows.length > limit;
-  const trimmed = hasNextPage ? rawRows.slice(0, limit) : rawRows;
-  const nextCursor = hasNextPage
-    ? (trimmed[trimmed.length - 1]?.id as number)
-    : null;
-
-  if (trimmed.length === 0) {
-    return { data: [], hasNextPage: false, nextCursor: null };
-  }
-
-  const pageIds = trimmed.map((r) => r.id as number);
-
-  // 2. ONE batched groupBy — proves the D7-06 strategy.
-  const groupQ = encodeURIComponent(
-    JSON.stringify({
-      by: ["testRunId", "statusId"],
-      where: { testRunId: { in: pageIds } },
-      _count: { id: true },
-    })
-  );
-  const groupR = await ctx.request.get(
-    `${ctx.baseURL}/api/model/testRunCases/groupBy?q=${groupQ}`,
-    {
-      headers: ctx.headers,
-    }
-  );
-  expect(groupR.status()).toBe(200);
-  const groups: Array<{
-    testRunId: number;
-    statusId: number | null;
-    _count: { id: number };
-  }> = ((await groupR.json()).data ?? []) as Array<{
-    testRunId: number;
-    statusId: number | null;
-    _count: { id: number };
-  }>;
-
-  // 3. status.findMany for non-null statusIds (R6 short-circuit).
-  const nonNullStatusIds = Array.from(
-    new Set(
-      groups.map((g) => g.statusId).filter((id): id is number => id !== null)
-    )
-  );
-  let nameById = new Map<number, string>();
-  if (nonNullStatusIds.length > 0) {
-    const statusQ = encodeURIComponent(
-      JSON.stringify({
-        where: { id: { in: nonNullStatusIds } },
-        select: { id: true, name: true },
-      })
-    );
-    const statusR = await ctx.request.get(
-      `${ctx.baseURL}/api/model/status/findMany?q=${statusQ}`,
-      {
-        headers: ctx.headers,
-      }
-    );
-    expect(statusR.status()).toBe(200);
-    const statuses: Array<{ id: number; name: string }> = ((
-      await statusR.json()
-    ).data ?? []) as Array<{ id: number; name: string }>;
-    nameById = new Map(statuses.map((s) => [s.id, s.name]));
-  }
-
-  // 4. Fan out groups per row + computeStatusRollup-equivalent.
-  const groupsByRunId = new Map<number, typeof groups>();
-  for (const g of groups) {
-    const arr = groupsByRunId.get(g.testRunId) ?? [];
-    arr.push(g);
-    groupsByRunId.set(g.testRunId, arr);
-  }
-
-  const data = trimmed.map((raw) => {
-    const runId = raw.id as number;
-    const runGroups = groupsByRunId.get(runId) ?? [];
-    const total = runGroups.reduce((s, g) => s + g._count.id, 0);
-    const untested = runGroups.find((g) => g.statusId === null)?._count.id ?? 0;
-    const statusCounts = runGroups
-      .filter((g) => g.statusId !== null)
-      .map((g) => ({
-        id: g.statusId as number,
-        name: nameById.get(g.statusId as number) ?? "Unknown",
-        count: g._count.id,
-      }));
-    return {
-      id: runId,
-      name: raw.name as string,
-      statusCounts,
-      untested,
-      total,
-    };
-  });
-
-  return { data, hasNextPage, nextCursor };
+interface RunRollup {
+  id: number;
+  name: string;
+  statusCounts: Array<{ id: number; name: string; count: number }>;
+  untested: number;
+  total: number;
 }
 
 test.describe("MCP test-run read tools (Phase 7 EXEC-01..05)", () => {
   let ctx: SeedContext;
+  let callTool: McpToolCaller;
 
   test.beforeAll(async ({ request, baseURL }) => {
     const r = await request.post(`${baseURL}/api/api-tokens`, {
@@ -289,6 +121,7 @@ test.describe("MCP test-run read tools (Phase 7 EXEC-01..05)", () => {
       testRunCaseId: testRunCase?.id ?? null,
       testRunResultId: testRunResult?.id ?? null,
     };
+    callTool = loadMcpRunTools({ apiUrl: baseURL!, apiToken: token });
   });
 
   // -- EXEC-01: list test runs WITH per-row statusCounts (D7-06) ------------
@@ -337,38 +170,33 @@ test.describe("MCP test-run read tools (Phase 7 EXEC-01..05)", () => {
     });
   });
 
-  test("EXEC-01 part B — testplanit_test_runs_list returns inline statusCounts SUM-to-total (D7-06)", async ({
-    request,
-    baseURL,
-  }) => {
-    let list: Awaited<ReturnType<typeof callTool>> | undefined;
+  test("EXEC-01 part B — testplanit_test_runs_list returns inline statusCounts SUM-to-total (D7-06)", async () => {
+    let list:
+      | { items: RunRollup[]; hasNextPage: boolean; nextCursor: number | null }
+      | undefined;
 
-    // Invoke the testplanit_test_runs_list tool equivalent
-    await test.step("Invoke testplanit_test_runs_list tool", async () => {
-      list = await callTool(
-        "testplanit_test_runs_list",
-        { projectId: ctx.projectId, limit: 5 },
-        { request, baseURL: baseURL!, headers: ctx.headers, token: ctx.token }
-      );
+    await test.step("Call testplanit_test_runs_list", async () => {
+      list = await callTool("testplanit_test_runs_list", {
+        projectId: ctx.projectId,
+        limit: 5,
+      });
     });
 
-    if (list!.data.length === 0) {
+    if (list!.items.length === 0) {
       console.warn(
         "EXEC-01 list-row statusCounts assertion skipped: seed project has 0 runs"
       );
       return;
     }
 
-    // Assert inline statusCounts sum to total (R3 + D7-06 invariant)
-    await test.step("Assert statusCounts sum to total", async () => {
-      const row = list!.data[0];
-      expect(Array.isArray(row.statusCounts)).toBe(true);
-      expect(typeof row.untested).toBe("number");
-      expect(typeof row.total).toBe("number");
-      // R3 + D7-06 invariant: counts SUM to total, fetched via the SAME arithmetic
-      // the MCP tool surfaces to agents (computeStatusRollup mirrored above).
-      const sum = row.statusCounts.reduce((s, c) => s + c.count, 0);
-      expect(sum + row.untested).toBe(row.total);
+    await test.step("Assert statusCounts sum to total on every row", async () => {
+      for (const row of list!.items) {
+        expect(Array.isArray(row.statusCounts)).toBe(true);
+        expect(typeof row.untested).toBe("number");
+        expect(typeof row.total).toBe("number");
+        const sum = row.statusCounts.reduce((s, c) => s + c.count, 0);
+        expect(sum + row.untested).toBe(row.total);
+      }
     });
   });
 
@@ -397,118 +225,86 @@ test.describe("MCP test-run read tools (Phase 7 EXEC-01..05)", () => {
 
   // -- EXEC-02: get test run with statusCounts equivalence -------------------
 
-  test("EXEC-02 — get test run with statusCounts (R3 counts SUM to total)", async ({
-    request,
-    baseURL,
-  }) => {
+  test("EXEC-02 — get test run with statusCounts (R3 counts SUM to total)", async () => {
     if (ctx.runId === null) {
       console.warn("EXEC-02 skipped: seed project has 0 TestRuns");
       return;
     }
 
-    let groups:
-      Array<{ statusId: number | null; _count: { id: number } }> | undefined;
+    let detail: (RunRollup & { testCases: unknown[] }) | undefined;
 
-    // 1. findUnique on the run with the same denormalized shape the tool uses.
-    await test.step("Get run detail via findUnique with denormalized includes", async () => {
-      const detailQ = encodeURIComponent(
-        JSON.stringify({
-          where: { id: ctx.runId },
-          include: {
-            project: { select: { id: true, name: true } },
-            state: { select: { id: true, name: true } },
-            createdBy: { select: { id: true, name: true, email: true } },
-            configuration: { select: { id: true, name: true } },
-            milestone: { select: { id: true, name: true } },
-            tags: { select: { id: true, name: true } },
-            issues: {
-              select: {
-                id: true,
-                externalKey: true,
-                title: true,
-                externalStatus: true,
-                integration: { select: { provider: true } },
-              },
-            },
-            testCases: {
-              take: 50,
-              orderBy: [{ order: "asc" }, { id: "asc" }],
-              include: {
-                repositoryCase: {
-                  select: { id: true, name: true, source: true },
-                },
-                assignedTo: { select: { id: true, name: true, email: true } },
-                status: { select: { id: true, name: true } },
-                results: {
-                  take: 1,
-                  orderBy: [{ executedAt: "desc" }, { id: "desc" }],
-                  where: { isDeleted: false },
-                  select: {
-                    id: true,
-                    status: { select: { id: true, name: true } },
-                    executedBy: {
-                      select: { id: true, name: true, email: true },
-                    },
-                    executedAt: true,
-                  },
-                },
-              },
-            },
-          },
-        })
-      );
-      const detailR = await request.get(
-        `${baseURL}/api/model/testRuns/findUnique?q=${detailQ}`,
-        {
-          headers: ctx.headers,
-        }
-      );
-      expect(detailR.status()).toBe(200);
-      const detail = (await detailR.json()).data;
-      expect(detail).not.toBeNull();
-      expect(detail.id).toBe(ctx.runId);
+    await test.step("Call testplanit_test_runs_get", async () => {
+      detail = await callTool("testplanit_test_runs_get", {
+        runId: ctx.runId,
+      });
+      expect(detail!.id).toBe(ctx.runId);
+      expect(Array.isArray(detail!.testCases)).toBe(true);
     });
 
-    // 2. Status rollup via groupBy.
-    await test.step("Fetch status rollup via groupBy", async () => {
-      const groupQ = encodeURIComponent(
-        JSON.stringify({
-          by: ["statusId"],
-          where: { testRunId: ctx.runId, isDeleted: false },
-          _count: { id: true },
-        })
-      );
-      const groupR = await request.get(
-        `${baseURL}/api/model/testRunCases/groupBy?q=${groupQ}`,
-        {
-          headers: ctx.headers,
-        }
-      );
-      expect(groupR.status()).toBe(200);
-      groups = ((await groupR.json()).data ?? []) as Array<{
-        statusId: number | null;
-        _count: { id: number };
-      }>;
-    });
-
-    if (groups!.length === 0) {
-      console.warn(
-        "EXEC-02 partial: run has 0 TestRunCases — rollup assertion skipped"
-      );
-      return;
-    }
-
-    // Verify the rollup counts sum to the total (R3 invariant)
     await test.step("Assert rollup counts sum to total", async () => {
-      const total = groups!.reduce((s, g) => s + g._count.id, 0);
-      const untested = groups!.find((g) => g.statusId === null)?._count.id ?? 0;
-      const statusCounts = groups!
-        .filter((g) => g.statusId !== null)
-        .map((g) => ({ id: g.statusId as number, count: g._count.id }));
-      const sum = statusCounts.reduce((s, c) => s + c.count, 0);
-      // R3 invariant: counts SUM to total — the same arithmetic computeStatusRollup
-      // applies in 07-01 runs/shared.ts.
-      expect(sum + untested).toBe(total);
+      const sum = detail!.statusCounts.reduce((s, c) => s + c.count, 0);
+      expect(sum + detail!.untested).toBe(detail!.total);
+    });
+  });
+
+  test("a case recorded as Untested and a case with no result are both counted as untested", async ({
+    api,
+    request,
+    baseURL,
+  }) => {
+    const stamp = Date.now();
+    const projectId = await api.createProject(`MCP Untested Rollup ${stamp}`);
+    const folderId = await api.createFolder(projectId, `Rollup ${stamp}`);
+    const caseIds = [
+      await api.createTestCase(projectId, folderId, `Passed case ${stamp}`),
+      await api.createTestCase(projectId, folderId, `Untested case ${stamp}`),
+      await api.createTestCase(projectId, folderId, `No result case ${stamp}`),
+    ];
+    const runId = await api.createTestRun(projectId, `Rollup run ${stamp}`);
+
+    const passedStatusId = await api.getStatusId("passed");
+    const untestedStatus = await findFirst(
+      request,
+      baseURL!,
+      ctx.token,
+      "status",
+      { systemName: "untested" }
+    );
+    expect(untestedStatus, "seed must have the Untested status").not.toBeNull();
+
+    await api.addTestCaseToTestRun(runId, caseIds[0], {
+      order: 0,
+      statusId: passedStatusId,
+    });
+    await api.addTestCaseToTestRun(runId, caseIds[1], {
+      order: 1,
+      statusId: untestedStatus!.id,
+    });
+    await api.addTestCaseToTestRun(runId, caseIds[2], { order: 2 });
+
+    await test.step("testplanit_test_runs_get", async () => {
+      const detail = await callTool<RunRollup>("testplanit_test_runs_get", {
+        runId,
+      });
+      expect(detail.total).toBe(3);
+      expect(detail.untested).toBe(2);
+      expect(detail.statusCounts).toEqual([
+        expect.objectContaining({ id: passedStatusId, count: 1 }),
+      ]);
+    });
+
+    await test.step("testplanit_test_runs_list", async () => {
+      const list = await callTool<{ items: RunRollup[] }>(
+        "testplanit_test_runs_list",
+        { projectId }
+      );
+      const row = list.items.find((item) => item.id === runId);
+      expect(row).toBeDefined();
+      expect(row!.total).toBe(3);
+      expect(row!.untested).toBe(2);
+      expect(row!.statusCounts).toEqual([
+        expect.objectContaining({ id: passedStatusId, count: 1 }),
+      ]);
     });
   });
 

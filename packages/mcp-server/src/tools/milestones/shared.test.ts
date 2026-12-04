@@ -5,6 +5,7 @@ import {
   fetchDescendantCounts,
   mapMilestoneRow,
   mergeMilestoneStatusGroups,
+  toStatusNames,
   MILESTONE_LINKED_TEST_RUNS_CAP,
   MILESTONE_LINKED_SESSIONS_CAP,
   MILESTONE_CHILDREN_CAP,
@@ -139,9 +140,38 @@ describe("milestones shared helpers", () => {
 
       const rollup = computeStatusRollup(
         groups,
-        new Map([[1, "Passed"]]),
+        toStatusNames([{ id: 1, name: "Passed" }]),
       );
       expect(rollup.untested).toBe(4);
+    });
+
+    it("pools the no-status cases and the Untested status of every run into untested", () => {
+      const merged = mergeMilestoneStatusGroups({
+        runGroups: [
+          { testRunId: 10, statusId: null, _count: { id: 4 } },
+          { testRunId: 10, statusId: 9, _count: { id: 2 } },
+          { testRunId: 11, statusId: null, _count: { id: 3 } },
+          { testRunId: 11, statusId: 1, _count: { id: 6 } },
+        ],
+        sessionGroups: [],
+        runIdToMilestoneId: new Map([
+          [10, 100],
+          [11, 100],
+        ]),
+        sessionIdToMilestoneId: new Map(),
+      });
+      const rollup = computeStatusRollup(
+        merged.get(100) ?? [],
+        toStatusNames([
+          { id: 1, name: "Passed", systemName: "passed" },
+          { id: 9, name: "Untested", systemName: "untested" },
+        ]),
+      );
+      expect(rollup).toEqual({
+        statusCounts: [{ id: 1, name: "Passed", count: 6 }],
+        untested: 9,
+        total: 15,
+      });
     });
 
     it("merged groups satisfy the SUM-to-total invariant via computeStatusRollup (Sigma counts + untested === total)", () => {
@@ -160,9 +190,9 @@ describe("milestones shared helpers", () => {
       });
       const rollup = computeStatusRollup(
         merged.get(100) ?? [],
-        new Map([
-          [1, "Passed"],
-          [2, "Failed"],
+        toStatusNames([
+          { id: 1, name: "Passed" },
+          { id: 2, name: "Failed" },
         ]),
       );
       const sumCounts = rollup.statusCounts.reduce(

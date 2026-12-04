@@ -21,6 +21,7 @@ import {
   extractJunitStatusNames,
   extractStatusNames,
   isAutomatedRunType,
+  toStatusNames,
 } from "./shared.js";
 
 const mockZenstack = vi.mocked(zenstack);
@@ -43,11 +44,11 @@ describe("computeStatusRollup", () => {
       { statusId: 2, _count: { id: 3 } },
       { statusId: null, _count: { id: 5 } },
     ];
-    const nameById = new Map([
-      [1, "Passed"],
-      [2, "Failed"],
+    const names = toStatusNames([
+      { id: 1, name: "Passed" },
+      { id: 2, name: "Failed" },
     ]);
-    const result = computeStatusRollup(groups, nameById);
+    const result = computeStatusRollup(groups, names);
     expect(result).toEqual({
       statusCounts: [
         { id: 1, name: "Passed", count: 10 },
@@ -61,14 +62,31 @@ describe("computeStatusRollup", () => {
   });
 
   it("empty groups → zeros across the board", () => {
-    const result = computeStatusRollup([], new Map());
+    const result = computeStatusRollup([], toStatusNames([]));
     expect(result).toEqual({ statusCounts: [], untested: 0, total: 0 });
+  });
+
+  it("counts no status and the Untested status together as untested, whatever the status is named", () => {
+    const names = toStatusNames([
+      { id: 1, name: "Not Tested", systemName: "untested" },
+      { id: 2, name: "Passed", systemName: "passed" },
+    ]);
+    const groups = [
+      { statusId: 2, _count: { id: 2 } },
+      { statusId: 1, _count: { id: 1 } },
+      { statusId: null, _count: { id: 4 } },
+    ];
+    expect(computeStatusRollup(groups, names)).toEqual({
+      statusCounts: [{ id: 2, name: "Passed", count: 2 }],
+      untested: 5,
+      total: 7,
+    });
   });
 
   it("only null statusId (every case untested)", () => {
     const result = computeStatusRollup(
       [{ statusId: null, _count: { id: 7 } }],
-      new Map(),
+      toStatusNames([]),
     );
     expect(result).toEqual({
       statusCounts: [],
@@ -80,7 +98,7 @@ describe("computeStatusRollup", () => {
   it("unknown statusId falls back to 'Unknown' name", () => {
     const result = computeStatusRollup(
       [{ statusId: 99, _count: { id: 2 } }],
-      new Map(),
+      toStatusNames([]),
     );
     expect(result.statusCounts).toEqual([
       { id: 99, name: "Unknown", count: 2 },
@@ -120,8 +138,14 @@ describe("extractStatusNames", () => {
     const where = secondBody.where as { id: { in: number[] } };
     expect(where.id.in).toEqual([1]);
 
+    expect(secondBody.select).toEqual({
+      id: true,
+      name: true,
+      systemName: true,
+    });
+
     expect(result.groups).toHaveLength(2);
-    expect(result.nameById.get(1)).toBe("Passed");
+    expect(result.names.nameById.get(1)).toBe("Passed");
   });
 
   it("R6: skips status findMany when all statusIds are null", async () => {
@@ -133,7 +157,7 @@ describe("extractStatusNames", () => {
 
     expect(mockZenstack.mock.calls.length).toBe(1);
     expect(result.groups).toEqual([{ statusId: null, _count: { id: 3 } }]);
-    expect(result.nameById.size).toBe(0);
+    expect(result.names.nameById.size).toBe(0);
   });
 });
 
@@ -192,7 +216,7 @@ describe("extractJunitStatusNames", () => {
     expect(mockZenstack.mock.calls[1][0]).toBe("status");
 
     // Attempt semantics: rollup totals the ROWS (87+44+6), not unique cases.
-    const rollup = computeStatusRollup(result.groups, result.nameById);
+    const rollup = computeStatusRollup(result.groups, result.names);
     expect(rollup.total).toBe(137);
     expect(rollup.untested).toBe(0);
     expect(rollup.statusCounts).toEqual(
@@ -211,7 +235,7 @@ describe("extractJunitStatusNames", () => {
 
     expect(mockZenstack.mock.calls.length).toBe(1);
     expect(result.groups).toEqual([]);
-    expect(result.nameById.size).toBe(0);
+    expect(result.names.nameById.size).toBe(0);
   });
 });
 

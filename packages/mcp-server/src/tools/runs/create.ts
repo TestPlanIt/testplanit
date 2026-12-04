@@ -189,11 +189,11 @@ export function registerRunsCreate(
           );
         }
 
-        const { groups, nameById } = await extractStatusNames(
+        const { groups, names } = await extractStatusNames(
           created.id,
           deps.env,
         );
-        const rollup = computeStatusRollup(groups, nameById);
+        const rollup = computeStatusRollup(groups, names);
 
         const testCases = (raw.testCases ?? []).map(mapRunDetailTestCase);
         const testCasesNextCursor =

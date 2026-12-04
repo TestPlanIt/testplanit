@@ -143,6 +143,32 @@ describe("registerRunsGet", () => {
     expect(data.untested).toBe(3);
   });
 
+  it("counts no-status cases and the Untested status together as untested", async () => {
+    mockZenstack.mockResolvedValueOnce(
+      makeRawRun({ testCases: [makeTestCase(1)] }),
+    );
+    mockZenstack.mockResolvedValueOnce([
+      { statusId: 1, _count: { id: 5 } },
+      { statusId: 9, _count: { id: 2 } },
+      { statusId: null, _count: { id: 3 } },
+    ]);
+    mockZenstack.mockResolvedValueOnce([
+      { id: 1, name: "Passed", systemName: "passed" },
+      { id: 9, name: "Untested", systemName: "untested" },
+    ]);
+
+    const { client } = await setupClient();
+    const result = await client.callTool({
+      name: "testplanit_test_runs_get",
+      arguments: { runId: 50 },
+    });
+    const data = structured(result);
+    expect(data.statusCounts).toEqual([{ id: 1, name: "Passed", count: 5 }]);
+    expect(data).not.toHaveProperty("pending");
+    expect(data.untested).toBe(5);
+    expect(data.total).toBe(10);
+  });
+
   it("run not found: zenstack returns null -> isError with run id in message", async () => {
     mockZenstack.mockResolvedValueOnce(null);
     const { client } = await setupClient();
