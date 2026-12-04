@@ -10554,7 +10554,6 @@
     "iterationBulkReasonHelp": "記錄在每項結果中。",
     "iterationBulkSuccess": "{count, plural, =1 {# 迭代次數} other {# 迭代次數}} 已標記 {action}",
     "iterationBulkError": "無法標記迭代。",
-    "iterationResetUntestedMissing": "未測試狀態未找到",
     "datasetSourceLocal": "當地的",
     "datasetSourceShared": "共享",
     "datasetSharedRefBadge": "+ 分享引用",

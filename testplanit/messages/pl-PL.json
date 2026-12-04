@@ -10554,7 +10554,6 @@
     "iterationBulkReasonHelp": "Zapisywane przy każdym wyniku.",
     "iterationBulkSuccess": "{count, plural, =1 {# iteracja oznaczona} few {# iteracje oznaczone} other {# iteracji oznaczonych}} {action}",
     "iterationBulkError": "Nie można oznaczyć iteracji",
-    "iterationResetUntestedMissing": "Nie znaleziono statusu nieprzetestowanego",
     "datasetSourceLocal": "Lokalny",
     "datasetSourceShared": "Wspólny",
     "datasetSharedRefBadge": "+ współdzielony odnośnik",

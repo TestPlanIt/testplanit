@@ -10554,7 +10554,6 @@
     "iterationBulkReasonHelp": "各結果に記録されます。",
     "iterationBulkSuccess": "{count, plural, =1 {# 反復} other {# 反復}} マーク {action}",
     "iterationBulkError": "イテレーションをマークできませんでした",
-    "iterationResetUntestedMissing": "未テストの状態が見つかりません",
     "datasetSourceLocal": "地元",
     "datasetSourceShared": "共有",
     "datasetSharedRefBadge": "+ 共有参照",

@@ -10554,7 +10554,6 @@
     "iterationBulkReasonHelp": "Записывается в каждый результат.",
     "iterationBulkSuccess": "{count, plural, =1 {# итерация отмечена} one {# итерация отмечена} few {# итерации отмечено} many {# итераций отмечено} other {# итерации отмечено}} {action}",
     "iterationBulkError": "Не удалось отметить итерации",
-    "iterationResetUntestedMissing": "Статус \"Непроверено\" не найден",
     "datasetSourceLocal": "Местный",
     "datasetSourceShared": "Общий",
     "datasetSharedRefBadge": "+ общая ссылка",

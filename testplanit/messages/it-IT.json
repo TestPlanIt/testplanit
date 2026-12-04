@@ -10554,7 +10554,6 @@
     "iterationBulkReasonHelp": "Registrato per ogni risultato.",
     "iterationBulkSuccess": "{count, plural, =1 {# iterazione contrassegnata} other {# iterazioni contrassegnate}} come {action}",
     "iterationBulkError": "Impossibile contrassegnare le iterazioni",
-    "iterationResetUntestedMissing": "Stato non testato non trovato",
     "datasetSourceLocal": "Locale",
     "datasetSourceShared": "Condiviso",
     "datasetSharedRefBadge": "+ riferimento condiviso",

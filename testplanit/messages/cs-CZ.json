@@ -10554,7 +10554,6 @@
     "iterationBulkReasonHelp": "Zaznamenáno u každého výsledku.",
     "iterationBulkSuccess": "{count, plural, =1 {# iterace označena} few {# iterace označeny} many {# iterace označeno} other {# iterací označeno}} jako {action}",
     "iterationBulkError": "Nepodařilo se označit iterace",
-    "iterationResetUntestedMissing": "Stav „Netestováno“ nebyl nalezen",
     "datasetSourceLocal": "Lokální",
     "datasetSourceShared": "Sdílená",
     "datasetSharedRefBadge": "+ sdílený odkaz",

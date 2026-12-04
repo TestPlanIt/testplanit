@@ -10554,7 +10554,6 @@
     "iterationBulkReasonHelp": "Bij elk resultaat vastgelegd.",
     "iterationBulkSuccess": "{count, plural, =1 {# iteratie} other {# iteraties}} gemarkeerd {action}",
     "iterationBulkError": "Iteraties konden niet worden gemarkeerd.",
-    "iterationResetUntestedMissing": "Niet-geteste status niet gevonden",
     "datasetSourceLocal": "Lokaal",
     "datasetSourceShared": "Gedeeld",
     "datasetSharedRefBadge": "+ gedeelde referentie",

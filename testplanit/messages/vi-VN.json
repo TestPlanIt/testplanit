@@ -10554,7 +10554,6 @@
     "iterationBulkReasonHelp": "Được ghi lại trên mỗi kết quả.",
     "iterationBulkSuccess": "{count, plural, =1 {# lần lặp} other {# lần lặp}} được đánh dấu {action}",
     "iterationBulkError": "Không thể đánh dấu các lần lặp",
-    "iterationResetUntestedMissing": "Không tìm thấy trạng thái chưa được kiểm thử.",
     "datasetSourceLocal": "Địa phương",
     "datasetSourceShared": "Chia sẻ",
     "datasetSharedRefBadge": "+ tham chiếu chung",

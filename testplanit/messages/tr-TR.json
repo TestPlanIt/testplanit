@@ -10554,7 +10554,6 @@
     "iterationBulkReasonHelp": "Her sonuç kaydedildi.",
     "iterationBulkSuccess": "{count, plural, =1 {# yineleme} other {# yineleme}} {action} olarak işaretlendi",
     "iterationBulkError": "Yinelemeler işaretlenemedi.",
-    "iterationResetUntestedMissing": "Test edilmemiş durum bulunamadı.",
     "datasetSourceLocal": "Yerel",
     "datasetSourceShared": "Paylaşıldı",
     "datasetSharedRefBadge": "+ paylaşılan referans",

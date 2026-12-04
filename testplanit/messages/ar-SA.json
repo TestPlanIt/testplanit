@@ -10554,7 +10554,6 @@
     "iterationBulkReasonHelp": "مسجل على كل نتيجة.",
     "iterationBulkSuccess": "تم وضع علامة على {count, plural, =1 {# تكرار} two {تكرارين} few {# تكرارات} many {# تكرارًا} other {# تكرار}} بـ {action}",
     "iterationBulkError": "تعذر وضع علامة على التكرارات",
-    "iterationResetUntestedMissing": "لم يتم العثور على حالة غير مُختبر",
     "datasetSourceLocal": "محلي",
     "datasetSourceShared": "مشترك",
     "datasetSharedRefBadge": "+ إشارة مشتركة",

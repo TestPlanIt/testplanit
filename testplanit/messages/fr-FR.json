@@ -10554,7 +10554,6 @@
     "iterationBulkReasonHelp": "Enregistré pour chaque résultat.",
     "iterationBulkSuccess": "{count, plural, =1 {# itération marquée} other {# itérations marquées}} {action}",
     "iterationBulkError": "Impossible de marquer les itérations",
-    "iterationResetUntestedMissing": "Statut non testé introuvable",
     "datasetSourceLocal": "Locale",
     "datasetSourceShared": "Commun",
     "datasetSharedRefBadge": "+ référence partagée",

@@ -10554,7 +10554,6 @@
     "iterationBulkReasonHelp": "Wird bei jedem Ergebnis vermerkt.",
     "iterationBulkSuccess": "{count, plural, =1 {# Iteration} other {# Iterationen}} als {action} markiert",
     "iterationBulkError": "Iterationen konnten nicht markiert werden",
-    "iterationResetUntestedMissing": "Nicht getesteter Status nicht gefunden",
     "datasetSourceLocal": "Lokal",
     "datasetSourceShared": "Gemeinsam",
     "datasetSharedRefBadge": "+ gemeinsamer Ref",

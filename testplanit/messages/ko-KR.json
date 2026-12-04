@@ -10554,7 +10554,6 @@
     "iterationBulkReasonHelp": "각 결과에 기록됩니다.",
     "iterationBulkSuccess": "{count, plural, =1 {반복 #} other {반복 #}} {action}로 표시됨",
     "iterationBulkError": "반복 횟수를 표시할 수 없습니다.",
-    "iterationResetUntestedMissing": "테스트되지 않은 상태를 찾을 수 없습니다.",
     "datasetSourceLocal": "현지의",
     "datasetSourceShared": "공유됨",
     "datasetSharedRefBadge": "+ 공유 참조",
