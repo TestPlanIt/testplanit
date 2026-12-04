@@ -144,9 +144,10 @@ test.describe("Multi-Config Run Interaction", () => {
     });
 
     await test.step("Open the status dropdown for the run2 config row and pick a status", async () => {
+      // A case with no result yet shows an unfilled status (labelled Pending).
       const statusButton = run2Row!
         .locator("button")
-        .filter({ hasText: /untested/i })
+        .filter({ has: page.locator("[data-status-unfilled]") })
         .first();
       await expect(statusButton).toBeVisible({ timeout: 8000 });
       await statusButton.click();
