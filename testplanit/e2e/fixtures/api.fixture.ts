@@ -1735,6 +1735,7 @@ export class ApiHelper {
       configurationGroupId?: string;
       testRunType?:
         | "REGULAR"
+        | "HYBRID"
         | "JUNIT"
         | "TESTNG"
         | "XUNIT"

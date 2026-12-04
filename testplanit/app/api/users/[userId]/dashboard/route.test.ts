@@ -114,6 +114,19 @@ describe("GET /api/users/[userId]/dashboard", () => {
     expect(body.assignedSessions).toHaveLength(2);
   });
 
+  it("keeps a case recorded as Untested even when its run case is marked completed", async () => {
+    mockGetServerSession.mockResolvedValue({ user: { id: TARGET_USER_ID } });
+
+    await callRoute();
+
+    const [strings, ...values] = mockQueryRaw.mock.calls[0];
+    const sql = (strings as string[]).join("?");
+    expect(sql).toMatch(
+      /AND \(\s+trc\."isCompleted" = false\s+OR ecs\."statusId" = \?\s+\)/
+    );
+    expect(values).toEqual([TARGET_USER_ID, 10]);
+  });
+
   it("returns full data to an ADMIN viewer", async () => {
     mockGetServerSession.mockResolvedValue({ user: { id: "admin-viewer" } });
     mockUserFindUnique.mockResolvedValue({ access: "ADMIN", roleId: 1 });
