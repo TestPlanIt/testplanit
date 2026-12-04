@@ -42,7 +42,7 @@ Comments can be added to:
 Mention team members to notify them about your comment:
 
 1. Type `@` in the comment editor
-2. A dropdown list of project members appears
+2. A dropdown list of users appears, with the members of the project first. It offers only people you share a project with
 3. Start typing a name to filter the list
 4. Click a user or press Enter to select
 5. The mention appears highlighted in your comment

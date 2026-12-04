@@ -1,0 +1,1188 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+// The plugin runs while the write holds its database connection, so it must
+// never reach for another client. Loading either module fails the test.
+vi.mock("~/lib/db", () => {
+  throw new Error("writeGatePlugin must not load ~/lib/db");
+});
+vi.mock("~/lib/services/areaPermission", () => {
+  throw new Error("writeGatePlugin must not ask the permission ladder");
+});
+
+import {
+  ModelApiWriteRejectedError,
+  runWithModelApiWriteGate,
+  type ModelApiWriteGate,
+} from "~/lib/modelApiWriteGate";
+import {
+  checkModelApiWrite,
+  updatedColumns,
+  updateSetsId,
+  writeGatePlugin,
+} from "./writeGatePlugin";
+
+type Row = Record<string, unknown>;
+
+/** What the database holds, as the raw queries of the plugin see it. */
+const data = {
+  config: [] as Array<{ key: string; value: unknown }>,
+  projects: [] as Array<{ id: number; reviewWorkflowEnabled: boolean }>,
+  states: [] as Array<{
+    id: number;
+    order: number;
+    scope: string;
+    requiresReview: boolean;
+    isDefault: boolean;
+    projectIds: number[];
+  }>,
+  approvals: [] as Array<{ id: string; entityId: number; toStateId: number }>,
+  resultWindows: [] as Array<{ id: number; seconds: number | null }>,
+  /** Ids the approval update returns as spent; null spends all it is given. */
+  spendable: null as string[] | null,
+  /** The rows the locking read finds, by table. */
+  lockedRows: {} as Record<string, Row[]>,
+  /** The columns of each table's unique indexes, as the catalog lists them. */
+  keyColumns: {} as Record<string, string[]>,
+};
+const queries: string[] = [];
+
+const queryRaw = vi.fn(
+  async (strings: TemplateStringsArray, ...values: unknown[]) => {
+    const sql = strings.join("?").replace(/\s+/g, " ").trim();
+    queries.push(sql);
+    if (sql.includes("FROM pg_index")) {
+      // The plugin remembers the answer per table, so this is not part of
+      // what a test counts.
+      queries.pop();
+      const table = (values[0] as string).replace(/"/g, "");
+      return (data.keyColumns[table] ?? ["id"]).map((name) => ({ name }));
+    }
+    if (sql.startsWith('SELECT "order" FROM "Workflows" WHERE scope')) {
+      return data.states.filter(
+        (state) => state.scope === values[0] && state.requiresReview
+      );
+    }
+    if (sql.startsWith('SELECT key, value FROM "AppConfig"')) {
+      return data.config.filter((row) =>
+        (values[0] as string[]).includes(row.key)
+      );
+    }
+    if (sql.startsWith('SELECT id, "reviewWorkflowEnabled" FROM "Projects"')) {
+      return data.projects.filter((row) =>
+        (values[0] as number[]).includes(row.id)
+      );
+    }
+    if (sql.includes('JOIN "ProjectWorkflowAssignment"')) {
+      const [projectId, scope] = values as [number, string];
+      return data.states.filter(
+        (state) => state.scope === scope && state.projectIds.includes(projectId)
+      );
+    }
+    if (sql.startsWith('SELECT id, "order" FROM "Workflows" WHERE id = ANY')) {
+      return data.states.filter((state) =>
+        (values[0] as number[]).includes(state.id)
+      );
+    }
+    if (sql.startsWith('SELECT id, "order" FROM "Workflows" WHERE scope')) {
+      return data.states.filter(
+        (state) => state.scope === values[0] && state.requiresReview
+      );
+    }
+    if (sql.startsWith('SELECT id, "entityId", "toStateId" FROM')) {
+      const [, entityIds, gateIds] = values as [string, number[], number[]];
+      return data.approvals.filter(
+        (row) =>
+          entityIds.includes(row.entityId) && gateIds.includes(row.toStateId)
+      );
+    }
+    if (sql.startsWith('UPDATE "ReviewRequest"')) {
+      const ids = values[0] as string[];
+      return (data.spendable ?? ids)
+        .filter((id) => ids.includes(id))
+        .map((id) => ({ id }));
+    }
+    if (sql.startsWith('SELECT r.id, p."editResultsDurationSeconds"')) {
+      return data.resultWindows.filter((row) =>
+        (values[0] as number[]).includes(row.id)
+      );
+    }
+    throw new Error(`unexpected query: ${sql}`);
+  }
+);
+const queryRawUnsafe = vi.fn(async (sql: string, ids: number[]) => {
+  queries.push(sql);
+  const locking =
+    /^SELECT \* FROM "(\w+)" WHERE id = ANY\(\$1::int\[\]\) ORDER BY id FOR (NO KEY )?UPDATE$/.exec(
+      sql
+    );
+  if (!locking) throw new Error(`unexpected query: ${sql}`);
+  return (data.lockedRows[locking[1]] ?? []).filter((row) =>
+    ids.includes(row.id as number)
+  );
+});
+const tx = { $queryRaw: queryRaw, $queryRawUnsafe: queryRawUnsafe } as never;
+
+function gateFor(
+  access: string = "USER",
+  mayCloseIn: string[] = []
+): ModelApiWriteGate {
+  return {
+    actorUserId: "u1",
+    actorAccess: access,
+    canCloseByProject: new Map(mayCloseIn.map((key) => [key, true])),
+    resolvedCreateStates: new Set(),
+  };
+}
+
+const check = (
+  gate: ModelApiWriteGate,
+  model: string,
+  action: string,
+  after: Row[],
+  before: Row[] = []
+) => checkModelApiWrite({ gate, model, action, after, before, tx });
+
+const state = (
+  id: number,
+  order: number,
+  options: Partial<(typeof data.states)[number]> = {}
+) => ({
+  id,
+  order,
+  scope: "CASES",
+  requiresReview: false,
+  isDefault: false,
+  projectIds: [10],
+  ...options,
+});
+
+describe("writeGatePlugin", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    queries.length = 0;
+    data.config = [{ key: "review_feature_enabled", value: true }];
+    data.projects = [{ id: 10, reviewWorkflowEnabled: true }];
+    data.states = [
+      state(1, 1, { isDefault: true }),
+      state(2, 2, { requiresReview: true }),
+      state(3, 3),
+    ];
+    data.approvals = [];
+    data.resultWindows = [];
+    data.spendable = null;
+    data.lockedRows = {};
+    data.keyColumns = {
+      RepositoryCases: ["id", "projectId", "name", "className", "source"],
+    };
+  });
+
+  describe("completing a run or a session", () => {
+    const open = { id: 5, projectId: 10, isCompleted: false, stateId: 1 };
+    const done = { ...open, isCompleted: true };
+
+    it("refuses a flip in a project the route resolved no right to close for, naming the rows", async () => {
+      const gate = gateFor("USER", ["TestRuns:11"]);
+
+      await expect(
+        check(
+          gate,
+          "TestRuns",
+          "update",
+          [done, { ...done, id: 6 }],
+          [open, { ...open, id: 6 }]
+        )
+      ).rejects.toBeInstanceOf(ModelApiWriteRejectedError);
+      expect(gate.rejection).toEqual({
+        code: "COMPLETE_NOT_PERMITTED",
+        entityType: "RUN",
+        entityIds: [5, 6],
+      });
+      expect(queryRaw).not.toHaveBeenCalled();
+    });
+
+    it("refuses when the route's answer for the project is no", async () => {
+      const gate = gateFor();
+      gate.canCloseByProject.set("Sessions:10", false);
+
+      await expect(
+        check(gate, "Sessions", "update", [done], [open])
+      ).rejects.toBeInstanceOf(ModelApiWriteRejectedError);
+      expect(gate.rejection?.code).toBe("COMPLETE_NOT_PERMITTED");
+    });
+
+    it("lets the flip through where the route found the right to close", async () => {
+      const gate = gateFor("USER", ["Sessions:10"]);
+      await check(gate, "Sessions", "update", [done], [open]);
+      expect(gate.rejection).toBeUndefined();
+    });
+
+    it("keeps the answers of the two areas apart", async () => {
+      await expect(
+        check(
+          gateFor("USER", ["Sessions:10"]),
+          "TestRuns",
+          "update",
+          [done],
+          [open]
+        )
+      ).rejects.toBeInstanceOf(ModelApiWriteRejectedError);
+    });
+
+    it("asks nothing when the flag did not change", async () => {
+      const gate = gateFor();
+      await check(gate, "Sessions", "update", [open], [open]);
+      expect(gate.rejection).toBeUndefined();
+    });
+
+    it("treats a record created already completed as a flip, and an open one as none", async () => {
+      data.config = [];
+      await check(gateFor(), "TestRuns", "create", [open]);
+      await expect(
+        check(gateFor(), "TestRuns", "create", [done])
+      ).rejects.toBeInstanceOf(ModelApiWriteRejectedError);
+      await check(gateFor("USER", ["TestRuns:10"]), "TestRuns", "create", [
+        done,
+      ]);
+    });
+
+    it("counts a row with no before-image as flipped", async () => {
+      await expect(
+        check(gateFor(), "Sessions", "update", [open])
+      ).rejects.toBeInstanceOf(ModelApiWriteRejectedError);
+    });
+
+    it("lets a system administrator complete without an answer from the route", async () => {
+      const gate = gateFor("ADMIN");
+      await check(gate, "TestRuns", "update", [done], [open]);
+      await check(gate, "Sessions", "update", [open], [done]);
+      expect(gate.rejection).toBeUndefined();
+    });
+
+    it("lets nobody reopen a completed run", async () => {
+      for (const gate of [gateFor("ADMIN"), gateFor("USER", ["TestRuns:10"])]) {
+        await expect(
+          check(gate, "TestRuns", "update", [open], [done])
+        ).rejects.toBeInstanceOf(ModelApiWriteRejectedError);
+        expect(gate.rejection).toEqual({
+          code: "COMPLETE_NOT_PERMITTED",
+          entityType: "RUN",
+          entityIds: [5],
+        });
+      }
+    });
+
+    it("lets a session be reopened by a user who can close", async () => {
+      const gate = gateFor("USER", ["Sessions:10"]);
+      await check(gate, "Sessions", "update", [open], [done]);
+      expect(gate.rejection).toBeUndefined();
+    });
+  });
+
+  describe("a workflow state change", () => {
+    const before = [{ id: 5, projectId: 10, stateId: 1 }];
+    const toGated = [{ id: 5, projectId: 10, stateId: 2 }];
+    const pastGate = [{ id: 5, projectId: 10, stateId: 3 }];
+
+    it("reads nothing when no state changed", async () => {
+      await check(gateFor(), "RepositoryCases", "update", before, before);
+      expect(queryRaw).not.toHaveBeenCalled();
+    });
+
+    it("is not checked while the review feature is off", async () => {
+      data.config = [];
+      await check(gateFor(), "RepositoryCases", "update", toGated, before);
+      expect(queryRaw).toHaveBeenCalledTimes(1);
+    });
+
+    it("is not checked in a project with reviews switched off", async () => {
+      data.projects = [{ id: 10, reviewWorkflowEnabled: false }];
+      const gate = gateFor();
+      await check(gate, "RepositoryCases", "update", toGated, before);
+      expect(gate.rejection).toBeUndefined();
+    });
+
+    it("is refused into a state that needs a review, without an approval", async () => {
+      const gate = gateFor();
+
+      await expect(
+        check(gate, "RepositoryCases", "update", toGated, before)
+      ).rejects.toBeInstanceOf(ModelApiWriteRejectedError);
+      expect(gate.rejection).toEqual({
+        code: "REVIEW_REQUIRED",
+        entityType: "CASE",
+        entityId: 5,
+        toStateId: 2,
+      });
+      expect(queries.some((sql) => sql.startsWith("UPDATE"))).toBe(false);
+    });
+
+    it("is refused past a state that needs a review as well", async () => {
+      await expect(
+        check(gateFor(), "RepositoryCases", "update", pastGate, before)
+      ).rejects.toBeInstanceOf(ModelApiWriteRejectedError);
+    });
+
+    it("is judged from the state the row had before the write", async () => {
+      const gate = gateFor();
+      await check(gate, "RepositoryCases", "update", before, pastGate);
+      await check(gate, "RepositoryCases", "update", pastGate, toGated);
+      expect(gate.rejection).toBeUndefined();
+    });
+
+    it("counts a row with no before-image as coming from before every state", async () => {
+      await expect(
+        check(gateFor(), "RepositoryCases", "update", pastGate)
+      ).rejects.toBeInstanceOf(ModelApiWriteRejectedError);
+    });
+
+    it("spends the approval through the transaction it runs in", async () => {
+      data.approvals = [{ id: "r1", entityId: 5, toStateId: 2 }];
+      const gate = gateFor();
+
+      await check(gate, "RepositoryCases", "update", toGated, before);
+
+      const update = queryRaw.mock.calls.find((call) =>
+        (call[0] as unknown as string[]).join("?").includes("UPDATE")
+      );
+      expect(update?.slice(1)).toEqual([["r1"]]);
+      expect(gate.rejection).toBeUndefined();
+    });
+
+    it("is refused when another request spent the approval first", async () => {
+      data.approvals = [{ id: "r1", entityId: 5, toStateId: 2 }];
+      data.spendable = [];
+      const gate = gateFor();
+
+      await expect(
+        check(gate, "RepositoryCases", "update", toGated, before)
+      ).rejects.toBeInstanceOf(ModelApiWriteRejectedError);
+      expect(gate.rejection?.code).toBe("REVIEW_REQUIRED");
+    });
+
+    it("does not take an approval given to another record", async () => {
+      data.approvals = [{ id: "r1", entityId: 6, toStateId: 2 }];
+      await expect(
+        check(gateFor(), "RepositoryCases", "update", toGated, before)
+      ).rejects.toBeInstanceOf(ModelApiWriteRejectedError);
+    });
+
+    it("uses the gates of the record's own kind", async () => {
+      data.states = [
+        state(1, 1, { scope: "RUNS", isDefault: true }),
+        state(2, 2, { scope: "RUNS" }),
+        state(9, 2, { scope: "CASES", requiresReview: true }),
+      ];
+      const gate = gateFor();
+      await check(gate, "TestRuns", "update", toGated, before);
+      expect(gate.rejection).toBeUndefined();
+    });
+
+    it("is left alone for a system administrator", async () => {
+      await check(
+        gateFor("ADMIN"),
+        "RepositoryCases",
+        "update",
+        toGated,
+        before
+      );
+      expect(queryRaw).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("a record created in a workflow state", () => {
+    const created = (stateId: number) => [{ id: 9, projectId: 10, stateId }];
+
+    it("is refused in a state that needs a review", async () => {
+      const gate = gateFor();
+      await expect(
+        check(gate, "RepositoryCases", "create", created(2))
+      ).rejects.toBeInstanceOf(ModelApiWriteRejectedError);
+      expect(gate.rejection).toEqual({
+        code: "REVIEW_REQUIRED",
+        entityType: "CASE",
+        entityId: 9,
+        toStateId: 2,
+      });
+    });
+
+    it("is refused in a state the project does not use, wherever that state sits", async () => {
+      data.states.push(state(7, 99, { projectIds: [] }));
+      await expect(
+        check(gateFor(), "RepositoryCases", "create", created(7))
+      ).rejects.toBeInstanceOf(ModelApiWriteRejectedError);
+    });
+
+    it("is refused in or past a state that needs a review and that the project does not use", async () => {
+      data.states = [
+        state(1, 1, { isDefault: true }),
+        state(2, 2, { requiresReview: true, projectIds: [99] }),
+        state(3, 3),
+      ];
+      for (const stateId of [2, 3]) {
+        const gate = gateFor();
+        await expect(
+          check(gate, "RepositoryCases", "create", [
+            { id: 7, projectId: 10, stateId },
+          ])
+        ).rejects.toBeInstanceOf(ModelApiWriteRejectedError);
+        expect(gate.rejection?.code).toBe("REVIEW_REQUIRED");
+      }
+
+      const before = gateFor();
+      await check(before, "RepositoryCases", "create", [
+        { id: 7, projectId: 10, stateId: 1 },
+      ]);
+      expect(before.rejection).toBeUndefined();
+    });
+
+    it("is allowed in a state before the first one that needs a review", async () => {
+      const gate = gateFor();
+      await check(gate, "RepositoryCases", "create", created(1));
+      expect(gate.rejection).toBeUndefined();
+    });
+
+    it("is allowed anywhere while the review feature or the project's reviews are off", async () => {
+      data.config = [];
+      await check(gateFor(), "RepositoryCases", "create", created(2));
+      data.config = [{ key: "review_feature_enabled", value: true }];
+      data.projects = [{ id: 10, reviewWorkflowEnabled: false }];
+      await check(gateFor(), "RepositoryCases", "create", created(2));
+    });
+
+    it("is not looked up again when the route already resolved it", async () => {
+      const gate = gateFor();
+      gate.resolvedCreateStates.add("CASES:10:2");
+      await check(gate, "RepositoryCases", "create", created(2));
+      expect(queryRaw).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("a change to a recorded result", () => {
+    const hour = 60 * 60 * 1000;
+    const old = {
+      id: 3,
+      statusId: 1,
+      elapsed: null,
+      notes: { a: 1 },
+      executedAt: new Date(Date.now() - 48 * hour),
+      isDeleted: false,
+      deletedAt: null,
+      deletedById: null,
+    };
+    const edited = { ...old, elapsed: 5 };
+
+    beforeEach(() => {
+      data.config = [{ key: "edit_results_duration", value: 3600 }];
+      data.resultWindows = [{ id: 3, seconds: null }];
+    });
+
+    it("is not a question of the edit window when it only soft-deletes", async () => {
+      await check(
+        gateFor(),
+        "TestRunResults",
+        "update",
+        [
+          {
+            ...old,
+            notes: { a: 1 },
+            executedAt: new Date(old.executedAt),
+            isDeleted: true,
+            deletedAt: new Date(),
+            deletedById: "u1",
+          },
+        ],
+        [old]
+      );
+      expect(queryRaw).not.toHaveBeenCalled();
+    });
+
+    it("is refused once the window has closed", async () => {
+      const gate = gateFor();
+      await expect(
+        check(gate, "TestRunResults", "update", [edited], [old])
+      ).rejects.toBeInstanceOf(ModelApiWriteRejectedError);
+      expect(gate.rejection).toEqual({ code: "EDIT_WINDOW_EXPIRED" });
+    });
+
+    it("is refused for a soft delete that changes something else too", async () => {
+      await expect(
+        check(
+          gateFor(),
+          "TestRunResults",
+          "update",
+          [{ ...old, isDeleted: true, statusId: 2 }],
+          [old]
+        )
+      ).rejects.toBeInstanceOf(ModelApiWriteRejectedError);
+    });
+
+    it("is allowed while the window is open", async () => {
+      const fresh = { ...old, executedAt: new Date(Date.now() - 60_000) };
+      const gate = gateFor();
+      await check(
+        gate,
+        "TestRunResults",
+        "update",
+        [{ ...fresh, elapsed: 5 }],
+        [fresh]
+      );
+      expect(gate.rejection).toBeUndefined();
+    });
+
+    it("measures the window from when the result was recorded before the write", async () => {
+      await expect(
+        check(
+          gateFor(),
+          "TestRunResults",
+          "update",
+          [{ ...edited, executedAt: new Date() }],
+          [old]
+        )
+      ).rejects.toBeInstanceOf(ModelApiWriteRejectedError);
+    });
+
+    it("follows the project's shorter window", async () => {
+      const recent = { ...old, executedAt: new Date(Date.now() - 600_000) };
+      data.resultWindows = [{ id: 3, seconds: 60 }];
+      await expect(
+        check(
+          gateFor(),
+          "TestRunResults",
+          "update",
+          [{ ...recent, elapsed: 5 }],
+          [recent]
+        )
+      ).rejects.toBeInstanceOf(ModelApiWriteRejectedError);
+    });
+
+    it("is allowed at any age when neither the system nor the project sets a window", async () => {
+      data.config = [];
+      const gate = gateFor();
+      await check(gate, "TestRunResults", "update", [edited], [old]);
+      expect(gate.rejection).toBeUndefined();
+    });
+
+    it("is refused for a row with no before-image when a window applies", async () => {
+      await expect(
+        check(gateFor(), "TestRunResults", "update", [old])
+      ).rejects.toBeInstanceOf(ModelApiWriteRejectedError);
+    });
+
+    it("is not checked for a system administrator, nor on create", async () => {
+      await check(
+        gateFor("ADMIN"),
+        "TestRunResults",
+        "update",
+        [edited],
+        [old]
+      );
+      await check(gateFor(), "TestRunResults", "create", [old]);
+      expect(queryRaw).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("a statement that does not set the checked column", () => {
+    const run = { id: 5, projectId: 10, isCompleted: false, stateId: 2 };
+
+    it("cannot have completed, reopened or moved a row, even one with no before-image", async () => {
+      const gate = gateFor();
+      await checkModelApiWrite({
+        gate,
+        model: "TestRuns",
+        action: "update",
+        after: [run],
+        before: [],
+        setColumns: new Set(["name", "milestoneId"]),
+        tx,
+      });
+
+      expect(gate.rejection).toBeUndefined();
+      expect(queryRaw).not.toHaveBeenCalled();
+    });
+
+    it("is still checked for the columns it does set", async () => {
+      const gate = gateFor();
+      await expect(
+        checkModelApiWrite({
+          gate,
+          model: "TestRuns",
+          action: "update",
+          after: [{ ...run, isCompleted: true }],
+          before: [run],
+          setColumns: new Set(["isCompleted"]),
+          tx,
+        })
+      ).rejects.toBeInstanceOf(ModelApiWriteRejectedError);
+      expect(gate.rejection?.code).toBe("COMPLETE_NOT_PERMITTED");
+    });
+
+    it("has edited no result when it sets only the soft-delete columns and every row ends deleted", async () => {
+      data.config = [{ key: "edit_results_duration", value: 60 }];
+      const gate = gateFor();
+      await checkModelApiWrite({
+        gate,
+        model: "TestRunResults",
+        action: "update",
+        after: [{ id: 3, isDeleted: true, elapsed: 4 }],
+        before: [],
+        setColumns: new Set(["isDeleted"]),
+        tx,
+      });
+
+      expect(gate.rejection).toBeUndefined();
+      expect(queryRaw).not.toHaveBeenCalled();
+    });
+
+    it("is checked as an edit when it restores a deleted result", async () => {
+      data.config = [{ key: "edit_results_duration", value: 60 }];
+      const deleted = {
+        id: 3,
+        isDeleted: true,
+        executedAt: new Date(Date.now() - 86_400_000),
+      };
+      await expect(
+        checkModelApiWrite({
+          gate: gateFor(),
+          model: "TestRunResults",
+          action: "update",
+          after: [{ ...deleted, isDeleted: false }],
+          before: [deleted],
+          setColumns: new Set(["isDeleted"]),
+          tx,
+        })
+      ).rejects.toBeInstanceOf(ModelApiWriteRejectedError);
+    });
+  });
+
+  it("checks nothing for a delete or for a model it does not cover", async () => {
+    await check(gateFor(), "TestRuns", "delete", [], [{ id: 5 }]);
+    await check(
+      gateFor(),
+      "Tags",
+      "update",
+      [{ id: 1, name: "b" }],
+      [{ id: 1, name: "a" }]
+    );
+    expect(queryRaw).not.toHaveBeenCalled();
+  });
+
+  describe("an update that sets the record's id", () => {
+    const column = (name: string) => ({
+      kind: "ColumnUpdateNode",
+      column: { kind: "ColumnNode", column: { kind: "IdentifierNode", name } },
+    });
+
+    it("is recognised from the statement, whatever else it sets", () => {
+      expect(
+        updateSetsId({
+          kind: "UpdateQueryNode",
+          updates: [column("name"), column("id")],
+        })
+      ).toBe(true);
+      expect(
+        updateSetsId({
+          kind: "UpdateQueryNode",
+          updates: [
+            {
+              kind: "ColumnUpdateNode",
+              column: { kind: "ReferenceNode", column: column("id").column },
+            },
+          ],
+        })
+      ).toBe(true);
+    });
+
+    it("is not seen in an update of other columns, an insert or a delete", () => {
+      expect(
+        updateSetsId({
+          kind: "UpdateQueryNode",
+          updates: [column("name"), column("stateId")],
+        })
+      ).toBe(false);
+      expect(updateSetsId({ kind: "InsertQueryNode" })).toBe(false);
+      expect(updateSetsId({ kind: "DeleteQueryNode" })).toBe(false);
+    });
+
+    it("comes with the list of every column the statement sets", () => {
+      expect(
+        updatedColumns({
+          kind: "UpdateQueryNode",
+          updates: [column("name"), column("stateId")],
+        })
+      ).toEqual(new Set(["name", "stateId"]));
+      expect(updatedColumns({ kind: "InsertQueryNode" })).toBeNull();
+      expect(
+        updatedColumns({
+          kind: "UpdateQueryNode",
+          updates: [{ kind: "ColumnUpdateNode", column: { kind: "RawNode" } }],
+        })
+      ).toBeNull();
+    });
+
+    it("is assumed when the statement's columns cannot be read", () => {
+      expect(updateSetsId({ kind: "UpdateQueryNode" })).toBe(true);
+      expect(
+        updateSetsId({
+          kind: "UpdateQueryNode",
+          updates: [{ kind: "ColumnUpdateNode", column: { kind: "RawNode" } }],
+        })
+      ).toBe(true);
+    });
+  });
+
+  describe("the hooks", () => {
+    const hooks = (
+      writeGatePlugin as unknown as {
+        onEntityMutation: {
+          $all: {
+            runAfterMutationWithinTransaction: boolean;
+            beforeEntityMutation: (
+              args: Record<string, unknown>
+            ) => Promise<void>;
+            afterEntityMutation: (
+              args: Record<string, unknown>
+            ) => Promise<void>;
+          };
+        };
+      }
+    ).onEntityMutation.$all;
+    const updateOf = (...names: string[]) => ({
+      kind: "UpdateQueryNode",
+      updates: names.map((name) => ({
+        kind: "ColumnUpdateNode",
+        column: { kind: "ColumnNode", column: { name } },
+      })),
+    });
+    /** An update that assigns plain values, as `data: { ... }` builds it. */
+    const updateTo = (values: Record<string, unknown>) => ({
+      kind: "UpdateQueryNode",
+      updates: Object.entries(values).map(([name, value]) => ({
+        kind: "ColumnUpdateNode",
+        column: { kind: "ColumnNode", column: { name } },
+        value: { kind: "ValueNode", value },
+      })),
+    });
+    const open = { id: 5, projectId: 10, isCompleted: false, stateId: 1 };
+    const done = { ...open, isCompleted: true };
+    const lockOf = (table: string, strength: string) =>
+      `SELECT * FROM "${table}" WHERE id = ANY($1::int[]) ORDER BY id ${strength}`;
+    const LOCK_RUNS = lockOf("TestRuns", "FOR NO KEY UPDATE");
+
+    /** One update statement, as the ORM runs the two hooks around it. */
+    async function runUpdate(options: {
+      model: string;
+      queryNode: unknown;
+      matched: Row[];
+      after: Row[];
+    }) {
+      const queryId = { statement: 1 };
+      const loadBefore = vi.fn(async () => options.matched);
+      const loadAfter = vi.fn(async () => options.after);
+      await hooks.beforeEntityMutation({
+        model: options.model,
+        action: "update",
+        client: tx,
+        queryId,
+        queryNode: options.queryNode,
+        loadBeforeMutationEntities: loadBefore,
+      });
+      await hooks.afterEntityMutation({
+        model: options.model,
+        action: "update",
+        client: tx,
+        queryId,
+        queryNode: options.queryNode,
+        loadAfterMutationEntities: loadAfter,
+        beforeMutationEntities: options.matched,
+      });
+      return { loadBefore, loadAfter };
+    }
+
+    it("run inside the write's transaction", () => {
+      expect(hooks.runAfterMutationWithinTransaction).toBe(true);
+    });
+
+    it("do nothing outside the model API frame", async () => {
+      const loadBefore = vi.fn();
+      const loadAfter = vi.fn();
+      await hooks.beforeEntityMutation({
+        model: "TestRuns",
+        action: "update",
+        client: tx,
+        queryId: 1,
+        queryNode: updateOf("id"),
+        loadBeforeMutationEntities: loadBefore,
+      });
+      await hooks.afterEntityMutation({
+        model: "TestRuns",
+        action: "update",
+        client: tx,
+        queryId: 1,
+        queryNode: updateOf("id"),
+        loadAfterMutationEntities: loadAfter,
+        beforeMutationEntities: [],
+      });
+
+      expect(loadBefore).not.toHaveBeenCalled();
+      expect(loadAfter).not.toHaveBeenCalled();
+      expect(queryRaw).not.toHaveBeenCalled();
+    });
+
+    it("lock the rows an update is about to change, and nothing for a create or another model", async () => {
+      const loadBefore = vi.fn(async () => [{ id: 3 }, { id: 4 }]);
+      await runWithModelApiWriteGate(gateFor(), async () => {
+        await hooks.beforeEntityMutation({
+          model: "TestRunResults",
+          action: "update",
+          client: tx,
+          queryId: 1,
+          queryNode: updateOf("elapsed"),
+          loadBeforeMutationEntities: loadBefore,
+        });
+        await hooks.beforeEntityMutation({
+          model: "TestRunResults",
+          action: "create",
+          client: tx,
+          queryId: 2,
+          queryNode: { kind: "InsertQueryNode" },
+          loadBeforeMutationEntities: loadBefore,
+        });
+        await hooks.beforeEntityMutation({
+          model: "Tags",
+          action: "update",
+          client: tx,
+          queryId: 3,
+          queryNode: updateOf("id"),
+          loadBeforeMutationEntities: loadBefore,
+        });
+      });
+
+      expect(loadBefore).toHaveBeenCalledTimes(1);
+      expect(queries).toEqual([lockOf("TestRunResults", "FOR NO KEY UPDATE")]);
+      expect(queryRawUnsafe.mock.calls[0].slice(1)).toEqual([[3, 4]]);
+    });
+
+    it("refuse, before the write, an update that sets a record's id to anything but a plain value", async () => {
+      const loadBefore = vi.fn();
+      const gate = gateFor("ADMIN");
+
+      await expect(
+        runWithModelApiWriteGate(gate, () =>
+          hooks.beforeEntityMutation({
+            model: "RepositoryCases",
+            action: "update",
+            client: tx,
+            queryId: 1,
+            queryNode: updateOf("stateId", "id"),
+            loadBeforeMutationEntities: loadBefore,
+          })
+        )
+      ).rejects.toBeInstanceOf(ModelApiWriteRejectedError);
+      expect(gate.rejection).toEqual({ code: "ID_CHANGE_NOT_PERMITTED" });
+      expect(loadBefore).not.toHaveBeenCalled();
+    });
+
+    it("compare each changed row with the row as it was under the lock", async () => {
+      data.lockedRows.TestRuns = [open];
+      const gate = gateFor();
+
+      await expect(
+        runWithModelApiWriteGate(gate, () =>
+          runUpdate({
+            model: "TestRuns",
+            queryNode: updateOf("isCompleted"),
+            matched: [open],
+            after: [done],
+          })
+        )
+      ).rejects.toBeInstanceOf(ModelApiWriteRejectedError);
+      expect(gate.rejection?.code).toBe("COMPLETE_NOT_PERMITTED");
+    });
+
+    it("see a change another writer committed between the first read and the lock", async () => {
+      // The statement matched an open run and writes "open" again, but by the
+      // time the lock is held someone else has completed it.
+      data.lockedRows.TestRuns = [done];
+      const gate = gateFor("USER", ["TestRuns:10"]);
+
+      await expect(
+        runWithModelApiWriteGate(gate, () =>
+          runUpdate({
+            model: "TestRuns",
+            queryNode: updateOf("isCompleted"),
+            matched: [open],
+            after: [open],
+          })
+        )
+      ).rejects.toBeInstanceOf(ModelApiWriteRejectedError);
+      expect(gate.rejection).toEqual({
+        code: "COMPLETE_NOT_PERMITTED",
+        entityType: "RUN",
+        entityIds: [5],
+      });
+    });
+
+    it("let a write through that changes nothing the checks cover", async () => {
+      data.lockedRows.TestRuns = [open];
+      const gate = gateFor();
+
+      await runWithModelApiWriteGate(gate, () =>
+        runUpdate({
+          model: "TestRuns",
+          queryNode: updateOf("name", "isCompleted"),
+          matched: [open],
+          after: [{ ...open, name: "renamed" }],
+        })
+      );
+
+      expect(gate.rejection).toBeUndefined();
+    });
+
+    it("read and lock nothing for an update that sets no checked column", async () => {
+      const gate = gateFor();
+      for (const model of ["TestRuns", "Sessions", "RepositoryCases"]) {
+        const { loadBefore, loadAfter } = await runWithModelApiWriteGate(
+          gate,
+          () =>
+            runUpdate({
+              model,
+              queryNode: updateTo({ name: "renamed", note: null }),
+              matched: [open],
+              after: [done],
+            })
+        );
+        expect(loadBefore).not.toHaveBeenCalled();
+        expect(loadAfter).not.toHaveBeenCalled();
+      }
+
+      expect(queryRaw).not.toHaveBeenCalled();
+      expect(gate.rejection).toBeUndefined();
+    });
+
+    it("read and lock nothing for a soft delete of results", async () => {
+      data.config = [{ key: "edit_results_duration", value: 60 }];
+      const gate = gateFor();
+
+      const { loadBefore, loadAfter } = await runWithModelApiWriteGate(
+        gate,
+        () =>
+          runUpdate({
+            model: "TestRunResults",
+            queryNode: updateTo({
+              isDeleted: true,
+              deletedAt: "2026-01-01T00:00:00.000Z",
+              deletedById: "u1",
+            }),
+            matched: [{ id: 3, isDeleted: false }],
+            after: [{ id: 3, isDeleted: true }],
+          })
+      );
+
+      expect(loadBefore).not.toHaveBeenCalled();
+      expect(loadAfter).not.toHaveBeenCalled();
+      expect(queryRaw).not.toHaveBeenCalled();
+    });
+
+    it("still check an update of results that restores, or soft-deletes and edits", async () => {
+      data.config = [{ key: "edit_results_duration", value: 60 }];
+      const old = {
+        id: 3,
+        isDeleted: true,
+        elapsed: 1,
+        executedAt: new Date(Date.now() - 86_400_000),
+      };
+      data.lockedRows.TestRunResults = [old];
+
+      for (const [values, after] of [
+        [{ isDeleted: false }, { ...old, isDeleted: false }],
+        [
+          { isDeleted: true, elapsed: 9 },
+          { ...old, elapsed: 9 },
+        ],
+      ] as Array<[Record<string, unknown>, Row]>) {
+        const gate = gateFor();
+        await expect(
+          runWithModelApiWriteGate(gate, () =>
+            runUpdate({
+              model: "TestRunResults",
+              queryNode: updateTo(values),
+              matched: [old],
+              after: [after],
+            })
+          )
+        ).rejects.toBeInstanceOf(ModelApiWriteRejectedError);
+        expect(gate.rejection).toEqual({ code: "EDIT_WINDOW_EXPIRED" });
+      }
+    });
+
+    it("read an administrator's update only where a completed run could be reopened", async () => {
+      const admin = gateFor("ADMIN");
+      for (const [model, values] of [
+        ["RepositoryCases", { stateId: 2 }],
+        ["Sessions", { stateId: 2 }],
+        ["TestRunResults", { elapsed: 9 }],
+      ] as Array<[string, Record<string, unknown>]>) {
+        const { loadBefore, loadAfter } = await runWithModelApiWriteGate(
+          admin,
+          () =>
+            runUpdate({
+              model,
+              queryNode: updateTo(values),
+              matched: [open],
+              after: [open],
+            })
+        );
+        expect(loadBefore).not.toHaveBeenCalled();
+        expect(loadAfter).not.toHaveBeenCalled();
+      }
+      expect(queryRaw).not.toHaveBeenCalled();
+
+      data.lockedRows.TestRuns = [done];
+      await expect(
+        runWithModelApiWriteGate(admin, () =>
+          runUpdate({
+            model: "TestRuns",
+            queryNode: updateTo({ isCompleted: false }),
+            matched: [done],
+            after: [open],
+          })
+        )
+      ).rejects.toBeInstanceOf(ModelApiWriteRejectedError);
+      expect(queries).toEqual([LOCK_RUNS]);
+      expect(admin.rejection?.code).toBe("COMPLETE_NOT_PERMITTED");
+    });
+
+    it("let an update name the id the record already has, and check it like any other", async () => {
+      data.lockedRows.TestRuns = [open];
+      const renaming = gateFor();
+      await runWithModelApiWriteGate(renaming, () =>
+        runUpdate({
+          model: "TestRuns",
+          queryNode: updateTo({ id: 5, name: "renamed" }),
+          matched: [open],
+          after: [{ ...open, name: "renamed" }],
+        })
+      );
+      expect(renaming.rejection).toBeUndefined();
+      expect(queries).toEqual([lockOf("TestRuns", "FOR UPDATE")]);
+
+      const completing = gateFor();
+      await expect(
+        runWithModelApiWriteGate(completing, () =>
+          runUpdate({
+            model: "TestRuns",
+            queryNode: updateTo({ id: 5, isCompleted: true }),
+            matched: [open],
+            after: [done],
+          })
+        )
+      ).rejects.toBeInstanceOf(ModelApiWriteRejectedError);
+      expect(completing.rejection?.code).toBe("COMPLETE_NOT_PERMITTED");
+    });
+
+    it("refuse, before the write, an update that names another id than the record has", async () => {
+      const gate = gateFor("ADMIN");
+
+      await expect(
+        runWithModelApiWriteGate(gate, () =>
+          runUpdate({
+            model: "TestRuns",
+            queryNode: updateTo({ id: 6, name: "renamed" }),
+            matched: [open],
+            after: [{ ...open, id: 6 }],
+          })
+        )
+      ).rejects.toBeInstanceOf(ModelApiWriteRejectedError);
+      expect(gate.rejection).toEqual({ code: "ID_CHANGE_NOT_PERMITTED" });
+      expect(queryRaw).not.toHaveBeenCalled();
+      expect(queryRawUnsafe).not.toHaveBeenCalled();
+    });
+
+    it("take the lock the update itself will take: the stronger one when it names a key column", async () => {
+      const row = { id: 5, projectId: 10, stateId: 1 };
+      data.lockedRows.RepositoryCases = [row];
+      data.lockedRows.Sessions = [row];
+      const lockedBy = async (model: string, ...columns: string[]) => {
+        queries.length = 0;
+        await runWithModelApiWriteGate(gateFor(), () =>
+          runUpdate({
+            model,
+            queryNode: updateOf(...columns),
+            matched: [row],
+            after: [row],
+          })
+        );
+        return queries[0];
+      };
+
+      // `name` is part of a unique index on cases; `stateId` is not.
+      expect(await lockedBy("RepositoryCases", "name", "stateId")).toBe(
+        lockOf("RepositoryCases", "FOR UPDATE")
+      );
+      expect(await lockedBy("RepositoryCases", "stateId")).toBe(
+        lockOf("RepositoryCases", "FOR NO KEY UPDATE")
+      );
+
+      // A table the catalog does not answer for is locked the strong way,
+      // and asked about again the next time.
+      data.keyColumns.Sessions = [];
+      expect(await lockedBy("Sessions", "stateId")).toBe(
+        lockOf("Sessions", "FOR UPDATE")
+      );
+      data.keyColumns.Sessions = ["id"];
+      expect(await lockedBy("Sessions", "stateId")).toBe(
+        lockOf("Sessions", "FOR NO KEY UPDATE")
+      );
+    });
+
+    it("refuse an update that names an id when the row it changed was not locked under that id", async () => {
+      // Nothing matched when the statement was read, so nothing was locked;
+      // by the time it ran, a row did.
+      const gate = gateFor();
+
+      await expect(
+        runWithModelApiWriteGate(gate, () =>
+          runUpdate({
+            model: "TestRuns",
+            queryNode: updateTo({ id: 5, name: "renamed" }),
+            matched: [],
+            after: [{ ...open, name: "renamed" }],
+          })
+        )
+      ).rejects.toBeInstanceOf(ModelApiWriteRejectedError);
+      expect(gate.rejection).toEqual({ code: "ID_CHANGE_NOT_PERMITTED" });
+    });
+
+    it("read a created record back only where a check applies to it", async () => {
+      const created = { id: 8, projectId: 10, isCompleted: false, stateId: 1 };
+      const create = async (gate: ModelApiWriteGate, model: string) => {
+        const loadAfter = vi.fn(async () => [created]);
+        await runWithModelApiWriteGate(gate, () =>
+          hooks.afterEntityMutation({
+            model,
+            action: "create",
+            client: tx,
+            queryId: { statement: 2 },
+            queryNode: { kind: "InsertQueryNode" },
+            loadAfterMutationEntities: loadAfter,
+          })
+        );
+        return loadAfter;
+      };
+      const resolved = (scope: string) => ({
+        ...gateFor(),
+        resolvedCreateStates: new Set([`${scope}:10:1`]),
+      });
+
+      expect(await create(gateFor(), "TestRunResults")).not.toHaveBeenCalled();
+      expect(
+        await create(gateFor("ADMIN"), "RepositoryCases")
+      ).not.toHaveBeenCalled();
+      expect(
+        await create(resolved("CASES"), "RepositoryCases")
+      ).toHaveBeenCalled();
+      expect(await create(gateFor("ADMIN"), "TestRuns")).toHaveBeenCalled();
+      expect(queryRaw).not.toHaveBeenCalled();
+    });
+  });
+});

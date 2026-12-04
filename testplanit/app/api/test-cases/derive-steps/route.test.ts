@@ -216,7 +216,7 @@ describe("POST /api/test-cases/derive-steps", () => {
     expect(res.status).toBe(404);
     await expect(res.json()).resolves.toEqual({ error: "Test run not found" });
     expect(baseDb.testRuns.findFirst).toHaveBeenCalledWith({
-      where: { id: 99, projectId: 10 },
+      where: { id: 99, projectId: 10, isDeleted: false },
       select: { id: true },
     });
     expect(baseDb.repositoryCases.findMany).not.toHaveBeenCalled();

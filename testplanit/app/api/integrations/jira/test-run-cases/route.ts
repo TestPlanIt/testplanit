@@ -53,7 +53,7 @@ export async function GET(request: NextRequest) {
     }
 
     const issues = await db.issue.findMany({
-      where: panelIssueWhere(issueKey, issueId),
+      where: panelIssueWhere(issueKey, issueId, authenticatedIntegration.id),
       select: panelIssueLinkSelect,
     });
     if (!collectPanelTestRunIds(issues).includes(testRunId)) {

@@ -1,6 +1,7 @@
 import { IntegrationManager } from "@/lib/integrations/IntegrationManager";
 import { getServerSession } from "next-auth";
 import { NextRequest, NextResponse } from "next/server";
+import { userCanReadTrackerIssue } from "~/lib/services/projectAccess";
 import { authOptions } from "~/server/auth";
 
 export async function GET(request: NextRequest) {
@@ -20,6 +21,20 @@ export async function GET(request: NextRequest) {
         { error: "Missing required parameters" },
         { status: 400 }
       );
+    }
+
+    // The issue is read with the integration's own credentials, so the
+    // caller has to be someone who may see it.
+    const integrationIdNumber = Number(integrationId);
+    if (
+      !Number.isInteger(integrationIdNumber) ||
+      !(await userCanReadTrackerIssue(
+        session.user,
+        integrationIdNumber,
+        issueKey
+      ))
+    ) {
+      return NextResponse.json({ error: "Issue not found" }, { status: 404 });
     }
 
     // Use IntegrationManager to get the adapter

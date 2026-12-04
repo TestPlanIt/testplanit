@@ -46,7 +46,11 @@ export async function readEditResultsDurationSeconds(
   });
   if (!row) return null;
 
-  const value = row.value as unknown;
+  return parseEditResultsDuration(row.value);
+}
+
+/** The stored policy value as seconds, or null when it holds no number. */
+export function parseEditResultsDuration(value: unknown): number | null {
   if (typeof value === "number" && Number.isFinite(value)) {
     return value;
   }
@@ -58,6 +62,23 @@ export async function readEditResultsDurationSeconds(
     return Number(value);
   }
   return null;
+}
+
+/** The AppConfig key of the system policy, for callers that read it themselves. */
+export const EDIT_RESULTS_DURATION_CONFIG_KEY = EDIT_RESULTS_DURATION_KEY;
+
+/**
+ * Whether a result recorded at `executedAt` may still be edited in place
+ * under an effective window (see {@link resolveEffectiveWindowSeconds}).
+ */
+export function editWindowAllows(
+  executedAt: Date | string,
+  effectiveSeconds: number | null
+): boolean {
+  if (effectiveSeconds === null) return true;
+  if (effectiveSeconds === 0) return false;
+  const ageSeconds = (Date.now() - new Date(executedAt).getTime()) / 1000;
+  return ageSeconds <= effectiveSeconds;
 }
 
 /**
@@ -121,14 +142,10 @@ export async function assertResultEditWindowOpen(
     projectSeconds
   );
 
-  if (effective === null) return; // unrestricted
   if (effective === 0) {
     throw new EditWindowExpiredError("In-place result edits are disabled");
   }
-
-  const ageSeconds =
-    (Date.now() - new Date(result.executedAt).getTime()) / 1000;
-  if (ageSeconds > effective) {
+  if (!editWindowAllows(result.executedAt, effective)) {
     throw new EditWindowExpiredError();
   }
 }

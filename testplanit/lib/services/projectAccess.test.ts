@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   baseProjectFindFirst: vi.fn(),
   policyProjectFindFirst: vi.fn(),
   policyIssueFindMany: vi.fn(),
+  policyIssueFindFirst: vi.fn(),
 }));
 
 vi.mock("~/lib/auth/utils", () => ({
@@ -16,7 +17,11 @@ vi.mock("~/lib/db", () => ({
   baseDb: { projects: { findFirst: mocks.baseProjectFindFirst } },
 }));
 
-import { readableIssueIds, userHasProjectAccess } from "./projectAccess";
+import {
+  readableIssueIds,
+  userCanReadTrackerIssue,
+  userHasProjectAccess,
+} from "./projectAccess";
 
 const member = { id: "u1", access: "USER" };
 
@@ -26,7 +31,10 @@ describe("projectAccess", () => {
     mocks.getUserWithRole.mockResolvedValue(member);
     mocks.getAuthDb.mockResolvedValue({
       projects: { findFirst: mocks.policyProjectFindFirst },
-      issue: { findMany: mocks.policyIssueFindMany },
+      issue: {
+        findMany: mocks.policyIssueFindMany,
+        findFirst: mocks.policyIssueFindFirst,
+      },
     });
   });
 
@@ -93,6 +101,69 @@ describe("projectAccess", () => {
     ])("keeps none for %s", async (_label, user) => {
       mocks.getUserWithRole.mockResolvedValue(user);
       expect(await readableIssueIds({ id: "u1" }, [11])).toEqual([]);
+      expect(mocks.getAuthDb).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("userCanReadTrackerIssue", () => {
+    it("says yes for an issue the access rules let the user read, whatever its deleted flag", async () => {
+      mocks.policyIssueFindFirst.mockResolvedValue({ id: 11 });
+
+      expect(await userCanReadTrackerIssue({ id: "u1" }, 3, "TP-1")).toBe(true);
+      expect(mocks.getAuthDb).toHaveBeenCalledWith(member);
+      expect(mocks.policyIssueFindFirst).toHaveBeenCalledWith({
+        where: {
+          integrationId: 3,
+          OR: [
+            { name: "TP-1" },
+            { externalId: "TP-1" },
+            { externalKey: "TP-1" },
+          ],
+        },
+        select: { id: true },
+      });
+      expect(mocks.policyProjectFindFirst).not.toHaveBeenCalled();
+    });
+
+    it("says yes for an issue not held yet when the user can open a project that uses the integration", async () => {
+      mocks.policyIssueFindFirst.mockResolvedValue(null);
+      mocks.policyProjectFindFirst.mockResolvedValue({ id: 7 });
+
+      expect(await userCanReadTrackerIssue({ id: "u1" }, 3, "TP-9")).toBe(true);
+      expect(mocks.policyProjectFindFirst).toHaveBeenCalledWith({
+        where: {
+          isDeleted: false,
+          projectIntegrations: { some: { integrationId: 3, isActive: true } },
+        },
+        select: { id: true },
+      });
+    });
+
+    it("says no when neither holds", async () => {
+      mocks.policyIssueFindFirst.mockResolvedValue(null);
+      mocks.policyProjectFindFirst.mockResolvedValue(null);
+
+      expect(await userCanReadTrackerIssue({ id: "u1" }, 3, "TP-9")).toBe(
+        false
+      );
+    });
+
+    it("says yes to a system admin without asking", async () => {
+      mocks.getUserWithRole.mockResolvedValue({ id: "a1", access: "ADMIN" });
+
+      expect(await userCanReadTrackerIssue({ id: "a1" }, 3, "TP-9")).toBe(true);
+      expect(mocks.getAuthDb).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["a user with no system access", { id: "u1", access: "NONE" }],
+      ["a user who no longer exists", null],
+    ])("says no to %s without asking", async (_label, user) => {
+      mocks.getUserWithRole.mockResolvedValue(user);
+
+      expect(await userCanReadTrackerIssue({ id: "u1" }, 3, "TP-9")).toBe(
+        false
+      );
       expect(mocks.getAuthDb).not.toHaveBeenCalled();
     });
   });

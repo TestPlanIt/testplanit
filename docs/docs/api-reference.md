@@ -225,6 +225,21 @@ const response = await fetch(`/api/model/repositoryCases/delete?q=${q}`, {
 });
 ```
 
+### Checks on Writes
+
+Besides the access rules of each model, these checks apply to writes made through the model endpoints. They apply to every form a write can take: a single record, a bulk operation, a write nested under another model, and an operation inside `$transaction`. A write that fails one is not applied, and the response is `403` with the code in `error.code`.
+
+| Code | When |
+| ---- | ---- |
+| `REVIEW_REQUIRED` | A test case, test run or session is moved to, or created in, a workflow state that needs an approved review, and no unused approval exists for it. System administrators are exempt. |
+| `COMPLETE_NOT_PERMITTED` | A test run or session is completed, or a session is reopened, by a user without the Close permission for that area in the project. A completed test run cannot be reopened by anyone. |
+| `EDIT_WINDOW_EXPIRED` | A recorded test result is edited after the result editing window has closed. System administrators are exempt. |
+| `ID_CHANGE_NOT_PERMITTED` | An update changes the `id` of a test case, test run, session or test result. |
+
+An approval is used up only when the state change it allows is saved.
+
+Complete or reopen a run or session with an operation on that model itself (`update`, `updateMany`, `upsert` or `create`). Inside `$transaction`, or nested under another model's write, it is refused for everyone but system administrators.
+
 ## JUnit Import API
 
 Import JUnit XML test results to create test runs with test cases:

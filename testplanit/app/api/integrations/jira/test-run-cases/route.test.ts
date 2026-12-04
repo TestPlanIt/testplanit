@@ -60,6 +60,20 @@ beforeEach(() => {
 });
 
 describe("jira test-run-cases", () => {
+  it("looks the issue up only in the integration whose key was sent", async () => {
+    vi.mocked(baseDb.integration.findMany).mockResolvedValue([
+      { id: 1, forgeApiKey: "another-site-key" },
+      { id: 2, forgeApiKey: FORGE_API_KEY },
+    ] as any);
+
+    await GET(buildRequest("issueKey=PROJ-1&issueId=1000&testRunId=7"));
+
+    expect(baseDb.issue.findMany).toHaveBeenCalledTimes(1);
+    expect(
+      vi.mocked(baseDb.issue.findMany).mock.calls[0][0]?.where
+    ).toMatchObject({ integrationId: 2 });
+  });
+
   it("returns a linked run's per-case status bar", async () => {
     const response = await GET(
       buildRequest("issueKey=PROJ-1&issueId=1000&testRunId=7")
