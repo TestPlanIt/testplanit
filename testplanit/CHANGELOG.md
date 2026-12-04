@@ -1,3 +1,9 @@
+## [1.2.32](https://github.com/TestPlanIt/testplanit/compare/v1.2.31...v1.2.32) (2026-12-04)
+
+### Bug Fixes
+
+* **runs:** show a result's existing attachments in the Edit Result dialog ([9924ea8](https://github.com/TestPlanIt/testplanit/commit/9924ea86be3c725d71cfdb61023e44ed1ff282a5)), closes [#807](https://github.com/TestPlanIt/testplanit/issues/807)
+
 ## [1.2.31](https://github.com/TestPlanIt/testplanit/compare/v1.2.30...v1.2.31) (2026-12-03)
 
 ### Bug Fixes
