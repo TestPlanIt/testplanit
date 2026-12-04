@@ -37,8 +37,10 @@ import {
   redactValues,
   type ParameterSchemaEntry,
 } from "~/lib/services/parameterRedaction";
+import { UNTESTED_STATUS_SYSTEM_NAME } from "~/utils/untestedStatus";
 
 import { buildAxes } from "./buildAxes";
+import { iterationStatusMatch } from "./iterationStatusFilter";
 import { runCellCountPreflight } from "./matrixCellCount";
 import type {
   AxesShape,
@@ -157,7 +159,7 @@ function buildFilterFragments(filters: MatrixFilters): FilterFragments {
 
   const iterationFragment =
     filters.statusIds && filters.statusIds.length > 0
-      ? sql`AND iter."statusId" = ANY(${filters.statusIds}::int[])`
+      ? sql`AND ${iterationStatusMatch(filters.statusIds)}`
       : sql``;
 
   return { scopeFragment, iterationFragment };
@@ -364,11 +366,15 @@ async function fetchAggregateCells(
       COUNT(iter.id)::bigint AS iteration_count,
       COUNT(iter.id) FILTER (WHERE st."isSuccess" = true)::bigint AS pass_count,
       COUNT(iter.id) FILTER (WHERE st."isFailure" = true)::bigint AS fail_count,
-      COUNT(iter.id) FILTER (WHERE iter."statusId" IS NULL)::bigint AS notrun_count,
+      COUNT(iter.id) FILTER (
+        WHERE iter."statusId" IS NULL
+          OR st."systemName" = ${UNTESTED_STATUS_SYSTEM_NAME}
+      )::bigint AS notrun_count,
       COUNT(iter.id) FILTER (
         WHERE st.id IS NOT NULL
           AND st."isSuccess" = false
           AND st."isFailure" = false
+          AND st."systemName" <> ${UNTESTED_STATUS_SYSTEM_NAME}
       )::bigint AS other_count,
       MAX(iter."completedAt") AS most_recent_completed_at,
       ARRAY_AGG(iter.id ORDER BY iter.id) AS iteration_ids,

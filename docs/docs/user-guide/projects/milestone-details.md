@@ -73,7 +73,7 @@ Hovering either chip shows its full label as a tooltip. Clicking a chip scrolls 
 
 Once the milestone has both a window anchor and executable scope, a collapsible **Burndown** card charts execution progress over the milestone's window. A fresh, empty milestone has nothing to plot, so the card stays hidden until work exists.
 
-- The **actual** line plots how many test items still lack a first result on each day, stepping down as executions land. Its window anchor is the milestone's **Start date**, or — when that's unset — the earliest recorded execution, falling back to the **created** date.
+- The **actual** line plots how many test items still lack a first result on each day, stepping down as executions land. A result recorded as Untested is not an execution and leaves the item in the remaining count. Its window anchor is the milestone's **Start date**, or — when that's unset — the earliest recorded execution, falling back to the **created** date.
 - When the milestone has a **Due date**, a dashed **Ideal** guideline runs from the remaining-at-start down to zero on that date.
 - A **Today** marker highlights the current day within the window.
 
@@ -198,13 +198,13 @@ The **Export PDF** button in the header generates a print- and evidence-grade PD
 The report aggregates the milestone **and all of its descendant sub-milestones**, and includes:
 
 - **Milestone metadata**: name, status, start/due/created dates, owner, type, and parent path.
-- **Summary**: completion rate, executed vs. total items, total elapsed and estimated time, and a status-count rollup (e.g. Passed / Failed / Blocked).
+- **Summary**: completion rate, executed vs. total items, total elapsed and estimated time, and a status-count rollup (e.g. Passed / Failed / Blocked). Pending and Untested cases are not counted as executed.
 - **Contributing Test Runs**: one row per run with its per-status breakdown.
 - **Contributing Sessions**: each session with its latest status.
 - **Sub-milestones**: descendant milestones with their status.
 - **In Scope**: the milestone's member issues with their status, coverage, and source, plus milestone-wide coverage totals.
 - **Found in Testing**: issues surfaced by the contributing test runs and sessions, with their status.
-- **Traceability**: each member issue paired with its linked test cases and each case's latest in-scope result — the result status, the run it was executed in, and the execution date. An uncovered issue (one with no linked cases) appears once as a coverage gap; a linked case with no in-scope result reads **Not run**.
+- **Traceability**: each member issue paired with its linked test cases and each case's latest in-scope result — the result status, the run it was executed in, and the execution date. An uncovered issue (one with no linked cases) appears once as a coverage gap; a linked case with no in-scope result reads **Not run**, and so does one whose only in-scope status is Untested.
 - **Review & Approval Decisions**: the decision (approved, rejected, etc.), reviewer, date, and comment for contributing runs and sessions that went through review.
 
 Dates and durations are formatted for your locale. As with the test run and session PDF exports, the document body text is in English by design — see [Exported PDFs are in English](../../import-export.md#pdf-export).

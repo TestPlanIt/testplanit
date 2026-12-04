@@ -135,7 +135,8 @@ async function getManualTestRunSegments(
   // Get test runs with aggregated case data (manual runs only). A case with
   // no status is Pending on an open run and Untested on a completed one, when
   // a case holding the Untested status joins it (the join leaves that row
-  // out); on an open run that status keeps its own segment.
+  // out); on an open run that status keeps its own segment. Either way those
+  // cases are still to be executed, so their segment is pending.
   const testRuns = await baseDb.$queryRaw<
     Array<{
       testRunId: number;
@@ -172,7 +173,11 @@ async function getManualTestRunSegments(
             WHERE trsr."testRunResultId" = trr.id
           ), 0)
         ) as "caseElapsed",
-        BOOL_OR(trr.id IS NULL) as "hasPendingCases",
+        BOOL_OR(
+          trr.id IS NULL
+          OR s.id IS NULL
+          OR s."systemName" = ${UNTESTED_STATUS_SYSTEM_NAME}
+        ) as "hasPendingCases",
         SUM(CASE WHEN trr.id IS NULL THEN COALESCE(rc.estimate, 0) ELSE 0 END) as "caseEstimate"
       FROM "TestRuns" tr
       JOIN "TestRunCases" trc ON trc."testRunId" = tr.id

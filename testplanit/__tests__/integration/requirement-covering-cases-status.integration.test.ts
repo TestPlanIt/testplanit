@@ -598,6 +598,7 @@ describeIntegration("getCaseLatestExecutedAt", () => {
   let caseManualId: number;
   let caseJunitId: number;
   let caseNeverId: number;
+  let caseUntestedId: number;
 
   const allCaseIds: number[] = [];
   const allRunIds: number[] = [];
@@ -749,6 +750,40 @@ describeIntegration("getCaseLatestExecutedAt", () => {
       },
     });
 
+    // A result recorded as Untested is not an execution: the later one here
+    // must not displace the passing result above, and a case whose only
+    // result is Untested has no latest execution at all.
+    const untestedStatus = await db2.status.findFirst({
+      where: { systemName: "untested" },
+      select: { id: true },
+    });
+    if (!untestedStatus) {
+      throw new Error("No untested Status row — seed the DB first");
+    }
+    await db2.testRunResults.create({
+      data: {
+        testRunId: runManual,
+        testRunCaseId: runCase.id,
+        statusId: untestedStatus.id,
+        executedById: adminUserId,
+        executedAt: new Date(executedAtManual.getTime() + 60 * 1000),
+      },
+    });
+    caseUntestedId = await createCase("case-untested");
+    const untestedRunCase = await db2.testRunCases.create({
+      data: { testRunId: runManual, repositoryCaseId: caseUntestedId },
+      select: { id: true },
+    });
+    await db2.testRunResults.create({
+      data: {
+        testRunId: runManual,
+        testRunCaseId: untestedRunCase.id,
+        statusId: untestedStatus.id,
+        executedById: adminUserId,
+        executedAt: executedAtManual,
+      },
+    });
+
     const suite = await db2.jUnitTestSuite.create({
       data: {
         name: `${GCEA_STAMP}-suite`,
@@ -819,6 +854,12 @@ describeIntegration("getCaseLatestExecutedAt", () => {
     expect(result.get(caseJunitId)?.toISOString()).toBe(
       executedAtJunit.toISOString()
     );
+  });
+
+  it("returns null for a case whose only result is recorded as Untested", async () => {
+    const result = await getCaseLatestExecutedAt([caseUntestedId], db2);
+    expect(result.has(caseUntestedId)).toBe(true);
+    expect(result.get(caseUntestedId)).toBeNull();
   });
 
   it("returns null for a case that has never been executed", async () => {

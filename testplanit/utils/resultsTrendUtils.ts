@@ -23,6 +23,7 @@ import {
 } from "~/lib/reports/dateRangePresets";
 import { authorizeReportRequest } from "~/utils/reportApiUtils";
 import { parseIdListFilter } from "~/utils/reportFilterParams";
+import { UNTESTED_STATUS_SYSTEM_NAME } from "~/utils/untestedStatus";
 import {
   DEFAULT_TREND_GROUPING,
   DEFAULT_TREND_PERIOD_COUNT,
@@ -298,7 +299,8 @@ async function queryEarliestRun(input: {
  * isSuccess is passed, isFailure is failed, and a status that is completed
  * without either verdict is skipped. Everything else (blocked, retest, an
  * admin-defined status with no verdict) is "other". A JUnit result with no
- * status at all falls back to its JUnit type.
+ * status at all falls back to its JUnit type. A result recorded as Untested
+ * is not an execution and is left out.
  */
 async function queryTrendAggregates(input: {
   projectIds: number[] | null;
@@ -349,7 +351,8 @@ async function queryTrendAggregates(input: {
     FROM "JUnitTestResult" jr
     INNER JOIN "JUnitTestSuite" ts ON ts.id = jr."testSuiteId"
     INNER JOIN runs ON runs.id = ts."testRunId"
-    LEFT JOIN "Status" s ON s.id = jr."statusId"`;
+    LEFT JOIN "Status" s ON s.id = jr."statusId"
+    WHERE s."systemName" IS DISTINCT FROM ${UNTESTED_STATUS_SYSTEM_NAME}`;
   const manualResults = sql`
     SELECT
       trr."testRunId" AS run_id,
@@ -366,7 +369,8 @@ async function queryTrendAggregates(input: {
     INNER JOIN runs ON runs.id = trr."testRunId"
     INNER JOIN "TestRunCases" trc ON trc.id = trr."testRunCaseId" AND trc."isDeleted" = false
     INNER JOIN "Status" s ON s.id = trr."statusId"
-    WHERE trr."isDeleted" = false`;
+    WHERE trr."isDeleted" = false
+      AND s."systemName" <> ${UNTESTED_STATUS_SYSTEM_NAME}`;
   const sourceRows =
     runSource === "automated"
       ? automatedResults

@@ -27,6 +27,7 @@ vi.mock("~/lib/db", () => ({
 import {
   calculateMilestoneCompletion,
   getMilestoneLinkedIssues,
+  getTestRunSegments,
 } from "./milestoneSummary";
 
 const MOCK_ISSUE_ROW = {
@@ -128,5 +129,62 @@ describe("calculateMilestoneCompletion", () => {
     const rate = await calculateMilestoneCompletion([485]);
 
     expect(rate).toBe(100);
+  });
+});
+
+describe("getTestRunSegments", () => {
+  beforeEach(() => {
+    mockQueryRaw.mockReset();
+  });
+
+  const segmentRow = (overrides: Record<string, unknown>) => ({
+    testRunId: 7,
+    testRunName: "Regression",
+    testRunType: "REGULAR",
+    runIsCompleted: false,
+    totalCases: 1n,
+    totalElapsed: 0,
+    totalEstimate: 0,
+    hasPendingCases: false,
+    statusId: null,
+    statusName: null,
+    colorValue: "#9ca3af",
+    statusCaseCount: 1n,
+    statusOrder: null,
+    ...overrides,
+  });
+
+  it("marks the cases still to be executed as pending, whichever way they are stored", async () => {
+    mockQueryRaw
+      .mockResolvedValueOnce([{ id: 7, testRunType: "REGULAR" }])
+      .mockResolvedValueOnce([
+        segmentRow({ statusId: 2, statusName: "Passed", statusCaseCount: 3n }),
+        segmentRow({
+          statusId: 1,
+          statusName: "Untested",
+          hasPendingCases: true,
+        }),
+        segmentRow({ hasPendingCases: true, statusCaseCount: 4n }),
+      ]);
+
+    const segments = await getTestRunSegments([5]);
+
+    const [strings, ...values] = mockQueryRaw.mock.calls[1];
+    const sql = (strings as string[]).join("?");
+    expect(sql).toMatch(
+      /BOOL_OR\(\s+trr\.id IS NULL\s+OR s\.id IS NULL\s+OR s\."systemName" = \?\s+\) as "hasPendingCases"/
+    );
+    expect(values.filter((value) => value === "untested")).toHaveLength(2);
+    expect(
+      segments.map((segment) => [
+        segment.statusName,
+        segment.isPending,
+        segment.itemCount,
+      ])
+    ).toEqual([
+      ["Passed", false, 3],
+      ["Untested", true, 1],
+      ["Pending", true, 4],
+    ]);
   });
 });

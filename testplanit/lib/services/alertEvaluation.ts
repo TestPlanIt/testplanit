@@ -68,6 +68,7 @@ import { getRequirementCoverage } from "~/lib/services/requirementCoverage";
 import { DEFECT_SCOPE_WHERE } from "~/lib/services/issueRoleScope";
 import { subjectPath } from "~/lib/alerts/subjectPath";
 import { getAppUrl } from "~/lib/appUrl";
+import { UNTESTED_STATUS_SYSTEM_NAME } from "~/utils/untestedStatus";
 
 export const ALERT_WEBHOOK_EVENT = "alert.triggered";
 
@@ -1118,6 +1119,7 @@ export class AlertEvaluationService {
   /**
    * Open runs of a project with their last activity and, when linked to a
    * milestone, its due date and untested share. One statement per project.
+   * A case is untested when it has no result or holds the Untested status.
    */
   private async evaluateScheduledRuns(
     rules: AlertRuleRow[],
@@ -1133,7 +1135,10 @@ export class AlertEvaluationService {
              (SELECT COUNT(*)::int FROM "EffectiveCaseStatus" e
                WHERE e."testRunId" = tr.id) AS total,
              (SELECT COUNT(*)::int FROM "EffectiveCaseStatus" e
-               WHERE e."testRunId" = tr.id AND e."hasResult" = false) AS untested
+               LEFT JOIN "Status" es ON es.id = e."statusId"
+               WHERE e."testRunId" = tr.id
+                 AND (e."hasResult" = false
+                   OR es."systemName" = ${UNTESTED_STATUS_SYSTEM_NAME})) AS untested
       FROM "TestRuns" tr
       JOIN "Projects" p ON p.id = tr."projectId"
       LEFT JOIN "Milestones" m ON m.id = tr."milestoneId" AND m."isDeleted" = false
@@ -1342,7 +1347,7 @@ export class AlertEvaluationService {
 
   /**
    * Live cases in scope, older than `days`, with no result (manual or
-   * automated) newer than `days`.
+   * automated) newer than `days`. A result recorded as Untested is not one.
    */
   private async countStaleCases(
     projectId: number,
@@ -1364,12 +1369,16 @@ export class AlertEvaluationService {
         AND NOT EXISTS (
           SELECT 1 FROM "TestRunResults" r
           JOIN "TestRunCases" trc ON trc.id = r."testRunCaseId"
+          JOIN "Status" rs ON rs.id = r."statusId"
+            AND rs."systemName" <> ${UNTESTED_STATUS_SYSTEM_NAME}
           WHERE trc."repositoryCaseId" = rc.id
             AND r."isDeleted" = false
             AND r."executedAt" >= ${since})
         AND NOT EXISTS (
           SELECT 1 FROM "JUnitTestResult" jr
+          LEFT JOIN "Status" js ON js.id = jr."statusId"
           WHERE jr."repositoryCaseId" = rc.id
+            AND js."systemName" IS DISTINCT FROM ${UNTESTED_STATUS_SYSTEM_NAME}
             AND COALESCE(jr."executedAt", jr."createdAt") >= ${since})
     `;
     return Number(rows?.[0]?.stale ?? 0);

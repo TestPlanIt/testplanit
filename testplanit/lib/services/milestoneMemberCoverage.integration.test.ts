@@ -586,4 +586,131 @@ describeIntegration("getMemberCoverage cross-project blend (live DB)", () => {
       expect(breakdown.untested).toBe(0);
     });
   });
+
+  it("never lets a run-case holding the Untested status stand as the latest result", async () => {
+    const { baseDb, getMemberCoverage } = await importDeps();
+    await withRollback(baseDb, async (tx) => {
+      const lookups = await seedLookups(tx);
+      const untestedStatus = await tx.status.findFirst({
+        where: { systemName: "untested" },
+        select: { id: true },
+      });
+      if (!untestedStatus)
+        throw new Error("No untested Status row — seed the DB first");
+      const home = await createProjectWithCase(tx, lookups, "ut");
+      const homeCase = await tx.repositoryCases.findUnique({
+        where: { id: home.caseId },
+        select: { repositoryId: true, folderId: true },
+      });
+      const createCase = (tag: string) =>
+        tx.repositoryCases.create({
+          data: {
+            projectId: home.projectId,
+            repositoryId: homeCase.repositoryId,
+            folderId: homeCase.folderId,
+            templateId: lookups.template.id,
+            name: `Case ut-${tag} ${Date.now()}`,
+            stateId: lookups.state.id,
+            creatorId: lookups.creator.id,
+          },
+          select: { id: true },
+        });
+      const automatedCase = await createCase("automated");
+      const neverRunCase = await createCase("never-run");
+
+      const milestone = await tx.milestones.create({
+        data: {
+          projectId: home.projectId,
+          milestoneTypesId: lookups.milestoneType.id,
+          name: `ms-untested-${Date.now()}`,
+          createdBy: lookups.creator.id,
+        },
+        select: { id: true },
+      });
+      const issue = await tx.issue.create({
+        data: {
+          name: `ISS-UT-${Date.now()}`,
+          title: "Untested-status fixture",
+          createdById: lookups.creator.id,
+        },
+        select: { id: true },
+      });
+      await tx.milestoneIssue.create({
+        data: {
+          milestoneId: milestone.id,
+          issueId: issue.id,
+          source: "MANUAL",
+        },
+      });
+      const caseIds = [home.caseId, automatedCase.id, neverRunCase.id];
+      for (const caseId of caseIds) {
+        await tx.repositoryCaseIssue.create({
+          data: { caseId, issueId: issue.id },
+        });
+      }
+
+      const createRun = (tag: string) =>
+        tx.testRuns.create({
+          data: {
+            name: `untested-${tag}-${Date.now()}`,
+            projectId: home.projectId,
+            stateId: lookups.state.id,
+            createdById: lookups.creator.id,
+            testRunType: "REGULAR",
+            milestoneId: milestone.id,
+          },
+          select: { id: true },
+        });
+      const olderRun = await createRun("older");
+      const newerRun = await createRun("newer");
+
+      // The first case passed in the older run. The newer run holds all
+      // three with the Untested status and a later completedAt, which would
+      // win the ordering if that status counted as a result.
+      await tx.testRunCases.create({
+        data: {
+          testRunId: olderRun.id,
+          repositoryCaseId: home.caseId,
+          order: 0,
+          statusId: lookups.passedStatus.id,
+          completedAt: new Date("2026-01-01T00:00:00Z"),
+        },
+      });
+      for (const [order, caseId] of caseIds.entries()) {
+        await tx.testRunCases.create({
+          data: {
+            testRunId: newerRun.id,
+            repositoryCaseId: caseId,
+            order,
+            statusId: untestedStatus.id,
+            completedAt: new Date("2026-01-03T00:00:00Z"),
+          },
+        });
+      }
+      // The second case has a failed automated result in the milestone.
+      await createJunitResult(tx, lookups, {
+        projectId: home.projectId,
+        caseId: automatedCase.id,
+        statusId: lookups.failedStatus.id,
+        executedAt: new Date("2026-01-02T00:00:00Z"),
+        milestoneId: milestone.id,
+      });
+
+      const coverage = await getMemberCoverage(
+        milestone.id,
+        { projectId: home.projectId, accessibleProjectIds: null },
+        tx
+      );
+      const breakdown = coverage[issue.id];
+
+      expect(breakdown.linkedCaseCount).toBe(3);
+      expect(breakdown.passed).toBe(1);
+      expect(breakdown.failed).toBe(1);
+      expect(breakdown.notRun).toBe(1);
+      expect(breakdown.untested).toBe(1);
+      expect(
+        breakdown.statuses.reduce((sum, entry) => sum + entry.count, 0)
+      ).toBe(2);
+    });
+  });
 });

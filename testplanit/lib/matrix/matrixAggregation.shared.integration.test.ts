@@ -554,6 +554,58 @@ describeIntegration("runMatrixAggregation (live DB)", () => {
     });
   });
 
+  it("counts an iteration holding the Untested status as not run, and the Untested filter matches no-status iterations too", async () => {
+    const { baseDb, runMatrixAggregation, materializeForOneCase, cellKey } =
+      await importDeps();
+    await withRollback(baseDb, async (tx) => {
+      const sc = await seedProjectScaffold(tx, "matrix-untested");
+      const untested = await tx.status.findFirst({
+        where: { systemName: "untested" },
+        select: { id: true },
+      });
+      if (!untested) throw new Error("No untested Status row — seed first");
+      const caseA = await createParamCase(tx, sc, "A", [{ name: "n" }]);
+      await attachOwnerDataset(tx, sc, caseA, [
+        { label: "r0", values: { n: "0" } },
+        { label: "r1", values: { n: "1" } },
+        { label: "r2", values: { n: "2" } },
+      ]);
+      const r = await createRunWithCase(tx, sc, caseA, sc.chromeConfigId);
+      await materializeForOneCase(sc.projectId, r.testRunCaseId, caseA, tx);
+      await setIterationStatuses(tx, r.testRunCaseId, [
+        { statusId: sc.passedStatusId, completedAt: new Date() },
+        { statusId: untested.id, completedAt: null },
+        null,
+      ]);
+
+      const all = await runMatrixAggregation(tx, sc.projectId, {}, true);
+      const cell = (axes: typeof all, row: number) =>
+        axes.cells.get(cellKey(caseA, sc.chromeConfigId, row));
+      expect(cell(all, 1)).toMatchObject({ notRun: 1, other: 0, pass: 0 });
+      expect(cell(all, 2)).toMatchObject({ notRun: 1, other: 0, pass: 0 });
+
+      const filtered = await runMatrixAggregation(
+        tx,
+        sc.projectId,
+        { statusIds: [untested.id] },
+        true
+      );
+      expect(cell(filtered, 0)).toBeUndefined();
+      expect(cell(filtered, 1)?.iterationCount).toBe(1);
+      expect(cell(filtered, 2)?.iterationCount).toBe(1);
+
+      const passedOnly = await runMatrixAggregation(
+        tx,
+        sc.projectId,
+        { statusIds: [sc.passedStatusId] },
+        true
+      );
+      expect(cell(passedOnly, 0)?.iterationCount).toBe(1);
+      expect(cell(passedOnly, 1)).toBeUndefined();
+      expect(cell(passedOnly, 2)).toBeUndefined();
+    });
+  });
+
   // -------------------------------------------------------------------
   // Worst-of rollup parity: matrix worstOfStatusId matches direct
   // computeWorstOfStatus call.

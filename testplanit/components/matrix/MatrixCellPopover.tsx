@@ -7,8 +7,10 @@ import {
   IterationStatusPip,
 } from "@/components/iterations/IterationStatusPip";
 import { RelativeTimeTooltip } from "@/components/RelativeTimeTooltip";
+import { StatusDot } from "@/components/StatusDisplay";
 import { TestRunLinkDisplay } from "@/components/tables/TestRunsListDisplay";
 import type { CellSummary, StatusMapEntry } from "~/lib/matrix/types";
+import { unexecutedLabelKey } from "~/utils/untestedStatus";
 
 /**
  * Drill-down popover surfaced by `MatrixCell` on click.
@@ -42,7 +44,7 @@ export function MatrixCellPopover({
   caseId: number;
 }) {
   const t = useTranslations("projects.matrix");
-  const tCommon = useTranslations("common");
+  const tGlobal = useTranslations();
 
   return (
     <div className="p-3" data-testid="matrix-cell-popover">
@@ -66,21 +68,35 @@ export function MatrixCellPopover({
           // Every iteration in a single cell sits on the same paramRow, so
           // the dataset row label would just repeat across every row.
           // Show the iteration's status name instead — that's the actual
-          // differentiator across runs (e.g. Passed / Failed / Not run).
-          const displayLabel = status?.name ?? tCommon("labels.untested");
+          // differentiator across runs (e.g. Passed / Failed / Not run). An
+          // iteration with no status is Pending while its run is open and
+          // Untested once the run is completed.
+          const isPending = iter.statusId == null && !iter.runIsCompleted;
+          const displayLabel =
+            status?.name ??
+            tGlobal(
+              unexecutedLabelKey(iter.statusId != null || iter.runIsCompleted)
+            );
           return (
             <li
               key={iter.id}
               className="flex items-center gap-2 text-sm"
               data-testid={`matrix-popover-row-${iter.id}`}
             >
-              <IterationStatusPip
-                glyph={glyph}
-                // Null statusId means "not yet executed" — fall back to
-                // the same #C8C9CA Untested swatch the cells use, so the
-                // popover row is visually consistent with the legend.
-                statusColor={status?.colorValue ?? "#C8C9CA"}
-              />
+              {isPending ? (
+                <StatusDot
+                  unfilled
+                  className="h-2.5 w-2.5 shrink-0 rounded-full"
+                />
+              ) : (
+                <IterationStatusPip
+                  glyph={glyph}
+                  // No status on a completed run falls back to the same
+                  // #C8C9CA Untested swatch the cells use, so the popover
+                  // row is visually consistent with the legend.
+                  statusColor={status?.colorValue ?? "#C8C9CA"}
+                />
+              )}
               <span className="w-20 shrink-0 truncate">{displayLabel}</span>
               {iter.completedAt ? (
                 <span

@@ -22,6 +22,7 @@
  * optional; an empty/missing array means "no filter on this dimension".
  */
 export interface MatrixFilters {
+  /** The Untested status also matches an iteration with no status. */
   statusIds?: number[];
   configIds?: number[];
   datasetIds?: number[];
@@ -126,6 +127,7 @@ export interface CellSummary {
   iterationCount: number;
   pass: number;
   fail: number;
+  /** Iterations with no status, plus those holding the Untested status. */
   notRun: number;
   other: number;
   worstOfStatusId: number | null;

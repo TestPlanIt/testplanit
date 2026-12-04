@@ -53,7 +53,7 @@ These evaluate when a run completes, or, if the rule says **As results arrive**,
 | **Run duration deviates from baseline** | A completed run's total duration is more than X% above, below, or either side of the mean or median of the last Y completed runs its scope groups together (the same tag or name fragment, or every run).      |
 | **Run not progressing**                 | An open run with at least one result has had no new result for more than X hours. Checked hourly.                                                                                                              |
 | **Automated execution failed**          | An automated execution of a run fails, cannot be dispatched, or times out.                                                                                                                                     |
-| **Run untested share**                  | More than X% of a run's cases still have no result with Y or fewer days left before the run's milestone is due. Checked daily.                                                                                 |
+| **Run untested share**                  | More than X% of a run's cases still have no result with Y or fewer days left before the run's milestone is due. A case recorded as Untested counts as having no result. Checked daily.                                                                                 |
 | **Issues opened from a run**            | More than N issues are linked to the run's results.                                                                                                                                                            |
 | **New failure patterns in a run**       | More than N failure patterns appear for the first time in the run ([Failure Patterns](failure-patterns.md)).   Evaluated as results arrive or when the run completes.                                          |
 
@@ -85,7 +85,7 @@ These are checked once a day and fire for the project itself.
 | Metric                                    | Fires when                                                                                                                                                        |
 | ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Requirement coverage below threshold**  | Fewer than X% of the project's requirements count as covered. **Count as covered** picks the basis: linked to at least one test case, or a passing latest result. |
-| **Stale cases**                           | More than N cases, older than Y days, have had no result (manual or automated) in the last Y days.                                                                |
+| **Stale cases**                           | More than N cases, older than Y days, have had no result (manual or automated) in the last Y days. A result recorded as Untested does not count.                                                                |
 | **Automation share below threshold**      | Fewer than X% of the cases in scope are automated.                                                                                                                |
 
 Stale cases and automation share can be scoped to the whole project, a folder (subfolders included), or a tag.

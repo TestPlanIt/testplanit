@@ -911,6 +911,57 @@ describe("AlertEvaluationService — round two metrics", () => {
     );
   });
 
+  it("counts a case holding the Untested status in a run's untested share", async () => {
+    const db = mockDb({
+      rules: [
+        rule({
+          id: 12,
+          metric: "RUN_UNTESTED_SHARE",
+          thresholdValue: 50,
+          secondaryValue: 30,
+        }),
+      ],
+      openRuns: [],
+    });
+    const service = new AlertEvaluationService(db, { now: () => NOW });
+    await service.evaluateScheduled(undefined, "daily");
+    const call = db.$queryRaw.mock.calls.find((c) =>
+      (c[0] as TemplateStringsArray).join("?").includes('AS "lastActivityAt"')
+    );
+    const sql = (call![0] as TemplateStringsArray).join("?");
+    expect(sql).toContain('LEFT JOIN "Status" es ON es.id = e."statusId"');
+    expect(sql).toMatch(
+      /e\."hasResult" = false\s+OR es\."systemName" = \?\)\) AS untested/
+    );
+    expect(call!.slice(1)).toContain("untested");
+  });
+
+  it("does not let a result recorded as Untested keep a case from going stale", async () => {
+    const db = mockDb({
+      rules: [
+        rule({
+          id: 11,
+          metric: "STALE_CASES",
+          thresholdValue: 5,
+          secondaryValue: 30,
+        }),
+      ],
+      project: { id: 7, name: "Shop", isDeleted: false },
+      stale: 0,
+    });
+    const service = new AlertEvaluationService(db, { now: () => NOW });
+    await service.evaluateScheduled(undefined, "daily");
+    const call = db.$queryRaw.mock.calls.find((c) =>
+      (c[0] as TemplateStringsArray).join("?").includes("AS stale")
+    );
+    const sql = (call![0] as TemplateStringsArray).join("?");
+    expect(sql).toMatch(
+      /JOIN "Status" rs ON rs\.id = r\."statusId"\s+AND rs\."systemName" <> \?/
+    );
+    expect(sql).toContain('js."systemName" IS DISTINCT FROM ?');
+    expect(call!.slice(1).filter((v) => v === "untested")).toHaveLength(2);
+  });
+
   it("names an unnamed webhook by its id, never by its URL", async () => {
     const secretUrl = "https://hooks.slack.com/services/T000/B000/SECRET";
     const db = mockDb({

@@ -1,6 +1,7 @@
 "use server";
 
 import type { DbClient } from "~/lib/zenstack";
+import { isUntestedStatus } from "~/utils/untestedStatus";
 import { rawDb as defaultDb } from "../lib/rawDb";
 import { syncRepositoryCaseToElasticsearch } from "./repositoryCaseSync";
 import { syncTestRunToElasticsearch } from "./testRunSearch";
@@ -322,11 +323,9 @@ export async function updateTestRunForecast(
       }
     }
 
-    // 2. Filter cases to include only those with no result or an "untested" status
+    // 2. Keep the cases still to run: no status, or the Untested status
     const repositoryCaseIdsToForecast = testRunCasesWithDetails
-      .filter(
-        (trc) => trc.status === null || trc.status?.systemName === "UNTESTED"
-      )
+      .filter((trc) => isUntestedStatus(trc.status))
       .map((trc) => trc.repositoryCaseId);
 
     if (!repositoryCaseIdsToForecast.length) {

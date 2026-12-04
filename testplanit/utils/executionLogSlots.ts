@@ -8,7 +8,8 @@ export interface ExecutionLogStepRow {
   stepText: string;
   expectedResult: string;
   sharedGroupName: string | null;
-  status: { name: string; color: string };
+  /** `unrecorded`: the step has no result; the client names it itself. */
+  status: { name: string; color: string; unrecorded?: boolean };
   elapsed: number | null;
   executedAt: string | null;
   /**
@@ -23,7 +24,11 @@ export interface ExecutionLogStepRow {
 // Sentinel used for slots in the case definition that have no
 // TestRunStepResult row recorded yet. The client renders this with the same
 // Untested colour the system uses elsewhere.
-export const UNTESTED_STATUS = { name: "Untested", color: "#B1B2B3" };
+export const UNTESTED_STATUS = {
+  name: "Untested",
+  color: "#B1B2B3",
+  unrecorded: true,
+};
 
 export function tiptapToPlainText(doc: unknown): string {
   if (!doc) return "";
@@ -159,6 +164,14 @@ export function buildExpectedSlotsByCaseId(
   return slotsByCaseId;
 }
 
+function stepResultStatus(sr: StepResultRow): ExecutionLogStepRow["status"] {
+  if (!sr.stepStatus) return UNTESTED_STATUS;
+  return {
+    name: sr.stepStatus.name,
+    color: sr.stepStatus.color?.value ?? UNTESTED_STATUS.color,
+  };
+}
+
 /**
  * Merges a test-run's actual step results into the case's expected slot list.
  * Slots without a matching result render with the Untested sentinel status.
@@ -193,10 +206,7 @@ export function mergeResultsIntoSlots(
         stepText: slot.stepText,
         expectedResult: slot.expectedResult,
         sharedGroupName: slot.sharedGroupName,
-        status: {
-          name: sr.stepStatus?.name ?? UNTESTED_STATUS.name,
-          color: sr.stepStatus?.color?.value ?? UNTESTED_STATUS.color,
-        },
+        status: stepResultStatus(sr),
         elapsed: sr.elapsed ?? null,
         executedAt: sr.executedAt
           ? sr.executedAt instanceof Date
@@ -243,10 +253,7 @@ export function mergeResultsIntoSlots(
       stepText: tiptapToPlainText(content?.step).trim(),
       expectedResult: tiptapToPlainText(content?.expectedResult).trim(),
       sharedGroupName: null,
-      status: {
-        name: sr.stepStatus?.name ?? UNTESTED_STATUS.name,
-        color: sr.stepStatus?.color?.value ?? UNTESTED_STATUS.color,
-      },
+      status: stepResultStatus(sr),
       elapsed: sr.elapsed ?? null,
       executedAt: sr.executedAt
         ? sr.executedAt instanceof Date

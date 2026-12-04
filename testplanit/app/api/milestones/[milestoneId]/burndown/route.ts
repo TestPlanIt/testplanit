@@ -9,6 +9,7 @@ import { getVisibleMilestone } from "~/lib/services/milestoneAccess";
 import { getAllDescendantMilestoneIds } from "~/lib/services/milestoneDescendants";
 import { authOptions } from "~/server/auth";
 import { AUTOMATED_TEST_RUN_TYPES } from "~/utils/testResultTypes";
+import { UNTESTED_STATUS_SYSTEM_NAME } from "~/utils/untestedStatus";
 import { withRequestRouting } from "~/lib/db/requestRouting";
 
 export type { MilestoneBurndownData };
@@ -95,7 +96,8 @@ async function handleGET(
     // Execution day per case/session, bucketed by UTC day so it lines up with
     // the builder's UTC day keys.
     //   - Manual cases: first `TestRunResults.executedAt` (MIN, so a re-run of
-    //     an already-executed case doesn't burn a second item).
+    //     an already-executed case doesn't burn a second item). A result
+    //     recorded as Untested is not an execution and burns nothing.
     //   - Automated cases: no per-case timestamp, so the whole run burns down on
     //     its `createdAt` (import time) — every case in the run counted on that
     //     day.
@@ -111,6 +113,9 @@ async function handleGET(
             JOIN "TestRuns" tr ON trc."testRunId" = tr.id
             JOIN "TestRunResults" trr
               ON trr."testRunCaseId" = trc.id AND trr."isDeleted" = false
+            JOIN "Status" st
+              ON st.id = trr."statusId"
+              AND st."systemName" <> ${UNTESTED_STATUS_SYSTEM_NAME}
             WHERE tr."milestoneId" = ANY(${allMilestoneIds}::int[])
               AND tr."isDeleted" = false
               AND trc."isDeleted" = false

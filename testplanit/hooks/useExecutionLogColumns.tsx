@@ -214,9 +214,14 @@ export function useExecutionLogColumns(
         id: "statusName",
         header: () => <span>{tCommon("actions.status")}</span>,
         cell: (info) => {
-          const { status } = info.row.original;
+          const row = info.row.original;
+          const { status } = row;
           if (!status?.name) return null;
-          return <StatusDisplay name={status.name} color={status.color} />;
+          const name =
+            isStepRow(row) && row.status.unrecorded
+              ? tCommon("labels.untested")
+              : status.name;
+          return <StatusDisplay name={name} color={status.color} />;
         },
         enableSorting: true,
         size: 140,

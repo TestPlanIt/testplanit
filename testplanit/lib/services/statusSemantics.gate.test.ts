@@ -104,6 +104,18 @@ const REVIEWED: Record<string, string> = {
     "On a completed run, counts the seeded default with the never-executed cases in the batch run summaries.",
   "lib/services/milestoneSummary.ts":
     "On a completed run, counts the seeded default with the never-executed cases in the milestone summary.",
+  "app/api/milestones/[milestoneId]/burndown/route.ts":
+    "Excludes the seeded, non-editable default so a result recorded as untested burns nothing down.",
+  "lib/services/alertEvaluation.ts":
+    "Counts the seeded default as untested in a run's untested share, and excludes it from the results that keep a case from going stale.",
+  "utils/resultsTrendUtils.ts":
+    "Excludes the seeded, non-editable default from the Results Trend counts.",
+  "lib/services/latestCaseResults.ts":
+    "Excludes the seeded, non-editable default from a case's latest result.",
+  "lib/matrix/matrixAggregation.ts":
+    "Counts the seeded default with the not-run iterations of a matrix cell.",
+  "lib/matrix/iterationStatusFilter.ts":
+    "Lets the seeded default, when picked in the matrix status filter, match iterations with no status too.",
   "lib/services/runCaseStatusSync.ts":
     "Reads systemName to MAP a status, not to classify a result. No verdict is inferred here.",
 };

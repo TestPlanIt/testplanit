@@ -1,6 +1,7 @@
 import { sql } from "kysely";
 
 import { baseDb } from "~/lib/db";
+import { UNTESTED_STATUS_SYSTEM_NAME } from "~/utils/untestedStatus";
 
 /**
  * The shared "latest result for a test case" definition for the
@@ -40,6 +41,10 @@ import { baseDb } from "~/lib/db";
  * older, more "meaningful" one. That behavior is not reused here — this
  * fragment's two consumers need "the most recent execution, full stop,"
  * not "the most recent execution that wasn't a skip."
+ *
+ * A result recorded as Untested is the one exception on both sides: it is
+ * not an execution, so it never stands as a case's latest result and an
+ * earlier real result keeps that place.
  */
 
 /**
@@ -153,6 +158,7 @@ latest_manual_results AS (
   WHERE rc."isDeleted" = false
     AND rc."isArchived" = false
     AND trr."executedAt" IS NOT NULL
+    AND s."systemName" <> ${UNTESTED_STATUS_SYSTEM_NAME}
     ${milestoneScope}
     ${configScope}
   ORDER BY rc.id, trr."executedAt" DESC
@@ -193,6 +199,7 @@ latest_junit_results AS (
     AND rc."isArchived" = false
     AND jr."executedAt" IS NOT NULL
     AND jr.type != 'SKIPPED'
+    AND s."systemName" IS DISTINCT FROM ${UNTESTED_STATUS_SYSTEM_NAME}
     ${milestoneScope}
     ${configScope}
   ORDER BY rc.id, jr."executedAt" DESC

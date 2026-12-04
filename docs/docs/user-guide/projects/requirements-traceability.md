@@ -12,7 +12,7 @@ Once test cases are [linked to requirements](./requirements.md#linking-test-case
 
 A requirement's covering cases are the test cases linked to it directly plus the cases linked to any requirement beneath it — coverage always rolls up through the subtree, so a parent is covered by its children's cases. Cases from other projects count too: the requirements list reports them separately as a **+N** count alongside the project's own, while the **Covering Test Cases** panel lists every one of them as a row naming the project it belongs to.
 
-Each covering case contributes its single most recent execution result, across all test runs. From those results the requirement gets one coverage state:
+Each covering case contributes its single most recent execution result, across all test runs. A result recorded as Untested is not an execution, so an earlier result stays the latest. From those results the requirement gets one coverage state:
 
 | State | Meaning |
 | --- | --- |
