@@ -198,7 +198,7 @@ The **Export PDF** button in the header generates a print- and evidence-grade PD
 The report aggregates the milestone **and all of its descendant sub-milestones**, and includes:
 
 - **Milestone metadata**: name, status, start/due/created dates, owner, type, and parent path.
-- **Summary**: completion rate, executed vs. total items, total elapsed and estimated time, and a status-count rollup (e.g. Passed / Failed / Blocked). Pending and Untested cases are not counted as executed.
+- **Summary**: completion rate, executed vs. total items, total elapsed and estimated time, and a status-count rollup (e.g. Passed / Failed / Blocked). Pending and Untested cases are not counted as executed, and a case counts once however many results were recorded for it.
 - **Contributing Test Runs**: one row per run with its per-status breakdown.
 - **Contributing Sessions**: each session with its latest status.
 - **Sub-milestones**: descendant milestones with their status.

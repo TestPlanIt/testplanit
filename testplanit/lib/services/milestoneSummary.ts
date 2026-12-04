@@ -164,7 +164,7 @@ async function getManualTestRunSegments(
         s.name as "statusName",
         COALESCE(c.value, '#9ca3af') as "colorValue",
         s.order as "statusOrder",
-        COUNT(trc.id) as "statusCaseCount",
+        COUNT(DISTINCT trc.id) as "statusCaseCount",
         SUM(
           COALESCE(trr.elapsed, 0) +
           COALESCE((

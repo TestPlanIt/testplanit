@@ -175,6 +175,7 @@ describe("getTestRunSegments", () => {
       /BOOL_OR\(\s+trr\.id IS NULL\s+OR s\.id IS NULL\s+OR s\."systemName" = \?\s+\) as "hasPendingCases"/
     );
     expect(values.filter((value) => value === "untested")).toHaveLength(2);
+    expect(sql).toContain('COUNT(DISTINCT trc.id) as "statusCaseCount"');
     expect(
       segments.map((segment) => [
         segment.statusName,
