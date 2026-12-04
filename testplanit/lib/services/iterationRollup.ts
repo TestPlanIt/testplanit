@@ -7,10 +7,15 @@
  *   - `/api/repository/test-runs/[runId]/cases/[caseId]/iterations/bulk-skip`
  *     — atomic multi-iteration skip
  *
+ * An iteration has a recorded result when it holds a status other than the
+ * seeded Untested one. An iteration recorded as Untested was not tested, so
+ * it never outvotes a real outcome.
+ *
  * Rollup rules (in order):
  *
- *   1. No iterations have a recorded result (all `statusId == null`)
- *      → return the FIRST "untested" status (isCompleted=false, !isSuccess,
+ *   1. No iterations have a recorded result
+ *      → return the Untested status when an iteration holds it, otherwise
+ *        the FIRST "untested" status (isCompleted=false, !isSuccess,
  *        !isFailure) ordered by `Status.order` asc.
  *
  *   2. Any iteration has `isFailure=true`
@@ -26,11 +31,14 @@
  *      the highest count. Tie-breaker: lowest `Status.order` wins.
  *
  * Status names are admin-defined and never consulted; only the
- * (isSuccess, isFailure, isCompleted) triplet and `Status.order` matter.
+ * (isSuccess, isFailure, isCompleted) triplet and `Status.order` matter,
+ * plus the Untested status's fixed system name.
  *
  * The function is PURE: no Prisma, no I/O. Callers pass the iteration
  * list and a Status lookup map keyed by id.
  */
+
+import { UNTESTED_STATUS_SYSTEM_NAME } from "~/utils/untestedStatus";
 
 export interface RollupStatus {
   id: number;
@@ -107,12 +115,16 @@ export function computeWorstOfStatus(
   iterations: RollupIteration[],
   statusMap: Map<number, RollupStatus>
 ): number | null {
-  // Iterations with a recorded result.
-  const recorded = iterations.filter((it) => it.statusId != null);
+  const holdsStatus = iterations.filter((it) => it.statusId != null);
+  const recorded = holdsStatus.filter(
+    (it) =>
+      statusMap.get(it.statusId as number)?.systemName !==
+      UNTESTED_STATUS_SYSTEM_NAME
+  );
 
-  // Rule 1: no recorded results — fall back to the first untested status.
+  // Rule 1: no recorded results. Any status still held is the Untested one.
   if (recorded.length === 0) {
-    return firstUntestedStatusId(statusMap);
+    return holdsStatus[0]?.statusId ?? firstUntestedStatusId(statusMap);
   }
 
   // Rule 2: any failure → dominant failure status.

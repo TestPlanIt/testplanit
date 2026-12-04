@@ -219,6 +219,36 @@ describe("computeWorstOfStatus — Rule 4: some recorded, no success/failure →
   });
 });
 
+describe("computeWorstOfStatus — an iteration recorded as Untested is not a result", () => {
+  it("lets a single real outcome win over any number of Untested iterations", () => {
+    const iters = [
+      iter(STATUSES.untestedA.id),
+      iter(STATUSES.untestedA.id),
+      iter(STATUSES.untestedA.id),
+      iter(STATUSES.blocked.id),
+    ];
+    expect(computeWorstOfStatus(iters, MAP)).toBe(STATUSES.blocked.id);
+  });
+
+  it("returns the Untested status when it is the only status held, even when another untested-shape status sorts first", () => {
+    const first = { ...STATUSES.untestedB, order: 0 };
+    const map = new Map<number, RollupStatus>(
+      [STATUSES.untestedA, first, STATUSES.passed].map((s) => [s.id, s])
+    );
+    const iters = [iter(STATUSES.untestedA.id), iter(null)];
+    expect(computeWorstOfStatus(iters, map)).toBe(STATUSES.untestedA.id);
+  });
+
+  it("matches the Untested status by system name, not by its flags", () => {
+    const iters = [
+      iter(STATUSES.untestedB.id),
+      iter(STATUSES.untestedA.id),
+      iter(STATUSES.untestedA.id),
+    ];
+    expect(computeWorstOfStatus(iters, MAP)).toBe(STATUSES.untestedB.id);
+  });
+});
+
 describe("computeWorstOfStatus — defensive cases", () => {
   it("ignores iterations whose statusId isn't in the statusMap", () => {
     const iterations = [
