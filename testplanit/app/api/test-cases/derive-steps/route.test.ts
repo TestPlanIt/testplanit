@@ -9,24 +9,38 @@ vi.mock("~/server/auth", () => ({
 
 vi.mock("~/lib/api-token-auth", () => ({
   extractBearerToken: vi.fn(),
-  authenticateApiToken: vi.fn(),
+  authenticateApiTokenForMethod: vi.fn(),
 }));
 
 vi.mock("~/lib/db", () => ({
   baseDb: {
+    projects: {
+      findFirst: vi.fn(),
+    },
+    testRuns: {
+      findFirst: vi.fn(),
+    },
     repositoryCases: {
       findMany: vi.fn(),
     },
   },
 }));
 
+vi.mock("~/lib/services/areaPermission", () => ({
+  userHasAreaPermission: vi.fn(),
+}));
+
 vi.mock("~/lib/services/llmStepDerivation", () => ({
   enqueueDeriveCaseSteps: vi.fn(),
 }));
 
-import { extractBearerToken, authenticateApiToken } from "~/lib/api-token-auth";
+import {
+  extractBearerToken,
+  authenticateApiTokenForMethod,
+} from "~/lib/api-token-auth";
 import { getServerAuthSession } from "~/server/auth";
 import { baseDb } from "~/lib/db";
+import { userHasAreaPermission } from "~/lib/services/areaPermission";
 import { enqueueDeriveCaseSteps } from "~/lib/services/llmStepDerivation";
 
 const mockSession = { user: { id: "user-123" } };
@@ -53,6 +67,9 @@ describe("POST /api/test-cases/derive-steps", () => {
     vi.clearAllMocks();
     vi.mocked(getServerAuthSession).mockResolvedValue(mockSession as never);
     vi.mocked(enqueueDeriveCaseSteps).mockResolvedValue(true);
+    vi.mocked(baseDb.projects.findFirst).mockResolvedValue({ id: 10 } as never);
+    vi.mocked(userHasAreaPermission).mockResolvedValue(true);
+    vi.mocked(baseDb.testRuns.findFirst).mockResolvedValue({ id: 99 } as never);
     // Both cases belong to the project by default.
     vi.mocked(baseDb.repositoryCases.findMany).mockResolvedValue([
       { id: 1 },
@@ -101,7 +118,7 @@ describe("POST /api/test-cases/derive-steps", () => {
   it("authenticates via API token when there is no session", async () => {
     vi.mocked(getServerAuthSession).mockResolvedValue(null as never);
     vi.mocked(extractBearerToken).mockReturnValue("tpi_xxx");
-    vi.mocked(authenticateApiToken).mockResolvedValue({
+    vi.mocked(authenticateApiTokenForMethod).mockResolvedValue({
       authenticated: true,
       userId: "token-user",
     } as never);
@@ -111,6 +128,99 @@ describe("POST /api/test-cases/derive-steps", () => {
     const arg = vi.mocked(enqueueDeriveCaseSteps).mock.calls[0][0];
     expect(arg.userId).toBe("token-user");
     expect(arg.overwrite).toBe(true);
+  });
+
+  it.each([
+    [
+      "READ_ONLY_TOKEN",
+      403,
+      "Token is read-only; write operations are not permitted.",
+    ],
+    ["INVALID_TOKEN", 401, "Invalid API token"],
+  ])(
+    "answers a token refused as %s with %s and enqueues nothing",
+    async (errorCode, status, error) => {
+      vi.mocked(getServerAuthSession).mockResolvedValue(null as never);
+      vi.mocked(extractBearerToken).mockReturnValue("tpi_xxx");
+      vi.mocked(authenticateApiTokenForMethod).mockResolvedValue({
+        authenticated: false,
+        error,
+        errorCode,
+      } as never);
+
+      const res = await POST(makeRequest(validBody));
+      expect(res.status).toBe(status);
+      await expect(res.json()).resolves.toEqual({ error, code: errorCode });
+      expect(baseDb.projects.findFirst).not.toHaveBeenCalled();
+      expect(enqueueDeriveCaseSteps).not.toHaveBeenCalled();
+    }
+  );
+
+  it("returns 403 and enqueues nothing without Add/Edit on the project's Test Case Repository", async () => {
+    vi.mocked(userHasAreaPermission).mockResolvedValue(false);
+
+    const res = await POST(makeRequest(validBody));
+    expect(res.status).toBe(403);
+    await expect(res.json()).resolves.toEqual({ error: "Forbidden" });
+    expect(userHasAreaPermission).toHaveBeenCalledWith(
+      "user-123",
+      10,
+      "TestCaseRepository",
+      "canAddEdit"
+    );
+    expect(baseDb.testRuns.findFirst).not.toHaveBeenCalled();
+    expect(baseDb.repositoryCases.findMany).not.toHaveBeenCalled();
+    expect(enqueueDeriveCaseSteps).not.toHaveBeenCalled();
+  });
+
+  it("checks the permission of the token's user", async () => {
+    vi.mocked(getServerAuthSession).mockResolvedValue(null as never);
+    vi.mocked(extractBearerToken).mockReturnValue("tpi_xxx");
+    vi.mocked(authenticateApiTokenForMethod).mockResolvedValue({
+      authenticated: true,
+      userId: "token-user",
+    } as never);
+    vi.mocked(userHasAreaPermission).mockResolvedValue(false);
+
+    const res = await POST(makeRequest(validBody));
+    expect(res.status).toBe(403);
+    await expect(res.json()).resolves.toEqual({ error: "Forbidden" });
+    expect(userHasAreaPermission).toHaveBeenCalledWith(
+      "token-user",
+      10,
+      "TestCaseRepository",
+      "canAddEdit"
+    );
+    expect(enqueueDeriveCaseSteps).not.toHaveBeenCalled();
+  });
+
+  it("returns 403 and enqueues nothing for a deleted or unknown project", async () => {
+    vi.mocked(baseDb.projects.findFirst).mockResolvedValue(null as never);
+
+    const res = await POST(makeRequest(validBody));
+    expect(res.status).toBe(403);
+    await expect(res.json()).resolves.toEqual({ error: "Forbidden" });
+    expect(baseDb.projects.findFirst).toHaveBeenCalledWith({
+      where: { id: 10, isDeleted: false },
+      select: { id: true },
+    });
+    expect(userHasAreaPermission).not.toHaveBeenCalled();
+    expect(baseDb.repositoryCases.findMany).not.toHaveBeenCalled();
+    expect(enqueueDeriveCaseSteps).not.toHaveBeenCalled();
+  });
+
+  it("returns 404 and enqueues nothing when the run is not one of the project's", async () => {
+    vi.mocked(baseDb.testRuns.findFirst).mockResolvedValue(null as never);
+
+    const res = await POST(makeRequest(validBody));
+    expect(res.status).toBe(404);
+    await expect(res.json()).resolves.toEqual({ error: "Test run not found" });
+    expect(baseDb.testRuns.findFirst).toHaveBeenCalledWith({
+      where: { id: 99, projectId: 10 },
+      select: { id: true },
+    });
+    expect(baseDb.repositoryCases.findMany).not.toHaveBeenCalled();
+    expect(enqueueDeriveCaseSteps).not.toHaveBeenCalled();
   });
 
   it("drops cases that do not belong to the project (cross-project guard)", async () => {

@@ -1,5 +1,6 @@
 import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
+import { getUserAccessibleProjects } from "~/app/actions/getUserAccessibleProjects";
 import { baseDb } from "~/lib/db";
 import { authOptions } from "~/server/auth";
 
@@ -12,9 +13,18 @@ export async function POST(request: Request) {
 
   try {
     const body = await request.json();
-    const { projectIds } = body as { projectIds: number[] };
+    const { projectIds: requestedIds } = body as { projectIds: number[] };
 
-    if (!Array.isArray(projectIds) || projectIds.length === 0) {
+    if (!Array.isArray(requestedIds) || requestedIds.length === 0) {
+      return NextResponse.json({ counts: {} });
+    }
+
+    // Counts are given only for projects the user can open.
+    const openProjectIds = new Set(
+      (await getUserAccessibleProjects(session.user.id)).map((p) => p.projectId)
+    );
+    const projectIds = requestedIds.filter((id) => openProjectIds.has(id));
+    if (projectIds.length === 0) {
       return NextResponse.json({ counts: {} });
     }
 

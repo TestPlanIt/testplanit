@@ -17,7 +17,12 @@ vi.mock("~/lib/db", () => ({
   },
 }));
 
+vi.mock("~/app/actions/getUserAccessibleProjects", () => ({
+  getUserAccessibleProjects: vi.fn(),
+}));
+
 import { getServerSession } from "next-auth";
+import { getUserAccessibleProjects } from "~/app/actions/getUserAccessibleProjects";
 import { baseDb } from "~/lib/db";
 
 describe("Project Issue Counts API Route", () => {
@@ -36,9 +41,15 @@ describe("Project Issue Counts API Route", () => {
     } as NextRequest;
   };
 
+  const openProjects = (projectIds: number[]) =>
+    projectIds.map((projectId) => ({ projectId }));
+
   beforeEach(() => {
     vi.clearAllMocks();
     (getServerSession as any).mockResolvedValue(mockSession);
+    (getUserAccessibleProjects as any).mockResolvedValue(
+      openProjects(Array.from({ length: 100 }, (_, i) => i + 1))
+    );
   });
 
   describe("Authentication", () => {
@@ -116,6 +127,55 @@ describe("Project Issue Counts API Route", () => {
 
       expect(response.status).toBe(200);
       expect(data.counts).toEqual({});
+      expect(baseDb.$queryRaw).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("Project access", () => {
+    it("counts only the projects the user can open and gives the others no key", async () => {
+      (getUserAccessibleProjects as any).mockResolvedValue(
+        openProjects([1, 3])
+      );
+      (baseDb.$queryRaw as any).mockResolvedValue([
+        { projectId: 1, issueCount: BigInt(5) },
+      ]);
+
+      const request = createRequest({ projectIds: [1, 2, 3] });
+      const response = await POST(request);
+      const data = await response.json();
+
+      expect(response.status).toBe(200);
+      expect(data).toEqual({ counts: { 1: 5, 3: 0 } });
+      expect(data.counts).not.toHaveProperty("2");
+      expect(getUserAccessibleProjects).toHaveBeenCalledWith("user-123");
+    });
+
+    it("leaves the projects the user cannot open out of the query", async () => {
+      (getUserAccessibleProjects as any).mockResolvedValue(
+        openProjects([1, 3])
+      );
+      (baseDb.$queryRaw as any).mockResolvedValue([]);
+
+      const request = createRequest({ projectIds: [1, 2, 3] });
+      await POST(request);
+
+      expect(baseDb.$queryRaw).toHaveBeenCalledOnce();
+      const queriedIds = (baseDb.$queryRaw as any).mock.calls[0].slice(1);
+      expect(queriedIds.length).toBeGreaterThan(0);
+      for (const ids of queriedIds) {
+        expect(ids).toEqual([1, 3]);
+      }
+    });
+
+    it("answers with no counts and runs no query when the user can open none of the projects", async () => {
+      (getUserAccessibleProjects as any).mockResolvedValue(openProjects([7]));
+
+      const request = createRequest({ projectIds: [1, 2, 3] });
+      const response = await POST(request);
+      const data = await response.json();
+
+      expect(response.status).toBe(200);
+      expect(data).toEqual({ counts: {} });
       expect(baseDb.$queryRaw).not.toHaveBeenCalled();
     });
   });

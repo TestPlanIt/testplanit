@@ -66,7 +66,7 @@ export async function POST(request: Request) {
     } = body;
 
     // Use runIds if provided (multi-config), otherwise use single runId
-    const effectiveRunIds =
+    const requestedRunIds =
       runIds && runIds.length > 0 ? runIds : runId ? [runId] : [];
 
     if (!projectId || isNaN(projectId)) {
@@ -92,6 +92,18 @@ export async function POST(request: Request) {
     if (!hasAccess) {
       return NextResponse.json({ error: "Access denied" }, { status: 403 });
     }
+
+    // The check above covers this project only, so runs of any other are
+    // left out.
+    const effectiveRunIds =
+      requestedRunIds.length === 0
+        ? []
+        : (
+            await baseDb.testRuns.findMany({
+              where: { id: { in: requestedRunIds }, projectId },
+              select: { id: true },
+            })
+          ).map((run) => run.id);
 
     // HARD BRANCH (spec §8): predicates/searchCaseIds present → the
     // filter-aware facet engine; absent → the legacy path below, unchanged

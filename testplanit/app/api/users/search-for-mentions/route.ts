@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { userHasProjectAccess } from "~/lib/services/projectAccess";
 import { getServerAuthSession } from "~/server/auth";
 import { db } from "~/server/db";
 
@@ -23,6 +24,10 @@ export async function GET(request: NextRequest) {
 
   if (isNaN(projectId)) {
     return NextResponse.json({ error: "Invalid projectId" }, { status: 400 });
+  }
+
+  if (!(await userHasProjectAccess(session.user, projectId))) {
+    return NextResponse.json({ error: "Project not found" }, { status: 404 });
   }
 
   try {

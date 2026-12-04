@@ -3,6 +3,7 @@ import { baseDb } from "@/lib/db";
 import { getServerSession } from "next-auth";
 import { NextRequest, NextResponse } from "next/server";
 import { withAuditContext } from "~/lib/auditContextWrappers";
+import { userHasProjectAccess } from "~/lib/services/projectAccess";
 import { authOptions } from "~/server/auth";
 
 export const POST = withAuditContext(
@@ -136,6 +137,15 @@ export const POST = withAuditContext(
           },
         },
       });
+
+      // The issue is readable from every project, its home project only by
+      // users who can open it.
+      if (
+        updatedIssue?.project &&
+        !(await userHasProjectAccess(session.user, updatedIssue.project.id))
+      ) {
+        updatedIssue.project = null;
+      }
 
       return NextResponse.json({
         success: true,

@@ -85,6 +85,60 @@ describe("GET /api/repository/copy-move/status/[jobId]", () => {
     expect(data.error).toBe("Job not found");
   });
 
+  it("returns 404 for a job another user started, without reading its state", async () => {
+    (getServerSession as any).mockResolvedValue({ user: { id: "user-2" } });
+    const mockJob = createMockJob({
+      data: { tenantId: "tenant-1", userId: "user-1" },
+    });
+    const mockQueue = { getJob: vi.fn().mockResolvedValue(mockJob) };
+    (getCopyMoveQueue as any).mockReturnValue(mockQueue);
+
+    const response = await GET({} as Request, {
+      params: createMockParams("job-123"),
+    });
+    const data = await response.json();
+
+    expect(response.status).toBe(404);
+    expect(data).toEqual({ error: "Job not found" });
+    expect(mockQueue.getJob).toHaveBeenCalledWith("job-123");
+    expect(mockJob.getState).not.toHaveBeenCalled();
+  });
+
+  it("returns 404 for a job that names no user", async () => {
+    (getServerSession as any).mockResolvedValue({ user: { id: "user-1" } });
+    const mockJob = createMockJob({ data: { tenantId: "tenant-1" } });
+    const mockQueue = { getJob: vi.fn().mockResolvedValue(mockJob) };
+    (getCopyMoveQueue as any).mockReturnValue(mockQueue);
+
+    const response = await GET({} as Request, {
+      params: createMockParams("job-123"),
+    });
+    const data = await response.json();
+
+    expect(response.status).toBe(404);
+    expect(data).toEqual({ error: "Job not found" });
+    expect(mockJob.getState).not.toHaveBeenCalled();
+  });
+
+  it("returns the job to the user who started it", async () => {
+    (getServerSession as any).mockResolvedValue({ user: { id: "user-1" } });
+    const mockJob = createMockJob({
+      data: { tenantId: "tenant-1", userId: "user-1" },
+    });
+    const mockQueue = { getJob: vi.fn().mockResolvedValue(mockJob) };
+    (getCopyMoveQueue as any).mockReturnValue(mockQueue);
+
+    const response = await GET({} as Request, {
+      params: createMockParams("job-123"),
+    });
+    const data = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(data.jobId).toBe("job-123");
+    expect(data.state).toBe("completed");
+    expect(mockJob.getState).toHaveBeenCalledTimes(1);
+  });
+
   it("returns 404 when job belongs to different tenant (multi-tenant isolation)", async () => {
     (getServerSession as any).mockResolvedValue({ user: { id: "user-1" } });
     (isMultiTenantMode as any).mockReturnValue(true);

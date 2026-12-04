@@ -1,8 +1,11 @@
 import { baseDb } from "@/lib/db";
-import { ProjectAccessType } from "~/zenstack/models";
 import { getServerSession } from "next-auth";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod/v4";
+import {
+  readableIssueIds,
+  userHasProjectAccess,
+} from "~/lib/services/projectAccess";
 import { authOptions } from "~/server/auth";
 import {
   getElasticsearchClient,
@@ -283,60 +286,7 @@ export async function POST(request: NextRequest) {
     const { projectId, testRunMetadata, clarification, countOnly } =
       parseResult.data;
 
-    // Verify user has access to the project and check for active LLM integration
-    const isAdmin = session.user.access === "ADMIN";
-    const isProjectAdmin = session.user.access === "PROJECTADMIN";
-
-    const projectAccessWhere = isAdmin
-      ? { id: projectId, isDeleted: false }
-      : {
-          id: projectId,
-          isDeleted: false,
-          OR: [
-            {
-              userPermissions: {
-                some: {
-                  userId: session.user.id,
-                  accessType: { not: ProjectAccessType.NO_ACCESS },
-                },
-              },
-            },
-            {
-              groupPermissions: {
-                some: {
-                  group: {
-                    assignedUsers: {
-                      some: {
-                        userId: session.user.id,
-                      },
-                    },
-                  },
-                  accessType: { not: ProjectAccessType.NO_ACCESS },
-                },
-              },
-            },
-            {
-              defaultAccessType: ProjectAccessType.GLOBAL_ROLE,
-            },
-            ...(isProjectAdmin
-              ? [
-                  {
-                    assignedUsers: {
-                      some: {
-                        userId: session.user.id,
-                      },
-                    },
-                  },
-                ]
-              : []),
-          ],
-        };
-
-    const project = await baseDb.projects.findFirst({
-      where: projectAccessWhere,
-    });
-
-    if (!project) {
+    if (!(await userHasProjectAccess(session.user, projectId))) {
       return NextResponse.json(
         { error: "Project not found or access denied" },
         { status: 404 }
@@ -354,10 +304,14 @@ export async function POST(request: NextRequest) {
 
     // Fetch linked issue details (needed for keyword extraction in both count and actual call)
     let issues: IssueData[] = [];
-    if (testRunMetadata.linkedIssueIds.length > 0) {
+    const linkedIssueIds = await readableIssueIds(
+      session.user,
+      testRunMetadata.linkedIssueIds
+    );
+    if (linkedIssueIds.length > 0) {
       const issueRecords = await baseDb.issue.findMany({
         where: {
-          id: { in: testRunMetadata.linkedIssueIds },
+          id: { in: linkedIssueIds },
           isDeleted: false,
         },
         select: {
