@@ -900,10 +900,61 @@ describeIntegration("model API write checks hold for every write shape", () => {
       expect(await elapsedOf(fx.oldResultId)).toBeNull();
     });
 
-    it("still lets results be soft-deleted in bulk", async () => {
+    it.each([
+      [
+        "in bulk",
+        (db: PolicyDb) =>
+          db.testRunResults.updateMany({
+            where: { id: fx.oldResultId },
+            data: { isDeleted: true },
+          }),
+      ],
+      [
+        "as removing its case from the run does it",
+        (db: PolicyDb) =>
+          db.testRunResults.updateMany({
+            where: {
+              isDeleted: false,
+              testRunCase: { testRunId: fx.runId },
+            },
+            data: { isDeleted: true },
+          }),
+      ],
+      [
+        "through the run case",
+        (db: PolicyDb) =>
+          db.testRunCases.update({
+            where: { id: fx.runCaseId },
+            data: {
+              results: {
+                updateMany: {
+                  where: { id: fx.oldResultId },
+                  data: { isDeleted: true },
+                },
+              },
+            },
+          }),
+      ],
+    ])(
+      "does not let a result be deleted after the window: %s",
+      async (_label, write) => {
+        const { error, rejection } = await throughModelApi(fx.editor, write);
+
+        expect(error).not.toBeNull();
+        expect(rejection).toEqual({ code: "EDIT_WINDOW_EXPIRED" });
+        for (const id of [fx.oldResultId, fx.freshResultId]) {
+          const row = await raw.testRunResults.findUniqueOrThrow({
+            where: { id },
+          });
+          expect(row.isDeleted).toBe(false);
+        }
+      }
+    );
+
+    it("lets a result be deleted while its window is open", async () => {
       const { error, rejection } = await throughModelApi(fx.editor, (db) =>
         db.testRunResults.updateMany({
-          where: { id: fx.oldResultId },
+          where: { id: fx.freshResultId },
           data: { isDeleted: true },
         })
       );
@@ -911,12 +962,20 @@ describeIntegration("model API write checks hold for every write shape", () => {
       expect(error).toBeNull();
       expect(rejection).toBeUndefined();
       const row = await raw.testRunResults.findUniqueOrThrow({
-        where: { id: fx.oldResultId },
+        where: { id: fx.freshResultId },
       });
       expect(row.isDeleted).toBe(true);
+      await raw.testRunResults.update({
+        where: { id: fx.freshResultId },
+        data: { isDeleted: false },
+      });
     });
 
     it("does not let a deleted result be restored after the window", async () => {
+      await raw.testRunResults.update({
+        where: { id: fx.oldResultId },
+        data: { isDeleted: true },
+      });
       const { error, rejection } = await throughModelApi(fx.editor, (db) =>
         db.testRunResults.updateMany({
           where: { id: fx.oldResultId },
