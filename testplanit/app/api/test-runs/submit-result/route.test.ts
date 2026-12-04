@@ -529,6 +529,26 @@ describe("Submit Result API Route", () => {
     expect(txMocks.repositoryCases.update).not.toHaveBeenCalled();
   });
 
+  it("leaves a HYBRID run case not completed when the result is recorded as Untested", async () => {
+    (baseDb.testRunCases.findFirst as any).mockResolvedValue({
+      ...baseRunCase,
+      testRun: { ...baseRunCase.testRun, testRunType: "HYBRID" },
+    });
+    txMocks.status.findUnique.mockResolvedValue({ systemName: "untested" });
+
+    const response = await POST(createRequest(validBody));
+
+    expect(response.status).toBe(200);
+    expect(txMocks.status.findUnique).toHaveBeenCalledWith({
+      where: { id: 2 },
+      select: { systemName: true },
+    });
+    expect(txMocks.testRunCases.update).toHaveBeenCalledWith({
+      where: { id: 10 },
+      data: { statusId: 2, isCompleted: false, completedAt: null },
+    });
+  });
+
   it("stores plain-string notes as a Tiptap document, one paragraph per line", async () => {
     const response = await POST(
       createRequest({ ...validBody, notes: "Badge shown.\nRetried once." })

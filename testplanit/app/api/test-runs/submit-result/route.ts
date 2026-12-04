@@ -12,6 +12,7 @@ import { baseDb } from "~/lib/db";
 import { isTiptapEmpty } from "~/lib/tiptap/isTiptapEmpty";
 import { normalizeTiptapInput } from "~/lib/tiptap/normalizeTiptapInput";
 import { captureAuditEvent } from "~/lib/services/auditLog";
+import { runCaseCompletionStamp } from "~/lib/services/hybridRunProjection";
 import {
   failsIssueOnFailureGate,
   hasMissingRequiredResultField,
@@ -657,16 +658,19 @@ const handlePOST = withAuditContext(async (req: NextRequest) => {
         // same, or a later manual result leaves isCompleted/completedAt
         // describing the earlier automated one.
         const isHybridRun = runCase.testRun.testRunType === "HYBRID";
+        const completion = isHybridRun
+          ? runCaseCompletionStamp(
+              await tx.status.findUnique({
+                where: { id: input.statusId },
+                select: { systemName: true },
+              })
+            )
+          : {};
         await tx.testRunCases.update({
           where: {
             id: input.testRunCaseId,
           },
-          data: {
-            statusId: input.statusId,
-            ...(isHybridRun
-              ? { isCompleted: true, completedAt: new Date() }
-              : {}),
-          },
+          data: { statusId: input.statusId, ...completion },
         });
       }
 

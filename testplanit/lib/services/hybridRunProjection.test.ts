@@ -2,11 +2,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   projectJUnitResultOntoRunCase,
   promoteRunToHybrid,
+  runCaseCompletionStamp,
 } from "./hybridRunProjection";
 
 function makeClient(overrides: {
   run?: { id: number; testRunType: string; isDeleted?: boolean } | null;
   runCase?: { id: number; totalIterations: number } | null;
+  statusSystemName?: string;
 }) {
   return {
     testRuns: {
@@ -34,6 +36,11 @@ function makeClient(overrides: {
         ),
       update: vi.fn().mockResolvedValue({}),
     },
+    status: {
+      findUnique: vi.fn().mockResolvedValue({
+        systemName: overrides.statusSystemName ?? "passed",
+      }),
+    },
   };
 }
 
@@ -50,6 +57,23 @@ describe("promoteRunToHybrid", () => {
 
     client.testRuns.updateMany.mockResolvedValueOnce({ count: 0 });
     await expect(promoteRunToHybrid(client, 7)).resolves.toBe(false);
+  });
+});
+
+describe("runCaseCompletionStamp", () => {
+  it("completes the case for any status but the Untested one", () => {
+    expect(runCaseCompletionStamp({ systemName: "passed" })).toEqual({
+      isCompleted: true,
+      completedAt: expect.any(Date),
+    });
+    expect(runCaseCompletionStamp({ systemName: "untested" })).toEqual({
+      isCompleted: false,
+      completedAt: null,
+    });
+  });
+
+  it("completes the case when the status could not be read", () => {
+    expect(runCaseCompletionStamp(null).isCompleted).toBe(true);
   });
 });
 
@@ -72,6 +96,20 @@ describe("projectJUnitResultOntoRunCase", () => {
         isCompleted: true,
         completedAt: expect.any(Date),
       },
+    });
+  });
+
+  it("leaves the run-case not completed when the result is recorded as Untested", async () => {
+    const client = makeClient({ statusSystemName: "untested" });
+    await projectJUnitResultOntoRunCase(client, RESULT);
+
+    expect(client.status.findUnique).toHaveBeenCalledWith({
+      where: { id: 5 },
+      select: { systemName: true },
+    });
+    expect(client.testRunCases.update).toHaveBeenCalledWith({
+      where: { id: 99 },
+      data: { statusId: 5, isCompleted: false, completedAt: null },
     });
   });
 

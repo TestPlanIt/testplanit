@@ -16,7 +16,10 @@ import { baseDb } from "@/lib/db";
 import { ApplicationArea, JUnitResultType, RepositoryCaseSource, TestRunType, WorkflowScope } from "~/zenstack/models";
 import { NextRequest } from "next/server";
 import { MANUAL_TEST_RUN_TYPES } from "~/utils/testResultTypes";
-import { promoteRunToHybrid } from "~/lib/services/hybridRunProjection";
+import {
+  promoteRunToHybrid,
+  runCaseCompletionStamp,
+} from "~/lib/services/hybridRunProjection";
 import { markExecutionResultsReceived } from "~/lib/execution/service";
 import { authenticateApiTokenForMethod } from "~/lib/api-token-auth";
 import {
@@ -1227,8 +1230,7 @@ const handlePOST = withAuditContext(async (request: NextRequest) => {
                       where: { id: testRunCase.id },
                       data: {
                         statusId: matchingStatus.id,
-                        isCompleted: true,
-                        completedAt: new Date(),
+                        ...runCaseCompletionStamp(matchingStatus),
                       },
                     });
                   }
