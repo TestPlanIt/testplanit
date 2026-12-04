@@ -13,6 +13,7 @@ import {
   collectPanelSessionIds,
   collectPanelTestRunIds,
   loadPanelRunSummaries,
+  panelIssueWhere,
 } from "./jiraForgePanel";
 
 const issue = (links: Record<string, unknown>) => ({
@@ -22,6 +23,20 @@ const issue = (links: Record<string, unknown>) => ({
   sessions: [],
   sessionResults: [],
   ...links,
+});
+
+describe("panelIssueWhere", () => {
+  it("matches the issue by key or id, in the one integration it is asked for", () => {
+    expect(panelIssueWhere("PROJ-1", "1000", 2)).toEqual({
+      OR: [
+        { name: "PROJ-1" },
+        { externalId: "1000" },
+        { externalKey: "PROJ-1" },
+      ],
+      integrationId: 2,
+      integration: { provider: "JIRA" },
+    });
+  });
 });
 
 describe("collectPanelTestRunIds", () => {

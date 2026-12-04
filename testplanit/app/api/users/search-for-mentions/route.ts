@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getEnhancedDb } from "~/lib/auth/utils";
 import { userHasProjectAccess } from "~/lib/services/projectAccess";
 import { getServerAuthSession } from "~/server/auth";
 import { db } from "~/server/db";
@@ -78,8 +79,11 @@ export async function GET(request: NextRequest) {
       project.defaultAccessType === "GLOBAL_ROLE" ||
       project.defaultAccessType === "SPECIFIC_ROLE";
 
-    // Search for users matching the query
-    const users = await db.user.findMany({
+    // Searched through the caller's own client, so the result holds only the
+    // users the access rules let them see: the people they share a project
+    // with.
+    const callerDb = await getEnhancedDb(session);
+    const users = await callerDb.user.findMany({
       where: {
         AND: [
           {

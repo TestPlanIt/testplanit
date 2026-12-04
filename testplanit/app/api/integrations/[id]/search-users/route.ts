@@ -6,6 +6,7 @@ import {
 } from "~/lib/integrations/errors";
 import { getServerSession } from "next-auth/next";
 import { NextRequest, NextResponse } from "next/server";
+import { userCanUseIntegration } from "~/lib/services/projectAccess";
 import { authOptions } from "~/server/auth";
 
 export async function GET(
@@ -40,6 +41,15 @@ export async function GET(
     });
 
     if (!integration) {
+      return NextResponse.json(
+        { error: "Integration not found" },
+        { status: 404 }
+      );
+    }
+
+    // The lookup runs on the integration's connection, so the caller has to
+    // be someone who can open a project that uses it.
+    if (!(await userCanUseIntegration(session.user, integrationId))) {
       return NextResponse.json(
         { error: "Integration not found" },
         { status: 404 }

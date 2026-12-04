@@ -316,12 +316,47 @@ export async function assertBulkReviewGatePasses(
     select: { id: true, entityId: true, toStateId: true },
   });
 
+  return evaluateBulkReviewGate({
+    entityType,
+    entities: forward,
+    toStateId,
+    targetOrder: targetState.order,
+    gatedStates: reachableGates,
+    approvals: approvals as Array<{
+      id: string;
+      entityId: number;
+      toStateId: number;
+    }>,
+  });
+}
+
+/**
+ * The decision of {@link assertBulkReviewGatePasses}, from rows already
+ * loaded: which approvals the transitions spend, or the first one missing.
+ * It filters for itself, so it can be given every entity, every gated state
+ * of the scope and every unconsumed approval of those entities.
+ *
+ * Callers that cannot use a model client (the ORM plugin, which may only run
+ * raw SQL on the write's own connection) load the rows and call this.
+ */
+export function evaluateBulkReviewGate(input: {
+  entityType: ReviewEntityType;
+  entities: ReadonlyArray<{ id: number; currentStateOrder: number | null }>;
+  toStateId: number;
+  targetOrder: number;
+  gatedStates: ReadonlyArray<{ id: number; order: number }>;
+  approvals: ReadonlyArray<{ id: string; entityId: number; toStateId: number }>;
+}): { approvedRequestIds: string[] } | null {
+  const { entityType, toStateId, targetOrder } = input;
+  const forward = input.entities.filter(
+    (e) => e.currentStateOrder === null || e.currentStateOrder < targetOrder
+  );
+  const reachableGates = input.gatedStates.filter(
+    (g) => g.order <= targetOrder
+  );
+
   const approvalsByEntity = new Map<number, Map<number, string>>();
-  for (const a of approvals as Array<{
-    id: string;
-    entityId: number;
-    toStateId: number;
-  }>) {
+  for (const a of input.approvals) {
     let inner = approvalsByEntity.get(a.entityId);
     if (!inner) {
       inner = new Map();
@@ -337,7 +372,7 @@ export async function assertBulkReviewGatePasses(
       const inPath =
         (entity.currentStateOrder === null ||
           entity.currentStateOrder < gate.order) &&
-        gate.order <= targetState.order;
+        gate.order <= targetOrder;
       if (!inPath) continue;
       const approvalId = entityApprovals?.get(gate.id);
       if (!approvalId) {
@@ -865,23 +900,58 @@ export async function resolveCreateStateRemap(
     },
     orderBy: { order: "asc" },
   });
+  const gatedInScope = await tx.workflows.findMany({
+    where: { isDeleted: false, scope, requiresReview: true },
+    select: { order: true },
+  });
 
-  const firstGatedOrder = workflows
-    .filter((w) => w.requiresReview === true)
-    .reduce<number | null>(
-      (acc, w) => (acc === null || w.order < acc ? w.order : acc),
-      null
-    );
+  return pickCreateState(
+    workflows,
+    candidateStateId,
+    gatedInScope.map((state) => state.order)
+  );
+}
+
+/**
+ * The decision of {@link resolveCreateStateRemap}, from the project's enabled
+ * states of the scope: the candidate when it may stand, else the default
+ * state (null when the project has none).
+ *
+ * The first gate is the lowest among the project's own gated states and
+ * `gatedOrdersInScope`, the orders of every gated state of the scope. A state
+ * change is judged against all of those, whether the project uses them or
+ * not, so a create is too.
+ *
+ * A candidate that is not one of the project's states never stands while a
+ * state needs review. It could be a state of another scope, or one the
+ * project does not use, placed anywhere in the order: a record created in it
+ * would count as already past the gate, and its next move into a gated state
+ * as a move backwards.
+ */
+export function pickCreateState(
+  workflows: ReadonlyArray<{
+    id: number;
+    order: number;
+    isDefault: boolean;
+    requiresReview: boolean;
+  }>,
+  candidateStateId: number,
+  gatedOrdersInScope: ReadonlyArray<number> = []
+): number | null {
+  const firstGatedOrder = [
+    ...workflows.filter((w) => w.requiresReview === true).map((w) => w.order),
+    ...gatedOrdersInScope,
+  ].reduce<number | null>(
+    (acc, order) => (acc === null || order < acc ? order : acc),
+    null
+  );
 
   if (firstGatedOrder === null) {
     return candidateStateId;
   }
 
   const candidate = workflows.find((w) => w.id === candidateStateId);
-  if (!candidate) {
-    return candidateStateId;
-  }
-  if (candidate.order < firstGatedOrder) {
+  if (candidate && candidate.order < firstGatedOrder) {
     return candidateStateId;
   }
 

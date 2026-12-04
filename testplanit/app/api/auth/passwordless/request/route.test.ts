@@ -218,6 +218,16 @@ describe("anti-enumeration (ACCEPTANCE #7)", () => {
     await flush();
     expect(sendPasswordlessEmail).not.toHaveBeenCalled();
   });
+
+  it("does not email deleted accounts either", async () => {
+    userFindUnique.fn = async () => ({ ...activeUser, isDeleted: true });
+    const res = await POST(
+      makePost({ email: "deleted@example.com", csrfToken: CSRF_TOKEN })
+    );
+    expect(res.status).toBe(200);
+    await flush();
+    expect(sendPasswordlessEmail).not.toHaveBeenCalled();
+  });
 });
 
 describe("verifier cookie", () => {

@@ -2,8 +2,8 @@
  * Who may complete a given test run — the recipient set for the
  * "ready to complete" notification.
  *
- * This must agree with the completion gate (lib/services/completionGate.ts)
- * and therefore with the UI, so it resolves the same ladder rather than
+ * This must agree with the completion check the model API makes
+ * (lib/zenstack-plugins/writeGatePlugin.ts) and therefore with the UI, so it resolves the same ladder rather than
  * approximating it: the candidate pool is the project's effective membership,
  * and each candidate's effective role is looked up and tested for `canClose`.
  *

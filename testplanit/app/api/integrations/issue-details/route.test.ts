@@ -21,6 +21,10 @@ vi.mock("@/lib/integrations/IntegrationManager", () => ({
   },
 }));
 
+vi.mock("~/lib/services/projectAccess", () => ({
+  userCanReadTrackerIssue: vi.fn(),
+}));
+
 vi.mock("@/lib/integrations/services/SyncService", () => ({
   syncService: {
     _resolveGitHubIssueIdForSync: vi.fn(),
@@ -31,6 +35,7 @@ import { baseDb } from "@/lib/db";
 import { IntegrationManager } from "@/lib/integrations/IntegrationManager";
 import { syncService } from "@/lib/integrations/services/SyncService";
 import { getServerSession } from "next-auth/next";
+import { userCanReadTrackerIssue } from "~/lib/services/projectAccess";
 
 import { GET } from "./route";
 
@@ -72,6 +77,7 @@ describe("GET /api/integrations/issue-details", () => {
     vi.clearAllMocks();
     vi.spyOn(console, "error").mockImplementation(() => {});
     (getServerSession as any).mockResolvedValue({ user: { id: "user-1" } });
+    (userCanReadTrackerIssue as any).mockResolvedValue(true);
     getIssue = vi.fn().mockResolvedValue(githubIssue);
     (IntegrationManager.getInstance as any).mockReturnValue({
       getAdapter: vi.fn().mockResolvedValue({ getIssue }),
@@ -96,6 +102,24 @@ describe("GET /api/integrations/issue-details", () => {
     expect(
       (await GET(createRequest({ issueKey: "#7", integrationId: "x" }))).status
     ).toBe(400);
+  });
+
+  it("answers 404 and asks the tracker nothing for an issue the user may not read", async () => {
+    (userCanReadTrackerIssue as any).mockResolvedValue(false);
+
+    const response = await GET(
+      createRequest({ issueKey: "SECRET-1", integrationId: "3" })
+    );
+
+    expect(response.status).toBe(404);
+    expect(await response.json()).toEqual({ error: "Issue not found" });
+    expect(userCanReadTrackerIssue).toHaveBeenCalledWith(
+      { id: "user-1" },
+      3,
+      "SECRET-1"
+    );
+    expect(findUnique).not.toHaveBeenCalled();
+    expect(getIssue).not.toHaveBeenCalled();
   });
 
   it("returns 404 for an integration that is missing or inactive", async () => {

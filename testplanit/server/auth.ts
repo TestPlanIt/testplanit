@@ -256,6 +256,7 @@ async function getDynamicProviders() {
                   const magicLinkUserSelect = {
                     id: true,
                     isActive: true,
+                    isDeleted: true,
                     userPreferences: { select: { locale: true } },
                   } as const;
                   const user = await db.user
@@ -278,9 +279,9 @@ async function getDynamicProviders() {
                       return null;
                     });
 
-                  // Only send email if user exists and is active
+                  // Only send email if the user exists, is active and is not deleted
                   // This prevents email enumeration attacks
-                  if (!user || !user.isActive) {
+                  if (!user || !user.isActive || user.isDeleted) {
                     // Return successfully without sending email (prevents enumeration)
                     return Promise.resolve();
                   }
@@ -374,6 +375,7 @@ export async function getAuthOptions(): Promise<NextAuthOptions> {
             select: {
               passwordChangedAt: true,
               isActive: true,
+              isDeleted: true,
               emailVerified: true,
               authMethod: true,
             },
@@ -400,11 +402,14 @@ export async function getAuthOptions(): Promise<NextAuthOptions> {
             }
           }
 
-          // Mid-session deactivation guard, across ALL authMethods —
-          // credential, SSO, and identity-source-provisioned users alike. A
-          // missing row does NOT short-circuit (a deleted user is a separate
-          // concern handled by the existing not-found behavior downstream).
-          if (freshUser && freshUser.isActive === false) {
+          // Mid-session guard, across ALL authMethods — credential, SSO, and
+          // identity-source-provisioned users alike: the account was deactivated
+          // or deleted, or its row is gone.
+          if (
+            !freshUser ||
+            freshUser.isActive === false ||
+            freshUser.isDeleted
+          ) {
             return {} as Session;
           }
 
@@ -444,6 +449,7 @@ export async function getAuthOptions(): Promise<NextAuthOptions> {
             id: true,
             authMethod: true,
             isActive: true,
+            isDeleted: true,
             email: true,
             name: true,
           } as const;
@@ -460,11 +466,11 @@ export async function getAuthOptions(): Promise<NextAuthOptions> {
               })))
             : null;
 
-          // Prevent inactive users from signing in
-          if (dbUser && !dbUser.isActive) {
-            // Audit failed login - inactive user
+          // Prevent inactive and deleted users from signing in
+          if (dbUser && (!dbUser.isActive || dbUser.isDeleted)) {
+            // Audit failed login - inactive or deleted user
             auditAuthEvent("LOGIN_FAILED", dbUser.id, user.email || "", {
-              reason: "user_inactive",
+              reason: dbUser.isDeleted ? "user_deleted" : "user_inactive",
               provider: account?.provider,
             }).catch(console.error);
             // Add delay for timing attack protection (make it look like we're processing)
@@ -541,12 +547,13 @@ export async function getAuthOptions(): Promise<NextAuthOptions> {
           select: {
             authMethod: true,
             isActive: true,
+            isDeleted: true,
             email: true,
           },
         });
 
-        // Prevent inactive users from signing in
-        if (dbUser && !dbUser.isActive) {
+        // Prevent inactive and deleted users from signing in
+        if (dbUser && (!dbUser.isActive || dbUser.isDeleted)) {
           // Already audited in authorize function
           return false;
         }
@@ -786,6 +793,7 @@ export const authOptions: NextAuthOptions = {
           select: {
             passwordChangedAt: true,
             isActive: true,
+            isDeleted: true,
             emailVerified: true,
             authMethod: true,
           },
@@ -812,11 +820,10 @@ export const authOptions: NextAuthOptions = {
           }
         }
 
-        // Mid-session deactivation guard, across ALL authMethods — credential,
-        // SSO, and identity-source-provisioned users alike. A missing row does
-        // NOT short-circuit (a deleted user is a separate concern handled by the
-        // existing not-found behavior downstream).
-        if (freshUser && freshUser.isActive === false) {
+        // Mid-session guard, across ALL authMethods — credential, SSO, and
+        // identity-source-provisioned users alike: the account was deactivated
+        // or deleted, or its row is gone.
+        if (!freshUser || freshUser.isActive === false || freshUser.isDeleted) {
           return {} as Session;
         }
 
@@ -856,6 +863,7 @@ export const authOptions: NextAuthOptions = {
           id: true,
           authMethod: true,
           isActive: true,
+          isDeleted: true,
           email: true,
           twoFactorEnabled: true,
         } as const;
@@ -872,8 +880,8 @@ export const authOptions: NextAuthOptions = {
             })))
           : null;
 
-        // Prevent inactive users from signing in
-        if (dbUser && !dbUser.isActive) {
+        // Prevent inactive and deleted users from signing in
+        if (dbUser && (!dbUser.isActive || dbUser.isDeleted)) {
           // Add delay for timing attack protection (make it look like we're processing)
           if (account?.provider === "email") {
             await new Promise((resolve) => setTimeout(resolve, 3000));
@@ -933,12 +941,13 @@ export const authOptions: NextAuthOptions = {
         select: {
           authMethod: true,
           isActive: true,
+          isDeleted: true,
           email: true,
         },
       });
 
-      // Prevent inactive users from signing in
-      if (dbUser && !dbUser.isActive) {
+      // Prevent inactive and deleted users from signing in
+      if (dbUser && (!dbUser.isActive || dbUser.isDeleted)) {
         return false;
       }
 
@@ -1241,6 +1250,7 @@ function authorize(db: DbClient) {
       name: true,
       password: true,
       isActive: true,
+      isDeleted: true,
       twoFactorEnabled: true,
       authMethod: true,
       failedLoginAttempts: true,
@@ -1267,11 +1277,11 @@ function authorize(db: DbClient) {
       }).catch(console.error);
       return null;
     }
-    // Check if user is active
-    if (!maybeUser.isActive) {
-      // Audit failed login - inactive user
+    // Check that the account is active and not deleted
+    if (!maybeUser.isActive || maybeUser.isDeleted) {
+      // Audit failed login - inactive or deleted user
       auditAuthEvent("LOGIN_FAILED", maybeUser.id, credentials.email, {
-        reason: "user_inactive",
+        reason: maybeUser.isDeleted ? "user_deleted" : "user_inactive",
       }).catch(console.error);
       return null;
     }

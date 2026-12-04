@@ -1,5 +1,9 @@
 import { expect, test } from "../../fixtures";
 import { SigninPage } from "../../page-objects/signin.page";
+import {
+  sameOriginRequestHeaders,
+  signInSecondaryContext,
+} from "../../utils/secondary-context-login";
 
 /**
  * Sign-in and Sign-out E2E Tests
@@ -9,6 +13,8 @@ import { SigninPage } from "../../page-objects/signin.page";
  * - Invalid credentials show error and stay on signin
  * - Non-existent email shows error
  * - Deactivated user cannot sign in
+ * - Deleted user cannot sign in, and deleting or purging a signed-in user ends
+ *   their session
  * - Sign-out clears session and redirects to signin
  * - Session persists across page refresh
  *
@@ -217,6 +223,170 @@ test.describe("Sign In and Sign Out", () => {
         });
       } finally {
         if (userId) await api.deleteUser(userId);
+      }
+    });
+  });
+
+  // Deleted user tests: the admin storageState drives the API, and the user
+  // signs in from a clean browser context of their own.
+  test.describe("Deleted user access", () => {
+    const testPassword = "TestPassword123!";
+
+    test("Deleted user cannot sign in", async ({ page, api, baseURL }) => {
+      const testEmail = `signin-deleted-${Date.now()}@example.com`;
+      const signinPage = new SigninPage(page);
+
+      const created = await api.createUser({
+        name: "SignIn Deleted Test",
+        email: testEmail,
+        password: testPassword,
+        access: "USER",
+      });
+
+      await test.step("Delete the user", async () => {
+        // Requires an admin session in the request fixture.
+        await api.updateUser({
+          userId: created.data.id,
+          data: { isDeleted: true },
+        });
+      });
+
+      await test.step("Sign in as the deleted user from a clean session", async () => {
+        await page.context().clearCookies();
+        await signinPage.goto();
+        await signinPage.fillCredentials(testEmail, testPassword);
+        await signinPage.submit();
+      });
+
+      await test.step("Verify sign-in is denied", async () => {
+        // The form's own message, which only appears once the credentials
+        // round trip has come back refused. `signinPage.errorMessage` also
+        // matches the required-field asterisks that are always on the form.
+        await expect(
+          page.getByText("Invalid username or password")
+        ).toBeVisible({ timeout: 15000 });
+        expect(page.url()).toContain("/signin");
+
+        const session = await page
+          .context()
+          .request.get(`${baseURL}/api/auth/session`);
+        expect(await session.json()).toEqual({});
+      });
+    });
+
+    test("Deleting a signed-in user ends their session", async ({
+      api,
+      browser,
+      baseURL,
+    }) => {
+      const testEmail = `signin-deleted-live-${Date.now()}@example.com`;
+      const created = await api.createUser({
+        name: "SignIn Deleted Live Test",
+        email: testEmail,
+        password: testPassword,
+        access: "USER",
+      });
+
+      const context = await signInSecondaryContext(
+        browser,
+        baseURL!,
+        testEmail,
+        testPassword
+      );
+      try {
+        await test.step("The session works before the delete", async () => {
+          const session = await context.request.get(
+            `${baseURL}/api/auth/session`,
+            { headers: sameOriginRequestHeaders() }
+          );
+          expect((await session.json()).user?.id).toBe(created.data.id);
+        });
+
+        await test.step("Delete the user", async () => {
+          await api.updateUser({
+            userId: created.data.id,
+            data: { isDeleted: true },
+          });
+        });
+
+        await test.step("The session is over", async () => {
+          const session = await context.request.get(
+            `${baseURL}/api/auth/session`,
+            { headers: sameOriginRequestHeaders() }
+          );
+          expect(await session.json()).toEqual({});
+        });
+
+        await test.step("The user's next page load lands on sign-in", async () => {
+          const userPage = await context.newPage();
+          await userPage.goto(`${baseURL}/en-US/projects`);
+          await userPage.waitForURL(/\/signin\?error=SessionEnded/, {
+            timeout: 15000,
+          });
+          await expect(userPage.getByTestId("email-input")).toBeVisible({
+            timeout: 30000,
+          });
+        });
+      } finally {
+        await context.close();
+      }
+    });
+
+    test("A purged user's browser returns to sign-in instead of a broken session", async ({
+      api,
+      browser,
+      request,
+      baseURL,
+    }) => {
+      const testEmail = `signin-purged-${Date.now()}@example.com`;
+      const created = await api.createUser({
+        name: "SignIn Purged Test",
+        email: testEmail,
+        password: testPassword,
+        access: "USER",
+      });
+
+      const context = await signInSecondaryContext(
+        browser,
+        baseURL!,
+        testEmail,
+        testPassword
+      );
+      try {
+        await test.step("Delete the user, then purge them from the Trash", async () => {
+          await api.updateUser({
+            userId: created.data.id,
+            data: { isDeleted: true },
+          });
+          const purge = await request.delete(
+            `${baseURL}/api/admin/trash/User/${created.data.id}`
+          );
+          expect(purge.ok()).toBe(true);
+        });
+
+        await test.step("The session is over", async () => {
+          const session = await context.request.get(
+            `${baseURL}/api/auth/session`,
+            { headers: sameOriginRequestHeaders() }
+          );
+          expect(await session.json()).toEqual({});
+        });
+
+        await test.step("The user's next page load lands on sign-in and stays there", async () => {
+          const userPage = await context.newPage();
+          await userPage.goto(`${baseURL}/en-US/projects`);
+          await userPage.waitForURL(/\/signin\?error=SessionEnded/, {
+            timeout: 15000,
+          });
+          await expect(userPage.getByTestId("email-input")).toBeVisible({
+            timeout: 30000,
+          });
+          await userPage.waitForLoadState("networkidle");
+          expect(userPage.url()).toContain("/signin");
+          expect(userPage.url()).not.toContain("/verify-email");
+        });
+      } finally {
+        await context.close();
       }
     });
   });

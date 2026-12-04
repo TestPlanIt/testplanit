@@ -30,6 +30,7 @@ import { createAppZenStackClient } from "./zenstackClientFactory";
 import { esSyncPlugin } from "./zenstack-plugins/esSyncPlugin";
 import { repoJobStatusPlugin } from "./zenstack-plugins/repoJobStatusPlugin";
 import { sideEffectsPlugin } from "./zenstack-plugins/sideEffectsPlugin";
+import { writeGatePlugin } from "./zenstack-plugins/writeGatePlugin";
 
 function createClients() {
   // Opt-in read/write splitting: when DATABASE_REPLICA_URLS is set, SELECTs are
@@ -57,7 +58,11 @@ function createClients() {
   // see Queued / Running / Interrupted through the RPC reads they already
   // make. It sits on the base client so workers reading through rawClient
   // never pay the queue lookups.
+  // `writeGatePlugin` comes first so a write it refuses is rolled back before
+  // the side effects of that write are worked out. It only acts on requests
+  // that come in through the model API.
   const baseClient = rawClient
+    .$use(writeGatePlugin)
     .$use(sideEffectsPlugin)
     .$use(esSyncPlugin)
     .$use(repoJobStatusPlugin);

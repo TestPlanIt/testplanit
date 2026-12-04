@@ -9,13 +9,16 @@ import { IntegrationProvider } from "~/zenstack/models";
 // load) and test-run-cases (a run's per-case status bar, fetched on expand).
 
 /**
- * Where clause for every Issue row that represents this Jira issue. There may
- * be duplicates (same key under several rows), so callers aggregate across all
- * of them.
+ * Where clause for every Issue row that represents this Jira issue in one
+ * integration: the one whose Forge key the request carried. Another Jira
+ * site can hold an issue with the same key, and its links are not this
+ * panel's to show. There may be duplicates (same key under several rows), so
+ * callers aggregate across all of them.
  */
 export function panelIssueWhere(
   issueKey: string | null,
-  issueId: string | null
+  issueId: string | null,
+  integrationId: number
 ) {
   return {
     OR: [
@@ -23,6 +26,7 @@ export function panelIssueWhere(
       { externalId: issueId || "" },
       { externalKey: issueKey || "" },
     ],
+    integrationId,
     integration: {
       provider: IntegrationProvider.JIRA,
     },

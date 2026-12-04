@@ -35,7 +35,16 @@ vi.mock("~/lib/services/projectAccess", () => ({
   userHasProjectAccess: vi.fn(),
 }));
 
+vi.mock("~/lib/api-token-auth", () => ({
+  extractBearerToken: vi.fn(),
+  authenticateApiTokenForMethod: vi.fn(),
+}));
+
 import { getServerSession } from "next-auth";
+import {
+  authenticateApiTokenForMethod,
+  extractBearerToken,
+} from "~/lib/api-token-auth";
 import { baseDb } from "~/lib/db";
 import { userHasProjectAccess } from "~/lib/services/projectAccess";
 
@@ -98,6 +107,7 @@ describe("Completed Test Runs API Route", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     (getServerSession as any).mockResolvedValue(mockSession);
+    (extractBearerToken as any).mockReturnValue(null);
     (userHasProjectAccess as any).mockResolvedValue(true);
     (baseDb.testRuns.count as any).mockResolvedValue(1);
     (baseDb.testRuns.findMany as any).mockResolvedValue([mockRun]);
@@ -113,6 +123,52 @@ describe("Completed Test Runs API Route", () => {
 
       expect(response.status).toBe(401);
       expect(data.error).toBe("Unauthorized");
+    });
+
+    it("accepts an API token when there is no session, and asks about the token's user", async () => {
+      (getServerSession as any).mockResolvedValue(null);
+      (extractBearerToken as any).mockReturnValue("tpi_token");
+      (authenticateApiTokenForMethod as any).mockResolvedValue({
+        authenticated: true,
+        userId: "token-user",
+      });
+
+      const response = await GET(createRequest());
+
+      expect(response.status).toBe(200);
+      expect(userHasProjectAccess).toHaveBeenCalledWith(
+        { id: "token-user" },
+        expect.any(Number)
+      );
+    });
+
+    it("answers 401 with the token error when the token is not valid", async () => {
+      (getServerSession as any).mockResolvedValue(null);
+      (extractBearerToken as any).mockReturnValue("tpi_bad");
+      (authenticateApiTokenForMethod as any).mockResolvedValue({
+        authenticated: false,
+        error: "Invalid API token",
+        errorCode: "INVALID_TOKEN",
+      });
+
+      const response = await GET(createRequest());
+
+      expect(response.status).toBe(401);
+      expect(await response.json()).toEqual({
+        error: "Invalid API token",
+        code: "INVALID_TOKEN",
+      });
+      expect(userHasProjectAccess).not.toHaveBeenCalled();
+      expect(baseDb.testRuns.findMany).not.toHaveBeenCalled();
+    });
+
+    it("does not look at a token when the caller has a session", async () => {
+      (extractBearerToken as any).mockReturnValue("tpi_token");
+
+      const response = await GET(createRequest());
+
+      expect(response.status).toBe(200);
+      expect(authenticateApiTokenForMethod).not.toHaveBeenCalled();
     });
 
     it("returns 401 when session has no user", async () => {

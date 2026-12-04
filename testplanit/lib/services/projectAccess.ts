@@ -54,3 +54,70 @@ export async function readableIssueIds(
   });
   return issues.map((issue) => issue.id);
 }
+
+/**
+ * Whether the user may read from a tracker over an integration's connection:
+ * search its issues, list its users, sprints or fields. Those reads run on
+ * credentials that are not the user's own, so they are for people who can
+ * open a project that uses the integration. A system admin may use any.
+ */
+export async function userCanUseIntegration(
+  user: { id: string },
+  integrationId: number
+): Promise<boolean> {
+  const fullUser = await getUserWithRole(user.id);
+  if (!fullUser || fullUser.access === "NONE") return false;
+  if (fullUser.access === "ADMIN") return true;
+
+  const authDb = await getAuthDb(fullUser);
+  return opensProjectUsingIntegration(authDb, integrationId);
+}
+
+async function opensProjectUsingIntegration(
+  authDb: Awaited<ReturnType<typeof getAuthDb>>,
+  integrationId: number
+): Promise<boolean> {
+  const project = await authDb.projects.findFirst({
+    where: {
+      isDeleted: false,
+      projectIntegrations: { some: { integrationId, isActive: true } },
+    },
+    select: { id: true },
+  });
+  return project !== null;
+}
+
+/**
+ * Whether the user may read one issue live from its tracker, which is done
+ * with the integration's stored credentials. Yes for an issue TestPlanIt
+ * already holds and the Issue access rules let them read, and for anyone who
+ * can open a project that uses the integration: they could find the same
+ * issue there by searching. A system admin reads any.
+ */
+export async function userCanReadTrackerIssue(
+  user: { id: string },
+  integrationId: number,
+  issueKey: string
+): Promise<boolean> {
+  const fullUser = await getUserWithRole(user.id);
+  if (!fullUser || fullUser.access === "NONE") return false;
+  if (fullUser.access === "ADMIN") return true;
+
+  // Not filtered on `isDeleted`: an issue that was unlinked and linked again
+  // keeps the flag while it is shown on the record it is linked to.
+  const authDb = await getAuthDb(fullUser);
+  const stored = await authDb.issue.findFirst({
+    where: {
+      integrationId,
+      OR: [
+        { name: issueKey },
+        { externalId: issueKey },
+        { externalKey: issueKey },
+      ],
+    },
+    select: { id: true },
+  });
+  if (stored) return true;
+
+  return opensProjectUsingIntegration(authDb, integrationId);
+}

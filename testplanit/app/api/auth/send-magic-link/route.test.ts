@@ -119,6 +119,16 @@ describe("POST /api/auth/send-magic-link", () => {
     expect(sendMagicLinkEmail).not.toHaveBeenCalled();
   });
 
+  it("sends nothing to a deleted account", async () => {
+    db.user.findUnique.mockResolvedValue({ ...activeUser, isDeleted: true });
+
+    const res = await POST(post({ email: "admin@example.com" }));
+    await flush();
+
+    expect(res.status).toBe(200);
+    expect(sendMagicLinkEmail).not.toHaveBeenCalled();
+  });
+
   it("refuses while Magic Link sign-in is turned off", async () => {
     db.ssoProvider.findFirst.mockResolvedValue(null);
     db.user.findUnique.mockResolvedValue(activeUser);

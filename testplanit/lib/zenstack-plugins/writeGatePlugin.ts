@@ -1,0 +1,775 @@
+// lib/zenstack-plugins/writeGatePlugin.ts
+//
+// The checks a write through the model API (/api/model) has to pass that the
+// access rules cannot express: who may complete a run or a session, which
+// workflow state changes need an approved review, and how long a recorded
+// result stays editable.
+//
+// They run here, on the rows a statement changed, and not on the request,
+// because one row can be reached by many requests: the model's own update,
+// updateMany or upsert, a nested write under another model, a relation
+// connected from the other side, an operation inside `$transaction`, or a
+// payload whose serialization metadata adds fields the JSON body does not
+// show. Every one of them ends in an UPDATE or INSERT on the row, and that is
+// what this hook sees.
+//
+// The hook runs inside the statement's transaction, after the access rules
+// have filtered the rows, so throwing rolls the write back and nothing is
+// decided for a row the caller could not write. Each changed row is compared
+// with the row as it was, read under a row lock just before the statement:
+// without the lock, a write that changes nothing could wait behind someone
+// else's change and then put the old value back unnoticed.
+//
+// An update whose columns cannot call for any of the checks is left alone:
+// nothing is read for it and nothing is locked.
+//
+// It reads only through the hook client, which is the write's own
+// connection, and only with raw SQL. A read on another client would take a
+// second pooled connection while this one is held, and a burst of parallel
+// writes could then hold the whole pool waiting; the hook client itself
+// still applies the caller's access rules to model queries, which these
+// lookups must not be subject to. The one answer raw SQL cannot give, whether
+// the user may close in a project, is worked out by the route before the
+// handler starts and handed over in the frame.
+//
+// It only acts inside the frame the model API route opens
+// (lib/modelApiWriteGate.ts). Nothing reachable from here may import
+// ~/lib/db or ~/lib/zenstack at module scope: the clients are built while
+// those modules load, so the services are imported on demand.
+import { definePlugin } from "@zenstackhq/orm";
+import { schema } from "~/zenstack/schema";
+
+import {
+  getModelApiWriteGate,
+  rejectModelApiWrite,
+  type ModelApiWriteGate,
+} from "~/lib/modelApiWriteGate";
+import type { TxClient } from "~/lib/zenstack";
+import type { ReviewEntityType } from "~/zenstack/models";
+
+type Row = Record<string, unknown>;
+
+/** The hook client, used for nothing but raw SQL. */
+type Tx = Pick<TxClient, "$queryRaw" | "$queryRawUnsafe">;
+
+type WorkflowScopeName = "CASES" | "RUNS" | "SESSIONS";
+
+const STATE_CHECKED: Record<
+  string,
+  { entityType: ReviewEntityType; scope: WorkflowScopeName }
+> = {
+  RepositoryCases: { entityType: "CASE", scope: "CASES" },
+  TestRuns: { entityType: "RUN", scope: "RUNS" },
+  Sessions: { entityType: "SESSION", scope: "SESSIONS" },
+};
+
+const COMPLETION_CHECKED: Record<
+  string,
+  { entityType: "RUN" | "SESSION"; area: "TestRuns" | "Sessions" }
+> = {
+  TestRuns: { entityType: "RUN", area: "TestRuns" },
+  Sessions: { entityType: "SESSION", area: "Sessions" },
+};
+
+const RESULT_MODEL = "TestRunResults";
+
+/** What a soft delete writes on a result; any other difference is an edit. */
+const RESULT_SOFT_DELETE_FIELDS = new Set([
+  "isDeleted",
+  "deletedAt",
+  "deletedById",
+]);
+
+const ADMIN_ACCESS = "ADMIN";
+
+function isCheckedModel(model: string): boolean {
+  return (
+    model === RESULT_MODEL ||
+    STATE_CHECKED[model] !== undefined ||
+    COMPLETION_CHECKED[model] !== undefined
+  );
+}
+
+function sameValue(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (a instanceof Date || b instanceof Date) {
+    if (a == null || b == null) return false;
+    return (
+      new Date(a as string | Date).getTime() ===
+      new Date(b as string | Date).getTime()
+    );
+  }
+  if (typeof a === "object" && typeof b === "object") {
+    return JSON.stringify(a) === JSON.stringify(b);
+  }
+  return false;
+}
+
+/** A row with no before-image counts as changed: the check then runs. */
+function fieldChanged(before: Row | undefined, after: Row, field: string) {
+  return !before || !sameValue(before[field], after[field]);
+}
+
+function numberOrNull(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+function distinctNumbers(values: unknown[]): number[] {
+  return [
+    ...new Set(
+      values.map(numberOrNull).filter((id): id is number => id !== null)
+    ),
+  ];
+}
+
+function updatedColumnName(update: unknown): string | undefined {
+  const column = (update as { column?: Record<string, any> } | null)?.column;
+  const name =
+    column?.kind === "ColumnNode"
+      ? column.column?.name
+      : column?.kind === "ReferenceNode"
+        ? column.column?.column?.name
+        : undefined;
+  return typeof name === "string" ? name : undefined;
+}
+
+/**
+ * The columns an UPDATE sets, or null when they cannot be read. A row can
+ * only change in a column its statement names.
+ */
+export function updatedColumns(queryNode: unknown): Set<string> | null {
+  const node = queryNode as { kind?: string; updates?: unknown } | null;
+  if (node?.kind !== "UpdateQueryNode" || !Array.isArray(node.updates)) {
+    return null;
+  }
+  const names = new Set<string>();
+  for (const update of node.updates) {
+    const name = updatedColumnName(update);
+    if (name === undefined) return null;
+    names.add(name);
+  }
+  return names;
+}
+
+/**
+ * The plain value an UPDATE assigns to a column. Undefined when the column
+ * is not set, or is set to anything but a plain value.
+ */
+function assignedValue(queryNode: unknown, columnName: string): unknown {
+  const updates = (queryNode as { updates?: unknown } | null)?.updates;
+  if (!Array.isArray(updates)) return undefined;
+  const assignments = updates.filter(
+    (update) => updatedColumnName(update) === columnName
+  );
+  if (assignments.length !== 1) return undefined;
+  const value = (assignments[0] as { value?: Record<string, unknown> }).value;
+  return value?.kind === "ValueNode" ? value.value : undefined;
+}
+
+/**
+ * Whether an UPDATE sets the primary key. The checks below pair each changed
+ * row with its before-image by id, so a statement that moves ids would let
+ * one row borrow another's history. Such an update is only let through when
+ * it leaves every id as it was; an update whose columns cannot be read
+ * counts as one.
+ */
+export function updateSetsId(queryNode: unknown): boolean {
+  if ((queryNode as { kind?: string } | null)?.kind !== "UpdateQueryNode") {
+    return false;
+  }
+  const columns = updatedColumns(queryNode);
+  return columns === null || columns.has("id");
+}
+
+/**
+ * Whether an update can call for a check at all, read from the columns it
+ * sets. Most updates of these records cannot.
+ */
+function updateIsChecked(
+  gate: ModelApiWriteGate,
+  model: string,
+  queryNode: unknown
+): boolean {
+  const columns = updatedColumns(queryNode);
+  if (columns === null) return true;
+  if (COMPLETION_CHECKED[model] && columns.has("isCompleted")) return true;
+  if (gate.actorAccess === ADMIN_ACCESS) return false;
+  if (STATE_CHECKED[model] && columns.has("stateId")) return true;
+  if (model !== RESULT_MODEL) return false;
+  // Soft-deleting results, and nothing else, is not an edit.
+  const softDeleteOnly =
+    [...columns].every((column) => RESULT_SOFT_DELETE_FIELDS.has(column)) &&
+    assignedValue(queryNode, "isDeleted") === true;
+  return !softDeleteOnly;
+}
+
+function createIsChecked(gate: ModelApiWriteGate, model: string): boolean {
+  return (
+    COMPLETION_CHECKED[model] !== undefined ||
+    (gate.actorAccess !== ADMIN_ACCESS &&
+      (STATE_CHECKED[model] !== undefined || model === RESULT_MODEL))
+  );
+}
+
+/** The tables that are locked, by model. Nothing else reaches the SQL. */
+const LOCKED_TABLES: Record<string, string> = {
+  RepositoryCases: '"RepositoryCases"',
+  TestRuns: '"TestRuns"',
+  Sessions: '"Sessions"',
+  [RESULT_MODEL]: '"TestRunResults"',
+};
+
+const keyColumnsByTable = new Map<string, Set<string>>();
+
+/**
+ * The columns of a table's unique indexes: the ones PostgreSQL counts as
+ * keys. An UPDATE that names one takes the stronger row lock.
+ */
+async function keyColumns(tx: Tx, table: string): Promise<Set<string> | null> {
+  const known = keyColumnsByTable.get(table);
+  if (known) return known;
+  const rows = await tx.$queryRaw<Array<{ name: string }>>`
+    SELECT DISTINCT a.attname AS name
+      FROM pg_index i
+      JOIN pg_attribute a
+        ON a.attrelid = i.indrelid AND a.attnum = ANY(i.indkey)
+     WHERE i.indrelid = to_regclass(${table})
+       AND i.indisunique
+       AND i.indpred IS NULL
+       AND i.indexprs IS NULL`;
+  // Every one of these tables has a primary key, so no rows means the table
+  // was not found: the answer is then unknown, and not remembered.
+  if (rows.length === 0) return null;
+  const columns = new Set(rows.map((row) => row.name));
+  keyColumnsByTable.set(table, columns);
+  return columns;
+}
+
+/**
+ * The rows as they are now, locked until the transaction ends. A concurrent
+ * change to one of them is waited for and then seen.
+ *
+ * The lock is the one the update itself goes on to take: the stronger one
+ * when the statement names a key column, the weaker one otherwise. Taking a
+ * weaker lock first and leaving the update to raise it can deadlock with a
+ * writer that references the row and then updates it; taking the stronger
+ * one for every update would hold up writers the update never did.
+ */
+async function lockRows(
+  tx: Tx,
+  model: string,
+  ids: number[],
+  setColumns: Set<string> | null
+): Promise<Row[]> {
+  const table = LOCKED_TABLES[model];
+  if (!table || ids.length === 0) return [];
+  const keys = setColumns === null ? null : await keyColumns(tx, table);
+  const namesKey =
+    setColumns === null ||
+    keys === null ||
+    [...setColumns].some((column) => keys.has(column));
+  return tx.$queryRawUnsafe<Row[]>(
+    `SELECT * FROM ${table} WHERE id = ANY($1::int[]) ORDER BY id ${
+      namesKey ? "FOR UPDATE" : "FOR NO KEY UPDATE"
+    }`,
+    ids
+  );
+}
+
+/** Locked before-images of the updates in flight, per frame and statement. */
+const lockedBefore = new WeakMap<ModelApiWriteGate, Map<unknown, Row[]>>();
+
+async function loadConfig(tx: Tx, keys: string[]) {
+  const rows = await tx.$queryRaw<Array<{ key: string; value: unknown }>>`
+    SELECT key, value FROM "AppConfig" WHERE key = ANY(${keys}::text[])`;
+  return new Map(rows.map((row) => [row.key, row.value]));
+}
+
+/** Projects with reviews switched off; a project not found is not one. */
+async function loadReviewOffProjects(tx: Tx, projectIds: number[]) {
+  if (projectIds.length === 0) return new Set<number>();
+  const rows = await tx.$queryRaw<
+    Array<{ id: number; reviewWorkflowEnabled: boolean }>
+  >`
+    SELECT id, "reviewWorkflowEnabled" FROM "Projects"
+     WHERE id = ANY(${projectIds}::int[])`;
+  return new Set(
+    rows.filter((row) => row.reviewWorkflowEnabled === false).map((r) => r.id)
+  );
+}
+
+function checkCompletion(
+  gate: ModelApiWriteGate,
+  checked: { entityType: "RUN" | "SESSION"; area: "TestRuns" | "Sessions" },
+  action: string,
+  after: Row[],
+  before: Map<unknown, Row>
+): void {
+  const denied: number[] = [];
+  for (const row of after) {
+    const flipped =
+      action === "create"
+        ? row.isCompleted === true
+        : fieldChanged(before.get(row.id), row, "isCompleted");
+    if (!flipped) continue;
+
+    // A completed run stays completed, for everyone. lib/runReopenGuard.ts
+    // holds the same line for the request shapes it can recognise.
+    if (
+      checked.entityType === "RUN" &&
+      action !== "create" &&
+      row.isCompleted === false
+    ) {
+      denied.push(Number(row.id));
+      continue;
+    }
+    if (gate.actorAccess === ADMIN_ACCESS) continue;
+
+    const projectId = numberOrNull(row.projectId);
+    const mayClose =
+      projectId !== null &&
+      gate.canCloseByProject.get(`${checked.area}:${projectId}`) === true;
+    if (!mayClose) denied.push(Number(row.id));
+  }
+  if (denied.length > 0) {
+    throw rejectModelApiWrite(gate, {
+      code: "COMPLETE_NOT_PERMITTED",
+      entityType: checked.entityType,
+      entityIds: denied,
+    });
+  }
+}
+
+async function reviewFeatureOn(tx: Tx): Promise<boolean> {
+  const { REVIEW_FEATURE_FLAG_KEY } =
+    await import("~/lib/services/reviewFeatureFlag");
+  const config = await loadConfig(tx, [REVIEW_FEATURE_FLAG_KEY]);
+  return config.get(REVIEW_FEATURE_FLAG_KEY) === true;
+}
+
+async function checkCreatedStates(
+  gate: ModelApiWriteGate,
+  checked: { entityType: ReviewEntityType; scope: WorkflowScopeName },
+  after: Row[],
+  tx: Tx
+): Promise<void> {
+  const unresolved = after.filter((row) => {
+    const projectId = numberOrNull(row.projectId);
+    const stateId = numberOrNull(row.stateId);
+    return (
+      projectId !== null &&
+      stateId !== null &&
+      !gate.resolvedCreateStates.has(`${checked.scope}:${projectId}:${stateId}`)
+    );
+  });
+  if (unresolved.length === 0) return;
+  if (!(await reviewFeatureOn(tx))) return;
+
+  const reviewOff = await loadReviewOffProjects(
+    tx,
+    distinctNumbers(unresolved.map((row) => row.projectId))
+  );
+  const { pickCreateState } = await import("~/lib/services/reviewGate");
+  const gatedOrders = (
+    await tx.$queryRaw<Array<{ order: number }>>`
+      SELECT "order" FROM "Workflows"
+       WHERE scope = ${checked.scope}::"WorkflowScope"
+         AND "requiresReview" = true
+         AND "isDeleted" = false`
+  ).map((row) => row.order);
+  const statesByProject = new Map<
+    number,
+    Array<{
+      id: number;
+      order: number;
+      isDefault: boolean;
+      requiresReview: boolean;
+    }>
+  >();
+  for (const row of unresolved) {
+    const projectId = row.projectId as number;
+    const stateId = row.stateId as number;
+    if (reviewOff.has(projectId)) continue;
+    let states = statesByProject.get(projectId);
+    if (!states) {
+      states = await tx.$queryRaw<
+        Array<{
+          id: number;
+          order: number;
+          isDefault: boolean;
+          requiresReview: boolean;
+        }>
+      >`
+        SELECT w.id, w."order", w."isDefault", w."requiresReview"
+          FROM "Workflows" w
+          JOIN "ProjectWorkflowAssignment" a ON a."workflowId" = w.id
+         WHERE a."projectId" = ${projectId}
+           AND w.scope = ${checked.scope}::"WorkflowScope"
+           AND w."isDeleted" = false
+           AND w."isEnabled" = true
+         ORDER BY w."order" ASC`;
+      statesByProject.set(projectId, states);
+    }
+    if (pickCreateState(states, stateId, gatedOrders) !== stateId) {
+      throw rejectModelApiWrite(gate, {
+        code: "REVIEW_REQUIRED",
+        entityType: checked.entityType,
+        entityId: Number(row.id),
+        toStateId: stateId,
+      });
+    }
+  }
+}
+
+async function checkStateChanges(
+  gate: ModelApiWriteGate,
+  checked: { entityType: ReviewEntityType; scope: WorkflowScopeName },
+  after: Row[],
+  before: Map<unknown, Row>,
+  tx: Tx
+): Promise<void> {
+  const changed = after.filter(
+    (row) =>
+      numberOrNull(row.stateId) !== null &&
+      fieldChanged(before.get(row.id), row, "stateId")
+  );
+  if (changed.length === 0) return;
+  if (!(await reviewFeatureOn(tx))) return;
+
+  const reviewOff = await loadReviewOffProjects(
+    tx,
+    distinctNumbers(changed.map((row) => row.projectId))
+  );
+  const gated = changed.filter((row) => {
+    const projectId = numberOrNull(row.projectId);
+    return projectId === null || !reviewOff.has(projectId);
+  });
+  if (gated.length === 0) return;
+
+  const stateIds = distinctNumbers([
+    ...gated.map((row) => row.stateId),
+    ...gated.map((row) => before.get(row.id)?.stateId),
+  ]);
+  const stateRows = await tx.$queryRaw<Array<{ id: number; order: number }>>`
+    SELECT id, "order" FROM "Workflows" WHERE id = ANY(${stateIds}::int[])`;
+  const gatedStates = await tx.$queryRaw<Array<{ id: number; order: number }>>`
+    SELECT id, "order" FROM "Workflows"
+     WHERE scope = ${checked.scope}::"WorkflowScope"
+       AND "requiresReview" = true
+       AND "isDeleted" = false
+     ORDER BY "order" ASC`;
+  const orderByState = new Map(stateRows.map((s) => [s.id, s.order]));
+
+  const byTarget = new Map<number, Row[]>();
+  for (const row of gated) {
+    const target = row.stateId as number;
+    byTarget.set(target, [...(byTarget.get(target) ?? []), row]);
+  }
+
+  const [{ evaluateBulkReviewGate }, { isReviewGateError }] = await Promise.all(
+    [import("~/lib/services/reviewGate"), import("~/lib/utils/errors")]
+  );
+
+  for (const [toStateId, rows] of byTarget) {
+    const targetOrder = orderByState.get(toStateId);
+    // A target that is no workflow state fails on its foreign key.
+    if (targetOrder === undefined) continue;
+
+    const entities = rows.map((row) => {
+      const beforeStateId = numberOrNull(before.get(row.id)?.stateId);
+      return {
+        id: Number(row.id),
+        currentStateOrder:
+          beforeStateId === null
+            ? null
+            : (orderByState.get(beforeStateId) ?? null),
+      };
+    });
+    const gateIds = gatedStates
+      .filter((state) => state.order <= targetOrder)
+      .map((state) => state.id);
+    const approvals =
+      gateIds.length === 0
+        ? []
+        : await tx.$queryRaw<
+            Array<{ id: string; entityId: number; toStateId: number }>
+          >`
+            SELECT id, "entityId", "toStateId" FROM "ReviewRequest"
+             WHERE "entityType" = ${checked.entityType}::"ReviewEntityType"
+               AND "entityId" = ANY(${entities.map((e) => e.id)}::int[])
+               AND "toStateId" = ANY(${gateIds}::int[])
+               AND status = 'APPROVED'
+               AND "consumedAt" IS NULL
+               AND "isDeleted" = false`;
+
+    let approvedRequestIds: string[] = [];
+    try {
+      const result = evaluateBulkReviewGate({
+        entityType: checked.entityType,
+        entities,
+        toStateId,
+        targetOrder,
+        gatedStates,
+        approvals,
+      });
+      approvedRequestIds = result?.approvedRequestIds ?? [];
+    } catch (err) {
+      if (isReviewGateError(err)) {
+        throw rejectModelApiWrite(gate, {
+          code: "REVIEW_REQUIRED",
+          entityType: checked.entityType,
+          entityId: err.entityId,
+          toStateId,
+        });
+      }
+      throw err;
+    }
+    if (approvedRequestIds.length === 0) continue;
+
+    // Spending the approvals in this transaction means they are spent if and
+    // only if the state change commits, and two requests cannot spend the
+    // same one.
+    const spent = await tx.$queryRaw<Array<{ id: string }>>`
+      UPDATE "ReviewRequest"
+         SET "consumedAt" = timezone('UTC', now()),
+             "updatedAt" = timezone('UTC', now())
+       WHERE id = ANY(${approvedRequestIds}::text[])
+         AND "consumedAt" IS NULL
+         AND status = 'APPROVED'
+         AND "isDeleted" = false
+      RETURNING id`;
+    if (spent.length !== approvedRequestIds.length) {
+      throw rejectModelApiWrite(gate, {
+        code: "REVIEW_REQUIRED",
+        entityType: checked.entityType,
+        entityId: Number(rows[0].id),
+        toStateId,
+      });
+    }
+  }
+}
+
+async function checkResultEdits(
+  gate: ModelApiWriteGate,
+  after: Row[],
+  before: Map<unknown, Row>,
+  tx: Tx
+): Promise<void> {
+  const edited = after.filter((row) => {
+    const old = before.get(row.id);
+    if (!old) return true;
+    const softDelete = old.isDeleted === false && row.isDeleted === true;
+    return Object.keys(row).some(
+      (field) =>
+        !(softDelete && RESULT_SOFT_DELETE_FIELDS.has(field)) &&
+        !sameValue(old[field], row[field])
+    );
+  });
+  if (edited.length === 0) return;
+
+  const {
+    EDIT_RESULTS_DURATION_CONFIG_KEY,
+    editWindowAllows,
+    parseEditResultsDuration,
+    resolveEffectiveWindowSeconds,
+  } = await import("~/lib/services/editWindow");
+  const config = await loadConfig(tx, [EDIT_RESULTS_DURATION_CONFIG_KEY]);
+  const systemSeconds = config.has(EDIT_RESULTS_DURATION_CONFIG_KEY)
+    ? parseEditResultsDuration(config.get(EDIT_RESULTS_DURATION_CONFIG_KEY))
+    : null;
+  const projectRows = await tx.$queryRaw<
+    Array<{ id: number; seconds: number | null }>
+  >`
+    SELECT r.id, p."editResultsDurationSeconds" AS seconds
+      FROM "TestRunResults" r
+      JOIN "TestRuns" t ON t.id = r."testRunId"
+      JOIN "Projects" p ON p.id = t."projectId"
+     WHERE r.id = ANY(${edited.map((row) => Number(row.id))}::int[])`;
+  const projectSeconds = new Map(projectRows.map((r) => [r.id, r.seconds]));
+
+  for (const row of edited) {
+    const effective = resolveEffectiveWindowSeconds(
+      systemSeconds,
+      projectSeconds.get(Number(row.id)) ?? null
+    );
+    // The age is taken from the result as it was before this write, so an
+    // edit cannot reopen its own window by moving `executedAt`.
+    const recordedAt = before.get(row.id)?.executedAt as
+      Date | string | null | undefined;
+    const open =
+      effective === null ||
+      (recordedAt != null && editWindowAllows(recordedAt, effective));
+    if (!open) {
+      throw rejectModelApiWrite(gate, { code: "EDIT_WINDOW_EXPIRED" });
+    }
+  }
+}
+
+/** How far ahead of now a new result's recorded time may be. */
+const RECORDED_AHEAD_TOLERANCE_MS = 60_000;
+
+/**
+ * The edit window is measured from when a result was recorded, and the
+ * client supplies that time. One recorded as in the future would stay
+ * editable until then, so it is given the current time.
+ */
+async function capRecordedTime(after: Row[], tx: Tx): Promise<void> {
+  const limit = Date.now() + RECORDED_AHEAD_TOLERANCE_MS;
+  const ahead = after.filter((row) => {
+    const recordedAt = row.executedAt as Date | string | null | undefined;
+    return recordedAt != null && new Date(recordedAt).getTime() > limit;
+  });
+  if (ahead.length === 0) return;
+  await tx.$queryRaw`
+    UPDATE "TestRunResults"
+       SET "executedAt" = now()
+     WHERE id = ANY(${distinctNumbers(ahead.map((row) => row.id))}::int[])
+       AND "executedAt" > now()
+    RETURNING id`;
+}
+
+/**
+ * Exported for the unit tests, which drive it with hand-built rows.
+ * `setColumns` is what {@link updatedColumns} read from an update; null means
+ * any column may have changed.
+ */
+export async function checkModelApiWrite(params: {
+  gate: ModelApiWriteGate;
+  model: string;
+  action: string;
+  after: Row[];
+  before: Row[];
+  setColumns?: Set<string> | null;
+  tx: Tx;
+}): Promise<void> {
+  const { gate, model, action, after, tx } = params;
+  if (action === "delete" || after.length === 0) return;
+  const before = new Map<unknown, Row>();
+  for (const row of params.before) before.set(row.id, row);
+  const setColumns = action === "update" ? (params.setColumns ?? null) : null;
+  const maySet = (column: string) =>
+    setColumns === null || setColumns.has(column);
+
+  const completion = COMPLETION_CHECKED[model];
+  if (completion && maySet("isCompleted")) {
+    checkCompletion(gate, completion, action, after, before);
+  }
+
+  // A system administrator may set any state and edit any result.
+  if (gate.actorAccess === ADMIN_ACCESS) return;
+
+  const state = STATE_CHECKED[model];
+  if (state) {
+    if (action === "create") await checkCreatedStates(gate, state, after, tx);
+    else if (maySet("stateId")) {
+      await checkStateChanges(gate, state, after, before, tx);
+    }
+  }
+
+  if (model === RESULT_MODEL && action === "create") {
+    await capRecordedTime(after, tx);
+  }
+
+  if (model === RESULT_MODEL && action === "update") {
+    // A statement that sets nothing but the soft-delete columns and leaves
+    // every row deleted has edited no result.
+    const onlySoftDeletes =
+      setColumns !== null &&
+      [...setColumns].every((column) =>
+        RESULT_SOFT_DELETE_FIELDS.has(column)
+      ) &&
+      after.every((row) => row.isDeleted === true);
+    if (!onlySoftDeletes) await checkResultEdits(gate, after, before, tx);
+  }
+}
+
+export const writeGatePlugin = definePlugin(schema, {
+  id: "testplanit-model-api-write-gate",
+
+  onEntityMutation: {
+    $all: {
+      runAfterMutationWithinTransaction: true,
+
+      beforeEntityMutation: async ({
+        model,
+        action,
+        client,
+        queryId,
+        queryNode,
+        loadBeforeMutationEntities,
+      }) => {
+        if (action !== "update" || !isCheckedModel(model)) return;
+        const gate = getModelApiWriteGate();
+        if (!gate) return;
+        const idChange = () =>
+          rejectModelApiWrite(gate, { code: "ID_CHANGE_NOT_PERMITTED" });
+        const setsId = updateSetsId(queryNode);
+        const sameId = setsId ? assignedValue(queryNode, "id") : undefined;
+        if (setsId && typeof sameId !== "number") throw idChange();
+        if (!setsId && !updateIsChecked(gate, model, queryNode)) return;
+
+        // The rows the statement is about to change, then the same rows
+        // again under a lock: the second read is the before-image.
+        const matched = ((await loadBeforeMutationEntities()) ?? []) as Row[];
+        if (setsId && matched.some((row) => row.id !== sameId)) {
+          throw idChange();
+        }
+        const locked = await lockRows(
+          client as unknown as Tx,
+          model,
+          distinctNumbers(matched.map((row) => row.id)),
+          updatedColumns(queryNode)
+        );
+        let statements = lockedBefore.get(gate);
+        if (!statements) {
+          statements = new Map();
+          lockedBefore.set(gate, statements);
+        }
+        statements.set(queryId, locked);
+      },
+
+      afterEntityMutation: async ({
+        model,
+        action,
+        client,
+        queryId,
+        queryNode,
+        loadAfterMutationEntities,
+      }) => {
+        if (action === "delete" || !isCheckedModel(model)) return;
+        const gate = getModelApiWriteGate();
+        if (!gate) return;
+        const statements = lockedBefore.get(gate);
+        const before = statements?.get(queryId) ?? [];
+        statements?.delete(queryId);
+
+        const setsId = action === "update" && updateSetsId(queryNode);
+        const checked =
+          action === "update"
+            ? setsId || updateIsChecked(gate, model, queryNode)
+            : createIsChecked(gate, model);
+        if (!checked) return;
+
+        const after = ((await loadAfterMutationEntities()) ?? []) as Row[];
+        if (setsId) {
+          // Every row that now carries the id was locked under it before.
+          const lockedIds = new Set(before.map((row) => row.id));
+          if (after.some((row) => !lockedIds.has(row.id))) {
+            throw rejectModelApiWrite(gate, {
+              code: "ID_CHANGE_NOT_PERMITTED",
+            });
+          }
+        }
+        await checkModelApiWrite({
+          gate,
+          model,
+          action,
+          after,
+          before,
+          setColumns: updatedColumns(queryNode),
+          tx: client as unknown as Tx,
+        });
+      },
+    },
+  },
+});

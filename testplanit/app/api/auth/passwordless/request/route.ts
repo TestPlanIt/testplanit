@@ -34,7 +34,7 @@ const RequestSchema = z.object({
  *
  * Anti-enumeration: the response (shape, status, and timing) is identical for
  * known and unknown emails. A pending row is created either way; the email is
- * dispatched fire-and-forget only for real, active accounts.
+ * dispatched fire-and-forget only for real, active, undeleted accounts.
  */
 export const POST = withAuditContext(async (req: NextRequest) => {
   if (!isPasswordlessDeviceBoundEnabled()) {
@@ -107,6 +107,7 @@ export const POST = withAuditContext(async (req: NextRequest) => {
       const select = {
         id: true,
         isActive: true,
+        isDeleted: true,
         userPreferences: { select: { locale: true } },
       } as const;
       const user =
@@ -115,7 +116,7 @@ export const POST = withAuditContext(async (req: NextRequest) => {
           where: { email: { equals: email, mode: "insensitive" } },
           select,
         }));
-      if (!user || !user.isActive) return;
+      if (!user || !user.isActive || user.isDeleted) return;
 
       const baseUrl = getAppBaseUrl(req);
       const url =

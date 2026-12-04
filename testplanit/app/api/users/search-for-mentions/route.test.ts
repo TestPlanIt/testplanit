@@ -1,5 +1,7 @@
 // Project check on the mention search: users are searched, and marked as
-// members of a project, only for someone who can open that project.
+// members of a project, only for someone who can open that project, and the
+// search runs through the caller's own client so the access rules decide
+// which users they see.
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -8,6 +10,8 @@ const mocks = vi.hoisted(() => ({
   userHasProjectAccess: vi.fn(),
   projectFindUnique: vi.fn(),
   userFindMany: vi.fn(),
+  unrestrictedUserFindMany: vi.fn(),
+  getEnhancedDb: vi.fn(),
 }));
 
 vi.mock("~/server/auth", () => ({
@@ -19,8 +23,11 @@ vi.mock("~/lib/services/projectAccess", () => ({
 vi.mock("~/server/db", () => ({
   db: {
     projects: { findUnique: mocks.projectFindUnique },
-    user: { findMany: mocks.userFindMany },
+    user: { findMany: mocks.unrestrictedUserFindMany },
   },
+}));
+vi.mock("~/lib/auth/utils", () => ({
+  getEnhancedDb: mocks.getEnhancedDb,
 }));
 
 import { GET } from "./route";
@@ -43,6 +50,9 @@ describe("mention search project check", () => {
     vi.clearAllMocks();
     mocks.getServerAuthSession.mockResolvedValue({ user: { id: "u1" } });
     mocks.userHasProjectAccess.mockResolvedValue(true);
+    mocks.getEnhancedDb.mockResolvedValue({
+      user: { findMany: mocks.userFindMany },
+    });
     mocks.projectFindUnique.mockResolvedValue({
       defaultAccessType: "NO_ACCESS",
       assignedUsers: [{ userId: "assigned" }],
@@ -73,6 +83,24 @@ describe("mention search project check", () => {
     expect(mocks.userHasProjectAccess).toHaveBeenCalledWith({ id: "u1" }, 3);
     expect(mocks.projectFindUnique).not.toHaveBeenCalled();
     expect(mocks.userFindMany).not.toHaveBeenCalled();
+  });
+
+  it("searches users with the caller's own client, never the unrestricted one", async () => {
+    const response = await GET(search("?q=ann&projectId=3"));
+    expect(response.status).toBe(200);
+    expect(mocks.getEnhancedDb).toHaveBeenCalledWith({ user: { id: "u1" } });
+    expect(mocks.userFindMany).toHaveBeenCalledTimes(1);
+    expect(mocks.userFindMany.mock.calls[0][0].where).toEqual({
+      AND: [
+        {
+          OR: [
+            { name: { contains: "ann", mode: "insensitive" } },
+            { email: { contains: "ann", mode: "insensitive" } },
+          ],
+        },
+      ],
+    });
+    expect(mocks.unrestrictedUserFindMany).not.toHaveBeenCalled();
   });
 
   it("returns the matching users, each marked as a member of the project or not", async () => {
