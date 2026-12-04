@@ -8,6 +8,10 @@ import { useStepLayout } from "~/hooks/useStepLayout";
 import { cn } from "~/utils";
 import { ensureTipTapJSON } from "~/utils/tiptapConversion";
 import { AttachmentsCarousel } from "@/components/AttachmentsCarousel";
+import {
+  type AttachmentChanges,
+  AttachmentsDisplay,
+} from "@/components/AttachmentsDisplay";
 import { UnifiedIssueManager } from "@/components/issues/UnifiedIssueManager";
 import { TimeTracker, TimeTrackerRef } from "@/components/TimeTracker";
 import ReadOnlyRichText from "@/components/tiptap/ReadOnlyRichText";
@@ -339,6 +343,8 @@ export function EditResultModal({
   const [selectedAttachments, setSelectedAttachments] = useState<Attachments[]>(
     []
   );
+  const [pendingAttachmentChanges, setPendingAttachmentChanges] =
+    useState<AttachmentChanges>({ edits: [], deletes: [] });
   const [templateFields, setTemplateFields] = useState<any[]>([]);
   const [isDeleting, setIsDeleting] = useState(false);
   const [selectedMainIssues, setSelectedMainIssues] = useState<number[]>([]);
@@ -384,7 +390,7 @@ export function EditResultModal({
           issues: true;
         };
       };
-      attachments: true;
+      attachments: { where: { isDeleted: false } };
       issues: true;
     };
   }>({
@@ -403,10 +409,16 @@ export function EditResultModal({
           issues: true,
         },
       },
-      attachments: true,
+      attachments: { where: { isDeleted: false } },
       issues: true,
     },
   });
+
+  const existingAttachments = useMemo(
+    () =>
+      existingResult?.find((r) => r.id === Number(resultId))?.attachments ?? [],
+    [existingResult, resultId]
+  );
 
   // Load the iteration this result was recorded against (if any) so step
   // renders can substitute @parameter chips with the iteration's effective
@@ -767,6 +779,8 @@ export function EditResultModal({
   // status sync — hence no `testRunResults.useUpdate()` here.
   const { mutateAsync: createAttachments } =
     useClientQueries(schema).attachments.useCreate();
+  const { mutateAsync: updateAttachments } =
+    useClientQueries(schema).attachments.useUpdate();
   const { mutateAsync: updateTestRunStepResults } =
     useClientQueries(schema).testRunStepResults.useUpdate();
   const { mutateAsync: createTestRunStepResults } =
@@ -851,7 +865,7 @@ export function EditResultModal({
     setSelectedFiles(files);
   };
 
-  const _handleAttachmentSelect = (
+  const handleAttachmentSelect = (
     attachments: Attachments[],
     index: number
   ) => {
@@ -1007,6 +1021,24 @@ export function EditResultModal({
       if (!result) {
         throw new Error("Failed to update test run result");
       }
+
+      const deletedAttachmentIds = new Set(pendingAttachmentChanges.deletes);
+      await Promise.all([
+        ...pendingAttachmentChanges.edits
+          .filter((edit) => !deletedAttachmentIds.has(edit.id))
+          .map((edit) =>
+            updateAttachments({
+              where: { id: edit.id },
+              data: {
+                ...(edit.name !== undefined && { name: edit.name }),
+                ...(edit.note !== undefined && { note: edit.note }),
+              },
+            })
+          ),
+        ...pendingAttachmentChanges.deletes.map((id) =>
+          updateAttachments({ where: { id }, data: { isDeleted: true } })
+        ),
+      ]);
 
       // Update step results
       if (steps.length > 0) {
@@ -1877,6 +1909,17 @@ export function EditResultModal({
                 allowLinks
                 onLinksChange={setSelectedLinks}
               />
+              {existingAttachments.length > 0 && (
+                <div data-testid="edit-result-attachments">
+                  <AttachmentsDisplay
+                    attachments={existingAttachments}
+                    onSelect={handleAttachmentSelect}
+                    preventEditing={!canAddEditResults}
+                    deferredMode
+                    onPendingChanges={setPendingAttachmentChanges}
+                  />
+                </div>
+              )}
             </div>
 
             <div className="flex items-center justify-between">
@@ -1970,7 +2013,7 @@ export function EditResultModal({
             attachments={selectedAttachments}
             initialIndex={selectedAttachmentIndex}
             onClose={handleAttachmentClose}
-            canEdit={canAddEditResults}
+            canEdit={false}
           />
         )}
       </DialogContent>
