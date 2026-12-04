@@ -9,12 +9,14 @@ const {
   queueAddSpy,
   mockGetSyncQueue,
   mockGetCurrentTenantId,
+  mockUserHasProjectAccess,
 } = vi.hoisted(() => ({
   mockFindUnique: vi.fn(),
   mockPerformIssueRefresh: vi.fn(),
   queueAddSpy: vi.fn(async () => ({ id: "job-integration-abc" })),
   mockGetSyncQueue: vi.fn(),
   mockGetCurrentTenantId: vi.fn(() => "tenant-test"),
+  mockUserHasProjectAccess: vi.fn(),
 }));
 
 // Mocks --------------------------------------------------------------------
@@ -56,6 +58,10 @@ vi.mock("@/lib/multiTenantDb", () => ({
 
 vi.mock("~/lib/multiTenantDb", () => ({
   getCurrentTenantId: () => mockGetCurrentTenantId(),
+}));
+
+vi.mock("~/lib/services/projectAccess", () => ({
+  userHasProjectAccess: mockUserHasProjectAccess,
 }));
 
 // Also stub performIssueRefresh at the module level so the route's
@@ -124,6 +130,7 @@ beforeEach(() => {
     .mockResolvedValueOnce(mockIssue)
     .mockResolvedValueOnce(mockUpdatedIssue);
   mockPerformIssueRefresh.mockResolvedValue({ success: true });
+  mockUserHasProjectAccess.mockResolvedValue(true);
   // Simulate the NextAuth session callback enrichment: when
   // getServerSession resolves, the real callback calls
   // updateAuditContext({ userId, userEmail, userName }). Mirror that

@@ -10,10 +10,15 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod/v4";
-import { authenticateApiToken, extractBearerToken } from "~/lib/api-token-auth";
+import {
+  authenticateApiTokenForMethod,
+  extractBearerToken,
+} from "~/lib/api-token-auth";
 import { baseDb } from "~/lib/db";
+import { userHasAreaPermission } from "~/lib/services/areaPermission";
 import { enqueueDeriveCaseSteps } from "~/lib/services/llmStepDerivation";
 import { getServerAuthSession } from "~/server/auth";
+import { ApplicationArea } from "~/zenstack/models";
 
 const bodySchema = z.object({
   projectId: z.number().int().positive(),
@@ -42,11 +47,11 @@ export async function POST(request: NextRequest) {
   if (!userId) {
     const token = extractBearerToken(request);
     if (token) {
-      const apiAuth = await authenticateApiToken(request);
+      const apiAuth = await authenticateApiTokenForMethod(request);
       if (!apiAuth.authenticated) {
         return NextResponse.json(
           { error: apiAuth.error, code: apiAuth.errorCode },
-          { status: 401 }
+          { status: apiAuth.errorCode === "READ_ONLY_TOKEN" ? 403 : 401 }
         );
       }
       userId = apiAuth.userId;
@@ -68,6 +73,35 @@ export async function POST(request: NextRequest) {
       { error: "Invalid request body" },
       { status: 400 }
     );
+  }
+
+  // The job writes steps onto the project's cases, so it needs what editing a
+  // case needs: Add/Edit on the Test Case Repository, in a project outside the
+  // trash.
+  const project = await baseDb.projects.findFirst({
+    where: { id: body.projectId, isDeleted: false },
+    select: { id: true },
+  });
+  if (
+    !project ||
+    !(await userHasAreaPermission(
+      userId,
+      body.projectId,
+      ApplicationArea.TestCaseRepository,
+      "canAddEdit"
+    ))
+  ) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
+  // The run is named in the notification the job sends, so it has to be one
+  // of this project's.
+  const run = await baseDb.testRuns.findFirst({
+    where: { id: body.testRunId, projectId: body.projectId },
+    select: { id: true },
+  });
+  if (!run) {
+    return NextResponse.json({ error: "Test run not found" }, { status: 404 });
   }
 
   // Guard against cross-project writes: only derive for cases that actually

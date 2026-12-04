@@ -27,7 +27,6 @@
  */
 
 import { ApplicationArea } from "~/zenstack/models";
-import { baseDb } from "~/lib/db";
 import { userHasAreaPermission } from "~/lib/services/areaPermission";
 
 export const COMPLETION_GATED_MODELS = {
@@ -105,10 +104,18 @@ interface TransitioningRow {
   projectId: number;
 }
 
-type CompletionGateDb = {
+export type CompletionGateDb = {
   testRuns: { findMany: (args: any) => Promise<any[]> };
   sessions: { findMany: (args: any) => Promise<any[]> };
 };
+
+/**
+ * The client an updateMany's rows are looked up with, or a way to get it. It
+ * has to be the caller's own: the `where` is theirs, and an unrestricted
+ * client would answer it for rows, and filter it on fields, they cannot read.
+ */
+export type CompletionGateDbSource =
+  CompletionGateDb | (() => Promise<CompletionGateDb>);
 
 /**
  * The rows whose `isCompleted` would actually change.
@@ -132,7 +139,7 @@ export async function resolveTransitioningRows(
     projectId?: number;
     isCompleted?: boolean;
   } | null,
-  db: CompletionGateDb = baseDb as unknown as CompletionGateDb
+  db: CompletionGateDbSource
 ): Promise<TransitioningRow[]> {
   const b = body as
     | { where?: Record<string, unknown>; data?: { projectId?: unknown } }
@@ -160,7 +167,8 @@ export async function resolveTransitioningRows(
   const where = b?.where;
   if (!where || typeof where !== "object") return [];
 
-  const rows = await db[model].findMany({
+  const client = typeof db === "function" ? await db() : db;
+  const rows = await client[model].findMany({
     where: { ...where, isCompleted: !nextValue },
     select: { id: true, projectId: true },
   });
@@ -185,7 +193,7 @@ export async function assertCanFlipCompletion(params: {
     projectId?: number;
     isCompleted?: boolean;
   } | null;
-  db?: CompletionGateDb;
+  db: CompletionGateDbSource;
 }): Promise<void> {
   const { model, operation, body, actorUserId, preSnapshot, db } = params;
 

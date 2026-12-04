@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod/v4";
 import { baseDb } from "~/lib/db";
 import { getEffectiveRunCaseStatuses } from "~/lib/services/effectiveCaseStatus";
+import { userHasProjectAccess } from "~/lib/services/projectAccess";
 import { authOptions } from "~/server/auth";
 
 const querySchema = z.object({
@@ -132,6 +133,26 @@ export async function GET(request: Request) {
     }
 
     const { caseAId, caseBId } = parsed.data;
+
+    // Both cases are read in full with an unrestricted client, so the user
+    // has to be able to open the project each one is in. A case they cannot
+    // open is answered the same as one that does not exist.
+    const caseProjects = await baseDb.repositoryCases.findMany({
+      where: { id: { in: [caseAId, caseBId] } },
+      select: { projectId: true },
+    });
+    const projectIds = [...new Set(caseProjects.map((row) => row.projectId))];
+    let canOpenBoth = caseProjects.length === new Set([caseAId, caseBId]).size;
+    for (const projectId of projectIds) {
+      if (!canOpenBoth) break;
+      canOpenBoth = await userHasProjectAccess(session.user, projectId);
+    }
+    if (!canOpenBoth) {
+      return NextResponse.json(
+        { error: "One or both cases not found" },
+        { status: 404 }
+      );
+    }
 
     const [caseA, caseB] = await Promise.all([
       fetchCaseDetails(caseAId),

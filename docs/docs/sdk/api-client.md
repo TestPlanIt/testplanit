@@ -308,6 +308,8 @@ const removed = await client.softDeleteCaseSteps(456);
 // Opt in to background AI step derivation for cases that have no steps
 // (e.g. Mocha/Jasmine tests, which carry no step structure). Runs only when
 // an AI provider is configured for the project; otherwise nothing is enqueued.
+// The token's user needs Add/Edit on the project's Test Case Repository, the
+// run has to belong to the project, and a read-only token is refused.
 const { enqueued } = await client.requestStepDerivation({
   projectId: 1,
   testRunId: 123,            // the "steps ready" notification links here

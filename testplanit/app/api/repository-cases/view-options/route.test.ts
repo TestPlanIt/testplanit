@@ -34,6 +34,7 @@ vi.mock("~/lib/db", () => ({
     user: { findMany: vi.fn() },
     tags: { findMany: vi.fn() },
     issue: { findMany: vi.fn() },
+    testRuns: { findMany: vi.fn() },
     testRunCases: { findMany: vi.fn() },
     $queryRaw: vi.fn(),
   },
@@ -56,6 +57,8 @@ const mockedDb = baseDb as unknown as {
   templates: { findMany: ReturnType<typeof vi.fn> };
   workflows: { findMany: ReturnType<typeof vi.fn> };
   user: { findMany: ReturnType<typeof vi.fn> };
+  testRuns: { findMany: ReturnType<typeof vi.fn> };
+  testRunCases: { findMany: ReturnType<typeof vi.fn> };
   $queryRaw: ReturnType<typeof vi.fn>;
 };
 
@@ -87,6 +90,11 @@ beforeEach(() => {
   mockedDb.templates.findMany.mockResolvedValue([]);
   mockedDb.workflows.findMany.mockResolvedValue([]);
   mockedDb.user.findMany.mockResolvedValue([]);
+  mockedDb.testRuns.findMany.mockImplementation(
+    async ({ where }: { where: { id: { in: number[] } } }) =>
+      where.id.in.map((id) => ({ id }))
+  );
+  mockedDb.testRunCases.findMany.mockResolvedValue([]);
   mockedDb.$queryRaw.mockResolvedValue([]);
 });
 
@@ -171,6 +179,95 @@ describe("view-options route — engine/legacy hard branch", () => {
       expect.objectContaining({ predicates: [] })
     );
     expect(mockedDb.repositoryCases.groupBy).not.toHaveBeenCalled();
+  });
+});
+
+describe("view-options route — runs of other projects", () => {
+  const runCaseReads = () =>
+    mockedDb.testRunCases.findMany.mock.calls.map(
+      (call) => (call[0] as { where: unknown }).where
+    );
+
+  it("asks which of the requested runs belong to the checked project", async () => {
+    await POST(
+      makeRequest({ projectId: 42, isRunMode: true, runIds: [7, 8, 9] })
+    );
+
+    expect(mockedDb.testRuns.findMany).toHaveBeenCalledTimes(1);
+    expect(mockedDb.testRuns.findMany).toHaveBeenCalledWith({
+      where: { id: { in: [7, 8, 9] }, projectId: 42 },
+      select: { id: true },
+    });
+  });
+
+  it("reads run cases only from the requested runs that are in the project", async () => {
+    mockedDb.testRuns.findMany.mockResolvedValue([{ id: 7 }, { id: 9 }]);
+
+    const response = await POST(
+      makeRequest({ projectId: 42, isRunMode: true, runIds: [7, 8, 9] })
+    );
+
+    expect(response.status).toBe(200);
+    expect(runCaseReads()).toEqual([
+      { testRunId: { in: [7, 9] }, isDeleted: false },
+      { testRunId: { in: [7, 9] }, isDeleted: false },
+    ]);
+  });
+
+  it("reads no run case and returns no run options when no requested run is in the project", async () => {
+    mockedDb.testRuns.findMany.mockResolvedValue([]);
+
+    const response = await POST(
+      makeRequest({ projectId: 42, isRunMode: true, runId: 7 })
+    );
+
+    expect(response.status).toBe(200);
+    expect(mockedDb.testRuns.findMany).toHaveBeenCalledWith({
+      where: { id: { in: [7] }, projectId: 42 },
+      select: { id: true },
+    });
+    expect(mockedDb.testRunCases.findMany).not.toHaveBeenCalled();
+    expect((await response.json()).testRunOptions).toBeNull();
+  });
+
+  it("hands the engine only the requested runs that are in the project", async () => {
+    mockedDb.testRuns.findMany.mockResolvedValue([{ id: 7 }]);
+
+    await POST(
+      makeRequest({
+        projectId: 42,
+        isRunMode: true,
+        runIds: [7, 8],
+        predicates: [],
+      })
+    );
+
+    expect(computeRepositoryCaseFacetCounts).toHaveBeenCalledWith(
+      baseDb,
+      expect.objectContaining({ isRunMode: true, effectiveRunIds: [7] })
+    );
+  });
+
+  it("looks up no run when none is requested", async () => {
+    await POST(makeRequest({ projectId: 42, isRunMode: true }));
+
+    expect(mockedDb.testRuns.findMany).not.toHaveBeenCalled();
+    expect(mockedDb.testRunCases.findMany).not.toHaveBeenCalled();
+  });
+
+  it("looks up no run for a project the user cannot open", async () => {
+    (getUserAccessibleProjects as ReturnType<typeof vi.fn>).mockResolvedValue(
+      []
+    );
+
+    const response = await POST(
+      makeRequest({ projectId: 42, isRunMode: true, runIds: [7] })
+    );
+
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({ error: "Access denied" });
+    expect(mockedDb.testRuns.findMany).not.toHaveBeenCalled();
+    expect(mockedDb.testRunCases.findMany).not.toHaveBeenCalled();
   });
 });
 

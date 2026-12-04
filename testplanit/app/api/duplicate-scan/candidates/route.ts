@@ -2,6 +2,7 @@ import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
 import { z } from "zod/v4";
 import { baseDb } from "~/lib/db";
+import { userHasProjectAccess } from "~/lib/services/projectAccess";
 import { authOptions } from "~/server/auth";
 
 const querySchema = z.object({
@@ -32,6 +33,11 @@ export async function GET(request: Request) {
     }
 
     const { projectId, cursor, limit } = parsed.data;
+
+    if (!(await userHasProjectAccess(session.user, projectId))) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+
     const take = limit + 1; // Fetch one extra for nextCursor detection
 
     const items = await baseDb.duplicateScanResult.findMany({

@@ -2,12 +2,17 @@ import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // Use vi.hoisted() for variables referenced in vi.mock() factory functions
-const { mockFindUnique, mockQueueIssueRefresh, mockPerformIssueRefresh } =
-  vi.hoisted(() => ({
-    mockFindUnique: vi.fn(),
-    mockQueueIssueRefresh: vi.fn(),
-    mockPerformIssueRefresh: vi.fn(),
-  }));
+const {
+  mockFindUnique,
+  mockQueueIssueRefresh,
+  mockPerformIssueRefresh,
+  mockUserHasProjectAccess,
+} = vi.hoisted(() => ({
+  mockFindUnique: vi.fn(),
+  mockQueueIssueRefresh: vi.fn(),
+  mockPerformIssueRefresh: vi.fn(),
+  mockUserHasProjectAccess: vi.fn(),
+}));
 
 // Mock dependencies before importing route handler
 vi.mock("next-auth", () => ({
@@ -31,6 +36,10 @@ vi.mock("@/lib/integrations/services/SyncService", () => ({
     queueIssueRefresh: mockQueueIssueRefresh,
     performIssueRefresh: mockPerformIssueRefresh,
   },
+}));
+
+vi.mock("~/lib/services/projectAccess", () => ({
+  userHasProjectAccess: mockUserHasProjectAccess,
 }));
 
 import { getServerSession } from "next-auth";
@@ -87,6 +96,7 @@ describe("POST /api/issues/[issueId]/sync", () => {
       .mockResolvedValueOnce(mockUpdatedIssue);
     mockQueueIssueRefresh.mockResolvedValue("job-abc");
     mockPerformIssueRefresh.mockResolvedValue({ success: true });
+    mockUserHasProjectAccess.mockResolvedValue(true);
   });
 
   describe("Authentication", () => {
@@ -217,6 +227,71 @@ describe("POST /api/issues/[issueId]/sync", () => {
 
       expect(mockFindUnique).toHaveBeenCalledTimes(2);
       expect(data.issue.project).toBeDefined();
+    });
+  });
+
+  describe("Home project", () => {
+    const syncedIssue = () => ({
+      ...mockUpdatedIssue,
+      project: { ...mockUpdatedIssue.project },
+    });
+
+    beforeEach(() => {
+      (getServerSession as any).mockResolvedValue(mockSession);
+      mockFindUnique.mockReset();
+      mockFindUnique
+        .mockResolvedValueOnce(mockIssue)
+        .mockResolvedValueOnce(syncedIssue());
+    });
+
+    it("returns the synced issue without its home project to a user who cannot open that project", async () => {
+      mockUserHasProjectAccess.mockResolvedValue(false);
+
+      const response = await POST(createRequest(), params());
+      const data = await response.json();
+
+      expect(response.status).toBe(200);
+      expect(data).toEqual({
+        success: true,
+        issue: { ...mockUpdatedIssue, project: null },
+        message: "Issue synced successfully",
+      });
+      expect(JSON.stringify(data)).not.toContain("My Project");
+      expect(mockUserHasProjectAccess).toHaveBeenCalledWith(
+        mockSession.user,
+        100
+      );
+      expect(mockPerformIssueRefresh).toHaveBeenCalledTimes(1);
+    });
+
+    it("returns the home project to a user who can open it", async () => {
+      const response = await POST(createRequest(), params());
+      const data = await response.json();
+
+      expect(response.status).toBe(200);
+      expect(data.issue.project).toEqual({
+        id: 100,
+        name: "My Project",
+        iconUrl: null,
+      });
+      expect(mockUserHasProjectAccess).toHaveBeenCalledWith(
+        mockSession.user,
+        100
+      );
+    });
+
+    it("checks no project for an issue that has no home project", async () => {
+      mockFindUnique.mockReset();
+      mockFindUnique
+        .mockResolvedValueOnce(mockIssue)
+        .mockResolvedValueOnce({ ...mockUpdatedIssue, project: null });
+
+      const response = await POST(createRequest(), params());
+      const data = await response.json();
+
+      expect(response.status).toBe(200);
+      expect(data.issue.project).toBeNull();
+      expect(mockUserHasProjectAccess).not.toHaveBeenCalled();
     });
   });
 

@@ -13,6 +13,7 @@ import {
   QUARANTINED_STATUS_NAME,
   unexecutedStatusName,
 } from "~/lib/services/testRunSummary-shared";
+import { userHasProjectAccess } from "~/lib/services/projectAccess";
 import { authOptions } from "~/server/auth";
 import {
   isAutomatedTestRunType,
@@ -44,12 +45,12 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    const testRunIds = testRunIdsParam
+    const requestedRunIds = testRunIdsParam
       .split(",")
       .map((id) => parseInt(id.trim(), 10))
       .filter((id) => !isNaN(id));
 
-    if (testRunIds.length === 0) {
+    if (requestedRunIds.length === 0) {
       return NextResponse.json(
         { error: "No valid test run IDs provided" },
         { status: 400 }
@@ -57,7 +58,7 @@ export async function GET(req: NextRequest) {
     }
 
     // Limit to reasonable batch size
-    if (testRunIds.length > 100) {
+    if (requestedRunIds.length > 100) {
       return NextResponse.json(
         { error: "Maximum 100 test runs per batch" },
         { status: 400 }
@@ -65,8 +66,8 @@ export async function GET(req: NextRequest) {
     }
 
     // Fetch all test runs in one query
-    const testRuns = await baseDb.testRuns.findMany({
-      where: { id: { in: testRunIds } },
+    const requestedRuns = await baseDb.testRuns.findMany({
+      where: { id: { in: requestedRunIds } },
       select: {
         id: true,
         testRunType: true,
@@ -104,6 +105,22 @@ export async function GET(req: NextRequest) {
         },
       },
     });
+
+    // Runs in projects the user cannot open are left out, the same as ids
+    // that match no run.
+    const openProjects = new Map<number, boolean>();
+    for (const run of requestedRuns) {
+      if (!openProjects.has(run.projectId)) {
+        openProjects.set(
+          run.projectId,
+          await userHasProjectAccess(session.user, run.projectId)
+        );
+      }
+    }
+    const testRuns = requestedRuns.filter((run) =>
+      openProjects.get(run.projectId)
+    );
+    const testRunIds = testRuns.map((run) => run.id);
 
     if (testRuns.length === 0) {
       return NextResponse.json({ summaries: {} }, { status: 200 });
