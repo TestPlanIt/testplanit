@@ -131,6 +131,7 @@ The configuration step allows you to:
 - Map Testmo statuses to TestPlanIt test result statuses
 - Link to existing statuses or create new ones
 - Set status completion behavior
+- A test whose Testmo status maps to **Untested** is imported with no status, so it shows as **Pending** in its run. An automated result whose status matches none of your statuses is imported the same way.
 
 **Users:**
 - Map Testmo users to TestPlanIt users by email

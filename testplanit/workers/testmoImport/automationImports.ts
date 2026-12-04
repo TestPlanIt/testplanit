@@ -7,6 +7,7 @@ import { createTestCaseVersionInTransaction } from "../../lib/services/testCaseV
 import type { TestmoMappingConfiguration } from "../../services/imports/testmo/types";
 import { stripEphemeralHash } from "../../lib/services/automatedTestName";
 import { normalizeAutomationClassName } from "./classNameNormalizer";
+import { isUntestedStatus } from "../../utils/untestedStatus";
 import {
   createWorkflowResolver,
   findOrCreateProjectRepository,
@@ -1211,7 +1212,13 @@ export const importAutomationRunTests = async (
           actualTestRunProjectId,
           statusName
         );
-        const statusId = resolvedStatus?.id ?? null;
+        // The lookup falls back to the Untested status when nothing matches.
+        // A result that resolves to it records no status, so the run case
+        // stays Pending and not completed.
+        const statusId =
+          resolvedStatus && !isUntestedStatus(resolvedStatus)
+            ? resolvedStatus.id
+            : null;
 
         const testRunCase = await tx.testRunCases.upsert({
           where: {
