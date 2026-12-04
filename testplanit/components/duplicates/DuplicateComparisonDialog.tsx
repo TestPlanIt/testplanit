@@ -66,12 +66,13 @@ interface CaseDetails {
     };
   }[];
   _count: { attachments: number };
-  testRunCases: {
-    id: number;
-    status: { id: number; name: string } | null;
-    createdAt: string;
-    testRun: { name: string } | null;
-  }[];
+  /** The run where the case last had a result, tester or CI. */
+  lastResult: {
+    testRunId: number;
+    testRunName: string;
+    statusName: string | null;
+    executedAt: string;
+  } | null;
   projectId?: number;
 }
 
@@ -209,7 +210,7 @@ function CasePanel({
     prefs?.dateFormat && prefs?.timeFormat
       ? `${prefs.dateFormat} ${prefs.timeFormat}`
       : prefs?.dateFormat;
-  const lastRun = caseDetails.testRunCases?.[0];
+  const lastRun = caseDetails.lastResult;
 
   return (
     <div className="flex flex-col gap-2">
@@ -459,12 +460,12 @@ function CasePanel({
           </p>
           {lastRun ? (
             <div>
-              <span className="font-medium">{lastRun.testRun?.name ?? ""}</span>
+              <span className="font-medium">{lastRun.testRunName}</span>
               <span className="ms-2 text-muted-foreground">
-                {lastRun.status?.name ?? ""}
+                {lastRun.statusName ?? ""}
                 {" — "}
                 <DateFormatter
-                  date={lastRun.createdAt}
+                  date={lastRun.executedAt}
                   formatString={dateTimeFormat}
                   timezone={prefs?.timezone}
                 />

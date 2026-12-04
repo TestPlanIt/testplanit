@@ -284,3 +284,58 @@ export async function getCaseLatestExecutedAt(
 
   return result;
 }
+
+/** A case's latest result, with the run it was recorded against. */
+export interface CaseLatestResultRun {
+  testRunId: number;
+  testRunName: string;
+  statusName: string | null;
+  executedAt: Date;
+}
+
+interface CaseLatestResultRunRow {
+  test_case_id: number | bigint;
+  test_run_id: number | bigint;
+  test_run_name: string;
+  status_name: string | null;
+  executed_at: Date | string;
+}
+
+/**
+ * The run where each case last had a result, by the same definition of
+ * "latest" as `getCaseLatestExecutedAt`. A case that has never been executed
+ * has no entry.
+ */
+export async function getCaseLatestResultRuns(
+  caseIds: number[],
+  db: Pick<typeof baseDb, "$qb"> = baseDb
+): Promise<Map<number, CaseLatestResultRun>> {
+  const result = new Map<number, CaseLatestResultRun>();
+  if (caseIds.length === 0) {
+    return result;
+  }
+
+  const { rows } = await sql<CaseLatestResultRunRow>`
+    WITH ${latestCaseResultsCte()}
+    SELECT
+      lr.test_case_id,
+      lr.test_run_id,
+      tr.name AS test_run_name,
+      lr.status_name,
+      lr.executed_at
+    FROM latest_results lr
+    JOIN "TestRuns" tr ON tr.id = lr.test_run_id
+    WHERE lr.test_case_id = ANY(${caseIds}::int[])
+  `.execute(db.$qb);
+
+  for (const row of rows) {
+    result.set(Number(row.test_case_id), {
+      testRunId: Number(row.test_run_id),
+      testRunName: row.test_run_name,
+      statusName: row.status_name,
+      executedAt: new Date(row.executed_at),
+    });
+  }
+
+  return result;
+}

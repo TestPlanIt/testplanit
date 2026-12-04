@@ -28,7 +28,10 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { createRawDbClient } from "~/lib/rawDbClient";
-import { getCaseLatestExecutedAt } from "~/lib/services/latestCaseResults";
+import {
+  getCaseLatestExecutedAt,
+  getCaseLatestResultRuns,
+} from "~/lib/services/latestCaseResults";
 import {
   getRequirementCoverage,
   getRequirementCoveringCases,
@@ -554,6 +557,21 @@ describeIntegration(
       expect(entry).toBeDefined();
       expect(entry?.lastStatusName).toBe(passingStatusName);
       expect(entry?.lastExecutedAt).toBe(executedAtOld.toISOString());
+    });
+
+    it("names the run where each case last had a result", async () => {
+      const runs = await getCaseLatestResultRuns(
+        [caseDeletedNewerId, caseTieId, caseNeverId],
+        db
+      );
+      // The deleted newer result does not count, so the older run stands.
+      expect(runs.get(caseDeletedNewerId)).toMatchObject({
+        testRunName: `${STAMP}-run-old`,
+        statusName: passingStatusName,
+        executedAt: executedAtOld,
+      });
+      expect(runs.get(caseTieId)?.testRunName).toBe(`${STAMP}-run-junit-side`);
+      expect(runs.has(caseNeverId)).toBe(false);
     });
 
     it("picks the result recorded last when two share a timestamp", async () => {
