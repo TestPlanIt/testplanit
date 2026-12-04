@@ -44,7 +44,11 @@ import { UNTESTED_STATUS_SYSTEM_NAME } from "~/utils/untestedStatus";
  *
  * A result recorded as Untested is the one exception on both sides: it is
  * not an execution, so it never stands as a case's latest result and an
- * earlier real result keeps that place.
+ * earlier real result keeps that place. A deleted result is never a
+ * candidate either.
+ *
+ * Results that share a timestamp are ordered by id, so the one recorded last
+ * wins and the answer does not change from one query to the next.
  */
 
 /**
@@ -152,7 +156,7 @@ latest_manual_results AS (
   FROM "RepositoryCases" rc
   INNER JOIN "TestRunCases" trc ON trc."repositoryCaseId" = rc.id
   INNER JOIN "TestRuns" tr ON tr.id = trc."testRunId" AND tr."isDeleted" = false
-  INNER JOIN "TestRunResults" trr ON trr."testRunCaseId" = trc.id
+  INNER JOIN "TestRunResults" trr ON trr."testRunCaseId" = trc.id AND trr."isDeleted" = false
   INNER JOIN "Status" s ON s.id = trr."statusId"
   LEFT JOIN "Color" c ON c.id = s."colorId"
   WHERE rc."isDeleted" = false
@@ -161,7 +165,7 @@ latest_manual_results AS (
     AND s."systemName" <> ${UNTESTED_STATUS_SYSTEM_NAME}
     ${milestoneScope}
     ${configScope}
-  ORDER BY rc.id, trr."executedAt" DESC
+  ORDER BY rc.id, trr."executedAt" DESC, trr.id DESC
 ),
 latest_junit_results AS (
   -- Get the latest JUnit result for each repository case
@@ -202,7 +206,7 @@ latest_junit_results AS (
     AND s."systemName" IS DISTINCT FROM ${UNTESTED_STATUS_SYSTEM_NAME}
     ${milestoneScope}
     ${configScope}
-  ORDER BY rc.id, jr."executedAt" DESC
+  ORDER BY rc.id, jr."executedAt" DESC, jr.id DESC
 ),
 latest_results AS (
   -- Combine and get the most recent result for each test case
@@ -221,7 +225,7 @@ latest_results AS (
     UNION ALL
     SELECT * FROM latest_junit_results
   ) all_results
-  ORDER BY test_case_id, executed_at DESC
+  ORDER BY test_case_id, executed_at DESC, test_run_id DESC
 )
 `;
 }

@@ -72,6 +72,8 @@ describeIntegration(
     let caseManualNewerId: number;
     let caseNeverId: number;
     let caseDupId: number;
+    let caseDeletedNewerId: number;
+    let caseTieId: number;
 
     const allIssueIds: number[] = [];
     const allCaseIds: number[] = [];
@@ -236,7 +238,8 @@ describeIntegration(
         runId: number,
         repositoryCaseId: number,
         statusId: number,
-        executedAt: Date
+        executedAt: Date,
+        isDeleted = false
       ) {
         const runCase = await db.testRunCases.create({
           data: { testRunId: runId, repositoryCaseId },
@@ -249,6 +252,7 @@ describeIntegration(
             statusId,
             executedById: adminUserId,
             executedAt,
+            isDeleted,
           },
         });
       }
@@ -291,6 +295,8 @@ describeIntegration(
       caseManualNewerId = await createCase("case-manual-newer");
       caseNeverId = await createCase("case-never");
       caseDupId = await createCase("case-dup");
+      caseDeletedNewerId = await createCase("case-deleted-newer");
+      caseTieId = await createCase("case-tie");
 
       await db.repositoryCaseIssue.createMany({
         data: [
@@ -302,6 +308,8 @@ describeIntegration(
           // de-dup proof.
           { caseId: caseDupId, issueId: reqRootId },
           { caseId: caseDupId, issueId: reqGrandchildId },
+          { caseId: caseDeletedNewerId, issueId: reqRootId },
+          { caseId: caseTieId, issueId: reqRootId },
         ],
       });
 
@@ -361,6 +369,40 @@ describeIntegration(
         runManualSide,
         caseManualNewerId,
         passingStatusId,
+        executedAtNew
+      );
+
+      // caseDeletedNewer: an older PASSED result, then a newer FAILED one that
+      // was deleted. The deleted one must not stand as the latest.
+      await recordManualExecution(
+        runOld,
+        caseDeletedNewerId,
+        passingStatusId,
+        executedAtOld
+      );
+      await recordManualExecution(
+        runNew,
+        caseDeletedNewerId,
+        failingStatusId,
+        executedAtNew,
+        true
+      );
+
+      // caseTie: two automated results at the SAME instant, FAILED recorded
+      // first and PASSED second (a retry). The one recorded last must win,
+      // every time.
+      await recordJunitExecution(
+        runJunitSide,
+        caseTieId,
+        failingStatusId,
+        "FAILURE",
+        executedAtNew
+      );
+      await recordJunitExecution(
+        runJunitSide,
+        caseTieId,
+        passingStatusId,
+        "PASSED",
         executedAtNew
       );
 
@@ -506,6 +548,39 @@ describeIntegration(
       expect(manualNewerEntry?.lastStatusName).not.toBe(failingStatusName);
     });
 
+    it("never lets a deleted result stand as the latest", async () => {
+      const entries = rootCovering.get(reqRootId) ?? [];
+      const entry = entries.find((e) => e.caseId === caseDeletedNewerId);
+      expect(entry).toBeDefined();
+      expect(entry?.lastStatusName).toBe(passingStatusName);
+      expect(entry?.lastExecutedAt).toBe(executedAtOld.toISOString());
+    });
+
+    it("picks the result recorded last when two share a timestamp", async () => {
+      const tied = await db.jUnitTestResult.findMany({
+        where: { repositoryCaseId: caseTieId },
+        select: { id: true, executedAt: true, statusId: true },
+        orderBy: { id: "asc" },
+      });
+      expect(tied).toHaveLength(2);
+      expect(tied[0].executedAt?.getTime()).toBe(tied[1].executedAt?.getTime());
+      expect(tied[1].statusId).toBe(passingStatusId);
+
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const covering = await getRequirementCoveringCases(
+          projectId,
+          [reqRootId],
+          { accessibleProjectIds: null },
+          undefined,
+          db
+        );
+        const entry = (covering.get(reqRootId) ?? []).find(
+          (e) => e.caseId === caseTieId
+        );
+        expect(entry?.lastStatusName).toBe(passingStatusName);
+      }
+    });
+
     it("returns a null status for a covering case that has never been executed", async () => {
       // Fixture-not-vacuous proof: caseNever really is linked (a real
       // RepositoryCaseIssue row exists) and really has zero recorded
@@ -599,6 +674,7 @@ describeIntegration("getCaseLatestExecutedAt", () => {
   let caseJunitId: number;
   let caseNeverId: number;
   let caseUntestedId: number;
+  let caseDeletedId: number;
 
   const allCaseIds: number[] = [];
   const allRunIds: number[] = [];
@@ -784,6 +860,35 @@ describeIntegration("getCaseLatestExecutedAt", () => {
       },
     });
 
+    // A deleted result is not a candidate: the later one on caseManual must
+    // not move its timestamp, and a case whose only result was deleted has no
+    // latest execution.
+    await db2.testRunResults.create({
+      data: {
+        testRunId: runManual,
+        testRunCaseId: runCase.id,
+        statusId: passingStatusId,
+        executedById: adminUserId,
+        executedAt: new Date(executedAtManual.getTime() + 120 * 1000),
+        isDeleted: true,
+      },
+    });
+    caseDeletedId = await createCase("case-deleted");
+    const deletedRunCase = await db2.testRunCases.create({
+      data: { testRunId: runManual, repositoryCaseId: caseDeletedId },
+      select: { id: true },
+    });
+    await db2.testRunResults.create({
+      data: {
+        testRunId: runManual,
+        testRunCaseId: deletedRunCase.id,
+        statusId: passingStatusId,
+        executedById: adminUserId,
+        executedAt: executedAtManual,
+        isDeleted: true,
+      },
+    });
+
     const suite = await db2.jUnitTestSuite.create({
       data: {
         name: `${GCEA_STAMP}-suite`,
@@ -860,6 +965,12 @@ describeIntegration("getCaseLatestExecutedAt", () => {
     const result = await getCaseLatestExecutedAt([caseUntestedId], db2);
     expect(result.has(caseUntestedId)).toBe(true);
     expect(result.get(caseUntestedId)).toBeNull();
+  });
+
+  it("returns null for a case whose only result was deleted", async () => {
+    const result = await getCaseLatestExecutedAt([caseDeletedId], db2);
+    expect(result.has(caseDeletedId)).toBe(true);
+    expect(result.get(caseDeletedId)).toBeNull();
   });
 
   it("returns null for a case that has never been executed", async () => {
