@@ -114,7 +114,7 @@ describe("GET /api/users/[userId]/dashboard", () => {
     expect(body.assignedSessions).toHaveLength(2);
   });
 
-  it("keeps a case recorded as Untested even when its run case is marked completed", async () => {
+  it("keeps a case with nothing recorded, or recorded as Untested, even when its run case is marked completed", async () => {
     mockGetServerSession.mockResolvedValue({ user: { id: TARGET_USER_ID } });
 
     await callRoute();
@@ -122,7 +122,7 @@ describe("GET /api/users/[userId]/dashboard", () => {
     const [strings, ...values] = mockQueryRaw.mock.calls[0];
     const sql = (strings as string[]).join("?");
     expect(sql).toMatch(
-      /AND \(\s+trc\."isCompleted" = false\s+OR ecs\."statusId" = \?\s+\)/
+      /AND \(\s+trc\."isCompleted" = false\s+OR ecs\."statusId" IS NULL\s+OR ecs\."statusId" = \?\s+\)/
     );
     expect(values).toEqual([TARGET_USER_ID, 10]);
   });

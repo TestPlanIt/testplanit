@@ -5,7 +5,8 @@ import { expect, test } from "../../fixtures";
 /**
  * A hybrid run marks a run case completed when a result lands on it. A result
  * recorded as Untested is not an execution: it leaves the case not completed
- * and in its assignee's work, while a passed case leaves that work.
+ * and in its assignee's work, while a passed case leaves that work until its
+ * result is deleted.
  *
  * All calls send `sec-fetch-site: same-origin` (the proxy blocks header-less
  * calls as external API).
@@ -160,6 +161,33 @@ test.describe("Assigned cases on a hybrid run", () => {
       expect(mine.cases.map((runCase) => runCase.id)).toEqual([
         untestedRunCaseId,
       ]);
+    });
+
+    await test.step("A case whose only result is deleted returns to the assignee's work", async () => {
+      const pass = await findFirst<{ id: number }>(
+        request,
+        baseURL!,
+        "testRunResults",
+        {
+          where: { testRunCaseId: passedRunCaseId, isDeleted: false },
+          select: { id: true },
+        }
+      );
+      const res = await request.post(`${baseURL}/api/test-runs/delete-result`, {
+        headers: sameOrigin,
+        data: { resultId: pass!.id },
+      });
+      expect(res.ok()).toBe(true);
+
+      const mine = await myCasesInRun();
+      expect(mine.cases.map((runCase) => runCase.id)).toEqual([
+        untestedRunCaseId,
+        passedRunCaseId,
+      ]);
+      expect(
+        mine.cases.find((runCase) => runCase.id === passedRunCaseId)
+          ?.latestResultStatusId
+      ).toBeNull();
     });
   });
 });
