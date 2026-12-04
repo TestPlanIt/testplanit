@@ -1,0 +1,87 @@
+import { AsyncLocalStorage } from "async_hooks";
+import type { ReviewEntityType } from "~/zenstack/models";
+
+/**
+ * Why a write that came in through the model API was refused. The route turns
+ * it into the response; see `app/api/model/[...path]/route.ts`.
+ */
+export type ModelApiWriteRejection =
+  | {
+      code: "REVIEW_REQUIRED";
+      entityType: ReviewEntityType;
+      entityId: number;
+      toStateId: number;
+    }
+  | {
+      code: "COMPLETE_NOT_PERMITTED";
+      entityType: "RUN" | "SESSION";
+      entityIds: number[];
+    }
+  | { code: "EDIT_WINDOW_EXPIRED" }
+  | { code: "ID_CHANGE_NOT_PERMITTED" };
+
+/**
+ * The frame the model API route opens around its handler. While it is open,
+ * `writeGatePlugin` checks every row the request changes, whatever shape the
+ * request had. Writers that open no frame (workers, importers, the dedicated
+ * routes) are not checked there: they have no end user behind them, or do
+ * their own checks.
+ *
+ * The plugin runs while the write holds its database connection and must
+ * not take another, so what it cannot read with plain SQL is put here by the
+ * route before the handler starts.
+ */
+export interface ModelApiWriteGate {
+  actorUserId: string;
+  actorAccess: string | null | undefined;
+  /**
+   * Whether the user may close runs or sessions in a project, as
+   * `${area}:${projectId}` (area is TestRuns or Sessions). A project that is
+   * not listed counts as no.
+   */
+  canCloseByProject: Map<string, boolean>;
+  /**
+   * Create states the route already resolved for this request, as
+   * `${scope}:${projectId}:${stateId}`. The plugin skips the same lookup.
+   */
+  resolvedCreateStates: Set<string>;
+  /** Set by the plugin just before it aborts the write. */
+  rejection?: ModelApiWriteRejection;
+}
+
+export class ModelApiWriteRejectedError extends Error {
+  constructor(readonly rejection: ModelApiWriteRejection) {
+    super(rejection.code);
+    this.name = "ModelApiWriteRejectedError";
+  }
+}
+
+// Next.js loads this module once per server layer while the database clients,
+// and the plugins on them, are cached on globalThis. The storage is kept there
+// too so the route and the plugin always share one.
+const globalForGate = globalThis as unknown as {
+  __tpiModelApiWriteGateStorage?: AsyncLocalStorage<ModelApiWriteGate>;
+};
+
+const storage = (globalForGate.__tpiModelApiWriteGateStorage ??=
+  new AsyncLocalStorage<ModelApiWriteGate>());
+
+export function runWithModelApiWriteGate<T>(
+  gate: ModelApiWriteGate,
+  fn: () => T
+): T {
+  return storage.run(gate, fn);
+}
+
+export function getModelApiWriteGate(): ModelApiWriteGate | undefined {
+  return storage.getStore();
+}
+
+/** Records the reason on the open frame and returns the error to throw. */
+export function rejectModelApiWrite(
+  gate: ModelApiWriteGate,
+  rejection: ModelApiWriteRejection
+): ModelApiWriteRejectedError {
+  gate.rejection ??= rejection;
+  return new ModelApiWriteRejectedError(gate.rejection);
+}

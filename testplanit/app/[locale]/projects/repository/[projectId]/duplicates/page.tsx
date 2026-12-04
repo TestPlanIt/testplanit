@@ -25,7 +25,9 @@ import { useParams } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { useProjectPermissions } from "~/hooks/useProjectPermissions";
 import { apiFetch } from "~/lib/basePath";
+import { ApplicationArea } from "~/zenstack/models";
 
 const STORAGE_KEY_PREFIX = "duplicate-scan-job:";
 
@@ -140,6 +142,14 @@ export default function DuplicatesPage() {
     }
   }, [storageKey, startPolling]);
 
+  // Starting a scan needs Add/Edit on the repository; the route refuses
+  // anyone else, so they are not offered the button.
+  const { permissions: repositoryPermissions } = useProjectPermissions(
+    projectId,
+    ApplicationArea.TestCaseRepository
+  );
+  const canScan = repositoryPermissions?.canAddEdit === true;
+
   const handleRescan = async () => {
     setIsScanning(true);
     try {
@@ -216,22 +226,24 @@ export default function DuplicatesPage() {
                   </Tooltip>
                 </div>
               )}
-              <Button
-                variant="outline"
-                onClick={handleRescan}
-                disabled={isScanning}
-                className={collapsibleActionClass()}
-              >
-                <ActionButtonContent
-                  icon={isScanning ? Loader2 : RefreshCw}
-                  iconClassName={
-                    isScanning
-                      ? "h-4 w-4 shrink-0 animate-spin"
-                      : "h-4 w-4 shrink-0"
-                  }
-                  label={t("rescan")}
-                />
-              </Button>
+              {canScan && (
+                <Button
+                  variant="outline"
+                  onClick={handleRescan}
+                  disabled={isScanning}
+                  className={collapsibleActionClass()}
+                >
+                  <ActionButtonContent
+                    icon={isScanning ? Loader2 : RefreshCw}
+                    iconClassName={
+                      isScanning
+                        ? "h-4 w-4 shrink-0 animate-spin"
+                        : "h-4 w-4 shrink-0"
+                    }
+                    label={t("rescan")}
+                  />
+                </Button>
+              )}
             </>
           }
         />

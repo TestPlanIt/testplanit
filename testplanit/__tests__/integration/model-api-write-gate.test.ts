@@ -1,0 +1,1091 @@
+// Live-DB proof that the checks the model API makes on a write hold for
+// every shape the write can take, because they run on the rows the statement
+// changed (lib/zenstack-plugins/writeGatePlugin.ts) and not on the request.
+//
+// Each case goes through the policy client as a real user, inside the frame
+// the model API route opens, and the outcome is read back with the raw
+// client: a refused write must leave the row as it was and spend no approval.
+//
+// Run via (scratch DB only — never the .env DATABASE_URL):
+//   DATABASE_URL=<scratch> RUN_DB_INTEGRATION=1 pnpm exec vitest run \
+//     __tests__/integration/model-api-write-gate.test.ts
+
+import { definePlugin } from "@zenstackhq/orm";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+import {
+  runWithModelApiWriteGate,
+  type ModelApiWriteGate,
+} from "~/lib/modelApiWriteGate";
+import { createRawDbClient } from "~/lib/rawDbClient";
+import { getAuthDb } from "~/lib/zenstack";
+import { ApplicationArea, WorkflowScope } from "~/zenstack/models";
+import { schema } from "~/zenstack/schema";
+
+const RUN_INTEGRATION = process.env.RUN_DB_INTEGRATION === "1";
+const HAS_DB_URL = Boolean(process.env.DATABASE_URL);
+const describeIntegration =
+  RUN_INTEGRATION && HAS_DB_URL ? describe : describe.skip;
+
+const raw = createRawDbClient();
+const TAG = `mawg-${Date.now().toString(36)}`;
+const REVIEW_FLAG = "review_feature_enabled";
+const EDIT_WINDOW = "edit_results_duration";
+const TWO_DAYS_MS = 2 * 24 * 60 * 60 * 1000;
+
+type AuthUser = Awaited<ReturnType<typeof fetchAuthUser>>;
+type PolicyDb = Awaited<ReturnType<typeof getAuthDb>>;
+
+async function fetchAuthUser(userId: string) {
+  return raw.user.findUniqueOrThrow({
+    where: { id: userId },
+    include: { role: { include: { rolePermissions: true } } },
+  });
+}
+
+interface Fixture {
+  editor: AuthUser;
+  closer: AuthUser;
+  viewer: AuthUser;
+  admin: AuthUser;
+  projectId: number;
+  /** A project with reviews on that does not use the gated state. */
+  ungatedProject: { id: number; repositoryId: number; folderId: number };
+  repositoryId: number;
+  folderId: number;
+  templateId: number;
+  openStateId: number;
+  gatedStateId: number;
+  foreignStateId: number;
+  caseId: number;
+  approvedCaseId: number;
+  viewerCaseId: number;
+  approvalId: string;
+  viewerApprovalId: string;
+  runId: number;
+  raceRunId: number;
+  runCaseId: number;
+  oldResultId: number;
+  freshResultId: number;
+  sessionId: number;
+}
+
+let fx: Fixture;
+const created = {
+  users: [] as string[],
+  roles: [] as number[],
+  projects: [] as number[],
+  workflows: [] as number[],
+};
+const savedConfig = new Map<string, unknown>();
+
+async function setConfig(key: string, value: unknown) {
+  const existing = await raw.appConfig.findUnique({ where: { key } });
+  if (!savedConfig.has(key)) {
+    savedConfig.set(key, existing ? existing.value : undefined);
+  }
+  await raw.appConfig.upsert({
+    where: { key },
+    create: { key, value: value as never },
+    update: { value: value as never },
+  });
+}
+
+async function restoreConfig() {
+  for (const [key, value] of savedConfig) {
+    if (value === undefined) {
+      await raw.appConfig.deleteMany({ where: { key } });
+    } else {
+      await raw.appConfig.update({
+        where: { key },
+        data: { value: value as never },
+      });
+    }
+  }
+}
+
+async function makeRole(label: string, canClose: boolean, write: boolean) {
+  const areas = Object.values(ApplicationArea).filter(
+    (area) => area !== ApplicationArea.Settings
+  );
+  const role = await raw.roles.create({
+    data: {
+      name: `${TAG}-${label}`,
+      rolePermissions: {
+        create: write
+          ? areas.map((area) => ({
+              area,
+              canAddEdit: true,
+              canDelete: true,
+              canClose,
+            }))
+          : [],
+      },
+    },
+  });
+  created.roles.push(role.id);
+  return role;
+}
+
+async function makeUser(
+  label: string,
+  roleId: number,
+  access: "USER" | "ADMIN" = "USER"
+) {
+  const user = await raw.user.create({
+    data: {
+      email: `${TAG}-${label}@example.test`,
+      name: `${TAG} ${label}`,
+      access,
+      roleId,
+    },
+  });
+  created.users.push(user.id);
+  return fetchAuthUser(user.id);
+}
+
+/**
+ * Runs `write` as `user` through the policy client, inside the frame the
+ * model API route opens around its handler. `mayCloseIn` stands for what the
+ * route resolves before the handler: the projects the user may close in.
+ */
+async function throughModelApi(
+  user: AuthUser,
+  write: (db: PolicyDb) => Promise<unknown>,
+  mayCloseIn: Array<`${"TestRuns" | "Sessions"}:${number}`> = []
+) {
+  const gate: ModelApiWriteGate = {
+    actorUserId: user.id,
+    actorAccess: user.access,
+    canCloseByProject: new Map(mayCloseIn.map((key) => [key, true])),
+    resolvedCreateStates: new Set(),
+  };
+  const db = await getAuthDb(user);
+  let error: unknown = null;
+  try {
+    await runWithModelApiWriteGate(gate, async () => {
+      await write(db);
+    });
+  } catch (err) {
+    error = err;
+  }
+  return { error, rejection: gate.rejection };
+}
+
+const caseState = async (id: number) =>
+  (await raw.repositoryCases.findUniqueOrThrow({ where: { id } })).stateId;
+const consumedAt = async (id: string) =>
+  (await raw.reviewRequest.findUniqueOrThrow({ where: { id } })).consumedAt;
+
+describeIntegration("model API write checks hold for every write shape", () => {
+  beforeAll(async () => {
+    await setConfig(REVIEW_FLAG, true);
+    await setConfig(EDIT_WINDOW, 60);
+
+    const template = await raw.templates.findFirstOrThrow({
+      where: { isDeleted: false },
+    });
+    const status = await raw.status.findFirstOrThrow({
+      where: { isDeleted: false },
+    });
+    const anyCaseState = await raw.workflows.findFirstOrThrow({
+      where: { scope: WorkflowScope.CASES, isDeleted: false },
+    });
+    const defaultCaseState = await raw.workflows.findFirstOrThrow({
+      where: { scope: WorkflowScope.CASES, isDeleted: false, isDefault: true },
+    });
+    const runState = await raw.workflows.findFirstOrThrow({
+      where: { scope: WorkflowScope.RUNS, isDeleted: false, isEnabled: true },
+    });
+    const sessionState = await raw.workflows.findFirstOrThrow({
+      where: {
+        scope: WorkflowScope.SESSIONS,
+        isDeleted: false,
+        isEnabled: true,
+      },
+    });
+
+    // Two case states of this test's own, ordered after every seeded one: an
+    // open state and one that needs a review.
+    const makeState = async (label: string, offset: number, gated: boolean) => {
+      const state = await raw.workflows.create({
+        data: {
+          name: `${TAG}-${label}`,
+          order: 90000 + offset,
+          iconId: anyCaseState.iconId,
+          colorId: anyCaseState.colorId,
+          workflowType: anyCaseState.workflowType,
+          scope: WorkflowScope.CASES,
+          requiresReview: gated,
+        },
+      });
+      created.workflows.push(state.id);
+      return state;
+    };
+    const openState = await makeState("open", 1, false);
+    const gatedState = await makeState("gated", 2, true);
+    // A state past the gate that the project does not use.
+    const foreignState = await makeState("foreign", 3, false);
+
+    const editorRole = await makeRole("editor", false, true);
+    const closerRole = await makeRole("closer", true, true);
+    const viewerRole = await makeRole("viewer", false, false);
+
+    const owner = await makeUser("owner", viewerRole.id);
+    const editor = await makeUser("editor", editorRole.id);
+    const closer = await makeUser("closer", closerRole.id);
+    const viewer = await makeUser("viewer", viewerRole.id);
+    const admin = await makeUser("admin", viewerRole.id, "ADMIN");
+
+    const project = await raw.projects.create({
+      data: {
+        name: `${TAG}-project`,
+        createdBy: owner.id,
+        defaultAccessType: "GLOBAL_ROLE",
+        reviewWorkflowEnabled: true,
+      },
+    });
+    created.projects.push(project.id);
+    await raw.projectWorkflowAssignment.createMany({
+      data: [defaultCaseState.id, openState.id, gatedState.id].map(
+        (workflowId) => ({ workflowId, projectId: project.id })
+      ),
+    });
+
+    const ungatedProject = await raw.projects.create({
+      data: {
+        name: `${TAG}-ungated-project`,
+        createdBy: owner.id,
+        defaultAccessType: "GLOBAL_ROLE",
+        reviewWorkflowEnabled: true,
+      },
+    });
+    created.projects.push(ungatedProject.id);
+    await raw.projectWorkflowAssignment.createMany({
+      data: [defaultCaseState.id, openState.id, foreignState.id].map(
+        (workflowId) => ({ workflowId, projectId: ungatedProject.id })
+      ),
+    });
+    const ungatedRepository = await raw.repositories.create({
+      data: { projectId: ungatedProject.id },
+    });
+    const ungatedFolder = await raw.repositoryFolders.create({
+      data: {
+        projectId: ungatedProject.id,
+        repositoryId: ungatedRepository.id,
+        name: `${TAG}-ungated-folder`,
+        creatorId: owner.id,
+      },
+    });
+
+    const repository = await raw.repositories.create({
+      data: { projectId: project.id },
+    });
+    const folder = await raw.repositoryFolders.create({
+      data: {
+        projectId: project.id,
+        repositoryId: repository.id,
+        name: `${TAG}-folder`,
+        creatorId: owner.id,
+      },
+    });
+    const makeCase = async (label: string) =>
+      raw.repositoryCases.create({
+        data: {
+          projectId: project.id,
+          repositoryId: repository.id,
+          folderId: folder.id,
+          templateId: template.id,
+          stateId: openState.id,
+          name: `${TAG}-${label}`,
+          creatorId: owner.id,
+        },
+      });
+    const testCase = await makeCase("case");
+    const approvedCase = await makeCase("approved-case");
+    const viewerCase = await makeCase("viewer-case");
+
+    const makeApproval = async (entityId: number) =>
+      raw.reviewRequest.create({
+        data: {
+          projectId: project.id,
+          entityType: "CASE",
+          entityId,
+          requestedByUserId: editor.id,
+          assigneeUserId: owner.id,
+          fromStateId: openState.id,
+          toStateId: gatedState.id,
+          status: "APPROVED",
+          decidedByUserId: owner.id,
+          decidedAt: new Date(),
+        },
+      });
+    const approval = await makeApproval(approvedCase.id);
+    const viewerApproval = await makeApproval(viewerCase.id);
+
+    const run = await raw.testRuns.create({
+      data: {
+        projectId: project.id,
+        name: `${TAG}-run`,
+        stateId: runState.id,
+        createdById: owner.id,
+      },
+    });
+    const raceRun = await raw.testRuns.create({
+      data: {
+        projectId: project.id,
+        name: `${TAG}-race-run`,
+        stateId: runState.id,
+        createdById: owner.id,
+      },
+    });
+    const runCase = await raw.testRunCases.create({
+      data: { testRunId: run.id, repositoryCaseId: testCase.id, order: 0 },
+    });
+    const makeResult = async (executedAt: Date) =>
+      raw.testRunResults.create({
+        data: {
+          testRunId: run.id,
+          testRunCaseId: runCase.id,
+          statusId: status.id,
+          executedById: owner.id,
+          executedAt,
+        },
+      });
+    const oldResult = await makeResult(new Date(Date.now() - TWO_DAYS_MS));
+    const freshResult = await makeResult(new Date());
+
+    const session = await raw.sessions.create({
+      data: {
+        projectId: project.id,
+        name: `${TAG}-session`,
+        templateId: template.id,
+        stateId: sessionState.id,
+        createdById: owner.id,
+      },
+    });
+
+    fx = {
+      editor,
+      closer,
+      viewer,
+      admin,
+      projectId: project.id,
+      ungatedProject: {
+        id: ungatedProject.id,
+        repositoryId: ungatedRepository.id,
+        folderId: ungatedFolder.id,
+      },
+      repositoryId: repository.id,
+      folderId: folder.id,
+      templateId: template.id,
+      openStateId: openState.id,
+      gatedStateId: gatedState.id,
+      foreignStateId: foreignState.id,
+      caseId: testCase.id,
+      approvedCaseId: approvedCase.id,
+      viewerCaseId: viewerCase.id,
+      approvalId: approval.id,
+      viewerApprovalId: viewerApproval.id,
+      runId: run.id,
+      raceRunId: raceRun.id,
+      runCaseId: runCase.id,
+      oldResultId: oldResult.id,
+      freshResultId: freshResult.id,
+      sessionId: session.id,
+    };
+  }, 120_000);
+
+  afterAll(async () => {
+    await restoreConfig();
+    if (created.projects.length > 0) {
+      await raw.reviewRequest.deleteMany({
+        where: { projectId: { in: created.projects } },
+      });
+      await raw.projects.deleteMany({
+        where: { id: { in: created.projects } },
+      });
+    }
+    if (created.workflows.length > 0) {
+      await raw.workflows.deleteMany({
+        where: { id: { in: created.workflows } },
+      });
+    }
+    if (created.users.length > 0) {
+      await raw.user.deleteMany({ where: { id: { in: created.users } } });
+    }
+    if (created.roles.length > 0) {
+      await raw.roles.deleteMany({ where: { id: { in: created.roles } } });
+    }
+  }, 120_000);
+
+  describe("a state that needs a review", () => {
+    const shapes: Array<[string, (db: PolicyDb) => Promise<unknown>]> = [
+      [
+        "update",
+        (db) =>
+          db.repositoryCases.update({
+            where: { id: fx.caseId },
+            data: { stateId: fx.gatedStateId },
+          }),
+      ],
+      [
+        "update that connects the state relation",
+        (db) =>
+          db.repositoryCases.update({
+            where: { id: fx.caseId },
+            data: { state: { connect: { id: fx.gatedStateId } } },
+          }),
+      ],
+      [
+        "updateMany with an id list",
+        (db) =>
+          db.repositoryCases.updateMany({
+            where: { id: { in: [fx.caseId] } },
+            data: { stateId: fx.gatedStateId },
+          }),
+      ],
+      [
+        "updateManyAndReturn",
+        (db) =>
+          db.repositoryCases.updateManyAndReturn({
+            where: { name: `${TAG}-case` },
+            data: { stateId: fx.gatedStateId },
+          }),
+      ],
+      [
+        "upsert",
+        (db) =>
+          db.repositoryCases.upsert({
+            where: { id: fx.caseId },
+            update: { stateId: fx.gatedStateId },
+            create: {
+              projectId: fx.projectId,
+              repositoryId: fx.repositoryId,
+              folderId: fx.folderId,
+              templateId: fx.templateId,
+              stateId: fx.openStateId,
+              name: `${TAG}-never-created`,
+              creatorId: fx.editor.id,
+            },
+          }),
+      ],
+      [
+        "a nested update under the folder",
+        (db) =>
+          db.repositoryFolders.update({
+            where: { id: fx.folderId },
+            data: {
+              cases: {
+                update: {
+                  where: { id: fx.caseId },
+                  data: { stateId: fx.gatedStateId },
+                },
+              },
+            },
+          }),
+      ],
+      [
+        "an operation inside a transaction",
+        (db) =>
+          db.$transaction([
+            db.repositoryCases.update({
+              where: { id: fx.caseId },
+              data: { name: `${TAG}-case` },
+            }),
+            db.repositoryCases.update({
+              where: { id: fx.caseId },
+              data: { stateId: fx.gatedStateId },
+            }),
+          ]),
+      ],
+    ];
+
+    it.each(shapes)(
+      "is refused without an approval through %s",
+      async (_label, write) => {
+        const { error, rejection } = await throughModelApi(fx.editor, write);
+
+        expect(error).not.toBeNull();
+        expect(rejection).toEqual({
+          code: "REVIEW_REQUIRED",
+          entityType: "CASE",
+          entityId: fx.caseId,
+          toStateId: fx.gatedStateId,
+        });
+        expect(await caseState(fx.caseId)).toBe(fx.openStateId);
+      }
+    );
+
+    it("is refused for new records created in it by createMany", async () => {
+      const name = `${TAG}-created-gated`;
+      const { error, rejection } = await throughModelApi(fx.editor, (db) =>
+        db.repositoryCases.createMany({
+          data: [
+            {
+              projectId: fx.projectId,
+              repositoryId: fx.repositoryId,
+              folderId: fx.folderId,
+              templateId: fx.templateId,
+              stateId: fx.gatedStateId,
+              name,
+              creatorId: fx.editor.id,
+            },
+          ],
+        })
+      );
+
+      expect(error).not.toBeNull();
+      expect(rejection?.code).toBe("REVIEW_REQUIRED");
+      expect(await raw.repositoryCases.count({ where: { name } })).toBe(0);
+    });
+
+    it("is refused for a record created in a state the project does not use, placed past it", async () => {
+      const name = `${TAG}-created-foreign`;
+      const { error, rejection } = await throughModelApi(fx.editor, (db) =>
+        db.repositoryCases.createMany({
+          data: [
+            {
+              projectId: fx.projectId,
+              repositoryId: fx.repositoryId,
+              folderId: fx.folderId,
+              templateId: fx.templateId,
+              stateId: fx.foreignStateId,
+              name,
+              creatorId: fx.editor.id,
+            },
+          ],
+        })
+      );
+
+      expect(error).not.toBeNull();
+      expect(rejection?.code).toBe("REVIEW_REQUIRED");
+      expect(await raw.repositoryCases.count({ where: { name } })).toBe(0);
+    });
+
+    it("is refused through an update that also moves the record's id", async () => {
+      const { error, rejection } = await throughModelApi(fx.editor, (db) =>
+        db.repositoryCases.updateMany({
+          where: { id: { in: [fx.caseId] } },
+          data: { id: { increment: 1000000 }, stateId: fx.gatedStateId },
+        })
+      );
+
+      expect(error).not.toBeNull();
+      expect(rejection).toEqual({ code: "ID_CHANGE_NOT_PERMITTED" });
+      expect(await caseState(fx.caseId)).toBe(fx.openStateId);
+    });
+
+    it("is refused through an update that names another id for the record", async () => {
+      const { error, rejection } = await throughModelApi(fx.editor, (db) =>
+        db.repositoryCases.updateMany({
+          where: { id: { in: [fx.caseId] } },
+          data: { id: fx.caseId + 1000000, stateId: fx.gatedStateId },
+        })
+      );
+
+      expect(error).not.toBeNull();
+      expect(rejection).toEqual({ code: "ID_CHANGE_NOT_PERMITTED" });
+      expect(await caseState(fx.caseId)).toBe(fx.openStateId);
+    });
+
+    it("is refused all the same when the update names the id the record already has", async () => {
+      const { error, rejection } = await throughModelApi(fx.editor, (db) =>
+        db.repositoryCases.update({
+          where: { id: fx.caseId },
+          data: { id: fx.caseId, stateId: fx.gatedStateId },
+        })
+      );
+
+      expect(error).not.toBeNull();
+      expect(rejection?.code).toBe("REVIEW_REQUIRED");
+      expect(await caseState(fx.caseId)).toBe(fx.openStateId);
+    });
+
+    it("leaves alone an update that names the record's own id and no state", async () => {
+      const { error, rejection } = await throughModelApi(fx.editor, (db) =>
+        db.repositoryCases.update({
+          where: { id: fx.caseId },
+          data: { id: fx.caseId, name: `${TAG}-case` },
+        })
+      );
+
+      expect(error).toBeNull();
+      expect(rejection).toBeUndefined();
+    });
+
+    it("is refused for a record created in or past it in a project that does not use it", async () => {
+      const createIn = (stateId: number, label: string) =>
+        throughModelApi(fx.editor, (db) =>
+          db.repositoryCases.create({
+            data: {
+              projectId: fx.ungatedProject.id,
+              repositoryId: fx.ungatedProject.repositoryId,
+              folderId: fx.ungatedProject.folderId,
+              templateId: fx.templateId,
+              stateId,
+              name: `${TAG}-ungated-${label}`,
+              creatorId: fx.editor.id,
+            },
+          })
+        );
+
+      for (const [stateId, label] of [
+        [fx.gatedStateId, "in"],
+        [fx.foreignStateId, "past"],
+      ] as Array<[number, string]>) {
+        const { error, rejection } = await createIn(stateId, label);
+        expect(error).not.toBeNull();
+        expect(rejection?.code).toBe("REVIEW_REQUIRED");
+      }
+      const before = await createIn(fx.openStateId, "before");
+      expect(before.error).toBeNull();
+      expect(before.rejection).toBeUndefined();
+      expect(
+        await raw.repositoryCases.count({
+          where: { name: { startsWith: `${TAG}-ungated-` } },
+        })
+      ).toBe(1);
+    });
+
+    it("does not deadlock a case save with a step added to the same case meanwhile", async () => {
+      const saved = await raw.repositoryCases.create({
+        data: {
+          projectId: fx.projectId,
+          repositoryId: fx.repositoryId,
+          folderId: fx.folderId,
+          templateId: fx.templateId,
+          stateId: fx.openStateId,
+          name: `${TAG}-saved-case`,
+          creatorId: fx.editor.id,
+        },
+      });
+      // Registered after the checks, so it runs between their row lock and
+      // the UPDATE: another writer adds a step, which references the case
+      // and then updates its step count.
+      let adding: Promise<unknown> = Promise.resolve(null);
+      const meanwhile = definePlugin(schema, {
+        id: `${TAG}-meanwhile`,
+        onEntityMutation: {
+          RepositoryCases: {
+            beforeEntityMutation: async ({ action }) => {
+              if (action !== "update") return;
+              adding = raw.steps
+                .create({
+                  data: { testCaseId: saved.id, order: 0, step: {} },
+                })
+                .then(
+                  () => null,
+                  (err) => err
+                );
+              await new Promise((resolve) => setTimeout(resolve, 400));
+            },
+          },
+        },
+      });
+
+      // The case form sends the name with every save, and the name is part
+      // of a unique index.
+      const { error, rejection } = await throughModelApi(fx.editor, (db) =>
+        (db.$use(meanwhile) as unknown as PolicyDb).repositoryCases.update({
+          where: { id: saved.id },
+          data: { name: saved.name, stateId: fx.openStateId },
+        })
+      );
+
+      expect(error).toBeNull();
+      expect(rejection).toBeUndefined();
+      expect(await adding).toBeNull();
+      expect(await raw.steps.count({ where: { testCaseId: saved.id } })).toBe(
+        1
+      );
+    });
+
+    it("lets a record be created in a state before it", async () => {
+      const name = `${TAG}-created-open`;
+      const { error, rejection } = await throughModelApi(fx.editor, (db) =>
+        db.repositoryCases.createMany({
+          data: [
+            {
+              projectId: fx.projectId,
+              repositoryId: fx.repositoryId,
+              folderId: fx.folderId,
+              templateId: fx.templateId,
+              stateId: fx.openStateId,
+              name,
+              creatorId: fx.editor.id,
+            },
+          ],
+        })
+      );
+
+      expect(error).toBeNull();
+      expect(rejection).toBeUndefined();
+      expect(await raw.repositoryCases.count({ where: { name } })).toBe(1);
+    });
+
+    it("spends the approval in the same transaction as the change", async () => {
+      const { error, rejection } = await throughModelApi(fx.editor, (db) =>
+        db.repositoryCases.update({
+          where: { id: fx.approvedCaseId },
+          data: { stateId: fx.gatedStateId },
+        })
+      );
+
+      expect(error).toBeNull();
+      expect(rejection).toBeUndefined();
+      expect(await caseState(fx.approvedCaseId)).toBe(fx.gatedStateId);
+      expect(await consumedAt(fx.approvalId)).not.toBeNull();
+    });
+
+    it("spends nothing for a user the access rules refuse", async () => {
+      const { error, rejection } = await throughModelApi(fx.viewer, (db) =>
+        db.repositoryCases.update({
+          where: { id: fx.viewerCaseId },
+          data: { stateId: fx.gatedStateId },
+        })
+      );
+
+      expect(error).not.toBeNull();
+      expect(rejection).toBeUndefined();
+      expect(await caseState(fx.viewerCaseId)).toBe(fx.openStateId);
+      expect(await consumedAt(fx.viewerApprovalId)).toBeNull();
+    });
+
+    it("is open to a system administrator", async () => {
+      const { error } = await throughModelApi(fx.admin, (db) =>
+        db.repositoryCases.update({
+          where: { id: fx.caseId },
+          data: { stateId: fx.gatedStateId },
+        })
+      );
+
+      expect(error).toBeNull();
+      expect(await caseState(fx.caseId)).toBe(fx.gatedStateId);
+      await raw.repositoryCases.update({
+        where: { id: fx.caseId },
+        data: { stateId: fx.openStateId },
+      });
+    });
+
+    it("is not checked for writers outside the model API", async () => {
+      const db = await getAuthDb(fx.editor);
+      await db.repositoryCases.update({
+        where: { id: fx.caseId },
+        data: { stateId: fx.gatedStateId },
+      });
+
+      expect(await caseState(fx.caseId)).toBe(fx.gatedStateId);
+      await raw.repositoryCases.update({
+        where: { id: fx.caseId },
+        data: { stateId: fx.openStateId },
+      });
+    });
+  });
+
+  describe("editing a result after its edit window", () => {
+    const elapsedOf = async (id: number) =>
+      (await raw.testRunResults.findUniqueOrThrow({ where: { id } })).elapsed;
+
+    const shapes: Array<[string, (db: PolicyDb) => Promise<unknown>]> = [
+      [
+        "updateMany",
+        (db) =>
+          db.testRunResults.updateMany({
+            where: { id: fx.oldResultId },
+            data: { elapsed: 5 },
+          }),
+      ],
+      [
+        "a nested update under the run case",
+        (db) =>
+          db.testRunCases.update({
+            where: { id: fx.runCaseId },
+            data: {
+              results: {
+                update: { where: { id: fx.oldResultId }, data: { elapsed: 5 } },
+              },
+            },
+          }),
+      ],
+      [
+        "an operation inside a transaction",
+        (db) =>
+          db.$transaction([
+            db.testRunResults.update({
+              where: { id: fx.oldResultId },
+              data: { elapsed: 5 },
+            }),
+          ]),
+      ],
+      [
+        "an update that also moves the execution time",
+        (db) =>
+          db.testRunResults.update({
+            where: { id: fx.oldResultId },
+            data: { elapsed: 5, executedAt: new Date() },
+          }),
+      ],
+    ];
+
+    it.each(shapes)("is refused through %s", async (_label, write) => {
+      const { error, rejection } = await throughModelApi(fx.editor, write);
+
+      expect(error).not.toBeNull();
+      expect(rejection).toEqual({ code: "EDIT_WINDOW_EXPIRED" });
+      expect(await elapsedOf(fx.oldResultId)).toBeNull();
+    });
+
+    it("still lets results be soft-deleted in bulk", async () => {
+      const { error, rejection } = await throughModelApi(fx.editor, (db) =>
+        db.testRunResults.updateMany({
+          where: { id: fx.oldResultId },
+          data: { isDeleted: true },
+        })
+      );
+
+      expect(error).toBeNull();
+      expect(rejection).toBeUndefined();
+      const row = await raw.testRunResults.findUniqueOrThrow({
+        where: { id: fx.oldResultId },
+      });
+      expect(row.isDeleted).toBe(true);
+    });
+
+    it("does not let a deleted result be restored after the window", async () => {
+      const { error, rejection } = await throughModelApi(fx.editor, (db) =>
+        db.testRunResults.updateMany({
+          where: { id: fx.oldResultId },
+          data: { isDeleted: false },
+        })
+      );
+
+      expect(error).not.toBeNull();
+      expect(rejection).toEqual({ code: "EDIT_WINDOW_EXPIRED" });
+      const row = await raw.testRunResults.findUniqueOrThrow({
+        where: { id: fx.oldResultId },
+      });
+      expect(row.isDeleted).toBe(true);
+      await raw.testRunResults.update({
+        where: { id: fx.oldResultId },
+        data: { isDeleted: false },
+      });
+    });
+
+    it("allows the edit while the window is open", async () => {
+      const { error, rejection } = await throughModelApi(fx.editor, (db) =>
+        db.testRunResults.updateMany({
+          where: { id: fx.freshResultId },
+          data: { elapsed: 7 },
+        })
+      );
+
+      expect(error).toBeNull();
+      expect(rejection).toBeUndefined();
+      expect(await elapsedOf(fx.freshResultId)).toBe(7);
+    });
+
+    it("allows a system administrator after the window", async () => {
+      const { error } = await throughModelApi(fx.admin, (db) =>
+        db.testRunResults.updateMany({
+          where: { id: fx.oldResultId },
+          data: { elapsed: 9 },
+        })
+      );
+
+      expect(error).toBeNull();
+      expect(await elapsedOf(fx.oldResultId)).toBe(9);
+      await raw.testRunResults.update({
+        where: { id: fx.oldResultId },
+        data: { elapsed: null },
+      });
+    });
+  });
+
+  describe("completing a run or a session", () => {
+    const runCompleted = async () =>
+      (await raw.testRuns.findUniqueOrThrow({ where: { id: fx.runId } }))
+        .isCompleted;
+
+    const shapes: Array<[string, (db: PolicyDb) => Promise<unknown>]> = [
+      [
+        "update",
+        (db) =>
+          db.testRuns.update({
+            where: { id: fx.runId },
+            data: { isCompleted: true },
+          }),
+      ],
+      [
+        "updateManyAndReturn",
+        (db) =>
+          db.testRuns.updateManyAndReturn({
+            where: { id: fx.runId },
+            data: { isCompleted: true },
+          }),
+      ],
+      [
+        "an operation inside a transaction",
+        (db) =>
+          db.$transaction([
+            db.testRuns.updateMany({
+              where: { id: { in: [fx.runId] } },
+              data: { isCompleted: true },
+            }),
+          ]),
+      ],
+    ];
+
+    it.each(shapes)(
+      "is refused without the right to close, through %s",
+      async (_label, write) => {
+        const { error, rejection } = await throughModelApi(fx.editor, write);
+
+        expect(error).not.toBeNull();
+        expect(rejection).toEqual({
+          code: "COMPLETE_NOT_PERMITTED",
+          entityType: "RUN",
+          entityIds: [fx.runId],
+        });
+        expect(await runCompleted()).toBe(false);
+      }
+    );
+
+    it("is refused for a session too", async () => {
+      const { error, rejection } = await throughModelApi(fx.editor, (db) =>
+        db.sessions.updateMany({
+          where: { id: fx.sessionId },
+          data: { isCompleted: true },
+        })
+      );
+
+      expect(error).not.toBeNull();
+      expect(rejection).toEqual({
+        code: "COMPLETE_NOT_PERMITTED",
+        entityType: "SESSION",
+        entityIds: [fx.sessionId],
+      });
+    });
+
+    it("lets a user who cannot close save an open run with the flag it already has", async () => {
+      const { error, rejection } = await throughModelApi(fx.editor, (db) =>
+        db.testRuns.update({
+          where: { id: fx.runId },
+          data: { isCompleted: false },
+        })
+      );
+
+      expect(error).toBeNull();
+      expect(rejection).toBeUndefined();
+      expect(await runCompleted()).toBe(false);
+    });
+
+    it("is refused through an update that also moves the run's id", async () => {
+      const { error, rejection } = await throughModelApi(
+        fx.closer,
+        (db) =>
+          db.testRuns.updateMany({
+            where: { id: { in: [fx.runId] } },
+            data: { id: { decrement: 1 }, isCompleted: true },
+          }),
+        [`TestRuns:${fx.projectId}`]
+      );
+
+      expect(error).not.toBeNull();
+      expect(rejection).toEqual({ code: "ID_CHANGE_NOT_PERMITTED" });
+      expect(await runCompleted()).toBe(false);
+    });
+
+    it("is refused, even with the right to close, when the route resolved nothing for the project", async () => {
+      const { error, rejection } = await throughModelApi(fx.closer, (db) =>
+        db.testRuns.update({
+          where: { id: fx.runId },
+          data: { isCompleted: true },
+        })
+      );
+
+      expect(error).not.toBeNull();
+      expect(rejection?.code).toBe("COMPLETE_NOT_PERMITTED");
+      expect(await runCompleted()).toBe(false);
+    });
+
+    it("is allowed with the right to close", async () => {
+      const { error, rejection } = await throughModelApi(
+        fx.closer,
+        (db) =>
+          db.testRuns.update({
+            where: { id: fx.runId },
+            data: { isCompleted: true },
+          }),
+        [`TestRuns:${fx.projectId}`]
+      );
+
+      expect(error).toBeNull();
+      expect(rejection).toBeUndefined();
+      expect(await runCompleted()).toBe(true);
+    });
+
+    it("does not let a write that changes nothing undo a completion it raced with", async () => {
+      // Another writer completes the run and keeps its transaction open.
+      let finish!: () => void;
+      const mayFinish = new Promise<void>((resolve) => {
+        finish = resolve;
+      });
+      let lockIsHeld!: () => void;
+      const holdingLock = new Promise<void>((resolve) => {
+        lockIsHeld = resolve;
+      });
+      const completing = raw.$transaction(async (other) => {
+        await other.testRuns.update({
+          where: { id: fx.raceRunId },
+          data: { isCompleted: true },
+        });
+        lockIsHeld();
+        await mayFinish;
+      });
+      await holdingLock;
+
+      // Meanwhile a request writes "open" over the run it still reads as open.
+      const racing = throughModelApi(
+        fx.closer,
+        (db) =>
+          db.testRuns.updateManyAndReturn({
+            where: { id: fx.raceRunId },
+            data: { isCompleted: false },
+          }),
+        [`TestRuns:${fx.projectId}`]
+      );
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      finish();
+      await completing;
+      const { error, rejection } = await racing;
+
+      expect(error).not.toBeNull();
+      expect(rejection?.code).toBe("COMPLETE_NOT_PERMITTED");
+      const row = await raw.testRuns.findUniqueOrThrow({
+        where: { id: fx.raceRunId },
+      });
+      expect(row.isCompleted).toBe(true);
+    });
+
+    it("does not let a completed run be reopened, in a form the request guard does not see", async () => {
+      const { error, rejection } = await throughModelApi(
+        fx.closer,
+        (db) =>
+          db.testRuns.updateManyAndReturn({
+            where: { id: fx.runId },
+            data: { isCompleted: false },
+          }),
+        [`TestRuns:${fx.projectId}`]
+      );
+
+      expect(error).not.toBeNull();
+      expect(rejection).toEqual({
+        code: "COMPLETE_NOT_PERMITTED",
+        entityType: "RUN",
+        entityIds: [fx.runId],
+      });
+      expect(await runCompleted()).toBe(true);
+    });
+  });
+});

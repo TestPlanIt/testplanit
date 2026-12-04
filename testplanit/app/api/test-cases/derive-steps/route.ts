@@ -96,9 +96,9 @@ async function handlePOST(request: NextRequest) {
   }
 
   // The run is named in the notification the job sends, so it has to be one
-  // of this project's.
+  // of this project's that is not in the trash.
   const run = await baseDb.testRuns.findFirst({
-    where: { id: body.testRunId, projectId: body.projectId },
+    where: { id: body.testRunId, projectId: body.projectId, isDeleted: false },
     select: { id: true },
   });
   if (!run) {

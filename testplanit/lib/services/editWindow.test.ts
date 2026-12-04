@@ -1,9 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 
 import {
-  assertResultEditWindowOpen,
   EditWindowExpiredError,
+  assertResultEditWindowOpen,
+  editWindowAllows,
   isEditWindowExpiredError,
+  parseEditResultsDuration,
   readEditResultsDurationSeconds,
   resolveEffectiveWindowSeconds,
 } from "./editWindow";
@@ -186,5 +188,34 @@ describe("isEditWindowExpiredError", () => {
       true
     );
     expect(isEditWindowExpiredError(new Error("other"))).toBe(false);
+  });
+});
+
+describe("editWindowAllows", () => {
+  const ago = (seconds: number) => new Date(Date.now() - seconds * 1000);
+
+  it("allows any age when there is no window", () => {
+    expect(editWindowAllows(ago(10_000_000), null)).toBe(true);
+  });
+
+  it("allows nothing when editing is disabled", () => {
+    expect(editWindowAllows(ago(1), 0)).toBe(false);
+  });
+
+  it("allows a result inside the window and refuses one past it", () => {
+    expect(editWindowAllows(ago(30), 60)).toBe(true);
+    expect(editWindowAllows(ago(90), 60)).toBe(false);
+    expect(editWindowAllows(ago(30).toISOString(), 60)).toBe(true);
+  });
+});
+
+describe("parseEditResultsDuration", () => {
+  it("reads a number or a numeric string, and nothing else", () => {
+    expect(parseEditResultsDuration(60)).toBe(60);
+    expect(parseEditResultsDuration("60")).toBe(60);
+    expect(parseEditResultsDuration(0)).toBe(0);
+    expect(parseEditResultsDuration("")).toBeNull();
+    expect(parseEditResultsDuration(null)).toBeNull();
+    expect(parseEditResultsDuration({ seconds: 60 })).toBeNull();
   });
 });

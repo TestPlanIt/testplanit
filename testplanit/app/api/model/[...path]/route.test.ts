@@ -6,6 +6,11 @@ import {
   ENTITY_NAME_FIELDS,
   RPC_ENTITY_TYPE_MAP,
 } from "~/lib/services/auditLog";
+import {
+  getModelApiWriteGate,
+  type ModelApiWriteGate,
+  type ModelApiWriteRejection,
+} from "~/lib/modelApiWriteGate";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Hoisted mocks for the chokepoint route-level mode:read enforcement tests
@@ -41,26 +46,14 @@ vi.mock("~/lib/db", () => {
       findUnique: vi.fn(),
       update: vi.fn(),
     },
-    // The auto-API CR-04 mitigation wraps the gate + consumedAt stamp in
-    // `baseDb.$transaction(...)` with Serializable isolation. The
-    // reviewGate service module is mocked above so the inner call resolves
-    // without actually hitting the tx; we just need $transaction to invoke
-    // the callback with a tx-like proxy that exposes the same
-    // reviewRequest.updateMany surface the consumedAt stamp uses. Tests
-    // that exercise the gate hit-path configure
-    // `reviewRequest.updateMany` directly on this stub.
-    reviewRequest: {
-      updateMany: vi.fn(async () => ({ count: 1 })),
-    },
-    // auditedTransaction sets the app.audit_context GUC as the first
-    // statement inside the transaction via tx.$executeRaw, so the tx proxy
-    // handed to the callback must expose the raw helpers alongside the
-    // reviewRequest.updateMany surface the consumedAt stamp uses.
+    // After a successful write the route opens a transaction of its own to
+    // emit webhook events. The emitters write the outbox row with
+    // tx.$executeRaw, so the tx handed to the callback exposes the raw
+    // helpers.
     $transaction: vi.fn(async (cb: (tx: any) => Promise<unknown>) =>
       cb({
         $executeRaw: vi.fn(async () => []),
         $queryRaw: vi.fn(async () => []),
-        reviewRequest: dbStub.reviewRequest,
       })
     ),
   };
@@ -84,21 +77,27 @@ vi.mock("~/lib/services/auditLog", async (importOriginal) => {
 });
 
 vi.mock("~/lib/services/reviewGate", () => ({
-  assertReviewGatePasses: vi.fn(async () => null),
   resolveCreateStateRemap: vi.fn(
     async (_db: unknown, _projectId: number, _scope: string, state: number) =>
       state
   ),
 }));
 
-vi.mock("~/lib/services/reviewFeatureFlag", async (importOriginal) => {
+vi.mock("~/lib/services/editWindow", async (importOriginal) => {
   const actual =
-    await importOriginal<typeof import("~/lib/services/reviewFeatureFlag")>();
+    await importOriginal<typeof import("~/lib/services/editWindow")>();
+  // Keep the real error class and its type guard; only the question itself
+  // is stubbed, and it answers "open" unless a test says otherwise.
   return {
     ...actual,
-    isReviewFeatureSystemEnabled: vi.fn(async () => true),
+    assertResultEditWindowOpen: vi.fn(async () => undefined),
   };
 });
+
+vi.mock("~/lib/services/completionAccess", () => ({
+  // Answers "nothing resolved" unless a test says otherwise.
+  resolveCanCloseForWrite: vi.fn(async () => new Map<string, boolean>()),
+}));
 
 vi.mock("~/lib/services/dependencyGate", async (importOriginal) => {
   const actual =
@@ -233,9 +232,13 @@ function extractEntityName(
 function parseZenStackPath(
   path: string[]
 ): { model: string; operation: string } | null {
-  if (path.length >= 2) {
-    const model = path[0].charAt(0).toLowerCase() + path[0].slice(1);
-    return { model, operation: path[1] };
+  const parts = path
+    .join("/")
+    .split("/")
+    .filter((part) => part !== "");
+  if (parts.length >= 2) {
+    const model = parts[0].charAt(0).toLowerCase() + parts[0].slice(1);
+    return { model, operation: parts[1] };
   }
   return null;
 }
@@ -350,6 +353,22 @@ describe("ZenStack API Route Audit Interception", () => {
         model: "testRuns",
         operation: "update",
       });
+    });
+
+    it("should read a segment that holds a slash the way the handler does, as two parts", () => {
+      expect(parseZenStackPath(["testRuns/update"])).toEqual({
+        model: "testRuns",
+        operation: "update",
+      });
+      expect(parseZenStackPath(["TestRuns/update", "extra"])).toEqual({
+        model: "testRuns",
+        operation: "update",
+      });
+      expect(parseZenStackPath(["$transaction/sequential"])).toEqual({
+        model: "$transaction",
+        operation: "sequential",
+      });
+      expect(parseZenStackPath(["testRuns/"])).toBeNull();
     });
 
     it("should leave the $transaction segment unchanged", () => {
@@ -1108,13 +1127,12 @@ describe("search sync after step and custom field writes", () => {
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Plan 01-04: Review & Approval gate at the auto-API chokepoint.
-// Verifies that PATCH/PUT to a gated model with `data.stateId` calls
-// `assertReviewGatePasses` before baseHandler, and that
-// ReviewGateError / AlreadyPendingError are translated to structured 403 / 409
-// responses with the typed code payload.
+// Review & Approval at the auto-API chokepoint. The route itself only remaps
+// the state of a create that asks for a gated state. State changes on existing
+// records are checked by writeGatePlugin, inside the frame the route opens
+// around the handler (see "model API write gate frame" below).
 // ─────────────────────────────────────────────────────────────────────────────
-describe("ZenStack chokepoint Review & Approval gate", () => {
+describe("ZenStack chokepoint Review & Approval create-time state remap", () => {
   function makeUpdateRequest(body: unknown): NextRequest {
     const headers = new Headers();
     headers.set("content-type", "application/json");
@@ -1132,12 +1150,6 @@ describe("ZenStack chokepoint Review & Approval gate", () => {
     } as unknown as NextRequest;
   }
 
-  const callerDb = {
-    repositoryCases: { findFirst: vi.fn() },
-    testRuns: { findFirst: vi.fn() },
-    sessions: { findFirst: vi.fn() },
-  };
-
   beforeEach(async () => {
     vi.clearAllMocks();
     const { getServerAuthSession } = await import("~/server/auth");
@@ -1152,16 +1164,6 @@ describe("ZenStack chokepoint Review & Approval gate", () => {
       email: "u@e.com",
       name: "U",
     });
-    for (const delegate of Object.values(callerDb)) {
-      delegate.findFirst.mockImplementation(
-        async ({ where }: { where: { id: number } }) => ({ id: where.id })
-      );
-    }
-    const { enhanceWithAudit } = await import("~/lib/audit/enhanceWithAudit");
-    (enhanceWithAudit as any).mockResolvedValue(callerDb);
-    const { isReviewFeatureSystemEnabled } =
-      await import("~/lib/services/reviewFeatureFlag");
-    (isReviewFeatureSystemEnabled as any).mockResolvedValue(true);
     baseHandlerMock.mockClear();
     baseHandlerMock.mockResolvedValue(
       new Response(JSON.stringify({ data: { id: 7 } }), { status: 200 })
@@ -1192,778 +1194,6 @@ describe("ZenStack chokepoint Review & Approval gate", () => {
     )[0] as Request;
     const body = JSON.parse(await forwarded.text());
     expect(body.data.state.connect.id).toBe(11);
-  });
-
-  it("translates ReviewGateError to a 403 with REVIEW_REQUIRED payload and skips baseHandler", async () => {
-    const { assertReviewGatePasses } =
-      await import("~/lib/services/reviewGate");
-    const { ReviewGateError } = await import("~/lib/utils/errors");
-    (assertReviewGatePasses as any).mockRejectedValue(
-      new ReviewGateError("REVIEW_REQUIRED", "CASE", 42, 99)
-    );
-
-    const { PATCH } = await import("./route");
-    const req = makeUpdateRequest({
-      where: { id: 42 },
-      data: { stateId: 99 },
-    });
-    const res = await PATCH(req, {
-      params: Promise.resolve({ path: ["repositoryCases", "update"] }),
-    });
-    const body = await res.json();
-
-    expect(res.status).toBe(403);
-    expect(body.error).toEqual({
-      code: "REVIEW_REQUIRED",
-      entityType: "CASE",
-      entityId: 42,
-      toStateId: 99,
-    });
-    expect(baseHandlerMock).not.toHaveBeenCalled();
-  });
-
-  it("gates a state change sent as a relation connect, as API clients send it", async () => {
-    const { assertReviewGatePasses } =
-      await import("~/lib/services/reviewGate");
-    const { ReviewGateError } = await import("~/lib/utils/errors");
-    (assertReviewGatePasses as any).mockRejectedValue(
-      new ReviewGateError("REVIEW_REQUIRED", "CASE", 42, 99)
-    );
-
-    const { PATCH } = await import("./route");
-    const req = makeUpdateRequest({
-      where: { id: 42 },
-      data: { state: { connect: { id: 99 } } },
-    });
-    const res = await PATCH(req, {
-      params: Promise.resolve({ path: ["repositoryCases", "update"] }),
-    });
-
-    expect(res.status).toBe(403);
-    expect((await res.json()).error.code).toBe("REVIEW_REQUIRED");
-    const [, entityType, entityId, toStateId] = (assertReviewGatePasses as any)
-      .mock.calls[0];
-    expect([entityType, entityId, toStateId]).toEqual(["CASE", 42, 99]);
-    expect(baseHandlerMock).not.toHaveBeenCalled();
-  });
-
-  it("translates AlreadyPendingError to a 409 with PENDING_REVIEW_EXISTS payload", async () => {
-    const { assertReviewGatePasses } =
-      await import("~/lib/services/reviewGate");
-    const { AlreadyPendingError } = await import("~/lib/utils/errors");
-    (assertReviewGatePasses as any).mockRejectedValue(
-      new AlreadyPendingError("CASE", 42, "pending-req-1")
-    );
-
-    const { PATCH } = await import("./route");
-    const req = makeUpdateRequest({
-      where: { id: 42 },
-      data: { stateId: 99 },
-    });
-    const res = await PATCH(req, {
-      params: Promise.resolve({ path: ["repositoryCases", "update"] }),
-    });
-    const body = await res.json();
-
-    expect(res.status).toBe(409);
-    expect(body.error).toEqual({ code: "PENDING_REVIEW_EXISTS" });
-    expect(baseHandlerMock).not.toHaveBeenCalled();
-  });
-
-  it("passes through to baseHandler when the gate returns null (ungated path)", async () => {
-    const { assertReviewGatePasses } =
-      await import("~/lib/services/reviewGate");
-    (assertReviewGatePasses as any).mockResolvedValue(null);
-
-    const { PATCH } = await import("./route");
-    const req = makeUpdateRequest({
-      where: { id: 42 },
-      data: { stateId: 99 },
-    });
-    const res = await PATCH(req, {
-      params: Promise.resolve({ path: ["repositoryCases", "update"] }),
-    });
-
-    expect(res.status).toBe(200);
-    expect(assertReviewGatePasses).toHaveBeenCalledWith(
-      expect.anything(),
-      "CASE",
-      42,
-      99,
-      // Actor access for the system-admin bypass. `baseDb.user.findUnique`
-      // is an unconfigured stub here, so the lookup yields undefined and the
-      // gate applies in full.
-      undefined
-    );
-    expect(baseHandlerMock).toHaveBeenCalled();
-  });
-
-  it("threads the actor's ADMIN access into the gate so system admins bypass it", async () => {
-    const { assertReviewGatePasses } =
-      await import("~/lib/services/reviewGate");
-    (assertReviewGatePasses as any).mockResolvedValue(null);
-    const { baseDb } = await import("~/lib/db");
-    (baseDb as any).user.findUnique.mockResolvedValue({ access: "ADMIN" });
-
-    const { PATCH } = await import("./route");
-    const req = makeUpdateRequest({
-      where: { id: 42 },
-      data: { stateId: 99 },
-    });
-    const res = await PATCH(req, {
-      params: Promise.resolve({ path: ["repositoryCases", "update"] }),
-    });
-
-    expect(res.status).toBe(200);
-    expect(assertReviewGatePasses).toHaveBeenCalledWith(
-      expect.anything(),
-      "CASE",
-      42,
-      99,
-      "ADMIN"
-    );
-  });
-
-  it("does NOT call the gate when the update does not include stateId", async () => {
-    const { assertReviewGatePasses } =
-      await import("~/lib/services/reviewGate");
-
-    const { PATCH } = await import("./route");
-    const req = makeUpdateRequest({
-      where: { id: 42 },
-      data: { name: "renamed only" },
-    });
-    const res = await PATCH(req, {
-      params: Promise.resolve({ path: ["repositoryCases", "update"] }),
-    });
-
-    expect(res.status).toBe(200);
-    expect(assertReviewGatePasses).not.toHaveBeenCalled();
-    expect(baseHandlerMock).toHaveBeenCalled();
-  });
-
-  it("does NOT call the gate for non-gated models even when stateId is in the patch", async () => {
-    const { assertReviewGatePasses } =
-      await import("~/lib/services/reviewGate");
-
-    const { PATCH } = await import("./route");
-    const headers = new Headers();
-    headers.set("content-type", "application/json");
-    const json = JSON.stringify({
-      where: { id: 1 },
-      data: { stateId: 9 },
-    });
-    const req = {
-      method: "PATCH",
-      headers,
-      url: "http://localhost:3000/api/model/milestones/update",
-      clone() {
-        return this;
-      },
-      async text() {
-        return json;
-      },
-    } as unknown as NextRequest;
-    await PATCH(req, {
-      params: Promise.resolve({ path: ["milestones", "update"] }),
-    });
-
-    expect(assertReviewGatePasses).not.toHaveBeenCalled();
-    expect(baseHandlerMock).toHaveBeenCalled();
-  });
-
-  it("translates the gate for testRuns (RUN entity type)", async () => {
-    const { assertReviewGatePasses } =
-      await import("~/lib/services/reviewGate");
-    const { ReviewGateError } = await import("~/lib/utils/errors");
-    (assertReviewGatePasses as any).mockRejectedValue(
-      new ReviewGateError("REVIEW_REQUIRED", "RUN", 5, 88)
-    );
-
-    const { PATCH } = await import("./route");
-    const headers = new Headers();
-    headers.set("content-type", "application/json");
-    const json = JSON.stringify({
-      where: { id: 5 },
-      data: { stateId: 88 },
-    });
-    const req = {
-      method: "PATCH",
-      headers,
-      url: "http://localhost:3000/api/model/testRuns/update",
-      clone() {
-        return this;
-      },
-      async text() {
-        return json;
-      },
-    } as unknown as NextRequest;
-    const res = await PATCH(req, {
-      params: Promise.resolve({ path: ["testRuns", "update"] }),
-    });
-    const body = await res.json();
-
-    expect(res.status).toBe(403);
-    expect(body.error.entityType).toBe("RUN");
-    expect(assertReviewGatePasses).toHaveBeenCalledWith(
-      expect.anything(),
-      "RUN",
-      5,
-      88,
-      undefined
-    );
-  });
-
-  it("translates the gate for sessions (SESSION entity type)", async () => {
-    const { assertReviewGatePasses } =
-      await import("~/lib/services/reviewGate");
-    const { ReviewGateError } = await import("~/lib/utils/errors");
-    (assertReviewGatePasses as any).mockRejectedValue(
-      new ReviewGateError("REVIEW_REQUIRED", "SESSION", 3, 77)
-    );
-
-    const { PATCH } = await import("./route");
-    const headers = new Headers();
-    headers.set("content-type", "application/json");
-    const json = JSON.stringify({
-      where: { id: 3 },
-      data: { stateId: 77 },
-    });
-    const req = {
-      method: "PATCH",
-      headers,
-      url: "http://localhost:3000/api/model/sessions/update",
-      clone() {
-        return this;
-      },
-      async text() {
-        return json;
-      },
-    } as unknown as NextRequest;
-    const res = await PATCH(req, {
-      params: Promise.resolve({ path: ["sessions", "update"] }),
-    });
-    const body = await res.json();
-
-    expect(res.status).toBe(403);
-    expect(body.error.entityType).toBe("SESSION");
-  });
-
-  // ───────────────────────────────────────────────────────────────────────
-  // CR-03 regression: the gate now covers `upsert` and `updateMany` payloads
-  // that carry a `stateId`. Previously only `update` was gated, so callers
-  // could route a state flip through upsert (data lands under
-  // body.update.stateId) or updateMany and bypass the friendly-error path.
-  // ───────────────────────────────────────────────────────────────────────
-
-  function makePathRequest(
-    method: string,
-    body: unknown,
-    pathSegments: string[]
-  ): NextRequest {
-    const headers = new Headers();
-    headers.set("content-type", "application/json");
-    const json = JSON.stringify(body);
-    return {
-      method,
-      headers,
-      url: `http://localhost:3000/api/model/${pathSegments.join("/")}`,
-      clone() {
-        return this;
-      },
-      async text() {
-        return json;
-      },
-    } as unknown as NextRequest;
-  }
-
-  it("CR-03 — gates upsert payloads whose update branch carries stateId", async () => {
-    const { assertReviewGatePasses } =
-      await import("~/lib/services/reviewGate");
-    const { ReviewGateError } = await import("~/lib/utils/errors");
-    (assertReviewGatePasses as any).mockRejectedValue(
-      new ReviewGateError("REVIEW_REQUIRED", "CASE", 42, 99)
-    );
-
-    const { POST } = await import("./route");
-    const req = makePathRequest(
-      "POST",
-      {
-        where: { id: 42 },
-        create: { name: "fresh", stateId: 1 },
-        update: { stateId: 99 },
-      },
-      ["repositoryCases", "upsert"]
-    );
-    const res = await POST(req, {
-      params: Promise.resolve({ path: ["repositoryCases", "upsert"] }),
-    });
-    const body = await res.json();
-
-    expect(res.status).toBe(403);
-    expect(body.error).toEqual({
-      code: "REVIEW_REQUIRED",
-      entityType: "CASE",
-      entityId: 42,
-      toStateId: 99,
-    });
-    expect(assertReviewGatePasses).toHaveBeenCalledWith(
-      expect.anything(),
-      "CASE",
-      42,
-      99,
-      undefined
-    );
-    expect(baseHandlerMock).not.toHaveBeenCalled();
-  });
-
-  it("CR-03 — gates updateMany payloads with a scalar where.id and a stateId", async () => {
-    const { assertReviewGatePasses } =
-      await import("~/lib/services/reviewGate");
-    const { ReviewGateError } = await import("~/lib/utils/errors");
-    (assertReviewGatePasses as any).mockRejectedValue(
-      new ReviewGateError("REVIEW_REQUIRED", "RUN", 5, 88)
-    );
-
-    const { POST } = await import("./route");
-    const req = makePathRequest(
-      "POST",
-      {
-        where: { id: 5 },
-        data: { stateId: 88 },
-      },
-      ["testRuns", "updateMany"]
-    );
-    const res = await POST(req, {
-      params: Promise.resolve({ path: ["testRuns", "updateMany"] }),
-    });
-    const body = await res.json();
-
-    expect(res.status).toBe(403);
-    expect(body.error.entityType).toBe("RUN");
-    expect(assertReviewGatePasses).toHaveBeenCalledWith(
-      expect.anything(),
-      "RUN",
-      5,
-      88,
-      undefined
-    );
-    expect(baseHandlerMock).not.toHaveBeenCalled();
-  });
-
-  it("CR-03 — does NOT block updateMany when where.id is a Prisma filter (e.g. { in: [...] })", async () => {
-    // Multi-row updateMany cannot be expressed in the gate's polymorphic
-    // (entityType, entityId) shape. The gate falls through to the schema
-    // @@deny backstop in that case; the route does not invoke the friendly
-    // gate at all. The gate would still be hit on a per-row basis when the
-    // caller targets a single id; this just covers the bulk path.
-    const { assertReviewGatePasses } =
-      await import("~/lib/services/reviewGate");
-
-    const { POST } = await import("./route");
-    const req = makePathRequest(
-      "POST",
-      {
-        where: { id: { in: [1, 2, 3] } },
-        data: { stateId: 99 },
-      },
-      ["testRuns", "updateMany"]
-    );
-    const res = await POST(req, {
-      params: Promise.resolve({ path: ["testRuns", "updateMany"] }),
-    });
-
-    expect(res.status).toBe(200);
-    expect(assertReviewGatePasses).not.toHaveBeenCalled();
-    expect(baseHandlerMock).toHaveBeenCalled();
-  });
-
-  it("CR-03 — does NOT block upsert when only the create branch carries stateId (no transition)", async () => {
-    // upsert.create.stateId is fresh-row creation, gated at row-creation
-    // time by FK + workflow rules — not by the review gate which targets
-    // transitions of existing entities.
-    const { assertReviewGatePasses } =
-      await import("~/lib/services/reviewGate");
-
-    const { POST } = await import("./route");
-    const req = makePathRequest(
-      "POST",
-      {
-        where: { id: 99 },
-        create: { name: "new", stateId: 7 },
-        update: { name: "renamed" },
-      },
-      ["repositoryCases", "upsert"]
-    );
-    const res = await POST(req, {
-      params: Promise.resolve({ path: ["repositoryCases", "upsert"] }),
-    });
-
-    expect(res.status).toBe(200);
-    expect(assertReviewGatePasses).not.toHaveBeenCalled();
-    expect(baseHandlerMock).toHaveBeenCalled();
-  });
-
-  it("CR-03 — gracefully ignores non-finite stateId values (no NaN slip into the gate)", async () => {
-    // Today stateId is a numeric primary key, but the new defensive coercion
-    // explicitly NaN's anything non-numeric so a hypothetical future payload
-    // shape (e.g. clearing the field to null) does not silently invoke the
-    // gate with NaN.
-    const { assertReviewGatePasses } =
-      await import("~/lib/services/reviewGate");
-
-    const { POST } = await import("./route");
-    const req = makePathRequest(
-      "POST",
-      {
-        where: { id: 7 },
-        data: { stateId: null },
-      },
-      ["repositoryCases", "update"]
-    );
-    const res = await POST(req, {
-      params: Promise.resolve({ path: ["repositoryCases", "update"] }),
-    });
-
-    expect(res.status).toBe(200);
-    expect(assertReviewGatePasses).not.toHaveBeenCalled();
-    expect(baseHandlerMock).toHaveBeenCalled();
-  });
-
-  // ───────────────────────────────────────────────────────────────────────
-  // CR-04 regression: the auto-API gate must atomically stamp `consumedAt`
-  // BEFORE handing off to ZenStack, so concurrent callers race on the
-  // `updateMany({ where: { id, consumedAt: null } })` instead of slipping
-  // between the (previously) read-only gate commit and the entity-update
-  // transaction. A lose-the-race outcome must surface as a typed 403.
-  // ───────────────────────────────────────────────────────────────────────
-
-  it("CR-04 — stamps consumedAt on every approved request the strict transitive gate returned", async () => {
-    const { assertReviewGatePasses } =
-      await import("~/lib/services/reviewGate");
-    (assertReviewGatePasses as any).mockResolvedValue({
-      approvedRequestIds: ["approval-1"],
-    });
-
-    const { baseDb } = await import("~/lib/db");
-    (baseDb as any).reviewRequest.updateMany.mockResolvedValue({ count: 1 });
-
-    const { PATCH } = await import("./route");
-    const req = makeUpdateRequest({
-      where: { id: 42 },
-      data: { stateId: 99 },
-    });
-    const res = await PATCH(req, {
-      params: Promise.resolve({ path: ["repositoryCases", "update"] }),
-    });
-
-    expect(res.status).toBe(200);
-    expect((baseDb as any).reviewRequest.updateMany).toHaveBeenCalledWith({
-      where: { id: { in: ["approval-1"] }, consumedAt: null },
-      data: { consumedAt: expect.any(Date) },
-    });
-    expect(baseHandlerMock).toHaveBeenCalled();
-  });
-
-  it("CR-04 — returns 403 REVIEW_REQUIRED when the stamp count is short (lost the race on at least one approval)", async () => {
-    const { assertReviewGatePasses } =
-      await import("~/lib/services/reviewGate");
-    (assertReviewGatePasses as any).mockResolvedValue({
-      approvedRequestIds: ["approval-2"],
-    });
-
-    const { baseDb } = await import("~/lib/db");
-    // Another caller consumed this approval first — our stamp comes back
-    // with count: 0 and we must surface as REVIEW_REQUIRED instead of
-    // handing off to ZenStack.
-    (baseDb as any).reviewRequest.updateMany.mockResolvedValue({ count: 0 });
-
-    const { PATCH } = await import("./route");
-    const req = makeUpdateRequest({
-      where: { id: 42 },
-      data: { stateId: 99 },
-    });
-    const res = await PATCH(req, {
-      params: Promise.resolve({ path: ["repositoryCases", "update"] }),
-    });
-    const body = await res.json();
-
-    expect(res.status).toBe(403);
-    expect(body.error).toEqual({
-      code: "REVIEW_REQUIRED",
-      entityType: "CASE",
-      entityId: 42,
-      toStateId: 99,
-    });
-    expect(baseHandlerMock).not.toHaveBeenCalled();
-  });
-
-  it("CR-04 — does NOT stamp consumedAt when the gate short-circuits (no approval needed)", async () => {
-    // When the target state does not require review (or the feature flag
-    // is off), the gate returns null and there is no approval to consume.
-    const { assertReviewGatePasses } =
-      await import("~/lib/services/reviewGate");
-    (assertReviewGatePasses as any).mockResolvedValue(null);
-
-    const { baseDb } = await import("~/lib/db");
-
-    const { PATCH } = await import("./route");
-    const req = makeUpdateRequest({
-      where: { id: 42 },
-      data: { stateId: 99 },
-    });
-    const res = await PATCH(req, {
-      params: Promise.resolve({ path: ["repositoryCases", "update"] }),
-    });
-
-    expect(res.status).toBe(200);
-    expect((baseDb as any).reviewRequest.updateMany).not.toHaveBeenCalled();
-    expect(baseHandlerMock).toHaveBeenCalled();
-  });
-
-  describe("the gate and the caller's own read of the entity", () => {
-    const readabilityQuestion = { where: { id: 42 }, select: { id: true } };
-
-    async function sendGatedStateChange() {
-      const { PATCH } = await import("./route");
-      return PATCH(
-        makeUpdateRequest({ where: { id: 42 }, data: { stateId: 99 } }),
-        { params: Promise.resolve({ path: ["repositoryCases", "update"] }) }
-      );
-    }
-
-    beforeEach(async () => {
-      const { assertReviewGatePasses } =
-        await import("~/lib/services/reviewGate");
-      (assertReviewGatePasses as any).mockResolvedValue({
-        approvedRequestIds: ["approval-1"],
-      });
-      const { baseDb } = await import("~/lib/db");
-      (baseDb as any).reviewRequest.updateMany.mockResolvedValue({ count: 1 });
-      (baseDb as any).repositoryCases = {
-        findUnique: vi.fn().mockResolvedValue(null),
-        findFirst: vi.fn(),
-      };
-    });
-
-    it("consults the gate and consumes the approval for a caller whose own client can read the entity", async () => {
-      const { assertReviewGatePasses } =
-        await import("~/lib/services/reviewGate");
-      const { isReviewFeatureSystemEnabled } =
-        await import("~/lib/services/reviewFeatureFlag");
-      const { enhanceWithAudit } = await import("~/lib/audit/enhanceWithAudit");
-      const { baseDb } = await import("~/lib/db");
-
-      const res = await sendGatedStateChange();
-
-      expect(res.status).toBe(200);
-      expect(isReviewFeatureSystemEnabled).toHaveBeenCalledWith(baseDb);
-      expect(enhanceWithAudit).toHaveBeenCalledTimes(1);
-      expect(enhanceWithAudit).toHaveBeenCalledWith({
-        id: "user-1",
-        email: "u@e.com",
-        name: "U",
-      });
-      expect(callerDb.repositoryCases.findFirst).toHaveBeenCalledWith(
-        readabilityQuestion
-      );
-      expect((baseDb as any).repositoryCases.findFirst).not.toHaveBeenCalled();
-      expect(
-        (baseDb as any).repositoryCases.findUnique
-      ).not.toHaveBeenCalledWith(readabilityQuestion);
-      expect(assertReviewGatePasses).toHaveBeenCalledTimes(1);
-      expect((baseDb as any).reviewRequest.updateMany).toHaveBeenCalledWith({
-        where: { id: { in: ["approval-1"] }, consumedAt: null },
-        data: { consumedAt: expect.any(Date) },
-      });
-      expect(baseHandlerMock).toHaveBeenCalledTimes(1);
-    });
-
-    it("answers 403 REVIEW_REQUIRED and consumes no approval when the gate passes for a signed-in caller whose own client cannot read the entity", async () => {
-      callerDb.repositoryCases.findFirst.mockResolvedValue(null);
-      const { assertReviewGatePasses } =
-        await import("~/lib/services/reviewGate");
-      const { baseDb } = await import("~/lib/db");
-
-      const res = await sendGatedStateChange();
-
-      expect(res.status).toBe(403);
-      expect((await res.json()).error).toEqual({
-        code: "REVIEW_REQUIRED",
-        entityType: "CASE",
-        entityId: 42,
-        toStateId: 99,
-      });
-      expect(assertReviewGatePasses).toHaveBeenCalledTimes(1);
-      expect(callerDb.repositoryCases.findFirst).toHaveBeenCalledWith(
-        readabilityQuestion
-      );
-      expect((baseDb as any).repositoryCases.findFirst).not.toHaveBeenCalled();
-      expect((baseDb as any).reviewRequest.updateMany).not.toHaveBeenCalled();
-      expect(baseHandlerMock).not.toHaveBeenCalled();
-    });
-
-    it("answers the gate's own refusal with 403 REVIEW_REQUIRED to a signed-in caller who cannot read the entity, as to anyone", async () => {
-      callerDb.repositoryCases.findFirst.mockResolvedValue(null);
-      const { assertReviewGatePasses } =
-        await import("~/lib/services/reviewGate");
-      const { ReviewGateError } = await import("~/lib/utils/errors");
-      (assertReviewGatePasses as any).mockRejectedValue(
-        new ReviewGateError("REVIEW_REQUIRED", "CASE", 42, 99)
-      );
-      const { baseDb } = await import("~/lib/db");
-
-      const res = await sendGatedStateChange();
-
-      expect(res.status).toBe(403);
-      expect((await res.json()).error).toEqual({
-        code: "REVIEW_REQUIRED",
-        entityType: "CASE",
-        entityId: 42,
-        toStateId: 99,
-      });
-      expect(assertReviewGatePasses).toHaveBeenCalledTimes(1);
-      expect((baseDb as any).reviewRequest.updateMany).not.toHaveBeenCalled();
-      expect(baseHandlerMock).not.toHaveBeenCalled();
-    });
-
-    it("leaves a state change no gate applies to with the handler, even for a caller who cannot read the entity", async () => {
-      callerDb.repositoryCases.findFirst.mockResolvedValue(null);
-      const { assertReviewGatePasses } =
-        await import("~/lib/services/reviewGate");
-      (assertReviewGatePasses as any).mockResolvedValue(null);
-      const { baseDb } = await import("~/lib/db");
-
-      const res = await sendGatedStateChange();
-
-      expect(res.status).toBe(200);
-      expect(await res.json()).toEqual({ data: { id: 7 } });
-      expect(assertReviewGatePasses).toHaveBeenCalledTimes(1);
-      expect((baseDb as any).reviewRequest.updateMany).not.toHaveBeenCalled();
-      expect(baseHandlerMock).toHaveBeenCalledTimes(1);
-    });
-
-    it("reads neither the review flag nor the entity for a system admin", async () => {
-      const { getServerAuthSession } = await import("~/server/auth");
-      (getServerAuthSession as any).mockResolvedValue({
-        user: { id: "admin-1", email: "a@e.com", name: "A", access: "ADMIN" },
-      });
-      const { assertReviewGatePasses } =
-        await import("~/lib/services/reviewGate");
-      (assertReviewGatePasses as any).mockResolvedValue(null);
-      const { isReviewFeatureSystemEnabled } =
-        await import("~/lib/services/reviewFeatureFlag");
-      const { enhanceWithAudit } = await import("~/lib/audit/enhanceWithAudit");
-      const { baseDb } = await import("~/lib/db");
-
-      const res = await sendGatedStateChange();
-
-      expect(res.status).toBe(200);
-      expect(assertReviewGatePasses).toHaveBeenCalledWith(
-        expect.anything(),
-        "CASE",
-        42,
-        99,
-        "ADMIN"
-      );
-      expect(isReviewFeatureSystemEnabled).not.toHaveBeenCalled();
-      expect(enhanceWithAudit).not.toHaveBeenCalled();
-      expect(callerDb.repositoryCases.findFirst).not.toHaveBeenCalled();
-      expect((baseDb as any).reviewRequest.updateMany).not.toHaveBeenCalled();
-      expect(baseHandlerMock).toHaveBeenCalledTimes(1);
-    });
-
-    it("does not ask whether the caller can read the entity when the review feature is off", async () => {
-      const { isReviewFeatureSystemEnabled } =
-        await import("~/lib/services/reviewFeatureFlag");
-      (isReviewFeatureSystemEnabled as any).mockResolvedValue(false);
-      const { assertReviewGatePasses } =
-        await import("~/lib/services/reviewGate");
-      (assertReviewGatePasses as any).mockResolvedValue(null);
-      const { enhanceWithAudit } = await import("~/lib/audit/enhanceWithAudit");
-      const { baseDb } = await import("~/lib/db");
-
-      const res = await sendGatedStateChange();
-
-      expect(res.status).toBe(200);
-      expect(isReviewFeatureSystemEnabled).toHaveBeenCalledWith(baseDb);
-      expect(enhanceWithAudit).not.toHaveBeenCalled();
-      expect(callerDb.repositoryCases.findFirst).not.toHaveBeenCalled();
-      expect(assertReviewGatePasses).toHaveBeenCalledTimes(1);
-      expect((baseDb as any).reviewRequest.updateMany).not.toHaveBeenCalled();
-      expect(baseHandlerMock).toHaveBeenCalledTimes(1);
-    });
-
-    it("does not consult the gate, read the review flag, consume an approval or build a client for a caller with no session and no token", async () => {
-      const { getServerAuthSession } = await import("~/server/auth");
-      (getServerAuthSession as any).mockResolvedValue(null);
-      const { assertReviewGatePasses } =
-        await import("~/lib/services/reviewGate");
-      const { isReviewFeatureSystemEnabled } =
-        await import("~/lib/services/reviewFeatureFlag");
-      const { enhanceWithAudit } = await import("~/lib/audit/enhanceWithAudit");
-      const { baseDb } = await import("~/lib/db");
-
-      const res = await sendGatedStateChange();
-
-      expect(res.status).toBe(200);
-      expect(await res.json()).toEqual({ data: { id: 7 } });
-      expect(isReviewFeatureSystemEnabled).not.toHaveBeenCalled();
-      expect(enhanceWithAudit).not.toHaveBeenCalled();
-      expect(callerDb.repositoryCases.findFirst).not.toHaveBeenCalled();
-      expect((baseDb as any).repositoryCases.findFirst).not.toHaveBeenCalled();
-      expect(assertReviewGatePasses).not.toHaveBeenCalled();
-      expect((baseDb as any).reviewRequest.updateMany).not.toHaveBeenCalled();
-      expect(baseHandlerMock).toHaveBeenCalledTimes(1);
-    });
-
-    it("asks through the client built for the token's user when the caller has no session", async () => {
-      const { getServerAuthSession } = await import("~/server/auth");
-      (getServerAuthSession as any).mockResolvedValue(null);
-      const { extractBearerToken, authenticateApiTokenForMethod } =
-        await import("~/lib/api-token-auth");
-      (extractBearerToken as any).mockReturnValue("tpi_test_token");
-      (authenticateApiTokenForMethod as any).mockResolvedValue({
-        authenticated: true,
-        userId: "token-user",
-        scopes: [],
-      });
-      const { baseDb } = await import("~/lib/db");
-      (baseDb as any).user.findUnique.mockImplementation(
-        async ({ where }: { where: { id: string } }) => ({ id: where.id })
-      );
-      const { assertReviewGatePasses } =
-        await import("~/lib/services/reviewGate");
-      const { enhanceWithAudit } = await import("~/lib/audit/enhanceWithAudit");
-
-      const res = await sendGatedStateChange();
-
-      expect(res.status).toBe(200);
-      expect(enhanceWithAudit).toHaveBeenCalledTimes(1);
-      expect(enhanceWithAudit).toHaveBeenCalledWith({ id: "token-user" });
-      expect(callerDb.repositoryCases.findFirst).toHaveBeenCalledWith(
-        readabilityQuestion
-      );
-      expect(assertReviewGatePasses).toHaveBeenCalledTimes(1);
-    });
-
-    it("reads no review flag and builds no client for an update that changes no state", async () => {
-      const { isReviewFeatureSystemEnabled } =
-        await import("~/lib/services/reviewFeatureFlag");
-      const { enhanceWithAudit } = await import("~/lib/audit/enhanceWithAudit");
-
-      const { PATCH } = await import("./route");
-      const res = await PATCH(
-        makeUpdateRequest({ where: { id: 42 }, data: { name: "renamed" } }),
-        { params: Promise.resolve({ path: ["repositoryCases", "update"] }) }
-      );
-
-      expect(res.status).toBe(200);
-      expect(isReviewFeatureSystemEnabled).not.toHaveBeenCalled();
-      expect(enhanceWithAudit).not.toHaveBeenCalled();
-      expect(callerDb.repositoryCases.findFirst).not.toHaveBeenCalled();
-      expect(baseHandlerMock).toHaveBeenCalledTimes(1);
-    });
   });
 });
 
@@ -2565,7 +1795,7 @@ describe("ZenStack chokepoint SamlConfiguration cert normalization", () => {
 // sessions that cover the same logical work across configurations, and is now
 // editable after the fact — so the generic RPC route is the write path and the
 // invariants (one project per group, uuid-or-null, addressable targets) are
-// enforced here. Mirrors the CR-03 shape: update, updateMany AND upsert.
+// enforced here, on update, updateMany AND upsert.
 // ─────────────────────────────────────────────────────────────────────────────
 describe("ZenStack chokepoint configuration-group guard", () => {
   const GROUP_A = "11111111-1111-4111-8111-111111111111";
@@ -3243,6 +2473,35 @@ describe("ZenStack chokepoint Issue hard-delete guard", () => {
   });
 });
 
+// After a successful write the route reindexes the row and reads it again to
+// emit webhook events. Tests that are about neither give both nothing to find.
+async function stubPostWriteWork(): Promise<void> {
+  const { baseDb } = await import("~/lib/db");
+  for (const model of [
+    "repositoryCases",
+    "testRuns",
+    "sessions",
+    "testRunResults",
+  ]) {
+    (baseDb as any)[model] = {
+      findUnique: vi.fn().mockResolvedValue(null),
+      findFirst: vi.fn(),
+    };
+  }
+  const { syncRepositoryCaseToElasticsearch } =
+    await import("~/services/repositoryCaseSync");
+  const { syncTestRunToElasticsearch } =
+    await import("~/services/testRunSearch");
+  const { syncSessionToElasticsearch } =
+    await import("~/services/sessionSearch");
+  const { syncMilestoneToElasticsearch } =
+    await import("~/services/milestoneSearch");
+  (syncRepositoryCaseToElasticsearch as any).mockResolvedValue(undefined);
+  (syncTestRunToElasticsearch as any).mockResolvedValue(undefined);
+  (syncSessionToElasticsearch as any).mockResolvedValue(undefined);
+  (syncMilestoneToElasticsearch as any).mockResolvedValue(undefined);
+}
+
 describe("ZenStack chokepoint checks ahead of the handler", () => {
   function makeRequest(
     method: string,
@@ -3266,9 +2525,6 @@ describe("ZenStack chokepoint checks ahead of the handler", () => {
   }
 
   const callerDb = {
-    repositoryCases: { findFirst: vi.fn() },
-    testRuns: { findFirst: vi.fn(), findMany: vi.fn() },
-    sessions: { findFirst: vi.fn(), findMany: vi.fn() },
     testRunCases: { findFirst: vi.fn() },
   };
 
@@ -3286,18 +2542,11 @@ describe("ZenStack chokepoint checks ahead of the handler", () => {
       email: "u@e.com",
       name: "U",
     });
-    for (const delegate of Object.values(callerDb)) {
-      delegate.findFirst.mockImplementation(
-        async ({ where }: { where: { id: number } }) => ({ id: where.id })
-      );
-    }
-    callerDb.testRuns.findMany.mockResolvedValue([]);
-    callerDb.sessions.findMany.mockResolvedValue([]);
+    callerDb.testRunCases.findFirst.mockImplementation(
+      async ({ where }: { where: { id: number } }) => ({ id: where.id })
+    );
     const { enhanceWithAudit } = await import("~/lib/audit/enhanceWithAudit");
     (enhanceWithAudit as any).mockResolvedValue(callerDb);
-    const { isReviewFeatureSystemEnabled } =
-      await import("~/lib/services/reviewFeatureFlag");
-    (isReviewFeatureSystemEnabled as any).mockResolvedValue(true);
     baseHandlerMock.mockClear();
     baseHandlerMock.mockResolvedValue(
       new Response(JSON.stringify({ data: { id: 1 } }), { status: 200 })
@@ -3358,6 +2607,50 @@ describe("ZenStack chokepoint checks ahead of the handler", () => {
         repositoryCaseId: 4,
       });
       expect(baseHandlerMock).not.toHaveBeenCalled();
+    });
+
+    it("asks whether the caller can read the run case through a client built for the signed-in user", async () => {
+      const { enhanceWithAudit } = await import("~/lib/audit/enhanceWithAudit");
+
+      const res = await createResult();
+
+      expect(res.status).toBe(409);
+      expect(enhanceWithAudit).toHaveBeenCalledTimes(1);
+      expect(enhanceWithAudit).toHaveBeenCalledWith({
+        id: "user-1",
+        email: "u@e.com",
+        name: "U",
+      });
+      expect(callerDb.testRunCases.findFirst).toHaveBeenCalledWith(
+        readabilityQuestion
+      );
+    });
+
+    it("asks through a client built for the token's user when the caller has no session", async () => {
+      const { getServerAuthSession } = await import("~/server/auth");
+      (getServerAuthSession as any).mockResolvedValue(null);
+      const { extractBearerToken, authenticateApiTokenForMethod } =
+        await import("~/lib/api-token-auth");
+      (extractBearerToken as any).mockReturnValue("tpi_test_token");
+      (authenticateApiTokenForMethod as any).mockResolvedValue({
+        authenticated: true,
+        userId: "token-user",
+        scopes: [],
+      });
+      const { baseDb } = await import("~/lib/db");
+      (baseDb as any).user.findUnique.mockImplementation(
+        async ({ where }: { where: { id: string } }) => ({ id: where.id })
+      );
+      const { enhanceWithAudit } = await import("~/lib/audit/enhanceWithAudit");
+
+      const res = await createResult();
+
+      expect(res.status).toBe(409);
+      expect(enhanceWithAudit).toHaveBeenCalledTimes(1);
+      expect(enhanceWithAudit).toHaveBeenCalledWith({ id: "token-user" });
+      expect(callerDb.testRunCases.findFirst).toHaveBeenCalledWith(
+        readabilityQuestion
+      );
     });
 
     it("names no prerequisite and reads nothing about a run case the signed-in caller's own client cannot read, leaving the write to the handler", async () => {
@@ -3433,152 +2726,77 @@ describe("ZenStack chokepoint checks ahead of the handler", () => {
     });
   });
 
-  describe("completion gate on updateMany", () => {
-    async function completeRunsOfMilestone() {
-      const { POST } = await import("./route");
-      return POST(
-        makeRequest("POST", ["testRuns", "updateMany"], {
-          where: { milestoneId: 7 },
-          data: { isCompleted: true },
-        }),
-        { params: Promise.resolve({ path: ["testRuns", "updateMany"] }) }
-      );
-    }
-
-    beforeEach(async () => {
-      const { baseDb } = await import("~/lib/db");
-      (baseDb as any).testRuns = {
-        findUnique: vi.fn().mockResolvedValue(null),
-        findMany: vi.fn(),
-      };
-      baseHandlerMock.mockResolvedValue(
-        new Response(JSON.stringify({ data: { count: 0 } }), { status: 200 })
-      );
-    });
-
-    it("looks up the runs it would complete with the caller's own client, not the unrestricted one", async () => {
-      const { enhanceWithAudit } = await import("~/lib/audit/enhanceWithAudit");
-      const { baseDb } = await import("~/lib/db");
-
-      const res = await completeRunsOfMilestone();
-
-      expect(res.status).toBe(200);
-      expect(enhanceWithAudit).toHaveBeenCalledWith({
-        id: "user-1",
-        email: "u@e.com",
-        name: "U",
-      });
-      expect(callerDb.testRuns.findMany).toHaveBeenCalledWith({
-        where: { milestoneId: 7, isCompleted: false },
-        select: { id: true, projectId: true },
-      });
-      expect((baseDb as any).testRuns.findMany).not.toHaveBeenCalled();
-      expect(baseHandlerMock).toHaveBeenCalledTimes(1);
-    });
-
-    it("builds that client for the token's user when the caller has no session", async () => {
-      const { getServerAuthSession } = await import("~/server/auth");
-      (getServerAuthSession as any).mockResolvedValue(null);
-      const { extractBearerToken, authenticateApiTokenForMethod } =
-        await import("~/lib/api-token-auth");
-      (extractBearerToken as any).mockReturnValue("tpi_test_token");
-      (authenticateApiTokenForMethod as any).mockResolvedValue({
-        authenticated: true,
-        userId: "token-user",
-        scopes: [],
-      });
-      const { baseDb } = await import("~/lib/db");
-      (baseDb as any).user.findUnique.mockImplementation(
-        async ({ where }: { where: { id: string } }) => ({ id: where.id })
-      );
-      const { enhanceWithAudit } = await import("~/lib/audit/enhanceWithAudit");
-
-      const res = await completeRunsOfMilestone();
-
-      expect(res.status).toBe(200);
-      expect(enhanceWithAudit).toHaveBeenCalledWith({ id: "token-user" });
-      expect(callerDb.testRuns.findMany).toHaveBeenCalledTimes(1);
-      expect((baseDb as any).testRuns.findMany).not.toHaveBeenCalled();
-    });
-
-    it("builds one client for a request that asks both the readability question and the completion lookup", async () => {
-      const { assertReviewGatePasses } =
-        await import("~/lib/services/reviewGate");
-      (assertReviewGatePasses as any).mockResolvedValue({
-        approvedRequestIds: ["approval-1"],
-      });
-      const { baseDb } = await import("~/lib/db");
-      (baseDb as any).reviewRequest.updateMany.mockResolvedValue({ count: 1 });
-      const { enhanceWithAudit } = await import("~/lib/audit/enhanceWithAudit");
-
-      const { POST } = await import("./route");
-      const res = await POST(
-        makeRequest("POST", ["testRuns", "updateMany"], {
-          where: { id: 5 },
-          data: { stateId: 88, isCompleted: true },
-        }),
-        { params: Promise.resolve({ path: ["testRuns", "updateMany"] }) }
-      );
-
-      expect(res.status).toBe(200);
-      expect(callerDb.testRuns.findFirst).toHaveBeenCalledWith({
-        where: { id: 5 },
-        select: { id: true },
-      });
-      expect(callerDb.testRuns.findMany).toHaveBeenCalledWith({
-        where: { id: 5, isCompleted: false },
-        select: { id: true, projectId: true },
-      });
-      expect(enhanceWithAudit).toHaveBeenCalledTimes(1);
-    });
-  });
-
   describe("capitalised model segment", () => {
-    const gatedSegments: Array<[string, "CASE" | "RUN" | "SESSION"]> = [
-      ["repositoryCases", "CASE"],
-      ["RepositoryCases", "CASE"],
-      ["testRuns", "RUN"],
-      ["TestRuns", "RUN"],
-      ["sessions", "SESSION"],
-      ["Sessions", "SESSION"],
+    const createSegments: Array<[string, "CASES" | "RUNS" | "SESSIONS"]> = [
+      ["repositoryCases", "CASES"],
+      ["RepositoryCases", "CASES"],
+      ["testRuns", "RUNS"],
+      ["TestRuns", "RUNS"],
+      ["sessions", "SESSIONS"],
+      ["Sessions", "SESSIONS"],
     ];
 
-    it.each(gatedSegments)(
-      "has the review gate refuse a state change sent to %s/update",
-      async (segment, entityType) => {
-        const { assertReviewGatePasses } =
+    it.each(createSegments)(
+      "remaps the gated state of a create sent to %s/create",
+      async (segment, scope) => {
+        await stubPostWriteWork();
+        const { resolveCreateStateRemap } =
           await import("~/lib/services/reviewGate");
-        const { ReviewGateError } = await import("~/lib/utils/errors");
-        (assertReviewGatePasses as any).mockRejectedValue(
-          new ReviewGateError("REVIEW_REQUIRED", entityType, 42, 99)
-        );
+        (resolveCreateStateRemap as any).mockResolvedValueOnce(11);
+        const { baseDb } = await import("~/lib/db");
 
-        const { PATCH } = await import("./route");
-        const res = await PATCH(
-          makeRequest("PATCH", [segment, "update"], {
-            where: { id: 42 },
-            data: { stateId: 99 },
+        const { POST } = await import("./route");
+        const res = await POST(
+          makeRequest("POST", [segment, "create"], {
+            data: { name: "Gated", projectId: 5, stateId: 99 },
           }),
-          { params: Promise.resolve({ path: [segment, "update"] }) }
+          { params: Promise.resolve({ path: [segment, "create"] }) }
         );
 
-        expect(res.status).toBe(403);
-        expect((await res.json()).error).toEqual({
-          code: "REVIEW_REQUIRED",
-          entityType,
-          entityId: 42,
-          toStateId: 99,
-        });
-        expect(assertReviewGatePasses).toHaveBeenCalledWith(
-          expect.anything(),
-          entityType,
-          42,
+        expect(res.status).toBe(200);
+        expect(resolveCreateStateRemap).toHaveBeenCalledWith(
+          baseDb,
+          5,
+          scope,
           99,
           undefined
         );
-        expect(baseHandlerMock).not.toHaveBeenCalled();
+        expect(baseHandlerMock).toHaveBeenCalledTimes(1);
+        const forwarded = (
+          baseHandlerMock.mock.calls[0] as unknown[]
+        )[0] as Request;
+        expect(JSON.parse(await forwarded.text()).data.stateId).toBe(11);
       }
     );
+
+    it("applies the checks to a write whose path arrives as one segment holding a slash", async () => {
+      await stubPostWriteWork();
+      const { resolveCreateStateRemap } =
+        await import("~/lib/services/reviewGate");
+      (resolveCreateStateRemap as any).mockResolvedValueOnce(11);
+      const { baseDb } = await import("~/lib/db");
+
+      const { POST } = await import("./route");
+      const res = await POST(
+        makeRequest("POST", ["repositoryCases%2Fcreate"], {
+          data: { name: "Gated", projectId: 5, stateId: 99 },
+        }),
+        { params: Promise.resolve({ path: ["repositoryCases/create"] }) }
+      );
+
+      expect(res.status).toBe(200);
+      expect(resolveCreateStateRemap).toHaveBeenCalledWith(
+        baseDb,
+        5,
+        "CASES",
+        99,
+        undefined
+      );
+      const forwarded = (
+        baseHandlerMock.mock.calls[0] as unknown[]
+      )[0] as Request;
+      expect(JSON.parse(await forwarded.text()).data.stateId).toBe(11);
+    });
 
     it("still hands a read on a capitalised model segment to the handler, with the path as sent", async () => {
       const { GET } = await import("./route");
@@ -3601,5 +2819,635 @@ describe("ZenStack chokepoint checks ahead of the handler", () => {
         path: ["TestRuns", "findMany"],
       });
     });
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// The frame the route opens around the handler (lib/modelApiWriteGate.ts).
+// writeGatePlugin reads it while it checks the rows a write changed, and
+// records a refusal on it. The handler mock stands in for the plugin here: it
+// copies the frame it runs in and, where a test needs one, records a refusal.
+// ─────────────────────────────────────────────────────────────────────────────
+describe("model API write gate frame", () => {
+  type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+  type RequestOptions = { body?: unknown; q?: unknown };
+
+  function makeRequest(
+    method: Method,
+    pathSegments: string[],
+    options: RequestOptions = {}
+  ): NextRequest {
+    const headers = new Headers();
+    headers.set("content-type", "application/json");
+    const json = options.body === undefined ? "" : JSON.stringify(options.body);
+    const search =
+      options.q === undefined
+        ? ""
+        : `?q=${encodeURIComponent(JSON.stringify(options.q))}`;
+    return {
+      method,
+      headers,
+      url: `http://localhost:3000/api/model/${pathSegments.join("/")}${search}`,
+      clone() {
+        return this;
+      },
+      async text() {
+        return json;
+      },
+    } as unknown as NextRequest;
+  }
+
+  async function send(
+    method: Method,
+    pathSegments: string[],
+    options: RequestOptions = {}
+  ) {
+    const route = await import("./route");
+    return route[method](makeRequest(method, pathSegments, options), {
+      params: Promise.resolve({ path: pathSegments }),
+    });
+  }
+
+  const callerDb = {
+    testRunResults: { findFirst: vi.fn() },
+  };
+
+  // One entry per handler run: a copy, taken while the handler ran, of the
+  // frame it ran in, or undefined when it ran in none.
+  let framesSeen: Array<ModelApiWriteGate | undefined>;
+
+  function frameSeenNow(): ModelApiWriteGate | undefined {
+    const gate = getModelApiWriteGate();
+    return (
+      gate && {
+        ...gate,
+        canCloseByProject: new Map(gate.canCloseByProject),
+        resolvedCreateStates: new Set(gate.resolvedCreateStates),
+      }
+    );
+  }
+
+  const signedInFrame: ModelApiWriteGate = {
+    actorUserId: "user-1",
+    actorAccess: "USER",
+    canCloseByProject: new Map(),
+    resolvedCreateStates: new Set(),
+  };
+
+  const stateChange = { where: { id: 42 }, data: { stateId: 99 } };
+  const newRecord = { data: { name: "New", projectId: 5, stateId: 99 } };
+  const resultEdit = { where: { id: 55 }, data: { notes: "edited" } };
+  const readabilityQuestion = { where: { id: 55 }, select: { id: true } };
+
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    const { getServerAuthSession } = await import("~/server/auth");
+    (getServerAuthSession as any).mockResolvedValue({
+      user: { id: "user-1", email: "u@e.com", name: "U", access: "USER" },
+    });
+    const { extractBearerToken } = await import("~/lib/api-token-auth");
+    (extractBearerToken as any).mockReturnValue(null);
+    const { baseDb } = await import("~/lib/db");
+    (baseDb as any).user.findUnique.mockResolvedValue({
+      id: "user-1",
+      email: "u@e.com",
+      name: "U",
+      access: "USER",
+    });
+    await stubPostWriteWork();
+    callerDb.testRunResults.findFirst.mockImplementation(
+      async ({ where }: { where: { id: number } }) => ({ id: where.id })
+    );
+    const { enhanceWithAudit } = await import("~/lib/audit/enhanceWithAudit");
+    (enhanceWithAudit as any).mockResolvedValue(callerDb);
+    // Back to the implementations these mocks were made with, with nothing
+    // left queued by an earlier test.
+    const { resolveCreateStateRemap } =
+      await import("~/lib/services/reviewGate");
+    (resolveCreateStateRemap as any).mockReset();
+    const { assertResultEditWindowOpen } =
+      await import("~/lib/services/editWindow");
+    (assertResultEditWindowOpen as any).mockReset();
+    const { resolveCanCloseForWrite } =
+      await import("~/lib/services/completionAccess");
+    (resolveCanCloseForWrite as any).mockReset();
+    (resolveCanCloseForWrite as any).mockImplementation(
+      async () => new Map<string, boolean>()
+    );
+    framesSeen = [];
+    baseHandlerMock.mockReset();
+    baseHandlerMock.mockImplementation(async () => {
+      framesSeen.push(frameSeenNow());
+      return new Response(JSON.stringify({ data: { id: 7 } }), { status: 200 });
+    });
+  });
+
+  const writes: Array<[string, Method, string[], RequestOptions]> = [
+    [
+      "an update that changes the state",
+      "PATCH",
+      ["repositoryCases", "update"],
+      { body: stateChange },
+    ],
+    [
+      "a state change sent as a relation connect",
+      "PUT",
+      ["testRuns", "update"],
+      { body: { where: { id: 5 }, data: { state: { connect: { id: 88 } } } } },
+    ],
+    [
+      "an upsert",
+      "POST",
+      ["sessions", "upsert"],
+      {
+        body: {
+          where: { id: 3 },
+          create: { name: "New", projectId: 5, stateId: 1 },
+          update: { stateId: 77 },
+        },
+      },
+    ],
+    [
+      "an updateMany over several rows",
+      "POST",
+      ["testRuns", "updateMany"],
+      { body: { where: { id: { in: [1, 2, 3] } }, data: { stateId: 99 } } },
+    ],
+    [
+      "an update that clears the state",
+      "PATCH",
+      ["repositoryCases", "update"],
+      { body: { where: { id: 7 }, data: { stateId: null } } },
+    ],
+    [
+      "an update of a model with no review states",
+      "PATCH",
+      ["milestones", "update"],
+      { body: { where: { id: 1 }, data: { stateId: 9 } } },
+    ],
+    [
+      "a delete",
+      "DELETE",
+      ["repositoryCases", "delete"],
+      { q: { where: { id: 42 } } },
+    ],
+    [
+      "a batch sent to $transaction",
+      "POST",
+      ["$transaction", "sequential"],
+      { body: [{ model: "RepositoryCases", op: "update", args: stateChange }] },
+    ],
+    [
+      "a write to a capitalised model segment",
+      "PATCH",
+      ["RepositoryCases", "update"],
+      { body: stateChange },
+    ],
+  ];
+
+  it.each(writes)(
+    "runs %s inside a frame naming the signed-in caller and the access their session carries",
+    async (_label, method, pathSegments, options) => {
+      const { baseDb } = await import("~/lib/db");
+      const { enhanceWithAudit } = await import("~/lib/audit/enhanceWithAudit");
+
+      const res = await send(method, pathSegments, options);
+
+      expect(res.status).toBe(200);
+      expect(framesSeen).toEqual([signedInFrame]);
+      // The access came off the session, and the route asked nothing about
+      // the rows through a client of the caller's.
+      expect((baseDb as any).user.findUnique).not.toHaveBeenCalled();
+      expect(enhanceWithAudit).not.toHaveBeenCalled();
+    }
+  );
+
+  it("names an API-token caller in the frame, with the access looked up from their user row", async () => {
+    const { getServerAuthSession } = await import("~/server/auth");
+    (getServerAuthSession as any).mockResolvedValue(null);
+    const { extractBearerToken, authenticateApiTokenForMethod } =
+      await import("~/lib/api-token-auth");
+    (extractBearerToken as any).mockReturnValue("tpi_test_token");
+    (authenticateApiTokenForMethod as any).mockResolvedValue({
+      authenticated: true,
+      userId: "token-user",
+      scopes: [],
+    });
+    const { baseDb } = await import("~/lib/db");
+    (baseDb as any).user.findUnique.mockImplementation(
+      async ({ where }: { where: { id: string } }) => ({
+        id: where.id,
+        access: "ADMIN",
+      })
+    );
+
+    const res = await send("PATCH", ["repositoryCases", "update"], {
+      body: stateChange,
+    });
+
+    expect(res.status).toBe(200);
+    expect((baseDb as any).user.findUnique).toHaveBeenCalledWith({
+      where: { id: "token-user" },
+      select: { access: true },
+    });
+    expect(framesSeen).toEqual([
+      {
+        actorUserId: "token-user",
+        actorAccess: "ADMIN",
+        canCloseByProject: new Map(),
+        resolvedCreateStates: new Set(),
+      },
+    ]);
+  });
+
+  it("looks the access up for a signed-in caller whose session carries none", async () => {
+    const { getServerAuthSession } = await import("~/server/auth");
+    (getServerAuthSession as any).mockResolvedValue({
+      user: { id: "user-1", email: "u@e.com", name: "U" },
+    });
+    const { baseDb } = await import("~/lib/db");
+    (baseDb as any).user.findUnique.mockResolvedValue({ access: "ADMIN" });
+
+    const res = await send("PATCH", ["repositoryCases", "update"], {
+      body: stateChange,
+    });
+
+    expect(res.status).toBe(200);
+    expect(framesSeen).toEqual([
+      {
+        actorUserId: "user-1",
+        actorAccess: "ADMIN",
+        canCloseByProject: new Map(),
+        resolvedCreateStates: new Set(),
+      },
+    ]);
+  });
+
+  it("asks who may close before the handler runs, and hands the answer to the frame", async () => {
+    const { resolveCanCloseForWrite } =
+      await import("~/lib/services/completionAccess");
+    let handlerStarted = false;
+    (resolveCanCloseForWrite as any).mockImplementation(async () => {
+      expect(handlerStarted).toBe(false);
+      return new Map([["TestRuns:5", true]]);
+    });
+    baseHandlerMock.mockImplementation(async () => {
+      handlerStarted = true;
+      framesSeen.push(frameSeenNow());
+      return new Response(JSON.stringify({ data: { id: 7 } }), { status: 200 });
+    });
+    const body = { where: { id: 7 }, data: { isCompleted: true } };
+
+    const res = await send("PATCH", ["testRuns", "update"], { body });
+
+    expect(res.status).toBe(200);
+    expect(resolveCanCloseForWrite).toHaveBeenCalledTimes(1);
+    expect((resolveCanCloseForWrite as any).mock.calls[0][0]).toMatchObject({
+      model: "testRuns",
+      operation: "update",
+      body,
+      actorUserId: "user-1",
+    });
+    expect(framesSeen).toEqual([
+      { ...signedInFrame, canCloseByProject: new Map([["TestRuns:5", true]]) },
+    ]);
+  });
+
+  it("does not ask who may close for a system administrator", async () => {
+    const { getServerAuthSession } = await import("~/server/auth");
+    (getServerAuthSession as any).mockResolvedValue({
+      user: { id: "user-1", email: "u@e.com", name: "U", access: "ADMIN" },
+    });
+    const { resolveCanCloseForWrite } =
+      await import("~/lib/services/completionAccess");
+
+    const res = await send("PATCH", ["testRuns", "update"], {
+      body: { where: { id: 7 }, data: { isCompleted: true } },
+    });
+
+    expect(res.status).toBe(200);
+    expect(resolveCanCloseForWrite).not.toHaveBeenCalled();
+    expect(framesSeen).toEqual([{ ...signedInFrame, actorAccess: "ADMIN" }]);
+  });
+
+  it("opens no frame for a read", async () => {
+    const res = await send("GET", ["repositoryCases", "findMany"]);
+
+    expect(res.status).toBe(200);
+    expect(framesSeen).toHaveLength(1);
+    expect(framesSeen[0]).toBeUndefined();
+  });
+
+  it("opens no frame for a write by a caller with no session and no token, and leaves the write to the handler", async () => {
+    const { getServerAuthSession } = await import("~/server/auth");
+    (getServerAuthSession as any).mockResolvedValue(null);
+    const { enhanceWithAudit } = await import("~/lib/audit/enhanceWithAudit");
+
+    const res = await send("PATCH", ["repositoryCases", "update"], {
+      body: stateChange,
+    });
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ data: { id: 7 } });
+    expect(framesSeen).toHaveLength(1);
+    expect(framesSeen[0]).toBeUndefined();
+    expect(enhanceWithAudit).not.toHaveBeenCalled();
+  });
+
+  const refusals: Array<{
+    rejection: ModelApiWriteRejection;
+    method: Method;
+    pathSegments: string[];
+    body: unknown;
+    answer: unknown;
+  }> = [
+    {
+      rejection: {
+        code: "REVIEW_REQUIRED",
+        entityType: "CASE",
+        entityId: 42,
+        toStateId: 99,
+      },
+      method: "PATCH",
+      pathSegments: ["repositoryCases", "update"],
+      body: stateChange,
+      answer: {
+        error: {
+          code: "REVIEW_REQUIRED",
+          entityType: "CASE",
+          entityId: 42,
+          toStateId: 99,
+        },
+      },
+    },
+    {
+      rejection: {
+        code: "COMPLETE_NOT_PERMITTED",
+        entityType: "RUN",
+        entityIds: [5, 6],
+      },
+      method: "POST",
+      pathSegments: ["testRuns", "updateMany"],
+      body: { where: { milestoneId: 7 }, data: { isCompleted: true } },
+      answer: {
+        error: {
+          code: "COMPLETE_NOT_PERMITTED",
+          entityType: "RUN",
+          entityIds: [5, 6],
+        },
+      },
+    },
+    {
+      // Not the plain update of one result: the route answers that one
+      // itself, before the handler.
+      rejection: { code: "EDIT_WINDOW_EXPIRED" },
+      method: "POST",
+      pathSegments: ["testRunResults", "updateMany"],
+      body: { where: { testRunId: 9 }, data: { notes: "edited" } },
+      answer: { error: { code: "EDIT_WINDOW_EXPIRED" } },
+    },
+    {
+      rejection: { code: "ID_CHANGE_NOT_PERMITTED" },
+      method: "PATCH",
+      pathSegments: ["testRuns", "updateMany"],
+      body: { where: { id: { in: [5] } }, data: { id: { decrement: 1 } } },
+      answer: { error: { code: "ID_CHANGE_NOT_PERMITTED" } },
+    },
+  ];
+
+  it.each(refusals)(
+    "answers 403 $rejection.code in the shape clients read when the write gate refused the write",
+    async ({ rejection, method, pathSegments, body, answer }) => {
+      // A write the gate refuses fails inside the handler, which answers with
+      // an error of its own.
+      baseHandlerMock.mockImplementation(async () => {
+        getModelApiWriteGate()!.rejection = rejection;
+        return new Response(
+          JSON.stringify({ error: { message: rejection.code } }),
+          { status: 500 }
+        );
+      });
+      const { syncRepositoryCaseToElasticsearch } =
+        await import("~/services/repositoryCaseSync");
+      const { syncTestRunToElasticsearch } =
+        await import("~/services/testRunSearch");
+      const { baseDb } = await import("~/lib/db");
+
+      const res = await send(method, pathSegments, { body });
+
+      expect(res.status).toBe(403);
+      expect(await res.json()).toEqual(answer);
+      expect(baseHandlerMock).toHaveBeenCalledTimes(1);
+      expect(syncRepositoryCaseToElasticsearch).not.toHaveBeenCalled();
+      expect(syncTestRunToElasticsearch).not.toHaveBeenCalled();
+      expect((baseDb as any).$transaction).not.toHaveBeenCalled();
+    }
+  );
+
+  it("does not report success, reindex or emit anything for a write the gate refused, whatever the handler answered", async () => {
+    // The gate fails every write it refuses, so the handler has no reason to
+    // answer 200 here. The route does not count on that.
+    baseHandlerMock.mockImplementation(async () => {
+      getModelApiWriteGate()!.rejection = {
+        code: "REVIEW_REQUIRED",
+        entityType: "CASE",
+        entityId: 42,
+        toStateId: 99,
+      };
+      return new Response(JSON.stringify({ data: { id: 42 } }), {
+        status: 200,
+      });
+    });
+    const { syncRepositoryCaseToElasticsearch } =
+      await import("~/services/repositoryCaseSync");
+    const { baseDb } = await import("~/lib/db");
+
+    const res = await send("PATCH", ["repositoryCases", "update"], {
+      body: stateChange,
+    });
+
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({
+      error: {
+        code: "REVIEW_REQUIRED",
+        entityType: "CASE",
+        entityId: 42,
+        toStateId: 99,
+      },
+    });
+    expect(syncRepositoryCaseToElasticsearch).not.toHaveBeenCalled();
+    expect((baseDb as any).$transaction).not.toHaveBeenCalled();
+  });
+
+  it("passes the handler's own answer on, and reindexes the row, when the write gate refused nothing", async () => {
+    const { syncRepositoryCaseToElasticsearch } =
+      await import("~/services/repositoryCaseSync");
+
+    const res = await send("PATCH", ["repositoryCases", "update"], {
+      body: stateChange,
+    });
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ data: { id: 7 } });
+    expect(syncRepositoryCaseToElasticsearch).toHaveBeenCalledWith(
+      7,
+      undefined
+    );
+  });
+
+  it("passes the handler's own refusal on, in the handler's words, when the write gate recorded none", async () => {
+    const denied = { error: { message: "denied", rejectedByPolicy: true } };
+    baseHandlerMock.mockImplementation(
+      async () => new Response(JSON.stringify(denied), { status: 403 })
+    );
+
+    const res = await send("PATCH", ["repositoryCases", "update"], {
+      body: stateChange,
+    });
+
+    // The route sends a 403 from the handler on as 422.
+    expect(res.status).toBe(422);
+    expect(await res.json()).toEqual(denied);
+  });
+
+  const createScopes: Array<[string, "CASES" | "RUNS" | "SESSIONS"]> = [
+    ["repositoryCases", "CASES"],
+    ["testRuns", "RUNS"],
+    ["sessions", "SESSIONS"],
+  ];
+
+  it.each(createScopes)(
+    "records the state resolved for a %s create in the frame, under the %s scope",
+    async (model, scope) => {
+      const { resolveCreateStateRemap } =
+        await import("~/lib/services/reviewGate");
+      (resolveCreateStateRemap as any).mockResolvedValueOnce(11);
+      const { baseDb } = await import("~/lib/db");
+
+      const res = await send("POST", [model, "create"], { body: newRecord });
+
+      expect(res.status).toBe(200);
+      expect(resolveCreateStateRemap).toHaveBeenCalledWith(
+        baseDb,
+        5,
+        scope,
+        99,
+        "USER"
+      );
+      expect(framesSeen).toEqual([
+        { ...signedInFrame, resolvedCreateStates: new Set([`${scope}:5:11`]) },
+      ]);
+    }
+  );
+
+  it("records the state a create asked for when that state needs no remap", async () => {
+    const res = await send("POST", ["repositoryCases", "create"], {
+      body: newRecord,
+    });
+
+    expect(res.status).toBe(200);
+    expect(framesSeen).toEqual([
+      { ...signedInFrame, resolvedCreateStates: new Set(["CASES:5:99"]) },
+    ]);
+  });
+
+  it("records nothing in the frame when no state could be resolved for the create", async () => {
+    const { resolveCreateStateRemap } =
+      await import("~/lib/services/reviewGate");
+    (resolveCreateStateRemap as any).mockResolvedValueOnce(null);
+
+    const res = await send("POST", ["repositoryCases", "create"], {
+      body: newRecord,
+    });
+
+    expect(res.status).toBe(200);
+    expect(resolveCreateStateRemap).toHaveBeenCalledTimes(1);
+    expect(framesSeen).toEqual([signedInFrame]);
+  });
+
+  it("passes an update of a result the caller cannot read to the handler without asking about its edit window", async () => {
+    callerDb.testRunResults.findFirst.mockResolvedValue(null);
+    const { assertResultEditWindowOpen } =
+      await import("~/lib/services/editWindow");
+    const { baseDb } = await import("~/lib/db");
+
+    const res = await send("PATCH", ["testRunResults", "update"], {
+      body: resultEdit,
+    });
+
+    expect(res.status).toBe(200);
+    expect(callerDb.testRunResults.findFirst).toHaveBeenCalledWith(
+      readabilityQuestion
+    );
+    expect((baseDb as any).testRunResults.findFirst).not.toHaveBeenCalled();
+    expect(assertResultEditWindowOpen).not.toHaveBeenCalled();
+    expect(framesSeen).toEqual([signedInFrame]);
+  });
+
+  it.each(["testRunResults", "TestRunResults"])(
+    "answers 403 EDIT_WINDOW_EXPIRED before the handler to an update of a readable result past its edit window, sent to %s/update",
+    async (segment) => {
+      const { assertResultEditWindowOpen, EditWindowExpiredError } =
+        await import("~/lib/services/editWindow");
+      (assertResultEditWindowOpen as any).mockRejectedValueOnce(
+        new EditWindowExpiredError()
+      );
+      const { baseDb } = await import("~/lib/db");
+
+      const res = await send("PATCH", [segment, "update"], {
+        body: resultEdit,
+      });
+
+      expect(res.status).toBe(403);
+      expect(await res.json()).toEqual({
+        error: { code: "EDIT_WINDOW_EXPIRED" },
+      });
+      expect(callerDb.testRunResults.findFirst).toHaveBeenCalledWith(
+        readabilityQuestion
+      );
+      expect(assertResultEditWindowOpen).toHaveBeenCalledWith(
+        baseDb,
+        55,
+        "USER"
+      );
+      expect(baseHandlerMock).not.toHaveBeenCalled();
+    }
+  );
+
+  it("answers 403 EDIT_WINDOW_EXPIRED before the handler to a delete whose where is in the query string", async () => {
+    const { assertResultEditWindowOpen, EditWindowExpiredError } =
+      await import("~/lib/services/editWindow");
+    (assertResultEditWindowOpen as any).mockRejectedValueOnce(
+      new EditWindowExpiredError()
+    );
+    const { baseDb } = await import("~/lib/db");
+
+    const res = await send("DELETE", ["testRunResults", "delete"], {
+      q: { where: { id: 55 } },
+    });
+
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({
+      error: { code: "EDIT_WINDOW_EXPIRED" },
+    });
+    expect(callerDb.testRunResults.findFirst).toHaveBeenCalledWith(
+      readabilityQuestion
+    );
+    expect(assertResultEditWindowOpen).toHaveBeenCalledWith(baseDb, 55, "USER");
+    expect(baseHandlerMock).not.toHaveBeenCalled();
+  });
+
+  it("passes an update of a readable result inside its edit window to the handler", async () => {
+    const { assertResultEditWindowOpen } =
+      await import("~/lib/services/editWindow");
+    const { baseDb } = await import("~/lib/db");
+
+    const res = await send("PATCH", ["testRunResults", "update"], {
+      body: resultEdit,
+    });
+
+    expect(res.status).toBe(200);
+    expect(assertResultEditWindowOpen).toHaveBeenCalledWith(baseDb, 55, "USER");
+    expect(framesSeen).toEqual([signedInFrame]);
   });
 });

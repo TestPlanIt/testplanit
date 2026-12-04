@@ -1,7 +1,6 @@
-import type { AuditAction, ReviewEntityType } from "~/zenstack/models";
+import type { AuditAction } from "~/zenstack/models";
 import { NextRequestHandler } from "@zenstackhq/server/next";
 import { RPCApiHandler } from "@zenstackhq/server/api";
-import { TransactionIsolationLevel } from "@zenstackhq/orm";
 import { schema } from "~/zenstack/schema";
 import { AsyncLocalStorage } from "async_hooks";
 import { NextRequest, NextResponse } from "next/server";
@@ -14,7 +13,6 @@ import {
   extractBearerToken,
 } from "~/lib/api-token-auth";
 import { getAuditContext, runWithAuditContext } from "~/lib/auditContext";
-import { auditedTransaction } from "~/lib/audit/auditedTransaction";
 import { enhanceWithAudit } from "~/lib/audit/enhanceWithAudit";
 import {
   enrichFromApiAuth,
@@ -49,17 +47,8 @@ import {
   readTargetRecordIds,
   resolveConfigurationGroupModel,
 } from "~/lib/services/configurationGroups";
-import {
-  assertReviewGatePasses,
-  resolveCreateStateRemap,
-} from "~/lib/services/reviewGate";
-import { isReviewFeatureSystemEnabled } from "~/lib/services/reviewFeatureFlag";
-import {
-  assertCanFlipCompletion,
-  type CompletionGateDb,
-  isCompletionGatedModel,
-  isCompletionPermissionError,
-} from "~/lib/services/completionGate";
+import { resolveCreateStateRemap } from "~/lib/services/reviewGate";
+import { resolveCanCloseForWrite } from "~/lib/services/completionAccess";
 import {
   assertResultEditWindowOpen,
   isEditWindowExpiredError,
@@ -68,10 +57,10 @@ import { requestHardDeletesIssue } from "~/lib/services/issueHardDeleteGuard";
 import { hasMissingRequiredResultField } from "~/lib/services/resultGuards";
 import { softDeleteUnexecutedRunCasesForDraftRevert } from "~/lib/services/runCaseEligibility";
 import {
-  isAlreadyPendingError,
-  isReviewGateError,
-  ReviewGateError,
-} from "~/lib/utils/errors";
+  runWithModelApiWriteGate,
+  type ModelApiWriteGate,
+  type ModelApiWriteRejection,
+} from "~/lib/modelApiWriteGate";
 import {
   emitCaseCreated,
   emitCaseDeleted,
@@ -127,27 +116,15 @@ const WEBHOOK_EMIT_MODELS = new Set([
 /**
  * The workflow state a write moves an entity to, whether it sets the `stateId`
  * scalar (the web UI) or connects the `state` relation (API clients such as
- * the MCP server). Reading only the scalar let the relation form skip the
- * review gate.
+ * the MCP server).
  */
 function targetStateIdOf(payload: any): unknown {
   if (payload?.stateId !== undefined) return payload.stateId;
   return payload?.state?.connect?.id;
 }
 
-// Models whose `stateId` updates are gated by Review & Approval (Plan 01-04).
-// When `parsedPath.operation === "update"` AND `requestBody.data.stateId` is
-// present for one of these models, the auto-API handler calls
-// `assertReviewGatePasses` before invoking the underlying ZenStack handler.
-const REVIEW_GATED_MODELS: Record<string, ReviewEntityType> = {
-  repositoryCases: "CASE",
-  testRuns: "RUN",
-  sessions: "SESSION",
-};
-
 // Scope each gated model maps to for create-time `resolveCreateStateRemap`
-// lookups. Mirrors `REVIEW_GATED_MODELS` but in the WorkflowScope dimension
-// so the remap can find the right pool of workflows.
+// lookups, so the remap can find the right pool of workflows.
 const GATED_MODEL_SCOPE: Record<string, "CASES" | "RUNS" | "SESSIONS"> = {
   repositoryCases: "CASES",
   testRuns: "RUNS",
@@ -387,18 +364,66 @@ const baseHandler = NextRequestHandler({
   apiHandler: new RPCApiHandler({ schema }),
 });
 
+/**
+ * The response for a write that writeGatePlugin refused. The shapes are the
+ * ones clients already handle for these three codes.
+ */
+function writeGateRejectionResponse(
+  rejection: ModelApiWriteRejection
+): NextResponse {
+  switch (rejection.code) {
+    case "REVIEW_REQUIRED":
+      return NextResponse.json(
+        {
+          error: {
+            code: rejection.code,
+            entityType: rejection.entityType,
+            entityId: rejection.entityId,
+            toStateId: rejection.toStateId,
+          },
+        },
+        { status: 403 }
+      );
+    case "COMPLETE_NOT_PERMITTED":
+      return NextResponse.json(
+        {
+          error: {
+            code: rejection.code,
+            entityType: rejection.entityType,
+            entityIds: rejection.entityIds,
+          },
+        },
+        { status: 403 }
+      );
+    case "EDIT_WINDOW_EXPIRED":
+    case "ID_CHANGE_NOT_PERMITTED":
+      return NextResponse.json(
+        { error: { code: rejection.code } },
+        { status: 403 }
+      );
+  }
+}
+
 // Parse ZenStack path to extract model and operation
 function parseZenStackPath(
   path: string[]
 ): { model: string; operation: string } | null {
   // ZenStack paths are like: /api/model/{model}/{operation}
   // e.g., ["repositoryCases", "create"] or ["repositoryCases", "findMany"]
-  if (path.length >= 2) {
+  //
+  // The handler joins the segments and splits the result on "/", so a
+  // segment that arrives holding an encoded slash ("testRuns%2Fupdate") is
+  // two parts to it. It is read the same way here.
+  const parts = path
+    .join("/")
+    .split("/")
+    .filter((part) => part !== "");
+  if (parts.length >= 2) {
     // The handler accepts a capitalised model segment and lower-cases its
     // first letter, so everything keyed on the model here reads it the same
     // way.
-    const model = path[0].charAt(0).toLowerCase() + path[0].slice(1);
-    return { model, operation: path[1] };
+    const model = parts[0].charAt(0).toLowerCase() + parts[0].slice(1);
+    return { model, operation: parts[1] };
   }
   return null;
 }
@@ -507,8 +532,9 @@ async function handleRequest(
       session?.user?.email ?? apiAuthContext?.email ?? undefined;
 
     // The actor's `User.access`, for the guards below that grant system
-    // admins a bypass — the review gate (create remap + transition) and the
-    // result edit window. Browser requests read it straight off the session;
+    // admins a bypass — the create-time state remap and the result edit
+    // window — and for the write-gate frame opened around the handler.
+    // Browser requests read it straight off the session;
     // API-token requests fall back to a DB lookup, since a token carries a
     // userId but no access level. Memoized so a request pays for at most one
     // lookup however many guards ask.
@@ -525,10 +551,9 @@ async function handleRequest(
       return actorAccessPromise;
     };
 
-    // Whether the caller can read a row through their own client. Every write
-    // rule implies that much, so the access rules go on to refuse a caller
-    // who cannot. The checks below that run ahead of those rules use this so
-    // they neither name rows to such a caller nor spend an approval on one.
+    // Whether the caller can read a row through their own client. The checks
+    // below that run ahead of the access rules use this so they do not answer
+    // for a row the caller cannot read.
     let callerDb: Awaited<ReturnType<typeof getDb>> | undefined;
     const callerCanRead = async (
       model: string,
@@ -542,6 +567,10 @@ async function handleRequest(
       });
       return row !== null;
     };
+
+    // Create states this request has already had resolved, so writeGatePlugin
+    // does not look the same ones up again.
+    const resolvedCreateStates = new Set<string>();
 
     // Clone the request body for audit logging and potential modification
     let requestBody: any = null;
@@ -707,6 +736,9 @@ async function handleRequest(
           candidateStateId,
           await getActorAccess()
         );
+        if (typeof remapped === "number") {
+          resolvedCreateStates.add(`${scope}:${projectId}:${remapped}`);
+        }
         if (
           typeof remapped === "number" &&
           remapped !== candidateStateId &&
@@ -729,185 +761,12 @@ async function handleRequest(
       }
     }
 
-    // Review & Approval preflight. For state-changing mutations on
-    // RepositoryCases / TestRuns / Sessions, call `assertReviewGatePasses`
-    // BEFORE the request reaches `baseHandler`. The
-    // schema `@@deny('update', future().state.requiresReview)` rule from
-    // Plan 01 is the schema-layer backstop; the app preflight is the
-    // friendly-error path that produces a structured 403 with the typed code.
-    //
-    // CR-03: the gate now covers `update`, `upsert`, and `updateMany` payloads
-    // that carry a `stateId`. Previously only `update` was checked, so a
-    // caller could route a state flip through `upsert` (data lands in
-    // `body.update.stateId`) or `updateMany` and bypass the friendly-error
-    // path — the schema @@deny still caught it, but the user got a generic
-    // policy-denied response instead of the typed REVIEW_REQUIRED envelope.
-    if (isMutation && parsedPath) {
-      const gatedEntityType = REVIEW_GATED_MODELS[parsedPath.model];
-      // For each operation, locate the stateId field per the ZenStack RPC
-      // body shape:
-      //   update / updateMany: body.data.stateId
-      //   upsert:              body.update.stateId (the update-branch payload;
-      //                        upsert.create.stateId is a fresh row and is
-      //                        gated at row-creation time by FK + workflow
-      //                        rules, not by the review gate which targets
-      //                        transitions of existing entities)
-      const stateIdFromPayload =
-        gatedEntityType !== undefined
-          ? parsedPath.operation === "update" ||
-            parsedPath.operation === "updateMany"
-            ? targetStateIdOf(requestBody?.data)
-            : parsedPath.operation === "upsert"
-              ? targetStateIdOf(requestBody?.update)
-              : undefined
-          : undefined;
-      const isGatedUpdate =
-        gatedEntityType !== undefined && stateIdFromPayload !== undefined;
-
-      if (isGatedUpdate) {
-        const rawEntityId = extractEntityIdFromBody(
-          requestBody,
-          parsedPath.operation
-        );
-        const entityIdNum =
-          typeof rawEntityId === "number"
-            ? rawEntityId
-            : typeof rawEntityId === "string" && rawEntityId !== ""
-              ? Number(rawEntityId)
-              : NaN;
-        // CR-03: guard the stateId coercion the same way entityIdNum is
-        // guarded a few lines up — accept number/numeric-string only, NaN
-        // anything else. Today stateId is always a numeric primary key, but
-        // any future nullable-stateId payload (e.g. clearing the field) would
-        // otherwise pass NaN into `assertReviewGatePasses`.
-        const rawStateId = stateIdFromPayload;
-        const toStateIdNum =
-          typeof rawStateId === "number"
-            ? rawStateId
-            : typeof rawStateId === "string" && rawStateId !== ""
-              ? Number(rawStateId)
-              : NaN;
-
-        // An anonymous caller is left to the access rules, which refuse it.
-        if (
-          Number.isFinite(entityIdNum) &&
-          Number.isFinite(toStateIdNum) &&
-          authenticatedUserId
-        ) {
-          // Resolved outside the Serializable transaction below: it is an
-          // actor lookup, not part of the gate read that has to stay
-          // conflict-serializable with a concurrent decide/consume.
-          const actorAccess = await getActorAccess();
-          // Likewise resolved out here, and only where a gate can apply at
-          // all: a system admin, or an instance with the review feature off,
-          // never reaches the stamp. Left unresolved it counts as unreadable.
-          const callerReadsEntity =
-            actorAccess !== "ADMIN" &&
-            (await isReviewFeatureSystemEnabled(baseDb)) &&
-            (await callerCanRead(parsedPath.model, entityIdNum));
-          try {
-            // CR-04: the auto-API path cannot share a transaction with
-            // ZenStack's internal handler (baseHandler manages its own
-            // connection + tx), so it cannot honor the contract that the
-            // sibling chokepoint helpers do — namely "gate-read and
-            // entity-update commit together, then stamp consumedAt
-            // afterward". The previous Serializable wrapper around the
-            // read-only gate provided no atomicity with the later
-            // baseHandler write: the tx committed immediately after the
-            // read, and a concurrent decide/cancel/consume could slip
-            // between commit-of-gate-tx and start-of-entity-tx. Serializable
-            // also only conflicts with other Serializable transactions, and
-            // the decide path runs at default isolation.
-            //
-            // The right move is to make the gate write-locked: stamp
-            // `consumedAt` atomically inside the same tx that did the gate
-            // read, BEFORE handing off to ZenStack. Concurrent callers race
-            // on `updateMany({ where: { id, consumedAt: null } })` — exactly
-            // one wins, the rest get count=0 and surface as REVIEW_REQUIRED.
-            // This preserves the one-shot invariant from Phase 1 D-05.
-            //
-            // Tradeoff documented: a downstream ZenStack failure (FK
-            // violation, policy denial, etc.) leaves an orphan
-            // `consumedAt`-stamped row. The user retries by requesting a
-            // fresh review (the prior request is "consumed but no entity
-            // change shipped" — not the same shape as a clean approval,
-            // but cleaner than a double-consume). The bulk-edit /
-            // submit-result / milestone paths can hold a single tx across
-            // gate + entity update + consume and don't pay this cost; the
-            // auto-API path explicitly accepts it.
-            await auditedTransaction(
-              async (tx) => {
-                const gateResult = await assertReviewGatePasses(
-                  tx,
-                  gatedEntityType,
-                  entityIdNum,
-                  toStateIdNum,
-                  actorAccess
-                );
-                if (gateResult) {
-                  // An approval is spent only on a caller who can read the
-                  // entity. One who cannot is answered as if there were no
-                  // approval: the access rules would refuse the write, and
-                  // the approval would be gone.
-                  if (!callerReadsEntity) {
-                    throw new ReviewGateError(
-                      "REVIEW_REQUIRED",
-                      gatedEntityType,
-                      entityIdNum,
-                      toStateIdNum
-                    );
-                  }
-                  // Strict transitive gates: a single transition can cross
-                  // multiple gates (e.g. target 6 with gates at 4 and 5).
-                  // Stamp every approval the gate matched in one updateMany
-                  // so an interleaved transaction can't slip in and consume
-                  // a stale approval the second loop iteration would expect.
-                  // If `count` < expected, another caller raced us — surface
-                  // REVIEW_REQUIRED so the client sees the typed envelope.
-                  const stamp = await tx.reviewRequest.updateMany({
-                    where: {
-                      id: { in: gateResult.approvedRequestIds },
-                      consumedAt: null,
-                    },
-                    data: { consumedAt: new Date() },
-                  });
-                  if (stamp.count !== gateResult.approvedRequestIds.length) {
-                    throw new ReviewGateError(
-                      "REVIEW_REQUIRED",
-                      gatedEntityType,
-                      entityIdNum,
-                      toStateIdNum
-                    );
-                  }
-                }
-              },
-              { isolationLevel: TransactionIsolationLevel.Serializable }
-            );
-          } catch (err) {
-            if (isReviewGateError(err)) {
-              return NextResponse.json(
-                {
-                  error: {
-                    code: err.code,
-                    entityType: err.entityType,
-                    entityId: err.entityId,
-                    toStateId: err.toStateId,
-                  },
-                },
-                { status: 403 }
-              );
-            }
-            if (isAlreadyPendingError(err)) {
-              return NextResponse.json(
-                { error: { code: "PENDING_REVIEW_EXISTS" } },
-                { status: 409 }
-              );
-            }
-            throw err;
-          }
-        }
-      }
-    }
+    // A state change that needs an approved review, completing or reopening a
+    // run or a session, and editing a result outside its window are checked on
+    // the rows the handler changes, by writeGatePlugin, inside the frame opened
+    // around the handler below. That covers every shape a request can take;
+    // the edit-window check that follows is only the early answer for the
+    // plain update of one result.
 
     // Edit-window guard. Enforce the admin-configured `edit_results_duration`
     // server-side for in-place result edits (and soft-deletes, which arrive as
@@ -922,17 +781,21 @@ async function handleRequest(
       parsedPath.model === "testRunResults" &&
       ["update", "delete"].includes(parsedPath.operation)
     ) {
-      const rawResultId = extractEntityIdFromBody(
-        requestBody,
-        parsedPath.operation
-      );
+      const rawResultId =
+        parsedPath.operation === "delete"
+          ? resolvedWhere?.id
+          : extractEntityIdFromBody(requestBody, parsedPath.operation);
       const resultId =
         typeof rawResultId === "number"
           ? rawResultId
           : typeof rawResultId === "string" && rawResultId !== ""
             ? Number(rawResultId)
             : NaN;
-      if (Number.isFinite(resultId) && authenticatedUserId) {
+      if (
+        Number.isFinite(resultId) &&
+        authenticatedUserId &&
+        (await callerCanRead("testRunResults", resultId))
+      ) {
         const actorAccess = await getActorAccess();
         try {
           await assertResultEditWindowOpen(baseDb, resultId, actorAccess);
@@ -956,9 +819,7 @@ async function handleRequest(
     //   - the field only ever holds a uuid or null;
     //   - a non-null assignment must be addressable to specific record ids;
     //   - every member of a group shares one projectId.
-    // Covered on update / updateMany / upsert. The sibling CR-03 review gate
-    // above shipped as update-only and had to be widened for exactly this
-    // reason; this gate starts wide.
+    // Covered on update / updateMany / upsert.
     //
     // The same block captures the PRE-mutation group ids of the rows being
     // touched so the post-mutation hook (below the ES-sync shims) can apply
@@ -1266,56 +1127,6 @@ async function handleRequest(
       }
     }
 
-    // Completion gate. `isCompleted` on a run or a session is UI-gated on
-    // `canClose` for the matching area, but the schema @@allow('update') rules
-    // also admit the creator and anyone with canAddEdit/canDelete — so the
-    // button is hidden while the write still succeeds through this RPC, the
-    // SDK, or MCP. This makes the server enforce the rule the UI shows.
-    //
-    // Raw-client writers (the milestone cascade, the abandoned-run sweeper,
-    // the importers) never reach this chokepoint by design; they carry no
-    // human actor and are gated where they start.
-    //
-    // Placed after the webhook pre-snapshot so the single-row path reuses that
-    // already-loaded row, and before the handler runs so a rejection
-    // short-circuits the write.
-    if (
-      isMutation &&
-      parsedPath &&
-      isCompletionGatedModel(parsedPath.model) &&
-      authenticatedUserId
-    ) {
-      try {
-        await assertCanFlipCompletion({
-          model: parsedPath.model,
-          operation: parsedPath.operation,
-          body: requestBody,
-          actorUserId: authenticatedUserId,
-          preSnapshot:
-            webhookMutation?.model === parsedPath.model
-              ? webhookPreSnapshot
-              : null,
-          db: (async () =>
-            (callerDb ??=
-              await getDb())) as unknown as () => Promise<CompletionGateDb>,
-        });
-      } catch (err) {
-        if (isCompletionPermissionError(err)) {
-          return NextResponse.json(
-            {
-              error: {
-                code: err.code,
-                entityType: err.entityType,
-                entityIds: err.entityIds,
-              },
-            },
-            { status: 403 }
-          );
-        }
-        throw err;
-      }
-    }
-
     // Audit before-snapshot. For audited update/delete we capture the full
     // pre-mutation row so the audit event can record before/after values.
     // Reuses the webhook snapshot when the model is both webhook-emitting and
@@ -1361,31 +1172,66 @@ async function handleRequest(
       isMutation &&
       parsedPath !== null &&
       AUDITED_ENTITIES.has(parsedPath.model);
-    let response = await runWithAuditContext(
-      {
-        ...parentAuditCtx,
-        // Attribute the audit actor to the authenticated user so trigger-based
-        // CDC records WHO made the change (the GUC actor is read from this ALS
-        // frame by injectAuditGuc). Without this the worker-materialized
-        // AuditLog row has an empty userId. Genuine system paths have no
-        // authenticatedUserId and are recorded as __system__ downstream.
-        userId: authenticatedUserId ?? parentAuditCtx.userId ?? undefined,
-        userName: authenticatedUserName ?? parentAuditCtx.userName ?? undefined,
-        userEmail:
-          authenticatedUserEmail ?? parentAuditCtx.userEmail ?? undefined,
-        // Session-result subject (see above): names the session on its result + result-field rows.
-        subjectEntityName:
-          sessionResultSubjectName ?? parentAuditCtx.subjectEntityName,
-        subjectProjectId:
-          sessionResultSubjectProjectId ?? parentAuditCtx.subjectProjectId,
-        suppressWebhooks: true,
-        suppressEntityAudit: auditedByShim,
-      },
-      () =>
-        baseHandler(modifiedReq, {
-          params: Promise.resolve(params),
-        })
-    );
+    let writeGate: ModelApiWriteGate | null = null;
+    if (isMutation && authenticatedUserId) {
+      const actorAccess = await getActorAccess();
+      writeGate = {
+        actorUserId: authenticatedUserId,
+        actorAccess,
+        // Asked now, while no connection is held: writeGatePlugin cannot ask
+        // once the write has started. A system admin is not asked at all.
+        canCloseByProject:
+          parsedPath && actorAccess !== "ADMIN"
+            ? await resolveCanCloseForWrite({
+                model: parsedPath.model,
+                operation: parsedPath.operation,
+                body: requestBody,
+                actorUserId: authenticatedUserId,
+                preSnapshot:
+                  webhookMutation?.model === parsedPath.model
+                    ? webhookPreSnapshot
+                    : null,
+                callerRows: async () =>
+                  ((callerDb ??= await getDb()) as any)[parsedPath.model],
+              })
+            : new Map(),
+        resolvedCreateStates,
+      };
+    }
+    const runHandler = () =>
+      runWithAuditContext(
+        {
+          ...parentAuditCtx,
+          // Attribute the audit actor to the authenticated user so trigger-based
+          // CDC records WHO made the change (the GUC actor is read from this ALS
+          // frame by injectAuditGuc). Without this the worker-materialized
+          // AuditLog row has an empty userId. Genuine system paths have no
+          // authenticatedUserId and are recorded as __system__ downstream.
+          userId: authenticatedUserId ?? parentAuditCtx.userId ?? undefined,
+          userName:
+            authenticatedUserName ?? parentAuditCtx.userName ?? undefined,
+          userEmail:
+            authenticatedUserEmail ?? parentAuditCtx.userEmail ?? undefined,
+          // Session-result subject (see above): names the session on its result + result-field rows.
+          subjectEntityName:
+            sessionResultSubjectName ?? parentAuditCtx.subjectEntityName,
+          subjectProjectId:
+            sessionResultSubjectProjectId ?? parentAuditCtx.subjectProjectId,
+          suppressWebhooks: true,
+          suppressEntityAudit: auditedByShim,
+        },
+        () =>
+          baseHandler(modifiedReq, {
+            params: Promise.resolve(params),
+          })
+      );
+    let response = await (writeGate
+      ? runWithModelApiWriteGate(writeGate, runHandler)
+      : runHandler());
+
+    if (writeGate?.rejection) {
+      return writeGateRejectionResponse(writeGate.rejection);
+    }
 
     // Clone the response to add headers (NextResponse is immutable)
     const responseBody = await response.clone().text();

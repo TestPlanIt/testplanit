@@ -651,7 +651,7 @@ async function handleGET(request: NextRequest) {
 
     try {
       allMatchingIssues = await db.issue.findMany({
-        where: panelIssueWhere(issueKey, issueId),
+        where: panelIssueWhere(issueKey, issueId, authenticatedIntegration.id),
         select: {
           id: true,
           caseIssues: {

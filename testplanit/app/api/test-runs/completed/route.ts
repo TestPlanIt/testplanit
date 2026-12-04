@@ -1,6 +1,10 @@
 import type { JsonValue } from "@zenstackhq/orm";
 import { getServerSession } from "next-auth";
 import { NextRequest, NextResponse } from "next/server";
+import {
+  authenticateApiTokenForMethod,
+  extractBearerToken,
+} from "~/lib/api-token-auth";
 import { baseDb } from "~/lib/db";
 import { userHasProjectAccess } from "~/lib/services/projectAccess";
 import { authOptions } from "~/server/auth";
@@ -94,8 +98,21 @@ export type CompletedTestRunsResponse = {
 
 async function handleGET(req: NextRequest) {
   try {
+    // A browser session, or an API token: the API client lists runs through
+    // this route.
     const session = await getServerSession(authOptions);
-    if (!session?.user) {
+    let caller: { id: string } | null = session?.user?.id ? session.user : null;
+    if (!caller && extractBearerToken(req)) {
+      const apiAuth = await authenticateApiTokenForMethod(req);
+      if (!apiAuth.authenticated) {
+        return NextResponse.json(
+          { error: apiAuth.error, code: apiAuth.errorCode },
+          { status: apiAuth.errorCode === "READ_ONLY_TOKEN" ? 403 : 401 }
+        );
+      }
+      caller = apiAuth.userId ? { id: apiAuth.userId } : null;
+    }
+    if (!caller) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
@@ -114,7 +131,7 @@ async function handleGET(req: NextRequest) {
       );
     }
 
-    if (!(await userHasProjectAccess(session.user, projectId))) {
+    if (!(await userHasProjectAccess(caller, projectId))) {
       return NextResponse.json(
         { error: "Project not found or access denied" },
         { status: 404 }
@@ -150,15 +167,15 @@ async function handleGET(req: NextRequest) {
     // avatars credit (see TestRunItem's MemberList).
     if (participant === "mine") {
       where.OR = [
-        { createdById: session.user.id },
+        { createdById: caller.id },
         {
           testCases: {
-            some: { isDeleted: false, assignedToId: session.user.id },
+            some: { isDeleted: false, assignedToId: caller.id },
           },
         },
         {
           results: {
-            some: { isDeleted: false, executedById: session.user.id },
+            some: { isDeleted: false, executedById: caller.id },
           },
         },
       ];

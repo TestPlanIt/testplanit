@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ReviewEntityType, WorkflowScope } from "~/zenstack/models";
 import { ReviewGateError } from "~/lib/utils/errors";
 import {
@@ -1242,13 +1242,26 @@ describe("resolveCreateStateRemap — system-admin bypass", () => {
         findUnique: vi.fn().mockResolvedValue({ reviewWorkflowEnabled: true }),
       },
       workflows: {
-        findMany: vi.fn().mockResolvedValue([
-          { id: 10, order: 1, isDefault: true, requiresReview: false },
-          { id: 40, order: 4, isDefault: false, requiresReview: true },
-        ]),
+        // Asked twice: for the project's own states, and for every gated
+        // state of the scope.
+        findMany: vi.fn(async (args: any) =>
+          args.where.requiresReview === true
+            ? scopeGated
+            : [
+                { id: 10, order: 1, isDefault: true, requiresReview: false },
+                { id: 40, order: 4, isDefault: false, requiresReview: true },
+                { id: 50, order: 5, isDefault: false, requiresReview: false },
+              ].filter((state) => projectStateIds.includes(state.id))
+        ),
       },
     } as any;
   }
+  let projectStateIds = [10, 40];
+  let scopeGated = [{ order: 4 }];
+  beforeEach(() => {
+    projectStateIds = [10, 40];
+    scopeGated = [{ order: 4 }];
+  });
 
   it("returns the candidate unchanged and queries nothing when userAccess is ADMIN", async () => {
     const tx = createRemapMockTx();
@@ -1282,6 +1295,26 @@ describe("resolveCreateStateRemap — system-admin bypass", () => {
     expect(result).toBe(10);
   });
 
+  it("remaps a state past a gated state that the project does not use", async () => {
+    projectStateIds = [10, 50];
+    const tx = createRemapMockTx();
+
+    expect(
+      await resolveCreateStateRemap(tx, 1, WorkflowScope.CASES, 50, "USER")
+    ).toBe(10);
+    expect(
+      await resolveCreateStateRemap(tx, 1, WorkflowScope.CASES, 40, "USER")
+    ).toBe(10);
+    expect(tx.workflows.findMany).toHaveBeenCalledWith({
+      where: {
+        isDeleted: false,
+        scope: WorkflowScope.CASES,
+        requiresReview: true,
+      },
+      select: { order: true },
+    });
+  });
+
   it("remaps when no actor is supplied (importer / worker contexts)", async () => {
     const tx = createRemapMockTx();
 
@@ -1293,5 +1326,125 @@ describe("resolveCreateStateRemap — system-admin bypass", () => {
     );
 
     expect(result).toBe(10);
+  });
+});
+
+describe("pickCreateState", () => {
+  const states = [
+    { id: 10, order: 1, isDefault: true, requiresReview: false },
+    { id: 20, order: 2, isDefault: false, requiresReview: false },
+    { id: 40, order: 4, isDefault: false, requiresReview: true },
+    { id: 50, order: 5, isDefault: false, requiresReview: false },
+  ];
+
+  it("lets a state before the first gated one stand", async () => {
+    const { pickCreateState } = await import("./reviewGate");
+    expect(pickCreateState(states, 20)).toBe(20);
+  });
+
+  it("falls back to the default for the gated state and every state after it", async () => {
+    const { pickCreateState } = await import("./reviewGate");
+    expect(pickCreateState(states, 40)).toBe(10);
+    expect(pickCreateState(states, 50)).toBe(10);
+  });
+
+  it("falls back to the default for a state that is not one of the project's", async () => {
+    const { pickCreateState } = await import("./reviewGate");
+    expect(pickCreateState(states, 999)).toBe(10);
+  });
+
+  it("lets any state stand, known or not, when none needs a review", async () => {
+    const { pickCreateState } = await import("./reviewGate");
+    const ungated = states.filter((state) => !state.requiresReview);
+    expect(pickCreateState(ungated, 50)).toBe(50);
+    expect(pickCreateState(ungated, 999)).toBe(999);
+  });
+
+  it("counts a gated state of the scope that the project does not use", async () => {
+    const { pickCreateState } = await import("./reviewGate");
+    const ungated = states.filter((state) => !state.requiresReview);
+    // The unused gate sits at order 4: before it stands, at or past it does not.
+    expect(pickCreateState(ungated, 20, [4])).toBe(20);
+    expect(pickCreateState(ungated, 50, [4])).toBe(10);
+    expect(pickCreateState(ungated, 999, [4])).toBe(10);
+    // The earliest gate counts, wherever it comes from.
+    expect(pickCreateState(states, 20, [2])).toBe(10);
+  });
+
+  it("answers null when a fallback is needed and the project has no default", async () => {
+    const { pickCreateState } = await import("./reviewGate");
+    expect(
+      pickCreateState(
+        states.map((state) => ({ ...state, isDefault: false })),
+        40
+      )
+    ).toBeNull();
+  });
+});
+
+describe("evaluateBulkReviewGate", () => {
+  const gatedStates = [
+    { id: 40, order: 4 },
+    { id: 60, order: 6 },
+  ];
+  const base = {
+    entityType: "CASE" as const,
+    toStateId: 60,
+    targetOrder: 6,
+    gatedStates,
+  };
+
+  it("returns every approval the transitions cross, one per gate", async () => {
+    const { evaluateBulkReviewGate } = await import("./reviewGate");
+    expect(
+      evaluateBulkReviewGate({
+        ...base,
+        entities: [{ id: 1, currentStateOrder: 1 }],
+        approvals: [
+          { id: "a", entityId: 1, toStateId: 40 },
+          { id: "b", entityId: 1, toStateId: 60 },
+        ],
+      })
+    ).toEqual({ approvedRequestIds: ["a", "b"] });
+  });
+
+  it("names the first gate that has no approval", async () => {
+    const { evaluateBulkReviewGate } = await import("./reviewGate");
+    expect(() =>
+      evaluateBulkReviewGate({
+        ...base,
+        entities: [{ id: 1, currentStateOrder: 1 }],
+        approvals: [{ id: "a", entityId: 1, toStateId: 40 }],
+      })
+    ).toThrowError(
+      expect.objectContaining({ code: "REVIEW_REQUIRED", entityId: 1 })
+    );
+  });
+
+  it("asks nothing of a record that is not moving forward", async () => {
+    const { evaluateBulkReviewGate } = await import("./reviewGate");
+    expect(
+      evaluateBulkReviewGate({
+        ...base,
+        entities: [{ id: 1, currentStateOrder: 6 }],
+        approvals: [],
+      })
+    ).toBeNull();
+  });
+
+  it("ignores gates beyond the target and approvals given to other records", async () => {
+    const { evaluateBulkReviewGate } = await import("./reviewGate");
+    expect(
+      evaluateBulkReviewGate({
+        ...base,
+        toStateId: 40,
+        targetOrder: 4,
+        entities: [{ id: 1, currentStateOrder: null }],
+        approvals: [
+          { id: "x", entityId: 2, toStateId: 40 },
+          { id: "a", entityId: 1, toStateId: 40 },
+        ],
+      })
+    ).toEqual({ approvedRequestIds: ["a"] });
   });
 });
