@@ -128,6 +128,7 @@ import {
 import { useSession } from "next-auth/react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
+import { hasModelApiErrorCode } from "~/utils/modelApiErrorCode";
 import { useParams, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Resolver } from "react-hook-form";
@@ -1318,6 +1319,19 @@ export default function TestRunPage() {
         );
 
         if (removedCaseIds.length > 0) {
+          // Results first: a result past its edit window cannot be deleted,
+          // and when one is among them nothing else may have changed yet.
+          await softDeleteTestRunResults({
+            where: {
+              isDeleted: false,
+              testRunCase: {
+                testRunId: Number(runId),
+                repositoryCaseId: { in: removedCaseIds },
+              },
+            },
+            data: { isDeleted: true },
+          });
+
           await softDeleteTestRunStepResults({
             where: {
               testRunResult: {
@@ -1325,16 +1339,6 @@ export default function TestRunPage() {
                   testRunId: Number(runId),
                   repositoryCaseId: { in: removedCaseIds },
                 },
-              },
-            },
-            data: { isDeleted: true },
-          });
-
-          await softDeleteTestRunResults({
-            where: {
-              testRunCase: {
-                testRunId: Number(runId),
-                repositoryCaseId: { in: removedCaseIds },
               },
             },
             data: { isDeleted: true },
@@ -1536,6 +1540,13 @@ export default function TestRunPage() {
     if (pendingFormData) {
       try {
         await saveTestRun(pendingFormData);
+        setPendingFormData(null);
+        setIsRemoveCasesDialogOpen(false);
+      } catch (err) {
+        if (!hasModelApiErrorCode(err, "EDIT_WINDOW_EXPIRED")) throw err;
+        toast.error(tCommon("errors.error"), {
+          description: t("runs.removeCasesDialog.editWindowExpired"),
+        });
         setPendingFormData(null);
         setIsRemoveCasesDialogOpen(false);
       } finally {

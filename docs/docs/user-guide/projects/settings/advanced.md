@@ -80,17 +80,17 @@ What may go into a test run and how runs are kept tidy.
 
 ### Exclude draft cases from test runs
 
-When enabled, test cases in a *Not Started* workflow state are hidden from the **Add Cases** picker and can't be added to a run. If an existing case is reverted to *Not Started* (for example by a Review & Approval rejection), it's removed from any open run — unless it already has a recorded result, in which case it stays in the run but becomes read-only.
+When enabled, test cases in a _Not Started_ workflow state are hidden from the **Add Cases** picker and can't be added to a run. If an existing case is reverted to _Not Started_ (for example by a Review & Approval rejection), it's removed from any open run — unless it already has a recorded result, in which case it stays in the run but becomes read-only.
 
 ### Lock Test Run composition when execution starts {#lock-run-composition-when-execution-starts}
 
-When enabled, a test run's case composition is **automatically locked** the moment the run moves into an *In Progress* workflow state. A locked run's case set is frozen — no adding, removing, or reordering cases — while assigning and executing cases continue to work. See [Composition lock](../run-details.md#composition-lock) for how the lock behaves and who can unlock it.
+When enabled, a test run's case composition is **automatically locked** the moment the run moves into an _In Progress_ workflow state. A locked run's case set is frozen — no adding, removing, or reordering cases — while assigning and executing cases continue to work. See [Composition lock](../run-details.md#composition-lock) for how the lock behaves and who can unlock it.
 
 This is off by default; existing projects are unaffected on upgrade. Even with the toggle off, a run's composition can still be locked manually from the run itself.
 
 ### Enforce test case dependencies in test runs
 
-When enabled, a test case in a run is **blocked** until every case it depends on — a *Depends on* [test case link](../test-case-links.md#depends-on) — has **passed** in that same run. Blocked cases are marked in the run's case table and execution panel, and results for them are refused by the server (web app, API and MCP alike). When the last dependency passes, the case's assignee is notified that it is ready to execute. Dependencies that are not in the run don't block.
+When enabled, a test case in a run is **blocked** until every case it depends on — a _Depends on_ [test case link](../test-case-links.md#depends-on) — has **passed** in that same run. Blocked cases are marked in the run's case table and execution panel, and results for them are refused by the server (web app, API and MCP alike). When the last dependency passes, the case's assignee is notified that it is ready to execute. Dependencies that are not in the run don't block.
 
 Off by default; existing projects are unaffected on upgrade. Turning it on gates new results only and never changes results already recorded; turning it off re-opens every case immediately. Automated results imported from CI are not gated. See [Enforcing dependencies in test runs](../test-case-links.md#enforcing-dependencies-in-test-runs) for the full rules, including parameterized cases and multi-configuration runs.
 
@@ -98,11 +98,11 @@ Off by default; existing projects are unaffected on upgrade. Turning it on gates
 
 Controls whether automated runs in this project that stopped receiving results are closed automatically; manual runs are never affected. Choose one of:
 
-- **Inherit system default** — follow the system-wide policy. The option label shows the current system threshold, or *off*.
+- **Inherit system default** — follow the system-wide policy. The option label shows the current system threshold, or _off_.
 - **Disable for this project** — never sweep this project's runs, even when the system policy is on.
 - **Custom idle threshold** — enter a project-specific idle time in minutes. A project can opt in this way even when the system policy is off.
 
-**Move closed runs to** picks the run state a swept run is moved into. It defaults to the project's first enabled *Done*-type run state, marked with a star. Then **Save**. See [Abandoned automation cleanup](../../statuses.md#abandoned-automation-cleanup) for how the sweep works.
+**Move closed runs to** picks the run state a swept run is moved into. It defaults to the project's first enabled _Done_-type run state, marked with a star. Then **Save**. See [Abandoned automation cleanup](../../statuses.md#abandoned-automation-cleanup) for how the sweep works.
 
 ## Results
 
@@ -120,7 +120,7 @@ This setting is unavailable (and shown off) when the project has no active issue
 
 ### Result edit window
 
-Controls how long after a result is recorded it can still be edited in place. After the window closes, corrections require a new attempt. System administrators can always edit. Choose one of:
+Controls how long after a result is recorded it can still be edited in place or deleted. After the window closes, corrections require a new attempt. System administrators can always edit or delete. Choose one of:
 
 - **Inherit system default** — use the system-wide policy.
 - **Disable editing for this project** — results lock immediately after they're recorded.

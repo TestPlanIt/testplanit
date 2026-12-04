@@ -18,9 +18,18 @@ vi.mock("~/lib/services/resultGuards", () => ({
 vi.mock("~/lib/db", () => ({
   baseDb: {
     user: { findUnique: vi.fn() },
-    testRunResults: { findFirst: vi.fn() },
+    testRunResults: { findFirst: vi.fn(), findMany: vi.fn() },
     testRunCaseIteration: { findFirst: vi.fn() },
   },
+}));
+
+const { mockAssertResultEditWindowOpen } = vi.hoisted(() => ({
+  mockAssertResultEditWindowOpen: vi.fn(),
+}));
+vi.mock("~/lib/services/editWindow", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~/lib/services/editWindow")>()),
+  assertResultEditWindowOpen: (...args: unknown[]) =>
+    mockAssertResultEditWindowOpen(...args),
 }));
 
 const { txMock } = vi.hoisted(() => ({
@@ -88,6 +97,8 @@ describe("Delete Result API Route", () => {
       access: "USER",
     } as never);
     mockUserCanMutateResults.mockResolvedValue(true);
+    mockAssertResultEditWindowOpen.mockResolvedValue(undefined);
+    vi.mocked(baseDb.testRunResults.findMany).mockResolvedValue([] as never);
     txMock.testRunResults.update.mockResolvedValue({ id: 468927 });
     txMock.testRunCases.findUnique.mockResolvedValue({
       testRunId: 1,
@@ -148,6 +159,28 @@ describe("Delete Result API Route", () => {
     const res = await POST(createRequest({ resultId: 468927 }));
 
     expect(res.status).toBe(409);
+    expect(txMock.testRunResults.update).not.toHaveBeenCalled();
+  });
+
+  it("rejects a delete after the result's edit window without writing", async () => {
+    vi.mocked(baseDb.testRunResults.findFirst).mockResolvedValue(
+      baseExisting as never
+    );
+    const { EditWindowExpiredError } =
+      await import("~/lib/services/editWindow");
+    mockAssertResultEditWindowOpen.mockRejectedValue(
+      new EditWindowExpiredError()
+    );
+
+    const res = await POST(createRequest({ resultId: 468927 }));
+
+    expect(res.status).toBe(403);
+    expect(await res.json()).toMatchObject({ code: "EDIT_WINDOW_EXPIRED" });
+    expect(mockAssertResultEditWindowOpen).toHaveBeenCalledWith(
+      baseDb,
+      468927,
+      expect.anything()
+    );
     expect(txMock.testRunResults.update).not.toHaveBeenCalled();
   });
 
@@ -218,6 +251,36 @@ describe("Delete Result API Route", () => {
         where: { id: 500 },
         data: { statusId: null, isCompleted: false, completedAt: null },
       });
+    });
+
+    it("refuses when any live result on the iteration is past its edit window, without writing", async () => {
+      vi.mocked(baseDb.testRunCaseIteration.findFirst).mockResolvedValue(
+        iteration as never
+      );
+      vi.mocked(baseDb.testRunResults.findMany).mockResolvedValue([
+        { id: 71 },
+        { id: 72 },
+      ] as never);
+      const { EditWindowExpiredError } =
+        await import("~/lib/services/editWindow");
+      mockAssertResultEditWindowOpen.mockImplementation(
+        async (_client: unknown, resultId: number) => {
+          if (resultId === 72) throw new EditWindowExpiredError();
+        }
+      );
+
+      const res = await POST(createRequest({ iterationId: 500 }));
+
+      expect(res.status).toBe(403);
+      expect(await res.json()).toMatchObject({ code: "EDIT_WINDOW_EXPIRED" });
+      expect(baseDb.testRunResults.findMany).toHaveBeenCalledWith({
+        where: { iterationId: 500, isDeleted: false },
+        select: { id: true },
+      });
+      expect(
+        mockAssertResultEditWindowOpen.mock.calls.map((call) => call[1])
+      ).toEqual([71, 72]);
+      expect(txMock.testRunResults.updateMany).not.toHaveBeenCalled();
     });
 
     it("refuses on a completed run without writing", async () => {

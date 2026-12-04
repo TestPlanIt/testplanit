@@ -15,16 +15,16 @@ TestPlanIt includes interactive Swagger UI documentation for exploring and testi
 
 The interactive documentation is organized into categories:
 
-| Category | Description |
-| ---------- | ------------- |
-| **Custom API Endpoints** | Authentication, file uploads, JUnit imports, search, and admin endpoints |
-| **Projects & Folders** | Project and folder management |
-| **Test Cases & Repository** | Test case management, steps, templates, and custom fields |
-| **Test Runs & Execution** | Test run management, sessions, and execution tracking |
-| **Planning & Organization** | Milestones, configurations, tags, workflows, and statuses |
-| **Users & Accounts** | User management, roles, groups, and account settings |
-| **Integrations & SSO** | External integrations, SSO, and AI/LLM features |
-| **Attachments & Other** | File attachments, comments, and imports |
+| Category                    | Description                                                              |
+| --------------------------- | ------------------------------------------------------------------------ |
+| **Custom API Endpoints**    | Authentication, file uploads, JUnit imports, search, and admin endpoints |
+| **Projects & Folders**      | Project and folder management                                            |
+| **Test Cases & Repository** | Test case management, steps, templates, and custom fields                |
+| **Test Runs & Execution**   | Test run management, sessions, and execution tracking                    |
+| **Planning & Organization** | Milestones, configurations, tags, workflows, and statuses                |
+| **Users & Accounts**        | User management, roles, groups, and account settings                     |
+| **Integrations & SSO**      | External integrations, SSO, and AI/LLM features                          |
+| **Attachments & Other**     | File attachments, comments, and imports                                  |
 
 ## Overview
 
@@ -83,8 +83,8 @@ curl -G "https://your-domain.com/api/model/projects/findMany" \
 const q = encodeURIComponent(JSON.stringify({ where: { isDeleted: false } }));
 const response = await fetch(`/api/model/projects/findMany?q=${q}`, {
   headers: {
-    'Authorization': 'Bearer tpi_your_token_here'
-  }
+    Authorization: 'Bearer tpi_your_token_here',
+  },
 });
 ```
 
@@ -98,7 +98,7 @@ For browser-based requests, TestPlanIt uses NextAuth.js session cookies. Authent
 // Fetch with automatic session handling
 const q = encodeURIComponent(JSON.stringify({ where: { isDeleted: false } }));
 const response = await fetch(`/api/model/projects/findMany?q=${q}`, {
-  credentials: 'include' // Include session cookies
+  credentials: 'include', // Include session cookies
 });
 ```
 
@@ -157,17 +157,17 @@ All ZenStack endpoints support Prisma-style query parameters:
 // Find all projects with filtering and includes
 const query = {
   where: {
-    name: { contains: 'Test' }
+    name: { contains: 'Test' },
   },
   include: {
     repositories: true,
     assignedUsers: {
-      include: { user: true }
-    }
+      include: { user: true },
+    },
   },
   orderBy: { createdAt: 'desc' },
   take: 10,
-  skip: 0
+  skip: 0,
 };
 const response = await fetch(
   `/api/model/projects/findMany?q=${encodeURIComponent(JSON.stringify(query))}`,
@@ -191,9 +191,9 @@ const response = await fetch('/api/model/repositoryCases/create', {
       folder: { connect: { id: folderId } },
       template: { connect: { id: templateId } },
       state: { connect: { id: stateId } },
-      creator: { connect: { id: userId } }
-    }
-  })
+      creator: { connect: { id: userId } },
+    },
+  }),
 });
 ```
 
@@ -208,9 +208,9 @@ const response = await fetch('/api/model/repositoryCases/update', {
   body: JSON.stringify({
     where: { id: caseId },
     data: {
-      name: 'Updated Name'
-    }
-  })
+      name: 'Updated Name',
+    },
+  }),
 });
 ```
 
@@ -221,7 +221,7 @@ const response = await fetch('/api/model/repositoryCases/update', {
 const q = encodeURIComponent(JSON.stringify({ where: { id: caseId } }));
 const response = await fetch(`/api/model/repositoryCases/delete?q=${q}`, {
   method: 'DELETE',
-  credentials: 'include'
+  credentials: 'include',
 });
 ```
 
@@ -229,12 +229,12 @@ const response = await fetch(`/api/model/repositoryCases/delete?q=${q}`, {
 
 Besides the access rules of each model, these checks apply to writes made through the model endpoints. They apply to every form a write can take: a single record, a bulk operation, a write nested under another model, and an operation inside `$transaction`. A write that fails one is not applied, and the response is `403` with the code in `error.code`.
 
-| Code | When |
-| ---- | ---- |
-| `REVIEW_REQUIRED` | A test case, test run or session is moved to, or created in, a workflow state that needs an approved review, and no unused approval exists for it. System administrators are exempt. |
-| `COMPLETE_NOT_PERMITTED` | A test run or session is completed, or a session is reopened, by a user without the Close permission for that area in the project. A completed test run cannot be reopened by anyone. |
-| `EDIT_WINDOW_EXPIRED` | A recorded test result is edited after the result editing window has closed. System administrators are exempt. |
-| `ID_CHANGE_NOT_PERMITTED` | An update changes the `id` of a test case, test run, session or test result. |
+| Code                      | When                                                                                                                                                                                  |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `REVIEW_REQUIRED`         | A test case, test run or session is moved to, or created in, a workflow state that needs an approved review, and no unused approval exists for it. System administrators are exempt.  |
+| `COMPLETE_NOT_PERMITTED`  | A test run or session is completed, or a session is reopened, by a user without the Close permission for that area in the project. A completed test run cannot be reopened by anyone. |
+| `EDIT_WINDOW_EXPIRED`     | A recorded test result is edited or deleted after the result editing window has closed. System administrators are exempt.                                                             |
+| `ID_CHANGE_NOT_PERMITTED` | An update changes the `id` of a test case, test run, session or test result.                                                                                                          |
 
 An approval is used up only when the state change it allows is saved.
 
@@ -262,17 +262,17 @@ curl -X POST "https://your-domain.com/api/junit/import" \
 
 **Parameters:**
 
-| Parameter | Required | Description |
-| ----------- | ---------- | ------------- |
-| `name` | Yes | Name for the test run |
-| `projectId` | Yes | Project ID |
-| `files` | Yes | One or more JUnit XML files |
-| `stateId` | No | Workflow state ID for the test run |
-| `parentFolderId` | No | Folder ID for storing test cases |
-| `testRunId` | No | Existing test run ID to append results to |
-| `configId` | No | Configuration ID |
-| `milestoneId` | No | Milestone ID |
-| `tagIds` | No | Tag IDs (repeat for multiple) |
+| Parameter        | Required | Description                               |
+| ---------------- | -------- | ----------------------------------------- |
+| `name`           | Yes      | Name for the test run                     |
+| `projectId`      | Yes      | Project ID                                |
+| `files`          | Yes      | One or more JUnit XML files               |
+| `stateId`        | No       | Workflow state ID for the test run        |
+| `parentFolderId` | No       | Folder ID for storing test cases          |
+| `testRunId`      | No       | Existing test run ID to append results to |
+| `configId`       | No       | Configuration ID                          |
+| `milestoneId`    | No       | Milestone ID                              |
+| `tagIds`         | No       | Tag IDs (repeat for multiple)             |
 
 **Response:**
 
@@ -299,15 +299,15 @@ All API endpoints return consistent error responses:
 
 ### Common HTTP Status Codes
 
-| Status | Description |
-| -------- | ------------- |
-| 200 | Success |
-| 201 | Created |
-| 400 | Bad Request - Invalid parameters |
-| 401 | Unauthorized - Not authenticated |
-| 403 | Forbidden - Insufficient permissions |
-| 404 | Not Found |
-| 500 | Internal Server Error |
+| Status | Description                          |
+| ------ | ------------------------------------ |
+| 200    | Success                              |
+| 201    | Created                              |
+| 400    | Bad Request - Invalid parameters     |
+| 401    | Unauthorized - Not authenticated     |
+| 403    | Forbidden - Insufficient permissions |
+| 404    | Not Found                            |
+| 500    | Internal Server Error                |
 
 ## Rate Limiting
 
@@ -317,12 +317,12 @@ TestPlanIt enforces a **global hourly rate limit** on all authenticated API requ
 
 The `TIER` environment variable selects the hourly limit:
 
-| Tier | Hourly Limit | Typical Use |
-| ------ | -------------- | ------------- |
-| `essentials` | 1,000 requests/hour | Small teams, light CI/CD integration |
-| `team` | 5,000 requests/hour | Mid-size teams with moderate automation |
-| `professional` (default) | 10,000 requests/hour | Most production deployments |
-| `dedicated` | 25,000 requests/hour | Heavy CI/CD workloads, large organizations |
+| Tier                     | Hourly Limit         | Typical Use                                |
+| ------------------------ | -------------------- | ------------------------------------------ |
+| `essentials`             | 1,000 requests/hour  | Small teams, light CI/CD integration       |
+| `team`                   | 5,000 requests/hour  | Mid-size teams with moderate automation    |
+| `professional` (default) | 10,000 requests/hour | Most production deployments                |
+| `dedicated`              | 25,000 requests/hour | Heavy CI/CD workloads, large organizations |
 
 When the limit is exceeded, requests return **HTTP 429** with a `Retry-After` header indicating seconds until the window resets.
 
@@ -340,11 +340,11 @@ When set, it takes precedence over `TIER`. Invalid values (non-integers, zero, o
 
 Every API response includes the following headers:
 
-| Header | Description |
-| -------- | ------------- |
-| `X-RateLimit-Limit` | Maximum requests allowed in the current hour |
-| `X-RateLimit-Remaining` | Requests remaining in the current window |
-| `X-RateLimit-Reset` | Unix timestamp (seconds) when the window resets |
+| Header                  | Description                                     |
+| ----------------------- | ----------------------------------------------- |
+| `X-RateLimit-Limit`     | Maximum requests allowed in the current hour    |
+| `X-RateLimit-Remaining` | Requests remaining in the current window        |
+| `X-RateLimit-Reset`     | Unix timestamp (seconds) when the window resets |
 
 ### Implementation
 

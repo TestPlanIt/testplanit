@@ -479,23 +479,45 @@ describe("writeGatePlugin", () => {
       data.resultWindows = [{ id: 3, seconds: null }];
     });
 
-    it("is not a question of the edit window when it only soft-deletes", async () => {
+    it("is refused for a soft delete once the window has closed", async () => {
+      const gate = gateFor();
+      await expect(
+        check(
+          gate,
+          "TestRunResults",
+          "update",
+          [
+            {
+              ...old,
+              notes: { a: 1 },
+              executedAt: new Date(old.executedAt),
+              isDeleted: true,
+              deletedAt: new Date(),
+              deletedById: "u1",
+            },
+          ],
+          [old]
+        )
+      ).rejects.toBeInstanceOf(ModelApiWriteRejectedError);
+      expect(gate.rejection).toEqual({ code: "EDIT_WINDOW_EXPIRED" });
+    });
+
+    it("lets a soft delete through while the window is open", async () => {
+      const fresh = { ...old, executedAt: new Date(Date.now() - 60_000) };
+      const gate = gateFor();
       await check(
-        gateFor(),
+        gate,
         "TestRunResults",
         "update",
-        [
-          {
-            ...old,
-            notes: { a: 1 },
-            executedAt: new Date(old.executedAt),
-            isDeleted: true,
-            deletedAt: new Date(),
-            deletedById: "u1",
-          },
-        ],
-        [old]
+        [{ ...fresh, isDeleted: true, deletedAt: new Date() }],
+        [fresh]
       );
+      expect(gate.rejection).toBeUndefined();
+    });
+
+    it("leaves alone a result that a delete statement did not change", async () => {
+      const deleted = { ...old, isDeleted: true, deletedAt: new Date(0) };
+      await check(gateFor(), "TestRunResults", "update", [deleted], [deleted]);
       expect(queryRaw).not.toHaveBeenCalled();
     });
 
@@ -642,21 +664,21 @@ describe("writeGatePlugin", () => {
       expect(gate.rejection?.code).toBe("COMPLETE_NOT_PERMITTED");
     });
 
-    it("has edited no result when it sets only the soft-delete columns and every row ends deleted", async () => {
+    it("checks a statement that sets only the soft-delete columns like any other", async () => {
       data.config = [{ key: "edit_results_duration", value: 60 }];
       const gate = gateFor();
-      await checkModelApiWrite({
-        gate,
-        model: "TestRunResults",
-        action: "update",
-        after: [{ id: 3, isDeleted: true, elapsed: 4 }],
-        before: [],
-        setColumns: new Set(["isDeleted"]),
-        tx,
-      });
-
-      expect(gate.rejection).toBeUndefined();
-      expect(queryRaw).not.toHaveBeenCalled();
+      await expect(
+        checkModelApiWrite({
+          gate,
+          model: "TestRunResults",
+          action: "update",
+          after: [{ id: 3, isDeleted: true, elapsed: 4 }],
+          before: [],
+          setColumns: new Set(["isDeleted"]),
+          tx,
+        })
+      ).rejects.toBeInstanceOf(ModelApiWriteRejectedError);
+      expect(gate.rejection).toEqual({ code: "EDIT_WINDOW_EXPIRED" });
     });
 
     it("is checked as an edit when it restores a deleted result", async () => {
@@ -985,31 +1007,7 @@ describe("writeGatePlugin", () => {
       expect(gate.rejection).toBeUndefined();
     });
 
-    it("read and lock nothing for a soft delete of results", async () => {
-      data.config = [{ key: "edit_results_duration", value: 60 }];
-      const gate = gateFor();
-
-      const { loadBefore, loadAfter } = await runWithModelApiWriteGate(
-        gate,
-        () =>
-          runUpdate({
-            model: "TestRunResults",
-            queryNode: updateTo({
-              isDeleted: true,
-              deletedAt: "2026-01-01T00:00:00.000Z",
-              deletedById: "u1",
-            }),
-            matched: [{ id: 3, isDeleted: false }],
-            after: [{ id: 3, isDeleted: true }],
-          })
-      );
-
-      expect(loadBefore).not.toHaveBeenCalled();
-      expect(loadAfter).not.toHaveBeenCalled();
-      expect(queryRaw).not.toHaveBeenCalled();
-    });
-
-    it("still check an update of results that restores, or soft-deletes and edits", async () => {
+    it("check an update of results that deletes, restores, or deletes and edits", async () => {
       data.config = [{ key: "edit_results_duration", value: 60 }];
       const old = {
         id: 3,
@@ -1017,22 +1015,25 @@ describe("writeGatePlugin", () => {
         elapsed: 1,
         executedAt: new Date(Date.now() - 86_400_000),
       };
-      data.lockedRows.TestRunResults = [old];
+      const live = { ...old, isDeleted: false };
 
-      for (const [values, after] of [
-        [{ isDeleted: false }, { ...old, isDeleted: false }],
+      for (const [values, before, after] of [
         [
-          { isDeleted: true, elapsed: 9 },
-          { ...old, elapsed: 9 },
+          { isDeleted: true, deletedAt: "2026-01-01T00:00:00.000Z" },
+          live,
+          { ...live, isDeleted: true },
         ],
-      ] as Array<[Record<string, unknown>, Row]>) {
+        [{ isDeleted: false }, old, { ...old, isDeleted: false }],
+        [{ isDeleted: true, elapsed: 9 }, old, { ...old, elapsed: 9 }],
+      ] as Array<[Record<string, unknown>, Row, Row]>) {
+        data.lockedRows.TestRunResults = [before];
         const gate = gateFor();
         await expect(
           runWithModelApiWriteGate(gate, () =>
             runUpdate({
               model: "TestRunResults",
               queryNode: updateTo(values),
-              matched: [old],
+              matched: [before],
               after: [after],
             })
           )
