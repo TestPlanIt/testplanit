@@ -209,7 +209,9 @@ describe("Test Run Summaries (Batch) API Route", () => {
       );
       expect(rawQueryValues.length).toBeGreaterThan(0);
       for (const values of rawQueryValues) {
-        expect(values.filter(Array.isArray)).toEqual([[1]]);
+        const idLists = values.filter(Array.isArray);
+        expect(idLists.length).toBeGreaterThan(0);
+        for (const ids of idLists) expect(ids).toEqual([1]);
       }
     });
 
@@ -331,6 +333,81 @@ describe("Test Run Summaries (Batch) API Route", () => {
       expect(data.summaries[2].isCompleted).toBe(true);
       expect(data.summaries[2].statusCounts[0].statusName).toBe("Untested");
       expect(data.summaries[2].caseDetails[0].statusName).toBe("Untested");
+    });
+
+    it("marks a case pending only when it has no live result, and returns its latest result's details", async () => {
+      const executedAt = new Date("2026-12-01T09:30:00.000Z");
+      (baseDb.$queryRaw as any)
+        .mockResolvedValueOnce([]) // comments counts
+        .mockResolvedValueOnce([]) // status counts
+        .mockResolvedValueOnce([]) // elapsed
+        .mockResolvedValueOnce([]) // estimates
+        .mockResolvedValueOnce([
+          {
+            testRunId: 1,
+            id: 100,
+            repositoryCaseId: 7,
+            configurationName: null,
+            caseName: "Login works",
+            statusId: 9,
+            statusName: "Untested",
+            colorValue: "#9ca3af",
+            executedAt,
+            executedByName: "Ada",
+            elapsed: 90,
+            estimate: 60,
+            isPending: false,
+            resultCount: BigInt(2),
+            statusOrder: 1,
+            quarantined: false,
+          },
+          {
+            testRunId: 1,
+            id: 101,
+            repositoryCaseId: 8,
+            configurationName: null,
+            caseName: "Logout works",
+            statusId: null,
+            statusName: null,
+            colorValue: "#9ca3af",
+            executedAt: null,
+            executedByName: null,
+            elapsed: null,
+            estimate: 30,
+            isPending: true,
+            resultCount: null,
+            statusOrder: null,
+            quarantined: false,
+          },
+        ]) // case details
+        .mockResolvedValueOnce([]); // result windows
+
+      const response = await GET(createRequest({ testRunIds: "1" }));
+      const data = await response.json();
+
+      expect(data.summaries[1].caseDetails).toEqual([
+        expect.objectContaining({
+          isPending: false,
+          executedAt: executedAt.toISOString(),
+          executedByName: "Ada",
+          elapsed: 90,
+          resultCount: 2,
+        }),
+        expect.objectContaining({
+          isPending: true,
+          executedAt: null,
+          executedByName: null,
+          resultCount: 0,
+        }),
+      ]);
+
+      const call = (baseDb.$queryRaw as any).mock.calls.find((args: any[]) =>
+        (args[0] as string[]).join("?").includes('"caseName"')
+      );
+      const sql = (call[0] as string[]).join("?");
+      expect(sql).toContain('(lr."testRunCaseId" IS NULL) as "isPending"');
+      expect(sql).toContain('trr."isDeleted" = false');
+      expect(sql).not.toContain('s."isCompleted" = false');
     });
 
     it("returns each run's execution window, null where there are no results", async () => {

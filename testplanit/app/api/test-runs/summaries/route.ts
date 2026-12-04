@@ -348,8 +348,8 @@ async function getBatchRegularRunSummaries(
     GROUP BY trc."testRunId"
   `;
 
-  // Get lightweight case details for status bars (simplified query without subqueries)
-  // We'll just get the basic info and skip detailed result info to keep it fast
+  // Case details for the status bars. A case is pending until it has a live
+  // result, the same rule as the run page's summary.
   type CaseDetail = {
     testRunId: number;
     id: number;
@@ -359,12 +359,29 @@ async function getBatchRegularRunSummaries(
     statusId: number | null;
     statusName: string | null;
     colorValue: string;
+    executedAt: Date | null;
+    executedByName: string | null;
+    elapsed: number | null;
     estimate: number | null;
     isPending: boolean;
+    resultCount: bigint | null;
     statusOrder: number | null;
     quarantined: boolean;
   };
   const caseDetails = await baseDb.$queryRaw<Array<CaseDetail>>`
+    WITH latest_result AS (
+      SELECT DISTINCT ON (trr."testRunCaseId")
+        trr."testRunCaseId",
+        trr."executedAt",
+        trr.elapsed,
+        trr."executedById",
+        COUNT(*) OVER (PARTITION BY trr."testRunCaseId") as "resultCount"
+      FROM "TestRunResults" trr
+      JOIN "TestRunCases" rtrc ON rtrc.id = trr."testRunCaseId"
+      WHERE rtrc."testRunId" = ANY(${testRunIds})
+        AND trr."isDeleted" = false
+      ORDER BY trr."testRunCaseId", trr."executedAt" DESC, trr.id DESC
+    )
     SELECT
       trc."testRunId",
       trc.id,
@@ -374,8 +391,12 @@ async function getBatchRegularRunSummaries(
       s.id as "statusId",
       s.name as "statusName",
       COALESCE(c.value, '#9ca3af') as "colorValue",
+      lr."executedAt",
+      u.name as "executedByName",
+      lr.elapsed,
       rc.estimate,
-      (s.id IS NULL OR s."isCompleted" = false) as "isPending",
+      (lr."testRunCaseId" IS NULL) as "isPending",
+      lr."resultCount",
       s.order as "statusOrder",
       (q.id IS NOT NULL AND s."isFailure" = true) as quarantined
     FROM "TestRunCases" trc
@@ -386,6 +407,8 @@ async function getBatchRegularRunSummaries(
       AND NOT (tr."isCompleted" AND s."systemName" = ${UNTESTED_STATUS_SYSTEM_NAME})
     LEFT JOIN "Color" c ON s."colorId" = c.id
     LEFT JOIN "CaseQuarantine" q ON q."caseId" = trc."repositoryCaseId"
+    LEFT JOIN latest_result lr ON lr."testRunCaseId" = trc.id
+    LEFT JOIN "User" u ON u.id = lr."executedById"
     WHERE trc."testRunId" = ANY(${testRunIds})
       AND trc."isDeleted" = false
     ORDER BY trc."testRunId", trc."order" ASC
@@ -528,8 +551,12 @@ async function getBatchRegularRunSummaries(
         statusId: detail.statusId,
         statusName: detail.statusName ?? unexecutedLabel(testRunId),
         colorValue: detail.colorValue,
+        executedAt: detail.executedAt,
+        executedByName: detail.executedByName,
+        elapsed: detail.elapsed,
         estimate: detail.estimate,
         isPending: detail.isPending,
+        resultCount: Number(detail.resultCount ?? 0),
         statusOrder: detail.statusOrder,
       })),
     });

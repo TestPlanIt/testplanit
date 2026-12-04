@@ -22,7 +22,15 @@ type Summary = {
     statusName: string;
     count: number;
   }>;
-  caseDetails?: Array<{ statusId: number | null; statusName: string }>;
+  caseDetails?: Array<{
+    statusId: number | null;
+    statusName: string;
+    isPending: boolean;
+    executedAt?: string | null;
+    executedByName?: string | null;
+    elapsed?: number | null;
+    resultCount?: number;
+  }>;
 };
 
 test("never-executed cases read Pending on an open run and Untested once it is completed", async ({
@@ -161,10 +169,11 @@ test("a case recorded as Untested is apart from Pending on an open run and joins
   const untestedId = (await untestedRes.json()).data.id as number;
 
   await api.addTestCaseToTestRun(runId, noStatus, { order: 0 });
-  await api.addTestCaseToTestRun(runId, recorded, {
+  const recordedTrc = await api.addTestCaseToTestRun(runId, recorded, {
     order: 1,
     statusId: untestedId,
   });
+  await api.createTestResult(runId, recordedTrc, untestedId, { elapsed: 90 });
 
   const readBoth = async (): Promise<Summary[]> => {
     const single = await request.get(
@@ -196,6 +205,34 @@ test("a case recorded as Untested is apart from Pending on an open run and joins
         [untestedId, "Untested"],
       ]);
     }
+  });
+
+  await test.step("Open run: both endpoints show the recorded case's result in its tooltip", async () => {
+    const [single, batch] = await readBoth();
+    const tooltip = (summary: Summary) =>
+      summary.caseDetails!.map((c) => ({
+        isPending: c.isPending,
+        executedAt: c.executedAt ?? null,
+        executedByName: c.executedByName ?? null,
+        elapsed: c.elapsed ?? null,
+        resultCount: c.resultCount ?? 0,
+      }));
+    const [pending, recordedCase] = tooltip(batch);
+    expect(pending).toEqual({
+      isPending: true,
+      executedAt: null,
+      executedByName: null,
+      elapsed: null,
+      resultCount: 0,
+    });
+    expect(recordedCase).toMatchObject({
+      isPending: false,
+      elapsed: 90,
+      resultCount: 1,
+    });
+    expect(recordedCase.executedAt).toBeTruthy();
+    expect(recordedCase.executedByName).toBeTruthy();
+    expect(tooltip(single)).toEqual(tooltip(batch));
   });
 
   const statusBar = page.getByTestId("test-run-cases-status-bar");
