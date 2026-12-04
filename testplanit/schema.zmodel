@@ -3842,6 +3842,7 @@ model TestRunCaseIteration {
     dataSetSnapshotId Int?
     dataSetSnapshot   TestRunCaseDataSetSnapshot? @relation(fields: [dataSetSnapshotId], references: [id], onDelete: SetNull)
     results           TestRunResults[]
+    junitResults      JUnitTestResult[]
 
     @@unique([testRunCaseId, rowIndex])
     @@index([testRunCaseId])
@@ -4975,13 +4976,13 @@ model JUnitTestSuite {
 }
 
 model JUnitTestResult {
-    id                 Int               @id @default(autoincrement())
+    id                 Int                   @id @default(autoincrement())
     type               JUnitResultType
     message            String?
     content            String?
     repositoryCaseId   Int
-    repositoryCase     RepositoryCases   @relation("JUnitResultCase", fields: [repositoryCaseId], references: [id], onDelete: Cascade)
-    executedAt         DateTime?         @db.Timestamptz(6)
+    repositoryCase     RepositoryCases       @relation("JUnitResultCase", fields: [repositoryCaseId], references: [id], onDelete: Cascade)
+    executedAt         DateTime?             @db.Timestamptz(6)
     time               Float?
     assertions         Int?
     file               String?
@@ -4990,21 +4991,25 @@ model JUnitTestResult {
     systemOut          String?
     systemErr          String?
     testSuiteId        Int
-    testSuite          JUnitTestSuite    @relation(fields: [testSuiteId], references: [id], onDelete: Cascade)
-    createdAt          DateTime          @default(now()) @db.Timestamptz(6)
-    createdById        String            @deny('update', true)
-    createdBy          User              @relation(fields: [createdById], references: [id])
+    testSuite          JUnitTestSuite        @relation(fields: [testSuiteId], references: [id], onDelete: Cascade)
+    createdAt          DateTime              @default(now()) @db.Timestamptz(6)
+    createdById        String                @deny('update', true)
+    createdBy          User                  @relation(fields: [createdById], references: [id])
     statusId           Int?
-    status             Status?           @relation(fields: [statusId], references: [id])
+    status             Status?               @relation(fields: [statusId], references: [id])
     attachments        Attachments[]
     // Failure triage: the signature this FAILURE/ERROR result was grouped into.
     // Assigned by the failure-triage worker only.
-    failureSignatureId Int?              @deny('update', true)
-    failureSignature   FailureSignature? @relation("FailureSignatureResults", fields: [failureSignatureId], references: [id], onDelete: SetNull)
+    failureSignatureId Int?                  @deny('update', true)
+    failureSignature   FailureSignature?     @relation("FailureSignatureResults", fields: [failureSignatureId], references: [id], onDelete: SetNull)
+    // Set when an import routes this result to one iteration of a parameterized case.
+    iterationId        Int?
+    iteration          TestRunCaseIteration? @relation(fields: [iterationId], references: [id], onDelete: SetNull)
 
     @@index([testSuiteId])
     @@index([repositoryCaseId])
     @@index([repositoryCaseId, executedAt(sort: Desc)]) // Optimize "latest result per case" queries
+    @@index([iterationId])
     @@index([createdById])
     @@index([failureSignatureId, executedAt(sort: Desc)])
     @@deny('all', auth() == null)

@@ -351,7 +351,7 @@ test.describe("Parameterized run — UI execution loop (record / override / skip
       ]);
     });
 
-    await test.step("Reset iteration 1 — it returns to Untested, is no longer completed, and leaves the count", async () => {
+    await test.step("Reset iteration 1 — its result goes to the trash, it returns to Pending and leaves the count", async () => {
       const count = page.getByTestId("iteration-sidebar-count");
       await expect(count).toHaveText("3/3");
 
@@ -361,11 +361,22 @@ test.describe("Parameterized run — UI execution loop (record / override / skip
       await pollRow(
         0,
         (r) =>
-          r?.status?.systemName === "untested" &&
+          r?.status === null &&
           r?.isCompleted === false &&
           r?.completedAt === null
       );
       await expect(count).toHaveText("2/3");
+
+      const first = await db.testRunCaseIteration.findFirst({
+        where: { testRunCaseId, rowIndex: 0 },
+        select: { id: true },
+      });
+      const results = await db.testRunResults.findMany({
+        where: { iterationId: first!.id },
+        select: { isDeleted: true },
+      });
+      expect(results.length).toBeGreaterThan(0);
+      expect(results.every((r) => r.isDeleted)).toBe(true);
 
       // With nothing recorded on it, there is nothing left to reset.
       await page.getByTestId("iteration-header-menu-trigger").click();

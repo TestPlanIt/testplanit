@@ -960890,6 +960890,12 @@
             "items": {
               "$ref": "#/components/schemas/TestRunResults"
             }
+          },
+          "junitResults": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JUnitTestResult"
+            }
           }
         },
         "required": [
@@ -961007,6 +961013,16 @@
               }
             ]
           },
+          "junitResults": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/JUnitTestResultFindManyArgs"
+              }
+            ]
+          },
           "_count": {
             "oneOf": [
               {
@@ -961072,6 +961088,16 @@
               }
             ]
           },
+          "junitResults": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/JUnitTestResultFindManyArgs"
+              }
+            ]
+          },
           "_count": {
             "oneOf": [
               {
@@ -961088,6 +961114,9 @@
         "type": "object",
         "properties": {
           "results": {
+            "type": "boolean"
+          },
+          "junitResults": {
             "type": "boolean"
           }
         }
@@ -961383,6 +961412,9 @@
           },
           "results": {
             "$ref": "#/components/schemas/TestRunResultsListRelationFilter"
+          },
+          "junitResults": {
+            "$ref": "#/components/schemas/JUnitTestResultListRelationFilter"
           }
         }
       },
@@ -961654,6 +961686,9 @@
           },
           "results": {
             "$ref": "#/components/schemas/TestRunResultsListRelationFilter"
+          },
+          "junitResults": {
+            "$ref": "#/components/schemas/JUnitTestResultListRelationFilter"
           }
         }
       },
@@ -962295,6 +962330,9 @@
           },
           "results": {
             "$ref": "#/components/schemas/TestRunResultsOrderByRelationAggregateInput"
+          },
+          "junitResults": {
+            "$ref": "#/components/schemas/JUnitTestResultOrderByRelationAggregateInput"
           }
         }
       },
@@ -963405,6 +963443,9 @@
           },
           "results": {
             "$ref": "#/components/schemas/TestRunResultsCreateNestedManyWithoutIterationInput"
+          },
+          "junitResults": {
+            "$ref": "#/components/schemas/JUnitTestResultCreateNestedManyWithoutIterationInput"
           }
         },
         "required": [
@@ -963567,6 +963608,9 @@
           },
           "results": {
             "$ref": "#/components/schemas/TestRunResultsUpdateManyWithoutIterationNestedInput"
+          },
+          "junitResults": {
+            "$ref": "#/components/schemas/JUnitTestResultUpdateManyWithoutIterationNestedInput"
           }
         }
       },
@@ -963954,6 +963998,9 @@
           },
           "results": {
             "$ref": "#/components/schemas/TestRunResultsCreateNestedManyWithoutIterationInput"
+          },
+          "junitResults": {
+            "$ref": "#/components/schemas/JUnitTestResultCreateNestedManyWithoutIterationInput"
           }
         },
         "required": [
@@ -964090,6 +964137,9 @@
           },
           "results": {
             "$ref": "#/components/schemas/TestRunResultsUncheckedCreateNestedManyWithoutIterationInput"
+          },
+          "junitResults": {
+            "$ref": "#/components/schemas/JUnitTestResultUncheckedCreateNestedManyWithoutIterationInput"
           }
         },
         "required": [
@@ -964248,6 +964298,9 @@
           },
           "results": {
             "$ref": "#/components/schemas/TestRunResultsUpdateManyWithoutIterationNestedInput"
+          },
+          "junitResults": {
+            "$ref": "#/components/schemas/JUnitTestResultUpdateManyWithoutIterationNestedInput"
           }
         }
       },
@@ -964442,6 +964495,9 @@
           },
           "results": {
             "$ref": "#/components/schemas/TestRunResultsUncheckedUpdateManyWithoutIterationNestedInput"
+          },
+          "junitResults": {
+            "$ref": "#/components/schemas/JUnitTestResultUncheckedUpdateManyWithoutIterationNestedInput"
           }
         }
       },
@@ -965403,6 +965459,9 @@
           },
           "results": {
             "$ref": "#/components/schemas/TestRunResultsCreateNestedManyWithoutIterationInput"
+          },
+          "junitResults": {
+            "$ref": "#/components/schemas/JUnitTestResultCreateNestedManyWithoutIterationInput"
           }
         },
         "required": [
@@ -965533,6 +965592,9 @@
           },
           "results": {
             "$ref": "#/components/schemas/TestRunResultsUncheckedCreateNestedManyWithoutIterationInput"
+          },
+          "junitResults": {
+            "$ref": "#/components/schemas/JUnitTestResultUncheckedCreateNestedManyWithoutIterationInput"
           }
         },
         "required": [
@@ -965692,6 +965754,9 @@
           },
           "results": {
             "$ref": "#/components/schemas/TestRunResultsUpdateManyWithoutIterationNestedInput"
+          },
+          "junitResults": {
+            "$ref": "#/components/schemas/JUnitTestResultUpdateManyWithoutIterationNestedInput"
           }
         }
       },
@@ -965883,6 +965948,9 @@
           },
           "results": {
             "$ref": "#/components/schemas/TestRunResultsUncheckedUpdateManyWithoutIterationNestedInput"
+          },
+          "junitResults": {
+            "$ref": "#/components/schemas/JUnitTestResultUncheckedUpdateManyWithoutIterationNestedInput"
           }
         }
       },
@@ -966835,6 +966903,9 @@
           },
           "results": {
             "$ref": "#/components/schemas/TestRunResultsCreateNestedManyWithoutIterationInput"
+          },
+          "junitResults": {
+            "$ref": "#/components/schemas/JUnitTestResultCreateNestedManyWithoutIterationInput"
           }
         },
         "required": [
@@ -966965,6 +967036,9 @@
           },
           "results": {
             "$ref": "#/components/schemas/TestRunResultsUncheckedCreateNestedManyWithoutIterationInput"
+          },
+          "junitResults": {
+            "$ref": "#/components/schemas/JUnitTestResultUncheckedCreateNestedManyWithoutIterationInput"
           }
         },
         "required": [
@@ -967124,6 +967198,9 @@
           },
           "results": {
             "$ref": "#/components/schemas/TestRunResultsUpdateManyWithoutIterationNestedInput"
+          },
+          "junitResults": {
+            "$ref": "#/components/schemas/JUnitTestResultUpdateManyWithoutIterationNestedInput"
           }
         }
       },
@@ -967315,6 +967392,9 @@
           },
           "results": {
             "$ref": "#/components/schemas/TestRunResultsUncheckedUpdateManyWithoutIterationNestedInput"
+          },
+          "junitResults": {
+            "$ref": "#/components/schemas/JUnitTestResultUncheckedUpdateManyWithoutIterationNestedInput"
           }
         }
       },
@@ -968267,6 +968347,9 @@
           },
           "results": {
             "$ref": "#/components/schemas/TestRunResultsCreateNestedManyWithoutIterationInput"
+          },
+          "junitResults": {
+            "$ref": "#/components/schemas/JUnitTestResultCreateNestedManyWithoutIterationInput"
           }
         },
         "required": [
@@ -968397,6 +968480,9 @@
           },
           "results": {
             "$ref": "#/components/schemas/TestRunResultsUncheckedCreateNestedManyWithoutIterationInput"
+          },
+          "junitResults": {
+            "$ref": "#/components/schemas/JUnitTestResultUncheckedCreateNestedManyWithoutIterationInput"
           }
         },
         "required": [
@@ -968556,6 +968642,9 @@
           },
           "results": {
             "$ref": "#/components/schemas/TestRunResultsUpdateManyWithoutIterationNestedInput"
+          },
+          "junitResults": {
+            "$ref": "#/components/schemas/JUnitTestResultUpdateManyWithoutIterationNestedInput"
           }
         }
       },
@@ -968747,6 +968836,9 @@
           },
           "results": {
             "$ref": "#/components/schemas/TestRunResultsUncheckedUpdateManyWithoutIterationNestedInput"
+          },
+          "junitResults": {
+            "$ref": "#/components/schemas/JUnitTestResultUncheckedUpdateManyWithoutIterationNestedInput"
           }
         }
       },
@@ -969699,6 +969791,9 @@
           },
           "dataSetSnapshot": {
             "$ref": "#/components/schemas/TestRunCaseDataSetSnapshotCreateNestedOneWithoutIterationsInput"
+          },
+          "junitResults": {
+            "$ref": "#/components/schemas/JUnitTestResultCreateNestedManyWithoutIterationInput"
           }
         },
         "required": [
@@ -969836,6 +969931,9 @@
                 "type": "integer"
               }
             ]
+          },
+          "junitResults": {
+            "$ref": "#/components/schemas/JUnitTestResultUncheckedCreateNestedManyWithoutIterationInput"
           }
         },
         "required": [
@@ -969995,6 +970093,9 @@
           },
           "dataSetSnapshot": {
             "$ref": "#/components/schemas/TestRunCaseDataSetSnapshotUpdateOneWithoutIterationsNestedInput"
+          },
+          "junitResults": {
+            "$ref": "#/components/schemas/JUnitTestResultUpdateManyWithoutIterationNestedInput"
           }
         }
       },
@@ -970196,6 +970297,9 @@
                 "type": "null"
               }
             ]
+          },
+          "junitResults": {
+            "$ref": "#/components/schemas/JUnitTestResultUncheckedUpdateManyWithoutIterationNestedInput"
           }
         }
       },
@@ -970347,6 +970451,776 @@
               },
               {
                 "$ref": "#/components/schemas/TestRunCaseIterationUncheckedUpdateWithoutResultsInput"
+              }
+            ]
+          }
+        }
+      },
+      "TestRunCaseIterationCreateWithoutJunitResultsInput": {
+        "type": "object",
+        "properties": {
+          "rowIndex": {
+            "type": "integer"
+          },
+          "label": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "valuesJson": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/JsonNullValueInput"
+              },
+              {}
+            ]
+          },
+          "ciExtended": {
+            "type": "boolean"
+          },
+          "isCompleted": {
+            "type": "boolean"
+          },
+          "startedAt": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "format": "date-time"
+              }
+            ]
+          },
+          "completedAt": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "format": "date-time"
+              }
+            ]
+          },
+          "elapsed": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          },
+          "notes": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/NullableJsonNullValueInput"
+              },
+              {}
+            ]
+          },
+          "isDeleted": {
+            "type": "boolean"
+          },
+          "deletedAt": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "format": "date-time"
+              }
+            ]
+          },
+          "deletedById": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "testRunCase": {
+            "$ref": "#/components/schemas/TestRunCasesCreateNestedOneWithoutIterationsInput"
+          },
+          "status": {
+            "$ref": "#/components/schemas/StatusCreateNestedOneWithoutTestRunCaseIterationsInput"
+          },
+          "assignedTo": {
+            "$ref": "#/components/schemas/UserCreateNestedOneWithoutTestRunCaseIterationsInput"
+          },
+          "dataSetSnapshot": {
+            "$ref": "#/components/schemas/TestRunCaseDataSetSnapshotCreateNestedOneWithoutIterationsInput"
+          },
+          "results": {
+            "$ref": "#/components/schemas/TestRunResultsCreateNestedManyWithoutIterationInput"
+          }
+        },
+        "required": [
+          "rowIndex",
+          "valuesJson",
+          "testRunCase"
+        ]
+      },
+      "TestRunCaseIterationUncheckedCreateWithoutJunitResultsInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "testRunCaseId": {
+            "type": "integer"
+          },
+          "rowIndex": {
+            "type": "integer"
+          },
+          "label": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "valuesJson": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/JsonNullValueInput"
+              },
+              {}
+            ]
+          },
+          "ciExtended": {
+            "type": "boolean"
+          },
+          "statusId": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          },
+          "assignedToId": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "isCompleted": {
+            "type": "boolean"
+          },
+          "startedAt": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "format": "date-time"
+              }
+            ]
+          },
+          "completedAt": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "format": "date-time"
+              }
+            ]
+          },
+          "elapsed": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          },
+          "notes": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/NullableJsonNullValueInput"
+              },
+              {}
+            ]
+          },
+          "isDeleted": {
+            "type": "boolean"
+          },
+          "deletedAt": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "format": "date-time"
+              }
+            ]
+          },
+          "deletedById": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "dataSetSnapshotId": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          },
+          "results": {
+            "$ref": "#/components/schemas/TestRunResultsUncheckedCreateNestedManyWithoutIterationInput"
+          }
+        },
+        "required": [
+          "testRunCaseId",
+          "rowIndex",
+          "valuesJson"
+        ]
+      },
+      "TestRunCaseIterationUpdateWithoutJunitResultsInput": {
+        "type": "object",
+        "properties": {
+          "rowIndex": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "label": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/NullableStringFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "valuesJson": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/JsonNullValueInput"
+              },
+              {}
+            ]
+          },
+          "ciExtended": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "isCompleted": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "startedAt": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "$ref": "#/components/schemas/NullableDateTimeFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "completedAt": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "$ref": "#/components/schemas/NullableDateTimeFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "elapsed": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/NullableIntFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "notes": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/NullableJsonNullValueInput"
+              },
+              {}
+            ]
+          },
+          "isDeleted": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "deletedAt": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "$ref": "#/components/schemas/NullableDateTimeFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "deletedById": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/NullableStringFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "testRunCase": {
+            "$ref": "#/components/schemas/TestRunCasesUpdateOneRequiredWithoutIterationsNestedInput"
+          },
+          "status": {
+            "$ref": "#/components/schemas/StatusUpdateOneWithoutTestRunCaseIterationsNestedInput"
+          },
+          "assignedTo": {
+            "$ref": "#/components/schemas/UserUpdateOneWithoutTestRunCaseIterationsNestedInput"
+          },
+          "dataSetSnapshot": {
+            "$ref": "#/components/schemas/TestRunCaseDataSetSnapshotUpdateOneWithoutIterationsNestedInput"
+          },
+          "results": {
+            "$ref": "#/components/schemas/TestRunResultsUpdateManyWithoutIterationNestedInput"
+          }
+        }
+      },
+      "TestRunCaseIterationUncheckedUpdateWithoutJunitResultsInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "testRunCaseId": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "rowIndex": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "label": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/NullableStringFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "valuesJson": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/JsonNullValueInput"
+              },
+              {}
+            ]
+          },
+          "ciExtended": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "statusId": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/NullableIntFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "assignedToId": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/NullableStringFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "isCompleted": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "startedAt": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "$ref": "#/components/schemas/NullableDateTimeFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "completedAt": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "$ref": "#/components/schemas/NullableDateTimeFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "elapsed": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/NullableIntFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "notes": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/NullableJsonNullValueInput"
+              },
+              {}
+            ]
+          },
+          "isDeleted": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "deletedAt": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "$ref": "#/components/schemas/NullableDateTimeFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "deletedById": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/NullableStringFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "dataSetSnapshotId": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/NullableIntFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "results": {
+            "$ref": "#/components/schemas/TestRunResultsUncheckedUpdateManyWithoutIterationNestedInput"
+          }
+        }
+      },
+      "TestRunCaseIterationCreateOrConnectWithoutJunitResultsInput": {
+        "type": "object",
+        "properties": {
+          "where": {
+            "$ref": "#/components/schemas/TestRunCaseIterationWhereUniqueInput"
+          },
+          "create": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TestRunCaseIterationCreateWithoutJunitResultsInput"
+              },
+              {
+                "$ref": "#/components/schemas/TestRunCaseIterationUncheckedCreateWithoutJunitResultsInput"
+              }
+            ]
+          }
+        },
+        "required": [
+          "where",
+          "create"
+        ]
+      },
+      "TestRunCaseIterationCreateNestedOneWithoutJunitResultsInput": {
+        "type": "object",
+        "properties": {
+          "create": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TestRunCaseIterationCreateWithoutJunitResultsInput"
+              },
+              {
+                "$ref": "#/components/schemas/TestRunCaseIterationUncheckedCreateWithoutJunitResultsInput"
+              }
+            ]
+          },
+          "connectOrCreate": {
+            "$ref": "#/components/schemas/TestRunCaseIterationCreateOrConnectWithoutJunitResultsInput"
+          },
+          "connect": {
+            "$ref": "#/components/schemas/TestRunCaseIterationWhereUniqueInput"
+          }
+        }
+      },
+      "TestRunCaseIterationUpsertWithoutJunitResultsInput": {
+        "type": "object",
+        "properties": {
+          "update": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TestRunCaseIterationUpdateWithoutJunitResultsInput"
+              },
+              {
+                "$ref": "#/components/schemas/TestRunCaseIterationUncheckedUpdateWithoutJunitResultsInput"
+              }
+            ]
+          },
+          "create": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TestRunCaseIterationCreateWithoutJunitResultsInput"
+              },
+              {
+                "$ref": "#/components/schemas/TestRunCaseIterationUncheckedCreateWithoutJunitResultsInput"
+              }
+            ]
+          },
+          "where": {
+            "$ref": "#/components/schemas/TestRunCaseIterationWhereInput"
+          }
+        },
+        "required": [
+          "update",
+          "create"
+        ]
+      },
+      "TestRunCaseIterationUpdateToOneWithWhereWithoutJunitResultsInput": {
+        "type": "object",
+        "properties": {
+          "where": {
+            "$ref": "#/components/schemas/TestRunCaseIterationWhereInput"
+          },
+          "data": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TestRunCaseIterationUpdateWithoutJunitResultsInput"
+              },
+              {
+                "$ref": "#/components/schemas/TestRunCaseIterationUncheckedUpdateWithoutJunitResultsInput"
+              }
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "TestRunCaseIterationUpdateOneWithoutJunitResultsNestedInput": {
+        "type": "object",
+        "properties": {
+          "create": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TestRunCaseIterationCreateWithoutJunitResultsInput"
+              },
+              {
+                "$ref": "#/components/schemas/TestRunCaseIterationUncheckedCreateWithoutJunitResultsInput"
+              }
+            ]
+          },
+          "connectOrCreate": {
+            "$ref": "#/components/schemas/TestRunCaseIterationCreateOrConnectWithoutJunitResultsInput"
+          },
+          "upsert": {
+            "$ref": "#/components/schemas/TestRunCaseIterationUpsertWithoutJunitResultsInput"
+          },
+          "disconnect": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/TestRunCaseIterationWhereInput"
+              }
+            ]
+          },
+          "delete": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/TestRunCaseIterationWhereInput"
+              }
+            ]
+          },
+          "connect": {
+            "$ref": "#/components/schemas/TestRunCaseIterationWhereUniqueInput"
+          },
+          "update": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TestRunCaseIterationUpdateToOneWithWhereWithoutJunitResultsInput"
+              },
+              {
+                "$ref": "#/components/schemas/TestRunCaseIterationUpdateWithoutJunitResultsInput"
+              },
+              {
+                "$ref": "#/components/schemas/TestRunCaseIterationUncheckedUpdateWithoutJunitResultsInput"
               }
             ]
           }
@@ -1126615,6 +1127489,26 @@
                 "$ref": "#/components/schemas/FailureSignature"
               }
             ]
+          },
+          "iterationId": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          },
+          "iteration": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/TestRunCaseIteration"
+              }
+            ]
           }
         },
         "required": [
@@ -1126746,6 +1127640,19 @@
               }
             ]
           },
+          "iterationId": {
+            "type": "boolean"
+          },
+          "iteration": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/TestRunCaseIterationDefaultArgs"
+              }
+            ]
+          },
           "_count": {
             "oneOf": [
               {
@@ -1126818,6 +1127725,16 @@
               },
               {
                 "$ref": "#/components/schemas/FailureSignatureDefaultArgs"
+              }
+            ]
+          },
+          "iteration": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/TestRunCaseIterationDefaultArgs"
               }
             ]
           },
@@ -1127171,6 +1128088,32 @@
                 "type": "null"
               }
             ]
+          },
+          "iterationId": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IntNullableFilter"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "iteration": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TestRunCaseIterationNullableScalarRelationFilter"
+              },
+              {
+                "$ref": "#/components/schemas/TestRunCaseIterationWhereInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -1127478,6 +1128421,32 @@
                 "type": "null"
               }
             ]
+          },
+          "iterationId": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IntNullableFilter"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "iteration": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TestRunCaseIterationNullableScalarRelationFilter"
+              },
+              {
+                "$ref": "#/components/schemas/TestRunCaseIterationWhereInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -1127722,6 +1128691,19 @@
             ]
           },
           "failureSignatureId": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IntNullableFilter"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "iterationId": {
             "oneOf": [
               {
                 "$ref": "#/components/schemas/IntNullableFilter"
@@ -1127988,6 +1128970,19 @@
                 "type": "null"
               }
             ]
+          },
+          "iterationId": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IntNullableWithAggregatesFilter"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -1128188,6 +1129183,19 @@
           },
           "failureSignature": {
             "$ref": "#/components/schemas/FailureSignatureOrderByWithRelationInput"
+          },
+          "iterationId": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SortOrder"
+              },
+              {
+                "$ref": "#/components/schemas/SortOrderInput"
+              }
+            ]
+          },
+          "iteration": {
+            "$ref": "#/components/schemas/TestRunCaseIterationOrderByWithRelationInput"
           }
         }
       },
@@ -1128219,7 +1129227,8 @@
           "createdAt",
           "createdById",
           "statusId",
-          "failureSignatureId"
+          "failureSignatureId",
+          "iterationId"
         ]
       },
       "JUnitTestResultCountAggregateInput": {
@@ -1128277,6 +1129286,9 @@
             "type": "boolean"
           },
           "failureSignatureId": {
+            "type": "boolean"
+          },
+          "iterationId": {
             "type": "boolean"
           },
           "_all": {
@@ -1128341,6 +1129353,9 @@
           "failureSignatureId": {
             "type": "integer"
           },
+          "iterationId": {
+            "type": "integer"
+          },
           "_all": {
             "type": "integer"
           }
@@ -1128364,6 +1129379,7 @@
           "createdById",
           "statusId",
           "failureSignatureId",
+          "iterationId",
           "_all"
         ]
       },
@@ -1128422,6 +1129438,9 @@
             "type": "boolean"
           },
           "failureSignatureId": {
+            "type": "boolean"
+          },
+          "iterationId": {
             "type": "boolean"
           }
         }
@@ -1128610,6 +1129629,16 @@
                 "type": "integer"
               }
             ]
+          },
+          "iterationId": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "integer"
+              }
+            ]
           }
         }
       },
@@ -1128668,6 +1129697,9 @@
             "type": "boolean"
           },
           "failureSignatureId": {
+            "type": "boolean"
+          },
+          "iterationId": {
             "type": "boolean"
           }
         }
@@ -1128856,6 +1129888,16 @@
                 "type": "integer"
               }
             ]
+          },
+          "iterationId": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "integer"
+              }
+            ]
           }
         }
       },
@@ -1128885,6 +1129927,9 @@
           },
           "failureSignatureId": {
             "type": "boolean"
+          },
+          "iterationId": {
+            "type": "boolean"
           }
         }
       },
@@ -1128913,6 +1129958,9 @@
             "type": "boolean"
           },
           "failureSignatureId": {
+            "type": "boolean"
+          },
+          "iterationId": {
             "type": "boolean"
           }
         }
@@ -1128999,6 +1130047,16 @@
                 "type": "integer"
               }
             ]
+          },
+          "iterationId": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "integer"
+              }
+            ]
           }
         }
       },
@@ -1129076,6 +1130134,16 @@
             ]
           },
           "failureSignatureId": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "number"
+              }
+            ]
+          },
+          "iterationId": {
             "oneOf": [
               {
                 "type": "null"
@@ -1129285,6 +1130353,16 @@
               }
             ]
           },
+          "iterationId": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          },
           "_count": {
             "oneOf": [
               {
@@ -1129473,6 +1130551,9 @@
           },
           "failureSignature": {
             "$ref": "#/components/schemas/FailureSignatureCreateNestedOneWithoutResultsInput"
+          },
+          "iteration": {
+            "$ref": "#/components/schemas/TestRunCaseIterationCreateNestedOneWithoutJunitResultsInput"
           }
         },
         "required": [
@@ -1129654,6 +1130735,9 @@
           },
           "failureSignature": {
             "$ref": "#/components/schemas/FailureSignatureUpdateOneWithoutResultsNestedInput"
+          },
+          "iteration": {
+            "$ref": "#/components/schemas/TestRunCaseIterationUpdateOneWithoutJunitResultsNestedInput"
           }
         }
       },
@@ -1129956,6 +1131040,16 @@
                 "type": "integer"
               }
             ]
+          },
+          "iterationId": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "integer"
+              }
+            ]
           }
         },
         "required": [
@@ -1130090,6 +1131184,9 @@
           },
           "failureSignature": {
             "$ref": "#/components/schemas/FailureSignatureCreateNestedOneWithoutResultsInput"
+          },
+          "iteration": {
+            "$ref": "#/components/schemas/TestRunCaseIterationCreateNestedOneWithoutJunitResultsInput"
           }
         },
         "required": [
@@ -1130229,6 +1131326,16 @@
             ]
           },
           "failureSignatureId": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          },
+          "iterationId": {
             "oneOf": [
               {
                 "type": "null"
@@ -1130417,6 +1131524,9 @@
           },
           "failureSignature": {
             "$ref": "#/components/schemas/FailureSignatureUpdateOneWithoutResultsNestedInput"
+          },
+          "iteration": {
+            "$ref": "#/components/schemas/TestRunCaseIterationUpdateOneWithoutJunitResultsNestedInput"
           }
         }
       },
@@ -1130631,6 +1131741,19 @@
               }
             ]
           },
+          "iterationId": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/NullableIntFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "attachments": {
             "$ref": "#/components/schemas/AttachmentsUncheckedUpdateManyWithoutJunitTestResultNestedInput"
           }
@@ -1130789,6 +1131912,16 @@
             ]
           },
           "failureSignatureId": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          },
+          "iterationId": {
             "oneOf": [
               {
                 "type": "null"
@@ -1131228,6 +1132361,19 @@
                 "type": "null"
               }
             ]
+          },
+          "iterationId": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/NullableIntFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -1131650,6 +1132796,9 @@
           },
           "failureSignature": {
             "$ref": "#/components/schemas/FailureSignatureCreateNestedOneWithoutResultsInput"
+          },
+          "iteration": {
+            "$ref": "#/components/schemas/TestRunCaseIterationCreateNestedOneWithoutJunitResultsInput"
           }
         },
         "required": [
@@ -1131789,6 +1132938,16 @@
             ]
           },
           "failureSignatureId": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          },
+          "iterationId": {
             "oneOf": [
               {
                 "type": "null"
@@ -1131977,6 +1133136,9 @@
           },
           "failureSignature": {
             "$ref": "#/components/schemas/FailureSignatureUpdateOneWithoutResultsNestedInput"
+          },
+          "iteration": {
+            "$ref": "#/components/schemas/TestRunCaseIterationUpdateOneWithoutJunitResultsNestedInput"
           }
         }
       },
@@ -1132191,6 +1133353,19 @@
               }
             ]
           },
+          "iterationId": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/NullableIntFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "attachments": {
             "$ref": "#/components/schemas/AttachmentsUncheckedUpdateManyWithoutJunitTestResultNestedInput"
           }
@@ -1132349,6 +1133524,16 @@
             ]
           },
           "failureSignatureId": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          },
+          "iterationId": {
             "oneOf": [
               {
                 "type": "null"
@@ -1132788,6 +1133973,19 @@
                 "type": "null"
               }
             ]
+          },
+          "iterationId": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/NullableIntFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -1133210,6 +1134408,9 @@
           },
           "failureSignature": {
             "$ref": "#/components/schemas/FailureSignatureCreateNestedOneWithoutResultsInput"
+          },
+          "iteration": {
+            "$ref": "#/components/schemas/TestRunCaseIterationCreateNestedOneWithoutJunitResultsInput"
           }
         },
         "required": [
@@ -1133349,6 +1134550,16 @@
             ]
           },
           "failureSignatureId": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          },
+          "iterationId": {
             "oneOf": [
               {
                 "type": "null"
@@ -1133537,6 +1134748,9 @@
           },
           "failureSignature": {
             "$ref": "#/components/schemas/FailureSignatureUpdateOneWithoutResultsNestedInput"
+          },
+          "iteration": {
+            "$ref": "#/components/schemas/TestRunCaseIterationUpdateOneWithoutJunitResultsNestedInput"
           }
         }
       },
@@ -1133751,6 +1134965,19 @@
               }
             ]
           },
+          "iterationId": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/NullableIntFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "attachments": {
             "$ref": "#/components/schemas/AttachmentsUncheckedUpdateManyWithoutJunitTestResultNestedInput"
           }
@@ -1133909,6 +1135136,16 @@
             ]
           },
           "failureSignatureId": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          },
+          "iterationId": {
             "oneOf": [
               {
                 "type": "null"
@@ -1134348,6 +1135585,19 @@
                 "type": "null"
               }
             ]
+          },
+          "iterationId": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/NullableIntFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -1134770,6 +1136020,9 @@
           },
           "failureSignature": {
             "$ref": "#/components/schemas/FailureSignatureCreateNestedOneWithoutResultsInput"
+          },
+          "iteration": {
+            "$ref": "#/components/schemas/TestRunCaseIterationCreateNestedOneWithoutJunitResultsInput"
           }
         },
         "required": [
@@ -1134903,6 +1136156,16 @@
             "type": "string"
           },
           "failureSignatureId": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          },
+          "iterationId": {
             "oneOf": [
               {
                 "type": "null"
@@ -1135092,6 +1136355,9 @@
           },
           "failureSignature": {
             "$ref": "#/components/schemas/FailureSignatureUpdateOneWithoutResultsNestedInput"
+          },
+          "iteration": {
+            "$ref": "#/components/schemas/TestRunCaseIterationUpdateOneWithoutJunitResultsNestedInput"
           }
         }
       },
@@ -1135303,6 +1136569,19 @@
               }
             ]
           },
+          "iterationId": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/NullableIntFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "attachments": {
             "$ref": "#/components/schemas/AttachmentsUncheckedUpdateManyWithoutJunitTestResultNestedInput"
           }
@@ -1135454,6 +1136733,16 @@
             "type": "string"
           },
           "failureSignatureId": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          },
+          "iterationId": {
             "oneOf": [
               {
                 "type": "null"
@@ -1135891,6 +1137180,19 @@
                 "type": "null"
               }
             ]
+          },
+          "iterationId": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/NullableIntFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -1136313,6 +1137615,9 @@
           },
           "failureSignature": {
             "$ref": "#/components/schemas/FailureSignatureCreateNestedOneWithoutResultsInput"
+          },
+          "iteration": {
+            "$ref": "#/components/schemas/TestRunCaseIterationCreateNestedOneWithoutJunitResultsInput"
           }
         },
         "required": [
@@ -1136456,6 +1137761,16 @@
             ]
           },
           "failureSignatureId": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          },
+          "iterationId": {
             "oneOf": [
               {
                 "type": "null"
@@ -1136642,6 +1137957,9 @@
           },
           "failureSignature": {
             "$ref": "#/components/schemas/FailureSignatureUpdateOneWithoutResultsNestedInput"
+          },
+          "iteration": {
+            "$ref": "#/components/schemas/TestRunCaseIterationUpdateOneWithoutJunitResultsNestedInput"
           }
         }
       },
@@ -1136854,6 +1138172,19 @@
             ]
           },
           "failureSignatureId": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/NullableIntFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "iterationId": {
             "oneOf": [
               {
                 "type": "integer"
@@ -1137146,6 +1138477,9 @@
           },
           "attachments": {
             "$ref": "#/components/schemas/AttachmentsCreateNestedManyWithoutJunitTestResultInput"
+          },
+          "iteration": {
+            "$ref": "#/components/schemas/TestRunCaseIterationCreateNestedOneWithoutJunitResultsInput"
           }
         },
         "required": [
@@ -1137279,6 +1138613,16 @@
             "type": "string"
           },
           "statusId": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          },
+          "iterationId": {
             "oneOf": [
               {
                 "type": "null"
@@ -1137468,6 +1138812,9 @@
           },
           "attachments": {
             "$ref": "#/components/schemas/AttachmentsUpdateManyWithoutJunitTestResultNestedInput"
+          },
+          "iteration": {
+            "$ref": "#/components/schemas/TestRunCaseIterationUpdateOneWithoutJunitResultsNestedInput"
           }
         }
       },
@@ -1137679,6 +1139026,19 @@
               }
             ]
           },
+          "iterationId": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/NullableIntFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "attachments": {
             "$ref": "#/components/schemas/AttachmentsUncheckedUpdateManyWithoutJunitTestResultNestedInput"
           }
@@ -1137830,6 +1139190,16 @@
             "type": "string"
           },
           "statusId": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          },
+          "iterationId": {
             "oneOf": [
               {
                 "type": "null"
@@ -1138267,6 +1139637,19 @@
                 "type": "null"
               }
             ]
+          },
+          "iterationId": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/NullableIntFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -1138545,6 +1139928,1601 @@
                 "type": "array",
                 "items": {
                   "$ref": "#/components/schemas/JUnitTestResultUpdateManyWithWhereWithoutFailureSignatureInput"
+                }
+              }
+            ]
+          },
+          "deleteMany": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/JUnitTestResultScalarWhereInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/JUnitTestResultScalarWhereInput"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "JUnitTestResultCreateWithoutIterationInput": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "$ref": "#/components/schemas/JUnitResultType"
+          },
+          "message": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "content": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "executedAt": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "format": "date-time"
+              }
+            ]
+          },
+          "time": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "number"
+              }
+            ]
+          },
+          "assertions": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          },
+          "file": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "line": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          },
+          "worker": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "systemOut": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "systemErr": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "repositoryCase": {
+            "$ref": "#/components/schemas/RepositoryCasesCreateNestedOneWithoutJunitResultsInput"
+          },
+          "testSuite": {
+            "$ref": "#/components/schemas/JUnitTestSuiteCreateNestedOneWithoutResultsInput"
+          },
+          "createdBy": {
+            "$ref": "#/components/schemas/UserCreateNestedOneWithoutJunitTestResultsInput"
+          },
+          "status": {
+            "$ref": "#/components/schemas/StatusCreateNestedOneWithoutJunitTestResultsInput"
+          },
+          "attachments": {
+            "$ref": "#/components/schemas/AttachmentsCreateNestedManyWithoutJunitTestResultInput"
+          },
+          "failureSignature": {
+            "$ref": "#/components/schemas/FailureSignatureCreateNestedOneWithoutResultsInput"
+          }
+        },
+        "required": [
+          "type",
+          "repositoryCase",
+          "testSuite",
+          "createdBy"
+        ]
+      },
+      "JUnitTestResultUncheckedCreateWithoutIterationInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "type": {
+            "$ref": "#/components/schemas/JUnitResultType"
+          },
+          "message": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "content": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "repositoryCaseId": {
+            "type": "integer"
+          },
+          "executedAt": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "format": "date-time"
+              }
+            ]
+          },
+          "time": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "number"
+              }
+            ]
+          },
+          "assertions": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          },
+          "file": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "line": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          },
+          "worker": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "systemOut": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "systemErr": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "testSuiteId": {
+            "type": "integer"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdById": {
+            "type": "string"
+          },
+          "statusId": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          },
+          "failureSignatureId": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          },
+          "attachments": {
+            "$ref": "#/components/schemas/AttachmentsUncheckedCreateNestedManyWithoutJunitTestResultInput"
+          }
+        },
+        "required": [
+          "type",
+          "repositoryCaseId",
+          "testSuiteId",
+          "createdById"
+        ]
+      },
+      "JUnitTestResultUpdateWithoutIterationInput": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/JUnitResultType"
+              },
+              {
+                "$ref": "#/components/schemas/EnumJUnitResultTypeFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "message": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/NullableStringFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "content": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/NullableStringFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "executedAt": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "$ref": "#/components/schemas/NullableDateTimeFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "time": {
+            "oneOf": [
+              {
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/NullableFloatFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "assertions": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/NullableIntFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "file": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/NullableStringFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "line": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/NullableIntFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "worker": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/NullableStringFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "systemOut": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/NullableStringFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "systemErr": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/NullableStringFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "$ref": "#/components/schemas/DateTimeFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "repositoryCase": {
+            "$ref": "#/components/schemas/RepositoryCasesUpdateOneRequiredWithoutJunitResultsNestedInput"
+          },
+          "testSuite": {
+            "$ref": "#/components/schemas/JUnitTestSuiteUpdateOneRequiredWithoutResultsNestedInput"
+          },
+          "createdBy": {
+            "$ref": "#/components/schemas/UserUpdateOneRequiredWithoutJunitTestResultsNestedInput"
+          },
+          "status": {
+            "$ref": "#/components/schemas/StatusUpdateOneWithoutJunitTestResultsNestedInput"
+          },
+          "attachments": {
+            "$ref": "#/components/schemas/AttachmentsUpdateManyWithoutJunitTestResultNestedInput"
+          },
+          "failureSignature": {
+            "$ref": "#/components/schemas/FailureSignatureUpdateOneWithoutResultsNestedInput"
+          }
+        }
+      },
+      "JUnitTestResultUncheckedUpdateWithoutIterationInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "type": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/JUnitResultType"
+              },
+              {
+                "$ref": "#/components/schemas/EnumJUnitResultTypeFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "message": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/NullableStringFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "content": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/NullableStringFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "repositoryCaseId": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "executedAt": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "$ref": "#/components/schemas/NullableDateTimeFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "time": {
+            "oneOf": [
+              {
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/NullableFloatFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "assertions": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/NullableIntFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "file": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/NullableStringFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "line": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/NullableIntFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "worker": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/NullableStringFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "systemOut": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/NullableStringFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "systemErr": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/NullableStringFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "testSuiteId": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "createdAt": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "$ref": "#/components/schemas/DateTimeFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "createdById": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/StringFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "statusId": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/NullableIntFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "failureSignatureId": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/NullableIntFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "attachments": {
+            "$ref": "#/components/schemas/AttachmentsUncheckedUpdateManyWithoutJunitTestResultNestedInput"
+          }
+        }
+      },
+      "JUnitTestResultCreateOrConnectWithoutIterationInput": {
+        "type": "object",
+        "properties": {
+          "where": {
+            "$ref": "#/components/schemas/JUnitTestResultWhereUniqueInput"
+          },
+          "create": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/JUnitTestResultCreateWithoutIterationInput"
+              },
+              {
+                "$ref": "#/components/schemas/JUnitTestResultUncheckedCreateWithoutIterationInput"
+              }
+            ]
+          }
+        },
+        "required": [
+          "where",
+          "create"
+        ]
+      },
+      "JUnitTestResultCreateManyIterationInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "type": {
+            "$ref": "#/components/schemas/JUnitResultType"
+          },
+          "message": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "content": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "repositoryCaseId": {
+            "type": "integer"
+          },
+          "executedAt": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "format": "date-time"
+              }
+            ]
+          },
+          "time": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "number"
+              }
+            ]
+          },
+          "assertions": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          },
+          "file": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "line": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          },
+          "worker": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "systemOut": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "systemErr": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "testSuiteId": {
+            "type": "integer"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdById": {
+            "type": "string"
+          },
+          "statusId": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          },
+          "failureSignatureId": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          }
+        },
+        "required": [
+          "type",
+          "repositoryCaseId",
+          "testSuiteId",
+          "createdById"
+        ]
+      },
+      "JUnitTestResultCreateManyIterationInputEnvelope": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/JUnitTestResultCreateManyIterationInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/JUnitTestResultCreateManyIterationInput"
+                }
+              }
+            ]
+          },
+          "skipDuplicates": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "JUnitTestResultCreateNestedManyWithoutIterationInput": {
+        "type": "object",
+        "properties": {
+          "create": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/JUnitTestResultCreateWithoutIterationInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/JUnitTestResultCreateWithoutIterationInput"
+                }
+              },
+              {
+                "$ref": "#/components/schemas/JUnitTestResultUncheckedCreateWithoutIterationInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/JUnitTestResultUncheckedCreateWithoutIterationInput"
+                }
+              }
+            ]
+          },
+          "connectOrCreate": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/JUnitTestResultCreateOrConnectWithoutIterationInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/JUnitTestResultCreateOrConnectWithoutIterationInput"
+                }
+              }
+            ]
+          },
+          "createMany": {
+            "$ref": "#/components/schemas/JUnitTestResultCreateManyIterationInputEnvelope"
+          },
+          "connect": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/JUnitTestResultWhereUniqueInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/JUnitTestResultWhereUniqueInput"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "JUnitTestResultUncheckedCreateNestedManyWithoutIterationInput": {
+        "type": "object",
+        "properties": {
+          "create": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/JUnitTestResultCreateWithoutIterationInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/JUnitTestResultCreateWithoutIterationInput"
+                }
+              },
+              {
+                "$ref": "#/components/schemas/JUnitTestResultUncheckedCreateWithoutIterationInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/JUnitTestResultUncheckedCreateWithoutIterationInput"
+                }
+              }
+            ]
+          },
+          "connectOrCreate": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/JUnitTestResultCreateOrConnectWithoutIterationInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/JUnitTestResultCreateOrConnectWithoutIterationInput"
+                }
+              }
+            ]
+          },
+          "createMany": {
+            "$ref": "#/components/schemas/JUnitTestResultCreateManyIterationInputEnvelope"
+          },
+          "connect": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/JUnitTestResultWhereUniqueInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/JUnitTestResultWhereUniqueInput"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "JUnitTestResultUpsertWithWhereUniqueWithoutIterationInput": {
+        "type": "object",
+        "properties": {
+          "where": {
+            "$ref": "#/components/schemas/JUnitTestResultWhereUniqueInput"
+          },
+          "update": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/JUnitTestResultUpdateWithoutIterationInput"
+              },
+              {
+                "$ref": "#/components/schemas/JUnitTestResultUncheckedUpdateWithoutIterationInput"
+              }
+            ]
+          },
+          "create": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/JUnitTestResultCreateWithoutIterationInput"
+              },
+              {
+                "$ref": "#/components/schemas/JUnitTestResultUncheckedCreateWithoutIterationInput"
+              }
+            ]
+          }
+        },
+        "required": [
+          "where",
+          "update",
+          "create"
+        ]
+      },
+      "JUnitTestResultUpdateWithWhereUniqueWithoutIterationInput": {
+        "type": "object",
+        "properties": {
+          "where": {
+            "$ref": "#/components/schemas/JUnitTestResultWhereUniqueInput"
+          },
+          "data": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/JUnitTestResultUpdateWithoutIterationInput"
+              },
+              {
+                "$ref": "#/components/schemas/JUnitTestResultUncheckedUpdateWithoutIterationInput"
+              }
+            ]
+          }
+        },
+        "required": [
+          "where",
+          "data"
+        ]
+      },
+      "JUnitTestResultUpdateManyWithWhereWithoutIterationInput": {
+        "type": "object",
+        "properties": {
+          "where": {
+            "$ref": "#/components/schemas/JUnitTestResultScalarWhereInput"
+          },
+          "data": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/JUnitTestResultUpdateManyMutationInput"
+              },
+              {
+                "$ref": "#/components/schemas/JUnitTestResultUncheckedUpdateManyWithoutIterationInput"
+              }
+            ]
+          }
+        },
+        "required": [
+          "where",
+          "data"
+        ]
+      },
+      "JUnitTestResultUncheckedUpdateManyWithoutIterationInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "type": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/JUnitResultType"
+              },
+              {
+                "$ref": "#/components/schemas/EnumJUnitResultTypeFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "message": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/NullableStringFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "content": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/NullableStringFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "repositoryCaseId": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "executedAt": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "$ref": "#/components/schemas/NullableDateTimeFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "time": {
+            "oneOf": [
+              {
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/NullableFloatFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "assertions": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/NullableIntFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "file": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/NullableStringFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "line": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/NullableIntFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "worker": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/NullableStringFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "systemOut": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/NullableStringFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "systemErr": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/NullableStringFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "testSuiteId": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "createdAt": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "$ref": "#/components/schemas/DateTimeFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "createdById": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/StringFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "statusId": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/NullableIntFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "failureSignatureId": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/NullableIntFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "JUnitTestResultUpdateManyWithoutIterationNestedInput": {
+        "type": "object",
+        "properties": {
+          "create": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/JUnitTestResultCreateWithoutIterationInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/JUnitTestResultCreateWithoutIterationInput"
+                }
+              },
+              {
+                "$ref": "#/components/schemas/JUnitTestResultUncheckedCreateWithoutIterationInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/JUnitTestResultUncheckedCreateWithoutIterationInput"
+                }
+              }
+            ]
+          },
+          "connectOrCreate": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/JUnitTestResultCreateOrConnectWithoutIterationInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/JUnitTestResultCreateOrConnectWithoutIterationInput"
+                }
+              }
+            ]
+          },
+          "upsert": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/JUnitTestResultUpsertWithWhereUniqueWithoutIterationInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/JUnitTestResultUpsertWithWhereUniqueWithoutIterationInput"
+                }
+              }
+            ]
+          },
+          "createMany": {
+            "$ref": "#/components/schemas/JUnitTestResultCreateManyIterationInputEnvelope"
+          },
+          "set": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/JUnitTestResultWhereUniqueInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/JUnitTestResultWhereUniqueInput"
+                }
+              }
+            ]
+          },
+          "disconnect": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/JUnitTestResultWhereUniqueInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/JUnitTestResultWhereUniqueInput"
+                }
+              }
+            ]
+          },
+          "delete": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/JUnitTestResultWhereUniqueInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/JUnitTestResultWhereUniqueInput"
+                }
+              }
+            ]
+          },
+          "connect": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/JUnitTestResultWhereUniqueInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/JUnitTestResultWhereUniqueInput"
+                }
+              }
+            ]
+          },
+          "update": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/JUnitTestResultUpdateWithWhereUniqueWithoutIterationInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/JUnitTestResultUpdateWithWhereUniqueWithoutIterationInput"
+                }
+              }
+            ]
+          },
+          "updateMany": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/JUnitTestResultUpdateManyWithWhereWithoutIterationInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/JUnitTestResultUpdateManyWithWhereWithoutIterationInput"
+                }
+              }
+            ]
+          },
+          "deleteMany": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/JUnitTestResultScalarWhereInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/JUnitTestResultScalarWhereInput"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "JUnitTestResultUncheckedUpdateManyWithoutIterationNestedInput": {
+        "type": "object",
+        "properties": {
+          "create": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/JUnitTestResultCreateWithoutIterationInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/JUnitTestResultCreateWithoutIterationInput"
+                }
+              },
+              {
+                "$ref": "#/components/schemas/JUnitTestResultUncheckedCreateWithoutIterationInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/JUnitTestResultUncheckedCreateWithoutIterationInput"
+                }
+              }
+            ]
+          },
+          "connectOrCreate": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/JUnitTestResultCreateOrConnectWithoutIterationInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/JUnitTestResultCreateOrConnectWithoutIterationInput"
+                }
+              }
+            ]
+          },
+          "upsert": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/JUnitTestResultUpsertWithWhereUniqueWithoutIterationInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/JUnitTestResultUpsertWithWhereUniqueWithoutIterationInput"
+                }
+              }
+            ]
+          },
+          "createMany": {
+            "$ref": "#/components/schemas/JUnitTestResultCreateManyIterationInputEnvelope"
+          },
+          "set": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/JUnitTestResultWhereUniqueInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/JUnitTestResultWhereUniqueInput"
+                }
+              }
+            ]
+          },
+          "disconnect": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/JUnitTestResultWhereUniqueInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/JUnitTestResultWhereUniqueInput"
+                }
+              }
+            ]
+          },
+          "delete": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/JUnitTestResultWhereUniqueInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/JUnitTestResultWhereUniqueInput"
+                }
+              }
+            ]
+          },
+          "connect": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/JUnitTestResultWhereUniqueInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/JUnitTestResultWhereUniqueInput"
+                }
+              }
+            ]
+          },
+          "update": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/JUnitTestResultUpdateWithWhereUniqueWithoutIterationInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/JUnitTestResultUpdateWithWhereUniqueWithoutIterationInput"
+                }
+              }
+            ]
+          },
+          "updateMany": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/JUnitTestResultUpdateManyWithWhereWithoutIterationInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/JUnitTestResultUpdateManyWithWhereWithoutIterationInput"
                 }
               }
             ]

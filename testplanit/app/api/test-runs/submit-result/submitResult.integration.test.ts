@@ -629,6 +629,133 @@ describeIntegration("submit-result iteration branch (live DB)", () => {
     });
   });
 
+  it("an iteration stays on its newest result when an older attempt is edited or a tester's result is deleted after CI reported it", async () => {
+    const { baseDb, materializeIterations } = await importDeps();
+    const {
+      syncRunCaseStatusAfterResultEdit,
+      syncRunCaseStatusAfterResultRemoval,
+    } = await import("~/lib/services/runCaseStatusSync");
+    const { routeToIteration } =
+      await import("~/lib/services/junitIterationRouter");
+
+    await withRollback(baseDb, async (tx) => {
+      const fx = await seedFixture(tx);
+      await materializeIterations(fx.testRunId, tx);
+
+      const byName = async (systemName: string) =>
+        tx.status.findUnique({ where: { systemName } });
+      const passed = await byName("passed");
+      const failed = await byName("failed");
+      const untested = await byName("untested");
+      const [first] = await tx.testRunCaseIteration.findMany({
+        where: { testRunCaseId: fx.testRunCaseId },
+        orderBy: { rowIndex: "asc" },
+      });
+      const state = () =>
+        tx.testRunCaseIteration.findUnique({
+          where: { id: first.id },
+          select: { statusId: true, isCompleted: true, completedAt: true },
+        });
+      const t1 = new Date("2026-11-30T10:00:00Z");
+      const t2 = new Date("2026-11-30T11:00:00Z");
+      const t3 = new Date("2026-11-30T12:00:00Z");
+
+      // A tester records Failed, then Passed.
+      const recordAt = async (statusId: number, executedAt: Date) => {
+        const { createdResult } = await submitOneIterationResult(tx, {
+          testRunId: fx.testRunId,
+          testRunCaseId: fx.testRunCaseId,
+          iterationId: first.id,
+          statusId,
+          executedById: fx.creatorId,
+          projectId: fx.projectId,
+          emitWebhook: false,
+        });
+        await tx.testRunResults.update({
+          where: { id: createdResult.id },
+          data: { executedAt },
+        });
+        return createdResult.id as number;
+      };
+      const older = await recordAt(failed.id, t1);
+      const newer = await recordAt(passed.id, t2);
+
+      // Editing the older attempt leaves the iteration on the newer one.
+      await tx.testRunResults.update({
+        where: { id: older },
+        data: { statusId: untested.id },
+      });
+      await syncRunCaseStatusAfterResultEdit(tx, {
+        testRunCaseId: fx.testRunCaseId,
+        resultId: older,
+        iterationId: first.id,
+        statusId: untested.id,
+      });
+      expect(await state()).toEqual({
+        statusId: passed.id,
+        isCompleted: true,
+        completedAt: t2,
+      });
+
+      // CI then reports the iteration Failed, as the import does: route the
+      // status and link the CI result to the iteration.
+      const suite = await tx.jUnitTestSuite.create({
+        data: {
+          name: "ci",
+          testRunId: fx.testRunId,
+          createdById: fx.creatorId,
+        },
+      });
+      const ciResult = await tx.jUnitTestResult.create({
+        data: {
+          type: "FAILURE",
+          repositoryCaseId: fx.repositoryCaseId,
+          testSuiteId: suite.id,
+          createdById: fx.creatorId,
+          statusId: failed.id,
+          createdAt: t3,
+        },
+      });
+      const allStatuses = await tx.status.findMany({
+        where: { isDeleted: false },
+      });
+      const { iterationId } = await routeToIteration(tx, {
+        testRunCaseId: fx.testRunCaseId,
+        iterationIndex: first.rowIndex + 1,
+        statusId: failed.id,
+        statusMap: new Map<number, RollupStatus>(
+          allStatuses.map((st: RollupStatus) => [st.id, st])
+        ),
+      });
+      await tx.jUnitTestResult.update({
+        where: { id: ciResult.id },
+        data: { iterationId },
+      });
+
+      // Deleting the tester's results keeps the CI status.
+      for (const resultId of [newer, older]) {
+        await tx.testRunResults.update({
+          where: { id: resultId },
+          data: { isDeleted: true },
+        });
+        await syncRunCaseStatusAfterResultRemoval(tx, {
+          testRunCaseId: fx.testRunCaseId,
+          iterationId: first.id,
+        });
+        expect(await state()).toEqual({
+          statusId: failed.id,
+          isCompleted: true,
+          completedAt: t3,
+        });
+      }
+      const runCase = await tx.testRunCases.findUnique({
+        where: { id: fx.testRunCaseId },
+        select: { statusId: true, failedIterations: true },
+      });
+      expect(runCase).toEqual({ statusId: failed.id, failedIterations: 1 });
+    });
+  });
+
   it("partial submission (1 of 3): counters reflect only completed iterations, rollup uses the worst-of recorded statuses (unrecorded iterations don't drag the rollup)", async () => {
     const { baseDb, materializeIterations } = await importDeps();
     await withRollback(baseDb, async (tx) => {

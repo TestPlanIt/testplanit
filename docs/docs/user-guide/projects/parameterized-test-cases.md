@@ -138,13 +138,13 @@ The **Add Result** form on the iteration row is the same form used for non-param
 
 The **Pass & Next iteration** button is a convenience that records Pass on the current iteration and advances to the next one in the same run — useful for happy-path tables where most rows pass.
 
-The count at the top of the iteration list (for example **2/3**) is the number of completed iterations. An iteration is completed when it holds a recorded result, whether a tester recorded it or a [CI import](#ci-imports) did. An iteration recorded as **Untested** is not completed. **Reset iteration result** records that status: the iteration returns to Untested and leaves the count, and its earlier results stay in the history.
+The count at the top of the iteration list (for example **2/3**) is the number of completed iterations. An iteration is completed when it holds a recorded result, whether a tester recorded it or a [CI import](#ci-imports) did. An iteration recorded as **Untested** is not completed. **Reset iteration result** removes the results recorded on the iteration: it returns to **Pending** and leaves the count. The removed results go to the trash, where they can be restored. A result a [CI import](#ci-imports) reported for the iteration is not removed, so the iteration then shows that result.
 
 ### Worst-of rollup
 
 The case-level status in the run rolls up from its iterations using these rules, in order. An iteration recorded as **Untested** does not count as a recorded result, so it never outvotes a real outcome.
 
-1. **No iteration has a recorded result yet** → the case shows **Untested** when an iteration was recorded that way; otherwise the first untested status configured in the project (lowest `order` whose flags are not success / not failure / not completed).
+1. **No iteration has a recorded result yet** → the case shows **Untested** when an iteration was recorded that way; otherwise it has no status and shows as **Pending**.
 2. **At least one iteration is in a failure status** → the case shows the **most-frequent failure status** across iterations. Ties break to the failure status with the lowest `order`.
 3. **No failures, at least one success** → the case shows the most-frequent success status. Same tie-break.
 4. **Some iterations recorded but none are success or failure** → the case shows the most-frequent status among all recorded iterations. Same tie-break.

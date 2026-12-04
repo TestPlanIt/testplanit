@@ -36,16 +36,43 @@ vi.mock("~/lib/services/resultGuards", async (importOriginal) => {
 const { txMock } = vi.hoisted(() => ({
   txMock: {
     testRunResults: { update: vi.fn(), findFirst: vi.fn() },
+    jUnitTestResult: { findFirst: vi.fn() },
     testRunCases: { update: vi.fn(), findUnique: vi.fn() },
     testRunCaseIteration: {
       update: vi.fn(),
-      updateMany: vi.fn(),
       findMany: vi.fn(),
     },
     resultFieldValues: { update: vi.fn(), create: vi.fn() },
     status: { findMany: vi.fn() },
   },
 }));
+/**
+ * The edited result as the sync reads it, and the run case as both the sync
+ * and the dependency handoff read it (told apart by what they select).
+ */
+const latestResult = (id: number, statusId: number) => ({
+  id,
+  statusId,
+  status: { systemName: statusId === 2 ? "passed" : "failed" },
+  executedAt: new Date("2026-11-30T10:00:00Z"),
+});
+function mockRunCase(statusIsSuccess?: boolean) {
+  txMock.testRunCases.findUnique.mockImplementation(
+    async (args: { select?: Record<string, unknown> }) =>
+      args.select && "status" in args.select
+        ? { status: { isSuccess: statusIsSuccess } }
+        : {
+            testRunId: 1,
+            repositoryCaseId: 55,
+            testRun: { testRunType: "REGULAR" },
+          }
+  );
+}
+const handoffStatusReads = () =>
+  txMock.testRunCases.findUnique.mock.calls.filter(
+    ([args]) => args?.select && "status" in args.select
+  );
+
 vi.mock("~/lib/audit/auditedTransaction", () => ({
   auditedTransaction: vi.fn((fn: (tx: unknown) => Promise<unknown>) =>
     fn(txMock)
@@ -158,10 +185,10 @@ describe("Edit Result API Route — run-case status sync", () => {
       vi.mocked(baseDb.testRunResults.findFirst).mockResolvedValue(
         enforcingExisting(false) as never
       );
-      txMock.testRunResults.findFirst.mockResolvedValue({ id: 468927 });
-      txMock.testRunCases.findUnique.mockResolvedValue({
-        status: { isSuccess: true },
-      });
+      txMock.testRunResults.findFirst.mockResolvedValue(
+        latestResult(468927, 2)
+      );
+      mockRunCase(true);
       const dependants = [
         {
           testRunCaseId: 20,
@@ -194,12 +221,15 @@ describe("Edit Result API Route — run-case status sync", () => {
       vi.mocked(baseDb.testRunResults.findFirst).mockResolvedValue(
         enforcingExisting(true) as never
       );
-      txMock.testRunResults.findFirst.mockResolvedValue({ id: 468927 });
+      txMock.testRunResults.findFirst.mockResolvedValue(
+        latestResult(468927, 2)
+      );
+      mockRunCase();
 
       const res = await POST(createRequest({ resultId: 468927, statusId: 2 }));
 
       expect(res.status).toBe(200);
-      expect(txMock.testRunCases.findUnique).not.toHaveBeenCalled();
+      expect(handoffStatusReads()).toHaveLength(0);
       expect(dependencyMocks.notifyUnblockedDependants).not.toHaveBeenCalled();
     });
 
@@ -207,10 +237,10 @@ describe("Edit Result API Route — run-case status sync", () => {
       vi.mocked(baseDb.testRunResults.findFirst).mockResolvedValue(
         enforcingExisting(false) as never
       );
-      txMock.testRunResults.findFirst.mockResolvedValue({ id: 468927 });
-      txMock.testRunCases.findUnique.mockResolvedValue({
-        status: { isSuccess: false },
-      });
+      txMock.testRunResults.findFirst.mockResolvedValue(
+        latestResult(468927, 3)
+      );
+      mockRunCase(false);
 
       const res = await POST(createRequest({ resultId: 468927, statusId: 3 }));
 
@@ -232,12 +262,15 @@ describe("Edit Result API Route — run-case status sync", () => {
           },
         },
       } as never);
-      txMock.testRunResults.findFirst.mockResolvedValue({ id: 468927 });
+      txMock.testRunResults.findFirst.mockResolvedValue(
+        latestResult(468927, 2)
+      );
+      mockRunCase();
 
       const res = await POST(createRequest({ resultId: 468927, statusId: 2 }));
 
       expect(res.status).toBe(200);
-      expect(txMock.testRunCases.findUnique).not.toHaveBeenCalled();
+      expect(handoffStatusReads()).toHaveLength(0);
       expect(dependencyMocks.findUnblockedDependants).not.toHaveBeenCalled();
     });
   });
@@ -247,7 +280,8 @@ describe("Edit Result API Route — run-case status sync", () => {
       baseExisting as never
     );
     // The sync's "is this still the latest result?" probe.
-    txMock.testRunResults.findFirst.mockResolvedValue({ id: 468927 });
+    txMock.testRunResults.findFirst.mockResolvedValue(latestResult(468927, 3));
+    mockRunCase();
 
     const res = await POST(
       createRequest({ resultId: 468927, statusId: 3 }) // Passed -> Failed
@@ -265,7 +299,8 @@ describe("Edit Result API Route — run-case status sync", () => {
       baseExisting as never
     );
     // A newer attempt exists — it, not the edited row, speaks for the case.
-    txMock.testRunResults.findFirst.mockResolvedValue({ id: 468999 });
+    txMock.testRunResults.findFirst.mockResolvedValue(latestResult(468999, 2));
+    mockRunCase();
 
     const res = await POST(createRequest({ resultId: 468927, statusId: 3 }));
 
@@ -278,6 +313,7 @@ describe("Edit Result API Route — run-case status sync", () => {
       ...baseExisting,
       iterationId: 500,
     } as never);
+    txMock.testRunResults.findFirst.mockResolvedValue(latestResult(468927, 3));
     txMock.testRunCaseIteration.findMany.mockResolvedValue([
       {
         statusId: 3,
@@ -324,12 +360,11 @@ describe("Edit Result API Route — run-case status sync", () => {
     expect(res.status).toBe(200);
     expect(txMock.testRunCaseIteration.update).toHaveBeenCalledWith({
       where: { id: 500 },
-      data: { statusId: 3 },
-    });
-    // A real status completes the iteration if it was not completed already.
-    expect(txMock.testRunCaseIteration.updateMany).toHaveBeenCalledWith({
-      where: { id: 500, isCompleted: false },
-      data: { isCompleted: true, completedAt: expect.any(Date) },
+      data: {
+        statusId: 3,
+        isCompleted: true,
+        completedAt: new Date("2026-11-30T10:00:00Z"),
+      },
     });
     expect(txMock.testRunCases.update).toHaveBeenCalledWith({
       where: { id: 850743 },

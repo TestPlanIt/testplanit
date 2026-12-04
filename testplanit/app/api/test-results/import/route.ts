@@ -1187,11 +1187,17 @@ const handlePOST = withAuditContext(async (request: NextRequest) => {
                       // is thrown out of the $transaction callback and
                       // re-thrown to the outer catch below.
                       await auditedTransaction(async (tx) => {
-                        await routeToIteration(tx, {
+                        const { iterationId } = await routeToIteration(tx, {
                           testRunCaseId: testRunCaseForIter.id,
                           iterationIndex,
                           statusId: matchingStatus.id,
                           statusMap,
+                        });
+                        // Lets a later edit or delete of a tester's result
+                        // on this iteration see that CI reported it too.
+                        await tx.jUnitTestResult.update({
+                          where: { id: junitTestResult.id },
+                          data: { iterationId },
                         });
                       });
                     } catch (err) {

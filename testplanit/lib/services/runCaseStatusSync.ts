@@ -31,17 +31,138 @@ import { completionStamp } from "~/utils/untestedStatus";
  */
 type SyncTx = {
   testRunResults: { findFirst: (args: any) => Promise<any> };
+  jUnitTestResult: { findFirst: (args: any) => Promise<any> };
   testRunCases: {
     update: (args: any) => Promise<any>;
     findUnique: (args: any) => Promise<any>;
   };
   testRunCaseIteration: {
     update: (args: any) => Promise<any>;
-    updateMany: (args: any) => Promise<any>;
     findMany: (args: any) => Promise<any[]>;
   };
   status: { findMany: (args: any) => Promise<any[]> };
 };
+
+type StandingResult = {
+  /** The tester's result row, or null when a CI result is newer. */
+  resultId: number | null;
+  statusId: number;
+  status: { systemName: string | null } | null;
+  at: Date;
+};
+
+const STANDING_SELECT = {
+  id: true,
+  statusId: true,
+  status: { select: { systemName: true } },
+} as const;
+
+/**
+ * The result an iteration or a run case stands on: its newest live tester
+ * result or its newest CI result, whichever was written last. A CI result
+ * counts from when it was imported, the moment it overwrote the status.
+ */
+async function standingResult(
+  tx: SyncTx,
+  scope:
+    | { iterationId: number }
+    | { testRunCaseId: number; testRunId: number; repositoryCaseId: number }
+): Promise<StandingResult | null> {
+  const isIteration = "iterationId" in scope;
+  const [manual, ci] = await Promise.all([
+    tx.testRunResults.findFirst({
+      where: isIteration
+        ? { iterationId: scope.iterationId, isDeleted: false }
+        : { testRunCaseId: scope.testRunCaseId, isDeleted: false },
+      orderBy: [{ executedAt: "desc" }, { id: "desc" }],
+      select: { ...STANDING_SELECT, executedAt: true },
+    }),
+    tx.jUnitTestResult.findFirst({
+      where: {
+        statusId: { not: null },
+        ...(isIteration
+          ? { iterationId: scope.iterationId }
+          : {
+              repositoryCaseId: scope.repositoryCaseId,
+              iterationId: null,
+              testSuite: { testRunId: scope.testRunId },
+            }),
+      },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      select: { ...STANDING_SELECT, createdAt: true },
+    }),
+  ]);
+  if (ci && (!manual || ci.createdAt > manual.executedAt)) {
+    return {
+      resultId: null,
+      statusId: ci.statusId,
+      status: ci.status,
+      at: ci.createdAt,
+    };
+  }
+  if (manual) {
+    return {
+      resultId: manual.id,
+      statusId: manual.statusId,
+      status: manual.status,
+      at: manual.executedAt,
+    };
+  }
+  return null;
+}
+
+/** Points an iteration at the result it stands on, or clears it. */
+async function restampIteration(
+  tx: SyncTx,
+  iterationId: number
+): Promise<void> {
+  const standing = await standingResult(tx, { iterationId });
+  await tx.testRunCaseIteration.update({
+    where: { id: iterationId },
+    data: standing
+      ? {
+          statusId: standing.statusId,
+          ...completionStamp(standing.status, standing.at),
+        }
+      : { statusId: null, isCompleted: false, completedAt: null },
+  });
+}
+
+async function loadRunCase(tx: SyncTx, testRunCaseId: number) {
+  return tx.testRunCases.findUnique({
+    where: { id: testRunCaseId },
+    select: {
+      testRunId: true,
+      repositoryCaseId: true,
+      testRun: { select: { testRunType: true } },
+    },
+  }) as Promise<{
+    testRunId: number;
+    repositoryCaseId: number;
+    testRun: { testRunType: string };
+  } | null>;
+}
+
+/**
+ * The run-case write for a case without iterations. A hybrid run also stamps
+ * completion from the result, as recording one does.
+ */
+function runCaseData(
+  testRunType: string,
+  standing: StandingResult | null
+): Record<string, unknown> {
+  if (!standing) {
+    return testRunType === "HYBRID"
+      ? { statusId: null, isCompleted: false, completedAt: null }
+      : { statusId: null };
+  }
+  return testRunType === "HYBRID"
+    ? {
+        statusId: standing.statusId,
+        ...completionStamp(standing.status, standing.at),
+      }
+    : { statusId: standing.statusId };
+}
 
 export interface SyncRunCaseStatusAfterResultEditParams {
   testRunCaseId: number;
@@ -57,6 +178,10 @@ export interface SyncRunCaseStatusAfterResultEditParams {
  * Re-derives and persists `TestRunCases.statusId` (plus the iteration
  * counters, when parameterized) after a result's status was edited.
  *
+ * Only the result an iteration or case stands on speaks for it: editing an
+ * older attempt, or a tester's result that a later CI import overwrote,
+ * changes nothing here.
+ *
  * Must be called inside the same transaction as the result update.
  */
 export async function syncRunCaseStatusAfterResultEdit(
@@ -66,51 +191,30 @@ export async function syncRunCaseStatusAfterResultEdit(
   const { testRunCaseId, resultId, iterationId, statusId } = params;
 
   if (iterationId != null) {
-    // Parameterized path: the result belongs to one iteration, so re-point
-    // that iteration at the edited status and roll the case up from ALL live
-    // iterations — the same two steps `submit-result` performs on record.
-    const [editedStatus] = await tx.status.findMany({
-      where: { id: statusId },
-      select: { systemName: true },
-    });
-    const stamp = completionStamp(editedStatus);
-    await tx.testRunCaseIteration.update({
-      where: { id: iterationId },
-      data: stamp.isCompleted ? { statusId } : { statusId, ...stamp },
-    });
-    if (stamp.isCompleted) {
-      // An iteration that was not completed becomes completed now; one that
-      // already was keeps the time it had.
-      await tx.testRunCaseIteration.updateMany({
-        where: { id: iterationId, isCompleted: false },
-        data: stamp,
-      });
-    }
+    await restampIteration(tx, iterationId);
     await rollupRunCaseFromIterations(tx, testRunCaseId, statusId);
     return;
   }
 
-  // Legacy (non-parameterized) path: `submit-result` overwrites the case
-  // status on every submission, so the column always mirrors the most recent
-  // result. Editing an OLDER attempt must therefore leave it alone — only the
-  // latest result still speaks for the case.
-  const latest = await tx.testRunResults.findFirst({
-    where: { testRunCaseId, isDeleted: false },
-    orderBy: [{ executedAt: "desc" }, { id: "desc" }],
-    select: { id: true },
+  const runCase = await loadRunCase(tx, testRunCaseId);
+  if (!runCase) return;
+  const standing = await standingResult(tx, {
+    testRunCaseId,
+    testRunId: runCase.testRunId,
+    repositoryCaseId: runCase.repositoryCaseId,
   });
-  if (!latest || latest.id !== resultId) return;
+  if (!standing || standing.resultId !== resultId) return;
 
   await tx.testRunCases.update({
     where: { id: testRunCaseId },
-    data: { statusId },
+    data: runCaseData(runCase.testRun.testRunType, standing),
   });
 }
 
 /**
  * Re-derives `TestRunCases.statusId` after a result was soft-deleted or
- * restored, falling back to whatever live results remain — the previous
- * attempt, or "untested" (null) when the last one is gone.
+ * restored, falling back to whatever live result remains — the previous
+ * attempt, a CI result, or "untested" (null) when nothing is left.
  *
  * Unlike the edit path this is deliberately **skipped for automated runs**.
  * A manual edit states an explicit outcome for a specific result, so writing
@@ -130,54 +234,27 @@ export async function syncRunCaseStatusAfterResultRemoval(
 ): Promise<void> {
   const { testRunCaseId, iterationId } = params;
 
-  const runCase = await tx.testRunCases.findUnique({
-    where: { id: testRunCaseId },
-    select: { testRun: { select: { testRunType: true } } },
-  });
+  const runCase = await loadRunCase(tx, testRunCaseId);
   if (!runCase) return;
   if (isAutomatedTestRunType(runCase.testRun.testRunType)) return;
 
   if (iterationId != null) {
-    // Re-point the iteration at its newest surviving result, or clear it back
-    // to untested when the removal took the last one. Its completion follows
-    // the result it now stands on.
-    const latestForIteration = await tx.testRunResults.findFirst({
-      where: { iterationId, isDeleted: false },
-      orderBy: [{ executedAt: "desc" }, { id: "desc" }],
-      select: {
-        statusId: true,
-        executedAt: true,
-        status: { select: { systemName: true } },
-      },
-    });
-    await tx.testRunCaseIteration.update({
-      where: { id: iterationId },
-      data: latestForIteration
-        ? {
-            statusId: latestForIteration.statusId,
-            ...completionStamp(
-              latestForIteration.status,
-              latestForIteration.executedAt
-            ),
-          }
-        : { statusId: null, isCompleted: false, completedAt: null },
-    });
+    await restampIteration(tx, iterationId);
     await rollupRunCaseFromIterations(tx, testRunCaseId, null);
     return;
   }
 
-  const latest = await tx.testRunResults.findFirst({
-    where: { testRunCaseId, isDeleted: false },
-    orderBy: [{ executedAt: "desc" }, { id: "desc" }],
-    select: { statusId: true },
+  // Nothing left → back to untested. `TestRunCases.statusId` is nullable and
+  // null is what the run views already render as Untested/Pending, so this
+  // is the same state a never-executed case has.
+  const standing = await standingResult(tx, {
+    testRunCaseId,
+    testRunId: runCase.testRunId,
+    repositoryCaseId: runCase.repositoryCaseId,
   });
-
-  // No live result left → back to untested. `TestRunCases.statusId` is
-  // nullable and null is what the run views already render as
-  // Untested/Pending, so this is the same state a never-executed case has.
   await tx.testRunCases.update({
     where: { id: testRunCaseId },
-    data: { statusId: latest ? latest.statusId : null },
+    data: runCaseData(runCase.testRun.testRunType, standing),
   });
 }
 

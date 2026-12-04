@@ -97,34 +97,6 @@ export function IterationAwareTestRunCaseDetails({
   const viewerCanReadSensitive =
     (session?.user as { access?: string } | undefined)?.access === "ADMIN";
 
-  // Project Test-Run statuses (deduped via React Query with the same call
-  // in IterationResultPanel / IterationStatusLegendPopover). Used by
-  // handleResetIteration to find a target status without a custom endpoint.
-  const { data: projectStatuses } = useClientQueries(schema).status.useFindMany(
-    {
-      where: {
-        AND: [
-          { isEnabled: true },
-          { isDeleted: false },
-          { projects: { some: { projectId: innerProps.projectId } } },
-          { scope: { some: { scope: { name: "Test Run" } } } },
-        ],
-      },
-      orderBy: { order: "asc" },
-    }
-  );
-
-  // The reset result records the case version it applies to.
-  const { data: repositoryCase } = useClientQueries(
-    schema
-  ).repositoryCases.useFindFirst(
-    {
-      where: { id: innerProps.caseId, isDeleted: false },
-      select: { currentVersion: true },
-    },
-    { enabled: !!innerProps.caseId }
-  );
-
   // Iteration list — DO NOT include dataSetSnapshot here. The snapshot is
   // identical for every iteration row; including it duplicates the entire
   // payload N times and overflows Prisma's napi string buffer above ~1500
@@ -353,40 +325,12 @@ export function IterationAwareTestRunCaseDetails({
 
   const handleResetIteration = async (iterationId: number) => {
     try {
-      // Reset writes a new TestRunResults row with a "starting" status via
-      // the existing submit-result endpoint. Preserves the audit chain
-      // rather than destructively deleting the iteration's history.
-      //
-      // Status selection (no hardcoding): prefer a project status with
-      // systemName === "untested"; otherwise fall back to the first
-      // status in the project's configured order. If no statuses are
-      // available at all, surface an actionable error.
-      const list = projectStatuses ?? [];
-      const target =
-        list.find(
-          (s: { systemName?: string | null }) => s?.systemName === "untested"
-        ) ?? list[0];
-      if (!repositoryCase?.currentVersion) {
-        toast.error(t("overrideError"));
-        return;
-      }
-      if (!target) {
-        toast.error(t("overrideError"), {
-          description: t("iterationResetUntestedMissing"),
-        });
-        return;
-      }
-      const res = await apiFetch(`/api/test-runs/submit-result`, {
+      // Removes the results recorded on the iteration (to the trash, where
+      // they can be restored), so it returns to Pending.
+      const res = await apiFetch(`/api/test-runs/delete-result`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          testRunId,
-          testRunCaseId,
-          iterationId,
-          statusId: target.id,
-          attempt: 1,
-          testRunCaseVersion: repositoryCase.currentVersion,
-        }),
+        body: JSON.stringify({ iterationId }),
       });
       if (!res.ok) {
         toast.error(t("overrideError"));
@@ -397,6 +341,9 @@ export function IterationAwareTestRunCaseDetails({
       });
       await queryClient.invalidateQueries({
         queryKey: ["zenstack", "TestRunCases"],
+      });
+      await queryClient.invalidateQueries({
+        queryKey: ["zenstack", "TestRunResults"],
       });
     } catch {
       toast.error(t("overrideError"));
@@ -467,7 +414,7 @@ export function IterationAwareTestRunCaseDetails({
               rowIndex={activeIteration.rowIndex}
               total={totalIterations}
               status={activeIteration.status}
-              hasResult={activeIteration.isCompleted}
+              hasResult={activeIteration.status != null}
               isRunCompleted={isRunCompleted}
               canRecordResults={canAddEditResults}
               onPrevIteration={

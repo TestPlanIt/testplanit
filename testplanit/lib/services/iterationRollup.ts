@@ -15,8 +15,7 @@
  *
  *   1. No iterations have a recorded result
  *      → return the Untested status when an iteration holds it, otherwise
- *        the FIRST "untested" status (isCompleted=false, !isSuccess,
- *        !isFailure) ordered by `Status.order` asc.
+ *        null: the case has no status (Pending) until a result lands.
  *
  *   2. Any iteration has `isFailure=true`
  *      → among the failure-status iterations, return the statusId with the
@@ -91,26 +90,6 @@ function dominantStatusId(
   return bestId;
 }
 
-/**
- * Returns the lowest-`order` status whose flag triplet matches "untested"
- * (not completed, not success, not failure). Returns null if no such
- * status exists in the project.
- */
-function firstUntestedStatusId(
-  statusMap: Map<number, RollupStatus>
-): number | null {
-  let bestId: number | null = null;
-  let bestOrder = Number.POSITIVE_INFINITY;
-  for (const status of statusMap.values()) {
-    if (status.isCompleted || status.isSuccess || status.isFailure) continue;
-    if (status.order < bestOrder) {
-      bestId = status.id;
-      bestOrder = status.order;
-    }
-  }
-  return bestId;
-}
-
 export function computeWorstOfStatus(
   iterations: RollupIteration[],
   statusMap: Map<number, RollupStatus>
@@ -124,7 +103,7 @@ export function computeWorstOfStatus(
 
   // Rule 1: no recorded results. Any status still held is the Untested one.
   if (recorded.length === 0) {
-    return holdsStatus[0]?.statusId ?? firstUntestedStatusId(statusMap);
+    return holdsStatus[0]?.statusId ?? null;
   }
 
   // Rule 2: any failure → dominant failure status.

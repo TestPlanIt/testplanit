@@ -19,12 +19,18 @@ vi.mock("~/lib/db", () => ({
   baseDb: {
     user: { findUnique: vi.fn() },
     testRunResults: { findFirst: vi.fn() },
+    testRunCaseIteration: { findFirst: vi.fn() },
   },
 }));
 
 const { txMock } = vi.hoisted(() => ({
   txMock: {
-    testRunResults: { update: vi.fn(), findFirst: vi.fn() },
+    testRunResults: {
+      update: vi.fn(),
+      updateMany: vi.fn(),
+      findFirst: vi.fn(),
+    },
+    jUnitTestResult: { findFirst: vi.fn() },
     testRunCases: { update: vi.fn(), findUnique: vi.fn() },
     testRunCaseIteration: { update: vi.fn(), findMany: vi.fn() },
     status: { findMany: vi.fn() },
@@ -84,15 +90,23 @@ describe("Delete Result API Route", () => {
     mockUserCanMutateResults.mockResolvedValue(true);
     txMock.testRunResults.update.mockResolvedValue({ id: 468927 });
     txMock.testRunCases.findUnique.mockResolvedValue({
+      testRunId: 1,
+      repositoryCaseId: 55,
       testRun: { testRunType: "REGULAR" },
     });
+    txMock.jUnitTestResult.findFirst.mockResolvedValue(null);
   });
 
   it("soft-deletes the result and falls the case back to the surviving result", async () => {
     vi.mocked(baseDb.testRunResults.findFirst).mockResolvedValue(
       baseExisting as never
     );
-    txMock.testRunResults.findFirst.mockResolvedValue({ statusId: 3 });
+    txMock.testRunResults.findFirst.mockResolvedValue({
+      id: 468926,
+      statusId: 3,
+      status: { systemName: "failed" },
+      executedAt: new Date("2026-11-30T10:00:00Z"),
+    });
 
     const res = await POST(createRequest({ resultId: 468927 }));
 
@@ -164,6 +178,83 @@ describe("Delete Result API Route", () => {
 
     expect(res.status).toBe(404);
     expect(txMock.testRunResults.update).not.toHaveBeenCalled();
+  });
+
+  describe("resetting an iteration", () => {
+    const iteration = {
+      id: 500,
+      testRunCaseId: 850743,
+      testRunCase: baseExisting.testRunCase,
+    };
+
+    it("removes every live result on the iteration and returns it to Pending", async () => {
+      vi.mocked(baseDb.testRunCaseIteration.findFirst).mockResolvedValue(
+        iteration as never
+      );
+      txMock.testRunResults.findFirst.mockResolvedValue(null);
+      txMock.testRunCaseIteration.findMany.mockResolvedValue([
+        { statusId: null, status: null },
+      ]);
+      txMock.status.findMany.mockResolvedValue([]);
+
+      const res = await POST(createRequest({ iterationId: 500 }));
+
+      expect(res.status).toBe(200);
+      expect(baseDb.testRunCaseIteration.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            id: 500,
+            isDeleted: false,
+            testRunCase: { isDeleted: false },
+          },
+        })
+      );
+      expect(txMock.testRunResults.updateMany).toHaveBeenCalledWith({
+        where: { iterationId: 500, isDeleted: false },
+        data: { isDeleted: true },
+      });
+      expect(txMock.testRunResults.update).not.toHaveBeenCalled();
+      expect(txMock.testRunCaseIteration.update).toHaveBeenCalledWith({
+        where: { id: 500 },
+        data: { statusId: null, isCompleted: false, completedAt: null },
+      });
+    });
+
+    it("refuses on a completed run without writing", async () => {
+      vi.mocked(baseDb.testRunCaseIteration.findFirst).mockResolvedValue({
+        ...iteration,
+        testRunCase: {
+          ...iteration.testRunCase,
+          testRun: { ...iteration.testRunCase.testRun, isCompleted: true },
+        },
+      } as never);
+
+      const res = await POST(createRequest({ iterationId: 500 }));
+
+      expect(res.status).toBe(409);
+      expect(txMock.testRunResults.updateMany).not.toHaveBeenCalled();
+    });
+
+    it("refuses a caller without result permissions", async () => {
+      vi.mocked(baseDb.testRunCaseIteration.findFirst).mockResolvedValue(
+        iteration as never
+      );
+      mockUserCanMutateResults.mockResolvedValue(false);
+
+      const res = await POST(createRequest({ iterationId: 500 }));
+
+      expect(res.status).toBe(403);
+      expect(txMock.testRunResults.updateMany).not.toHaveBeenCalled();
+    });
+
+    it("404s for a missing or removed iteration", async () => {
+      vi.mocked(baseDb.testRunCaseIteration.findFirst).mockResolvedValue(null);
+
+      const res = await POST(createRequest({ iterationId: 500 }));
+
+      expect(res.status).toBe(404);
+      expect((await res.json()).code).toBe("ITERATION_NOT_FOUND");
+    });
   });
 
   it("rejects a malformed body", async () => {

@@ -210,7 +210,7 @@ export function IterationRow({
                 <Plus className="me-2 h-4 w-4" />
                 {t("iterationSkip")}
               </DropdownMenuItem>
-              {iteration.isCompleted && (
+              {iteration.status != null && (
                 <>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem

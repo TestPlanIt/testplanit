@@ -69,6 +69,7 @@ vi.mock("@/lib/db", () => {
     },
     jUnitTestResult: {
       create: vi.fn(),
+      update: vi.fn().mockResolvedValue({}),
     },
     jUnitTestStep: {
       create: vi.fn(),
@@ -1082,6 +1083,11 @@ describe("Test Results Import API Route", () => {
       expect(routeToIteration).toHaveBeenCalled();
       const callArgs = (routeToIteration as any).mock.calls[0][1];
       expect(callArgs.iterationIndex).toBe(2);
+      // The CI result is linked to the iteration it was routed to.
+      expect(baseDb.jUnitTestResult.update).toHaveBeenCalledWith({
+        where: { id: 400 },
+        data: { iterationId: 555 },
+      });
       // PARAM-07: the legacy TestRunCases.update path was NOT taken — the
       // router owns the rollup on the iteration path.
       expect(baseDb.testRunCases.update).not.toHaveBeenCalled();

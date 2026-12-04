@@ -10554,7 +10554,6 @@
     "iterationBulkReasonHelp": "Recorded on each result.",
     "iterationBulkSuccess": "{count, plural, =1 {# iteration} other {# iterations}} marked {action}",
     "iterationBulkError": "Could not mark iterations",
-    "iterationResetUntestedMissing": "Untested status not found",
     "datasetSourceLocal": "Local",
     "datasetSourceShared": "Shared",
     "datasetSharedRefBadge": "+ shared ref",
