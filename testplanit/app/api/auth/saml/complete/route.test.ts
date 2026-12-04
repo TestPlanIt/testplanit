@@ -30,6 +30,8 @@ const user = {
   passwordChangedAt: null,
   mustChangePassword: false,
   twoFactorEnabled: false,
+  isActive: true,
+  isDeleted: false,
 };
 
 function makeReq(token: string, callbackUrl = "/dashboard") {
@@ -156,6 +158,18 @@ describe("GET /api/auth/saml/complete — post-Okta session handoff", () => {
 
     expect(res.status).toBe(401);
     expect(db.user.findUnique).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["deactivated", { isActive: false }],
+    ["deleted", { isDeleted: true }],
+  ])("mints no session for a %s account", async (_label, flags) => {
+    (db.user.findUnique as any).mockResolvedValue({ ...user, ...flags });
+
+    const res = await GET(makeReq(tempToken()));
+
+    expect(res.status).toBe(403);
+    expect(res.cookies.get("next-auth.session-token")).toBeUndefined();
   });
 
   it("rejects an invalid/expired token with 401", async () => {

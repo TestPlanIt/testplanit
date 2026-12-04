@@ -51,6 +51,7 @@ export interface CachedSessionUser {
   isApi: boolean;
   passwordChangedAt: string | null; // ISO string
   isActive: boolean;
+  isDeleted: boolean;
 }
 
 type SelectedUser = Pick<
@@ -64,6 +65,7 @@ type SelectedUser = Pick<
   | "isApi"
   | "passwordChangedAt"
   | "isActive"
+  | "isDeleted"
 > & { userPreferences: UserPreferences | null };
 
 /**
@@ -101,6 +103,7 @@ export async function getCachedSessionUser(
       isApi: true,
       passwordChangedAt: true,
       isActive: true,
+      isDeleted: true,
       userPreferences: true,
     },
   });
@@ -134,6 +137,7 @@ export async function getCachedSessionUser(
       ? user.passwordChangedAt.toISOString()
       : null,
     isActive: user.isActive,
+    isDeleted: user.isDeleted,
   };
 
   // 4. Populate cache (best-effort)

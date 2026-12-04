@@ -185,6 +185,23 @@ describe("signIn callback treats passwordless-complete like the email provider",
     expect(allowed).toBe(false);
   });
 
+  it("rejects deleted users", async () => {
+    findUniqueMock.mockResolvedValue({
+      id: "user-1",
+      authMethod: "INTERNAL",
+      isActive: true,
+      isDeleted: true,
+      email: "user@example.com",
+      name: "User",
+    });
+    const allowed = await signInCallback({
+      user: signedInUser as any,
+      account: { provider: "passwordless-complete" } as any,
+    } as any);
+    expect(allowed).toBe(false);
+    expect(userUpdateMock).not.toHaveBeenCalled();
+  });
+
   it("upgrades INTERNAL users to BOTH, exactly as the email provider does", async () => {
     findUniqueMock.mockResolvedValue({
       id: "user-1",

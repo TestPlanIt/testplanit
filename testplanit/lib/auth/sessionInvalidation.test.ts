@@ -32,6 +32,12 @@ describe("isSessionEnded", () => {
     );
   });
 
+  it("ends the session of a deleted user regardless of auth method", () => {
+    expect(
+      isSessionEnded({}, { authMethod: "SSO", isActive: true, isDeleted: true })
+    ).toBe(true);
+  });
+
   it("ends a credential user's session when the password changed since issue", () => {
     expect(
       isSessionEnded(
