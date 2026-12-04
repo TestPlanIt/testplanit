@@ -315,7 +315,7 @@ async function getBatchRegularRunSummaries(
     GROUP BY trc."testRunId"
   `;
 
-  // Get pending case estimates for all test runs in one query
+  // Estimates of the cases still to run (no status, or the Untested status)
   const estimateResults = await baseDb.$queryRaw<
     Array<{ testRunId: number; totalEstimate: bigint | null }>
   >`
@@ -324,10 +324,10 @@ async function getBatchRegularRunSummaries(
       COALESCE(SUM(COALESCE(rc.estimate, 0)), 0) as "totalEstimate"
     FROM "TestRunCases" trc
     JOIN "RepositoryCases" rc ON trc."repositoryCaseId" = rc.id
-    LEFT JOIN "TestRunResults" trr ON trr."testRunCaseId" = trc.id AND trr."isDeleted" = false
+    LEFT JOIN "Status" es ON es.id = trc."statusId"
     WHERE trc."testRunId" = ANY(${testRunIds})
       AND trc."isDeleted" = false
-      AND trr.id IS NULL
+      AND (es.id IS NULL OR es."systemName" = ${UNTESTED_STATUS_SYSTEM_NAME})
     GROUP BY trc."testRunId"
   `;
 

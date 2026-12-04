@@ -172,10 +172,16 @@ describe("getTestRunSegments", () => {
     const [strings, ...values] = mockQueryRaw.mock.calls[1];
     const sql = (strings as string[]).join("?");
     expect(sql).toMatch(
-      /BOOL_OR\(\s+trr\.id IS NULL\s+OR s\.id IS NULL\s+OR s\."systemName" = \?\s+\) as "hasPendingCases"/
+      /BOOL_OR\(\s+res\."resultCount" = 0\s+OR s\.id IS NULL\s+OR s\."systemName" = \?\s+\) as "hasPendingCases"/
     );
-    expect(values.filter((value) => value === "untested")).toHaveLength(2);
-    expect(sql).toContain('COUNT(DISTINCT trc.id) as "statusCaseCount"');
+    // The estimate follows the status, not the presence of a result.
+    expect(sql).toMatch(
+      /WHEN s\.id IS NULL OR s\."systemName" = \?\s+THEN COALESCE\(rc\.estimate, 0\)/
+    );
+    expect(values.filter((value) => value === "untested")).toHaveLength(3);
+    // Results are summed per case before grouping, so a case counts once.
+    expect(sql).toContain("LEFT JOIN LATERAL");
+    expect(sql).not.toMatch(/LEFT JOIN "TestRunResults"/);
     expect(
       segments.map((segment) => [
         segment.statusName,

@@ -189,6 +189,21 @@ describe("Test Run Summaries (Batch) API Route", () => {
       expect(Object.keys(data.summaries).length).toBeGreaterThan(0);
     });
 
+    it("sums the estimates of the cases still to run, whether or not they hold a result", async () => {
+      const request = createRequest({ testRunIds: "1,2" });
+      await GET(request);
+
+      const call = (baseDb.$queryRaw as any).mock.calls.find((args: any[]) =>
+        (args[0] as string[]).join("?").includes('"totalEstimate"')
+      );
+      expect(call).toBeDefined();
+      const [strings, ...values] = call;
+      const sql = (strings as string[]).join("?");
+      expect(sql).toContain('AND (es.id IS NULL OR es."systemName" = ?)');
+      expect(sql).not.toContain("TestRunResults");
+      expect(values).toContain("untested");
+    });
+
     // A run-case with no status has never been executed: Pending while its
     // run is open, Untested once the run is completed and locked.
     it("labels never-executed cases Pending on open runs and Untested on completed runs", async () => {
