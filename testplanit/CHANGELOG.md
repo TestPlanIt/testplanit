@@ -1,3 +1,9 @@
+## [1.2.33](https://github.com/TestPlanIt/testplanit/compare/v1.2.32...v1.2.33) (2026-12-04)
+
+### Bug Fixes
+
+* **security:** check project access and job ownership on API routes and model API pre-checks ([a304e3a](https://github.com/TestPlanIt/testplanit/commit/a304e3a19e8ed732bdbafb74b842d2d6d746a1e3))
+
 ## [1.2.32](https://github.com/TestPlanIt/testplanit/compare/v1.2.31...v1.2.32) (2026-12-04)
 
 ### Bug Fixes
