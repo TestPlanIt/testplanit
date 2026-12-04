@@ -101,6 +101,9 @@ const queryRaw = vi.fn(
         .filter((id) => ids.includes(id))
         .map((id) => ({ id }));
     }
+    if (sql.startsWith('UPDATE "TestRunResults" SET "executedAt" = now()')) {
+      return (values[0] as number[]).map((id) => ({ id }));
+    }
     if (sql.startsWith('SELECT r.id, p."editResultsDurationSeconds"')) {
       return data.resultWindows.filter((row) =>
         (values[0] as number[]).includes(row.id)
@@ -577,6 +580,29 @@ describe("writeGatePlugin", () => {
         [old]
       );
       await check(gateFor(), "TestRunResults", "create", [old]);
+      expect(queryRaw).not.toHaveBeenCalled();
+    });
+
+    it("gives a result recorded as in the future the current time when it is created", async () => {
+      const soon = new Date(Date.now() + 30_000);
+      const nextYear = new Date(Date.now() + 365 * 86_400_000);
+      await check(gateFor(), "TestRunResults", "create", [
+        { id: 3, executedAt: new Date() },
+        { id: 4, executedAt: soon },
+        { id: 5, executedAt: nextYear },
+        { id: 6, executedAt: nextYear.toISOString() },
+      ]);
+
+      expect(queries).toEqual([
+        'UPDATE "TestRunResults" SET "executedAt" = now() WHERE id = ANY(?::int[]) AND "executedAt" > now() RETURNING id',
+      ]);
+      expect(queryRaw.mock.calls[0].slice(1)).toEqual([[5, 6]]);
+    });
+
+    it("leaves the recorded time of a system administrator's new result as given", async () => {
+      await check(gateFor("ADMIN"), "TestRunResults", "create", [
+        { id: 5, executedAt: new Date(Date.now() + 365 * 86_400_000) },
+      ]);
       expect(queryRaw).not.toHaveBeenCalled();
     });
   });
@@ -1174,7 +1200,10 @@ describe("writeGatePlugin", () => {
         resolvedCreateStates: new Set([`${scope}:10:1`]),
       });
 
-      expect(await create(gateFor(), "TestRunResults")).not.toHaveBeenCalled();
+      expect(await create(gateFor(), "TestRunResults")).toHaveBeenCalled();
+      expect(
+        await create(gateFor("ADMIN"), "TestRunResults")
+      ).not.toHaveBeenCalled();
       expect(
         await create(gateFor("ADMIN"), "RepositoryCases")
       ).not.toHaveBeenCalled();

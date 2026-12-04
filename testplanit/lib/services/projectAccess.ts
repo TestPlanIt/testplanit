@@ -56,6 +56,38 @@ export async function readableIssueIds(
 }
 
 /**
+ * Whether the user may read from a tracker over an integration's connection:
+ * search its issues, list its users, sprints or fields. Those reads run on
+ * credentials that are not the user's own, so they are for people who can
+ * open a project that uses the integration. A system admin may use any.
+ */
+export async function userCanUseIntegration(
+  user: { id: string },
+  integrationId: number
+): Promise<boolean> {
+  const fullUser = await getUserWithRole(user.id);
+  if (!fullUser || fullUser.access === "NONE") return false;
+  if (fullUser.access === "ADMIN") return true;
+
+  const authDb = await getAuthDb(fullUser);
+  return opensProjectUsingIntegration(authDb, integrationId);
+}
+
+async function opensProjectUsingIntegration(
+  authDb: Awaited<ReturnType<typeof getAuthDb>>,
+  integrationId: number
+): Promise<boolean> {
+  const project = await authDb.projects.findFirst({
+    where: {
+      isDeleted: false,
+      projectIntegrations: { some: { integrationId, isActive: true } },
+    },
+    select: { id: true },
+  });
+  return project !== null;
+}
+
+/**
  * Whether the user may read one issue live from its tracker, which is done
  * with the integration's stored credentials. Yes for an issue TestPlanIt
  * already holds and the Issue access rules let them read, and for anyone who
@@ -87,12 +119,5 @@ export async function userCanReadTrackerIssue(
   });
   if (stored) return true;
 
-  const project = await authDb.projects.findFirst({
-    where: {
-      isDeleted: false,
-      projectIntegrations: { some: { integrationId, isActive: true } },
-    },
-    select: { id: true },
-  });
-  return project !== null;
+  return opensProjectUsingIntegration(authDb, integrationId);
 }

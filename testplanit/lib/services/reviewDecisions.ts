@@ -159,6 +159,19 @@ export async function decideReviewRequest(
     throw new Error("Review request already decided");
   }
 
+  // A decision is for a record of the request's own project. A request that
+  // names a record of another project, or none, is not one to decide.
+  const entityProjectId = await loadEntityProjectId(
+    req.entityType as "CASE" | "RUN" | "SESSION",
+    req.entityId
+  );
+  if (entityProjectId !== req.projectId) {
+    throw new ORMError(
+      ORMErrorReason.NOT_FOUND,
+      "No record found for the review request in its project"
+    );
+  }
+
   const isDirectAssignee =
     req.assigneeUserId !== null && req.assigneeUserId === userId;
 
@@ -485,6 +498,20 @@ export async function decideReviewRequest(
   return baseDb.reviewRequest.findUniqueOrThrow({
     where: { id: reviewRequestId },
   });
+}
+
+async function loadEntityProjectId(
+  entityType: "CASE" | "RUN" | "SESSION",
+  entityId: number
+): Promise<number | null> {
+  const where = { where: { id: entityId }, select: { projectId: true } };
+  const row =
+    entityType === "CASE"
+      ? await baseDb.repositoryCases.findUnique(where)
+      : entityType === "RUN"
+        ? await baseDb.testRuns.findUnique(where)
+        : await baseDb.sessions.findUnique(where);
+  return row?.projectId ?? null;
 }
 
 async function loadEntityName(

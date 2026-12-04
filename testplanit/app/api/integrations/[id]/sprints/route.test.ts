@@ -9,6 +9,10 @@ vi.mock("~/server/auth", () => ({
   authOptions: {},
 }));
 
+vi.mock("~/lib/services/projectAccess", () => ({
+  userCanUseIntegration: vi.fn(),
+}));
+
 vi.mock("@/lib/db", () => ({
   baseDb: {
     integration: { findUnique: vi.fn() },
@@ -25,6 +29,7 @@ vi.mock("@/lib/integrations/IntegrationManager", () => ({
 import { IntegrationManager } from "@/lib/integrations/IntegrationManager";
 import { baseDb } from "@/lib/db";
 import { getServerSession } from "next-auth/next";
+import { userCanUseIntegration } from "~/lib/services/projectAccess";
 import { RefreshTokenRevokedError } from "~/lib/integrations/errors";
 
 import { GET } from "./route";
@@ -41,6 +46,7 @@ describe("GET /api/integrations/[id]/sprints", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(userCanUseIntegration).mockResolvedValue(true);
     vi.mocked(getServerSession).mockResolvedValue({
       user: { id: "user-1" },
     } as any);
@@ -52,6 +58,16 @@ describe("GET /api/integrations/[id]/sprints", () => {
     vi.mocked(IntegrationManager.getInstance).mockReturnValue({
       getAdapter,
     } as any);
+  });
+
+  it("answers 404 to a caller who can open no project that uses the integration", async () => {
+    vi.mocked(userCanUseIntegration).mockResolvedValue(false);
+
+    const response = await call("7", "?projectKey=PROJ");
+
+    expect(response.status).toBe(404);
+    expect(vi.mocked(userCanUseIntegration).mock.calls[0][1]).toBe(7);
+    expect(getAdapter).not.toHaveBeenCalled();
   });
 
   it("rejects an unauthenticated caller", async () => {
