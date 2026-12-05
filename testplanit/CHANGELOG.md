@@ -1,3 +1,15 @@
+## [1.2.36](https://github.com/TestPlanIt/testplanit/compare/v1.2.35...v1.2.36) (2026-12-05)
+
+### Bug Fixes
+
+* **api:** read model API requests the way their handler decodes them ([8721595](https://github.com/TestPlanIt/testplanit/commit/8721595f5e0d90511d523fa6d14770cb2fabf33a))
+* lock completed runs, mask sensitive dataset values and tighten AI model handling ([6c13ce2](https://github.com/TestPlanIt/testplanit/commit/6c13ce2fa15d9d6cb66db03a73ef5899752d1cdb))
+* **results:** keep step results inside their result's edit window ([7c99dca](https://github.com/TestPlanIt/testplanit/commit/7c99dca4977c0a52098bab080171561cbe2b556b))
+
+### Enhancements
+
+* **api:** add submitTestResult to the API client ([06f8d5a](https://github.com/TestPlanIt/testplanit/commit/06f8d5a2625553a2c09fbea386974f55fca543bf))
+
 ## [1.2.35](https://github.com/TestPlanIt/testplanit/compare/v1.2.34...v1.2.35) (2026-12-05)
 
 ### Bug Fixes
