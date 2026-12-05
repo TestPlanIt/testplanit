@@ -1,3 +1,30 @@
+## [1.3.0-beta.26](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.25...v1.3.0-beta.26) (2026-12-05)
+
+### Bug Fixes
+
+* **auth:** refuse deleted accounts at sign-in and end sessions whose account is deleted or gone ([193dbdd](https://github.com/TestPlanIt/testplanit/commit/193dbdd5445f98db19f78cf1e3db2be1ef1d044b))
+* **duplicates:** show the run where a case last had a result ([0b53144](https://github.com/TestPlanIt/testplanit/commit/0b5314472127cb23e2daaa339ab5606fd9e412b9))
+* **import:** leave a Testmo test with no status instead of Untested ([3b8b56d](https://github.com/TestPlanIt/testplanit/commit/3b8b56d9abc52110e802b551b3c8984cdeb9f4b9))
+* **matrix:** label the grey not-run entry "Not run" ([df75ed3](https://github.com/TestPlanIt/testplanit/commit/df75ed38771a05a6e170c064d42f95ed06722c18))
+* **mcp:** count cases recorded as Untested in the untested figure of run and milestone rollups ([d4b05f9](https://github.com/TestPlanIt/testplanit/commit/d4b05f924b16d9d6607d3ef70749811c78d95a7e))
+* **mcp:** read run cases recorded as Untested as untested ([6b358a2](https://github.com/TestPlanIt/testplanit/commit/6b358a28d30310e6e8059dcffc365bc4a70aa1b7))
+* **milestones:** count each case once in the milestone summary ([016afaf](https://github.com/TestPlanIt/testplanit/commit/016afaf3c4d032def2778557cfbbc68336c2cfd7))
+* **reports:** skip deleted results and settle ties when picking a case's latest result ([92defba](https://github.com/TestPlanIt/testplanit/commit/92defbaa151c31ceb6a70aa41dbfab3596e0320e))
+* **runs:** complete an iteration only when a real result stands on it ([6a1cada](https://github.com/TestPlanIt/testplanit/commit/6a1cada43b4af398aa0826e303c4ab4f3c2cd489))
+* **runs:** count cases recorded as Untested in the estimated time remaining ([1b39214](https://github.com/TestPlanIt/testplanit/commit/1b39214a829498e7a4035141d97c7cb8d3255125))
+* **runs:** keep a case recorded as Untested on a hybrid run in its assignee's work ([e8c1c8e](https://github.com/TestPlanIt/testplanit/commit/e8c1c8e6ed9ffcd9d693c444db6cd98422871dbd))
+* **runs:** keep a hybrid run case in its assignee's work after its only result is deleted ([d7602f3](https://github.com/TestPlanIt/testplanit/commit/d7602f3933ca90a1a1cba0758abec9465d6be697))
+* **runs:** keep an iteration on its newest result, tester or CI ([401f2cb](https://github.com/TestPlanIt/testplanit/commit/401f2cbff29d43b580591f1e68151e743046c9cf))
+* **runs:** keep an iteration recorded as Untested from outvoting a real outcome ([669b05e](https://github.com/TestPlanIt/testplanit/commit/669b05eeb4848ab82d3e2d47380da1b4ceadcb3f))
+* **runs:** leave a case not completed when Untested is recorded on a hybrid run ([ed119ca](https://github.com/TestPlanIt/testplanit/commit/ed119caf1776112859af2d0aefde0f366b8363e8))
+* **runs:** read Pending and Untested the same way in reports, alerts, forecasts and milestones ([9cc1d43](https://github.com/TestPlanIt/testplanit/commit/9cc1d439e212424f330a18b1bdfb15767265bf45))
+* **runs:** refresh the case header and result history after resetting an iteration ([4679046](https://github.com/TestPlanIt/testplanit/commit/4679046c765746c5f17e8ef2274f0c5cf03526f1))
+* **runs:** show a case's latest result in the run list's status bar tooltip ([c71d61f](https://github.com/TestPlanIt/testplanit/commit/c71d61f344ee6333e49322c8e2c0f38911c88af3))
+* **runs:** show a result's existing attachments in the Edit Result dialog ([e167f3d](https://github.com/TestPlanIt/testplanit/commit/e167f3d04514ba53ad813b27f4c258f4fd8dc18b)), closes [#807](https://github.com/TestPlanIt/testplanit/issues/807)
+* **security:** apply review, completion and edit-window checks to every model API write ([682bf83](https://github.com/TestPlanIt/testplanit/commit/682bf830c49e06a387b7bce931f33f36be933664))
+* **security:** check project access and job ownership on API routes and model API pre-checks ([8944b63](https://github.com/TestPlanIt/testplanit/commit/8944b6327f714ffbf2524cb2cd0c699d3dbf2e67))
+* **security:** limit tracker lookups to users of the integration and lock review request targets and result times ([c122321](https://github.com/TestPlanIt/testplanit/commit/c122321432141d3c8fffe6e75b3f91ae184f5c68))
+
 ## [1.3.0-beta.25](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.24...v1.3.0-beta.25) (2026-12-03)
 
 ### Features
