@@ -190,6 +190,9 @@ const nextConfig: NextConfig = {
     "@zenstackhq/orm",
     "@zenstackhq/plugin-policy",
     "@zenstackhq/server",
+    // The model API route decodes requests with the SuperJSON the handler
+    // uses, which only an external copy shares.
+    "superjson",
     "kysely",
     "test-results-parser",
     "jspdf",

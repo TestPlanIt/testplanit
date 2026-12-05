@@ -225,6 +225,7 @@
     "stacktrace-parser": "^0.1.11",
     "stream-chain": "^4.4.2",
     "stream-json": "^3.9.0",
+    "superjson": "^2.2.6",
     "swagger-ui-react": "^5.36.0",
     "tailwind-merge": "^3.7.3",
     "test-results-parser": "^0.4.7",

@@ -1,3 +1,5 @@
+import { cloneModelApiArgs } from "~/lib/api/modelApiArgs";
+
 /**
  * The user relation each model's create fills from the authenticated actor
  * when the request leaves it out, and the scalar foreign key behind it.
@@ -31,7 +33,7 @@ export function injectUserFields(
   if (!fieldsToInject || fieldsToInject.length === 0) return body;
   if (operation !== "create" && operation !== "upsert") return body;
 
-  const newBody = JSON.parse(JSON.stringify(body));
+  const newBody = cloneModelApiArgs(body);
   const dataToModify = operation === "create" ? newBody.data : newBody.create;
 
   if (dataToModify) {

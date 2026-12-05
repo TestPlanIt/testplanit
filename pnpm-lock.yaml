@@ -971,6 +971,9 @@ importers:
       stream-json:
         specifier: ^3.9.0
         version: 3.9.0
+      superjson:
+        specifier: ^2.2.6
+        version: 2.2.7
       swagger-ui-react:
         specifier: ^5.36.0
         version: 5.36.0(@types/react@19.3.3)(debug@4.3.7(supports-color@10.2.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)

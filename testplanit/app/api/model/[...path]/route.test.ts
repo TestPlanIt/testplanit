@@ -3451,3 +3451,143 @@ describe("model API write gate frame", () => {
     expect(framesSeen).toEqual([signedInFrame]);
   });
 });
+
+describe("ZenStack chokepoint reads the args the handler runs", () => {
+  function makeRequest(
+    method: string,
+    url: string,
+    body?: unknown
+  ): NextRequest {
+    const headers = new Headers();
+    headers.set("content-type", "application/json");
+    const json = body === undefined ? "" : JSON.stringify(body);
+    return {
+      method,
+      headers,
+      url,
+      clone() {
+        return this;
+      },
+      async text() {
+        return json;
+      },
+    } as unknown as NextRequest;
+  }
+
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    const { getServerAuthSession } = await import("~/server/auth");
+    (getServerAuthSession as any).mockResolvedValue({
+      user: { id: "user-1", email: "u@e.com", name: "U", access: "ADMIN" },
+    });
+    const { extractBearerToken } = await import("~/lib/api-token-auth");
+    (extractBearerToken as any).mockReturnValue(null);
+    baseHandlerMock.mockClear();
+    baseHandlerMock.mockResolvedValue(
+      new Response(JSON.stringify({ data: { id: 7 } }), { status: 200 })
+    );
+  });
+
+  it("refuses an issue hard delete that only the serialization metadata adds", async () => {
+    const { PATCH } = await import("./route");
+    const res = await PATCH(
+      makeRequest("PATCH", "http://localhost:3000/api/model/testRuns/update", {
+        where: { id: 1 },
+        data: { issues: { connect: { id: 2 } } },
+        meta: {
+          serialization: {
+            referentialEqualities: {
+              "data.issues.connect": ["data.issues.delete"],
+            },
+          },
+        },
+      }),
+      { params: Promise.resolve({ path: ["testRuns", "update"] }) }
+    );
+
+    expect(res.status).toBe(403);
+    expect((await res.json()).error.code).toBe("ISSUE_HARD_DELETE_FORBIDDEN");
+    expect(baseHandlerMock).not.toHaveBeenCalled();
+  });
+
+  it("sends the handler the decoded args, encoded again", async () => {
+    const { decodeModelApiArgs } = await import("~/lib/api/modelApiArgs");
+    const { PATCH } = await import("./route");
+    await PATCH(
+      makeRequest("PATCH", "http://localhost:3000/api/model/tags/update", {
+        where: { id: 3 },
+        data: { name: "x", createdAt: "2026-01-02T00:00:00.000Z" },
+        meta: {
+          serialization: {
+            values: { "data.createdAt": ["Date"], "where.id": ["undefined"] },
+          },
+        },
+      }),
+      { params: Promise.resolve({ path: ["tags", "update"] }) }
+    );
+
+    const forwarded = (
+      baseHandlerMock.mock.calls[0] as unknown[]
+    )[0] as Request;
+    expect(decodeModelApiArgs(JSON.parse(await forwarded.text()))).toEqual({
+      where: { id: undefined },
+      data: { name: "x", createdAt: new Date("2026-01-02T00:00:00.000Z") },
+    });
+  });
+
+  it.each([
+    [
+      "metadata it cannot apply",
+      {
+        data: { a: 1 },
+        meta: { serialization: { values: { "data.a": ["no-such-type"] } } },
+      },
+    ],
+    ["a body that is not JSON", "{not json"],
+  ])(
+    "refuses a payload with %s instead of passing it on unchecked",
+    async (_label, body) => {
+      const { PATCH } = await import("./route");
+      const req = makeRequest(
+        "PATCH",
+        "http://localhost:3000/api/model/tags/update",
+        {}
+      );
+      (req as any).text = async () =>
+        typeof body === "string" ? body : JSON.stringify(body);
+      const res = await PATCH(req, {
+        params: Promise.resolve({ path: ["tags", "update"] }),
+      });
+
+      expect(res.status).toBe(400);
+      expect(baseHandlerMock).not.toHaveBeenCalled();
+    }
+  );
+
+  it("sends a delete its q encoded again, with no separate meta parameter", async () => {
+    const { decodeModelApiQuery } = await import("~/lib/api/modelApiArgs");
+    const { DELETE } = await import("./route");
+    const q = encodeURIComponent(JSON.stringify({ where: { id: 4 } }));
+    const meta = encodeURIComponent(
+      JSON.stringify({
+        serialization: { values: { "where.id": ["undefined"] } },
+      })
+    );
+    await DELETE(
+      makeRequest(
+        "DELETE",
+        `http://localhost:3000/api/model/tags/delete?q=${q}&meta=${meta}`
+      ),
+      { params: Promise.resolve({ path: ["tags", "delete"] }) }
+    );
+
+    const forwarded = (
+      baseHandlerMock.mock.calls[0] as unknown[]
+    )[0] as Request;
+    const params = new URL(forwarded.url).searchParams;
+    expect(params.get("meta")).toBeNull();
+    expect(decodeModelApiQuery(params.get("q")!, null)).toEqual({
+      where: { id: undefined },
+    });
+  });
+});
