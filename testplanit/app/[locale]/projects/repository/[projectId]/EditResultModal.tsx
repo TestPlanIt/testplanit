@@ -46,6 +46,7 @@ import { useProjectPermissions } from "~/hooks/useProjectPermissions";
 import {
   deleteTestRunResult,
   editTestRunResult,
+  type EditTestRunResultInput,
   isEditWindowExpiredResultError,
   isIssueRequiredOnFailureSubmitResultError,
   isJustificationRequiredSubmitResultError,
@@ -769,10 +770,6 @@ export function EditResultModal({
     useClientQueries(schema).attachments.useCreate();
   const { mutateAsync: updateAttachments } =
     useClientQueries(schema).attachments.useUpdate();
-  const { mutateAsync: updateTestRunStepResults } =
-    useClientQueries(schema).testRunStepResults.useUpdate();
-  const { mutateAsync: createTestRunStepResults } =
-    useClientQueries(schema).testRunStepResults.useCreate();
 
   const _handleStatusChange = (statusId: number) => {
     form.setValue("statusId", statusId);
@@ -963,8 +960,7 @@ export function EditResultModal({
 
     try {
       // One operationId for the whole edit so the edit-result write and the
-      // step-result writes group together (run name/project inherited by the
-      // steps).
+      // attachment writes group together.
       beginOperation();
       // Parse elapsed time back to seconds
       let elapsedInSeconds: number | null = null;
@@ -992,9 +988,54 @@ export function EditResultModal({
         })
         .filter((fv): fv is { fieldId: number; value: string } => fv !== null);
 
+      // Step results are updated or added with the result, in the same
+      // request.
+      const existingStepResults =
+        existingResult?.find((r) => r.id === Number(resultId))?.stepResults ??
+        [];
+      const stepResults: EditTestRunResultInput["stepResults"] = [];
+      for (const step of steps) {
+        const prefix = `step_${step.id.toString()}_`;
+        const stepStatusId = (values as any)[`${prefix}statusId`];
+        const statusId =
+          stepStatusId && !isNaN(parseInt(stepStatusId))
+            ? parseInt(stepStatusId)
+            : undefined;
+        const stepNotes = (values as any)[`${prefix}notes`];
+        const stepEvidence = (values as any)[`${prefix}evidence`];
+        const stepElapsed = (values as any)[`${prefix}elapsed`];
+        const duration = stepElapsed ? parseDuration(stepElapsed) : null;
+        const elapsed = duration === null ? null : Math.round(duration / 1000);
+        const issueIds = selectedStepIssues[step.id] || [];
+        const existingStepResult = existingStepResults.find(
+          (sr) => sr.stepId === step.id
+        );
+
+        if (existingStepResult) {
+          stepResults.push({
+            id: existingStepResult.id,
+            stepId: step.id,
+            statusId,
+            notes: stepNotes,
+            evidence: stepEvidence,
+            elapsed,
+            issueIds,
+          });
+        } else if (statusId !== undefined) {
+          stepResults.push({
+            stepId: step.id,
+            statusId,
+            notes: stepNotes || emptyEditorContent,
+            evidence: stepEvidence || {},
+            elapsed,
+            issueIds,
+          });
+        }
+      }
+
       // Update the result through the guarded endpoint (edit window, required
       // fields, and flip justification are enforced server-side, atomically
-      // with the result + field-value writes).
+      // with the result, field-value and step-result writes).
       const result = await editTestRunResult({
         resultId: Number(resultId),
         statusId: parseInt(values.statusId as any as string),
@@ -1002,8 +1043,8 @@ export function EditResultModal({
         elapsed: elapsedInSeconds,
         testRunCaseVersion: repositoryCase.currentVersion,
         issueIds: selectedMainIssues,
-        stepIssueCount: Object.values(selectedStepIssues).flat().length,
         fieldValues: resultFieldValues,
+        stepResults,
       });
 
       if (!result) {
@@ -1027,68 +1068,6 @@ export function EditResultModal({
           updateAttachments({ where: { id }, data: { isDeleted: true } })
         ),
       ]);
-
-      // Update step results
-      if (steps.length > 0) {
-        for (const step of steps) {
-          const stepId = step.id.toString();
-          const stepStatusId = (values as any)[`step_${stepId}_statusId`];
-          const stepNotes = (values as any)[`step_${stepId}_notes`];
-          const stepEvidence = (values as any)[`step_${stepId}_evidence`];
-          const stepElapsed = (values as any)[`step_${stepId}_elapsed`];
-
-          // Calculate elapsed time for step
-          let stepElapsedInSeconds: number | null = null;
-          if (stepElapsed) {
-            const duration = parseDuration(stepElapsed);
-            if (duration !== null) {
-              stepElapsedInSeconds = Math.round(duration / 1000);
-            }
-          }
-
-          // Find existing step result from the existingResult
-          const existingStepResult = existingResult
-            ?.find((r) => r.id === Number(resultId))
-            ?.stepResults?.find((sr) => sr.stepId === step.id);
-
-          if (existingStepResult) {
-            // Update existing step result
-            const updateStepData: any = {
-              notes: stepNotes,
-              evidence: stepEvidence,
-              elapsed: stepElapsedInSeconds,
-              issues: {
-                set: (selectedStepIssues[step.id] || []).map((id) => ({ id })),
-              },
-            };
-            if (stepStatusId && !isNaN(parseInt(stepStatusId))) {
-              updateStepData.statusId = parseInt(stepStatusId);
-            }
-
-            await updateTestRunStepResults({
-              where: { id: existingStepResult.id },
-              data: updateStepData,
-            });
-          } else if (stepStatusId && !isNaN(parseInt(stepStatusId))) {
-            // Create new step result only if a valid status ID is provided
-            await createTestRunStepResults({
-              data: {
-                testRunResultId: result.id,
-                stepId: step.id,
-                statusId: parseInt(stepStatusId),
-                notes: stepNotes || emptyEditorContent,
-                evidence: stepEvidence || {},
-                elapsed: stepElapsedInSeconds,
-                issues: {
-                  connect: (selectedStepIssues[step.id] || []).map((id) => ({
-                    id,
-                  })),
-                },
-              },
-            });
-          }
-        }
-      }
 
       // Field values were written atomically by the edit-result endpoint above.
 
@@ -1228,7 +1207,10 @@ export function EditResultModal({
                   onValueChange={(val: string) => field.onChange(Number(val))}
                   value={field.value?.toString() || ""}
                 >
-                  <SelectTrigger className="w-full">
+                  <SelectTrigger
+                    className="w-full"
+                    data-testid={`edit-step-status-${stepId}`}
+                  >
                     <SelectValue
                       placeholder={tCommon("placeholders.selectStatus")}
                     />

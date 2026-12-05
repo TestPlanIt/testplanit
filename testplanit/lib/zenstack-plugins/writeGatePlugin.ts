@@ -3,7 +3,7 @@
 // The checks a write through the model API (/api/model) has to pass that the
 // access rules cannot express: who may complete a run or a session, which
 // workflow state changes need an approved review, and how long a recorded
-// result can still be edited or deleted.
+// result and its step results can still be edited or deleted.
 //
 // They run here, on the rows a statement changed, and not on the request,
 // because one row can be reached by many requests: the model's own update,
@@ -72,12 +72,14 @@ const COMPLETION_CHECKED: Record<
 };
 
 const RESULT_MODEL = "TestRunResults";
+const STEP_RESULT_MODEL = "TestRunStepResults";
 
 const ADMIN_ACCESS = "ADMIN";
 
 function isCheckedModel(model: string): boolean {
   return (
     model === RESULT_MODEL ||
+    model === STEP_RESULT_MODEL ||
     STATE_CHECKED[model] !== undefined ||
     COMPLETION_CHECKED[model] !== undefined
   );
@@ -188,14 +190,16 @@ function updateIsChecked(
   if (COMPLETION_CHECKED[model] && columns.has("isCompleted")) return true;
   if (gate.actorAccess === ADMIN_ACCESS) return false;
   if (STATE_CHECKED[model] && columns.has("stateId")) return true;
-  return model === RESULT_MODEL;
+  return model === RESULT_MODEL || model === STEP_RESULT_MODEL;
 }
 
 function createIsChecked(gate: ModelApiWriteGate, model: string): boolean {
   return (
     COMPLETION_CHECKED[model] !== undefined ||
     (gate.actorAccess !== ADMIN_ACCESS &&
-      (STATE_CHECKED[model] !== undefined || model === RESULT_MODEL))
+      (STATE_CHECKED[model] !== undefined ||
+        model === RESULT_MODEL ||
+        model === STEP_RESULT_MODEL))
   );
 }
 
@@ -205,6 +209,7 @@ const LOCKED_TABLES: Record<string, string> = {
   TestRuns: '"TestRuns"',
   Sessions: '"Sessions"',
   [RESULT_MODEL]: '"TestRunResults"',
+  [STEP_RESULT_MODEL]: '"TestRunStepResults"',
 };
 
 const keyColumnsByTable = new Map<string, Set<string>>();
@@ -266,6 +271,9 @@ async function lockRows(
 
 /** Locked before-images of the updates in flight, per frame and statement. */
 const lockedBefore = new WeakMap<ModelApiWriteGate, Map<unknown, Row[]>>();
+
+/** Results created in the frame: their step results are part of recording. */
+const createdResults = new WeakMap<ModelApiWriteGate, Set<number>>();
 
 async function loadConfig(tx: Tx, keys: string[]) {
   const rows = await tx.$queryRaw<Array<{ key: string; value: unknown }>>`
@@ -537,20 +545,15 @@ async function checkStateChanges(
   }
 }
 
-async function checkResultEdits(
-  gate: ModelApiWriteGate,
-  after: Row[],
-  before: Map<unknown, Row>,
-  tx: Tx
-): Promise<void> {
-  // Deleting or restoring a result changes it like any other edit does.
-  const edited = after.filter((row) => {
-    const old = before.get(row.id);
-    if (!old) return true;
-    return Object.keys(row).some((field) => !sameValue(old[field], row[field]));
-  });
-  if (edited.length === 0) return;
-
+/**
+ * Whether the edit window of any of these results has closed, measured from
+ * when each was recorded.
+ */
+async function anyWindowClosed(
+  tx: Tx,
+  results: Array<{ id: number; recordedAt: unknown }>
+): Promise<boolean> {
+  if (results.length === 0) return false;
   const {
     EDIT_RESULTS_DURATION_CONFIG_KEY,
     editWindowAllows,
@@ -568,24 +571,105 @@ async function checkResultEdits(
       FROM "TestRunResults" r
       JOIN "TestRuns" t ON t.id = r."testRunId"
       JOIN "Projects" p ON p.id = t."projectId"
-     WHERE r.id = ANY(${edited.map((row) => Number(row.id))}::int[])`;
+     WHERE r.id = ANY(${results.map((result) => result.id)}::int[])`;
   const projectSeconds = new Map(projectRows.map((r) => [r.id, r.seconds]));
 
-  for (const row of edited) {
+  return results.some(({ id, recordedAt }) => {
     const effective = resolveEffectiveWindowSeconds(
       systemSeconds,
-      projectSeconds.get(Number(row.id)) ?? null
+      projectSeconds.get(id) ?? null
     );
-    // The age is taken from the result as it was before this write, so an
-    // edit cannot reopen its own window by moving `executedAt`.
-    const recordedAt = before.get(row.id)?.executedAt as
-      Date | string | null | undefined;
-    const open =
-      effective === null ||
-      (recordedAt != null && editWindowAllows(recordedAt, effective));
-    if (!open) {
-      throw rejectModelApiWrite(gate, { code: "EDIT_WINDOW_EXPIRED" });
-    }
+    if (effective === null) return false;
+    return !(
+      (typeof recordedAt === "string" || recordedAt instanceof Date) &&
+      editWindowAllows(recordedAt, effective)
+    );
+  });
+}
+
+function changedRows(after: Row[], before: Map<unknown, Row>): Row[] {
+  return after.filter((row) => {
+    const old = before.get(row.id);
+    if (!old) return true;
+    return Object.keys(row).some((field) => !sameValue(old[field], row[field]));
+  });
+}
+
+async function checkResultEdits(
+  gate: ModelApiWriteGate,
+  after: Row[],
+  before: Map<unknown, Row>,
+  tx: Tx
+): Promise<void> {
+  // Deleting or restoring a result changes it like any other edit does.
+  const edited = changedRows(after, before);
+  // The age is taken from the result as it was before this write, so an
+  // edit cannot reopen its own window by moving `executedAt`.
+  const closed = await anyWindowClosed(
+    tx,
+    edited.map((row) => ({
+      id: Number(row.id),
+      recordedAt: before.get(row.id)?.executedAt,
+    }))
+  );
+  if (closed) {
+    throw rejectModelApiWrite(gate, { code: "EDIT_WINDOW_EXPIRED" });
+  }
+}
+
+const SOFT_DELETE_FIELDS = new Set(["isDeleted", "deletedAt", "deletedById"]);
+
+/** A step result is part of its result: it follows the result's window. */
+async function checkStepResultEdits(
+  gate: ModelApiWriteGate,
+  action: string,
+  after: Row[],
+  before: Map<unknown, Row>,
+  tx: Tx
+): Promise<void> {
+  const recording = createdResults.get(gate);
+  const changed =
+    action === "create"
+      ? after.filter((row) => !recording?.has(Number(row.testRunResultId)))
+      : changedRows(after, before);
+  if (changed.length === 0) return;
+
+  const parentIdsOf = (row: Row) =>
+    distinctNumbers([row.testRunResultId, before.get(row.id)?.testRunResultId]);
+  const parents = await tx.$queryRaw<
+    Array<{ id: number; executedAt: Date | null; isDeleted: boolean }>
+  >`
+    SELECT id, "executedAt", "isDeleted" FROM "TestRunResults"
+     WHERE id = ANY(${distinctNumbers(changed.flatMap(parentIdsOf))}::int[])`;
+  const parentById = new Map(parents.map((parent) => [parent.id, parent]));
+
+  // Removing a case from a run also deletes the step results of its results
+  // that were deleted before.
+  const checked = changed.filter((row) => {
+    const old = before.get(row.id);
+    const onlyDeleted =
+      old !== undefined &&
+      old.isDeleted === false &&
+      row.isDeleted === true &&
+      Object.keys(row).every(
+        (field) =>
+          SOFT_DELETE_FIELDS.has(field) || sameValue(old[field], row[field])
+      );
+    return !(
+      onlyDeleted &&
+      parentIdsOf(row).every((id) => parentById.get(id)?.isDeleted === true)
+    );
+  });
+
+  const closed = await anyWindowClosed(
+    tx,
+    distinctNumbers(checked.flatMap(parentIdsOf)).map((id) => ({
+      id,
+      recordedAt: parentById.get(id)?.executedAt,
+    }))
+  );
+  if (closed) {
+    throw rejectModelApiWrite(gate, { code: "EDIT_WINDOW_EXPIRED" });
   }
 }
 
@@ -652,10 +736,22 @@ export async function checkModelApiWrite(params: {
 
   if (model === RESULT_MODEL && action === "create") {
     await capRecordedTime(after, tx);
+    let recording = createdResults.get(gate);
+    if (!recording) {
+      recording = new Set();
+      createdResults.set(gate, recording);
+    }
+    for (const id of distinctNumbers(after.map((row) => row.id))) {
+      recording.add(id);
+    }
   }
 
   if (model === RESULT_MODEL && action === "update") {
     await checkResultEdits(gate, after, before, tx);
+  }
+
+  if (model === STEP_RESULT_MODEL) {
+    await checkStepResultEdits(gate, action, after, before, tx);
   }
 }
 

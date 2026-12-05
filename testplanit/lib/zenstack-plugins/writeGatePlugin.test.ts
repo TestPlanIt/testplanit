@@ -37,6 +37,7 @@ const data = {
   }>,
   approvals: [] as Array<{ id: string; entityId: number; toStateId: number }>,
   resultWindows: [] as Array<{ id: number; seconds: number | null }>,
+  results: [] as Array<{ id: number; executedAt: Date; isDeleted: boolean }>,
   /** Ids the approval update returns as spent; null spends all it is given. */
   spendable: null as string[] | null,
   /** The rows the locking read finds, by table. */
@@ -103,6 +104,15 @@ const queryRaw = vi.fn(
     }
     if (sql.startsWith('UPDATE "TestRunResults" SET "executedAt" = now()')) {
       return (values[0] as number[]).map((id) => ({ id }));
+    }
+    if (
+      sql.startsWith(
+        'SELECT id, "executedAt", "isDeleted" FROM "TestRunResults"'
+      )
+    ) {
+      return data.results.filter((row) =>
+        (values[0] as number[]).includes(row.id)
+      );
     }
     if (sql.startsWith('SELECT r.id, p."editResultsDurationSeconds"')) {
       return data.resultWindows.filter((row) =>
@@ -172,6 +182,7 @@ describe("writeGatePlugin", () => {
     ];
     data.approvals = [];
     data.resultWindows = [];
+    data.results = [];
     data.spendable = null;
     data.lockedRows = {};
     data.keyColumns = {
@@ -625,6 +636,179 @@ describe("writeGatePlugin", () => {
       await check(gateFor("ADMIN"), "TestRunResults", "create", [
         { id: 5, executedAt: new Date(Date.now() + 365 * 86_400_000) },
       ]);
+      expect(queryRaw).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("a step result", () => {
+    const hour = 60 * 60 * 1000;
+    const step = {
+      id: 7,
+      testRunResultId: 3,
+      statusId: 1,
+      notes: null,
+      isDeleted: false,
+      deletedAt: null,
+      deletedById: null,
+    };
+    const oldResult = (options: { isDeleted?: boolean } = {}) => ({
+      id: 3,
+      executedAt: new Date(Date.now() - 48 * hour),
+      isDeleted: options.isDeleted ?? false,
+    });
+
+    beforeEach(() => {
+      data.config = [{ key: "edit_results_duration", value: 3600 }];
+      data.resultWindows = [
+        { id: 3, seconds: null },
+        { id: 4, seconds: null },
+      ];
+      data.results = [oldResult()];
+    });
+
+    it("is refused for an update once its result's window has closed", async () => {
+      const gate = gateFor();
+      await expect(
+        check(
+          gate,
+          "TestRunStepResults",
+          "update",
+          [{ ...step, statusId: 2 }],
+          [step]
+        )
+      ).rejects.toBeInstanceOf(ModelApiWriteRejectedError);
+      expect(gate.rejection).toEqual({ code: "EDIT_WINDOW_EXPIRED" });
+    });
+
+    it("is refused when created under a result whose window has closed", async () => {
+      const gate = gateFor();
+      await expect(
+        check(gate, "TestRunStepResults", "create", [step])
+      ).rejects.toBeInstanceOf(ModelApiWriteRejectedError);
+      expect(gate.rejection).toEqual({ code: "EDIT_WINDOW_EXPIRED" });
+    });
+
+    it("is allowed while its result's window is open", async () => {
+      data.results = [
+        { ...oldResult(), executedAt: new Date(Date.now() - 60_000) },
+      ];
+      const gate = gateFor();
+      await check(
+        gate,
+        "TestRunStepResults",
+        "update",
+        [{ ...step, statusId: 2 }],
+        [step]
+      );
+      await check(gate, "TestRunStepResults", "create", [step]);
+      expect(gate.rejection).toBeUndefined();
+    });
+
+    it("is part of recording when its result was created in the same request, even with editing off", async () => {
+      data.config = [{ key: "edit_results_duration", value: 0 }];
+      const gate = gateFor();
+      await check(gate, "TestRunResults", "create", [
+        { id: 3, executedAt: new Date() },
+      ]);
+      await check(gate, "TestRunStepResults", "create", [step]);
+      expect(gate.rejection).toBeUndefined();
+      await expect(
+        check(gateFor(), "TestRunStepResults", "create", [step])
+      ).rejects.toBeInstanceOf(ModelApiWriteRejectedError);
+    });
+
+    it("may still be deleted with its result after the result was deleted", async () => {
+      data.results = [oldResult({ isDeleted: true })];
+      const gate = gateFor();
+      await check(
+        gate,
+        "TestRunStepResults",
+        "update",
+        [
+          {
+            ...step,
+            isDeleted: true,
+            deletedAt: new Date(),
+            deletedById: "u1",
+          },
+        ],
+        [step]
+      );
+      expect(gate.rejection).toBeUndefined();
+    });
+
+    it("is refused for a delete while its result stands, or for a delete that changes more", async () => {
+      await expect(
+        check(
+          gateFor(),
+          "TestRunStepResults",
+          "update",
+          [{ ...step, isDeleted: true }],
+          [step]
+        )
+      ).rejects.toBeInstanceOf(ModelApiWriteRejectedError);
+
+      data.results = [oldResult({ isDeleted: true })];
+      await expect(
+        check(
+          gateFor(),
+          "TestRunStepResults",
+          "update",
+          [{ ...step, isDeleted: true, statusId: 2 }],
+          [step]
+        )
+      ).rejects.toBeInstanceOf(ModelApiWriteRejectedError);
+      await expect(
+        check(
+          gateFor(),
+          "TestRunStepResults",
+          "update",
+          [{ ...step, isDeleted: false }],
+          [{ ...step, isDeleted: true }]
+        )
+      ).rejects.toBeInstanceOf(ModelApiWriteRejectedError);
+    });
+
+    it("checks the result it leaves as well as the one it moves to", async () => {
+      data.results = [
+        oldResult(),
+        { id: 4, executedAt: new Date(), isDeleted: false },
+      ];
+      await expect(
+        check(
+          gateFor(),
+          "TestRunStepResults",
+          "update",
+          [{ ...step, testRunResultId: 4 }],
+          [step]
+        )
+      ).rejects.toBeInstanceOf(ModelApiWriteRejectedError);
+    });
+
+    it("is allowed at any age when no window applies", async () => {
+      data.config = [];
+      const gate = gateFor();
+      await check(
+        gate,
+        "TestRunStepResults",
+        "update",
+        [{ ...step, statusId: 2 }],
+        [step]
+      );
+      await check(gate, "TestRunStepResults", "create", [step]);
+      expect(gate.rejection).toBeUndefined();
+    });
+
+    it("reads nothing for a row the statement did not change, nor for a system administrator", async () => {
+      await check(gateFor(), "TestRunStepResults", "update", [step], [step]);
+      await check(
+        gateFor("ADMIN"),
+        "TestRunStepResults",
+        "update",
+        [{ ...step, statusId: 2 }],
+        [step]
+      );
+      await check(gateFor("ADMIN"), "TestRunStepResults", "create", [step]);
       expect(queryRaw).not.toHaveBeenCalled();
     });
   });

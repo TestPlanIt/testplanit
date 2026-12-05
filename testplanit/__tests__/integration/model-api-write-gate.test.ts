@@ -1077,6 +1077,238 @@ describeIntegration("model API write checks hold for every write shape", () => {
     });
   });
 
+  describe("a step result, after its result's edit window", () => {
+    let stepId: number;
+    let otherStepId: number;
+    let statusId: number;
+    let otherStatusId: number;
+    let oldStepResultId: number;
+    let issueId: number;
+
+    const stepResult = (id: number) =>
+      raw.testRunStepResults.findUniqueOrThrow({ where: { id } });
+
+    beforeAll(async () => {
+      const result = await raw.testRunResults.findUniqueOrThrow({
+        where: { id: fx.oldResultId },
+      });
+      statusId = result.statusId;
+      otherStatusId = (
+        await raw.status.findFirstOrThrow({
+          where: { isDeleted: false, id: { not: statusId } },
+        })
+      ).id;
+      stepId = (
+        await raw.steps.create({ data: { testCaseId: fx.caseId, order: 100 } })
+      ).id;
+      otherStepId = (
+        await raw.steps.create({ data: { testCaseId: fx.caseId, order: 101 } })
+      ).id;
+      oldStepResultId = (
+        await raw.testRunStepResults.create({
+          data: { testRunResultId: fx.oldResultId, stepId, statusId },
+        })
+      ).id;
+      issueId = (
+        await raw.issue.create({
+          data: {
+            name: `${TAG}-step-issue`,
+            title: `${TAG} step issue`,
+            projectId: fx.projectId,
+            createdById: fx.editor.id,
+          },
+        })
+      ).id;
+    });
+
+    it.each([
+      [
+        "update",
+        (db: PolicyDb) =>
+          db.testRunStepResults.update({
+            where: { id: oldStepResultId },
+            data: { statusId: otherStatusId },
+          }),
+      ],
+      [
+        "updateMany",
+        (db: PolicyDb) =>
+          db.testRunStepResults.updateMany({
+            where: { id: oldStepResultId },
+            data: { statusId: otherStatusId },
+          }),
+      ],
+      [
+        "a nested updateMany under the result that sets nothing on the result",
+        (db: PolicyDb) =>
+          db.testRunResults.update({
+            where: { id: fx.oldResultId },
+            data: {
+              stepResults: {
+                updateMany: {
+                  where: { id: oldStepResultId },
+                  data: { statusId: otherStatusId },
+                },
+              },
+            },
+          }),
+      ],
+      [
+        "a soft delete while its result stands",
+        (db: PolicyDb) =>
+          db.testRunStepResults.updateMany({
+            where: { id: oldStepResultId },
+            data: { isDeleted: true },
+          }),
+      ],
+    ])("is not changed through %s", async (_label, write) => {
+      const { error, rejection } = await throughModelApi(fx.editor, write);
+
+      expect(error).not.toBeNull();
+      expect(rejection).toEqual({ code: "EDIT_WINDOW_EXPIRED" });
+      const row = await stepResult(oldStepResultId);
+      expect(row.statusId).toBe(statusId);
+      expect(row.isDeleted).toBe(false);
+    });
+
+    it("is not added under the old result", async () => {
+      const { error, rejection } = await throughModelApi(fx.editor, (db) =>
+        db.testRunStepResults.create({
+          data: {
+            testRunResultId: fx.oldResultId,
+            stepId: otherStepId,
+            statusId,
+          },
+        })
+      );
+
+      expect(error).not.toBeNull();
+      expect(rejection).toEqual({ code: "EDIT_WINDOW_EXPIRED" });
+      expect(
+        await raw.testRunStepResults.count({
+          where: { testRunResultId: fx.oldResultId, stepId: otherStepId },
+        })
+      ).toBe(0);
+    });
+
+    it("can still have an issue linked to it", async () => {
+      const { error, rejection } = await throughModelApi(fx.editor, (db) =>
+        db.testRunStepResults.update({
+          where: { id: oldStepResultId },
+          data: { issues: { connect: [{ id: issueId }] } },
+        })
+      );
+
+      expect(error).toBeNull();
+      expect(rejection).toBeUndefined();
+      const linked = await raw.testRunStepResults.findUniqueOrThrow({
+        where: { id: oldStepResultId },
+        select: { issues: { select: { id: true } } },
+      });
+      expect(linked.issues).toEqual([{ id: issueId }]);
+    });
+
+    it("is deleted with its case from the run once the result was deleted before", async () => {
+      await raw.testRunResults.update({
+        where: { id: fx.oldResultId },
+        data: { isDeleted: true },
+      });
+      try {
+        const { error, rejection } = await throughModelApi(fx.editor, (db) =>
+          db.testRunStepResults.updateMany({
+            where: {
+              isDeleted: false,
+              testRunResult: { testRunCase: { testRunId: fx.runId } },
+              testRunResultId: fx.oldResultId,
+            },
+            data: { isDeleted: true },
+          })
+        );
+
+        expect(error).toBeNull();
+        expect(rejection).toBeUndefined();
+        expect((await stepResult(oldStepResultId)).isDeleted).toBe(true);
+      } finally {
+        await raw.testRunStepResults.update({
+          where: { id: oldStepResultId },
+          data: { isDeleted: false },
+        });
+        await raw.testRunResults.update({
+          where: { id: fx.oldResultId },
+          data: { isDeleted: false },
+        });
+      }
+    });
+
+    it("is recorded with a new result even when editing is off", async () => {
+      await setConfig(EDIT_WINDOW, 0);
+      try {
+        const { error, rejection } = await throughModelApi(fx.editor, (db) =>
+          db.testRunResults.create({
+            data: {
+              testRunId: fx.runId,
+              testRunCaseId: fx.runCaseId,
+              statusId,
+              executedById: fx.editor.id,
+              elapsed: 5151,
+              stepResults: {
+                create: [
+                  { stepId, statusId },
+                  { stepId: otherStepId, statusId: otherStatusId },
+                ],
+              },
+            },
+          })
+        );
+
+        expect(error).toBeNull();
+        expect(rejection).toBeUndefined();
+        const recorded = await raw.testRunResults.findFirstOrThrow({
+          where: { testRunId: fx.runId, elapsed: 5151 },
+          select: { id: true, stepResults: { select: { stepId: true } } },
+        });
+        expect(recorded.stepResults).toHaveLength(2);
+
+        const later = await throughModelApi(fx.editor, (db) =>
+          db.testRunStepResults.updateMany({
+            where: { testRunResultId: recorded.id },
+            data: { statusId },
+          })
+        );
+        expect(later.rejection).toEqual({ code: "EDIT_WINDOW_EXPIRED" });
+      } finally {
+        await setConfig(EDIT_WINDOW, 60);
+      }
+    });
+
+    it("can be changed while its result's window is open, and by a system administrator after it", async () => {
+      const fresh = await raw.testRunStepResults.create({
+        data: { testRunResultId: fx.freshResultId, stepId, statusId },
+      });
+      const editorWrite = await throughModelApi(fx.editor, (db) =>
+        db.testRunStepResults.update({
+          where: { id: fresh.id },
+          data: { statusId: otherStatusId },
+        })
+      );
+      expect(editorWrite.error).toBeNull();
+      expect((await stepResult(fresh.id)).statusId).toBe(otherStatusId);
+
+      const adminWrite = await throughModelApi(fx.admin, (db) =>
+        db.testRunStepResults.update({
+          where: { id: oldStepResultId },
+          data: { statusId: otherStatusId },
+        })
+      );
+      expect(adminWrite.error).toBeNull();
+      expect((await stepResult(oldStepResultId)).statusId).toBe(otherStatusId);
+      await raw.testRunStepResults.update({
+        where: { id: oldStepResultId },
+        data: { statusId },
+      });
+    });
+  });
+
   describe("completing a run or a session", () => {
     const runCompleted = async () =>
       (await raw.testRuns.findUniqueOrThrow({ where: { id: fx.runId } }))
