@@ -53,6 +53,7 @@ import {
   isJustificationRequiredSubmitResultError,
   isPermissionDeniedSubmitResultError,
   submitTestRunResult,
+  type StepResultInput,
 } from "~/lib/test-run-result-submit";
 import { invalidateAfterResultSubmit } from "~/lib/test-run-result-invalidation";
 import { useOperationId } from "~/hooks/useOperationId";
@@ -695,18 +696,14 @@ export function AddResultModal({
     },
   });
 
-  // These run once per step after a submit; invalidateAfterSubmit refreshes
-  // everything they touch in one pass, so each must not also invalidate on
-  // its own (one refetch round of the run page per step, before).
+  // These run after a submit; invalidateAfterSubmit refreshes everything
+  // they touch in one pass, so each must not also invalidate on its own.
   const { mutateAsync: createAttachments } = useClientQueries(
     schema
   ).attachments.useCreate({ invalidateQueries: false });
   const { mutateAsync: updateTestRunCase } = useClientQueries(
     schema
   ).testRunCases.useUpdate({ invalidateQueries: false });
-  const { mutateAsync: createTestRunStepResult } = useClientQueries(
-    schema
-  ).testRunStepResults.useCreate({ invalidateQueries: false });
 
   // Find the first IN_PROGRESS workflow state for this project
   const { data: inProgressWorkflow } = useClientQueries(
@@ -973,9 +970,8 @@ export function AddResultModal({
 
     try {
       // One operationId for the whole "record result" action: the submit-result
-      // write and the per-step result writes the loop below issues all share it,
-      // so the correlation worker groups them and the step rows inherit the
-      // run's name/project from the result row.
+      // write and the writes that follow it share it, so the correlation worker
+      // groups them.
       beginOperation();
       let elapsedInSeconds: number | null = null;
       if (values.elapsed) {
@@ -1056,11 +1052,99 @@ export function AddResultModal({
 
       // Issues are already created by DeferredIssueManager, just use the IDs directly
       const issueIdsToConnect: number[] = selectedMainIssues;
-      // Step + shared-step issues are written in separate calls after the
-      // submit, so report their count for the require-issue-on-failure gate.
-      const stepIssueCount =
-        Object.values(selectedStepIssues).flat().length +
-        Object.values(selectedSharedItemIssues).flat().length;
+      // Step results are recorded with the result, in the same request.
+      const toSeconds = (value: unknown): number | null => {
+        if (!value) return null;
+        const durationInMilliseconds = parseDuration(value as string);
+        return durationInMilliseconds === null
+          ? null
+          : Math.round(durationInMilliseconds / 1000);
+      };
+      const evidenceObject = (value: unknown) =>
+        typeof value === "object" && value !== null ? value : {};
+      const submittedOrNull = (stepLabel: string): number | null => {
+        if (values.statusId && !isNaN(parseInt(values.statusId as string))) {
+          return parseInt(values.statusId as string);
+        }
+        console.warn(
+          `${stepLabel} has details but no valid status, and main status is also invalid. Skipping.`
+        );
+        return null;
+      };
+      const stepResults: StepResultInput[] = steps.flatMap(
+        (step): StepResultInput[] => {
+          if (step.sharedStepGroupId) {
+            const sharedItems = queryClient.getQueryData<DbSharedStepItem[]>([
+              "sharedStepItems",
+              step.sharedStepGroupId,
+            ]);
+            return (sharedItems ?? []).flatMap((item): StepResultInput[] => {
+              const prefix = `shared_item_${item.id.toString()}_`;
+              const itemStatus = (values as any)[`${prefix}statusId`] as
+                string | undefined;
+              const itemNotes = (values as any)[`${prefix}notes`];
+              const itemElapsed = toSeconds(
+                (values as any)[`${prefix}elapsed`]
+              );
+              let statusId: number | null = null;
+              if (itemStatus && !isNaN(parseInt(itemStatus))) {
+                statusId = parseInt(itemStatus);
+              } else if (itemNotes || (itemElapsed && itemElapsed > 0)) {
+                statusId = submittedOrNull(`Shared item ${item.id}`);
+              }
+              if (statusId === null) return [];
+              return [
+                {
+                  stepId: step.id,
+                  sharedStepItemId: item.id,
+                  statusId,
+                  notes: itemNotes || emptyEditorContent,
+                  evidence: evidenceObject(
+                    (values as any)[`${prefix}evidence`]
+                  ),
+                  elapsed: itemElapsed,
+                  issueIds: selectedSharedItemIssues[item.id] || [],
+                },
+              ];
+            });
+          }
+          const prefix = `step_${step.id.toString()}_`;
+          const stepStatus = values[`${prefix}statusId`] as string | undefined;
+          const stepNotes = values[`${prefix}notes`];
+          const stepEvidence = evidenceObject(values[`${prefix}evidence`]);
+          const stepElapsed = toSeconds(values[`${prefix}elapsed`]);
+          const stepIssues = selectedStepIssues[step.id] || [];
+          let statusId: number | null = null;
+          if (stepStatus && !isNaN(parseInt(stepStatus))) {
+            statusId = parseInt(stepStatus);
+          } else if (
+            stepNotes ||
+            (stepElapsed && stepElapsed > 0) ||
+            Object.keys(stepEvidence).length > 0 ||
+            stepIssues.length > 0
+          ) {
+            statusId = submittedOrNull(`Regular step ${step.id}`);
+          }
+          if (statusId === null) return [];
+          return [
+            {
+              stepId: step.id,
+              statusId,
+              notes: (stepNotes || emptyEditorContent) as JsonValue,
+              evidence: stepEvidence as JsonValue,
+              elapsed: stepElapsed,
+              issueIds: stepIssues,
+            },
+          ];
+        }
+      );
+      const failRunCaseFromSteps = async (runCaseId: number) => {
+        for (const stepResult of stepResults) {
+          if (isFailureStatus(stepResult.statusId.toString())) {
+            await failRunCase(runCaseId, stepResult.statusId);
+          }
+        }
+      };
 
       // Build the custom result field values once. submit-result persists them
       // atomically with the result and enforces required fields server-side, so
@@ -1108,199 +1192,14 @@ export function AddResultModal({
               (latestAttemptByRunCase.get(selectedCase.testRunCaseId) ?? 0) + 1,
             testRunCaseVersion: selectedCase.currentVersion,
             issueIds: issueIdsToConnect,
-            stepIssueCount,
+            stepResults,
             inProgressStateId: inProgressWorkflow?.id ?? null,
             fieldValues: resultFieldValues.filter((fv) =>
               templateFieldIds?.has(fv.fieldId)
             ),
           });
 
-          // Save step results if any exist
-          if (result && steps.length > 0) {
-            const stepResultsPromises = steps.map(async (step) => {
-              if (step.sharedStepGroupId) {
-                // Handle shared step group - 'step' here is the placeholder Step from props
-                const placeholderStepId = step.id; // ID of the placeholder Step
-
-                const sharedItems = queryClient.getQueryData<
-                  DbSharedStepItem[]
-                >(["sharedStepItems", step.sharedStepGroupId]);
-
-                if (sharedItems && sharedItems.length > 0) {
-                  const sharedItemPromises = sharedItems.map(
-                    async (item: DbSharedStepItem) => {
-                      // 'item' is a SharedStepItem
-                      const itemIdStr = item.id.toString();
-                      const statusKey = `shared_item_${itemIdStr}_statusId`;
-                      const notesKey = `shared_item_${itemIdStr}_notes`;
-                      const evidenceKey = `shared_item_${itemIdStr}_evidence`;
-                      const elapsedKey = `shared_item_${itemIdStr}_elapsed`;
-
-                      const itemStatusIdFromForm = (values as any)[
-                        statusKey
-                      ] as string | undefined;
-                      const itemNotes = (values as any)[notesKey];
-                      const itemEvidenceValue = (values as any)[evidenceKey];
-                      const itemEvidence =
-                        typeof itemEvidenceValue === "object" &&
-                        itemEvidenceValue !== null
-                          ? itemEvidenceValue
-                          : {};
-                      const itemElapsed = (values as any)[elapsedKey] as
-                        string | null;
-                      const itemIssues =
-                        selectedSharedItemIssues[item.id] || [];
-
-                      let itemElapsedInSeconds: number | null = null;
-                      if (itemElapsed) {
-                        const durationInMilliseconds =
-                          parseDuration(itemElapsed);
-                        if (durationInMilliseconds !== null) {
-                          itemElapsedInSeconds = Math.round(
-                            durationInMilliseconds / 1000
-                          );
-                        }
-                      }
-
-                      let itemStatusIdToUse: number | undefined = undefined;
-
-                      if (
-                        itemStatusIdFromForm &&
-                        !isNaN(parseInt(itemStatusIdFromForm))
-                      ) {
-                        itemStatusIdToUse = parseInt(itemStatusIdFromForm);
-                      } else if (
-                        itemNotes ||
-                        (itemElapsedInSeconds && itemElapsedInSeconds > 0)
-                      ) {
-                        if (
-                          values.statusId &&
-                          !isNaN(parseInt(values.statusId as string))
-                        ) {
-                          itemStatusIdToUse = parseInt(
-                            values.statusId as string
-                          );
-                        } else {
-                          console.warn(
-                            `Shared item ${item.id} has details but no valid status, and main status is also invalid. Skipping.`
-                          );
-                          return null;
-                        }
-                      }
-
-                      if (
-                        itemStatusIdToUse !== undefined &&
-                        isFailureStatus(itemStatusIdToUse.toString())
-                      ) {
-                        await failRunCase(bulkRunCaseId, itemStatusIdToUse);
-                      }
-
-                      if (itemStatusIdToUse !== undefined) {
-                        const stepResultData = {
-                          testRunResultId: result.id,
-                          stepId: placeholderStepId, // Use placeholderStepId
-                          sharedStepItemId: item.id, // Pass the actual SharedStepItem ID
-                          statusId: itemStatusIdToUse,
-                          notes: itemNotes || emptyEditorContent,
-                          evidence: itemEvidence,
-                          elapsed: itemElapsedInSeconds,
-                          executedAt: new Date(),
-                          issues: {
-                            connect: itemIssues.map((id) => ({ id })),
-                          },
-                        };
-
-                        return createTestRunStepResult({
-                          data: stepResultData,
-                        });
-                      }
-                      return null;
-                    }
-                  );
-                  return Promise.all(sharedItemPromises.filter(Boolean));
-                }
-                return [];
-              } else {
-                // Handle regular step
-                const stepId = step.id.toString();
-                const stepStatusIdFromForm = values[
-                  `step_${stepId}_statusId`
-                ] as string | undefined;
-                const stepNotes = values[`step_${stepId}_notes`];
-                const stepEvidenceValue = values[`step_${stepId}_evidence`];
-                const stepEvidence =
-                  typeof stepEvidenceValue === "object" &&
-                  stepEvidenceValue !== null
-                    ? stepEvidenceValue
-                    : {}; // Default evidence
-                const stepElapsed = values[`step_${stepId}_elapsed`] as
-                  string | null | undefined;
-                const stepIssues = selectedStepIssues[step.id] || [];
-
-                let stepElapsedInSeconds: number | null = null;
-                if (stepElapsed) {
-                  const durationInMilliseconds = parseDuration(
-                    stepElapsed as string
-                  );
-                  if (durationInMilliseconds !== null) {
-                    stepElapsedInSeconds = Math.round(
-                      durationInMilliseconds / 1000
-                    );
-                  }
-                }
-
-                let stepStatusIdToUse: number | undefined = undefined;
-                if (
-                  stepStatusIdFromForm &&
-                  !isNaN(parseInt(stepStatusIdFromForm))
-                ) {
-                  stepStatusIdToUse = parseInt(stepStatusIdFromForm);
-                } else if (
-                  stepNotes ||
-                  (stepElapsedInSeconds && stepElapsedInSeconds > 0) ||
-                  Object.keys(stepEvidence).length > 0 ||
-                  stepIssues.length > 0
-                ) {
-                  if (
-                    values.statusId &&
-                    !isNaN(parseInt(values.statusId as string))
-                  ) {
-                    stepStatusIdToUse = parseInt(values.statusId as string);
-                  } else {
-                    console.warn(
-                      `Regular step ${step.id} has details but no valid status, and main status is also invalid. Skipping.`
-                    );
-                    return null;
-                  }
-                }
-
-                if (stepStatusIdToUse !== undefined) {
-                  if (isFailureStatus(stepStatusIdToUse.toString())) {
-                    await failRunCase(bulkRunCaseId, stepStatusIdToUse);
-                  }
-
-                  const stepResultData = {
-                    testRunResultId: result.id,
-                    stepId: step.id,
-                    statusId: stepStatusIdToUse,
-                    notes: (stepNotes || emptyEditorContent) as JsonValue,
-                    evidence: stepEvidence as JsonValue,
-                    elapsed: stepElapsedInSeconds,
-                    executedAt: new Date(),
-                    issues: {
-                      connect: stepIssues.map((id) => ({ id })),
-                    },
-                  };
-
-                  return createTestRunStepResult({ data: stepResultData });
-                }
-                return null;
-              }
-            });
-            await Promise.all(
-              (await Promise.all(stepResultsPromises)).flat().filter(Boolean)
-            );
-          }
+          if (result) await failRunCaseFromSteps(bulkRunCaseId);
 
           // Upload attachments if there are any
           if (
@@ -1336,196 +1235,13 @@ export function AddResultModal({
           attempt: values.attempt as number,
           testRunCaseVersion: repositoryCase.currentVersion,
           issueIds: issueIdsToConnect,
-          stepIssueCount,
+          stepResults,
           inProgressStateId: inProgressWorkflow?.id ?? null,
           iterationId,
           fieldValues: resultFieldValues,
         });
 
-        // Save step results if any exist
-        if (result && steps.length > 0) {
-          const stepResultsPromises = steps.map(async (step) => {
-            if (step.sharedStepGroupId) {
-              // Handle shared step group - 'step' here is the placeholder Step from props
-              const placeholderStepId = step.id; // ID of the placeholder Step
-
-              const sharedItems = queryClient.getQueryData<DbSharedStepItem[]>([
-                "sharedStepItems",
-                step.sharedStepGroupId,
-              ]);
-
-              if (sharedItems && sharedItems.length > 0) {
-                const sharedItemPromises = sharedItems.map(
-                  async (item: DbSharedStepItem) => {
-                    // 'item' is a SharedStepItem
-                    const itemIdStr = item.id.toString();
-                    const statusKey = `shared_item_${itemIdStr}_statusId`;
-                    const notesKey = `shared_item_${itemIdStr}_notes`;
-                    const evidenceKey = `shared_item_${itemIdStr}_evidence`;
-                    const elapsedKey = `shared_item_${itemIdStr}_elapsed`;
-
-                    const itemStatusIdFromForm = (values as any)[statusKey] as
-                      string | undefined;
-                    const itemNotes = (values as any)[notesKey];
-                    const itemEvidenceValue = (values as any)[evidenceKey];
-                    const itemEvidence =
-                      typeof itemEvidenceValue === "object" &&
-                      itemEvidenceValue !== null
-                        ? itemEvidenceValue
-                        : {};
-                    const itemElapsed = (values as any)[elapsedKey] as
-                      string | null;
-                    const itemIssues = selectedSharedItemIssues[item.id] || [];
-
-                    let itemElapsedInSeconds: number | null = null;
-                    if (itemElapsed) {
-                      const durationInMilliseconds = parseDuration(itemElapsed);
-                      if (durationInMilliseconds !== null) {
-                        itemElapsedInSeconds = Math.round(
-                          durationInMilliseconds / 1000
-                        );
-                      }
-                    }
-
-                    let itemStatusIdToUse: number | undefined = undefined;
-
-                    if (
-                      itemStatusIdFromForm &&
-                      !isNaN(parseInt(itemStatusIdFromForm))
-                    ) {
-                      itemStatusIdToUse = parseInt(itemStatusIdFromForm);
-                    } else if (
-                      itemNotes ||
-                      (itemElapsedInSeconds && itemElapsedInSeconds > 0)
-                    ) {
-                      if (
-                        values.statusId &&
-                        !isNaN(parseInt(values.statusId as string))
-                      ) {
-                        itemStatusIdToUse = parseInt(values.statusId as string);
-                      } else {
-                        console.warn(
-                          `Shared item ${item.id} has details but no valid status, and main status is also invalid. Skipping.`
-                        );
-                        return null;
-                      }
-                    }
-
-                    if (
-                      testRunCaseId &&
-                      itemStatusIdToUse !== undefined &&
-                      isFailureStatus(itemStatusIdToUse.toString())
-                    ) {
-                      await failRunCase(testRunCaseId, itemStatusIdToUse);
-                    }
-
-                    if (itemStatusIdToUse !== undefined) {
-                      const stepResultData = {
-                        testRunResultId: result.id,
-                        stepId: placeholderStepId, // Use placeholderStepId
-                        sharedStepItemId: item.id, // Pass the actual SharedStepItem ID
-                        statusId: itemStatusIdToUse,
-                        notes: itemNotes || emptyEditorContent,
-                        evidence: itemEvidence,
-                        elapsed: itemElapsedInSeconds,
-                        executedAt: new Date(),
-                        issues: {
-                          connect: itemIssues.map((id) => ({ id })),
-                        },
-                      };
-
-                      return createTestRunStepResult({ data: stepResultData });
-                    }
-                    return null;
-                  }
-                );
-                return Promise.all(sharedItemPromises.filter(Boolean));
-              }
-              return [];
-            } else {
-              // Handle regular step
-              const stepId = step.id.toString();
-              const stepStatusIdFromForm = values[`step_${stepId}_statusId`] as
-                string | undefined;
-              const stepNotes = values[`step_${stepId}_notes`];
-              const stepEvidenceValue = values[`step_${stepId}_evidence`];
-              const stepEvidence =
-                typeof stepEvidenceValue === "object" &&
-                stepEvidenceValue !== null
-                  ? stepEvidenceValue
-                  : {}; // Default evidence
-              const stepElapsed = values[`step_${stepId}_elapsed`] as
-                string | null | undefined;
-              const stepIssues = selectedStepIssues[step.id] || [];
-
-              let stepElapsedInSeconds: number | null = null;
-              if (stepElapsed) {
-                const durationInMilliseconds = parseDuration(
-                  stepElapsed as string
-                );
-                if (durationInMilliseconds !== null) {
-                  stepElapsedInSeconds = Math.round(
-                    durationInMilliseconds / 1000
-                  );
-                }
-              }
-
-              let stepStatusIdToUse: number | undefined = undefined;
-              if (
-                stepStatusIdFromForm &&
-                !isNaN(parseInt(stepStatusIdFromForm))
-              ) {
-                stepStatusIdToUse = parseInt(stepStatusIdFromForm);
-              } else if (
-                stepNotes ||
-                (stepElapsedInSeconds && stepElapsedInSeconds > 0) ||
-                Object.keys(stepEvidence).length > 0 ||
-                stepIssues.length > 0
-              ) {
-                if (
-                  values.statusId &&
-                  !isNaN(parseInt(values.statusId as string))
-                ) {
-                  stepStatusIdToUse = parseInt(values.statusId as string);
-                } else {
-                  console.warn(
-                    `Regular step ${step.id} has details but no valid status, and main status is also invalid. Skipping.`
-                  );
-                  return null;
-                }
-              }
-
-              if (stepStatusIdToUse !== undefined) {
-                if (
-                  testRunCaseId &&
-                  isFailureStatus(stepStatusIdToUse.toString())
-                ) {
-                  await failRunCase(testRunCaseId, stepStatusIdToUse);
-                }
-
-                const stepResultData = {
-                  testRunResultId: result.id,
-                  stepId: step.id,
-                  statusId: stepStatusIdToUse,
-                  notes: (stepNotes || emptyEditorContent) as JsonValue,
-                  evidence: stepEvidence as JsonValue,
-                  elapsed: stepElapsedInSeconds,
-                  executedAt: new Date(),
-                  issues: {
-                    connect: stepIssues.map((id) => ({ id })),
-                  },
-                };
-
-                return createTestRunStepResult({ data: stepResultData });
-              }
-              return null;
-            }
-          });
-          // Flatten the array of arrays that might result from shared step groups
-          await Promise.all(
-            (await Promise.all(stepResultsPromises)).flat().filter(Boolean)
-          );
-        }
+        if (result) await failRunCaseFromSteps(testRunCaseId);
 
         // Upload attachments if there are any (files OR external links)
         if ((selectedFiles.length > 0 || selectedLinks.length > 0) && result) {
@@ -2419,7 +2135,10 @@ const StepResultRow = React.memo(function StepResultRow({
                     }}
                     value={(field.value as string) || ""}
                   >
-                    <SelectTrigger className="w-full">
+                    <SelectTrigger
+                      className="w-full"
+                      data-testid={`step-status-${stepId}`}
+                    >
                       <SelectValue
                         placeholder={t("common.placeholders.selectStatus")}
                       />

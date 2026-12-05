@@ -29,6 +29,8 @@ import { getReplicaUrls } from "./db/replicaConfig";
 import { createAppZenStackClient } from "./zenstackClientFactory";
 import { esSyncPlugin } from "./zenstack-plugins/esSyncPlugin";
 import { repoJobStatusPlugin } from "./zenstack-plugins/repoJobStatusPlugin";
+import { completedRunLinksPlugin } from "./zenstack-plugins/completedRunLinksPlugin";
+import { sensitiveValuesPlugin } from "./zenstack-plugins/sensitiveValuesPlugin";
 import { sideEffectsPlugin } from "./zenstack-plugins/sideEffectsPlugin";
 import { writeGatePlugin } from "./zenstack-plugins/writeGatePlugin";
 
@@ -58,6 +60,13 @@ function createClients() {
   // see Queued / Running / Interrupted through the RPC reads they already
   // make. It sits on the base client so workers reading through rawClient
   // never pay the queue lookups.
+  // `sensitiveValuesPlugin` masks sensitive dataset values in what a
+  // signed-in user reads, and refuses a write that would store the mask. It
+  // does nothing on a client without a user, so server code on the base and
+  // raw clients keeps reading real values.
+  // `completedRunLinksPlugin` keeps the issue links of a completed run
+  // add-only for signed-in users; like the plugin above it does nothing on a
+  // client without a user.
   // `writeGatePlugin` comes first so a write it refuses is rolled back before
   // the side effects of that write are worked out. It only acts on requests
   // that come in through the model API.
@@ -65,7 +74,9 @@ function createClients() {
     .$use(writeGatePlugin)
     .$use(sideEffectsPlugin)
     .$use(esSyncPlugin)
-    .$use(repoJobStatusPlugin);
+    .$use(repoJobStatusPlugin)
+    .$use(sensitiveValuesPlugin)
+    .$use(completedRunLinksPlugin);
   // dangerouslyAllowRawSql: the sideEffectsPlugin's beforeEntityMutation hook
   // injects the audit-context GUC via a raw `SELECT set_config(...)` inside the
   // mutation's transaction. When a mutation originates from this policy client

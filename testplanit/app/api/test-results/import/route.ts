@@ -473,6 +473,7 @@ export const POST = withAuditContext(async (request: NextRequest) => {
               compositionLockedAt: true,
               projectId: true,
               isDeleted: true,
+              isCompleted: true,
             },
           });
 
@@ -484,6 +485,22 @@ export const POST = withAuditContext(async (request: NextRequest) => {
             controller.enqueue(
               encoder.encode(
                 `data: ${JSON.stringify({ error: "Test run not found" })}\n\n`
+              )
+            );
+            controller.close();
+            return;
+          }
+
+          // A completed run is frozen: an import adds results, so it is
+          // refused like every other way of recording one.
+          if (existingTestRun.isCompleted) {
+            controller.enqueue(
+              encoder.encode(
+                `data: ${JSON.stringify({
+                  error:
+                    "This test run is completed and can no longer be modified",
+                  code: "RUN_COMPLETED",
+                })}\n\n`
               )
             );
             controller.close();

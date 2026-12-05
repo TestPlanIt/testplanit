@@ -4406,6 +4406,11 @@
       "notInRun": "{count, plural, one {# případ, na kterém tento závisí, není v tomto běhu a nebude blokovat spuštění} few {# případy, na kterých tento závisí, nejsou v tomto běhu a nebudou blokovat spuštění} many {# případů, na kterých tento závisí, není v tomto běhu a nebude blokovat spuštění} other {# případů, na kterých tento závisí, není v tomto běhu a nebude blokovat spuštění}}:",
       "unblocked": "Všechny případy, na kterých tento závisí, v tomto běhu prošly."
     },
+    "completedEvidence": {
+      "hint": "Tento běh je dokončen. Stále můžete připojit soubory a odkazy a propojit s ním problémy. Co už tam je, nelze změnit nebo odebrat.",
+      "attach": "Připojit",
+      "attached": "Připojeno k testovacímu běhu"
+    },
     "distribute": {
       "title": "Rozdělit přiřazení",
       "description": "Rovnoměrně rozdělte testovací případy tohoto běhu mezi členy týmu a přitom zachovejte související případy pohromadě.",
@@ -6879,7 +6884,8 @@
         "spendOfBudget": "{currentSpend} z {budgetLimit}",
         "overBudget": "Překročen rozpočet",
         "budgetPercentage": "Využito {percentage} % rozpočtu",
-        "spendReset": "Útraty za aktuální měsíc byly vynulovány"
+        "spendReset": "Útraty za aktuální měsíc byly vynulovány",
+        "spendSinceReset": "Počítáno od resetování <date></date>. Dřívější použití zůstává v přehledu použití."
       }
     },
     "prompts": {

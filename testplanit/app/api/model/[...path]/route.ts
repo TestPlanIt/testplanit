@@ -9,6 +9,14 @@ import {
   injectUserFields,
 } from "~/lib/api/injectUserFields";
 import {
+  cloneModelApiArgs,
+  decodeModelApiArgs,
+  decodeModelApiQuery,
+  decodeModelApiTransaction,
+  encodeModelApiArgs,
+  encodeModelApiTransaction,
+} from "~/lib/api/modelApiArgs";
+import {
   authenticateApiTokenForMethod,
   extractBearerToken,
 } from "~/lib/api-token-auth";
@@ -52,7 +60,10 @@ import {
   assertResultEditWindowOpen,
   isEditWindowExpiredError,
 } from "~/lib/services/editWindow";
-import { requestHardDeletesIssue } from "~/lib/services/issueHardDeleteGuard";
+import {
+  requestHardDeletesIssue,
+  TRANSACTION_ROUTE_MODEL,
+} from "~/lib/services/issueHardDeleteGuard";
 import { hasMissingRequiredResultField } from "~/lib/services/resultGuards";
 import { softDeleteUnexecutedRunCasesForDraftRevert } from "~/lib/services/runCaseEligibility";
 import {
@@ -363,8 +374,8 @@ const baseHandler = NextRequestHandler({
 });
 
 /**
- * The response for a write that writeGatePlugin refused. The shapes are the
- * ones clients already handle for these three codes.
+ * The response for a write that a plugin refused and noted on the write gate.
+ * The 403 shapes are the ones clients already handle for those codes.
  */
 function writeGateRejectionResponse(
   rejection: ModelApiWriteRejection
@@ -398,6 +409,16 @@ function writeGateRejectionResponse(
       return NextResponse.json(
         { error: { code: rejection.code } },
         { status: 403 }
+      );
+    case "RUN_COMPLETED":
+      return NextResponse.json(
+        { error: { code: rejection.code, message: rejection.message } },
+        { status: 409 }
+      );
+    case "SENSITIVE_VALUE_MASKED":
+      return NextResponse.json(
+        { error: { code: rejection.code, message: rejection.message } },
+        { status: 422 }
       );
   }
 }
@@ -449,7 +470,7 @@ function normalizeSamlConfigCertBody(operation: string, body: any): any | null {
   );
   if (!hasCert) return null;
 
-  const next = JSON.parse(JSON.stringify(body));
+  const next = cloneModelApiArgs(body);
   for (const target of collectSamlCertTargets(operation, next)) {
     if (typeof target?.cert === "string" && target.cert.length > 0) {
       target.cert = normalizeSamlCert(target.cert);
@@ -573,44 +594,53 @@ async function handleRequest(
     // does not look the same ones up again.
     const resolvedCreateStates = new Set<string>();
 
-    // Clone the request body for audit logging and potential modification
+    // The request's args, decoded as the handler decodes them. Every check
+    // below reads these, and the handler is sent them encoded again, so what
+    // it runs is what was checked.
     let requestBody: any = null;
+    let bodyDecoded = false;
+    let deleteArgs: Record<string, unknown> | null = null;
     let modifiedReq = req;
+    const isTransaction = parsedPath?.model === TRANSACTION_ROUTE_MODEL;
+
+    const unreadablePayload = () =>
+      NextResponse.json(
+        { error: { message: "The request payload could not be read" } },
+        { status: 400 }
+      );
 
     if (isMutation && parsedPath) {
-      try {
-        const clonedReq = req.clone();
-        const text = await clonedReq.text();
-        if (text) {
-          requestBody = JSON.parse(text);
-
-          // Check if we need to inject user fields for this model/operation
-          const needsUserInjection =
-            authenticatedUserId &&
-            AUTO_INJECT_USER_FIELDS[parsedPath.model] &&
-            ["create", "upsert"].includes(parsedPath.operation);
-
-          if (needsUserInjection) {
-            const modifiedBody = injectUserFields(
-              parsedPath.model,
-              parsedPath.operation,
-              requestBody,
-              authenticatedUserId
-            );
-
-            // Create a new request with the modified body
-            modifiedReq = new NextRequest(req.url, {
-              method: req.method,
-              headers: req.headers,
-              body: JSON.stringify(modifiedBody),
-            });
-
-            // Update requestBody for audit logging
-            requestBody = modifiedBody;
-          }
+      const text = await req
+        .clone()
+        .text()
+        .catch(() => "");
+      if (text) {
+        try {
+          const parsed = JSON.parse(text);
+          requestBody = isTransaction
+            ? decodeModelApiTransaction(parsed)
+            : decodeModelApiArgs(parsed);
+          bodyDecoded = true;
+        } catch {
+          return unreadablePayload();
         }
-      } catch {
-        // Ignore body parsing errors
+      }
+      if (
+        bodyDecoded &&
+        authenticatedUserId &&
+        AUTO_INJECT_USER_FIELDS[parsedPath.model] &&
+        ["create", "upsert"].includes(parsedPath.operation)
+      ) {
+        try {
+          requestBody = injectUserFields(
+            parsedPath.model,
+            parsedPath.operation,
+            requestBody,
+            authenticatedUserId
+          );
+        } catch {
+          // A body this cannot fill in is not one the handler accepts.
+        }
       }
     }
 
@@ -620,17 +650,16 @@ async function handleRequest(
     // whichever transport carried it so audit before-snapshots (and the update
     // after-read) work for hard-deletes too — not just the soft-delete UPDATE.
     let resolvedWhere: any = requestBody?.where ?? null;
-    if (!resolvedWhere && isMutation && parsedPath) {
-      try {
-        const q = new URL(req.url).searchParams.get("q");
-        if (q) {
-          const parsedQ = JSON.parse(q);
-          if (parsedQ?.where) {
-            resolvedWhere = parsedQ.where;
-          }
+    if (!resolvedWhere && req.method === "DELETE" && parsedPath) {
+      const searchParams = new URL(req.url).searchParams;
+      const q = searchParams.get("q");
+      if (q) {
+        try {
+          deleteArgs = decodeModelApiQuery(q, searchParams.get("meta"));
+        } catch {
+          return unreadablePayload();
         }
-      } catch {
-        // Ignore missing URL / malformed q param
+        resolvedWhere = (deleteArgs as { where?: unknown }).where ?? null;
       }
     }
 
@@ -685,11 +714,6 @@ async function handleRequest(
       );
       if (normalizedBody) {
         requestBody = normalizedBody;
-        modifiedReq = new NextRequest(req.url, {
-          method: req.method,
-          headers: req.headers,
-          body: JSON.stringify(normalizedBody),
-        });
       }
     }
 
@@ -751,13 +775,6 @@ async function handleRequest(
           if (typeof data.state?.connect?.id === "number") {
             requestBody.data.state.connect.id = remapped;
           }
-          // The handler reads the request, not requestBody, so send it the
-          // remapped body.
-          modifiedReq = new NextRequest(req.url, {
-            method: req.method,
-            headers: req.headers,
-            body: JSON.stringify(requestBody),
-          });
         }
       }
     }
@@ -1199,6 +1216,26 @@ async function handleRequest(
         resolvedCreateStates,
       };
     }
+    if (bodyDecoded) {
+      modifiedReq = new NextRequest(req.url, {
+        method: req.method,
+        headers: req.headers,
+        body: JSON.stringify(
+          isTransaction
+            ? encodeModelApiTransaction(requestBody)
+            : encodeModelApiArgs(requestBody)
+        ),
+      });
+    } else if (deleteArgs) {
+      const url = new URL(req.url);
+      url.searchParams.set("q", JSON.stringify(encodeModelApiArgs(deleteArgs)));
+      url.searchParams.delete("meta");
+      modifiedReq = new NextRequest(url, {
+        method: req.method,
+        headers: req.headers,
+      });
+    }
+
     const runHandler = () =>
       runWithAuditContext(
         {

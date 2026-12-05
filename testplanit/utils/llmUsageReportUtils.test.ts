@@ -198,6 +198,21 @@ describe("llmUsageReportUtils", () => {
       expect(rows).toEqual([{ avgLatency: 2.5 }]);
     });
 
+    it("leaves calls recorded without a time out of the average latency", async () => {
+      const db = mockDb([
+        usageRow({ latency: 0 }),
+        usageRow({ latency: 0 }),
+        usageRow({ latency: 3000 }),
+      ]);
+      const rows = await registry.avgLatency.aggregate(
+        db,
+        undefined,
+        [],
+        undefined
+      );
+      expect(rows).toEqual([{ avgLatency: 3 }]);
+    });
+
     it("computes success rate and failed calls per group", async () => {
       const db = mockDb([
         usageRow({ success: true }),

@@ -432,6 +432,55 @@ describe('TestPlanItClient', () => {
     });
   });
 
+  describe('submitTestResult', () => {
+    it('posts the result with its field values to the result endpoint', async () => {
+      const response = {
+        result: { id: 900, testRunId: 123, testRunCaseId: 789, statusId: 1 },
+        runProgress: { allCasesJustCompleted: false },
+      };
+      mockFetch.mockResolvedValueOnce(
+        new Response(JSON.stringify(response), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      );
+
+      const submitted = await client.submitTestResult({
+        testRunId: 123,
+        testRunCaseId: 789,
+        statusId: 1,
+        testRunCaseVersion: 4,
+        iterationId: 55,
+        notes: 'Judge agreed.\nNo drift.',
+        fieldValues: [{ fieldId: 7, value: 0.91 }],
+        stepResults: [{ stepId: 3, statusId: 1, notes: 'ok' }],
+      });
+
+      expect(submitted).toEqual(response);
+      const [url, init] = mockFetch.mock.calls[0];
+      expect(url.toString()).toBe(
+        'https://testplanit.example.com/api/test-runs/submit-result'
+      );
+      expect(init.method).toBe('POST');
+      const body = JSON.parse(init.body as string);
+      expect(body).toMatchObject({
+        testRunId: 123,
+        testRunCaseId: 789,
+        statusId: 1,
+        testRunCaseVersion: 4,
+        iterationId: 55,
+        fieldValues: [{ fieldId: 7, value: 0.91 }],
+      });
+      // Plain-text notes become the document shape the UI renders, on the
+      // result and on each step.
+      expect(body.notes.content).toHaveLength(2);
+      expect(body.stepResults[0].notes).toEqual({
+        type: 'doc',
+        content: [{ type: 'paragraph', content: [{ type: 'text', text: 'ok' }] }],
+      });
+    });
+  });
+
   describe('createJUnitTestResult worker field', () => {
     const baseOptions = {
       testSuiteId: 10,

@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { getBillingPeriodKey, getBillingPeriodStart } from "./billingPeriod";
+import {
+  getBillingPeriodKey,
+  getBillingPeriodStart,
+  getSpendBaseline,
+} from "./billingPeriod";
 
 describe("getBillingPeriodStart", () => {
   it("returns first of current month when startDay=1 in mid-month (default behavior)", () => {
@@ -86,5 +90,31 @@ describe("getBillingPeriodKey", () => {
 
   it("zero-pads month and day for February 1 2026 -> '2026-02-01'", () => {
     expect(getBillingPeriodKey(new Date(2026, 1, 1))).toBe("2026-02-01");
+  });
+});
+
+describe("getSpendBaseline", () => {
+  const now = new Date(2026, 9, 8, 12, 0, 0);
+  const periodStart = new Date(2026, 9, 1, 0, 0, 0, 0);
+
+  it("is the start of the billing period when spend was never reset", () => {
+    expect(getSpendBaseline(1, null, now)).toEqual(periodStart);
+    expect(getSpendBaseline(1, undefined, now)).toEqual(periodStart);
+  });
+
+  it("is the last reset when that falls inside the period", () => {
+    const resetAt = new Date(2026, 9, 5, 9, 30, 0);
+    expect(getSpendBaseline(1, resetAt, now)).toEqual(resetAt);
+    expect(getSpendBaseline(1, resetAt.toISOString(), now)).toEqual(resetAt);
+  });
+
+  it("is the period's start again once a new period has begun", () => {
+    expect(getSpendBaseline(1, new Date(2026, 8, 20), now)).toEqual(
+      periodStart
+    );
+  });
+
+  it("ignores a reset time that cannot be read", () => {
+    expect(getSpendBaseline(1, "not a date", now)).toEqual(periodStart);
   });
 });

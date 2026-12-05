@@ -27,6 +27,17 @@ import {
 import { notifyUnblockedDependants } from "~/lib/services/dependencyHandoff";
 import { isTiptapEmpty } from "~/lib/tiptap/isTiptapEmpty";
 import { isNotFoundError } from "~/lib/utils/errors";
+import {
+  createStepResults,
+  editedStepResultSchema,
+  findInvalidNewStepResults,
+  findMissingStatus,
+  MAX_STEP_RESULTS,
+  stepResultIssueCount,
+  stepResultKey,
+  updateStepResults,
+  type EditedStepResultInput,
+} from "~/lib/services/stepResultWrites";
 import { authOptions } from "~/server/auth";
 
 /**
@@ -37,8 +48,8 @@ import { authOptions } from "~/server/auth";
  *
  * The flip comparison uses the result's *current* status as the prior — an
  * edit that changes one completed outcome to a different completed outcome is
- * the flip. Step results and attachments are handled by the caller via their
- * own writes; this endpoint owns the result row, its field values, and the
+ * the flip. Attachments are handled by the caller via their own writes; this
+ * endpoint owns the result row, its field values, its step results, and the
  * gates so API/MCP/UI edits can't bypass them.
  *
  * It also owns the resulting run-case status: `TestRunCases.statusId` is
@@ -53,10 +64,11 @@ const editResultSchema = z.object({
   elapsed: z.number().int().nonnegative().nullable().optional(),
   testRunCaseVersion: z.number().int().positive().optional(),
   issueIds: z.array(z.number().int().positive()).optional(),
-  // Count of step / shared-step issues linked for this result after the edit.
-  // Counted alongside result-level issues by the require-issue-on-failure gate.
-  // Omitted (raw API edits not touching step issues) falls back to the result's
-  // current step-issue count.
+  // Step results to update (with `id`) or add, written with the result.
+  stepResults: z.array(editedStepResultSchema).max(MAX_STEP_RESULTS).optional(),
+  // Without `stepResults`: the count of step / shared-step issues linked for
+  // this result after the edit, for the require-issue-on-failure gate.
+  // Omitted, the result's current step-issue count is used.
   stepIssueCount: z.number().int().nonnegative().optional(),
   fieldValues: z
     .array(
@@ -126,7 +138,15 @@ export const POST = withAuditContext(async (req: NextRequest) => {
         iterationId: true,
         resultFieldValues: { select: { id: true, fieldId: true } },
         issues: { select: { id: true } },
-        stepResults: { select: { _count: { select: { issues: true } } } },
+        stepResults: {
+          where: { isDeleted: false },
+          select: {
+            id: true,
+            stepId: true,
+            sharedStepItemId: true,
+            _count: { select: { issues: true } },
+          },
+        },
         testRunCase: {
           select: {
             assignedToId: true,
@@ -216,6 +236,32 @@ export const POST = withAuditContext(async (req: NextRequest) => {
       throw error;
     }
 
+    const stepUpdates = (input.stepResults ?? []).filter(
+      (entry): entry is EditedStepResultInput & { id: number } =>
+        entry.id !== undefined
+    );
+    const stepCreates = (input.stepResults ?? []).filter(
+      (entry) => entry.id === undefined
+    );
+    const existingStepIds = new Set(existing.stepResults.map((sr) => sr.id));
+    const invalidStepResults =
+      stepUpdates.some((entry) => !existingStepIds.has(entry.id)) ||
+      new Set(stepUpdates.map((entry) => entry.id)).size !== stepUpdates.length
+        ? "A step result does not belong to this result"
+        : ((await findMissingStatus(baseDb, stepUpdates)) ??
+          (await findInvalidNewStepResults(
+            baseDb,
+            existing.testRunCase.repositoryCaseId,
+            stepCreates,
+            new Set(existing.stepResults.map(stepResultKey))
+          )));
+    if (invalidStepResults) {
+      return NextResponse.json(
+        { error: invalidStepResults, code: "INVALID_STEP_RESULTS" },
+        { status: 400 }
+      );
+    }
+
     // Required result fields.
     const missingRequiredField = await hasMissingRequiredResultField(
       baseDb,
@@ -245,14 +291,18 @@ export const POST = withAuditContext(async (req: NextRequest) => {
         input.issueIds !== undefined
           ? input.issueIds.length
           : existing.issues.length;
-      const existingStepIssueCount = existing.stepResults.reduce(
-        (sum, sr) => sum + sr._count.issues,
-        0
+      const updatesById = new Map(
+        stepUpdates.map((entry) => [entry.id, entry])
       );
-      const stepIssueCount =
-        input.stepIssueCount !== undefined
-          ? input.stepIssueCount
-          : existingStepIssueCount;
+      const stepIssueCount = input.stepResults
+        ? existing.stepResults.reduce(
+            (sum, sr) =>
+              sum +
+              (updatesById.get(sr.id)?.issueIds?.length ?? sr._count.issues),
+            0
+          ) + stepResultIssueCount(stepCreates)
+        : (input.stepIssueCount ??
+          existing.stepResults.reduce((sum, sr) => sum + sr._count.issues, 0));
       if (
         failsIssueOnFailureGate({
           requireIssueOnFailure: true,
@@ -366,6 +416,13 @@ export const POST = withAuditContext(async (req: NextRequest) => {
             });
           }
         }
+
+        await updateStepResults(tx, stepUpdates);
+        await createStepResults(
+          tx,
+          input.resultId,
+          stepCreates as Array<EditedStepResultInput & { statusId: number }>
+        );
 
         // Re-derive the owning run-case's denormalized status from the edited
         // result. Everything run-level (donut counts, the per-case status chip,

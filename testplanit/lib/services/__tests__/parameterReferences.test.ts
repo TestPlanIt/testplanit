@@ -63,6 +63,13 @@ function makeTx(opts: FakeTxOptions = {}) {
         return mock as unknown as TxClient & typeof mock;
       }),
     },
+    // The rename reads the rows it rewrites with raw SQL, so a masked read
+    // through the caller's client can never be written back.
+    $queryRaw: vi.fn(async () =>
+      (opts.rows ?? [])
+        .filter((r) => !r.isDeleted)
+        .map((r) => ({ id: r.id, valuesJson: r.valuesJson }))
+    ),
     dataSetRow: {
       update: vi.fn(
         async ({

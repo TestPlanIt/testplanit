@@ -237,6 +237,37 @@ describe("DatasetTab — initial mount + structure", () => {
     expect(screen.getByTestId("dataset-add-row-button")).toBeInTheDocument();
   });
 
+  it("shows the rows without the controls that change them to a user who may not edit the dataset", async () => {
+    global.fetch = mockGetDatasetResponse([
+      {
+        id: 200,
+        label: "Happy",
+        rowIndex: 0,
+        valuesJson: { username: "alice", amount: 100 },
+      },
+    ]) as any;
+    render(
+      wrap(
+        <DatasetTab
+          caseId={1}
+          projectId={1}
+          parameters={SAMPLE_PARAMS as any}
+          canEdit={false}
+        />
+      )
+    );
+    await waitFor(() => {
+      expect(screen.getByTestId(`dataset-row-200`)).toBeInTheDocument();
+    });
+    expect(screen.queryByTestId("dataset-add-row-button")).toBeNull();
+    expect(screen.queryByTestId("dataset-paste-csv-button")).toBeNull();
+    expect(screen.queryByTestId("dataset-import-csv-button")).toBeNull();
+    // The reorder handle stays as a dimmed marker that cannot be grabbed.
+    expect(
+      screen.getByTestId("dataset-row-drag-handle-200").className
+    ).not.toContain("cursor-grab");
+  });
+
   it("Test 6: Empty state when rows.length === 0", async () => {
     global.fetch = mockGetDatasetResponse([]) as any;
     render(

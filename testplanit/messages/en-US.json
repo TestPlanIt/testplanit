@@ -4406,6 +4406,11 @@
       "notInRun": "{count, plural, one {# case this one depends on is} other {# cases this one depends on are}} not in this run and won't block execution:",
       "unblocked": "All cases this one depends on have passed in this run."
     },
+    "completedEvidence": {
+      "hint": "This run is completed. You can still attach files and links and link issues to it. What is already there cannot be changed or removed.",
+      "attach": "Attach",
+      "attached": "Attached to the test run"
+    },
     "distribute": {
       "title": "Distribute assignments",
       "description": "Evenly assign this run's test cases across team members, keeping related cases together.",
@@ -6879,7 +6884,8 @@
         "spendOfBudget": "{currentSpend} of {budgetLimit}",
         "overBudget": "Over budget",
         "budgetPercentage": "{percentage}% of budget used",
-        "spendReset": "Current month spend has been reset"
+        "spendReset": "Current month spend has been reset",
+        "spendSinceReset": "Counted since the reset on <date></date>. Earlier usage stays in the usage report."
       }
     },
     "prompts": {

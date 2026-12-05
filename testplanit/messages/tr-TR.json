@@ -4406,6 +4406,11 @@
       "notInRun": "{count, plural, one {Bu vakanın bağlı olduğu # vaka} other {Bu vakanın bağlı olduğu # vaka}} bu çalıştırmada değil ve yürütmeyi engellemeyecektir:",
       "unblocked": "Bu vakaya bağlı olan tüm vakalar bu çalıştırmada geçmiştir."
     },
+    "completedEvidence": {
+      "hint": "Bu çalıştırma tamamlandı. Yine de dosya ve bağlantı ekleyebilir ve sorunları bağlayabilirsiniz. Zaten olanlar değiştirilemez veya kaldırılamaz.",
+      "attach": "Ekle",
+      "attached": "Test çalıştırmasına eklendi"
+    },
     "distribute": {
       "title": "Atamaları dağıt",
       "description": "Bu çalıştırmanın test durumlarını, ilişkili durumları bir arada tutarak ekip üyeleri arasında eşit şekilde dağıtın.",
@@ -6879,7 +6884,8 @@
         "spendOfBudget": "{currentSpend} / {budgetLimit}",
         "overBudget": "Bütçeyi aştı",
         "budgetPercentage": "Bütçenin %'si kullanıldı {percentage}",
-        "spendReset": "Mevcut ayın harcamaları sıfırlandı."
+        "spendReset": "Mevcut ayın harcamaları sıfırlandı.",
+        "spendSinceReset": "<date></date> tarihindeki sıfırlama tarihinden itibaren sayılmıştır. Daha önceki kullanım, kullanım raporunda kalır."
       }
     },
     "prompts": {

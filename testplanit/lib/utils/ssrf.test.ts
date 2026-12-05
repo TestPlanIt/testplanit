@@ -465,6 +465,21 @@ describe("ssrfSafeFetch - content-type checks", () => {
     });
   });
 
+  it("accepts another Content-Type when asked to, and reports the status", async () => {
+    setupMockRequest("https", {
+      headers: { "content-type": "text/plain" },
+      body: "User-agent: *\nDisallow: /private/",
+    });
+
+    await expect(
+      ssrfSafeFetch("https://example.com/robots.txt", { anyContentType: true })
+    ).resolves.toMatchObject({
+      body: "User-agent: *\nDisallow: /private/",
+      contentType: "text/plain",
+      status: 200,
+    });
+  });
+
   it("returns body and finalUrl on successful fetch", async () => {
     setupMockRequest("https", {
       headers: { "content-type": "text/html; charset=utf-8" },

@@ -366,6 +366,10 @@ export function createLlmUsageMetricRegistry(
           filters,
           () => ({ latencyMs: 0, calls: 0 }),
           (bucket, row) => {
+            // Earlier releases stored 0 for every call. A real call never
+            // takes 0 ms, so those rows carry no timing and stay out of the
+            // average.
+            if (row.latency <= 0) return;
             bucket.latencyMs += row.latency;
             bucket.calls++;
           }

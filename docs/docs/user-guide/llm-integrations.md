@@ -158,7 +158,7 @@ Enter the API's base URL, ending in its version segment (for example `/v1`). Tes
 
 ### API key storage
 
-An AI model's API key and endpoint are encrypted at rest with the instance's `ENCRYPTION_KEY`, like integration and code repository credentials, and only administrators can read them. The key never reaches the browser: the **Edit** dialog shows the key field blank, and leaving it blank keeps the current key, including for the model list and **Test Connection**. Type a new key to replace it. Keys saved before encryption are encrypted on the next start.
+An AI model's API key and endpoint are encrypted at rest with the instance's `ENCRYPTION_KEY`, like integration and code repository credentials, and only administrators can read them. The key never reaches the browser: the **Edit** dialog shows the key field blank, and leaving it blank keeps the current key, including for the model list and **Test Connection**. The stored key is used only with the provider it was saved for: after you change the provider, type the new provider's key. Type a new key to replace it. Keys saved before encryption are encrypted on the next start.
 
 ### Token Limits
 
@@ -182,6 +182,8 @@ For security, all custom URLs are validated to prevent Server-Side Request Forge
 - `localhost`, `127.0.0.1`, `0.0.0.0`, IPv6 loopback (`::1`)
 - Private IP ranges: `10.x.x.x`, `172.16–31.x.x`, `192.168.x.x`
 - Cloud metadata endpoints: `169.254.169.254`, `metadata.google.internal`, `metadata.google`, `100.100.100.200`, `*.internal`
+
+A blocked URL is refused for every provider: the connection test fails and no request is sent, including for the providers that have an official URL. TestPlanIt never sends a request to a different address than the one configured.
 
 **Recommended:** Expose self-hosted services (Ollama, LiteLLM, etc.) through a reverse proxy with proper authentication and a publicly accessible URL. This preserves SSRF protection while allowing TestPlanIt to reach your internal services securely.
 
@@ -223,7 +225,7 @@ The setting affects three behaviors:
 
 - **Spend aggregation** — the cost shown on the admin LLM page totals usage from the period start through today
 - **Budget alerts** — [AI budget used](./alerts.md#system-alerts) alerts fire once per period and reset on each new one
-- **Reset Spend** — the manual reset action on the Edit dialog clears usage from the current period start onward (older periods remain in the audit trail)
+- **Reset Spend** — the manual reset action on the Edit dialog starts the spend count over from that moment. The spend shown against the budget, and the budget alerts, then count usage since the reset, and the dialog shows when it was. The usage records themselves are kept: they stay in the [LLM Usage report](./llm-usage-report.md) and its exports, and cannot be changed or deleted through the application
 
 For a historical breakdown of spend by feature, model, user, or project — beyond the current billing period — use the [LLM Usage report](./llm-usage-report.md) under **Administration → Reports**.
 

@@ -61,3 +61,22 @@ export function getBillingPeriodKey(start: Date): string {
   const d = String(start.getDate()).padStart(2, "0");
   return `${y}-${m}-${d}`;
 }
+
+/**
+ * The moment an integration's spend counts from: the start of its billing
+ * period, or the last time its spend was reset if that is later. A reset
+ * moves this moment; the usage records before it are kept and stay in the
+ * usage report.
+ */
+export function getSpendBaseline(
+  startDay: number,
+  spendResetAt?: Date | string | null,
+  now: Date = new Date()
+): Date {
+  const periodStart = getBillingPeriodStart(startDay, now);
+  if (!spendResetAt) return periodStart;
+  const resetAt = new Date(spendResetAt);
+  return Number.isFinite(resetAt.getTime()) && resetAt > periodStart
+    ? resetAt
+    : periodStart;
+}

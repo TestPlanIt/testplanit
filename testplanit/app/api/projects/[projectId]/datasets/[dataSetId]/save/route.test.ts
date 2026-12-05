@@ -1,3 +1,4 @@
+import { ORMError, ORMErrorReason } from "@zenstackhq/orm";
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -20,6 +21,8 @@ const mocks = vi.hoisted(() => ({
   txDataSetRowFindFirst: vi.fn(async () => null),
   txDataSetRowUpdateMany: vi.fn(),
   txDataSetRowCreate: vi.fn(),
+  // The signed-in user the route's client is bound to.
+  viewer: { current: undefined as unknown },
   captureAuditEvent: vi.fn(async () => undefined) as unknown as ReturnType<
     typeof vi.fn<(...args: any[]) => Promise<void>>
   >,
@@ -27,6 +30,9 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("~/lib/auth/utils", () => ({
   getEnhancedDb: vi.fn(async () => ({
+    get $auth() {
+      return mocks.viewer.current;
+    },
     dataSet: { findFirst: mocks.dataSetFindFirst },
     $transaction: async (cb: any) =>
       cb({
@@ -43,6 +49,16 @@ vi.mock("~/lib/auth/utils", () => ({
         },
       }),
   })),
+}));
+
+// The pre-edit baseline is read through the unrestricted client, so it holds
+// the stored values whoever makes the first save.
+vi.mock("~/lib/db", () => ({
+  baseDb: {
+    dataSetRow: {
+      findMany: (...args: any[]) => mocks.txDataSetRowFindMany(...args),
+    },
+  },
 }));
 
 vi.mock("~/lib/services/auditLog", () => ({
@@ -80,6 +96,7 @@ const sharedDataset = (
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.viewer.current = { access: "ADMIN" };
 });
 
 describe("POST /api/projects/[projectId]/datasets/[dataSetId]/save", () => {
@@ -317,6 +334,101 @@ describe("POST /api/projects/[projectId]/datasets/[dataSetId]/save", () => {
         branchedFromVersionId: 2,
         backfilledV1: false,
       },
+    });
+  });
+
+  describe("for a viewer who is shown sensitive values masked", () => {
+    const MASK = "[REDACTED]";
+
+    beforeEach(() => {
+      (getServerSession as any).mockResolvedValue(session);
+      mocks.viewer.current = { access: "USER", role: { rolePermissions: [] } };
+      mocks.dataSetFindFirst.mockResolvedValue(sharedDataset());
+      mocks.txDataSetVersionAggregate.mockResolvedValue({
+        _max: { version: null },
+      });
+      mocks.txDataSetVersionCreate.mockResolvedValue({
+        id: 90,
+        version: 2,
+        rowCount: 1,
+      });
+      mocks.txDataSetRowFindMany.mockResolvedValue([
+        { label: "svc", valuesJson: { account: "svc-1", token: "tok-123" } },
+      ]);
+    });
+
+    // The rows of a version have no identity to match a returned mask to the
+    // value it stands for, so the save is refused, not guessed at.
+    it("refuses rows that still hold the mask", async () => {
+      const [req, ctx] = buildPost("1", "7", {
+        rowsJson: [
+          { label: "svc", valuesJson: { account: "svc-2", token: MASK } },
+        ],
+      });
+      const res = await POST(req, ctx);
+
+      expect(res.status).toBe(422);
+      expect((await res.json()).code).toBe("SENSITIVE_VALUES_MASKED");
+      expect(mocks.txDataSetVersionCreate).not.toHaveBeenCalled();
+      expect(mocks.txDataSetRowUpdateMany).not.toHaveBeenCalled();
+    });
+
+    it("captures the first baseline from the stored values", async () => {
+      const [req, ctx] = buildPost("1", "7", {
+        rowsJson: [
+          { label: "svc", valuesJson: { account: "svc-2", token: "new" } },
+        ],
+      });
+      const res = await POST(req, ctx);
+
+      expect(res.status).toBe(200);
+      const baseline = mocks.txDataSetVersionCreate.mock.calls[0][0].data;
+      expect(baseline.version).toBe(1);
+      expect(baseline.rowsJson).toEqual([
+        { label: "svc", valuesJson: { account: "svc-1", token: "tok-123" } },
+      ]);
+    });
+
+    it("saves the same text for a viewer who may read sensitive values", async () => {
+      mocks.viewer.current = {
+        access: "USER",
+        role: {
+          rolePermissions: [
+            { area: "TestCaseRestrictedFields", canReadSensitive: true },
+          ],
+        },
+      };
+      const [req, ctx] = buildPost("1", "7", {
+        rowsJson: [
+          { label: "svc", valuesJson: { account: "svc-2", token: MASK } },
+        ],
+      });
+      expect((await POST(req, ctx)).status).toBe(200);
+    });
+  });
+
+  // A user who may open the dataset but not edit it: the access rules refuse
+  // the write, by rejecting it or by hiding the rows from the statement.
+  it.each([
+    ["rejected by the access rules", ORMErrorReason.REJECTED_BY_POLICY],
+    ["finds no row it may change", ORMErrorReason.NOT_FOUND],
+  ])("answers 403 when the save is %s", async (_name, reason) => {
+    (getServerSession as any).mockResolvedValue(session);
+    mocks.dataSetFindFirst.mockResolvedValue(sharedDataset());
+    mocks.txDataSetVersionAggregate.mockResolvedValue({ _max: { version: 3 } });
+    mocks.txDataSetVersionCreate.mockRejectedValueOnce(
+      new ORMError(reason, "refused")
+    );
+
+    const [req, ctx] = buildPost("1", "7", {
+      rowsJson: [{ valuesJson: { email: "a@x" } }],
+    });
+    const res = await POST(req, ctx);
+
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({
+      error: "You do not have permission to edit this dataset.",
+      code: "FORBIDDEN",
     });
   });
 });

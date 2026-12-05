@@ -1,4 +1,5 @@
 import { expect, stubBellSSE, test } from "../../fixtures";
+import { RepositoryPage } from "../../page-objects/repository/repository.page";
 
 /**
  * Result Edit-Window Server Guard E2E
@@ -231,10 +232,10 @@ test("blocks a non-admin from deleting a result once the project disables editin
         `${baseURL}/en-US/projects/runs/${projectId}/${runId}?edit=true`
       );
       await userPage.waitForLoadState("load");
-      // The case list opens on the root folder; the case is in its own.
-      await userPage
-        .getByRole("treeitem", { name: new RegExp(`DW Folder ${ts}`) })
-        .click();
+      // The case list opens on the root folder; the case is in its own. The
+      // tree settles its selection after it loads, so retry until the folder
+      // is the selected one.
+      await new RepositoryPage(userPage).selectFolder(folderId);
       const checkbox = userPage.getByTestId(`case-checkbox-${caseId}`);
       await expect(checkbox).toBeVisible({ timeout: 30000 });
       await checkbox.click();

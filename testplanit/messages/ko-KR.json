@@ -4406,6 +4406,11 @@
       "notInRun": "{count, plural, one {이 사례가 의존하는 # 사례가} other {이 사례가 의존하는 # 사례가}} 이 실행에 없으므로 실행을 차단하지 않습니다:",
       "unblocked": "이 사례가 의존하는 모든 사례가 이 실행에서 통과했습니다."
     },
+    "completedEvidence": {
+      "hint": "이 실행은 완료되었습니다. 파일과 링크를 계속 첨부하고 이슈를 연결할 수 있습니다. 이미 있는 항목은 변경하거나 제거할 수 없습니다.",
+      "attach": "첨부",
+      "attached": "테스트 실행에 첨부됨"
+    },
     "distribute": {
       "title": "할당 배분",
       "description": "관련 케이스를 함께 유지하면서 이 실행의 테스트 케이스를 팀원들에게 균등하게 할당합니다.",
@@ -6879,7 +6884,8 @@
         "spendOfBudget": "{currentSpend} {budgetLimit}",
         "overBudget": "예산 초과",
         "budgetPercentage": "{percentage}예산 사용률",
-        "spendReset": "이번 달 지출액이 초기화되었습니다."
+        "spendReset": "이번 달 지출액이 초기화되었습니다.",
+        "spendSinceReset": "<date></date>에서 재설정된 이후로 계산됩니다. 이전 사용 현황은 사용 현황 보고서에 남아 있습니다."
       }
     },
     "prompts": {

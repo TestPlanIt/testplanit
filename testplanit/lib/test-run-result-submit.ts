@@ -1,6 +1,19 @@
 import { operationIdRef } from "~/lib/zenstackFetcher";
 import { apiFetch } from "~/lib/basePath";
 
+/** A step result recorded or edited with its result. */
+export interface StepResultInput {
+  /** Set to update a step result the result already has. */
+  id?: number;
+  stepId: number;
+  sharedStepItemId?: number | null;
+  statusId: number;
+  notes?: unknown;
+  evidence?: unknown;
+  elapsed?: number | null;
+  issueIds?: number[];
+}
+
 export interface SubmitTestRunResultInput {
   testRunId: number;
   testRunCaseId: number;
@@ -25,12 +38,8 @@ export interface SubmitTestRunResultInput {
    * fields on the case's template and rejects with REQUIRED_FIELDS_MISSING.
    */
   fieldValues?: Array<{ fieldId: number; value: unknown }>;
-  /**
-   * Count of issues linked at the step / shared-step level for this result.
-   * The require-issue-on-failure gate counts these alongside `issueIds`, since
-   * step results are written in separate calls after this one.
-   */
-  stepIssueCount?: number;
+  /** Step results, written in the same transaction as the result. */
+  stepResults?: Array<Omit<StepResultInput, "id">>;
 }
 
 export interface SubmitTestRunResultResponse {
@@ -165,10 +174,13 @@ export interface EditTestRunResultInput {
    */
   fieldValues?: Array<{ fieldId: number; value: unknown }>;
   /**
-   * Count of step / shared-step issues linked for this result after the edit.
-   * Counted alongside `issueIds` by the require-issue-on-failure gate.
+   * Step results to update (with `id`) or add, written in the same
+   * transaction as the edit. A step result being updated may leave out
+   * `statusId` to keep its status.
    */
-  stepIssueCount?: number;
+  stepResults?: Array<
+    Omit<StepResultInput, "statusId"> & { statusId?: number }
+  >;
 }
 
 /**

@@ -1,6 +1,10 @@
 import { getServerSession } from "next-auth";
 import { NextRequest, NextResponse } from "next/server";
 import { baseDb } from "@/lib/db";
+import {
+  LlmBaseUrlError,
+  validateLlmBaseUrl,
+} from "@/lib/llm/baseUrlValidation";
 import { loadLlmCredentials } from "@/lib/llm/credentials";
 import { authOptions } from "~/server/auth";
 import {
@@ -30,17 +34,46 @@ export async function POST(request: NextRequest) {
     const { provider } = body;
     // Editing an integration: a key left blank means the stored one, which
     // the dialog never receives.
-    const stored =
-      Number.isInteger(body.llmIntegrationId) && !body.apiKey
-        ? await loadLlmCredentials(baseDb as never, body.llmIntegrationId)
+    const editedId: number | null = Number.isInteger(body.llmIntegrationId)
+      ? body.llmIntegrationId
+      : null;
+    // A custom endpoint's header settings are not in the dialog either.
+    const editedIntegration =
+      editedId !== null
+        ? await baseDb.llmIntegration.findUnique({
+            where: { id: editedId },
+            select: { provider: true, settings: true },
+          })
         : null;
+    // The stored credentials stand in only for the provider they were saved
+    // for: they are never sent to a provider the dialog was switched to.
+    const storedCredentials =
+      editedId !== null &&
+      editedIntegration?.provider === provider &&
+      (!body.apiKey || provider === "CUSTOM_LLM")
+        ? await loadLlmCredentials(baseDb as never, editedId)
+        : null;
+    const stored = body.apiKey ? null : storedCredentials;
     const apiKey: string = body.apiKey || stored?.apiKey || "";
-    const endpoint: string | undefined =
+    const configuredEndpoint: string | undefined =
       body.endpoint || stored?.endpoint || stored?.baseUrl;
 
     if (!provider) {
       return NextResponse.json(
         { success: false, error: "Provider is required" },
+        { status: 400 }
+      );
+    }
+
+    // The same check a real request makes, so the listing never reaches an
+    // address that requests would be refused for.
+    let endpoint: string | undefined;
+    try {
+      endpoint = validateLlmBaseUrl(provider, configuredEndpoint);
+    } catch (error) {
+      if (!(error instanceof LlmBaseUrlError)) throw error;
+      return NextResponse.json(
+        { success: false, error: error.message },
         { status: 400 }
       );
     }
@@ -64,7 +97,16 @@ export async function POST(request: NextRequest) {
         result = await fetchOllamaModels(endpoint);
         break;
       case "CUSTOM_LLM":
-        result = await fetchCustomLlmModels(apiKey, endpoint);
+        result = await fetchCustomLlmModels(
+          apiKey,
+          endpoint,
+          editedIntegration?.provider === "CUSTOM_LLM"
+            ? {
+                settings: editedIntegration.settings,
+                headers: storedCredentials?.headers,
+              }
+            : undefined
+        );
         break;
       default:
         return NextResponse.json(
@@ -406,20 +448,36 @@ async function fetchOllamaModels(endpoint?: string): Promise<ModelsResult> {
  */
 async function fetchCustomLlmModels(
   apiKey?: string,
-  endpoint?: string
+  endpoint?: string,
+  stored?: { settings: unknown; headers?: Record<string, string> }
 ): Promise<ModelsResult> {
   if (!endpoint?.trim()) {
     throw new Error("Endpoint URL is required for a custom LLM");
   }
   const baseUrl = stripChatCompletionsSuffix(endpoint);
+  // An integration being edited sends its stored header settings, which the
+  // dialog does not hold, exactly as its chat requests do.
+  const settings =
+    stored?.settings && typeof stored.settings === "object"
+      ? (stored.settings as { authHeader?: unknown; authPrefix?: unknown })
+      : {};
+  const authHeader =
+    typeof settings.authHeader === "string" && settings.authHeader
+      ? settings.authHeader
+      : "Authorization";
+  const authPrefix =
+    typeof settings.authPrefix === "string" && settings.authPrefix
+      ? settings.authPrefix
+      : "Bearer";
 
   try {
     const headers: Record<string, string> = {
       "Content-Type": "application/json",
     };
     if (apiKey) {
-      headers.Authorization = `Bearer ${apiKey}`;
+      headers[authHeader] = `${authPrefix} ${apiKey}`;
     }
+    Object.assign(headers, stored?.headers ?? {});
     const response = await fetch(assertAllowedUrl(`${baseUrl}/models`).href, {
       method: "GET",
       headers,

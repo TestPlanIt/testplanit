@@ -1191,6 +1191,9 @@ importers:
       streamifier:
         specifier: ^0.1.1
         version: 0.1.1
+      superjson:
+        specifier: ^2.2.6
+        version: 2.2.6
       swagger-ui-react:
         specifier: ^5.34.1
         version: 5.34.1(@types/react@19.3.0)(debug@4.3.7(supports-color@10.2.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)

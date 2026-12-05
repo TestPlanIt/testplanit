@@ -4406,6 +4406,11 @@
       "notInRun": "{count, plural, one {これが依存する # ケースはこの実行内にありません} other {これが依存する # ケースはこの実行内にありません}}、実行をブロックしません:",
       "unblocked": "このケースが依存するすべてのケースがこの実行でパスしました。"
     },
+    "completedEvidence": {
+      "hint": "このランは完了しています。ファイルとリンクを添付したり、イシューをリンクしたりすることはできますが、既に存在するものは変更または削除できません。",
+      "attach": "添付",
+      "attached": "テストランに添付済み"
+    },
     "distribute": {
       "title": "割り当てを分配",
       "description": "関連するケースをまとめながら、この実行のテストケースをチームメンバーに均等に割り当てます。",
@@ -6879,7 +6884,8 @@
         "spendOfBudget": "{currentSpend} / {budgetLimit}",
         "overBudget": "予算超過",
         "budgetPercentage": "{percentage}予算使用率（％）",
-        "spendReset": "今月の支出がリセットされました"
+        "spendReset": "今月の支出がリセットされました",
+        "spendSinceReset": "<date></date>のリセット以降にカウントされています。以前の使用状況は使用レポートに残ります。"
       }
     },
     "prompts": {

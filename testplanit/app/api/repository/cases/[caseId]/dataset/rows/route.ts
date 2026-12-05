@@ -4,6 +4,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { z, ZodError } from "zod/v4";
 
 import { getEnhancedDb } from "~/lib/auth/utils";
+import { isAccessPolicyError, isNotFoundError } from "~/lib/utils/errors";
+import { baseDb } from "~/lib/db";
+import {
+  canReadSensitiveValues,
+  withoutMaskedValues,
+  type SensitiveValuesViewer,
+} from "~/lib/services/parameterRedaction";
 import { isUniqueConstraintError } from "~/lib/utils/errors";
 import { authOptions } from "~/server/auth";
 
@@ -17,6 +24,23 @@ import { authOptions } from "~/server/auth";
  * dataset rows are not part of the schema invariant; only parameter
  * schema changes bump the version).
  */
+
+/**
+ * A user who may open the test case but not edit its dataset is told so. The
+ * access rules refuse the write; without this the refusal would surface as an
+ * unexplained server error.
+ */
+const DATASET_EDIT_FORBIDDEN =
+  "You do not have permission to edit this dataset.";
+
+/**
+ * The access rules refuse a write in one of two ways: they reject it outright,
+ * or, for an update or delete, they hide the row from the statement so it
+ * reports nothing found. Each handler has already read the row it writes, so
+ * a "not found" from the write itself is that refusal.
+ */
+const isWriteRefused = (err: unknown) =>
+  isAccessPolicyError(err) || isNotFoundError(err);
 
 const rowCreateBodySchema = z.object({
   label: z.string().nullable().optional(),
@@ -90,6 +114,11 @@ export async function POST(
       );
     }
 
+    const maySeeSensitive = canReadSensitiveValues(
+      (db as unknown as { $auth?: SensitiveValuesViewer }).$auth,
+      "TestCaseRestrictedFields"
+    );
+
     // Compute-then-insert with retry. Aggregate + create is not atomic,
     // so two concurrent POSTs (e.g. a rapid double-click on "Add row")
     // both observe the same `max.rowIndex` and race the unique
@@ -122,7 +151,9 @@ export async function POST(
             dataSetId: dataset.id,
             label: data.label ?? null,
             rowIndex,
-            valuesJson: data.valuesJson as never,
+            valuesJson: (maySeeSensitive
+              ? data.valuesJson
+              : withoutMaskedValues(data.valuesJson)) as never,
           },
         });
         lastErr = null;
@@ -146,6 +177,12 @@ export async function POST(
       return NextResponse.json(
         { error: "Validation failed", details: err.issues },
         { status: 400 }
+      );
+    }
+    if (isWriteRefused(err)) {
+      return NextResponse.json(
+        { error: DATASET_EDIT_FORBIDDEN, code: "FORBIDDEN" },
+        { status: 403 }
       );
     }
     console.error("[dataset rows POST]", err);
@@ -194,9 +231,25 @@ export async function PATCH(
     if (data.label !== undefined) updateData.label = data.label;
     if (data.rowIndex !== undefined) updateData.rowIndex = data.rowIndex;
     if (data.valuesJson !== undefined) {
-      // Partial-merge so editing one cell does not erase the others.
-      const current = (existing.valuesJson ?? {}) as Record<string, unknown>;
-      updateData.valuesJson = { ...current, ...data.valuesJson };
+      // Partial-merge so editing one cell does not erase the others. The
+      // stored values are read without the mask this viewer's own read of
+      // the row may carry, and a mask sent back for a cell the viewer did not
+      // change leaves that cell as stored.
+      const stored = await baseDb.dataSetRow.findUnique({
+        where: { id: existing.id },
+        select: { valuesJson: true },
+      });
+      const current = (stored?.valuesJson ?? {}) as Record<string, unknown>;
+      const maySeeSensitive = canReadSensitiveValues(
+        (db as unknown as { $auth?: SensitiveValuesViewer }).$auth,
+        "TestCaseRestrictedFields"
+      );
+      updateData.valuesJson = {
+        ...current,
+        ...(maySeeSensitive
+          ? data.valuesJson
+          : withoutMaskedValues(data.valuesJson)),
+      };
     }
 
     const updated = await db.dataSetRow.update({
@@ -209,6 +262,12 @@ export async function PATCH(
       return NextResponse.json(
         { error: "Validation failed", details: err.issues },
         { status: 400 }
+      );
+    }
+    if (isWriteRefused(err)) {
+      return NextResponse.json(
+        { error: DATASET_EDIT_FORBIDDEN, code: "FORBIDDEN" },
+        { status: 403 }
       );
     }
     console.error("[dataset rows PATCH]", err);
@@ -241,17 +300,31 @@ export async function DELETE(
       return NextResponse.json({ error: "Not found" }, { status: 404 });
     }
 
-    await db.$transaction(async (tx: TxClient) => {
+    const live = {
+      id: { in: data.rowIds },
+      dataSetId: dataset.id,
+      isDeleted: false,
+    };
+    const deleted = await db.$transaction(async (tx: TxClient) =>
       // Soft-delete only — feedback_soft_delete invariant.
-      await tx.dataSetRow.updateMany({
-        where: {
-          id: { in: data.rowIds },
-          dataSetId: dataset.id,
-          isDeleted: false,
-        },
-        data: { isDeleted: true },
+      tx.dataSetRow.updateMany({ where: live, data: { isDeleted: true } })
+    );
+
+    // The access rules hide rows the user may not edit from an updateMany,
+    // which then changes nothing and raises no error. Rows this user can
+    // still read after it were refused, not already gone.
+    if (deleted.count === 0) {
+      const refused = await db.dataSetRow.findFirst({
+        where: live,
+        select: { id: true },
       });
-    });
+      if (refused) {
+        return NextResponse.json(
+          { error: DATASET_EDIT_FORBIDDEN, code: "FORBIDDEN" },
+          { status: 403 }
+        );
+      }
+    }
 
     return NextResponse.json({ success: true });
   } catch (err) {
@@ -259,6 +332,12 @@ export async function DELETE(
       return NextResponse.json(
         { error: "Validation failed", details: err.issues },
         { status: 400 }
+      );
+    }
+    if (isWriteRefused(err)) {
+      return NextResponse.json(
+        { error: DATASET_EDIT_FORBIDDEN, code: "FORBIDDEN" },
+        { status: 403 }
       );
     }
     console.error("[dataset rows DELETE]", err);

@@ -4406,6 +4406,11 @@
       "notInRun": "{count, plural, one {# caso da cui dipende questo non è in questa esecuzione e non bloccherà} other {# casi da cui dipende questo non sono in questa esecuzione e non bloccheranno}} l'esecuzione:",
       "unblocked": "Tutti i casi da cui dipende questo hanno avuto esito positivo in questa esecuzione."
     },
+    "completedEvidence": {
+      "hint": "Questa esecuzione è completata. È ancora possibile allegare file e link e collegare problemi ad essa. Ciò che è già presente non può essere modificato o rimosso.",
+      "attach": "Allega",
+      "attached": "Allegato all'esecuzione del test"
+    },
     "distribute": {
       "title": "Distribuisci assegnazioni",
       "description": "Assegna in modo uniforme i casi di test di questa esecuzione tra i membri del team, mantenendo insieme i casi correlati.",
@@ -6879,7 +6884,8 @@
         "spendOfBudget": "{currentSpend} di {budgetLimit}",
         "overBudget": "sforamento del budget",
         "budgetPercentage": "{percentage}% del budget utilizzato",
-        "spendReset": "La spesa del mese corrente è stata azzerata"
+        "spendReset": "La spesa del mese corrente è stata azzerata",
+        "spendSinceReset": "Conteggiato dal ripristino del <date></date>. L'utilizzo precedente rimane nel rapporto di utilizzo."
       }
     },
     "prompts": {

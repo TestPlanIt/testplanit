@@ -822,6 +822,77 @@ export interface CreateTestResultOptions {
 }
 
 /**
+ * A custom result field value sent with a result.
+ */
+export interface SubmitTestResultFieldValue {
+  /** A result field of the run case's template. */
+  fieldId: number;
+  /**
+   * The value, stored as sent. Send a number field as a number or a numeric
+   * string; a rich-text field as a stringified document.
+   */
+  value?: unknown;
+}
+
+/**
+ * The result of one step, sent with a result.
+ */
+export interface SubmitTestResultStep {
+  stepId: number;
+  /** The item of a shared step group, when the step is one. */
+  sharedStepItemId?: number | null;
+  statusId: number;
+  notes?: string | Record<string, unknown>;
+  evidence?: Record<string, unknown>;
+  /** Execution time in seconds. */
+  elapsed?: number | null;
+  issueIds?: number[];
+}
+
+/**
+ * Options for recording a result through the result endpoint
+ * (`POST /api/test-runs/submit-result`).
+ */
+export interface SubmitTestResultOptions {
+  testRunId: number;
+  testRunCaseId: number;
+  statusId: number;
+  /**
+   * The version of the test case the result was executed against, normally the
+   * case's `currentVersion`. The server stores the number it is given.
+   */
+  testRunCaseVersion: number;
+  /** Execution time in seconds. */
+  elapsed?: number | null;
+  /**
+   * Result notes. Plain text is stored as a rich-text document (one paragraph
+   * per line); a Tiptap/ProseMirror document object is stored as-is.
+   */
+  notes?: string | Record<string, unknown>;
+  evidence?: Record<string, unknown>;
+  /** Leave it out: the server numbers each attempt. */
+  attempt?: number;
+  /** The dataset row (iteration) of a parameterized test case. */
+  iterationId?: number;
+  /** Custom result field values, for example a score from an evaluator. */
+  fieldValues?: SubmitTestResultFieldValue[];
+  stepResults?: SubmitTestResultStep[];
+  /** Issues to link to the result. */
+  issueIds?: number[];
+}
+
+/**
+ * Response of the result endpoint.
+ */
+export interface SubmitTestResultResponse {
+  result: TestRunResult;
+  runProgress: {
+    /** True when this result was the last one the run was waiting for. */
+    allCasesJustCompleted: boolean;
+  };
+}
+
+/**
  * Options for uploading attachments
  */
 export interface UploadAttachmentOptions {

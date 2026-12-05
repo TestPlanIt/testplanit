@@ -70,11 +70,12 @@ test.describe("Tag Detail Page Filters", () => {
       `Completed Run ${Date.now()}`
     );
 
-    // Mark one run as completed
-    await api.updateTestRun(completedRunId, { isCompleted: true });
-
+    // Tag both runs first: a completed run is frozen, its tags included.
     await api.addTagToTestRun(activeRunId, tagId);
     await api.addTagToTestRun(completedRunId, tagId);
+
+    // Mark one run as completed
+    await api.updateTestRun(completedRunId, { isCompleted: true });
   });
 
   test("should display filter bar with all controls", async ({ page }) => {
