@@ -4588,7 +4588,8 @@
     "removeCasesDialog": {
       "title": "Supprimer les cas de test",
       "description": "Êtes-vous sûr de vouloir supprimer ces cas de test de cet essai ?",
-      "warning": "Cette action est irréversible. Tous les résultats enregistrés pour ces cas de test dans cet essai seront perdus. Les cas de test eux-mêmes resteront dans le référentiel."
+      "warning": "Cette action est irréversible. Tous les résultats enregistrés pour ces cas de test dans cet essai seront perdus. Les cas de test eux-mêmes resteront dans le référentiel.",
+      "editWindowExpired": "Un cas que vous supprimez contient un résultat dont la fenêtre de modification a été fermée. Les résultats dépassant leur fenêtre de modification ne peuvent pas être supprimés, donc aucun cas n'a été supprimé."
     },
     "filter": {
       "placeholder": "Exécution des tests de filtrage..."

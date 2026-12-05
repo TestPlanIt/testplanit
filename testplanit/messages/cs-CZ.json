@@ -4588,7 +4588,8 @@
     "removeCasesDialog": {
       "title": "Odebrat testovací případy",
       "description": "Opravdu chcete odebrat tyto testovací případy z tohoto testovacího běhu?",
-      "warning": "Tuto akci nelze vrátit zpět. Veškeré výsledky zaznamenané pro tyto testovací případy v tomto běhu budou ztraceny. Samotné testovací případy zůstanou v úložišti."
+      "warning": "Tuto akci nelze vrátit zpět. Veškeré výsledky zaznamenané pro tyto testovací případy v tomto běhu budou ztraceny. Samotné testovací případy zůstanou v úložišti.",
+      "editWindowExpired": "Případ, který odstraňujete, má výsledek, jehož okno pro úpravu se zavřelo. Výsledky po uzavření okna pro úpravu nelze smazat, proto nebyly odstraněny žádné případy."
     },
     "filter": {
       "placeholder": "Filtrovat testovací běhy..."

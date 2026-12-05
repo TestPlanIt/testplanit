@@ -4588,7 +4588,8 @@
     "removeCasesDialog": {
       "title": "Remover Casos de Teste",
       "description": "Tem certeza de que deseja remover estes casos de teste desta execução de teste?",
-      "warning": "Esta ação não pode ser desfeita. Todos os resultados registrados para esses casos de teste nesta execução serão perdidos. Os casos de teste em si permanecerão no repositório."
+      "warning": "Esta ação não pode ser desfeita. Todos os resultados registrados para esses casos de teste nesta execução serão perdidos. Os casos de teste em si permanecerão no repositório.",
+      "editWindowExpired": "Um caso que você está removendo tem um resultado cuja janela de edição foi fechada. Resultados que ultrapassaram sua janela de edição não podem ser deletados, portanto nenhum caso foi removido."
     },
     "filter": {
       "placeholder": "Execução de testes de filtro..."

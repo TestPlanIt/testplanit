@@ -4588,7 +4588,8 @@
     "removeCasesDialog": {
       "title": "Testcases verwijderen",
       "description": "Weet u zeker dat u deze testcases uit deze testrun wilt verwijderen?",
-      "warning": "Deze actie kan niet ongedaan worden gemaakt. Alle resultaten die voor deze testcases in deze run zijn geregistreerd, gaan verloren. De testcases zelf blijven behouden in de repository."
+      "warning": "Deze actie kan niet ongedaan worden gemaakt. Alle resultaten die voor deze testcases in deze run zijn geregistreerd, gaan verloren. De testcases zelf blijven behouden in de repository.",
+      "editWindowExpired": "Een case die u verwijdert, heeft een resultaat waarvan het bewerkingsvenster is gesloten. Resultaten die voorbij hun bewerkingsvenster liggen, kunnen niet worden verwijderd, dus er zijn geen cases verwijderd."
     },
     "filter": {
       "placeholder": "Filtertest uitgevoerd..."
