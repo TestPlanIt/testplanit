@@ -1,5 +1,11 @@
 # @testplanit/api
 
+## 1.2.4
+
+### Patch Changes
+
+- [#814](https://github.com/TestPlanIt/testplanit/pull/814) [`06f8d5a`](https://github.com/TestPlanIt/testplanit/commit/06f8d5a2625553a2c09fbea386974f55fca543bf) Thanks [@therealbrad](https://github.com/therealbrad)! - Add `submitTestResult`, which records a result through `POST /api/test-runs/submit-result`. It sends the result with its custom result field values, step results and linked issues in one request, and can target one dataset row of a parameterized test case with `iterationId`. `createTestResult` is unchanged.
+
 ## 1.2.3
 
 ### Patch Changes
