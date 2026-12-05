@@ -23,7 +23,7 @@ Most keys are written by their own administration pages and rarely need editing 
 
 - **`edit_results_duration`**
 
-  - **Description:** The system-wide limit, in seconds, on how long after a result is recorded it can still be edited in place. Set it from the **Result editing policy** card on the [Statuses](./statuses.md) page.
+  - **Description:** The system-wide limit, in seconds, on how long after a result is recorded it can still be edited in place or deleted. Set it from the **Result editing policy** card on the [Statuses](./statuses.md) page.
   - **Value:** An integer representing the duration in seconds.
     - **A positive value (e.g., `3600` for 1 hour, `86400` for 1 day) is the maximum window. Projects can shorten it, or disable editing, in their Advanced settings.**
     - **`0` disables editing results everywhere; projects cannot override it.**
@@ -36,22 +36,22 @@ Most keys are written by their own administration pages and rarely need editing 
 
 Other keys are maintained from the page that owns the setting:
 
-| Key | Managed from |
-| --- | --- |
-| `notificationSettings` | Administration → Notifications |
-| `elasticsearch_replicas` | Administration → Search Engine |
-| `review_feature_enabled`, `review_reminder_threshold_days`, `revert_decision_duration` | Administration → Workflows |
-| `abandoned_run_idle_minutes` | Administration → Statuses |
-| `record_key_enabled`, `record_key_type_tokens` | Administration → Record Keys |
-| `user_trash_restore_window_days` | Administration → Trash |
-| `scim.defaultMappedAccess` | Administration → SCIM Provisioning |
+| Key                                                                                    | Managed from                       |
+| -------------------------------------------------------------------------------------- | ---------------------------------- |
+| `notificationSettings`                                                                 | Administration → Notifications     |
+| `elasticsearch_replicas`                                                               | Administration → Search Engine     |
+| `review_feature_enabled`, `review_reminder_threshold_days`, `revert_decision_duration` | Administration → Workflows         |
+| `abandoned_run_idle_minutes`                                                           | Administration → Statuses          |
+| `record_key_enabled`, `record_key_type_tokens`                                         | Administration → Record Keys       |
+| `user_trash_restore_window_days`                                                       | Administration → Trash             |
+| `scim.defaultMappedAccess`                                                             | Administration → SCIM Provisioning |
 
 ## Adding a New Configuration
 
 1. Click the **Add Application Configuration** button.
 2. A dialog box will appear, prompting you to enter:
-    - **Key:** A unique name for the new setting. This should be descriptive and follow any naming conventions (e.g., `integrations.email.provider`).
-    - **Value:** The value you want to assign to this key. It must be valid JSON.
+   - **Key:** A unique name for the new setting. This should be descriptive and follow any naming conventions (e.g., `integrations.email.provider`).
+   - **Value:** The value you want to assign to this key. It must be valid JSON.
 3. Click **Submit** to create the new configuration item.
 
 ## Editing an Existing Configuration

@@ -22,6 +22,15 @@ vi.mock("~/lib/db", () => ({
   },
 }));
 
+const { mockAssertResultEditWindowOpen } = vi.hoisted(() => ({
+  mockAssertResultEditWindowOpen: vi.fn(),
+}));
+vi.mock("~/lib/services/editWindow", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~/lib/services/editWindow")>()),
+  assertResultEditWindowOpen: (...args: unknown[]) =>
+    mockAssertResultEditWindowOpen(...args),
+}));
+
 const { txMock } = vi.hoisted(() => ({
   txMock: {
     testRunResults: { update: vi.fn(), findFirst: vi.fn() },
@@ -82,6 +91,7 @@ describe("Delete Result API Route", () => {
       access: "USER",
     } as never);
     mockUserCanMutateResults.mockResolvedValue(true);
+    mockAssertResultEditWindowOpen.mockResolvedValue(undefined);
     txMock.testRunResults.update.mockResolvedValue({ id: 468927 });
     txMock.testRunCases.findUnique.mockResolvedValue({
       testRun: { testRunType: "REGULAR" },
@@ -134,6 +144,28 @@ describe("Delete Result API Route", () => {
     const res = await POST(createRequest({ resultId: 468927 }));
 
     expect(res.status).toBe(409);
+    expect(txMock.testRunResults.update).not.toHaveBeenCalled();
+  });
+
+  it("rejects a delete after the result's edit window without writing", async () => {
+    vi.mocked(baseDb.testRunResults.findFirst).mockResolvedValue(
+      baseExisting as never
+    );
+    const { EditWindowExpiredError } =
+      await import("~/lib/services/editWindow");
+    mockAssertResultEditWindowOpen.mockRejectedValue(
+      new EditWindowExpiredError()
+    );
+
+    const res = await POST(createRequest({ resultId: 468927 }));
+
+    expect(res.status).toBe(403);
+    expect(await res.json()).toMatchObject({ code: "EDIT_WINDOW_EXPIRED" });
+    expect(mockAssertResultEditWindowOpen).toHaveBeenCalledWith(
+      baseDb,
+      468927,
+      expect.anything()
+    );
     expect(txMock.testRunResults.update).not.toHaveBeenCalled();
   });
 

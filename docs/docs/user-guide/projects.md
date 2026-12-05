@@ -333,7 +333,7 @@ The review workflow must also be turned on system-wide. If a system administrato
 
 ### Result Edit Window
 
-Controls how long after a result is recorded it can still be edited in place within this project. After the window closes, corrections require a new attempt rather than overwriting the existing result.
+Controls how long after a result is recorded it can still be edited in place or deleted within this project. After the window closes, corrections require a new attempt rather than overwriting the existing result.
 
 - **Inherit system default**: Follow the system-wide [Result editing policy](./statuses.md#result-editing-policy). This is the default.
 - **Disable editing for this project**: Turn off in-place editing here, even if the system policy would allow it.
@@ -341,7 +341,7 @@ Controls how long after a result is recorded it can still be edited in place wit
 
 When the system administrator has set a maximum window, the project can only **tighten** it — a shorter window or disabled editing. The current ceiling is shown as a **System maximum** hint, and a custom value cannot exceed it. If editing has been disabled system-wide, this setting is locked and the project cannot re-enable it.
 
-System administrators can always edit a result regardless of this setting, and every edit is recorded in the [Audit Log](./audit-logs.md).
+System administrators can always edit or delete a result regardless of this setting, and every edit is recorded in the [Audit Log](./audit-logs.md).
 
 ### Require Justification on Result Flip
 

@@ -3,7 +3,7 @@
 // The checks a write through the model API (/api/model) has to pass that the
 // access rules cannot express: who may complete a run or a session, which
 // workflow state changes need an approved review, and how long a recorded
-// result stays editable.
+// result can still be edited or deleted.
 //
 // They run here, on the rows a statement changed, and not on the request,
 // because one row can be reached by many requests: the model's own update,
@@ -72,13 +72,6 @@ const COMPLETION_CHECKED: Record<
 };
 
 const RESULT_MODEL = "TestRunResults";
-
-/** What a soft delete writes on a result; any other difference is an edit. */
-const RESULT_SOFT_DELETE_FIELDS = new Set([
-  "isDeleted",
-  "deletedAt",
-  "deletedById",
-]);
 
 const ADMIN_ACCESS = "ADMIN";
 
@@ -195,12 +188,7 @@ function updateIsChecked(
   if (COMPLETION_CHECKED[model] && columns.has("isCompleted")) return true;
   if (gate.actorAccess === ADMIN_ACCESS) return false;
   if (STATE_CHECKED[model] && columns.has("stateId")) return true;
-  if (model !== RESULT_MODEL) return false;
-  // Soft-deleting results, and nothing else, is not an edit.
-  const softDeleteOnly =
-    [...columns].every((column) => RESULT_SOFT_DELETE_FIELDS.has(column)) &&
-    assignedValue(queryNode, "isDeleted") === true;
-  return !softDeleteOnly;
+  return model === RESULT_MODEL;
 }
 
 function createIsChecked(gate: ModelApiWriteGate, model: string): boolean {
@@ -555,15 +543,11 @@ async function checkResultEdits(
   before: Map<unknown, Row>,
   tx: Tx
 ): Promise<void> {
+  // Deleting or restoring a result changes it like any other edit does.
   const edited = after.filter((row) => {
     const old = before.get(row.id);
     if (!old) return true;
-    const softDelete = old.isDeleted === false && row.isDeleted === true;
-    return Object.keys(row).some(
-      (field) =>
-        !(softDelete && RESULT_SOFT_DELETE_FIELDS.has(field)) &&
-        !sameValue(old[field], row[field])
-    );
+    return Object.keys(row).some((field) => !sameValue(old[field], row[field]));
   });
   if (edited.length === 0) return;
 
@@ -671,15 +655,7 @@ export async function checkModelApiWrite(params: {
   }
 
   if (model === RESULT_MODEL && action === "update") {
-    // A statement that sets nothing but the soft-delete columns and leaves
-    // every row deleted has edited no result.
-    const onlySoftDeletes =
-      setColumns !== null &&
-      [...setColumns].every((column) =>
-        RESULT_SOFT_DELETE_FIELDS.has(column)
-      ) &&
-      after.every((row) => row.isDeleted === true);
-    if (!onlySoftDeletes) await checkResultEdits(gate, after, before, tx);
+    await checkResultEdits(gate, after, before, tx);
   }
 }
 

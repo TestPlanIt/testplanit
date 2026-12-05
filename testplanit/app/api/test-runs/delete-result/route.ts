@@ -7,6 +7,10 @@ import { updateAuditContext } from "~/lib/auditContext";
 import { auditedTransaction } from "~/lib/audit/auditedTransaction";
 import { withAuditContext } from "~/lib/auditContextWrappers";
 import { baseDb } from "~/lib/db";
+import {
+  assertResultEditWindowOpen,
+  isEditWindowExpiredError,
+} from "~/lib/services/editWindow";
 import { userCanMutateResults } from "~/lib/services/resultGuards";
 import { syncRunCaseStatusAfterResultRemoval } from "~/lib/services/runCaseStatusSync";
 import { isNotFoundError } from "~/lib/utils/errors";
@@ -119,6 +123,20 @@ export const POST = withAuditContext(async (req: NextRequest) => {
         },
         { status: 409 }
       );
+    }
+
+    // A result whose edit window has closed can no longer be deleted either;
+    // system admins bypass, as for edits.
+    try {
+      await assertResultEditWindowOpen(baseDb, input.resultId, user.access);
+    } catch (error) {
+      if (isEditWindowExpiredError(error)) {
+        return NextResponse.json(
+          { error: error.message, code: "EDIT_WINDOW_EXPIRED" },
+          { status: 403 }
+        );
+      }
+      throw error;
     }
 
     // The delete writes the result + run-case rows but not the owning TestRuns

@@ -32,16 +32,16 @@ The Statuses page displays a table listing all configured statuses with the foll
 
 1. Click the **Add Status** button located at the top right of the table.
 2. A modal window will appear. Configure the new status:
-    - **Color**: Select a color for the status using the color picker (required).
-    - **Name**: Enter a descriptive, user-friendly name (e.g., "Passed", "Needs Retest") (required).
-    - **System Name**: Enter a unique internal identifier (required). It must start with a letter and contain only letters, numbers, and underscores. This is often auto-generated based on the Name but can be customized.
-    - **Aliases**: (Optional) Enter any alternative system names, separated by commas. Must follow the same format rules as System Name.
-    - **Enabled**: Toggle on/off. Defaults to on.
-    - **Success**: Toggle on/off. Defaults to off. Toggling this on will automatically turn off "Failure".
-    - **Failure**: Toggle on/off. Defaults to off. Toggling this on will automatically turn off "Success".
-    - **Completed**: Toggle on/off. Defaults to off.
-    - **Scope**: Use the multi-select dropdown to choose which areas (Test Run, Session, Automation) this status applies to. You can use the "Select All" link.
-    - **Projects**: Use the multi-select dropdown to assign this status to specific projects. You can use the "Select All" link.
+   - **Color**: Select a color for the status using the color picker (required).
+   - **Name**: Enter a descriptive, user-friendly name (e.g., "Passed", "Needs Retest") (required).
+   - **System Name**: Enter a unique internal identifier (required). It must start with a letter and contain only letters, numbers, and underscores. This is often auto-generated based on the Name but can be customized.
+   - **Aliases**: (Optional) Enter any alternative system names, separated by commas. Must follow the same format rules as System Name.
+   - **Enabled**: Toggle on/off. Defaults to on.
+   - **Success**: Toggle on/off. Defaults to off. Toggling this on will automatically turn off "Failure".
+   - **Failure**: Toggle on/off. Defaults to off. Toggling this on will automatically turn off "Success".
+   - **Completed**: Toggle on/off. Defaults to off.
+   - **Scope**: Use the multi-select dropdown to choose which areas (Test Run, Session, Automation) this status applies to. You can use the "Select All" link.
+   - **Projects**: Use the multi-select dropdown to assign this status to specific projects. You can use the "Select All" link.
 3. Click **Submit**.
 
 ## Editing an Existing Status
@@ -49,13 +49,13 @@ The Statuses page displays a table listing all configured statuses with the foll
 1. Locate the status you wish to modify in the table.
 2. Click the **Edit** icon in the **Actions** column. (Note: The "Untested" status cannot be edited).
 3. A modal window will appear. You can modify:
-    - Color
-    - Name
-    - Aliases
-    - Enabled / Success / Failure / Completed toggles
-    - Scope assignments
-    - Project assignments
-    - _(Note: System Name cannot be changed after creation)._
+   - Color
+   - Name
+   - Aliases
+   - Enabled / Success / Failure / Completed toggles
+   - Scope assignments
+   - Project assignments
+   - _(Note: System Name cannot be changed after creation)._
 4. Click **Submit** to save the changes.
 
 ## Deleting a Status
@@ -69,7 +69,7 @@ Deleting a status marks it as inactive and removes its assignments.
 
 ## Result Editing Policy
 
-The **Result editing policy** card on the Statuses page controls how long after a result is recorded it can still be edited **in place**, across all projects. Recorded results are never overwritten silently — once the editing window closes, a correction is captured as a new attempt, preserving the full result history.
+The **Result editing policy** card on the Statuses page controls how long after a result is recorded it can still be edited **in place** or deleted, across all projects. Recorded results are never overwritten silently — once the editing window closes, a correction is captured as a new attempt, preserving the full result history.
 
 Choose one of three modes:
 
@@ -80,7 +80,7 @@ Choose one of three modes:
 After choosing a mode (and a window, where applicable), click **Save policy**.
 
 :::info System administrators
-System administrators can always edit a recorded result, regardless of the policy. The editing window applies to project administrators and other users. All edits are recorded in the [Audit Log](./audit-logs.md) with the before and after values.
+System administrators can always edit or delete a recorded result, regardless of the policy. The editing window applies to project administrators and other users. All edits are recorded in the [Audit Log](./audit-logs.md) with the before and after values.
 :::
 
 ## Abandoned Automation Cleanup

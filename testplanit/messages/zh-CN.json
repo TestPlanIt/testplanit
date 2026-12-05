@@ -78,7 +78,7 @@
       "expand": "扩张",
       "collapse": "坍塌",
       "addResult": "添加结果",
-      "passAndNext": "下一个",
+      "passAndNext": "通过并继续",
       "viewInRepository": "在存储库中查看",
       "resultAdded": "测试结果已添加",
       "resultAddedDescription": "测试结果已成功添加。",
@@ -97,13 +97,13 @@
       "resultsAdded": "{count, plural, one {# 结果} other {# 结果}} 添加",
       "resultsAddedDescription": "{count, plural, one {结果已添加到 # 个测试用例} other {结果已添加到 # 个测试用例}} 成功",
       "addingResultsToMultiple": "将结果添加到 {count, plural, one {# 测试用例} other {# 测试用例}}",
-      "addedToTestRun": "已添加到测试运行",
-      "addedToTestRunDescription": "测试用例已添加到测试运行中。",
-      "noAvailableTestRuns": "所有正在进行的测试运行均已包含此测试用例。",
+      "addedToTestRun": "已添加到测试执行",
+      "addedToTestRunDescription": "测试用例已添加到测试执行中。",
+      "noAvailableTestRuns": "所有正在进行的测试执行均已包含此测试用例。",
       "resultUpdateError": "测试结果更新失败",
       "resultDeleteError": "删除测试结果失败",
       "selectStatus": "选择状态",
-      "addToTestRun": "添加到测试运行",
+      "addToTestRun": "添加到测试执行",
       "status": "地位",
       "resultDetailsPlaceholder": "请输入结果详情……",
       "select": "选择",
@@ -143,7 +143,7 @@
           "title": "导入测试结果",
           "description": "上传测试结果文件以导入到新的测试运行中。支持 JUnit、TestNG、xUnit、NUnit、MSTest、Mocha 和 Cucumber 格式。",
           "testRun": {
-            "label": "测试运行",
+            "label": "测试执行",
             "placeholder": "选择一次测试运行"
           },
           "file": {
@@ -287,12 +287,12 @@
       "description_placeholder": "添加描述……",
       "testCases": "测试用例",
       "sessions": "会话",
-      "sharedSteps": "共同步骤",
+      "sharedSteps": "共享步骤",
       "email": "电子邮件",
       "password": "密码",
       "confirmPassword": "确认密码",
       "token": "令牌",
-      "access": "使用权",
+      "access": "访问权限",
       "avatar": "阿凡达",
       "steps": "步骤",
       "step": "步",
@@ -336,7 +336,7 @@
       "value": "价值",
       "key": "钥匙",
       "configurationDetails": "配置详情",
-      "isActive": "积极的",
+      "isActive": "已启用",
       "members": "成员",
       "milestoneTypes": "里程碑类型",
       "milestones": "里程碑",
@@ -366,7 +366,7 @@
       "noAttachments": "无附件",
       "inReview": "审查中",
       "notInReview": "未审查",
-      "testRuns": "测试运行",
+      "testRuns": "测试执行",
       "title": "标题",
       "project": "项目",
       "priority": "优先事项",
@@ -505,7 +505,7 @@
         "description": "将 {count, plural, one {# 选定的测试用例} other {# 选定的测试用例}} 分配给用户"
       },
       "complete": {
-        "title": "完成测试运行",
+        "title": "完成测试执行",
         "description": "您确定要完成此次测试运行吗？",
         "allCasesCompletedDescription": "此运行中的每个测试用例现在都有结果。您想完成此测试运行吗？",
         "warning": "测试运行完成后将无法修改。",
@@ -553,10 +553,10 @@
       "copyFailed": "复制链接到剪贴板失败",
       "created": "创建成功",
       "createdItem": "{item} 创建成功",
-      "createdDescription": "测试运行已创建，现在可在测试运行列表中查看。",
+      "createdDescription": "测试运执行已创建，现在可在测试执行列表中查看。",
       "createError": "发生未知错误，请重试。",
-      "emptyActive": "没有正在进行的测试运行。",
-      "emptyCompleted": "未完成任何测试运行",
+      "emptyActive": "没有正在进行的测试执行",
+      "emptyCompleted": "未完成任何测试执行",
       "projectUpdated": "项目已成功更新",
       "projectUpdateError": "更新项目时发生错误",
       "noProjects": "未找到项目"
@@ -624,7 +624,7 @@
       "projectNotFoundDescription": "您要查找的项目不存在，或者您没有访问权限。",
       "tokenRequired": "请输入您的电子邮件验证码或点击电子邮件中的链接。",
       "noSuccessStatus": "未选择成功状态",
-      "missingTestRunCase": "测试运行用例 ID 缺失",
+      "missingTestRunCase": "测试执行用例 ID 缺失",
       "fieldRequired": "此字段是必需的",
       "restrictedFieldRequired": "只有能够编辑受限字段的用户才能填写此项。",
       "projectNameExists": "已存在一个同名项目",
@@ -726,10 +726,10 @@
       "linkSsoAccount": "关联 SSO 帐户",
       "userProfile": "用户个人资料",
       "tagDetails": "标签详情",
-      "aiModels": "人工智能模型",
+      "aiModels": "AI模型",
       "integrations": "集成",
       "quickscript": "QuickScript",
-      "advanced": "先进的",
+      "advanced": "高级",
       "reviews": "评论",
       "webhooks": "网络钩子",
       "automation": "自动化执行",
@@ -827,18 +827,18 @@
       "selectedTestCases": "选定的测试用例",
       "selectedTestCasesCount": "{count, plural, other {# 个已选定的测试用例}}",
       "editToModifyCasesTitle": "此列表无法修改。",
-      "editToModifyCases": "编辑测试运行，然后单击“选定的测试用例”来修改列表。",
+      "editToModifyCases": "编辑测试执行，然后单击“选定的测试用例”来修改列表。",
       "noTestCasesSelected": "未选择任何测试用例",
-      "editToSelectTestCases": "编辑测试运行以选择测试用例。",
-      "casesInRun": "{count, plural, =0 {测试运行中没有测试用例} =1 {测试运行中有 1 个测试用例} other {测试运行中有 # 个测试用例}}",
+      "editToSelectTestCases": "编辑测试执行以选择测试用例。",
+      "casesInRun": "{count, plural, =0 {测试执行中没有测试用例} =1 {测试执行中有 1 个测试用例} other {测试执行中有 # 个测试用例}}",
       "casesInRunMultiConfig": "{uniqueCount, plural, =1 {1 个唯一案例} other {唯一案例#}} 跨越 {configCount, plural, =1 {1 个配置} other {配置#}} （总案例数{totalCount, number}）",
-      "viewTestRunDetails": "查看测试运行详情",
+      "viewTestRunDetails": "查看测试执行详情",
       "sortByStatus": "按状态分组",
       "sortByDate": "按日期排序",
       "estimateFromCases": "估计剩余时间：{value}（来自案例中输入的估计）",
       "estimateEntered": "估计：{value}（在案例中输入）",
       "forecastFromHistory": "预测：{value}（来自过去的执行时间）",
-      "testRuns": "{count, plural, =0 {无测试运行} =1 {1 次测试运行} other {# 次测试运行}}",
+      "testRuns": "{count, plural, =0 {无测试执行} =1 {1 次测试执行} other {# 次测试执行}}",
       "sessions": "{count, plural, =0 {无会话} =1 {1 个会话} other {# 个会话}}",
       "issues": "{count, plural, =0 {无问题} =1 {1 个问题} other {# 个问题}}",
       "noOptions": "暂无选项",
@@ -853,7 +853,7 @@
       "assignedUsersCount": "{count, plural, =0 {未分配用户} =1 {已分配用户#} other {已分配用户#}}",
       "successRate": "成功率",
       "unassigned": "未分配",
-      "testRunName": "测试运行名称",
+      "testRunName": "测试执行名称",
       "estimatesEllipsis": "估算……",
       "access": {
         "noAccess": "无访问权限",
@@ -876,7 +876,7 @@
       "completedSessions": "没有已完成的会话",
       "testCase": "未找到测试用例",
       "noTestCasesOrSessions": "未找到测试用例或会话",
-      "noTestCasesSessionsOrRuns": "未找到测试用例、会话或运行。"
+      "noTestCasesSessionsOrRuns": "未找到测试用例、会话或执行"
     },
     "or": "或者",
     "for": "为了",
@@ -1364,7 +1364,7 @@
       },
       "menu": {
         "repository": "存储库",
-        "runs": "测试运行及结果"
+        "runs": "测试执行及结果"
       },
       "dropdown": {
         "selectProject": "选择一个项目",
@@ -1388,9 +1388,9 @@
       "seeAllTagsCount": "{count, plural, =1 {查看 # 个标签} =2 {查看两个标签} other {查看全部 # 个标签}}",
       "seeAllActiveSessions": "{count, plural, =1 {查看 # 个活动会话} =2 {查看两个活动会话} other {查看全部 # 个活动会话}}",
       "latestSessions": "最新会话",
-      "activeTestRuns": "正在进行的测试运行",
-      "seeAllActiveTestRuns": "{count, plural, =1 {查看 # 个活动测试运行} =2 {查看两个活动测试运行} other {查看全部 # 个活动测试运行}}",
-      "latestTestRuns": "最新测试运行",
+      "activeTestRuns": "正在进行的测试执行",
+      "seeAllActiveTestRuns": "{count, plural, =1 {查看 # 个活动测试执行} =2 {查看两个活动测试执行} other {查看全部 # 个活动测试执行}}",
+      "latestTestRuns": "最近的测试执行",
       "testCaseBreakdown": "测试用例分解",
       "noTestCases": "项目仓库为空。请使用仓库添加测试用例。",
       "noTestCasesPrefix": "项目仓库为空。请使用以下命令添加测试用例："
@@ -1651,8 +1651,8 @@
         "adapterLabelGenericHmac": "通用 HMAC webhook",
         "outboundCreateSubscriptionsTitle": "订阅",
         "outboundCreateSubscriptionsHelp": "选择哪些事件会触发到此目标位置。您可以稍后更改这些设置。",
-        "outboundSubsTestRunsAndSessions": "测试运行和会话",
-        "outboundSubsTestRuns": "测试运行",
+        "outboundSubsTestRunsAndSessions": "测试执行和会话",
+        "outboundSubsTestRuns": "测试执行",
         "outboundSubsSessions": "会话",
         "outboundSubsScimUsers": "SCIM 用户",
         "outboundSubsScimGroups": "SCIM小组",
@@ -1679,11 +1679,11 @@
         },
         "iterationResultHelp": "每次记录迭代结果时触发——无论是通过、失败、跳过还是其他任何状态。在长时间的自动化运行中应谨慎使用（每次迭代触发一次事件）。",
         "events": {
-          "testRunCreated": "创建测试运行",
-          "testRunStateChanged": "测试运行状态已更改",
-          "testRunCompleted": "测试运行完成",
-          "testRunDuplicated": "重复测试运行",
-          "testRunResultAdded": "测试运行结果已添加",
+          "testRunCreated": "测试执行已创建",
+          "testRunStateChanged": "测试执行状态已更改",
+          "testRunCompleted": "测试执行已完成",
+          "testRunDuplicated": "测试执行重复",
+          "testRunResultAdded": "测试执行结果已添加",
           "sessionCreated": "会话已创建",
           "sessionStateChanged": "会话状态已更改",
           "sessionCompleted": "会话结束",
@@ -1954,7 +1954,7 @@
         "outboundSubsAlerts": "警报"
       },
       "aiModels": {
-        "description": "配置人工智能模型以实现智能测试用例生成和分析",
+        "description": "配置AI模型以实现智能测试用例生成和分析",
         "availableModelsDescription": "从系统管理员配置的模型中选择一个默认的 AI 模型用于此项目。",
         "currentModelSettings": "当前模型设置",
         "currentModelDescription": "当前激活的 AI 模型配置详情： {name}",
@@ -2264,10 +2264,10 @@
           "skippedToast": "{count, plural, =1 {1 个草稿案例因处于“未开始”状态而被跳过} other {# 个草稿案例因处于“未开始”状态而被跳过}}"
         },
         "autoLockComposition": {
-          "label": "执行开始时锁定测试运行组成",
+          "label": "执行开始时锁定测试执行组成",
           "description": "启用后，测试运行进入“进行中”状态的那一刻，其用例组成会自动锁定。锁定会固定运行中包含哪些用例（不能添加、移除或重新排序），同时执行和分配仍可继续进行。运行的创建者或项目管理员可以解锁以更改用例集。",
-          "enabledToast": "测试运行在开始执行时将锁定其组成",
-          "disabledToast": "测试运行将不再自动锁定其组成",
+          "enabledToast": "测试执行在开始执行时将锁定其组成",
+          "disabledToast": "测试执行将不再自动锁定其组成",
           "saveError": "更新组成自动锁定设置失败"
         },
         "caseDependencies": {
@@ -2547,7 +2547,7 @@
       "description": "未提供描述",
       "documentation": "未提供任何文件。",
       "testRuns": "没有测试运行",
-      "noMatchingTestRuns": "没有符合筛选条件的测试运行。",
+      "noMatchingTestRuns": "没有符合筛选条件的测试执行。",
       "noMatchingSessions": "没有符合筛选条件的会话。",
       "forecasts": "暂无预测数据"
     },
@@ -2616,12 +2616,12 @@
     "completeDialog": {
       "confirmTitle": "确认里程碑完成情况",
       "confirmDescription": "完成此里程碑也将完成以下相关事项：",
-      "impactActiveTestRuns": "{count, plural, one {# 正在进行的测试运行} other {# 正在进行的运行}}",
+      "impactActiveTestRuns": "{count, plural, one {# 正在进行的测试执行} other {# 正在进行的执行}}",
       "impactActiveSessions": "{count, plural, one {# 当前会话数} other {# 当前会话数}}",
       "impactDescendantMilestones": "{count, plural, one {# 后代里程碑} other {# 后代里程碑}}",
-      "completeTestRunsLabel": "完成关联测试运行（{count, plural, one {# 活动} other {# 活动}}）",
+      "completeTestRunsLabel": "完成关联测试执行（{count, plural, one {# 活动} other {# 活动}}）",
       "completeSessionsLabel": "已完成关联会话（{count, plural, one {# 活跃} other {# 活跃}}）",
-      "testRunStateLabel": "测试运行完成状态",
+      "testRunStateLabel": "测试执行完成状态",
       "sessionStateLabel": "会话完成状态",
       "itemsRemaining": "以下项目将继续有效：",
       "processing": "加工...",
@@ -2727,11 +2727,11 @@
       "readinessSummary": "{passed, number} 个通过 · {failed, number} 个失败 · {inProgress, number} 个进行中 · {notRun, number} 个未运行 · {uncovered, number} 个未覆盖（共 {total, number} 个问题）",
       "filterHasUntested": "有未测试的用例",
       "createRunNoCases": "所选问题均未链接测试用例。",
-      "createTestRunDetailed": "创建测试运行（{issues, plural, other {# 个问题}} · {cases, plural, other {# 个用例}}）"
+      "createTestRunDetailed": "创建测试执行（{issues, plural, other {# 个问题}} · {cases, plural, other {# 个用例}}）"
     },
     "complete": {
       "skippedForPermission": "里程碑已完成。由于您没有权限完成其测试运行和会话,它们仍保持打开状态。",
-      "skippedTestRunsForPermission": "里程碑已完成。由于您没有权限完成其测试运行,它们仍保持打开状态。",
+      "skippedTestRunsForPermission": "里程碑已完成。由于您没有权限完成其测试执行,它们仍保持打开状态。",
       "skippedSessionsForPermission": "里程碑已完成。由于您没有权限完成其会话,它们仍保持打开状态。"
     }
   },
@@ -2889,10 +2889,10 @@
       "projects": "您有权访问 {count, plural, =1 {# 项目} other {# 项目集}}",
       "loading": "正在加载仪表盘...",
       "noItems": "你目前无需处理任何分配给你的任务。",
-      "pendingRuns": "待测试运行",
+      "pendingRuns": "待执行测试",
       "activeSessions": "活跃会话",
       "yourActiveSessions": "{count, plural, =0 {无活动会话} =1 {活动会话#} other {活动会话#}}",
-      "yourPendingRuns": "{count, plural, =0 {无待处理的测试运行} =1 {# 活动测试运行} other {# 活动测试运行}}",
+      "yourPendingRuns": "{count, plural, =0 {无待处理的测试执行} =1 {# 活动测试执行} other {# 活动测试执行}}",
       "yourAssignments": "你的作业",
       "totalTime": "预计总时间： ",
       "totalWorkEffort": "总工作量： ",
@@ -2968,7 +2968,7 @@
         "empty": "没有待处理的作业。",
         "reviews": "{count, plural, =1 {# 条评审} other {# 条评审}}",
         "remaining": "剩余",
-        "pendingRuns": "{count, plural, =1 {# 个活跃测试运行包含} other {# 个活跃测试运行包含}} {cases, plural, =1 {# 个测试用例} other {# 个测试用例}}"
+        "pendingRuns": "{count, plural, =1 {# 个活跃测试执行包含} other {# 个活跃测试执行包含}} {cases, plural, =1 {# 个测试用例} other {# 个测试用例}}"
       },
       "directory": {
         "title": "目录配置文件",
@@ -3414,7 +3414,7 @@
       "invalidProject": "无效项目",
       "noSearchResults": "没有符合您搜索条件的案例。",
       "bulkEdit": "批量编辑",
-      "createTestRun": "创建测试运行",
+      "createTestRun": "创建测试执行",
       "addToRunDraftBlocked": "如果此项目的“从测试运行中排除草稿案例”选项已启用，则无法将草稿案例添加到运行中。",
       "copyMoveToProject": "复制/移动",
       "export": "出口",
@@ -4210,7 +4210,7 @@
       "noFilterResults": "没有符合当前筛选条件的商品。",
       "filters": {
         "hideCompletedSessions": "隐藏已完成的会话",
-        "hideCompletedTestRuns": "隐藏已完成的测试运行",
+        "hideCompletedTestRuns": "隐藏已完成的测试执行",
         "caseTypeLabel": "用例类型"
       }
     },
@@ -4295,7 +4295,7 @@
       "filterAllStatuses": "所有状态",
       "filterAllEntityTypes": "所有实体类型",
       "filterEntityTypeCase": "测试用例",
-      "filterEntityTypeRun": "测试运行",
+      "filterEntityTypeRun": "测试执行",
       "filterAllProjects": "所有项目",
       "actionRevert": "恢复决定",
       "revertedBadge": "已恢复",
@@ -4381,9 +4381,9 @@
   },
   "runs": {
     "bulk": {
-      "completeTitle": "完成 {count, plural, other {# 个测试运行}}",
+      "completeTitle": "完成 {count, plural, other {# 个测试执行}}",
       "completeDescription": "您确定要完成{count, plural, other {这些测试运行}}吗？",
-      "deleteTitle": "删除 {count, plural, other {# 个测试运行}}",
+      "deleteTitle": "删除 {count, plural, other {# 个测试执行}}",
       "deleteDescription": "您确定要删除{count, plural, other {这些测试运行}}吗？结果将保留以供历史分析。"
     },
     "composition": {
@@ -4444,7 +4444,7 @@
     },
     "notFound": "未找到测试运行。",
     "add": {
-      "title": "添加测试运行",
+      "title": "添加测试执行",
       "description": "向项目中添加一个新的测试运行",
       "success": {
         "title": "测试运行已成功添加",
@@ -4514,11 +4514,11 @@
       "errors": {
         "title": "选择失败",
         "generic": "选择测试用例时出错，请重试。",
-        "noTestRunName": "请在使用 Magic Select 之前输入测试运行名称。"
+        "noTestRunName": "请在使用 Magic Select 之前输入测试执行名称。"
       }
     },
     "delete": {
-      "title": "删除测试运行",
+      "title": "删除测试执行",
       "description": "您确定要删除此次测试运行吗？结果将保留以供历史分析。",
       "warning": "此操作无法撤销。",
       "toast": {
@@ -4531,7 +4531,7 @@
       }
     },
     "summary": {
-      "title": "测试运行总结",
+      "title": "测试执行总结",
       "description": "查看测试运行摘要",
       "activeRunsAndEstTime": "活跃运行次数及预计时间",
       "activeRunsLabel": "运行",
@@ -4553,11 +4553,11 @@
       "noWorkDistributionData": "没有正在进行的、有指派对象或预估时间的会话可供显示。"
     },
     "details": {
-      "title": "测试运行详情",
+      "title": "测试执行详情",
       "description": "查看测试运行详情"
     },
     "duplicateDialog": {
-      "title": "重复测试运行",
+      "title": "重复测试执行",
       "description": "创建测试运行的副本 <nameStyle>{name}</nameStyle>。",
       "fields": {
         "duplicateScope": {
@@ -4603,7 +4603,7 @@
     },
     "runFilters": {
       "label": "筛选测试运行",
-      "mine": "我的测试运行"
+      "mine": "我的测试执行"
     },
     "typeFilter": {
       "both": "手动和自动"
@@ -5025,7 +5025,7 @@
           "workflowScope": {
             "default": "其他",
             "cases": "测试用例",
-            "runs": "测试运行",
+            "runs": "测试执行",
             "sessions": "会话"
           },
           "noWorkflowsAvailable": "暂无可用工作流程。",
@@ -5453,9 +5453,9 @@
         "descriptions": {
           "templates": "请选择至少一个模板来定义本项目中的测试用例结构。",
           "workflows": "配置工作流程、状态和里程碑类型，以管理项目活动。",
-          "integrations": "可选：连接外部问题跟踪器和人工智能模型，以增强功能。",
+          "integrations": "可选：连接外部问题跟踪器和AI模型，以增强功能。",
           "noIntegrations": "目前尚未配置任何集成。您可以跳过此步骤或稍后配置集成。",
-          "aiModels": "启用人工智能模型，用于生成测试用例和提供智能建议。",
+          "aiModels": "启用AI模型，用于生成测试用例和提供智能建议。",
           "permissions": "配置此项目的用户访问权限和组权限。",
           "milestoneTypes": "选择里程碑类型以跟踪项目进度和截止日期。",
           "configurations": "请选择此项目中可用的配置。项目初始状态下不包含任何配置，然后根据需要选择启用哪些配置。",
@@ -6119,7 +6119,7 @@
         "final": "最终的",
         "system": "系统状态",
         "forTestCase": "测试用例",
-        "forTestRun": "测试运行",
+        "forTestRun": "测试执行",
         "forSession": "会话",
         "color": "颜色"
       }
@@ -6410,7 +6410,7 @@
         "repositoryFolders": "存储库文件夹",
         "repositoryCaseLinks": "案例库链接",
         "repositoryCaseVersions": "存储库案例版本",
-        "testRunStepResults": "测试运行步骤结果",
+        "testRunStepResults": "测试执行步骤结果",
         "issueConfigs": "问题配置",
         "sharedStepGroups": "共同步骤小组",
         "dataSets": "数据集",
@@ -6426,9 +6426,9 @@
         "shareLinks": "分享链接",
         "stepSequenceMatches": "步骤序列匹配",
         "stepSequenceMatchCases": "步骤序列匹配用例",
-        "testRunCases": "测试运行用例",
-        "testRunCaseDataSetSnapshots": "测试运行数据集快照",
-        "testRunCaseIterations": "测试运行迭代",
+        "testRunCases": "测试执行用例",
+        "testRunCaseDataSetSnapshots": "测试执行数据集快照",
+        "testRunCaseIterations": "测试执行迭代",
         "alertRules": "警报"
       },
       "table": {
@@ -6753,11 +6753,11 @@
       }
     },
     "llm": {
-      "addIntegration": "添加人工智能模型",
-      "filterPlaceholder": "过滤人工智能模型……",
+      "addIntegration": "添加AI模型",
+      "filterPlaceholder": "过滤AI模型……",
       "testAll": "测试所有连接",
       "connectionTestComplete": "连接测试完成",
-      "allIntegrationsTested": "所有人工智能模型连接均已测试",
+      "allIntegrationsTested": "所有AI模型连接均已测试",
       "failedToTestConnections": "部分连接测试失败",
       "notConfigured": "未配置",
       "defaultModel": "选定型号",
@@ -6765,8 +6765,8 @@
       "noBudget": "无预算集",
       "streaming": "流媒体",
       "add": {
-        "title": "添加人工智能模型集成",
-        "description": "为您的组织配置一个新的人工智能模型",
+        "title": "添加AI模型集成",
+        "description": "为您的组织配置一个新的AI模型",
         "integrationNamePlaceholder": "请输入此集成的名称……",
         "selectProvider": "选择服务提供商",
         "openai": "OpenAI",
@@ -6804,7 +6804,7 @@
         "streamingEnabled": "启用流媒体",
         "streamingEnabledDescription": "允许实时响应流",
         "setAsDefault": "设置为默认值",
-        "setAsDefaultDescription": "将此模型用作组织的默认人工智能模型。",
+        "setAsDefaultDescription": "将此模型用作组织的默认AI模型",
         "fetchingModels": "正在获取模型...",
         "failedToFetchModels": "获取可用模型失败",
         "modelsFound": "{count, plural, other {找到 {count} 个可用模型}}",
@@ -6852,22 +6852,22 @@
         "defaultModelRequired": "需要默认模型"
       },
       "test": {
-        "title": "测试人工智能模型集成",
+        "title": "测试AI模型集成",
         "description": "测试 {name}的连接和功能",
         "connectionStatus": "连接状态",
-        "connectionStatusDescription": "检查人工智能模型是否可访问",
+        "connectionStatusDescription": "检查AI模型是否可访问",
         "retest": "重新测试连接",
         "connectionSuccessfulDescription": "AI模型可访问且响应正确。",
-        "failedToConnect": "连接人工智能模型失败",
+        "failedToConnect": "连接AI模型失败",
         "errorTestingConnection": "测试连接时发生错误",
         "testMessage": "测试消息",
-        "testMessagePlaceholder": "请输入要发送给人工智能模型的消息……",
+        "testMessagePlaceholder": "请输入要发送给AI模型的消息……",
         "sendTestMessage": "发送测试消息",
         "response": "回复",
         "testSuccessful": "测试成功",
         "responseReceived": "已成功收到响应（成本： ${cost}）",
         "testFailed": "测试失败",
-        "failedToGetResponse": "未能从人工智能模型获得响应",
+        "failedToGetResponse": "未能从AI模型获得响应",
         "failedToSendMessage": "发送测试消息失败",
         "defaultTestMessage": "您好！请简要确认您的工作一切正常。"
       },
@@ -7198,7 +7198,7 @@
         "assignedSession": "已将您分配到会话",
         "mentionedYouInComment": "在评论中提到了你",
         "inProject": "项目",
-        "testRun": "测试运行：",
+        "testRun": "测试执行：",
         "casesInProject": "{count, plural, =1 {# 案例} other {# 案例}}",
         "sentBy": "发送者： {name}",
         "milestoneDueSoonTitle": "里程碑即将到来",
@@ -7256,7 +7256,7 @@
         "integrationAuthExpiredTitle": "集成连接已过期",
         "integrationAuthExpiredMessage": "您与“{integrationName}”的连接已过期。请重新连接以恢复问题同步。",
         "integrationAuthExpiredReconnect": "重新连接",
-        "runReadyToCompleteTitle": "测试运行已准备好完成",
+        "runReadyToCompleteTitle": "测试执行已准备好完成",
         "runReadyToCompleteExecuted": "{count, plural, =2 {两个用例都已执行。} other {全部 # 个用例已执行。}}",
         "runReadyToCompleteEmailMessage": "{caseCount, plural, =2 {两个用例均已} other {全部 # 个用例均已}}在测试运行“{testRunName}”（项目“{projectName}”）中执行完成。该运行已准备好标记为已完成。",
         "runReadyToCompleteReason": "您收到此通知是因为您可以完成此项目中的测试运行。",
@@ -7889,10 +7889,10 @@
       "Milestones": "里程碑",
       "TestCaseRepository": "测试用例库",
       "TestCaseRestrictedFields": "测试用例受限字段",
-      "TestRuns": "测试运行",
-      "ClosedTestRuns": "封闭式测试运行",
-      "TestRunResults": "测试运行结果",
-      "TestRunResultRestrictedFields": "测试运行结果受限字段",
+      "TestRuns": "测试执行",
+      "ClosedTestRuns": "封闭式测试执行",
+      "TestRunResults": "测试执行结果",
+      "TestRunResultRestrictedFields": "测试执行结果受限字段",
       "AutomatedExecution": "自动化执行",
       "FailurePatterns": "失败模式",
       "Sessions": "会话",
@@ -7983,7 +7983,7 @@
     "projectRepository": "## 测试用例库\n此项目的测试用例库，按文件夹组织。",
     "repositoryDuplicates": "## 重复候选项\n在上次扫描此项目的库时发现潜在的重复测试用例。重新扫描将再次分析库并使用最新的候选项刷新列表。",
     "projectSharedSteps": "## 共享步骤\n可供多个测试用例共享的可重用测试步骤组——更新一个组会更新所有引用它的用例。",
-    "projectRuns": "## 测试运行\n测试运行执行一组选定的测试用例并记录其结果，跟踪从开始到完成的进度。",
+    "projectRuns": "## 测试执行\n对选定的一组测试用例进行测试，并记录每个用例的执行结果，同时跟踪整个测试过程从开始到完成的进度。",
     "projectSessions": "## 会话\n探索性测试会话——限时、无脚本的测试，以笔记和结果的形式记录，涵盖进行中和已完成状态。",
     "projectTags": "## 标签\n标签用于标记和分组此项目的测试用例、会话和运行，方便查找相关工作。",
     "projectIssues": "## 问题\n来自此项目所连接的跟踪系统的问题，与发现或引用它们的测试用例、运行和会话相关联。",
@@ -8116,7 +8116,7 @@
       "issues": "## 问题\n将相关问题链接到本次会话。"
     },
     "testRun": {
-      "name": "## 测试运行名称\n输入此测试运行的描述性名称，以便以后轻松识别。",
+      "name": "## 测试执行名称\n请输入一个便于识别的名称，以便日后快速查找和区分此测试执行。",
       "description": "## 描述\n提供有关本次测试运行的简要总结或说明。",
       "configuration": "## 配置\n选择一个或多个配置（例如，环境、浏览器、设备），测试运行将在这些配置下执行。选择多个配置将为每个配置创建单独的测试运行。",
       "configurationGroup": "## 配置组\n配置组中的运行涵盖不同配置下的相同测试内容，因此您可以在它们之间切换并在同一位置比较结果。\n\n为多个配置一起创建的运行会自动分组。当运行是单独创建时，可在此处将其链接起来——例如，稍后为另一个配置复制的运行。\n\n您链接到一次运行，但会同时加入该运行已分组的所有其他成员——分组没有所有者，因此每个成员都与其他成员相互链接。\n\n分组仅改变运行的呈现方式，并不会移动测试用例或结果。",
@@ -8129,7 +8129,7 @@
       "duplicate": {
         "statusesToInclude": "## 要包含的状态\n选择要包含在重复测试运行中的测试用例的状态。",
         "copyAssignments": "## 复制分配\n如果启用，测试用例的分配将被复制到复制的测试运行中。",
-        "configurationGroup": "## 配置组\n跨不同配置涵盖相同工作的测试运行共享一个配置组，配置切换器可在它们之间切换。\n\n关闭此选项时，副本仅相互分组，与之前完全相同。开启此选项后，被复制的测试运行将加入同一个分组，因此它与每个副本都会作为同级成员出现——即使只有一个副本也会加入。"
+        "configurationGroup": "## 配置组\n跨不同配置涵盖相同工作的测试执行共享一个配置组，配置切换器可在它们之间切换。\n\n关闭此选项时，副本仅相互分组，与之前完全相同。开启此选项后，被复制的测试执行将加入同一个分组，因此它与每个副本都会作为同级成员出现——即使只有一个副本也会加入。"
       }
     },
     "appConfig": {
@@ -8152,8 +8152,8 @@
         "canAddEdit": "## 添加/编辑\n表示此角色是否可以添加和编辑相关应用区域。\n\n- **自动执行** 授予在 CI 提供商上启动、重试和取消自动执行的权限。记录结果仍然需要 **测试运行结果** 添加/编辑，从存储库启动还需要 **测试运行** 添加/编辑，因为它会创建或扩展运行。\n- **失败模式** 授予设置或清除失败模式根本原因或要求 AI 提供原因、解决、忽略或重新打开、编辑其注释、链接和取消链接问题以及隔离或发布其测试用例的权限。任何有权访问项目的人都可以看到其失败模式；项目管理员管理失败模式设置。\n- **警报** 授予在项目中创建警报以及编辑、暂停和删除您创建的警报的权限。项目管理员管理每个警报和其他用户的订阅；任何人都可以关注或离开警报。",
         "canDelete": "## 删除\n指示此角色是否可以删除相关的应用程序区域。",
         "canClose": "## 关闭\n指示此角色是否可以关闭相关的应用程序区域。",
-        "canApprove": "## 批准\n指示此角色是否可以批准相关应用程序领域的审核请求。仅适用于测试用例库、测试运行和会话。",
-        "canReadSensitive": "## 读取敏感数据\n指示此角色在读取受限字段数据时是否可以查看敏感参数值。如果没有此权限，敏感值在数据集行和迭代单元格中将显示为 ●●●●●●，在 issue-prefill 正文和 CSV 导出中将显示为 [REDACTED]。仅适用于测试用例受限字段和测试运行结果受限字段。"
+        "canApprove": "## 批准\n指示此角色是否可以批准相关应用程序领域的审核请求。仅适用于测试用例库、测试执行和会话。",
+        "canReadSensitive": "## 读取敏感数据\n指示此角色在读取受限字段数据时是否可以查看敏感参数值。如果没有此权限，敏感值在数据集行和迭代单元格中将显示为 ●●●●●●，在 issue-prefill 正文和 CSV 导出中将显示为 [REDACTED]。仅适用于测试用例受限字段和测试执行结果受限字段。"
       }
     },
     "group": {
@@ -8260,11 +8260,11 @@
       "isCompleted": "## 完成状态\n指示此状态是否表示测试执行已完成。\n\n- 完成状态表示测试已运行完毕。\n- 用于计算完成率和进度跟踪",
       "failure": "## 失败\n指示此状态是否为失败状态。",
       "isFailure": "## 失败状态\n指示此状态是否代表测试失败。\n\n- 失败状态会影响失败率指标。\n- 用于报告和分析，以识别问题。",
-      "scope": "## 范围\n指示此状态的范围（测试运行、会话、自动化）。",
+      "scope": "## 范围\n指示此状态的范围（测试执行、会话、自动化）。",
       "projects": "## 项目\n指示可以使用此状态的项目。"
     },
     "workflow": {
-      "scope": "## 范围\n指示此工作流的范围（测试运行、会话、自动化）。\n\n- 工作流创建后无法更改。",
+      "scope": "## 范围\n指示此工作流的范围（测试执行、会话、自动化）。\n\n- 工作流创建后无法更改。",
       "iconColor": "## 图标/颜色\n此工作流程的图标和颜色。",
       "name": "## 名称\n一个清晰、描述性的名称，用于所有项目。\n\n- 有助于描述工作流程（例如“草稿”、“审核中”、“进行中”等）。",
       "workflowType": "## 类型\n工作流类型（未开始、进行中、已完成）。",
@@ -8328,7 +8328,7 @@
       "hint": "## 提示文本（可选）\n提供简短的说明或示例，显示在字段下方，以指导用户。这可以明确输入结果数据时的预期内容或格式。",
       "enabled": "## 启用\n确定此字段是否处于活动状态，以及在输入测试结果时是否可在模板中使用。禁用的字段将被隐藏，其数据将被保留但不使用。",
       "required": "## 必填\n如果选中，则用户在使用包含此字段的模板添加测试结果时，必须为此字段提供值。",
-      "restricted": "## 受限\n如果选中此项，则只有拥有特殊权限的用户（例如，超级管理员或拥有“测试运行结果受限字段”权限的用户）才能在提交结果后编辑此字段的值。其他用户将只能读取此字段的值。",
+      "restricted": "## 受限\n如果选中此项，则只有拥有特殊权限的用户（例如，超级管理员或拥有“测试执行结果受限字段”权限的用户）才能在提交结果后编辑此字段的值。其他用户将只能读取此字段的值。",
       "fieldType": "## 字段类型\n决定此字段将存储的数据类型以及测试结果的显示方式（例如，文本、数字、日期、下拉列表）。字段类型创建后无法更改。",
       "defaultValue": "## 默认值（可选）\n添加新的测试结果时，请为此字段设置预填充值。对于“复选框”类型，请使用“true”或“false”。对于“下拉列表”或“多选”类型，此值通常指的是默认选项的 ID。对于其他类型，此值为默认文本/数字。",
       "isChecked": "## 默认状态（复选框）\n确定添加新测试结果时是否应默认选中复选框。",
@@ -8354,7 +8354,7 @@
       "sumElapsed": "## 总耗时\n此组结果的耗时总和。",
       "executionCount": "## 测试执行\n已执行的测试总次数。",
       "testCaseCount": "## 测试用例计数\n此组中的测试用例总数。",
-      "testRunCount": "## 测试运行次数\n此组中的测试运行总数。",
+      "testRunCount": "## 测试执行次数\n此组中的测试执行总数。",
       "automationRate": "## 自动化率\n自动化测试用例的百分比。",
       "averageSteps": "## 每个测试用例的平均步骤数\n每个测试用例的平均步骤数。",
       "automatedCount": "## 自动化测试用例\n自动化测试用例的数量。",
@@ -8396,7 +8396,7 @@
       "user": "## 用户维度\n按执行测试或分配给项目的用户对结果进行分组。",
       "status": "## 状态维度\n按测试执行状态（例如，通过、失败、阻塞）对结果进行分组。",
       "project": "## 项目维度\n按项目对结果进行分组，以便进行跨项目分析。",
-      "testRun": "## 测试运行维度\n按包含已执行测试用例的测试运行对结果进行分组。",
+      "testRun": "## 测试执行维度\n按包含已执行测试用例的测试执行对结果进行分组。",
       "testCase": "## 测试用例维度\n按各个测试用例对结果进行分组，以便进行详细分析。",
       "milestone": "## 里程碑维度\n按项目里程碑对结果进行分组，以跟踪目标的进展情况。",
       "configuration": "## 配置维度\n按测试环境配置（例如，浏览器、操作系统）对结果进行分组。",
@@ -8529,8 +8529,8 @@
           "content": "执行计划的测试运行，跟踪进度，并管理团队内的测试任务分配。查看详细的执行结果。"
         },
         "testRunsPage": {
-          "title": "测试运行仪表盘",
-          "content": "这是“测试运行”页面，您可以在这里创建新的测试运行、监控执行进度、查看结果以及管理测试任务。在一个中心位置跟踪团队的测试活动。"
+          "title": "测试执行仪表盘",
+          "content": "这是“测试执行”页面，您可以在这里创建新的测试执行、监控执行进度、查看结果以及管理测试任务。在一个中心位置跟踪团队的测试活动。"
         },
         "sessions": {
           "title": "探索性会话",
@@ -8673,11 +8673,11 @@
           "content": "每个步骤组都包含一系列有序的步骤。在任何测试用例中引用这些步骤，以保持步骤的简洁性和一致性。"
         },
         "testRuns": {
-          "title": "测试运行",
+          "title": "测试执行",
           "content": "创建测试运行以执行用例并记录结果。将运行分配到里程碑并跟踪通过/失败进度。"
         },
         "testRunsPage": {
-          "title": "测试运行结果",
+          "title": "测试执行结果",
           "content": "查看测试运行结果和进度。每次运行都会显示其状态、指定的里程碑以及通过/失败的详细情况。"
         },
         "sessions": {
@@ -8714,7 +8714,7 @@
         }
       }
     },
-    "projectRunsFilters": "## 筛选测试运行\n\n切换标签以缩小列表范围。标签同时适用于“活动”和“已完成”标签页,并会在此设备上为该项目记住您的选择。\n\n- **手动** / **自动化** — 将列表限制为该类型的运行。同时开启(或同时关闭)两者将显示所有运行。\n- **我的测试运行** — 仅显示您参与的运行:您创建了该运行、您被分配了其中的测试用例,或您在其中记录了测试结果。",
+    "projectRunsFilters": "## 筛选测试执行\n\n切换标签以缩小列表范围。标签同时适用于“活动”和“已完成”标签页,并会在此设备上为该项目记住您的选择。\n\n- **手动** / **自动化** — 将列表限制为该类型的执行。同时开启(或同时关闭)两者将显示所有执行。\n- **我的测试执行** — 仅显示您参与的执行:您创建了该执行、您被分配了其中的测试用例,或您在其中记录了测试结果。",
     "projectSessionsFilters": "## 筛选会话\n\n切换标签以缩小列表范围。标签同时适用于“进行中”和“已完成”选项卡,并会在此设备上为该项目记住相应设置。\n\n- **我的会话** — 仅显示您参与的会话:由您创建的会话,或分配给您的会话。",
     "projectImpact": "## 影响\n连接应用程序代码的仓库，以便此项目可以运行测试影响分析：选择两个提交以查看更改影响哪些测试用例，并将测试用例固定到其覆盖的代码。",
     "pathPatterns": "## 路径模式\n每行将基础**路径**与 glob **模式**结合在一起。行会叠加：当任何行与文件匹配时，文件将被包含。\n\n- `src` + `**/*` — `src` 下的所有内容\n- 空白或 `.` + `**/*` — 仓库中的每个文件\n- `src` + `**/!(*.test|*.spec).ts` — `.ts` 文件，但测试文件除外\n\n### 排除\n在行上勾选**排除**以移除其文件，即使另一行包含它们。排除项适用于文件选择器和缓存，以及针对分析的已更改文件的影响分析，因此在几乎每个拉取请求上都会更改的文件会停止拉入不相关的测试用例。至少一行必须保持未勾选状态。\n\n- 空白 + `**/CHANGELOG*` — 每个更新日志，在任何深度\n- `app` + `build.gradle.kts` — 仅用于版本更新的构建文件",
@@ -8928,8 +8928,8 @@
         "noFlakyTests": "未发现符合标准的不稳定测试",
         "includeFilter": "包括",
         "caseTags": "测试用例标签",
-        "runTags": "测试运行标签",
-        "testRunDeleted": "测试运行已被删除",
+        "runTags": "测试执行标签",
+        "testRunDeleted": "测试执行已被删除",
         "chart": {
           "highPriority": "需要关注",
           "lowPriority": "优先级较低",
@@ -9465,7 +9465,7 @@
       "passRate": "通过率（%）",
       "avgElapsed": "平均经过时间",
       "avgElapsedTime": "平均经过时间",
-      "testRunCount": "测试运行次数",
+      "testRunCount": "测试执行次数",
       "testCaseCount": "测试用例数量",
       "automationRate": "自动化率（%）",
       "avgStepsPerCase": "每例平均步骤",
@@ -9998,7 +9998,7 @@
       "completedAt": "完成日期",
       "from": "从",
       "to": "到",
-      "testRunType": "测试运行类型",
+      "testRunType": "测试执行类型",
       "regular": "常规的",
       "junit": "JUnit",
       "hybrid": "混合",
@@ -10124,7 +10124,7 @@
       "selectProject": "选择一个项目",
       "entityTypes": {
         "repositoryCase": "{count, plural, one {测试用例} other {测试用例}}",
-        "testRun": "{count, plural, one {测试运行} other {测试运行}}",
+        "testRun": "{count, plural, one {测试执行} other {测试执行}}",
         "session": "{count, plural, one {会话} other {会话}}"
       }
     },
@@ -10493,13 +10493,13 @@
     "namedTitle": "{name} · {project}",
     "signInCta": "登录 TestPlanIt",
     "testCaseLabel": "测试用例",
-    "testRunLabel": "测试运行",
+    "testRunLabel": "测试执行",
     "sessionLabel": "探索性会话",
     "projectLabel": "项目",
     "milestoneLabel": "里程碑",
     "appLabel": "测试管理",
     "testCaseGeneric": "TestPlanIt 中的一个测试用例。登录以查看其步骤、结果和历史记录。",
-    "testRunGeneric": "TestPlanIt 中的一个测试运行。登录以查看其进度和结果。",
+    "testRunGeneric": "TestPlanIt 中的一个测试执行。登录以查看其进度和结果。",
     "sessionGeneric": "TestPlanIt 中的一个探索性测试会话。登录以查看其笔记和发现。",
     "projectGeneric": "TestPlanIt 中的一个项目。登录以查看其测试用例、运行和报告。",
     "milestoneGeneric": "TestPlanIt 中的一个里程碑。登录以查看其范围和进度。",
