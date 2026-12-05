@@ -116,6 +116,16 @@ The editor edits a **draft** of the next version. Save is gated on dirty state (
 
 Sensitive parameter values render as `••••••` for viewers without the **Test Case Restricted Fields → Read Sensitive** role permission. Permitted viewers see plaintext; clicking the masked cell reveals it before editing. See [Permissions & Sensitive Values](#permissions--sensitive-values) for the full model.
 
+The mask is applied by the server, not only by the screens. A user without the permission receives `[REDACTED]` in place of each sensitive value wherever the rows are read: the dataset editors, a run's iterations and their snapshot, exports, and the REST API with their API token. The screens show it as `••••••`. A system administrator always sees the values.
+
+A user without the permission can still edit a dataset that has sensitive columns:
+
+- Editing another cell of a row leaves its sensitive values as they are stored.
+- Typing a new value into a sensitive cell replaces the stored one. It is masked again once saved.
+- A shared dataset cannot be saved while any of its cells still shows the mask, because a saved version takes every value from the editor. The save is refused with a message; a user who can read the values makes the change, or the masked cells are given values.
+
+An automation that leases a dataset row receives the real values. The lease is how a test gets its data.
+
 ### Iteration cap
 
 A test case may not have more than **5000** iterations in a single run. The cap protects against runaway imports and oversized datasets. The editor will not save a dataset with more than 5000 rows, and the [CI import path](#ci-imports) refuses the entire upload if any case requests an iteration index above the cap.

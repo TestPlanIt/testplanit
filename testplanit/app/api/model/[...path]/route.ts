@@ -374,8 +374,8 @@ const baseHandler = NextRequestHandler({
 });
 
 /**
- * The response for a write that writeGatePlugin refused. The shapes are the
- * ones clients already handle for these three codes.
+ * The response for a write that a plugin refused and noted on the write gate.
+ * The 403 shapes are the ones clients already handle for those codes.
  */
 function writeGateRejectionResponse(
   rejection: ModelApiWriteRejection
@@ -409,6 +409,16 @@ function writeGateRejectionResponse(
       return NextResponse.json(
         { error: { code: rejection.code } },
         { status: 403 }
+      );
+    case "RUN_COMPLETED":
+      return NextResponse.json(
+        { error: { code: rejection.code, message: rejection.message } },
+        { status: 409 }
+      );
+    case "SENSITIVE_VALUE_MASKED":
+      return NextResponse.json(
+        { error: { code: rejection.code, message: rejection.message } },
+        { status: 422 }
       );
   }
 }

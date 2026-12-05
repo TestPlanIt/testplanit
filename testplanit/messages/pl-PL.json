@@ -4406,6 +4406,11 @@
       "notInRun": "{count, plural, one {# przypadek, od którego zależy, nie jest w tym przebiegu i nie będzie blokować wykonania:} few {# przypadki, od których zależy, nie są w tym przebiegu i nie będą blokować wykonania:} many {# przypadków, od których zależy, nie jest w tym przebiegu i nie będzie blokować wykonania:} other {# przypadków, od których zależy, nie jest w tym przebiegu i nie będzie blokować wykonania:}}",
       "unblocked": "Wszystkie przypadki, od których zależy ten, przeszły w tym przebiegu."
     },
+    "completedEvidence": {
+      "hint": "Ten przebieg jest zakończony. Możesz nadal dołączać pliki i linki oraz łączyć problemy z nim. To, co już tam jest, nie może być zmieniane ani usuwane.",
+      "attach": "Dołącz",
+      "attached": "Dołączone do przebiegu testów"
+    },
     "distribute": {
       "title": "Rozdziel przypisania",
       "description": "Równo przypisz przypadki testowe tego przebiegu między członków zespołu, zachowując powiązane przypadki razem.",
@@ -6879,7 +6884,8 @@
         "spendOfBudget": "{currentSpend} z {budgetLimit}",
         "overBudget": "Przekroczenie budżetu",
         "budgetPercentage": "{percentage}% wykorzystanego budżetu",
-        "spendReset": "Wydatki z bieżącego miesiąca zostały zresetowane"
+        "spendReset": "Wydatki z bieżącego miesiąca zostały zresetowane",
+        "spendSinceReset": "Liczony od czasu resetowania na <date></date>. Wcześniejsze użycie pozostaje w raporcie użycia."
       }
     },
     "prompts": {

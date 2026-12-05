@@ -10,10 +10,15 @@ import {
   OllamaAdapter,
   OpenAIAdapter,
 } from "../adapters";
-import {
-  getAllowedPrivateHosts,
-  isCloudMetadataHostname,
-} from "~/lib/utils/ssrf";
+import { validateLlmBaseUrl } from "../baseUrlValidation";
+import type {
+  LlmAdapterConfig,
+  LlmError,
+  LlmProviderConfig,
+  LlmRequest,
+  LlmResponse,
+  LlmStreamResponse,
+} from "../types";
 import { loadLlmCredentials } from "../credentials";
 import { modelSupportsVision } from "../model-capabilities";
 import { estimatePromptTokens } from "../content";
@@ -37,162 +42,6 @@ const usageProjectConnect = (request: LlmRequest) => {
     ? { project: { connect: { id: projectId as number } } }
     : {};
 };
-
-// Allowlist of known safe base URLs per provider to prevent SSRF attacks
-const ALLOWED_BASE_URLS: Record<string, string[]> = {
-  OPENAI: ["https://api.openai.com"],
-  ANTHROPIC: ["https://api.anthropic.com"],
-  GEMINI: ["https://generativelanguage.googleapis.com"],
-  DEEPSEEK: ["https://api.deepseek.com"],
-  AZURE_OPENAI: [], // Azure uses organization-specific endpoints, validated separately
-  OLLAMA: [], // Self-hosted, validated separately
-  CUSTOM_LLM: [], // Custom endpoints, validated separately
-};
-
-// Providers that allow custom endpoints (must pass additional validation).
-// Custom endpoints unlock LiteLLM and similar OpenAI-compatible proxies for
-// every provider. The official URL still gets the fast path via
-// ALLOWED_BASE_URLS; anything else falls through to the private-IP guard.
-const CUSTOM_ENDPOINT_PROVIDERS = [
-  "OPENAI",
-  "ANTHROPIC",
-  "AZURE_OPENAI",
-  "GEMINI",
-  "DEEPSEEK",
-  "OLLAMA",
-  "CUSTOM_LLM",
-];
-
-/**
- * Checks if a hostname is a private/internal address that should be blocked
- */
-function isPrivateOrInternalHost(hostname: string): boolean {
-  const lowerHost = hostname.toLowerCase();
-
-  // Block localhost variants
-  if (
-    lowerHost === "localhost" ||
-    lowerHost === "127.0.0.1" ||
-    lowerHost === "0.0.0.0" ||
-    lowerHost === "::1" ||
-    lowerHost === "[::1]"
-  ) {
-    return true;
-  }
-
-  // Block cloud metadata endpoints
-  if (isCloudMetadataHostname(lowerHost) || lowerHost.endsWith(".internal")) {
-    return true;
-  }
-
-  // Block private IP ranges (10.x.x.x, 172.16-31.x.x, 192.168.x.x)
-  const privateIpPatterns = [
-    /^10\.\d{1,3}\.\d{1,3}\.\d{1,3}$/,
-    /^172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}$/,
-    /^192\.168\.\d{1,3}\.\d{1,3}$/,
-    /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/,
-    /^169\.254\.\d{1,3}\.\d{1,3}$/,
-  ];
-
-  for (const pattern of privateIpPatterns) {
-    if (pattern.test(lowerHost)) {
-      return true;
-    }
-  }
-
-  return false;
-}
-
-/**
- * Validates a base URL against the allowlist for a given provider.
- * Returns the validated URL if it matches the allowlist, otherwise returns undefined
- * to fall back to the provider's default URL.
- */
-function getValidatedBaseUrl(
-  provider: string,
-  userProvidedUrl: string | undefined
-): string | undefined {
-  if (!userProvidedUrl) {
-    return undefined; // Will use provider's default
-  }
-
-  // Parse and validate URL format
-  let parsedUrl: URL;
-  try {
-    parsedUrl = new URL(userProvidedUrl);
-  } catch {
-    console.warn(`Invalid URL format: "${userProvidedUrl}". Using default.`);
-    return undefined;
-  }
-
-  // Only allow http/https
-  if (!["http:", "https:"].includes(parsedUrl.protocol)) {
-    console.warn(
-      `Invalid protocol in URL: "${userProvidedUrl}". Using default.`
-    );
-    return undefined;
-  }
-
-  // Check against the provider's allowlist first (fast path for known-good URLs)
-  const allowedUrls = ALLOWED_BASE_URLS[provider];
-  if (allowedUrls && allowedUrls.length > 0) {
-    const normalizedUserUrl = userProvidedUrl.toLowerCase().replace(/\/$/, "");
-    for (const allowedUrl of allowedUrls) {
-      const normalizedAllowedUrl = allowedUrl.toLowerCase().replace(/\/$/, "");
-      if (
-        normalizedUserUrl === normalizedAllowedUrl ||
-        normalizedUserUrl.startsWith(normalizedAllowedUrl + "/")
-      ) {
-        return userProvidedUrl;
-      }
-    }
-    // URL not in allowlist — fall through to custom endpoint check below
-  }
-
-  // For providers that allow custom endpoints, permit any non-private URL
-  // (e.g. LiteLLM proxies, Azure AI endpoints for Anthropic models)
-  //
-  // NOTE: Self-hosted providers (Ollama, Custom LLM, Gitea) naturally use
-  // localhost/private IPs, but allowing them unconditionally is an SSRF risk
-  // in multi-tenant hosted environments where a tenant admin could point the
-  // endpoint at cloud metadata or internal services. Use the
-  // ALLOWED_PRIVATE_HOSTS environment variable to explicitly permit specific
-  // private addresses that the hosting operator trusts.
-  if (CUSTOM_ENDPOINT_PROVIDERS.includes(provider)) {
-    if (isPrivateOrInternalHost(parsedUrl.hostname)) {
-      // Check if the host is in the operator-level allowlist
-      const allowedPrivateHosts = getAllowedPrivateHosts();
-
-      if (!allowedPrivateHosts.has(parsedUrl.hostname.toLowerCase())) {
-        const message =
-          `Blocked private/internal URL "${userProvidedUrl}" for provider ${provider}. ` +
-          `To allow this, add "${parsedUrl.hostname}" to the ALLOWED_PRIVATE_HOSTS environment variable.`;
-        console.warn(message);
-        // For providers with no cloud default (Ollama, Custom LLM), silently
-        // returning undefined leaves the adapter with no URL — it hangs or
-        // errors unhelpfully. Throw so the error surfaces to the user.
-        const NO_DEFAULT_PROVIDERS = ["OLLAMA", "CUSTOM_LLM"];
-        if (NO_DEFAULT_PROVIDERS.includes(provider)) {
-          throw new Error(message);
-        }
-        return undefined;
-      }
-    }
-    return userProvidedUrl;
-  }
-
-  // Unknown provider - use default
-  return undefined;
-}
-
-import type {
-  LlmAdapterConfig,
-  LlmError,
-  LlmProviderConfig,
-  LlmRequest,
-  LlmResponse,
-  LlmStreamResponse,
-} from "../types";
 
 export class LlmManager {
   private static instance: LlmManager;
@@ -257,7 +106,7 @@ export class LlmManager {
       llmIntegrationId
     );
     const userProvidedBaseUrl = credentials?.endpoint || credentials?.baseUrl;
-    const validatedBaseUrl = getValidatedBaseUrl(
+    const validatedBaseUrl = validateLlmBaseUrl(
       llmIntegration.provider,
       userProvidedBaseUrl
     );
@@ -309,11 +158,19 @@ export class LlmManager {
     const baseDelay = retryOptions?.baseDelayMs ?? 1000;
 
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
+      // A retried request is recorded once, with the time its last attempt
+      // took: the waits between attempts are ours, not the provider's.
+      const startedAt = Date.now();
       try {
         const adapter = await this.getAdapter(llmIntegrationId);
         const response = await adapter.chat(request);
 
-        await this.trackUsage(llmIntegrationId, request, response);
+        await this.trackUsage(
+          llmIntegrationId,
+          request,
+          response,
+          Date.now() - startedAt
+        );
 
         return response;
       } catch (error) {
@@ -321,7 +178,12 @@ export class LlmManager {
         const isLastAttempt = attempt >= maxRetries;
 
         if (!isRetryable || isLastAttempt) {
-          await this.trackError(llmIntegrationId, request, error);
+          await this.trackError(
+            llmIntegrationId,
+            request,
+            error,
+            Date.now() - startedAt
+          );
           throw error;
         }
 
@@ -355,6 +217,8 @@ export class LlmManager {
     llmIntegrationId: number,
     request: LlmRequest
   ): AsyncGenerator<LlmStreamResponse, void, unknown> {
+    // From the request to the last chunk of the stream.
+    const startedAt = Date.now();
     const adapter = await this.getAdapter(llmIntegrationId);
 
     const chunks: string[] = [];
@@ -377,10 +241,16 @@ export class LlmManager {
         llmIntegrationId,
         request,
         estimatedCompletionTokens,
-        estimatedPromptTokens
+        estimatedPromptTokens,
+        Date.now() - startedAt
       );
     } catch (error) {
-      await this.trackError(llmIntegrationId, request, error);
+      await this.trackError(
+        llmIntegrationId,
+        request,
+        error,
+        Date.now() - startedAt
+      );
       throw error;
     }
   }
@@ -580,7 +450,8 @@ export class LlmManager {
   private async trackUsage(
     llmIntegrationId: number,
     request: LlmRequest,
-    response: LlmResponse
+    response: LlmResponse,
+    latencyMs: number
   ): Promise<void> {
     const config = await this.db.llmProviderConfig.findUnique({
       where: { llmIntegrationId },
@@ -607,7 +478,7 @@ export class LlmManager {
         inputCost: asDecimal(inputCost),
         outputCost: asDecimal(outputCost),
         totalCost: asDecimal(inputCost + outputCost),
-        latency: 0, // TODO: Track actual latency
+        latency: Math.max(0, Math.round(latencyMs)),
         success: true,
       },
     });
@@ -619,7 +490,8 @@ export class LlmManager {
     llmIntegrationId: number,
     request: LlmRequest,
     estimatedCompletionTokens: number,
-    estimatedPromptTokens: number
+    estimatedPromptTokens: number,
+    latencyMs: number
   ): Promise<void> {
     const config = await this.db.llmProviderConfig.findUnique({
       where: { llmIntegrationId },
@@ -646,7 +518,7 @@ export class LlmManager {
         inputCost: asDecimal(inputCost),
         outputCost: asDecimal(outputCost),
         totalCost: asDecimal(inputCost + outputCost),
-        latency: 0, // TODO: Track actual latency for streaming
+        latency: Math.max(0, Math.round(latencyMs)),
         success: true,
       },
     });
@@ -678,7 +550,8 @@ export class LlmManager {
   private async trackError(
     llmIntegrationId: number,
     request: LlmRequest,
-    error: any
+    error: any,
+    latencyMs: number
   ): Promise<void> {
     await this.db.llmUsage.create({
       data: {
@@ -693,7 +566,7 @@ export class LlmManager {
         inputCost: asDecimal(0),
         outputCost: asDecimal(0),
         totalCost: asDecimal(0),
-        latency: 0,
+        latency: Math.max(0, Math.round(latencyMs)),
         success: false,
         error: error.message || "Unknown error",
       },

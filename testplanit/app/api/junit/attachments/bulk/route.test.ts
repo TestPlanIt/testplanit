@@ -152,6 +152,33 @@ describe("POST /api/junit/attachments/bulk", () => {
     expect(baseDb.attachments.create).not.toHaveBeenCalled();
   });
 
+  // The route writes through the unrestricted client, so the completed-run
+  // lock in the access rules does not reach it.
+  it("refuses the whole upload when one result belongs to a completed run", async () => {
+    const completed = result(6, 10);
+    (completed.testSuite.testRun as { isCompleted?: boolean }).isCompleted =
+      true;
+    (baseDb.jUnitTestResult.findMany as any).mockResolvedValue([
+      result(5, 10),
+      completed,
+    ]);
+
+    const response = await POST(
+      request(
+        [file("a.txt"), file("b.txt")],
+        [
+          { fileName: "a.txt", junitTestResultId: 5 },
+          { fileName: "b.txt", junitTestResultId: 6 },
+        ]
+      )
+    );
+
+    expect(response.status).toBe(409);
+    expect((await response.json()).code).toBe("RUN_COMPLETED");
+    expect(mockS3Send).not.toHaveBeenCalled();
+    expect(baseDb.attachments.create).not.toHaveBeenCalled();
+  });
+
   it("checks each project once", async () => {
     (baseDb.jUnitTestResult.findMany as any).mockResolvedValue([
       result(5, 10),

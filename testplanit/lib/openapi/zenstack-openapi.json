@@ -1238031,6 +1238031,17 @@
               }
             ]
           },
+          "spendResetAt": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "format": "date-time"
+              }
+            ]
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -1238120,6 +1238131,9 @@
             "type": "boolean"
           },
           "budgetAlertResetAt": {
+            "type": "boolean"
+          },
+          "spendResetAt": {
             "type": "boolean"
           },
           "createdAt": {
@@ -1238391,6 +1238405,20 @@
               }
             ]
           },
+          "spendResetAt": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DateTimeNullableFilter"
+              },
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "createdAt": {
             "oneOf": [
               {
@@ -1238620,6 +1238648,20 @@
             "$ref": "#/components/schemas/JsonNullableFilter"
           },
           "budgetAlertResetAt": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DateTimeNullableFilter"
+              },
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "spendResetAt": {
             "oneOf": [
               {
                 "$ref": "#/components/schemas/DateTimeNullableFilter"
@@ -1238879,6 +1238921,20 @@
               }
             ]
           },
+          "spendResetAt": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DateTimeNullableWithAggregatesFilter"
+              },
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "createdAt": {
             "oneOf": [
               {
@@ -1239013,6 +1239069,16 @@
               }
             ]
           },
+          "spendResetAt": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SortOrder"
+              },
+              {
+                "$ref": "#/components/schemas/SortOrderInput"
+              }
+            ]
+          },
           "createdAt": {
             "$ref": "#/components/schemas/SortOrder"
           },
@@ -1239041,6 +1239107,7 @@
           "isDefault",
           "settings",
           "budgetAlertResetAt",
+          "spendResetAt",
           "createdAt",
           "updatedAt"
         ]
@@ -1239097,6 +1239164,9 @@
             "type": "boolean"
           },
           "budgetAlertResetAt": {
+            "type": "boolean"
+          },
+          "spendResetAt": {
             "type": "boolean"
           },
           "createdAt": {
@@ -1239164,6 +1239234,9 @@
           "budgetAlertResetAt": {
             "type": "integer"
           },
+          "spendResetAt": {
+            "type": "integer"
+          },
           "createdAt": {
             "type": "integer"
           },
@@ -1239192,6 +1239265,7 @@
           "isDefault",
           "settings",
           "budgetAlertResetAt",
+          "spendResetAt",
           "createdAt",
           "updatedAt",
           "_all"
@@ -1239243,6 +1239317,9 @@
             "type": "boolean"
           },
           "budgetAlertResetAt": {
+            "type": "boolean"
+          },
+          "spendResetAt": {
             "type": "boolean"
           },
           "createdAt": {
@@ -1239416,6 +1239493,17 @@
               }
             ]
           },
+          "spendResetAt": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "format": "date-time"
+              }
+            ]
+          },
           "createdAt": {
             "oneOf": [
               {
@@ -1239486,6 +1239574,9 @@
             "type": "boolean"
           },
           "budgetAlertResetAt": {
+            "type": "boolean"
+          },
+          "spendResetAt": {
             "type": "boolean"
           },
           "createdAt": {
@@ -1239649,6 +1239740,17 @@
             ]
           },
           "budgetAlertResetAt": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "format": "date-time"
+              }
+            ]
+          },
+          "spendResetAt": {
             "oneOf": [
               {
                 "type": "null"
@@ -1240158,6 +1240260,17 @@
               }
             ]
           },
+          "spendResetAt": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "format": "date-time"
+              }
+            ]
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -1240315,6 +1240428,17 @@
             ]
           },
           "budgetAlertResetAt": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "format": "date-time"
+              }
+            ]
+          },
+          "spendResetAt": {
             "oneOf": [
               {
                 "type": "null"
@@ -1240508,6 +1240632,20 @@
             ]
           },
           "budgetAlertResetAt": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "$ref": "#/components/schemas/NullableDateTimeFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "spendResetAt": {
             "oneOf": [
               {
                 "type": "string",
@@ -1240725,6 +1240863,20 @@
               }
             ]
           },
+          "spendResetAt": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "$ref": "#/components/schemas/NullableDateTimeFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "createdAt": {
             "oneOf": [
               {
@@ -1240852,6 +1241004,17 @@
               }
             ]
           },
+          "spendResetAt": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "format": "date-time"
+              }
+            ]
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -1240948,6 +1241111,17 @@
             ]
           },
           "budgetAlertResetAt": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "format": "date-time"
+              }
+            ]
+          },
+          "spendResetAt": {
             "oneOf": [
               {
                 "type": "null"
@@ -1241057,6 +1241231,17 @@
             ]
           },
           "budgetAlertResetAt": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "format": "date-time"
+              }
+            ]
+          },
+          "spendResetAt": {
             "oneOf": [
               {
                 "type": "null"
@@ -1241247,6 +1241432,20 @@
             ]
           },
           "budgetAlertResetAt": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "$ref": "#/components/schemas/NullableDateTimeFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "spendResetAt": {
             "oneOf": [
               {
                 "type": "string",
@@ -1241458,6 +1241657,20 @@
             ]
           },
           "budgetAlertResetAt": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "$ref": "#/components/schemas/NullableDateTimeFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "spendResetAt": {
             "oneOf": [
               {
                 "type": "string",

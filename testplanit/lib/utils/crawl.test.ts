@@ -1,4 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+
+const ssrfMocks = vi.hoisted(() => ({ ssrfSafeFetch: vi.fn() }));
+vi.mock("./ssrf", () => ({ ssrfSafeFetch: ssrfMocks.ssrfSafeFetch }));
+
 import { extractLinks, normalizeUrl, hashContent, fetchRobots } from "./crawl";
 
 // ─── extractLinks ────────────────────────────────────────────────────────────
@@ -76,25 +80,23 @@ describe("hashContent", () => {
 describe("fetchRobots", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    ssrfMocks.ssrfSafeFetch.mockReset();
+    vi.stubGlobal("fetch", vi.fn());
   });
 
   it("Test 8: returns null when fetch fails (no robots.txt)", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockRejectedValue(new Error("Network error"))
-    );
+    ssrfMocks.ssrfSafeFetch.mockRejectedValue(new Error("Network error"));
     const result = await fetchRobots("https://example.com");
     expect(result).toBeNull();
   });
 
   it("Test 9: returns a robots parser that can check isAllowed", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue({
-        ok: true,
-        text: () => Promise.resolve("User-agent: *\nDisallow: /private/"),
-      })
-    );
+    ssrfMocks.ssrfSafeFetch.mockResolvedValue({
+      body: "User-agent: *\nDisallow: /private/",
+      status: 200,
+      finalUrl: "https://example.com/robots.txt",
+      contentType: "text/plain",
+    });
     const robots = await fetchRobots("https://example.com");
     expect(robots).not.toBeNull();
     expect(robots!.isAllowed("https://example.com/public/", "TestPlanIt")).toBe(
@@ -103,5 +105,31 @@ describe("fetchRobots", () => {
     expect(
       robots!.isAllowed("https://example.com/private/page", "TestPlanIt")
     ).toBe(false);
+  });
+
+  it("Test 10: treats a non-2xx robots.txt as no restrictions", async () => {
+    ssrfMocks.ssrfSafeFetch.mockResolvedValue({
+      body: "<html>Not found</html>",
+      status: 404,
+      finalUrl: "https://example.com/robots.txt",
+      contentType: "text/html",
+    });
+    expect(await fetchRobots("https://example.com")).toBeNull();
+  });
+
+  // robots.txt used to be requested with a plain fetch before the crawl's
+  // first address check, so an internal host still received one request.
+  it("Test 11: requests robots.txt only through the address-checked fetch", async () => {
+    ssrfMocks.ssrfSafeFetch.mockRejectedValue(
+      new Error("Resolved IP 10.0.0.5 is in a private/internal range")
+    );
+
+    expect(await fetchRobots("http://10.0.0.5")).toBeNull();
+
+    expect(ssrfMocks.ssrfSafeFetch).toHaveBeenCalledWith(
+      "http://10.0.0.5/robots.txt",
+      expect.objectContaining({ allowHttp: true, anyContentType: true })
+    );
+    expect(globalThis.fetch).not.toHaveBeenCalled();
   });
 });

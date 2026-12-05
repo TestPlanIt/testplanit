@@ -78,6 +78,8 @@ interface MockDbOptions {
   webhookConfigs?: Array<Record<string, unknown>>;
   deliveries?: { total: number; failed: number };
   previousRunDurations?: number[];
+  /** The run's own duration, worked out from its results. */
+  runDuration?: number | null;
   issueCount?: number;
   llmConfig?: Record<string, unknown> | null;
   llmSpend?: number;
@@ -140,7 +142,10 @@ function mockDb(options: MockDbOptions) {
       if (sql.includes('MAX("createdAt") AS last')) {
         return [{ last: options.lastAutomatedAt ?? null }];
       }
-      if (sql.includes("tr.elapsed::double precision AS elapsed")) {
+      if (sql.includes('AS "runDuration"')) {
+        return [{ runDuration: options.runDuration ?? null }];
+      }
+      if (sql.includes('FROM "TestRuns" c')) {
         return (options.previousRunDurations ?? []).map((elapsed) => ({
           elapsed,
         }));
@@ -723,7 +728,10 @@ describe("AlertEvaluationService — round two metrics", () => {
           minSamples: 3,
         }),
       ],
-      run: openRun,
+      // Nothing stores a duration on a run made in the application or by an
+      // import, so it comes from the run's results.
+      run: { ...openRun, elapsed: null },
+      runDuration: 600,
       previousRunDurations: [300, 320, 280],
     });
     const service = new AlertEvaluationService(db, { now: () => NOW });
@@ -738,6 +746,26 @@ describe("AlertEvaluationService — round two metrics", () => {
         details: expect.objectContaining({ elapsed: 600, sampleCount: 3 }),
       })
     );
+  });
+
+  it("does not fire a run duration deviation for a run with no timed results", async () => {
+    const db = mockDb({
+      rules: [
+        rule({
+          id: 3,
+          metric: "RUN_DURATION_DEVIATION",
+          thresholdValue: 50,
+          direction: "ABOVE",
+          baselineWindow: 5,
+          minSamples: 3,
+        }),
+      ],
+      run: { ...openRun, elapsed: null },
+      runDuration: null,
+      previousRunDurations: [300, 320, 280],
+    });
+    const service = new AlertEvaluationService(db, { now: () => NOW });
+    expect(await service.evaluateRun(42, "completion")).toEqual([]);
   });
 
   it("counts issues linked to the run's results", async () => {
@@ -1001,6 +1029,44 @@ describe("AlertEvaluationService — AI budget (system alerts)", () => {
     billingPeriodStartDay: 1,
     budgetAlertResetAt: null,
   };
+
+  // A reset keeps the usage records and moves the moment spend counts from.
+  it("counts spend from the last reset when that is later than the period's start", async () => {
+    const resetAt = new Date("2026-10-05T09:00:00Z");
+    const db = mockDb({
+      rules: [budgetRule()],
+      llmConfig: { ...openAi, spendResetAt: resetAt },
+      llmSpend: 85.5,
+    });
+    const service = new AlertEvaluationService(db, { now: () => NOW });
+    await service.evaluateLlmIntegration(4, "acme");
+    expect(db.llmUsage.aggregate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { llmIntegrationId: 4, createdAt: { gte: resetAt } },
+      })
+    );
+  });
+
+  it("ignores a reset made in an earlier billing period", async () => {
+    const db = mockDb({
+      rules: [budgetRule()],
+      llmConfig: {
+        ...openAi,
+        spendResetAt: new Date("2026-09-20T09:00:00Z"),
+      },
+      llmSpend: 85.5,
+    });
+    const service = new AlertEvaluationService(db, { now: () => NOW });
+    await service.evaluateLlmIntegration(4, "acme");
+    expect(db.llmUsage.aggregate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          llmIntegrationId: 4,
+          createdAt: { gte: new Date(2026, 9, 1, 0, 0, 0, 0) },
+        },
+      })
+    );
+  });
 
   it("fires every rule whose threshold the period's spend reaches, without a project or webhook", async () => {
     const db = mockDb({

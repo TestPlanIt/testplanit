@@ -56,7 +56,11 @@ export const POST = withAuditContext(async (request: NextRequest) => {
       },
       select: {
         id: true,
-        testSuite: { select: { testRun: { select: { projectId: true } } } },
+        testSuite: {
+          select: {
+            testRun: { select: { projectId: true, isCompleted: true } },
+          },
+        },
       },
     });
 
@@ -64,6 +68,19 @@ export const POST = withAuditContext(async (request: NextRequest) => {
       return NextResponse.json(
         { error: "JUnit test result not found" },
         { status: 404 }
+      );
+    }
+
+    // A completed run is frozen with its results and their attachments. This
+    // route writes through the unrestricted client, so it applies the lock
+    // the access rules apply everywhere else.
+    if (junitResult.testSuite.testRun.isCompleted) {
+      return NextResponse.json(
+        {
+          error: "This test run is completed and can no longer be modified",
+          code: "RUN_COMPLETED",
+        },
+        { status: 409 }
       );
     }
 

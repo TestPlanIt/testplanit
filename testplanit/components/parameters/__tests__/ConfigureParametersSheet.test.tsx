@@ -48,6 +48,15 @@ vi.mock("@zenstackhq/tanstack-query/react", () => ({
   }),
 }));
 
+// The sheet asks whether the user may edit datasets (the Shared Steps area).
+vi.mock("~/hooks/useProjectPermissions", () => ({
+  useProjectPermissions: () => ({
+    permissions: { canAddEdit: true, canDelete: true, canClose: true },
+    isLoading: false,
+    error: null,
+  }),
+}));
+
 // DatasetTab imports `~/lib/navigation` which builds on next-intl's
 // createNavigation; the global next/navigation mock omits `redirect`,
 // so we stub the navigation surface explicitly here.

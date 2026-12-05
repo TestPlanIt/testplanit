@@ -47,6 +47,7 @@ import {
   SINGLE_DEFAULT_REGISTRY,
   SOFT_DELETE_REGISTRY,
   DEFAULT_DENYLIST,
+  DEFAULT_TRIGGER_EVENTS,
   assertRegistrySafe,
 } from "./trigger-registry";
 import { ROLLUP_MAP } from "../lib/audit/rollupMap";
@@ -918,8 +919,8 @@ async function applyAuditTriggersOnce(
         );
         await client.query(
           `CREATE TRIGGER ${triggerName}
-             AFTER INSERT OR UPDATE OR DELETE ON "${entry.table}"
-             FOR EACH ROW EXECUTE FUNCTION audit_row_change('${pkCol}', '${denylistCsv}', '${nameCol}', '${projectCol}', '${captureCols}');`
+             AFTER ${(entry.events ?? DEFAULT_TRIGGER_EVENTS).join(" OR ")} ON "${entry.table}"
+             FOR EACH ROW${entry.directOnly ? " WHEN (pg_trigger_depth() = 0)" : ""} EXECUTE FUNCTION audit_row_change('${pkCol}', '${denylistCsv}', '${nameCol}', '${projectCol}', '${captureCols}');`
         );
       } catch (err) {
         if ((err as { code?: string }).code === "42P01") {

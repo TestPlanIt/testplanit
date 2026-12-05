@@ -197,6 +197,9 @@ interface SsrfFetchOptions {
   /** Hostnames allowed to resolve to private/internal IPs.
    *  Defaults to parsing ALLOWED_PRIVATE_HOSTS env var. */
   allowedHosts?: Set<string>;
+  /** Accept a response of any Content-Type (for example a robots.txt, which
+   *  is text/plain). Default: false, only text/html. */
+  anyContentType?: boolean;
 }
 
 interface SsrfFetchResult {
@@ -206,6 +209,8 @@ interface SsrfFetchResult {
   finalUrl: string;
   /** Content-Type header value from the final response. */
   contentType: string;
+  /** HTTP status of the final response. */
+  status: number;
 }
 
 /**
@@ -425,7 +430,8 @@ async function readBodyWithSizeCap(
  * - The hostname is DNS-resolved and the IP is validated against private/internal ranges
  * - TCP connections are pinned to the pre-resolved IP (DNS rebinding prevention)
  * - Every redirect destination is re-validated with the same rules
- * - Only text/html Content-Type responses are accepted
+ * - Only text/html Content-Type responses are accepted, unless
+ *   `anyContentType` is set
  * - Response body is capped at 5MB via streaming read
  *
  * @param urlString  The URL to fetch
@@ -442,6 +448,7 @@ export async function ssrfSafeFetch(
     maxBytes = MAX_PAGE_BYTES,
     timeoutMs = FETCH_TIMEOUT_MS,
     allowedHosts = getAllowedPrivateHosts(),
+    anyContentType = false,
   } = options;
 
   let currentUrl = urlString;
@@ -512,7 +519,7 @@ export async function ssrfSafeFetch(
 
     // f. Check Content-Type — must be text/html
     const contentType = response.headers.get("content-type") ?? "";
-    if (!contentType.includes("text/html")) {
+    if (!anyContentType && !contentType.includes("text/html")) {
       throw new SsrfError(
         `Response Content-Type "${contentType}" is not allowed. Only text/html is accepted.`,
         "INVALID_CONTENT_TYPE"
@@ -538,6 +545,7 @@ export async function ssrfSafeFetch(
       body,
       finalUrl: currentUrl,
       contentType,
+      status: response.status,
     };
   }
 }

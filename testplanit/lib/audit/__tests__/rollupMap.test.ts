@@ -93,6 +93,21 @@ describe("rollupMap (COR-02) — child/join table → owning root entity attribu
     });
   });
 
+  it("imported suites and results roll up to their run (a result through its suite)", async () => {
+    const map = await loadMap();
+    expect(map.JUnitTestSuite).toEqual({
+      ownerTable: "TestRuns",
+      fkCol: "testRunId",
+    });
+    expect(map.JUnitTestResult).toMatchObject({
+      ownerTable: "TestRuns",
+      fkCol: "testSuiteId",
+      twoHop: true,
+      hopTable: "JUnitTestSuite",
+      hopFkCol: "testRunId",
+    });
+  });
+
   it("ResultFieldValues uses fkCol testRunResultsId (PLURAL landmine), two-hop to TestRuns", async () => {
     const map = await loadMap();
     expect(map.ResultFieldValues).toMatchObject({

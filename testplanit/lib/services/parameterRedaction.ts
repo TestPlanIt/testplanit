@@ -17,7 +17,7 @@ export interface ParameterSchemaEntry {
  * in lib/services/auditLog.ts so downstream consumers (audit rows, webhook
  * payloads, UI redacted-value badges) all render the same token.
  */
-const REDACTION_SENTINEL = "[REDACTED]";
+export const REDACTION_SENTINEL = "[REDACTED]";
 
 /**
  * Returns a copy of `values` with sensitive parameter values replaced by
@@ -69,4 +69,64 @@ export function redactValues(
     out[k] = sensitiveSet.has(k) ? REDACTION_SENTINEL : v;
   }
   return out;
+}
+
+/**
+ * The two permission areas that carry the read-sensitive grant for dataset
+ * values: the repository side (a dataset's rows and versions) and the run side
+ * (the values a run's iterations were executed with).
+ */
+export type SensitiveValuesArea =
+  "TestCaseRestrictedFields" | "TestRunResultRestrictedFields";
+
+/** The part of a signed-in user the read-sensitive check needs. */
+export interface SensitiveValuesViewer {
+  access?: string | null;
+  role?: {
+    rolePermissions?: Array<{
+      area?: string;
+      canReadSensitive?: boolean;
+    }> | null;
+  } | null;
+}
+
+/**
+ * Whether the viewer may see sensitive dataset values in the given area: a
+ * system administrator, or a role with the read-sensitive grant on it.
+ */
+export function canReadSensitiveValues(
+  viewer: SensitiveValuesViewer | null | undefined,
+  area: SensitiveValuesArea
+): boolean {
+  if (!viewer) return false;
+  if (viewer.access === "ADMIN") return true;
+  return (viewer.role?.rolePermissions ?? []).some(
+    (permission) =>
+      permission?.area === area && permission?.canReadSensitive === true
+  );
+}
+
+/** True when a values map holds the mask in place of a value. */
+export function hasMaskedValue(values: unknown): boolean {
+  return (
+    values !== null &&
+    typeof values === "object" &&
+    !Array.isArray(values) &&
+    Object.values(values as Record<string, unknown>).includes(
+      REDACTION_SENTINEL
+    )
+  );
+}
+
+/**
+ * A copy of `values` without the entries that hold the mask. A viewer who was
+ * shown the mask sends it back when saving the row; dropping those entries
+ * leaves the stored value in place on a merge.
+ */
+export function withoutMaskedValues(
+  values: Record<string, unknown>
+): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(values).filter(([, value]) => value !== REDACTION_SENTINEL)
+  );
 }

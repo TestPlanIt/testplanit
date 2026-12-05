@@ -127,6 +127,19 @@ describe("POST /api/junit/attachment", () => {
     expect(baseDb.attachments.create).not.toHaveBeenCalled();
   });
 
+  // The route writes through the unrestricted client, so the completed-run
+  // lock in the access rules does not reach it.
+  it("refuses an attachment for a result of a completed run", async () => {
+    (baseDb.jUnitTestResult.findFirst as any).mockResolvedValue({
+      id: 5,
+      testSuite: { testRun: { projectId: 10, isCompleted: true } },
+    });
+    const response = await POST(request());
+    expect(response.status).toBe(409);
+    expect((await response.json()).code).toBe("RUN_COMPLETED");
+    expect(baseDb.attachments.create).not.toHaveBeenCalled();
+  });
+
   it("creates the attachment for a user with Add/Edit on Test Runs", async () => {
     const response = await POST(request());
     expect(response.status).toBe(200);

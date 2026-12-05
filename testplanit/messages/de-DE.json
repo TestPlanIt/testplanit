@@ -4406,6 +4406,11 @@
       "notInRun": "{count, plural, one {# Fall, von dem dieser abhängt, ist nicht in diesem Lauf und blockiert die Ausführung nicht:} other {# Fälle, von denen dieser abhängt, sind nicht in diesem Lauf und blockieren die Ausführung nicht:}}",
       "unblocked": "Alle Fälle, von denen dieser abhängt, haben in diesem Lauf bestanden."
     },
+    "completedEvidence": {
+      "hint": "Dieser Testlauf ist abgeschlossen. Sie können weiterhin Dateien und Links anfügen und Probleme damit verknüpfen. Was bereits vorhanden ist, kann nicht geändert oder entfernt werden.",
+      "attach": "Anfügen",
+      "attached": "An den Testlauf angehängt"
+    },
     "distribute": {
       "title": "Zuweisungen verteilen",
       "description": "Verteile die Testfälle dieses Laufs gleichmäßig auf die Teammitglieder und halte zusammengehörige Fälle zusammen.",
@@ -6879,7 +6884,8 @@
         "spendOfBudget": "{currentSpend} von {budgetLimit}",
         "overBudget": "Budgetüberschreitung",
         "budgetPercentage": "{percentage}% des verwendeten Budgets",
-        "spendReset": "Die Ausgaben des laufenden Monats wurden zurückgesetzt."
+        "spendReset": "Die Ausgaben des laufenden Monats wurden zurückgesetzt.",
+        "spendSinceReset": "Gezählt seit dem Zurücksetzen am <date></date>. Die frühere Nutzung bleibt im Nutzungsbericht erhalten."
       }
     },
     "prompts": {

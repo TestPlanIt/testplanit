@@ -4406,6 +4406,11 @@
       "notInRun": "{count, plural, one {# caso del que este depende no está en esta ejecución y no bloqueará la ejecución} other {# casos de los que este depende no están en esta ejecución y no bloquearán la ejecución}}:",
       "unblocked": "Todos los casos de los que este depende han pasado en esta ejecución."
     },
+    "completedEvidence": {
+      "hint": "Esta ejecución está completada. Aún puede adjuntar archivos y enlaces, y vincular problemas a ella. Lo que ya está allí no se puede cambiar ni eliminar.",
+      "attach": "Adjuntar",
+      "attached": "Adjunto a la ejecución de prueba"
+    },
     "distribute": {
       "title": "Distribuir asignaciones",
       "description": "Asigne de manera equitativa los casos de prueba de esta ejecución entre los miembros del equipo, manteniendo juntos los casos relacionados.",
@@ -6879,7 +6884,8 @@
         "spendOfBudget": "{currentSpend} de {budgetLimit}",
         "overBudget": "Por encima del presupuesto",
         "budgetPercentage": "{percentage}% del presupuesto utilizado",
-        "spendReset": "El gasto del mes actual se ha restablecido"
+        "spendReset": "El gasto del mes actual se ha restablecido",
+        "spendSinceReset": "Contado desde el reinicio en <date></date>. El uso anterior permanece en el informe de uso."
       }
     },
     "prompts": {

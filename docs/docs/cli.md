@@ -145,7 +145,7 @@ testplanit import <files...> --project <id|name> --name <name> [options]
 | `-m, --milestone <value>` | Milestone (ID or exact name) |
 | `-f, --folder <value>` | Parent folder for test cases (ID or exact name) |
 | `-t, --tags <values>` | Tags (comma-separated IDs or names; use quotes for names with commas) |
-| `-r, --test-run <value>` | Existing test run to append results (ID or exact name) |
+| `-r, --test-run <value>` | Existing test run to append results (ID or exact name). A completed run is frozen and refuses the import. |
 | `-d, --attachments-dir <path>` | Base directory for resolving attachment paths (default: directory of test result file) |
 | `--no-attachments` | Skip uploading attachments from test results |
 | `-a, --run-attachments <files...>` | Files to attach to the test run (e.g., test plans, reports) |

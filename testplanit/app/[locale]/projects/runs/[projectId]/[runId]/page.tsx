@@ -1566,6 +1566,41 @@ export default function TestRunPage() {
     setSelectedFiles(files);
   };
 
+  // A completed run has no edit mode to save from, so evidence added to it
+  // is saved straight away: files and links attached, issues linked. Nothing
+  // already on the run is changed or removed.
+  const handleAttachEvidence = async (): Promise<boolean> => {
+    if (selectedFiles.length === 0 && selectedLinks.length === 0) return false;
+    try {
+      await uploadFiles(Number(runId));
+      setSelectedFiles([]);
+      setSelectedLinks([]);
+      await refetchTestRun();
+      toast.success(t("runs.completedEvidence.attached"));
+      return true;
+    } catch (error: any) {
+      toast.error(tCommon("errors.error"), {
+        description: error?.message || tCommon("errors.error"),
+      });
+      return false;
+    }
+  };
+
+  const handleLinkIssues = async (issueIds: number[]) => {
+    if (issueIds.length === 0) return;
+    try {
+      await updateTestRuns({
+        where: { id: Number(runId) },
+        data: { issues: { connect: issueIds.map((id) => ({ id })) } },
+      });
+      await refetchTestRun();
+    } catch (error: any) {
+      toast.error(tCommon("errors.error"), {
+        description: error?.message || tCommon("errors.error"),
+      });
+    }
+  };
+
   const uploadFiles = async (testRunId: number) => {
     const prependString = session!.user.id;
     const sanitizedFolder = projectId?.toString() || "";
@@ -2796,6 +2831,8 @@ export default function TestRunPage() {
                     canCreateTags={showAddEditTagsPerm}
                     selectedConfigurationsForDisplay={selectedConfigurations}
                     onAttachmentPendingChanges={setPendingAttachmentChanges}
+                    onAttachEvidence={handleAttachEvidence}
+                    onLinkIssues={handleLinkIssues}
                     transitionCheck={isJUnitRun ? undefined : transitionCheck}
                     configurationGroupSlot={
                       /* Sits under Configuration, which it qualifies. The

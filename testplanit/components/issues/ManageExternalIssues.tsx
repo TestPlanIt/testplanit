@@ -81,6 +81,8 @@ interface ManageExternalIssuesProps {
     testRunId: number;
     testRunCaseId: number;
   };
+  /** Issues can be linked but not unlinked. Hides the remove control. */
+  addOnly?: boolean;
 }
 
 // Component for individual linked issue with hover functionality
@@ -93,7 +95,8 @@ function LinkedIssueBadge({
   issue: ExternalIssue;
   provider: string;
   integrationId: number;
-  onUnlink: (issueId: number) => void;
+  /** Absent when issues cannot be unlinked here. */
+  onUnlink?: (issueId: number) => void;
 }) {
   const t = useTranslations();
   const { resolvedTheme } = useTheme();
@@ -169,17 +172,19 @@ function LinkedIssueBadge({
             </span>
           )}
         </div>
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onUnlink(issue.id);
-          }}
-          className="shrink-0 opacity-60 hover:opacity-100 transition-opacity"
-          aria-label={t("common.aria.removeIssue")}
-        >
-          <X className="h-3 w-3" />
-        </button>
+        {onUnlink && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onUnlink(issue.id);
+            }}
+            className="shrink-0 opacity-60 hover:opacity-100 transition-opacity"
+            aria-label={t("common.aria.removeIssue")}
+          >
+            <X className="h-3 w-3" />
+          </button>
+        )}
       </div>
     </Badge>
   );
@@ -397,6 +402,7 @@ export function ManageExternalIssues({
   setLinkedIssueIds,
   entityType = "testCase",
   iterationContext,
+  addOnly = false,
 }: ManageExternalIssuesProps) {
   const t = useTranslations();
   const [linkedIssues, setLinkedIssues] = useState<ExternalIssue[]>([]);
@@ -643,7 +649,7 @@ export function ManageExternalIssues({
             issue={issue}
             provider={provider}
             integrationId={integrationId}
-            onUnlink={handleUnlinkIssue}
+            onUnlink={addOnly ? undefined : handleUnlinkIssue}
           />
         ))}
       </div>

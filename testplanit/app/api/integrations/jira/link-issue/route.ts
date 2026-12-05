@@ -2,7 +2,143 @@ import { JiraLinkService } from "@/lib/services/jira-link-service";
 import { getServerSession } from "next-auth";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod/v4";
+import { baseDb } from "~/lib/db";
+import { userHasAreaPermission } from "~/lib/services/areaPermission";
 import { authOptions } from "~/server/auth";
+import { ApplicationArea } from "~/zenstack/models";
+
+interface LinkTargetIds {
+  testCaseId?: number;
+  testRunId?: number;
+  testRunResultId?: number;
+  testRunStepResultId?: number;
+  sessionId?: number;
+  sessionResultId?: number;
+}
+
+interface LinkTarget {
+  projectId: number;
+  /** The area whose Add/Edit permission covers this record's issue links. */
+  area: ApplicationArea;
+  /** True when the record is, or belongs to, a completed test run. */
+  runCompleted: boolean;
+}
+
+/**
+ * Every record the request names, with the project it belongs to. Null when
+ * one of them does not exist or is in the trash. The service below writes
+ * through the unrestricted client, so the route is where access is decided.
+ */
+async function resolveLinkTargets(
+  ids: LinkTargetIds
+): Promise<LinkTarget[] | null> {
+  const targets: LinkTarget[] = [];
+  if (ids.testCaseId) {
+    const row = await baseDb.repositoryCases.findFirst({
+      where: { id: ids.testCaseId, isDeleted: false },
+      select: { projectId: true },
+    });
+    if (!row) return null;
+    targets.push({
+      projectId: row.projectId,
+      area: ApplicationArea.TestCaseRepository,
+      runCompleted: false,
+    });
+  }
+  if (ids.testRunId) {
+    const row = await baseDb.testRuns.findFirst({
+      where: { id: ids.testRunId, isDeleted: false },
+      select: { projectId: true, isCompleted: true },
+    });
+    if (!row) return null;
+    targets.push({
+      projectId: row.projectId,
+      area: ApplicationArea.TestRuns,
+      runCompleted: row.isCompleted,
+    });
+  }
+  if (ids.testRunResultId) {
+    const row = await baseDb.testRunResults.findFirst({
+      where: { id: ids.testRunResultId, isDeleted: false },
+      select: { testRun: { select: { projectId: true, isCompleted: true } } },
+    });
+    if (!row) return null;
+    targets.push({
+      projectId: row.testRun.projectId,
+      area: ApplicationArea.TestRunResults,
+      runCompleted: row.testRun.isCompleted,
+    });
+  }
+  if (ids.testRunStepResultId) {
+    const row = await baseDb.testRunStepResults.findFirst({
+      where: { id: ids.testRunStepResultId, isDeleted: false },
+      select: {
+        testRunResult: {
+          select: {
+            testRun: { select: { projectId: true, isCompleted: true } },
+          },
+        },
+      },
+    });
+    if (!row) return null;
+    targets.push({
+      projectId: row.testRunResult.testRun.projectId,
+      area: ApplicationArea.TestRunResults,
+      runCompleted: row.testRunResult.testRun.isCompleted,
+    });
+  }
+  if (ids.sessionId) {
+    const row = await baseDb.sessions.findFirst({
+      where: { id: ids.sessionId, isDeleted: false },
+      select: { projectId: true },
+    });
+    if (!row) return null;
+    targets.push({
+      projectId: row.projectId,
+      area: ApplicationArea.Sessions,
+      runCompleted: false,
+    });
+  }
+  if (ids.sessionResultId) {
+    const row = await baseDb.sessionResults.findFirst({
+      where: { id: ids.sessionResultId, isDeleted: false },
+      select: { session: { select: { projectId: true } } },
+    });
+    if (!row) return null;
+    targets.push({
+      projectId: row.session.projectId,
+      area: ApplicationArea.SessionResults,
+      runCompleted: false,
+    });
+  }
+  return targets;
+}
+
+/**
+ * The response that refuses the request, or null when the signed-in user may
+ * change the issue links of every record it names.
+ */
+async function refuseUnlessPermitted(
+  userId: string,
+  targets: LinkTarget[] | null
+): Promise<NextResponse | null> {
+  if (!targets) {
+    return NextResponse.json({ error: "Not found" }, { status: 404 });
+  }
+  for (const target of targets) {
+    if (
+      !(await userHasAreaPermission(
+        userId,
+        target.projectId,
+        target.area,
+        "canAddEdit"
+      ))
+    ) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+  }
+  return null;
+}
 
 const linkIssueSchema = z
   .object({
@@ -42,6 +178,14 @@ export async function POST(request: NextRequest) {
 
     const body = await request.json();
     const linkData = linkIssueSchema.parse(body);
+
+    // An issue may still be linked to a completed run or one of its results:
+    // the links are add-only there.
+    const refusal = await refuseUnlessPermitted(
+      session.user.id,
+      await resolveLinkTargets(linkData)
+    );
+    if (refusal) return refusal;
 
     if (linkData.testCaseId) {
       await JiraLinkService.linkTestCaseToJiraIssue(
@@ -188,6 +332,21 @@ export async function DELETE(request: NextRequest) {
 
     const body = await request.json();
     const unlinkData = unlinkIssueSchema.parse(body);
+
+    const targets = await resolveLinkTargets(unlinkData);
+    const refusal = await refuseUnlessPermitted(session.user.id, targets);
+    if (refusal) return refusal;
+    // The issue links of a completed run, and of its results, are add-only.
+    if (targets?.some((target) => target.runCompleted)) {
+      return NextResponse.json(
+        {
+          error:
+            "This test run is completed. Issues can still be linked to it, but a linked issue can no longer be removed.",
+          code: "RUN_COMPLETED",
+        },
+        { status: 409 }
+      );
+    }
 
     if (unlinkData.testCaseId) {
       await JiraLinkService.unlinkTestCaseFromJiraIssue(

@@ -233,19 +233,20 @@ export async function rewriteParameterReferences(
 
   const dataset = await tx.dataSet.findFirst({
     where: { ownerCaseId: caseId, isDeleted: false },
-    include: {
-      rows: {
-        where: { isDeleted: false },
-        select: { id: true, valuesJson: true },
-      },
-    },
+    select: { id: true },
   });
-  if (!dataset || !Array.isArray(dataset.rows)) return;
+  if (!dataset) return;
 
-  for (const row of dataset.rows as Array<{
-    id: number;
-    valuesJson: unknown;
-  }>) {
+  // The rows are rewritten whole, so they are read with raw SQL: a read
+  // through the caller's client masks sensitive values for a user without
+  // the grant to read them, and the mask must never be written back.
+  const rows = await tx.$queryRaw<Array<{ id: number; valuesJson: unknown }>>`
+    SELECT id, "valuesJson"
+      FROM "DataSetRow"
+     WHERE "dataSetId" = ${dataset.id} AND "isDeleted" = false
+  `;
+
+  for (const row of rows) {
     const values = (row.valuesJson ?? {}) as JsonObject;
     if (
       !values ||

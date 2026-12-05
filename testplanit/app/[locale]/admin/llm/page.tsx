@@ -17,11 +17,11 @@ import { HelpPopover } from "@/components/ui/help-popover";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CirclePlus, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
-import { getBillingPeriodStart } from "~/lib/utils/billingPeriod";
+import { getSpendBaseline } from "~/lib/utils/billingPeriod";
 import { AddLlmIntegration } from "./AddLlmIntegration";
 import { DeleteLlmIntegration } from "./DeleteLlmIntegration";
 import { EditLlmIntegration } from "./EditLlmIntegration";
-import { ExtendedLlmIntegration, useColumns } from "./columns";
+import { ExtendedLlmIntegration, LlmSpendContext, useColumns } from "./columns";
 import { apiFetch } from "~/lib/basePath";
 
 export default function LlmAdminPage() {
@@ -163,22 +163,22 @@ function LlmIntegrationList() {
     [dateFormat, timezone]
   );
 
-  // Fetch current-period cost per integration for the Budget Usage column.
-  // Each integration may have its own billingPeriodStartDay, so the groupBy
-  // query uses the EARLIEST period start across all integrations to ensure
-  // no integration's window is truncated. The per-row spend may slightly
-  // over-count for integrations whose period starts later than the earliest
-  // (gap is bounded by max-min-day-of-month). Acceptable for this 10s-refresh
-  // display column; alerting/reset paths use the integration-specific period.
-  const earliestPeriodStart = useMemo(() => {
-    const days = (integrations ?? []).map(
-      (i: any) => i.llmProviderConfig?.billingPeriodStartDay ?? 1
-    );
-    if (days.length === 0) return getBillingPeriodStart(1);
-    return days
-      .map((d: number) => getBillingPeriodStart(d))
-      .reduce((a: Date, b: Date) => (a < b ? a : b));
-  }, [integrations]);
+  // Current spend per integration for the Budget Usage column. Each
+  // integration counts from its own baseline: the start of its billing
+  // period, or its last spend reset if that is later.
+  const spendWindows = useMemo(
+    () =>
+      (integrations ?? []).map((i: any) => ({
+        llmIntegrationId: i.id as number,
+        createdAt: {
+          gte: getSpendBaseline(
+            i.llmProviderConfig?.billingPeriodStartDay ?? 1,
+            i.llmProviderConfig?.spendResetAt
+          ),
+        },
+      })),
+    [integrations]
+  );
 
   const { data: monthlyUsageGroups } = useClientQueries(
     schema
@@ -186,12 +186,12 @@ function LlmIntegrationList() {
     {
       by: ["llmIntegrationId"],
       _sum: { totalCost: true },
-      where: {
-        createdAt: { gte: earliestPeriodStart },
-        llmIntegrationId: { not: null },
-      },
+      where: { OR: spendWindows },
     },
-    { enabled: !!session?.user, refetchInterval: 10_000 }
+    {
+      enabled: !!session?.user && spendWindows.length > 0,
+      refetchInterval: 10_000,
+    }
   );
 
   const usageByIntegrationId = useMemo(() => {
@@ -203,10 +203,6 @@ function LlmIntegrationList() {
     }
     return map;
   }, [monthlyUsageGroups]);
-  const usageByIntegrationIdRef = useRef(usageByIntegrationId);
-  useEffect(() => {
-    usageByIntegrationIdRef.current = usageByIntegrationId;
-  });
 
   const [editingIntegration, setEditingIntegration] =
     useState<ExtendedLlmIntegration | null>(null);
@@ -218,7 +214,6 @@ function LlmIntegrationList() {
     handleToggle,
     tCommon,
     t,
-    usageByIntegrationIdRef,
     integrations?.length ?? 0,
     setEditingIntegration,
     setDeletingIntegration
@@ -372,22 +367,24 @@ function LlmIntegrationList() {
           </div>
 
           <div className="mt-4 w-full">
-            <DataTable
-              virtualized
-              fillViewport
-              columns={columns as any}
-              data={integrations ?? []}
-              onSortChange={handleSortChange}
-              onSortColumn={handleSortColumn}
-              onHideColumn={(columnId) => hideColumnRef.current?.(columnId)}
-              sortConfig={sortConfig}
-              columnVisibility={columnVisibility}
-              onColumnVisibilityChange={setColumnVisibility}
-              isLoading={isLoading}
-              resetKey={`${debouncedSearchString}|${sortConfig.column}|${sortConfig.direction}`}
-              testIdPrefix="admin-llm-table"
-              rowTestIdPrefix="admin-llm-row"
-            />
+            <LlmSpendContext.Provider value={usageByIntegrationId}>
+              <DataTable
+                virtualized
+                fillViewport
+                columns={columns as any}
+                data={integrations ?? []}
+                onSortChange={handleSortChange}
+                onSortColumn={handleSortColumn}
+                onHideColumn={(columnId) => hideColumnRef.current?.(columnId)}
+                sortConfig={sortConfig}
+                columnVisibility={columnVisibility}
+                onColumnVisibilityChange={setColumnVisibility}
+                isLoading={isLoading}
+                resetKey={`${debouncedSearchString}|${sortConfig.column}|${sortConfig.direction}`}
+                testIdPrefix="admin-llm-table"
+                rowTestIdPrefix="admin-llm-row"
+              />
+            </LlmSpendContext.Provider>
           </div>
         </CardContent>
       </Card>

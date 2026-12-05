@@ -105,3 +105,78 @@ describe("redactValues", () => {
     expect(input).toEqual(inputCopy);
   });
 });
+
+describe("who may read sensitive dataset values", () => {
+  const withGrant = (area: string) => ({
+    access: "USER",
+    role: { rolePermissions: [{ area, canReadSensitive: true }] },
+  });
+
+  it("is a system administrator, or a role with the grant on that area", async () => {
+    const { canReadSensitiveValues } = await import("./parameterRedaction");
+    expect(
+      canReadSensitiveValues({ access: "ADMIN" }, "TestCaseRestrictedFields")
+    ).toBe(true);
+    expect(
+      canReadSensitiveValues(
+        withGrant("TestCaseRestrictedFields"),
+        "TestCaseRestrictedFields"
+      )
+    ).toBe(true);
+  });
+
+  it("is nobody else: no user, no role, the grant on another area", async () => {
+    const { canReadSensitiveValues } = await import("./parameterRedaction");
+    expect(canReadSensitiveValues(undefined, "TestCaseRestrictedFields")).toBe(
+      false
+    );
+    expect(
+      canReadSensitiveValues({ access: "USER" }, "TestCaseRestrictedFields")
+    ).toBe(false);
+    expect(
+      canReadSensitiveValues(
+        withGrant("TestRunResultRestrictedFields"),
+        "TestCaseRestrictedFields"
+      )
+    ).toBe(false);
+    expect(
+      canReadSensitiveValues(
+        {
+          access: "PROJECTADMIN",
+          role: {
+            rolePermissions: [
+              { area: "TestCaseRestrictedFields", canReadSensitive: false },
+            ],
+          },
+        },
+        "TestCaseRestrictedFields"
+      )
+    ).toBe(false);
+  });
+});
+
+describe("a mask sent back by a viewer", () => {
+  it("is found in a values map and nowhere else", async () => {
+    const { hasMaskedValue, REDACTION_SENTINEL } =
+      await import("./parameterRedaction");
+    expect(hasMaskedValue({ user: "a", password: REDACTION_SENTINEL })).toBe(
+      true
+    );
+    expect(hasMaskedValue({ user: "a", password: "real" })).toBe(false);
+    expect(hasMaskedValue(null)).toBe(false);
+    expect(hasMaskedValue([REDACTION_SENTINEL])).toBe(false);
+    expect(hasMaskedValue(REDACTION_SENTINEL)).toBe(false);
+  });
+
+  it("is dropped so a merge keeps the stored value", async () => {
+    const { withoutMaskedValues, REDACTION_SENTINEL } =
+      await import("./parameterRedaction");
+    const stored = { user: "alice", password: "s3cret" };
+    const sent = { user: "alice-2", password: REDACTION_SENTINEL };
+    expect({ ...stored, ...withoutMaskedValues(sent) }).toEqual({
+      user: "alice-2",
+      password: "s3cret",
+    });
+    expect(sent.password).toBe(REDACTION_SENTINEL);
+  });
+});

@@ -163080,6 +163080,376 @@
         ]
       }
     },
+    "/test-runs/submit-result": {
+      "post": {
+        "tags": [
+          "Test Runs"
+        ],
+        "summary": "Record a result for a test case in a test run",
+        "description": "Records one result (an attempt) for a test case in a run, with its custom result field values, step results and linked issues, in one transaction. A completed test run refuses new results. Accepts a session or an API token; a read-only token is refused.",
+        "operationId": "submitTestRunResult",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "testRunId",
+                  "testRunCaseId",
+                  "statusId",
+                  "testRunCaseVersion"
+                ],
+                "properties": {
+                  "testRunId": {
+                    "type": "integer",
+                    "description": "The test run"
+                  },
+                  "testRunCaseId": {
+                    "type": "integer",
+                    "description": "The test case's entry in the run (TestRunCases id)"
+                  },
+                  "statusId": {
+                    "type": "integer",
+                    "description": "A status of the project"
+                  },
+                  "testRunCaseVersion": {
+                    "type": "integer",
+                    "description": "The version of the test case the result was executed against. Stored as sent."
+                  },
+                  "notes": {
+                    "description": "Notes: a rich-text document or plain text"
+                  },
+                  "evidence": {
+                    "description": "Free-form JSON evidence"
+                  },
+                  "elapsed": {
+                    "type": "integer",
+                    "nullable": true,
+                    "description": "Duration in seconds"
+                  },
+                  "attempt": {
+                    "type": "integer",
+                    "description": "Attempt number. The server assigns the next one when it is missing or already taken."
+                  },
+                  "iterationId": {
+                    "type": "integer",
+                    "description": "The dataset row (iteration) of a parameterized test case this result is for"
+                  },
+                  "fieldValues": {
+                    "type": "array",
+                    "description": "Custom result field values, saved with the result. A numeric score from an evaluation framework is recorded here.",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "fieldId"
+                      ],
+                      "properties": {
+                        "fieldId": {
+                          "type": "integer",
+                          "description": "A result field of the run case's template"
+                        },
+                        "value": {
+                          "description": "The value, stored as sent. Send a number field as a number or a numeric string."
+                        }
+                      }
+                    }
+                  },
+                  "stepResults": {
+                    "type": "array",
+                    "maxItems": 1000,
+                    "description": "Results of the test case's steps, saved with the result",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "stepId",
+                        "statusId"
+                      ],
+                      "properties": {
+                        "stepId": {
+                          "type": "integer",
+                          "description": "The step of the test case this result is for"
+                        },
+                        "sharedStepItemId": {
+                          "type": "integer",
+                          "nullable": true,
+                          "description": "The item of a shared step group, when the step is one"
+                        },
+                        "statusId": {
+                          "type": "integer"
+                        },
+                        "notes": {
+                          "description": "Notes: a rich-text document or plain text"
+                        },
+                        "evidence": {
+                          "description": "Free-form JSON evidence"
+                        },
+                        "elapsed": {
+                          "type": "integer",
+                          "nullable": true,
+                          "description": "Duration in seconds"
+                        },
+                        "issueIds": {
+                          "type": "array",
+                          "items": {
+                            "type": "integer"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "issueIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer"
+                    },
+                    "description": "Issues to link to the result"
+                  },
+                  "stepIssueCount": {
+                    "type": "integer",
+                    "description": "Without stepResults: the number of step-level issues the caller links, counted for the project's issue-required-on-failure rule"
+                  },
+                  "inProgressStateId": {
+                    "type": "integer",
+                    "nullable": true,
+                    "description": "Workflow state to move the run to when this is its first result"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The recorded result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "result": {
+                      "type": "object",
+                      "description": "The created TestRunResults row"
+                    },
+                    "runProgress": {
+                      "type": "object",
+                      "properties": {
+                        "allCasesJustCompleted": {
+                          "type": "boolean",
+                          "description": "True when this result was the last one the run was waiting for"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input, or a project rule was not met. `code` is one of `JUSTIFICATION_REQUIRED`, `REQUIRED_FIELDS_MISSING`, `INVALID_STEP_RESULTS`, `ISSUE_REQUIRED_ON_FAILURE`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not record results in this run (`PERMISSION_DENIED`), or the token is read-only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The run case (`TEST_RUN_CASE_NOT_FOUND`) or the iteration (`ITERATION_NOT_FOUND`) does not exist",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The test run is completed (`RUN_COMPLETED`), or a review or dependency rule holds the change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/test-results/import": {
+      "post": {
+        "tags": [
+          "Test Runs"
+        ],
+        "summary": "Import test result files",
+        "description": "Imports result files into a new test run, or appends them to an existing one. Formats: JUnit XML, TestNG XML, xUnit XML, NUnit XML, MSTest TRX, Mocha JSON and Cucumber JSON. Returns a Server-Sent Events stream with progress updates; a failure arrives as an event with `error` (and `code` where one applies, for example `RUN_COMPLETED` when the target run is completed). `/junit/import` is the deprecated alias of this endpoint.",
+        "operationId": "importTestResults",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "projectId",
+                  "files"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "description": "Name for the new test run. Required unless testRunId is given."
+                  },
+                  "projectId": {
+                    "type": "string",
+                    "description": "Project ID"
+                  },
+                  "files": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "binary"
+                    },
+                    "description": "One or more result files"
+                  },
+                  "format": {
+                    "type": "string",
+                    "enum": [
+                      "auto",
+                      "junit",
+                      "testng",
+                      "xunit",
+                      "nunit",
+                      "mstest",
+                      "mocha",
+                      "cucumber"
+                    ],
+                    "default": "auto",
+                    "description": "File format. `auto` detects it per file."
+                  },
+                  "stateId": {
+                    "type": "string",
+                    "description": "Workflow state ID for the test run"
+                  },
+                  "parentFolderId": {
+                    "type": "string",
+                    "description": "Folder for the test cases the import creates"
+                  },
+                  "testRunId": {
+                    "type": "string",
+                    "description": "Existing test run to append results to. A completed run is refused."
+                  },
+                  "configId": {
+                    "type": "string",
+                    "description": "Configuration ID"
+                  },
+                  "milestoneId": {
+                    "type": "string",
+                    "description": "Milestone ID"
+                  },
+                  "tagIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Tag IDs to associate with the test run"
+                  },
+                  "newFolderName": {
+                    "type": "string",
+                    "description": "Name of a folder to create for the imported test cases"
+                  },
+                  "templateId": {
+                    "type": "string",
+                    "description": "Template for the test cases the import creates. Defaults to the project's default template."
+                  },
+                  "caseMatcher": {
+                    "type": "string",
+                    "description": "How a result is matched to an existing test case. Default: by name and class name."
+                  },
+                  "caseIdFormat": {
+                    "type": "string",
+                    "description": "The form of a test case ID in a test name, when matching by ID"
+                  },
+                  "overwriteSteps": {
+                    "type": "string",
+                    "enum": [
+                      "true",
+                      "false"
+                    ],
+                    "default": "false",
+                    "description": "Replace the existing steps of matched test cases with the steps in the file"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Server-Sent Events stream with progress updates",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "progress": {
+                      "type": "number"
+                    },
+                    "status": {
+                      "type": "string"
+                    },
+                    "complete": {
+                      "type": "boolean"
+                    },
+                    "testRunId": {
+                      "type": "integer"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "description": "Error code, where one applies"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/junit/import": {
       "post": {
         "tags": [
@@ -1239655,6 +1240025,17 @@
               }
             ]
           },
+          "spendResetAt": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "format": "date-time"
+              }
+            ]
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -1239744,6 +1240125,9 @@
             "type": "boolean"
           },
           "budgetAlertResetAt": {
+            "type": "boolean"
+          },
+          "spendResetAt": {
             "type": "boolean"
           },
           "createdAt": {
@@ -1240015,6 +1240399,20 @@
               }
             ]
           },
+          "spendResetAt": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DateTimeNullableFilter"
+              },
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "createdAt": {
             "oneOf": [
               {
@@ -1240244,6 +1240642,20 @@
             "$ref": "#/components/schemas/JsonNullableFilter"
           },
           "budgetAlertResetAt": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DateTimeNullableFilter"
+              },
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "spendResetAt": {
             "oneOf": [
               {
                 "$ref": "#/components/schemas/DateTimeNullableFilter"
@@ -1240503,6 +1240915,20 @@
               }
             ]
           },
+          "spendResetAt": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DateTimeNullableWithAggregatesFilter"
+              },
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "createdAt": {
             "oneOf": [
               {
@@ -1240637,6 +1241063,16 @@
               }
             ]
           },
+          "spendResetAt": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SortOrder"
+              },
+              {
+                "$ref": "#/components/schemas/SortOrderInput"
+              }
+            ]
+          },
           "createdAt": {
             "$ref": "#/components/schemas/SortOrder"
           },
@@ -1240665,6 +1241101,7 @@
           "isDefault",
           "settings",
           "budgetAlertResetAt",
+          "spendResetAt",
           "createdAt",
           "updatedAt"
         ]
@@ -1240721,6 +1241158,9 @@
             "type": "boolean"
           },
           "budgetAlertResetAt": {
+            "type": "boolean"
+          },
+          "spendResetAt": {
             "type": "boolean"
           },
           "createdAt": {
@@ -1240788,6 +1241228,9 @@
           "budgetAlertResetAt": {
             "type": "integer"
           },
+          "spendResetAt": {
+            "type": "integer"
+          },
           "createdAt": {
             "type": "integer"
           },
@@ -1240816,6 +1241259,7 @@
           "isDefault",
           "settings",
           "budgetAlertResetAt",
+          "spendResetAt",
           "createdAt",
           "updatedAt",
           "_all"
@@ -1240867,6 +1241311,9 @@
             "type": "boolean"
           },
           "budgetAlertResetAt": {
+            "type": "boolean"
+          },
+          "spendResetAt": {
             "type": "boolean"
           },
           "createdAt": {
@@ -1241040,6 +1241487,17 @@
               }
             ]
           },
+          "spendResetAt": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "format": "date-time"
+              }
+            ]
+          },
           "createdAt": {
             "oneOf": [
               {
@@ -1241110,6 +1241568,9 @@
             "type": "boolean"
           },
           "budgetAlertResetAt": {
+            "type": "boolean"
+          },
+          "spendResetAt": {
             "type": "boolean"
           },
           "createdAt": {
@@ -1241273,6 +1241734,17 @@
             ]
           },
           "budgetAlertResetAt": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "format": "date-time"
+              }
+            ]
+          },
+          "spendResetAt": {
             "oneOf": [
               {
                 "type": "null"
@@ -1241782,6 +1242254,17 @@
               }
             ]
           },
+          "spendResetAt": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "format": "date-time"
+              }
+            ]
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -1241939,6 +1242422,17 @@
             ]
           },
           "budgetAlertResetAt": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "format": "date-time"
+              }
+            ]
+          },
+          "spendResetAt": {
             "oneOf": [
               {
                 "type": "null"
@@ -1242132,6 +1242626,20 @@
             ]
           },
           "budgetAlertResetAt": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "$ref": "#/components/schemas/NullableDateTimeFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "spendResetAt": {
             "oneOf": [
               {
                 "type": "string",
@@ -1242349,6 +1242857,20 @@
               }
             ]
           },
+          "spendResetAt": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "$ref": "#/components/schemas/NullableDateTimeFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "createdAt": {
             "oneOf": [
               {
@@ -1242476,6 +1242998,17 @@
               }
             ]
           },
+          "spendResetAt": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "format": "date-time"
+              }
+            ]
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -1242572,6 +1243105,17 @@
             ]
           },
           "budgetAlertResetAt": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "format": "date-time"
+              }
+            ]
+          },
+          "spendResetAt": {
             "oneOf": [
               {
                 "type": "null"
@@ -1242681,6 +1243225,17 @@
             ]
           },
           "budgetAlertResetAt": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "format": "date-time"
+              }
+            ]
+          },
+          "spendResetAt": {
             "oneOf": [
               {
                 "type": "null"
@@ -1242871,6 +1243426,20 @@
             ]
           },
           "budgetAlertResetAt": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "$ref": "#/components/schemas/NullableDateTimeFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "spendResetAt": {
             "oneOf": [
               {
                 "type": "string",
@@ -1243082,6 +1243651,20 @@
             ]
           },
           "budgetAlertResetAt": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "$ref": "#/components/schemas/NullableDateTimeFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "spendResetAt": {
             "oneOf": [
               {
                 "type": "string",

@@ -10,6 +10,8 @@ const mocks = vi.hoisted(() => ({
   queueAdd: vi.fn(),
   getJob: vi.fn(),
   tagsFindMany: vi.fn(),
+  runFindMany: vi.fn(),
+  auditedTransaction: vi.fn(),
 }));
 
 vi.mock("next-auth", () => ({ getServerSession: mocks.getServerSession }));
@@ -29,10 +31,13 @@ vi.mock("~/lib/services/autoTagAccess", () => ({
   checkAutoTagAccess: mocks.checkAutoTagAccess,
 }));
 vi.mock("~/lib/db", () => ({
-  baseDb: { tags: { findMany: mocks.tagsFindMany } },
+  baseDb: {
+    tags: { findMany: mocks.tagsFindMany },
+    testRuns: { findMany: mocks.runFindMany },
+  },
 }));
 vi.mock("~/lib/audit/auditedTransaction", () => ({
-  auditedTransaction: vi.fn(),
+  auditedTransaction: mocks.auditedTransaction,
 }));
 
 import { POST as apply } from "./apply/route";
@@ -112,6 +117,73 @@ describe("auto-tag route permissions", () => {
         expect(mocks.tagsFindMany).not.toHaveBeenCalled();
       }
     );
+  });
+
+  // The route writes through the unrestricted client, so the completed-run
+  // lock in the access rules does not reach it.
+  describe("apply, to a completed test run", () => {
+    const sessionSuggestion = {
+      entityId: 4,
+      entityType: "session",
+      tagName: "smoke",
+    };
+    const completedRunSuggestion = {
+      entityId: 9,
+      entityType: "testRun",
+      tagName: "smoke",
+    };
+
+    beforeEach(() => {
+      mocks.checkAutoTagAccess.mockResolvedValue("ok");
+      mocks.runFindMany.mockResolvedValue([{ id: 9 }]);
+      mocks.tagsFindMany.mockResolvedValue([{ id: 31, name: "smoke" }]);
+    });
+
+    it("leaves the run out and applies the rest", async () => {
+      const sessionUpdate = vi.fn();
+      const runUpdate = vi.fn();
+      mocks.auditedTransaction.mockImplementation(async (work) =>
+        work({
+          sessions: { update: sessionUpdate },
+          testRuns: { update: runUpdate },
+        })
+      );
+
+      const response = await apply(
+        post({ suggestions: [completedRunSuggestion, sessionSuggestion] })
+      );
+
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({
+        applied: 1,
+        tagsCreated: 0,
+        tagsReused: 1,
+      });
+      expect(mocks.runFindMany).toHaveBeenCalledWith({
+        where: { id: { in: [9] }, isCompleted: true },
+        select: { id: true },
+      });
+      expect(runUpdate).not.toHaveBeenCalled();
+      expect(sessionUpdate).toHaveBeenCalledWith({
+        where: { id: 4 },
+        data: { tags: { connect: [{ id: 31 }] } },
+      });
+    });
+
+    it("creates no tag when nothing but completed runs was sent", async () => {
+      const response = await apply(
+        post({ suggestions: [completedRunSuggestion] })
+      );
+
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({
+        applied: 0,
+        tagsCreated: 0,
+        tagsReused: 0,
+      });
+      expect(mocks.tagsFindMany).not.toHaveBeenCalled();
+      expect(mocks.auditedTransaction).not.toHaveBeenCalled();
+    });
   });
 
   describe("status", () => {

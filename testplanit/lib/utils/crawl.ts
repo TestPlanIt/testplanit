@@ -11,6 +11,7 @@
 import * as cheerio from "cheerio";
 import { createHash } from "node:crypto";
 import robotsParser from "robots-parser";
+import { ssrfSafeFetch } from "./ssrf";
 
 /**
  * Extract same-domain links from HTML.
@@ -78,14 +79,18 @@ export function hashContent(text: string): string {
   return createHash("sha256").update(text).digest("hex");
 }
 
+/** A robots.txt larger than this is ignored (the same limit Google applies). */
+const ROBOTS_MAX_BYTES = 500 * 1024;
+
 /**
  * Fetch and parse robots.txt for the given origin.
  *
  * Returns null if robots.txt is unavailable (404, non-OK status, network error,
- * or timeout) — callers should treat null as "no restrictions".
+ * timeout, or an address the crawl may not reach) — callers should treat null
+ * as "no restrictions".
  *
- * Uses plain global fetch (not ssrfSafeFetch) because robots.txt is text/plain,
- * not text/html, and ssrfSafeFetch rejects non-HTML content types.
+ * The request goes through ssrfSafeFetch like every page of the crawl, so a
+ * private or internal address is never contacted for its robots.txt either.
  *
  * @param origin  URL origin, e.g. "https://example.com"
  * @returns       robots-parser instance, or null on any failure
@@ -95,10 +100,14 @@ export async function fetchRobots(
 ): Promise<ReturnType<typeof robotsParser> | null> {
   try {
     const robotsUrl = `${origin}/robots.txt`;
-    const res = await fetch(robotsUrl, { signal: AbortSignal.timeout(5000) });
-    if (!res.ok) return null;
-    const text = await res.text();
-    return robotsParser(robotsUrl, text);
+    const { body, status } = await ssrfSafeFetch(robotsUrl, {
+      allowHttp: true,
+      anyContentType: true,
+      timeoutMs: 5000,
+      maxBytes: ROBOTS_MAX_BYTES,
+    });
+    if (status < 200 || status >= 300) return null;
+    return robotsParser(robotsUrl, body);
   } catch {
     return null;
   }
