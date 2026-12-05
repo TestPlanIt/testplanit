@@ -1334,6 +1334,7 @@ export default function TestRunPage() {
 
           await softDeleteTestRunStepResults({
             where: {
+              isDeleted: false,
               testRunResult: {
                 testRunCase: {
                   testRunId: Number(runId),

@@ -11,7 +11,9 @@ vi.mock("~/lib/db", () => ({
   baseDb: {
     user: { findUnique: vi.fn() },
     testRunResults: { findFirst: vi.fn() },
-    status: { findUnique: vi.fn(), findMany: vi.fn() },
+    status: { findUnique: vi.fn(), findMany: vi.fn(), count: vi.fn() },
+    steps: { findMany: vi.fn() },
+    sharedStepItem: { findMany: vi.fn() },
   },
 }));
 
@@ -43,6 +45,7 @@ const { txMock } = vi.hoisted(() => ({
       findMany: vi.fn(),
     },
     resultFieldValues: { update: vi.fn(), create: vi.fn() },
+    testRunStepResults: { update: vi.fn(), create: vi.fn() },
     status: { findMany: vi.fn() },
   },
 }));
@@ -393,5 +396,128 @@ describe("Edit Result API Route — run-case status sync", () => {
 
     expect(res.status).toBe(409);
     expect(txMock.testRunCases.update).not.toHaveBeenCalled();
+  });
+
+  describe("step results", () => {
+    const withSteps = (project: Record<string, unknown> = {}) => ({
+      ...baseExisting,
+      stepResults: [
+        { id: 71, stepId: 501, sharedStepItemId: null, _count: { issues: 1 } },
+        { id: 72, stepId: 502, sharedStepItemId: 61, _count: { issues: 2 } },
+      ],
+      testRunCase: {
+        ...baseExisting.testRunCase,
+        repositoryCaseId: 55,
+        testRun: {
+          ...baseExisting.testRunCase.testRun,
+          project: { ...baseExisting.testRunCase.testRun.project, ...project },
+        },
+      },
+    });
+
+    beforeEach(() => {
+      vi.mocked(baseDb.testRunResults.findFirst).mockResolvedValue(
+        withSteps() as never
+      );
+      vi.mocked(baseDb.steps.findMany).mockResolvedValue([
+        { id: 501, sharedStepGroupId: null },
+        { id: 503, sharedStepGroupId: null },
+      ] as never);
+      vi.mocked(baseDb.status.count).mockImplementation(
+        (async ({ where }: any) => where.id.in.length) as never
+      );
+    });
+
+    it("updates the result's step results and adds new ones in the edit's transaction", async () => {
+      const res = await POST(
+        createRequest({
+          resultId: 468927,
+          statusId: 3,
+          stepResults: [
+            { id: 71, stepId: 501, statusId: 3, elapsed: null, issueIds: [] },
+            { stepId: 503, statusId: 2, elapsed: 12, issueIds: [9] },
+          ],
+        })
+      );
+
+      expect(res.status).toBe(200);
+      expect(txMock.testRunStepResults.update).toHaveBeenCalledWith({
+        where: { id: 71 },
+        data: { statusId: 3, elapsed: null, issues: { set: [] } },
+      });
+      expect(txMock.testRunStepResults.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          testRunResultId: 468927,
+          stepId: 503,
+          statusId: 2,
+          elapsed: 12,
+          issues: { connect: [{ id: 9 }] },
+        }),
+      });
+    });
+
+    it.each([
+      ["a step result of another result", [{ id: 99, stepId: 501 }]],
+      ["a second result for a step", [{ stepId: 501, statusId: 2 }]],
+      ["a new step result with no status", [{ stepId: 503 }]],
+      ["a step of another case", [{ stepId: 777, statusId: 2 }]],
+    ])("refuses %s and writes nothing", async (_label, stepResults) => {
+      const res = await POST(
+        createRequest({ resultId: 468927, statusId: 3, stepResults })
+      );
+
+      expect(res.status).toBe(400);
+      expect((await res.json()).code).toBe("INVALID_STEP_RESULTS");
+      expect(txMock.testRunResults.update).not.toHaveBeenCalled();
+      expect(txMock.testRunStepResults.update).not.toHaveBeenCalled();
+      expect(txMock.testRunStepResults.create).not.toHaveBeenCalled();
+    });
+
+    it("counts the issues the step results keep or get for an issue required on failure", async () => {
+      vi.mocked(baseDb.testRunResults.findFirst).mockResolvedValue(
+        withSteps({
+          requireIssueOnFailure: true,
+          projectIntegrations: [{ id: 1 }],
+        }) as never
+      );
+      vi.mocked(baseDb.status.findUnique).mockResolvedValue({
+        isFailure: true,
+      } as never);
+
+      const keptByOtherStep = await POST(
+        createRequest({
+          resultId: 468927,
+          statusId: 3,
+          issueIds: [],
+          stepResults: [{ id: 71, stepId: 501, issueIds: [] }],
+        })
+      );
+      expect(keptByOtherStep.status).toBe(200);
+
+      vi.mocked(baseDb.testRunResults.findFirst).mockResolvedValue({
+        ...withSteps({
+          requireIssueOnFailure: true,
+          projectIntegrations: [{ id: 1 }],
+        }),
+        stepResults: [
+          {
+            id: 71,
+            stepId: 501,
+            sharedStepItemId: null,
+            _count: { issues: 1 },
+          },
+        ],
+      } as never);
+      const allRemoved = await POST(
+        createRequest({
+          resultId: 468927,
+          statusId: 3,
+          issueIds: [],
+          stepResults: [{ id: 71, stepId: 501, issueIds: [] }],
+        })
+      );
+      expect(allRemoved.status).toBe(400);
+      expect((await allRemoved.json()).code).toBe("ISSUE_REQUIRED_ON_FAILURE");
+    });
   });
 });

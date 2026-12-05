@@ -43,6 +43,13 @@ import {
   isReviewGateError,
   ReviewGateError,
 } from "~/lib/utils/errors";
+import {
+  createStepResults,
+  findInvalidNewStepResults,
+  MAX_STEP_RESULTS,
+  newStepResultSchema,
+  stepResultIssueCount,
+} from "~/lib/services/stepResultWrites";
 import { authOptions } from "~/server/auth";
 import { syncRepositoryCaseToElasticsearch } from "~/services/repositoryCaseSync";
 import { isAutomatedTestRunType } from "~/utils/testResultTypes";
@@ -61,10 +68,9 @@ const submitResultSchema = z.object({
   attempt: z.number().int().positive().optional(),
   testRunCaseVersion: z.number().int().positive(),
   issueIds: z.array(z.number().int().positive()).optional(),
-  // Count of issues the client is linking at the step / shared-step level for
-  // this result. Step results (and their issues) are written in separate calls
-  // after this one, so the require-issue-on-failure gate counts them via this
-  // hint in addition to the result-level `issueIds`.
+  // Step results, written with the result. Without them, the count of
+  // step-level issues the caller links for the require-issue-on-failure gate.
+  stepResults: z.array(newStepResultSchema).max(MAX_STEP_RESULTS).optional(),
   stepIssueCount: z.number().int().nonnegative().optional(),
   inProgressStateId: z.number().int().positive().nullable().optional(),
   // Phase 3 Wave 2 (Task 6): when set, the result is attributed to a specific
@@ -353,6 +359,18 @@ const handlePOST = withAuditContext(async (req: NextRequest) => {
       );
     }
 
+    const invalidStepResults = await findInvalidNewStepResults(
+      baseDb,
+      runCase.repositoryCaseId,
+      input.stepResults ?? []
+    );
+    if (invalidStepResults) {
+      return NextResponse.json(
+        { error: invalidStepResults, code: "INVALID_STEP_RESULTS" },
+        { status: 400 }
+      );
+    }
+
     // Mandatory defect link on failure (opt-in per project). When the project
     // has `requireIssueOnFailure` enabled, has an active issue integration, and
     // the submitted status is failure-class (its `isFailure` flag is set), at
@@ -370,7 +388,10 @@ const handlePOST = withAuditContext(async (req: NextRequest) => {
             runCase.testRun.project.projectIntegrations.length > 0,
           statusIsFailure: submittedStatus?.isFailure ?? false,
           linkedIssueCount:
-            (input.issueIds?.length ?? 0) + (input.stepIssueCount ?? 0),
+            (input.issueIds?.length ?? 0) +
+            (input.stepResults
+              ? stepResultIssueCount(input.stepResults)
+              : (input.stepIssueCount ?? 0)),
         })
       ) {
         return NextResponse.json(
@@ -473,6 +494,10 @@ const handlePOST = withAuditContext(async (req: NextRequest) => {
               : undefined,
         },
       });
+
+      if (input.stepResults && input.stepResults.length > 0) {
+        await createStepResults(tx, createdResult.id, input.stepResults);
+      }
 
       // Persist custom result field values atomically with the result. Values
       // arrive already client-encoded and are stored as-is in the Json column.

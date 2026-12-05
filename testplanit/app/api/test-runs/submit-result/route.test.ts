@@ -28,7 +28,11 @@ vi.mock("~/lib/db", () => ({
     },
     status: {
       findMany: vi.fn(),
+      findUnique: vi.fn(),
+      count: vi.fn(),
     },
+    steps: { findMany: vi.fn() },
+    sharedStepItem: { findMany: vi.fn() },
     templateResultAssignment: {
       findMany: vi.fn(),
     },
@@ -157,6 +161,9 @@ describe("Submit Result API Route", () => {
     resultFieldValues: {
       createMany: ReturnType<typeof vi.fn>;
     };
+    testRunStepResults: {
+      create: ReturnType<typeof vi.fn>;
+    };
     testRunCases: {
       update: ReturnType<typeof vi.fn>;
       findUnique: ReturnType<typeof vi.fn>;
@@ -232,6 +239,9 @@ describe("Submit Result API Route", () => {
       },
       resultFieldValues: {
         createMany: vi.fn().mockResolvedValue({ count: 0 }),
+      },
+      testRunStepResults: {
+        create: vi.fn().mockResolvedValue({ id: 1 }),
       },
       testRunCases: {
         update: vi.fn().mockResolvedValue({ id: 10 }),
@@ -1221,6 +1231,139 @@ describe("Submit Result API Route", () => {
 
       expect(response.status).toBe(200);
       expect(txMocks.resultFieldValues.createMany).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("step results", () => {
+    beforeEach(() => {
+      (baseDb.steps.findMany as any).mockResolvedValue([
+        { id: 501, sharedStepGroupId: null },
+        { id: 502, sharedStepGroupId: 40 },
+      ]);
+      (baseDb.sharedStepItem.findMany as any).mockResolvedValue([
+        { id: 61, sharedStepGroupId: 40 },
+        { id: 62, sharedStepGroupId: 41 },
+      ]);
+      (baseDb.status.count as any).mockImplementation(
+        async ({ where }: any) => where.id.in.length
+      );
+    });
+
+    it("writes them in the result's transaction, under the new result", async () => {
+      const response = await POST(
+        createRequest({
+          ...validBody,
+          stepResults: [
+            { stepId: 501, statusId: 2, elapsed: 30, issueIds: [8] },
+            {
+              stepId: 502,
+              sharedStepItemId: 61,
+              statusId: 3,
+              notes: { type: "doc" },
+            },
+          ],
+        })
+      );
+
+      expect(response.status).toBe(200);
+      expect(baseDb.steps.findMany).toHaveBeenCalledWith({
+        where: { id: { in: [501, 502] }, testCaseId: 55 },
+        select: { id: true, sharedStepGroupId: true },
+      });
+      const created = txMocks.testRunStepResults.create.mock.calls.map(
+        ([args]) => args.data
+      );
+      expect(created).toEqual([
+        expect.objectContaining({
+          testRunResultId: 999,
+          stepId: 501,
+          sharedStepItemId: null,
+          statusId: 2,
+          elapsed: 30,
+          evidence: {},
+          issues: { connect: [{ id: 8 }] },
+        }),
+        expect.objectContaining({
+          testRunResultId: 999,
+          stepId: 502,
+          sharedStepItemId: 61,
+          statusId: 3,
+          notes: { type: "doc" },
+          elapsed: null,
+        }),
+      ]);
+      expect(created[1]).not.toHaveProperty("issues");
+    });
+
+    it.each([
+      ["a step of another case", [{ stepId: 999, statusId: 2 }]],
+      [
+        "a shared step item of another group",
+        [{ stepId: 502, sharedStepItemId: 62, statusId: 2 }],
+      ],
+      [
+        "a shared step item on a plain step",
+        [{ stepId: 501, sharedStepItemId: 61, statusId: 2 }],
+      ],
+      [
+        "the same step twice",
+        [
+          { stepId: 501, statusId: 2 },
+          { stepId: 501, statusId: 3 },
+        ],
+      ],
+    ])("refuses %s and records nothing", async (_label, stepResults) => {
+      const response = await POST(createRequest({ ...validBody, stepResults }));
+
+      expect(response.status).toBe(400);
+      expect((await response.json()).code).toBe("INVALID_STEP_RESULTS");
+      expect(txMocks.testRunResults.create).not.toHaveBeenCalled();
+      expect(txMocks.testRunStepResults.create).not.toHaveBeenCalled();
+    });
+
+    it("refuses a status that does not exist", async () => {
+      (baseDb.status.count as any).mockResolvedValue(0);
+      const response = await POST(
+        createRequest({
+          ...validBody,
+          stepResults: [{ stepId: 501, statusId: 77 }],
+        })
+      );
+
+      expect(response.status).toBe(400);
+      expect(txMocks.testRunResults.create).not.toHaveBeenCalled();
+    });
+
+    it("counts the step results' issues for an issue required on failure", async () => {
+      (baseDb.testRunCases.findFirst as any).mockResolvedValue({
+        ...baseRunCase,
+        testRun: {
+          ...baseRunCase.testRun,
+          project: {
+            requireIssueOnFailure: true,
+            projectIntegrations: [{ id: 1 }],
+          },
+        },
+      });
+      (baseDb.status.findUnique as any).mockResolvedValue({ isFailure: true });
+
+      const refused = await POST(
+        createRequest({
+          ...validBody,
+          stepIssueCount: 3,
+          stepResults: [{ stepId: 501, statusId: 2 }],
+        })
+      );
+      expect(refused.status).toBe(400);
+      expect((await refused.json()).code).toBe("ISSUE_REQUIRED_ON_FAILURE");
+
+      const accepted = await POST(
+        createRequest({
+          ...validBody,
+          stepResults: [{ stepId: 501, statusId: 2, issueIds: [8] }],
+        })
+      );
+      expect(accepted.status).toBe(200);
     });
   });
 });
