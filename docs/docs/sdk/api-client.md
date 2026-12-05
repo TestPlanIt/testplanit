@@ -391,6 +391,27 @@ const result = await client.createTestResult({
 const results = await client.getTestResults(123);
 ```
 
+To record a result together with its custom result fields, step results or linked issues, use `submitTestResult`. It calls `POST /api/test-runs/submit-result`, which saves everything in one transaction and applies the project's result rules (required fields, an issue required on failure). It can also target one dataset row of a parameterized test case. A completed test run refuses the result.
+
+```typescript
+const { result, runProgress } = await client.submitTestResult({
+  testRunId: 123,
+  testRunCaseId: 456,
+  statusId: 1,
+  testRunCaseVersion: 4,      // the test case's currentVersion
+  elapsed: 15,                // Optional: duration in seconds
+  iterationId: 789,           // Optional: one dataset row of a parameterized case
+  fieldValues: [              // Optional: custom result fields, by field ID
+    { fieldId: 12, value: 0.91 },
+    { fieldId: 13, value: 'Answer matches the reference.' },
+  ],
+  stepResults: [              // Optional: one entry per step
+    { stepId: 31, statusId: 1 },
+  ],
+  issueIds: [77],             // Optional: issues to link
+});
+```
+
 ### Status Mappings
 
 TestPlanIt has configurable statuses per project. Use these methods to work with statuses:
