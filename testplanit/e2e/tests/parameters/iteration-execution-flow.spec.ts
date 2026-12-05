@@ -389,6 +389,28 @@ test.describe("Parameterized run — UI execution loop (record / override / skip
       await page.keyboard.press("Escape");
     });
 
+    await test.step("Reset the other two — the case header turns Pending without a reload", async () => {
+      const caseStatus = page.getByTestId("case-status-readonly");
+      await expect(caseStatus).not.toContainText("Pending");
+      for (const [rowIndex, env] of [
+        [1, "staging-override"],
+        [2, "prod"],
+      ] as const) {
+        await activateIteration(rowIndex, env);
+        await expect(async () => {
+          await page.getByTestId("iteration-header-menu-trigger").click();
+          await page
+            .getByTestId("iteration-header-menu-reset")
+            .click({ timeout: 3_000 });
+        }).toPass({ timeout: 30_000 });
+        await pollRow(rowIndex, (r) => r?.status === null);
+      }
+      await expect(page.getByTestId("iteration-sidebar-count")).toHaveText(
+        "0/3"
+      );
+      await expect(caseStatus).toContainText("Pending");
+    });
+
     await test.step("Assert the parameter rolls up into the Iteration Matrix CSV export", async () => {
       const exportRes = await request.get(
         `${baseURL}/api/projects/${projectId}/matrix/export`

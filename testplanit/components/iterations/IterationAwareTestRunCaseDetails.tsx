@@ -28,6 +28,7 @@ import type {
   IterationParameterMeta,
 } from "./types";
 import { apiFetch } from "~/lib/basePath";
+import { invalidateAfterResultSubmit } from "~/lib/test-run-result-invalidation";
 
 interface IterationAwareTestRunCaseDetailsProps {
   testRunCaseId: number;
@@ -336,15 +337,7 @@ export function IterationAwareTestRunCaseDetails({
         toast.error(t("overrideError"));
         return;
       }
-      await queryClient.invalidateQueries({
-        queryKey: ["zenstack", "TestRunCaseIteration"],
-      });
-      await queryClient.invalidateQueries({
-        queryKey: ["zenstack", "TestRunCases"],
-      });
-      await queryClient.invalidateQueries({
-        queryKey: ["zenstack", "TestRunResults"],
-      });
+      await invalidateAfterResultSubmit(queryClient);
     } catch {
       toast.error(t("overrideError"));
     }
