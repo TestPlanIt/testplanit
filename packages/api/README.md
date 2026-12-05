@@ -188,6 +188,16 @@ const result = await client.createTestResult({
   evidence: { logs: ['Step 1 completed'] },
 });
 
+// Record a result with custom result fields (for example an evaluator's
+// score), step results or linked issues, in one request
+await client.submitTestResult({
+  testRunId: 123,
+  testRunCaseId: testRunCase.id,
+  statusId: 1,
+  testRunCaseVersion: 4, // the test case's currentVersion
+  fieldValues: [{ fieldId: 12, value: 0.91 }],
+});
+
 // Get test results for a run
 const results = await client.getTestResults(123);
 ```

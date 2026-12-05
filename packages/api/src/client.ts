@@ -31,6 +31,8 @@ import type {
   CreateFolderOptions,
   AddTestCaseToRunOptions,
   CreateTestResultOptions,
+  SubmitTestResultOptions,
+  SubmitTestResultResponse,
   ListTestRunsOptions,
   PaginatedResponse,
   FindTestCaseOptions,
@@ -1982,6 +1984,33 @@ export class TestPlanItClient {
       data.evidence = options.evidence;
     }
     return this.zenstack<TestRunResult>("testRunResults", "create", { data });
+  }
+
+  /**
+   * Record a result through the result endpoint. Unlike `createTestResult`, it
+   * saves the result together with its custom field values, step results and
+   * linked issues in one transaction, can target one dataset row of a
+   * parameterized test case, and applies the project's result rules (required
+   * fields, issue required on failure). A completed run refuses the result.
+   */
+  async submitTestResult(
+    options: SubmitTestResultOptions
+  ): Promise<SubmitTestResultResponse> {
+    const asDoc = (notes: string | Record<string, unknown> | undefined) =>
+      typeof notes === "string" ? plainTextToRichTextDoc(notes) : notes;
+    const body: Record<string, unknown> = {
+      ...options,
+      notes: asDoc(options.notes),
+      stepResults: options.stepResults?.map((step) => ({
+        ...step,
+        notes: asDoc(step.notes),
+      })),
+    };
+    return this.request<SubmitTestResultResponse>(
+      "POST",
+      "/api/test-runs/submit-result",
+      { body }
+    );
   }
 
   /**
