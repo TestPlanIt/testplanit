@@ -24,11 +24,28 @@ async function placement(page: Page, anchor: ReturnType<Page["locator"]>) {
   const highlight = await page
     .locator("[data-name='nextstep-pointer']")
     .boundingBox();
-  if (!card || !target || !highlight) {
+  const cutout = await page.evaluate(() => {
+    const rect = document.querySelector<SVGRectElement>(
+      "#smooth-spotlight-mask rect:nth-of-type(2)"
+    );
+    const svg = rect?.ownerSVGElement;
+    if (!rect || !svg) return null;
+    // Firefox measures a mask's children as empty, so fall back to the
+    // rect's own geometry; motion places it with a transform.
+    const box = rect.getBBox();
+    const style = getComputedStyle(rect);
+    const y = box.height ? box.y : parseFloat(style.y) || 0;
+    const height = box.height || parseFloat(style.height) || 0;
+    const shift =
+      style.transform === "none" ? 0 : new DOMMatrix(style.transform).f;
+    return { y: svg.getBoundingClientRect().y + y + shift, height };
+  });
+  if (!card || !target || !highlight || !cutout) {
     return {
       cardOnScreen: false,
       anchorOnScreen: false,
       highlightOnAnchor: false,
+      cutoutOnAnchor: false,
     };
   }
   const middle = (box: { y: number; height: number }) => box.y + box.height / 2;
@@ -40,6 +57,7 @@ async function placement(page: Page, anchor: ReturnType<Page["locator"]>) {
         ? target.y <= 0 && target.y + target.height >= viewport.height
         : target.y >= 0 && target.y + target.height <= viewport.height,
     highlightOnAnchor: Math.abs(middle(highlight) - middle(target)) <= 8,
+    cutoutOnAnchor: Math.abs(middle(cutout) - middle(target)) <= 8,
   };
 }
 
@@ -92,6 +110,7 @@ async function walkTour(page: Page, tourName: string) {
         cardOnScreen: true,
         anchorOnScreen: true,
         highlightOnAnchor: true,
+        cutoutOnAnchor: true,
       });
     }).toPass({ timeout: 10000 });
     const projectPage =
