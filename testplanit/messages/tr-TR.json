@@ -4602,7 +4602,8 @@
     "removeCasesDialog": {
       "title": "Test Vakalarını Kaldır",
       "description": "Bu test vakalarını bu test çalışmasından kaldırmak istediğinizden emin misiniz?",
-      "warning": "Bu işlem geri alınamaz. Bu çalışmada bu test vakaları için kaydedilen tüm sonuçlar kaybolacaktır. Test vakalarının kendileri depoda kalacaktır."
+      "warning": "Bu işlem geri alınamaz. Bu çalışmada bu test vakaları için kaydedilen tüm sonuçlar kaybolacaktır. Test vakalarının kendileri depoda kalacaktır.",
+      "editWindowExpired": "Kaldırmakta olduğunuz bir çalışmanın, düzenleme penceresi kapatılmış bir sonucu vardır. Düzenleme penceresi geçen sonuçlar silinemez, bu nedenle hiçbir çalışma kaldırılmamıştır."
     },
     "filter": {
       "placeholder": "Filtreleme testleri çalışıyor..."

@@ -4602,7 +4602,8 @@
     "removeCasesDialog": {
       "title": "Rimuovi casi di prova",
       "description": "Sei sicuro di voler rimuovere questi casi di prova da questa prova?",
-      "warning": "Questa azione non può essere annullata. Eventuali risultati registrati per questi casi di prova in questa prova verranno persi. I casi di prova rimarranno nel repository."
+      "warning": "Questa azione non può essere annullata. Eventuali risultati registrati per questi casi di prova in questa prova verranno persi. I casi di prova rimarranno nel repository.",
+      "editWindowExpired": "Un caso che stai rimuovendo ha un risultato la cui finestra di modifica è stata chiusa. I risultati oltre la loro finestra di modifica non possono essere eliminati, quindi nessun caso è stato rimosso."
     },
     "filter": {
       "placeholder": "Esecuzione del test del filtro..."

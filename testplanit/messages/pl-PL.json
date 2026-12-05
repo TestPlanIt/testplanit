@@ -4602,7 +4602,8 @@
     "removeCasesDialog": {
       "title": "Usuń przypadki testowe",
       "description": "Czy na pewno chcesz usunąć te przypadki testowe z tego testu?",
-      "warning": "Ta akcja nie może zostać odwrócona. Wszelkie wyniki zapisane dla tych przypadków testowych w tym teście zostaną utracone. Same przypadki testowe pozostaną w repozytorium."
+      "warning": "Ta akcja nie może zostać odwrócona. Wszelkie wyniki zapisane dla tych przypadków testowych w tym teście zostaną utracone. Same przypadki testowe pozostaną w repozytorium.",
+      "editWindowExpired": "Przypadek, który usuwasz, ma wynik, którego okno edycji zostało zamknięte. Wyniki, których okno edycji zostało zamknięte, nie mogą być usuwane, dlatego żaden przypadek nie został usunięty."
     },
     "filter": {
       "placeholder": "Filtruj przebiegi testowe..."
