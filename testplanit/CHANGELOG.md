@@ -1,3 +1,10 @@
+## [1.2.35](https://github.com/TestPlanIt/testplanit/compare/v1.2.34...v1.2.35) (2026-12-05)
+
+### Bug Fixes
+
+* **i18n:** update Simplified Chinese translations from native review ([ab0b58f](https://github.com/TestPlanIt/testplanit/commit/ab0b58f1d5034bb380605ddbb9079fc1135d6a7d))
+* **results:** refuse deleting a test result after its edit window closes ([2b83151](https://github.com/TestPlanIt/testplanit/commit/2b83151c5699b7a2b73df22641046f4ca5d4704c))
+
 ## [1.2.34](https://github.com/TestPlanIt/testplanit/compare/v1.2.33...v1.2.34) (2026-12-04)
 
 ### Bug Fixes
