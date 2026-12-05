@@ -10,7 +10,7 @@
 
 import { spawnSync } from "node:child_process";
 import path from "node:path";
-import { Pool } from "pg";
+import { Client, Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const RUN_INTEGRATION = process.env.RUN_DB_INTEGRATION === "1";
@@ -79,7 +79,9 @@ function runSeed() {
 
 describeIntegration("db/seed.ts on an existing install", () => {
   let admin: Pool;
-  let db: Pool;
+  // A Client, not a Pool: Pool.end() resolves before its connections close,
+  // and DROP DATABASE ... WITH (FORCE) then kills one with an unhandled error.
+  let db: Client;
 
   const rows = async <T>(sql: string, params: unknown[] = []) =>
     (await db.query(sql, params)).rows as T[];
@@ -102,7 +104,8 @@ describeIntegration("db/seed.ts on an existing install", () => {
     await admin.query(`CREATE DATABASE "${DB_NAME}"`);
     pnpmExec(["zenstack", "migrate", "deploy", "--schema", "schema.zmodel"]);
     runSeed();
-    db = new Pool({ connectionString: databaseUrl(DB_NAME) });
+    db = new Client({ connectionString: databaseUrl(DB_NAME) });
+    await db.connect();
   }, 300_000);
 
   afterAll(async () => {
