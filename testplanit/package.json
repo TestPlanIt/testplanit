@@ -189,7 +189,7 @@
     "lodash": "^4.18.1",
     "marked": "^18.4.0",
     "micromatch": "^4.0.8",
-    "motion": "^14.14.0",
+    "motion": "^15.0.1",
     "mustache": "^4.2.0",
     "next": "^16.5.0",
     "next-auth": "^4.24.15",
