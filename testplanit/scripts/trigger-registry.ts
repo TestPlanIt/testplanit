@@ -48,7 +48,29 @@ export interface TriggerConfig {
    * render "Priority: Medium → High" rather than a bare "value: 3 → 2".
    */
   captureCols?: string[];
+  /**
+   * The writes the trigger fires on. Default: all three. A table filled in bulk by a machine
+   * (imported results) leaves out INSERT: the import is audited as one event by its route, and a
+   * row per imported result would bury the log.
+   */
+  events?: readonly TriggerEvent[];
+  /**
+   * Fire only for a statement issued on this table itself, not for rows a foreign-key cascade
+   * removes when their parent goes. Set on tables that hold one row per imported result: purging
+   * a run would otherwise write a row, with the full old values, for every result it ever had.
+   * The parent's own delete is still audited.
+   */
+  directOnly?: boolean;
 }
+
+export type TriggerEvent = "INSERT" | "UPDATE" | "DELETE";
+
+/** The writes a table's trigger fires on when its entry omits `events`. */
+export const DEFAULT_TRIGGER_EVENTS: readonly TriggerEvent[] = [
+  "INSERT",
+  "UPDATE",
+  "DELETE",
+];
 
 /** Default denylist applied to a table when its entry omits `denylist`. */
 export const DEFAULT_DENYLIST = ["createdAt", "updatedAt"];
@@ -150,6 +172,34 @@ export const TRIGGER_REGISTRY: TriggerConfig[] = [
     denylist: [],
     captureCols: ["fieldId", "sessionResultsId", "testCaseId"],
   }, // no timestamps
+
+  // Imported results (file imports and reporters). A later change or delete of
+  // one is evidence being altered, so it is captured; the import itself is one
+  // semantic event (auditBulkCreate in the import route). The denylists hold
+  // the columns machines write after the row exists: a reporter's suite totals,
+  // the triage worker's signature link and the iteration an import routes a
+  // result to.
+  {
+    table: "JUnitTestSuite",
+    denylist: [
+      "createdAt",
+      "time",
+      "tests",
+      "failures",
+      "errors",
+      "skipped",
+      "assertions",
+      "timestamp",
+    ],
+    events: ["UPDATE", "DELETE"],
+    directOnly: true,
+  },
+  {
+    table: "JUnitTestResult",
+    denylist: ["createdAt", "failureSignatureId", "iterationId"],
+    events: ["UPDATE", "DELETE"],
+    directOnly: true,
+  },
 
   // Runs implicit m2m join tables
   { table: "_IssueToTestRuns", pkCol: "A", denylist: [] },

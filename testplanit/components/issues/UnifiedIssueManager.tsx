@@ -39,6 +39,11 @@ interface UnifiedIssueManagerProps {
     testRunId: number;
     testRunCaseId: number;
   };
+  /**
+   * Issues can be linked but not unlinked: the linked issues of a completed
+   * test run are add-only. Hides the remove control.
+   */
+  addOnly?: boolean;
 }
 
 export function UnifiedIssueManager({
@@ -49,6 +54,7 @@ export function UnifiedIssueManager({
   entityId,
   maxBadgeWidth,
   iterationContext,
+  addOnly = false,
 }: UnifiedIssueManagerProps) {
   const t = useTranslations();
 
@@ -121,6 +127,7 @@ export function UnifiedIssueManager({
         (activeIntegration.integration.settings as Record<string, any>) || {};
       return (
         <ManageSimpleUrlIssues
+          addOnly={addOnly}
           projectId={projectId}
           projectIntegrationId={projectIntegrationId}
           integrationId={integrationId}
@@ -153,6 +160,7 @@ export function UnifiedIssueManager({
     // Use external integration system for other providers
     return (
       <ManageExternalIssues
+        addOnly={addOnly}
         testCaseId={entityId}
         projectId={projectId}
         projectIntegrationId={projectIntegrationId}
@@ -211,6 +219,7 @@ export function SimpleUnifiedIssueManager({
   setLinkedIssueIds,
   entityType = "testCase",
   entityId,
+  addOnly = false,
 }: SimpleUnifiedIssueManagerProps) {
   const t = useTranslations();
 
@@ -267,6 +276,7 @@ export function SimpleUnifiedIssueManager({
         >) || {};
       return (
         <ManageSimpleUrlIssues
+          addOnly={addOnly}
           projectId={projectId}
           projectIntegrationId={projectIntegrationId}
           integrationId={integrationId}
@@ -297,6 +307,7 @@ export function SimpleUnifiedIssueManager({
     // Use external integration system for other providers
     return (
       <ManageExternalIssues
+        addOnly={addOnly}
         testCaseId={entityId}
         projectId={projectId}
         projectIntegrationId={projectIntegrationId}

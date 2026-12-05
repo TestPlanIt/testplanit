@@ -3244,6 +3244,46 @@ describe("model API write gate frame", () => {
     }
   );
 
+  // These two are refused by plugins that act on every write of a signed-in
+  // user. They throw their own error, which the handler alone would answer
+  // with a 500.
+  it.each([
+    {
+      rejection: {
+        code: "RUN_COMPLETED",
+        message: "This test run is completed.",
+      } as ModelApiWriteRejection,
+      status: 409,
+      pathSegments: ["testRuns", "update"],
+      body: { where: { id: 5 }, data: { issues: { disconnect: [{ id: 1 }] } } },
+    },
+    {
+      rejection: {
+        code: "SENSITIVE_VALUE_MASKED",
+        message: "A masked value cannot be saved.",
+      } as ModelApiWriteRejection,
+      status: 422,
+      pathSegments: ["dataSetRow", "update"],
+      body: { where: { id: 5 }, data: { valuesJson: { pw: "[REDACTED]" } } },
+    },
+  ])(
+    "answers $status $rejection.code with the reason when a plugin refused the write",
+    async ({ rejection, status, pathSegments, body }) => {
+      baseHandlerMock.mockImplementation(async () => {
+        getModelApiWriteGate()!.rejection = rejection;
+        return new Response(
+          JSON.stringify({ error: { message: "plugin error" } }),
+          { status: 500 }
+        );
+      });
+
+      const res = await send("PATCH", pathSegments, { body });
+
+      expect(res.status).toBe(status);
+      expect(await res.json()).toEqual({ error: rejection });
+    }
+  );
+
   it("does not report success, reindex or emit anything for a write the gate refused, whatever the handler answered", async () => {
     // The gate fails every write it refuses, so the handler has no reason to
     // answer 200 here. The route does not count on that.

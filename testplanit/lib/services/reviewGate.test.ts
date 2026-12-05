@@ -999,6 +999,30 @@ describe("applyApprovedReviewTransition", () => {
     }
   });
 
+  // A completed run is frozen, its workflow state included: an approval
+  // decided after completion is recorded and moves nothing.
+  it("does not move a completed test run", async () => {
+    const tx = createMockTx({
+      currentStateOrder: 3,
+      targetState: { order: 4 },
+      gatedStates: [{ id: 40, order: 4 }],
+      approvalsByGateId: { 40: { id: APPROVAL_ID } },
+    });
+    const runRow = await tx.testRuns.findUnique({ where: { id: 1 } });
+    tx.testRuns.findUnique.mockResolvedValue({ ...runRow, isCompleted: true });
+
+    const applied = await applyApprovedReviewTransition(tx, {
+      reviewRequestId: APPROVAL_ID,
+      entityType: ReviewEntityType.RUN,
+      entityId: 1,
+      toStateId: 40,
+    });
+
+    expect(applied).toBe(false);
+    expect(tx.testRuns.update).not.toHaveBeenCalled();
+    expect(tx.reviewRequest.updateMany).not.toHaveBeenCalled();
+  });
+
   it("consumes every approval the crossing spends when one transition clears several gates", async () => {
     // Entity at 1 moving to gate 5; gate 4 was approved earlier and never
     // redeemed (the requester approved both before either was applied).

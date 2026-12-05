@@ -4428,6 +4428,11 @@
       "some": "{total, plural, other {Pagination parmi {count} des # cas dans cette exécution, filtrés selon la liste des cas d'exécution de test.}}",
       "all": "{total, plural, =1 {Pagination parmi le seul cas dans cette exécution, filtré selon la liste des cas d'exécution de test.} other {Pagination parmi tous les # cas dans cette exécution, filtrés selon la liste des cas d'exécution de test.}}"
     },
+    "completedEvidence": {
+      "hint": "Cette exécution est terminée. Vous pouvez toujours ajouter des fichiers et des liens et lier des problèmes. Ce qui est déjà présent ne peut pas être modifié ou supprimé.",
+      "attach": "Ajouter",
+      "attached": "Attaché à l'exécution de test"
+    },
     "distribute": {
       "title": "Répartir les affectations",
       "description": "Répartissez uniformément les cas de test de cette exécution entre les membres de l'équipe, en regroupant les cas liés.",
@@ -7121,7 +7126,8 @@
         "spendLabel": "Dépenses du mois en cours",
         "spendOfBudget": "{currentSpend} de {budgetLimit}",
         "budgetPercentage": "{percentage}% du budget utilisé",
-        "spendReset": "Les dépenses du mois en cours ont été réinitialisées."
+        "spendReset": "Les dépenses du mois en cours ont été réinitialisées.",
+        "spendSinceReset": "Compté depuis la réinitialisation le <date></date>. L'utilisation antérieure reste dans le rapport d'utilisation."
       }
     },
     "prompts": {

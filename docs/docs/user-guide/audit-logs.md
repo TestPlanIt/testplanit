@@ -186,6 +186,9 @@ test, project, and user entities. The following entity types are recorded in the
 audit log:
 
 - **Test Management**: Test Cases, Test Runs, Test Run Cases, Test Results, Sessions, Shared Steps
+
+Results that arrive by file import or from a reporter are logged differently from results recorded in the application. Each import is one entry, not one per result. A later change to an imported result or its suite, or a delete of one, is logged against its test run with the before and after values. Results removed because their run was purged are covered by the entry for the run.
+
 - **Project Management**: Projects, Milestones, Issues, Tags
 - **User Management**: Users, Groups, Group Assignments, Roles, Role Permissions, Project Assignments, Permissions
 - **Security**: API Tokens, SSO Providers, SAML Configuration, Email Domains

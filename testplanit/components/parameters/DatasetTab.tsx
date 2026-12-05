@@ -182,6 +182,12 @@ export interface DatasetTabProps {
    */
   mode?: DatasetTabMode;
   /**
+   * False when the viewer may see the dataset but not edit it: the grid is
+   * then read-only, as the access rules would refuse every save. Defaults to
+   * true.
+   */
+  canEdit?: boolean;
+  /**
    * Required when `mode` is set. Controlled-mode rows.
    */
   rows?: DatasetTabRow[];
@@ -243,9 +249,10 @@ export function DatasetTab({
   rows: controlledRows,
   onRowsChange,
   onParametersChange,
+  canEdit = true,
 }: DatasetTabProps) {
   const isShared = mode === "shared-editor" || mode === "shared-readonly";
-  const isReadOnly = mode === "shared-readonly";
+  const isReadOnly = mode === "shared-readonly" || !canEdit;
   const t = useTranslations("parameters");
   const tCommon = useTranslations("common");
   const tSearchResults = useTranslations("search.results");

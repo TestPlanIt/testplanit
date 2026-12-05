@@ -4428,6 +4428,11 @@
       "some": "{total, plural, other {在此运行中按测试运行用例列表筛选后，分页查看第 {count} 个，共 # 个用例。}}",
       "all": "{total, plural, =1 {在此运行中按测试运行用例列表筛选后，分页查看唯一的用例。} other {在此运行中按测试运行用例列表筛选后，分页查看全部 # 个用例。}}"
     },
+    "completedEvidence": {
+      "hint": "此运行已完成。您仍然可以附加文件和链接并将问题链接到它。已有的内容无法更改或删除。",
+      "attach": "附加",
+      "attached": "附加到测试运行"
+    },
     "distribute": {
       "title": "分配任务",
       "description": "将此运行的测试用例平均分配给团队成员，同时保持相关用例集中在一起。",
@@ -7121,7 +7126,8 @@
         "spendLabel": "本月支出",
         "spendOfBudget": "{currentSpend} 的 {budgetLimit}",
         "budgetPercentage": "{percentage}已用预算百分比",
-        "spendReset": "本月支出已重置"
+        "spendReset": "本月支出已重置",
+        "spendSinceReset": "自<date></date>重置以来计算。早期使用情况保留在使用情况报告中。"
       }
     },
     "prompts": {

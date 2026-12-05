@@ -2678,6 +2678,9 @@ model ResultFieldValues {
     @@index([fieldId])
     @@deny('all', auth() == null)
     @@allow('all', auth().access == 'ADMIN')
+    // Completion lock: a result's field values are part of the result, so on
+    // a completed run they are frozen for every user.
+    @@deny('create,update,delete', testRunResults != null && testRunResults.testRun.isCompleted)
     @@deny('create,update,delete', auth().access != 'ADMIN' && sessionResults != null && sessionResults.session.project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
     @@allow('read',
         (sessionResults != null && sessionResults.session.projectId in auth().accessibleProjectIds) ||
@@ -2737,6 +2740,13 @@ model Attachments {
     @@deny('all', auth() == null)
     @@deny('all', auth().access == 'NONE')
     @@allow('all', auth().access == 'ADMIN')
+    // Completion lock: the files on a completed run's results are frozen with
+    // them, for every user. Files on the run itself are append-only: one may
+    // still be added (a sign-off record, a report), none changed or removed.
+    @@deny('create,update,delete', testRunResults != null && testRunResults.testRun.isCompleted)
+    @@deny('create,update,delete', testRunStepResult != null && testRunStepResult.testRunResult.testRun.isCompleted)
+    @@deny('create,update,delete', junitTestResult != null && junitTestResult.testSuite.testRun.isCompleted)
+    @@deny('update,delete', testRuns != null && testRuns.isCompleted)
     @@allow('read', createdById == auth().id ||
         (testCase != null && testCase.projectId in auth().accessibleProjectIds) ||
         (session != null && session.projectId in auth().accessibleProjectIds) ||
@@ -3325,14 +3335,14 @@ model TestRuns {
     id                        Int                @id @default(autoincrement())
     projectId                 Int                @deny('update', true)
     project                   Projects           @relation(fields: [projectId], references: [id], onDelete: Cascade)
-    name                      String             @length(1)
-    note                      Json?
-    docs                      Json?
-    configId                  Int?
+    name                      String             @length(1) @deny('update', isCompleted)
+    note                      Json?              @deny('update', isCompleted)
+    docs                      Json?              @deny('update', isCompleted)
+    configId                  Int?               @deny('update', isCompleted)
     configuration             Configurations?    @relation(fields: [configId], references: [id], onDelete: SetNull)
-    milestoneId               Int?
+    milestoneId               Int?               @deny('update', isCompleted)
     milestone                 Milestones?        @relation(fields: [milestoneId], references: [id], onDelete: SetNull)
-    stateId                   Int
+    stateId                   Int                @deny('update', isCompleted)
     state                     Workflows          @relation(fields: [stateId], references: [id])
     forecastManual            Int?
     forecastAutomated         Float?
@@ -3341,10 +3351,16 @@ model TestRuns {
     isDeleted                 Boolean            @default(false)
     deletedAt                 DateTime?          @db.Timestamptz(6)
     deletedById               String?
-    completedAt               DateTime?
+    completedAt               DateTime?          @deny('update', isCompleted)
     createdAt                 DateTime           @default(now()) @db.Timestamptz(6)
     createdById               String             @deny('update', true)
     createdBy                 User               @relation("TestRunCreatedBy", fields: [createdById], references: [id])
+    // Completion lock on the run's own description: the fields marked
+    // @deny('update', isCompleted) are frozen once the run is completed, for
+    // every user. The rule reads the row as it is before the write, so the
+    // write that completes a run may still set them. Moving the run to the
+    // trash stays possible. Issue links are add-only on a completed run
+    // (lib/zenstack-plugins/completedRunLinksPlugin.ts).
     // Execution-start composition lock: freezes which cases are in the run
     // (add / remove / reorder) while execution continues. Distinct from the
     // completion lock (testRun.isCompleted), which freezes everything. null =
@@ -3361,14 +3377,14 @@ model TestRuns {
     attachments               Attachments[]
     testCases                 TestRunCases[]
     results                   TestRunResults[]
-    tags                      Tags[]
+    tags                      Tags[]             @deny('update', isCompleted)
     issues                    Issue[]
-    testRunType               TestRunType        @default(REGULAR)
+    testRunType               TestRunType        @default(REGULAR) @deny('update', isCompleted)
     junitTestSuites           JUnitTestSuite[]
     executions                TestRunExecution[]
     comments                  Comment[]
     impactAnalyses            ImpactAnalysis[]
-    configurationGroupId      String?
+    configurationGroupId      String?            @deny('update', isCompleted)
     // Source run id when this row was created by duplicating another; drives
     // the test_run.duplicated webhook event. A provenance marker, not a live
     // FK — it intentionally survives deletion of the source.
@@ -4967,6 +4983,9 @@ model JUnitTestSuite {
     @@allow('read',
         testRun.projectId in auth().accessibleProjectIds
     )
+    // Completion lock: the imported results of a completed run are frozen
+    // with the rest of it, for every user.
+    @@deny('create,update,delete', testRun.isCompleted)
     @@allow('create,update', auth().id == createdById && testRun.projectId in auth().accessibleProjectIds)
     @@deny('post-update', auth().access != 'ADMIN' && testRunId != before().testRunId)
     @@deny('create', auth().access != 'ADMIN' && parentId != null && parent.testRunId != testRunId)
@@ -5027,6 +5046,9 @@ model JUnitTestResult {
 
     @@deny('create', failureSignatureId != null)
 
+    // Completion lock: no adding, changing or deleting the imported results of
+    // a completed run, for every user.
+    @@deny('create,update,delete', testSuite.testRun.isCompleted)
     @@allow('create,update', auth().id == createdById && testSuite.testRun.projectId in auth().accessibleProjectIds)
     @@deny('create', auth().access != 'ADMIN' && repositoryCase.projectId != testSuite.testRun.projectId)
     @@deny('post-update', auth().access != 'ADMIN' && (testSuiteId != before().testSuiteId || repositoryCaseId != before().repositoryCaseId))
@@ -6587,6 +6609,11 @@ model LlmProviderConfig {
     // again in the same period.
     budgetAlertResetAt    DateTime?       @db.Timestamptz(6)
 
+    // "Reset spend" stamps this. The spend shown against the budget, and the
+    // budget alerts, count usage from the later of the billing period's start
+    // and this time. The usage records themselves are never deleted.
+    spendResetAt          DateTime?       @db.Timestamptz(6)
+
     createdAt             DateTime        @default(now()) @db.Timestamptz(6)
     updatedAt             DateTime        @updatedAt
 
@@ -6710,8 +6737,12 @@ model LlmUsage {
     @@index([feature])
     @@index([createdAt])
     @@deny('all', auth() == null)
-    @@allow('read', auth().id == userId || (project != null && project.assignedUsers?[user.id == auth().id]))
+    // A user reads their own records; everyone else's are for administrators.
+    @@allow('read', auth().id == userId)
     @@allow('all', auth().access == 'ADMIN')
+    // A usage record is the trace of one request to the model: once written
+    // it is not changed or deleted through the application, by anyone.
+    @@deny('update,delete', true)
 }
 
 model LlmFeatureConfig {

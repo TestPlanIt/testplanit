@@ -106,9 +106,25 @@ const handlePOST = withAuditContext(async (request: NextRequest) => {
       },
       select: {
         id: true,
-        testSuite: { select: { testRun: { select: { projectId: true } } } },
+        testSuite: {
+          select: {
+            testRun: { select: { projectId: true, isCompleted: true } },
+          },
+        },
       },
     });
+    // A completed run is frozen with its results and their attachments. This
+    // route writes through the unrestricted client, so it applies the lock
+    // the access rules apply everywhere else. Nothing is uploaded.
+    if (existingResults.some((r) => r.testSuite.testRun.isCompleted)) {
+      return NextResponse.json(
+        {
+          error: "This test run is completed and can no longer be modified",
+          code: "RUN_COMPLETED",
+        },
+        { status: 409 }
+      );
+    }
     const existingIds = new Set(existingResults.map((r) => r.id));
     const projectIds = new Set(
       existingResults.map((r) => r.testSuite.testRun.projectId)

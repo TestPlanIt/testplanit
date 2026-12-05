@@ -4428,6 +4428,11 @@
       "some": "{total, plural, other {Phân trang qua {count} trong # trường hợp trong lần chạy này, được lọc theo danh sách trường hợp lần chạy kiểm tra.}}",
       "all": "{total, plural, =1 {Phân trang qua trường hợp duy nhất trong lần chạy này, được lọc theo danh sách trường hợp lần chạy kiểm tra.} other {Phân trang qua tất cả # trường hợp trong lần chạy này, được lọc theo danh sách trường hợp lần chạy kiểm tra.}}"
     },
+    "completedEvidence": {
+      "hint": "Lần chạy này đã hoàn thành. Bạn vẫn có thể đính kèm tệp và liên kết cũng như liên kết các vấn đề với nó. Những gì đã có không thể được thay đổi hoặc xóa.",
+      "attach": "Đính kèm",
+      "attached": "Được đính kèm vào lần chạy kiểm tra"
+    },
     "distribute": {
       "title": "Phân bổ phân công",
       "description": "Phân công đồng đều các trường hợp thử nghiệm của lần chạy này cho các thành viên trong nhóm, đồng thời giữ các trường hợp liên quan với nhau.",
@@ -7121,7 +7126,8 @@
         "spendLabel": "Chi tiêu tháng hiện tại",
         "spendOfBudget": "{currentSpend} của {budgetLimit}",
         "budgetPercentage": "{percentage}% ngân sách đã sử dụng",
-        "spendReset": "Chi tiêu tháng hiện tại đã được đặt lại."
+        "spendReset": "Chi tiêu tháng hiện tại đã được đặt lại.",
+        "spendSinceReset": "Được tính từ lần đặt lại trên <date></date>. Mức sử dụng trước đó vẫn nằm trong báo cáo sử dụng."
       }
     },
     "prompts": {

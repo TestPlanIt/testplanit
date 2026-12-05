@@ -110,6 +110,14 @@ export const ROLLUP_MAP: Record<string, RollupConfig> = {
     hopTable: "TestRunResults",
     hopFkCol: "testRunId",
   },
+  JUnitTestSuite: { ownerTable: "TestRuns", fkCol: "testRunId" },
+  JUnitTestResult: {
+    ownerTable: "TestRuns",
+    fkCol: "testSuiteId",
+    twoHop: true,
+    hopTable: "JUnitTestSuite",
+    hopFkCol: "testRunId",
+  },
   _IssueToTestRuns: { ownerTable: "TestRuns", fkCol: "B" },
   _TagsToTestRuns: { ownerTable: "TestRuns", fkCol: "B" }, // _TagsToTestRuns: A=Tags, B=TestRuns
   _IssueToTestRunResults: {

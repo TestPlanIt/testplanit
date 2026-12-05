@@ -41,11 +41,11 @@ const handlePOST = withAuditContext(async (request: NextRequest) => {
       );
     }
 
-    const { suggestions } = parsed.data;
+    const requested = parsed.data.suggestions;
 
     // Checked before any tag is created: every item exists outside the trash
     // and the user can edit it.
-    const access = await checkAutoTagAccess(session.user.id, suggestions);
+    const access = await checkAutoTagAccess(session.user.id, requested);
     if (access === "not_found") {
       return NextResponse.json(
         { error: "One or more entities not found" },
@@ -54,6 +54,36 @@ const handlePOST = withAuditContext(async (request: NextRequest) => {
     }
     if (access === "forbidden") {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+
+    // A completed run is frozen, its tags included. This route writes
+    // through the unrestricted client, so it applies the lock the access
+    // rules apply everywhere else: suggestions for a completed run are left
+    // out, and the rest are applied.
+    const runIds = [
+      ...new Set(
+        requested
+          .filter((suggestion) => suggestion.entityType === "testRun")
+          .map((suggestion) => suggestion.entityId)
+      ),
+    ];
+    const completedRunIds = new Set(
+      runIds.length > 0
+        ? (
+            await baseDb.testRuns.findMany({
+              where: { id: { in: runIds }, isCompleted: true },
+              select: { id: true },
+            })
+          ).map((run) => run.id)
+        : []
+    );
+    const suggestions = requested.filter(
+      (suggestion) =>
+        suggestion.entityType !== "testRun" ||
+        !completedRunIds.has(suggestion.entityId)
+    );
+    if (suggestions.length === 0) {
+      return NextResponse.json({ applied: 0, tagsCreated: 0, tagsReused: 0 });
     }
 
     // Deduplicate tag names

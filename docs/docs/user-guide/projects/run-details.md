@@ -35,6 +35,7 @@ The header displays:
     - Displays a "Completed On [Date]" badge.
     - **Duplicate**: Opens the duplication dialog to create a copy of the test run.
     - **Export PDF**: Exports the test run to PDF (available on completed runs as well).
+    - **Adding evidence**: A completed run is frozen, but evidence can still be added to it. Under **Issues**, link an issue; under **Attachments**, choose files or add a link and click **Attach**. Both are saved straight away. An issue that is linked, and a file or link that is attached, cannot be removed from a completed run or changed. These controls show for users with `Add/Edit` permission for Test Runs.
     - **Delete**: Opens a confirmation dialog to delete the test run. Requires `Delete` permission for Test Runs (for a completed run, for Closed Test Runs). Deleted runs can be restored from the Trash.
   - **Edit Mode**:
     - **Save**: Saves changes made in Edit mode.

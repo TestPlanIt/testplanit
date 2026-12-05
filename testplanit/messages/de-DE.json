@@ -4428,6 +4428,11 @@
       "some": "{total, plural, other {Blättern Sie durch {count} der # Fälle in diesem Testlauf, gefiltert nach der Testfall-Liste des Testlaufs.}}",
       "all": "{total, plural, =1 {Blättern Sie durch den einzigen Fall in diesem Testlauf, gefiltert nach der Testfall-Liste des Testlaufs.} other {Blättern Sie durch alle # Fälle in diesem Testlauf, gefiltert nach der Testfall-Liste des Testlaufs.}}"
     },
+    "completedEvidence": {
+      "hint": "Dieser Testlauf ist abgeschlossen. Sie können weiterhin Dateien und Links anfügen und Probleme damit verknüpfen. Was bereits vorhanden ist, kann nicht geändert oder entfernt werden.",
+      "attach": "Anfügen",
+      "attached": "An den Testlauf angehängt"
+    },
     "distribute": {
       "title": "Zuweisungen verteilen",
       "description": "Verteile die Testfälle dieses Laufs gleichmäßig auf die Teammitglieder und halte zusammengehörige Fälle zusammen.",
@@ -7121,7 +7126,8 @@
         "spendLabel": "Ausgaben im laufenden Monat",
         "spendOfBudget": "{currentSpend} von {budgetLimit}",
         "budgetPercentage": "{percentage}% des verwendeten Budgets",
-        "spendReset": "Die Ausgaben des laufenden Monats wurden zurückgesetzt."
+        "spendReset": "Die Ausgaben des laufenden Monats wurden zurückgesetzt.",
+        "spendSinceReset": "Gezählt seit dem Zurücksetzen am <date></date>. Die frühere Nutzung bleibt im Nutzungsbericht erhalten."
       }
     },
     "prompts": {

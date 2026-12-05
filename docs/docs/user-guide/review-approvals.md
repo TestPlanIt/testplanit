@@ -21,7 +21,7 @@ Gates apply per workflow scope (Test Cases, Test Runs, Sessions) independently. 
 
 A request asks a reviewer (a specific user, or any holder of a chosen role) to approve a transition for a specific entity to a specific target state. The request includes an optional comment from the requester, and the reviewer leaves a comment with their decision.
 
-Approving a request performs the transition it asked for. The reviewer's decision moves the entity into the target state and consumes the approval in the same act, so the requester never has to go back and repeat the state change by hand.
+Approving a request performs the transition it asked for. The reviewer's decision moves the entity into the target state and consumes the approval in the same act, so the requester never has to go back and repeat the state change by hand. The exception is a test run that was completed while its request was open: a completed run is frozen, its workflow state included, so the approval is recorded and the run stays where it is.
 
 A request is one-shot: once it has been approved AND consumed by a transition, it can't be reused. While a request is still undecided, the requester can send its reviewer a reminder or cancel it outright.
 

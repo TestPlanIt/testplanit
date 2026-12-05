@@ -227,14 +227,16 @@ const response = await fetch(`/api/model/repositoryCases/delete?q=${q}`, {
 
 ### Checks on Writes
 
-Besides the access rules of each model, these checks apply to writes made through the model endpoints. They apply to every form a write can take: a single record, a bulk operation, a write nested under another model, and an operation inside `$transaction`. A write that fails one is not applied, and the response is `403` with the code in `error.code`.
+Besides the access rules of each model, these checks apply to writes made through the model endpoints. They apply to every form a write can take: a single record, a bulk operation, a write nested under another model, and an operation inside `$transaction`. A write that fails one is not applied, and the response carries the code in `error.code`. Its status is `403` unless the table gives another.
 
-| Code                      | When                                                                                                                                                                                  |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `REVIEW_REQUIRED`         | A test case, test run or session is moved to, or created in, a workflow state that needs an approved review, and no unused approval exists for it. System administrators are exempt.  |
-| `COMPLETE_NOT_PERMITTED`  | A test run or session is completed, or a session is reopened, by a user without the Close permission for that area in the project. A completed test run cannot be reopened by anyone. |
-| `EDIT_WINDOW_EXPIRED`     | A recorded test result is edited or deleted after the result editing window has closed. System administrators are exempt.                                                             |
-| `ID_CHANGE_NOT_PERMITTED` | An update changes the `id` of a test case, test run, session or test result.                                                                                                          |
+| Code                      | When                                                                                                                                                                                                      |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `REVIEW_REQUIRED`         | A test case, test run or session is moved to, or created in, a workflow state that needs an approved review, and no unused approval exists for it. System administrators are exempt.                      |
+| `COMPLETE_NOT_PERMITTED`  | A test run or session is completed, or a session is reopened, by a user without the Close permission for that area in the project. A completed test run cannot be reopened by anyone.                     |
+| `EDIT_WINDOW_EXPIRED`     | A recorded test result is edited or deleted after the result editing window has closed. System administrators are exempt.                                                                                 |
+| `ID_CHANGE_NOT_PERMITTED` | An update changes the `id` of a test case, test run, session or test result.                                                                                                                              |
+| `RUN_COMPLETED`           | An issue is unlinked from a completed test run, from the run or from the issue. Issues can still be linked to it. Status `409`, with the reason in `error.message`. Applies to system administrators too. |
+| `SENSITIVE_VALUE_MASKED`  | Dataset values that contain the mask shown in place of a sensitive value (`[REDACTED]`) are written by a user without the Read Sensitive permission. Status `422`, with the reason in `error.message`.    |
 
 An approval is used up only when the state change it allows is saved.
 

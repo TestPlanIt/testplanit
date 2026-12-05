@@ -4428,6 +4428,11 @@
       "some": "{total, plural, other {Paginando através de {count} dos # casos nesta execução, conforme filtrado na lista de casos de execução de teste.}}",
       "all": "{total, plural, =1 {Paginando através do único caso nesta execução, conforme filtrado na lista de casos de execução de teste.} other {Paginando através de todos os # casos nesta execução, conforme filtrado na lista de casos de execução de teste.}}"
     },
+    "completedEvidence": {
+      "hint": "Esta execução está concluída. Você ainda pode anexar arquivos e links e vincular problemas a ela. O que já está lá não pode ser alterado ou removido.",
+      "attach": "Anexar",
+      "attached": "Anexado à execução de teste"
+    },
     "distribute": {
       "title": "Distribuir atribuições",
       "description": "Atribua igualmente os casos de teste deste run entre os membros da equipe, mantendo casos relacionados juntos.",
@@ -7121,7 +7126,8 @@
         "spendLabel": "Gastos do mês atual",
         "spendOfBudget": "{currentSpend} de {budgetLimit}",
         "budgetPercentage": "{percentage}% do orçamento utilizado",
-        "spendReset": "Os gastos do mês atual foram zerados."
+        "spendReset": "Os gastos do mês atual foram zerados.",
+        "spendSinceReset": "Contado desde a redefinição em <date></date>. O uso anterior permanece no relatório de uso."
       }
     },
     "prompts": {

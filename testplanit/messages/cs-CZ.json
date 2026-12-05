@@ -4428,6 +4428,11 @@
       "some": "{total, plural, one {Procházení {count} z # případu v tomto běhu, filtrováno dle seznamu případů testovacího běhu.} few {Procházení {count} z # případů v tomto běhu, filtrováno dle seznamu případů testovacího běhu.} many {Procházení {count} z # případů v tomto běhu, filtrováno dle seznamu případů testovacího běhu.} other {Procházení {count} z # případů v tomto běhu, filtrováno dle seznamu případů testovacího běhu.}}",
       "all": "{total, plural, =1 {Procházení jediného případu v tomto běhu, filtrováno dle seznamu případů testovacího běhu.} one {Procházení # případu v tomto běhu, filtrováno dle seznamu případů testovacího běhu.} few {Procházení # případů v tomto běhu, filtrováno dle seznamu případů testovacího běhu.} many {Procházení # případů v tomto běhu, filtrováno dle seznamu případů testovacího běhu.} other {Procházení všech # případů v tomto běhu, filtrováno dle seznamu případů testovacího běhu.}}"
     },
+    "completedEvidence": {
+      "hint": "Tento běh je dokončen. Stále můžete připojit soubory a odkazy a propojit s ním problémy. Co už tam je, nelze změnit nebo odebrat.",
+      "attach": "Připojit",
+      "attached": "Připojeno k testovacímu běhu"
+    },
     "distribute": {
       "title": "Rozdělit přiřazení",
       "description": "Rovnoměrně rozdělte testovací případy tohoto běhu mezi členy týmu a přitom zachovejte související případy pohromadě.",
@@ -7121,7 +7126,8 @@
         "spendLabel": "Útraty za aktuální měsíc",
         "spendOfBudget": "{currentSpend} z {budgetLimit}",
         "budgetPercentage": "Využito {percentage} % rozpočtu",
-        "spendReset": "Útraty za aktuální měsíc byly vynulovány"
+        "spendReset": "Útraty za aktuální měsíc byly vynulovány",
+        "spendSinceReset": "Počítáno od resetování <date></date>. Dřívější použití zůstává v přehledu použití."
       }
     },
     "prompts": {

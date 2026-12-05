@@ -23,6 +23,8 @@ import { SquareStack } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { createContext, useEffect, useState } from "react";
 import { toast } from "sonner";
+import { useProjectPermissions } from "~/hooks/useProjectPermissions";
+import { ApplicationArea } from "~/zenstack/models";
 
 /**
  * Context exposed to descendants of the Sheet so the dataset-cell editor
@@ -62,6 +64,13 @@ export function ConfigureParametersSheet({
   const tCommon = useTranslations("common.actions");
   const [editingCell, setEditingCell] = useState(false);
   const [showImportWizard, setShowImportWizard] = useState(false);
+
+  // Dataset rows are written under the Shared Steps area. A viewer without
+  // Add/Edit there gets a read-only grid, not cells whose saves are refused.
+  const { permissions: datasetPermissions, isLoading: datasetPermsLoading } =
+    useProjectPermissions(projectId, ApplicationArea.SharedSteps);
+  const canEditDataset =
+    datasetPermsLoading || datasetPermissions?.canAddEdit === true;
 
   const { data: parameters = [] } = useClientQueries(
     schema
@@ -186,6 +195,7 @@ export function ConfigureParametersSheet({
                   caseId={caseId}
                   projectId={projectId}
                   parameters={parameters}
+                  canEdit={canEditDataset}
                   onOpenImportWizard={() => {
                     setShowImportWizard(true);
                     onOpenImportWizard?.();

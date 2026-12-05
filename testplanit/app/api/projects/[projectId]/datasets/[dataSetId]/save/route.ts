@@ -5,6 +5,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { ZodError } from "zod/v4";
 
 import { getEnhancedDb } from "~/lib/auth/utils";
+import { isAccessPolicyError, isNotFoundError } from "~/lib/utils/errors";
+import { baseDb } from "~/lib/db";
+import {
+  canReadSensitiveValues,
+  hasMaskedValue,
+  type SensitiveValuesViewer,
+} from "~/lib/services/parameterRedaction";
 import {
   sharedDatasetSaveSchema,
   type SharedDatasetParameter,
@@ -83,6 +90,28 @@ async function handlePOST(
       );
     }
 
+    // A viewer without the read-sensitive grant is shown the mask in place
+    // of sensitive values. Rows of a version carry no identity to match a
+    // returned mask to the value it stands for, so a payload that still
+    // holds one is refused instead of saved.
+    const maySeeSensitive = canReadSensitiveValues(
+      (db as unknown as { $auth?: SensitiveValuesViewer }).$auth,
+      "TestCaseRestrictedFields"
+    );
+    if (
+      !maySeeSensitive &&
+      payload.rowsJson.some((row) => hasMaskedValue(row.valuesJson))
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "This dataset has sensitive values you are not permitted to read, so they are masked and cannot be saved. Enter the values, or ask someone who can read them to save the change.",
+          code: "SENSITIVE_VALUES_MASKED",
+        },
+        { status: 422 }
+      );
+    }
+
     const result = await db.$transaction(async (tx: TxClient) => {
       // Determine the current max version.
       const cur = await tx.dataSetVersion.aggregate({
@@ -95,7 +124,9 @@ async function handlePOST(
 
       if (cur._max.version === null || cur._max.version === undefined) {
         // Lazy v1 backfill: capture the pre-edit baseline.
-        const liveRows = await tx.dataSetRow.findMany({
+        // Read without the mask: the baseline has to hold the real values
+        // whoever makes the first save.
+        const liveRows = await baseDb.dataSetRow.findMany({
           where: { dataSetId, isDeleted: false },
           orderBy: { rowIndex: "asc" },
           select: { label: true, valuesJson: true },
@@ -231,6 +262,18 @@ async function handlePOST(
       return NextResponse.json(
         { error: "Validation failed", details: err.issues },
         { status: 422 }
+      );
+    }
+    // The access rules refuse the write for a user who may open the dataset
+    // but not edit it, by rejecting it or by hiding the rows from the
+    // statement (which then finds nothing); say so, not "Internal error".
+    if (isAccessPolicyError(err) || isNotFoundError(err)) {
+      return NextResponse.json(
+        {
+          error: "You do not have permission to edit this dataset.",
+          code: "FORBIDDEN",
+        },
+        { status: 403 }
       );
     }
     console.error("[shared-dataset save POST]", err);

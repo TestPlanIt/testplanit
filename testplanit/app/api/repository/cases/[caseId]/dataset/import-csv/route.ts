@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z, ZodError } from "zod/v4";
 
 import { getEnhancedDb } from "~/lib/auth/utils";
+import { baseDb } from "~/lib/db";
 import { auditedEnhancedTransaction } from "~/lib/audit/auditedTransaction";
 import {
   buildRowSchemaFromParameters,
@@ -128,15 +129,19 @@ async function handlePOST(
                 projectId: testCase.projectId,
                 isDeleted: false,
               },
-              include: {
-                rows: {
-                  where: { isDeleted: false },
-                  select: { valuesJson: true },
-                },
-              },
+              select: { id: true },
             });
+            // The option values, read without the mask a viewer's own read
+            // of the rows may carry: they are compared with the imported
+            // cells, not shown.
+            const lookupRows = lookup
+              ? await baseDb.dataSetRow.findMany({
+                  where: { dataSetId: lookup.id, isDeleted: false },
+                  select: { valuesJson: true },
+                })
+              : [];
             const lookupAllowedValues = lookup
-              ? (lookup.rows ?? [])
+              ? lookupRows
                   .map((r: { valuesJson: unknown }) => {
                     const v = (r.valuesJson ?? {}) as Record<string, unknown>;
                     return v[p.name] !== undefined ? String(v[p.name]) : "";

@@ -657,7 +657,7 @@ async function loadEntitiesForBulkGate(
  *   2. **Never throws for an expected "cannot move" condition** — it
  *      returns `false` instead. The approval is the reviewer's decision and
  *      must survive even when the entity can't move yet, so the caller
- *      commits the decision either way. The three no-move conditions:
+ *      commits the decision either way. The no-move conditions:
  *
  *        (a) The entity is missing, or the target state row is missing.
  *        (b) The entity already sits at or beyond the target state — a
@@ -666,6 +666,8 @@ async function loadEntitiesForBulkGate(
  *            transitive semantics — see `assertReviewGatePasses`). The
  *            approval stays unconsumed and applies later, when the
  *            blocking gate clears and the transition is retried.
+ *        (d) The entity is a completed test run: its state is frozen
+ *            with the rest of it.
  *
  *   3. On success the entity's `stateId` is set to `toStateId` and every
  *      approval the crossing consumed — including this one — is stamped
@@ -718,6 +720,18 @@ export async function applyApprovedReviewTransition(
   const currentStateOrder = entityRow.state?.order ?? null;
   if (currentStateOrder !== null && currentStateOrder >= targetState.order) {
     return false;
+  }
+
+  // (2d) A completed run is frozen, its workflow state included. An approval
+  // decided after the run was completed is recorded and moves nothing.
+  if (entityType === ReviewEntityType.RUN) {
+    const run = await tx.testRuns.findUnique({
+      where: { id: entityId },
+      select: { isCompleted: true },
+    });
+    if (run?.isCompleted) {
+      return false;
+    }
   }
 
   let gateResult: { approvedRequestIds: string[] } | null;

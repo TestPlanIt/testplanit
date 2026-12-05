@@ -4428,6 +4428,11 @@
       "some": "{total, plural, other {在此執行回合中逐頁瀏覽 # 個案例中篩選後的 {count} 個。}}",
       "all": "{total, plural, =1 {在此執行回合中逐頁瀏覽唯一的案例，已根據測試執行案例清單進行篩選。} other {在此執行回合中逐頁瀏覽所有篩選後的 # 個案例。}}"
     },
+    "completedEvidence": {
+      "hint": "此執行已完成。您仍可以附加檔案和連結，以及將問題連結到它。已存在的內容無法變更或移除。",
+      "attach": "附加",
+      "attached": "已附加到測試執行"
+    },
     "distribute": {
       "title": "分配任務",
       "description": "將此執行的測試案例平均分配給團隊成員，並保持相關案例集中在一起。",
@@ -7121,7 +7126,8 @@
         "spendLabel": "本月支出",
         "spendOfBudget": "{currentSpend} 的 {budgetLimit}",
         "budgetPercentage": "{percentage}已用預算百分比",
-        "spendReset": "本月支出已重置"
+        "spendReset": "本月支出已重置",
+        "spendSinceReset": "自<date></date>重設後計算。較早的使用情況保留在使用情況報告中。"
       }
     },
     "prompts": {

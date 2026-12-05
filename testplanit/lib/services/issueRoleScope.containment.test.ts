@@ -515,6 +515,17 @@ const EXEMPT_TRACKER_VOCABULARY_FILES = [
   "app/[locale]/projects/settings/[projectId]/webhooks/webhook-action-tracker-filter.tsx",
 ];
 
+// EXEMPT — an integrity check on a write, not a listing: before a write that
+// would unlink issues from test runs, the plugin reads the rows that write
+// itself selects (its own `where`) and nothing but their ids and the completed
+// runs linked to them. Nothing is returned to a caller, and the rule it
+// applies (a completed run keeps its issue links) holds for a requirement and
+// a defect alike, so narrowing the read to one row kind would leave the other
+// unprotected.
+const EXEMPT_WRITE_GUARD_FILES = [
+  "lib/zenstack-plugins/completedRunLinksPlugin.ts",
+];
+
 const ALL_ALLOWED_FILES = [
   ...SCOPED_FILES,
   ...ROLE_AWARE_BY_DESIGN_FILES,
@@ -526,6 +537,7 @@ const ALL_ALLOWED_FILES = [
   ...EXEMPT_CALLER_SCOPED_FILES,
   ...EXEMPT_SEARCH_INDEX_FILES,
   ...EXEMPT_TRACKER_VOCABULARY_FILES,
+  ...EXEMPT_WRITE_GUARD_FILES,
 ];
 
 describe("Issue read-scope containment (HYG-01, structural)", () => {

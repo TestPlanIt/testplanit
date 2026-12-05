@@ -4428,6 +4428,11 @@
       "some": "{total, plural, other {Bu çalıştırmadaki {count} örneğinin # durumu arasında sayfalanıyor, test çalıştırması durumu listesinde filtrelenerek.}}",
       "all": "{total, plural, =1 {Bu çalıştırmadaki tek durumun arasında sayfalanıyor, test çalıştırması durumu listesinde filtrelenerek.} other {Bu çalıştırmadaki tüm # durumun arasında sayfalanıyor, test çalıştırması durumu listesinde filtrelenerek.}}"
     },
+    "completedEvidence": {
+      "hint": "Bu çalıştırma tamamlandı. Yine de dosya ve bağlantı ekleyebilir ve sorunları bağlayabilirsiniz. Zaten olanlar değiştirilemez veya kaldırılamaz.",
+      "attach": "Ekle",
+      "attached": "Test çalıştırmasına eklendi"
+    },
     "distribute": {
       "title": "Atamaları dağıt",
       "description": "Bu çalıştırmanın test durumlarını, ilişkili durumları bir arada tutarak ekip üyeleri arasında eşit şekilde dağıtın.",
@@ -7121,7 +7126,8 @@
         "spendLabel": "Cari Ay Harcamaları",
         "spendOfBudget": "{currentSpend} / {budgetLimit}",
         "budgetPercentage": "Bütçenin %'si kullanıldı {percentage}",
-        "spendReset": "Mevcut ayın harcamaları sıfırlandı."
+        "spendReset": "Mevcut ayın harcamaları sıfırlandı.",
+        "spendSinceReset": "<date></date> tarihindeki sıfırlama tarihinden itibaren sayılmıştır. Daha önceki kullanım, kullanım raporunda kalır."
       }
     },
     "prompts": {

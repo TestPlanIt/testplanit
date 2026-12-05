@@ -4428,6 +4428,11 @@
       "some": "{total, plural, other {Sfogliamento attraverso {count} dei # casi in questa esecuzione, come filtrato nell'elenco dei casi di esecuzione test.}}",
       "all": "{total, plural, =1 {Sfogliamento attraverso l'unico caso in questa esecuzione, come filtrato nell'elenco dei casi di esecuzione test.} other {Sfogliamento attraverso tutti i # casi in questa esecuzione, come filtrato nell'elenco dei casi di esecuzione test.}}"
     },
+    "completedEvidence": {
+      "hint": "Questa esecuzione è completata. È ancora possibile allegare file e link e collegare problemi ad essa. Ciò che è già presente non può essere modificato o rimosso.",
+      "attach": "Allega",
+      "attached": "Allegato all'esecuzione del test"
+    },
     "distribute": {
       "title": "Distribuisci assegnazioni",
       "description": "Assegna in modo uniforme i casi di test di questa esecuzione tra i membri del team, mantenendo insieme i casi correlati.",
@@ -7121,7 +7126,8 @@
         "spendLabel": "Spesa del mese corrente",
         "spendOfBudget": "{currentSpend} di {budgetLimit}",
         "budgetPercentage": "{percentage}% del budget utilizzato",
-        "spendReset": "La spesa del mese corrente è stata azzerata"
+        "spendReset": "La spesa del mese corrente è stata azzerata",
+        "spendSinceReset": "Conteggiato dal ripristino del <date></date>. L'utilizzo precedente rimane nel rapporto di utilizzo."
       }
     },
     "prompts": {

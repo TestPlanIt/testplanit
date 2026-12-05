@@ -9,6 +9,7 @@ import DynamicIcon from "@/components/DynamicIcon";
 import { ConfigurationSelect } from "@/components/forms/ConfigurationSelect";
 import { MilestoneSelect } from "@/components/forms/MilestoneSelect";
 import { UnifiedIssueManager } from "@/components/issues/UnifiedIssueManager";
+import { Button } from "@/components/ui/button";
 import { ManageTags } from "@/components/ManageTags";
 import { IssuesDisplay } from "@/components/tables/IssuesDisplay";
 import { TagsDisplay } from "@/components/tables/TagDisplay";
@@ -32,8 +33,9 @@ import UploadAttachments, {
 } from "@/components/UploadAttachments";
 import { WorkflowStateDisplay } from "@/components/WorkflowStateDisplay";
 import type { Attachments, Tags } from "~/zenstack/models";
-import { Asterisk } from "lucide-react";
+import { Asterisk, Paperclip } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { useState } from "react";
 import { useTestRunResultWindow } from "~/hooks/useResultWindow";
 import { IconName } from "~/types/globals";
 import { liveOnly } from "~/utils/softDeleted";
@@ -176,6 +178,13 @@ interface TestRunFormControlsProps {
   configurationGroupSlot?: React.ReactNode;
   onAttachmentPendingChanges?: (changes: AttachmentChanges) => void;
   transitionCheck?: TransitionCheck;
+  /**
+   * A completed run is frozen, but evidence can still be added to it: issues
+   * linked and files or links attached, none removed. These two callbacks
+   * save straight away, since a completed run has no edit mode to save from.
+   */
+  onLinkIssues?: (issueIds: number[]) => void | Promise<void>;
+  onAttachEvidence?: () => Promise<boolean>;
 }
 
 function TestRunFormControls({
@@ -200,8 +209,16 @@ function TestRunFormControls({
   configurationGroupSlot,
   onAttachmentPendingChanges,
   transitionCheck,
+  onLinkIssues,
+  onAttachEvidence,
 }: TestRunFormControlsProps) {
   const t = useTranslations();
+  // What is staged in the attach control of a completed run, and a key that
+  // empties the control once it has been saved.
+  const [stagedEvidence, setStagedEvidence] = useState({ files: 0, links: 0 });
+  const [evidenceKey, setEvidenceKey] = useState(0);
+  const [isAttaching, setIsAttaching] = useState(false);
+  const [evidenceOpen, setEvidenceOpen] = useState(false);
 
   // Execution window, read from the summary the page's progress bar already
   // holds. Called above the early return so the hook order stays stable.
@@ -217,6 +234,29 @@ function TestRunFormControls({
   // deleted flag, so its link decides whether it shows.
   const liveTags = liveOnly(testRun.tags);
   const liveAttachments = liveOnly(testRun.attachments);
+
+  // Evidence can be added to a completed run, by a user who may edit runs.
+  const canAddEvidence = !isEditMode && !!testRun.isCompleted && canAddEdit;
+  const linkedIssueIds = (testRun.issues ?? []).map((issue) => issue.id);
+
+  // Closes the attach control and drops what was staged in it.
+  const closeEvidence = () => {
+    handleFileSelect([]);
+    handleLinksChange?.([]);
+    setStagedEvidence({ files: 0, links: 0 });
+    setEvidenceKey((key) => key + 1);
+    setEvidenceOpen(false);
+  };
+
+  const attachEvidence = async () => {
+    if (!onAttachEvidence) return;
+    setIsAttaching(true);
+    try {
+      if (await onAttachEvidence()) closeEvidence();
+    } finally {
+      setIsAttaching(false);
+    }
+  };
 
   return (
     <div className="space-y-4 [&_label]:text-base [&_label]:font-bold">
@@ -391,6 +431,20 @@ function TestRunFormControls({
             entityType="testRun"
             entityId={testRun?.id}
           />
+        ) : canAddEvidence && onLinkIssues ? (
+          <div data-testid="completed-run-link-issues">
+            <UnifiedIssueManager
+              projectId={Number(projectId)}
+              linkedIssueIds={linkedIssueIds}
+              setLinkedIssueIds={(ids) => {
+                const added = ids.filter((id) => !linkedIssueIds.includes(id));
+                if (added.length > 0) void onLinkIssues(added);
+              }}
+              entityType="testRun"
+              entityId={testRun.id}
+              addOnly
+            />
+          </div>
         ) : (
           <div className="flex flex-wrap gap-2">
             {testRun?.issues && testRun.issues.length > 0 ? (
@@ -475,7 +529,9 @@ function TestRunFormControls({
                         ? (field.value as Attachments[]) || []
                         : liveAttachments
                     }
-                    preventEditing={!canAddEdit}
+                    preventEditing={
+                      !canAddEdit || (!isEditMode && !!testRun.isCompleted)
+                    }
                     onSelect={(attachments, index) => {
                       handleSelect(attachments, index);
                     }}
@@ -486,6 +542,71 @@ function TestRunFormControls({
                     <span className="text-sm text-muted-foreground">
                       {t("common.access.none")}
                     </span>
+                  )}
+                  {canAddEvidence && onAttachEvidence && !evidenceOpen && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      data-testid="completed-run-attach-open"
+                      onClick={() => setEvidenceOpen(true)}
+                    >
+                      <Paperclip className="h-4 w-4" />
+                      {t("runs.completedEvidence.attach")}
+                    </Button>
+                  )}
+                  {canAddEvidence && onAttachEvidence && evidenceOpen && (
+                    <div
+                      className="space-y-2"
+                      data-testid="completed-run-attach-evidence"
+                    >
+                      <p className="text-xs text-muted-foreground">
+                        {t("runs.completedEvidence.hint")}
+                      </p>
+                      <UploadAttachments
+                        key={evidenceKey}
+                        onFileSelect={(files) => {
+                          handleFileSelect(files);
+                          setStagedEvidence((staged) => ({
+                            ...staged,
+                            files: files.length,
+                          }));
+                        }}
+                        allowLinks={!!handleLinksChange}
+                        onLinksChange={(links) => {
+                          handleLinksChange?.(links);
+                          setStagedEvidence((staged) => ({
+                            ...staged,
+                            links: links.length,
+                          }));
+                        }}
+                        disabled={isAttaching}
+                      />
+                      <div className="flex gap-2">
+                        <Button
+                          type="button"
+                          size="sm"
+                          data-testid="completed-run-attach-button"
+                          disabled={
+                            isAttaching ||
+                            stagedEvidence.files + stagedEvidence.links === 0
+                          }
+                          onClick={() => void attachEvidence()}
+                        >
+                          {t("runs.completedEvidence.attach")}
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          data-testid="completed-run-attach-cancel"
+                          disabled={isAttaching}
+                          onClick={closeEvidence}
+                        >
+                          {t("common.cancel")}
+                        </Button>
+                      </div>
+                    </div>
                   )}
                 </div>
               </FormControl>

@@ -18,7 +18,9 @@ export type ModelApiWriteRejection =
       entityIds: number[];
     }
   | { code: "EDIT_WINDOW_EXPIRED" }
-  | { code: "ID_CHANGE_NOT_PERMITTED" };
+  | { code: "ID_CHANGE_NOT_PERMITTED" }
+  | { code: "RUN_COMPLETED"; message: string }
+  | { code: "SENSITIVE_VALUE_MASKED"; message: string };
 
 /**
  * The frame the model API route opens around its handler. While it is open,
@@ -75,6 +77,18 @@ export function runWithModelApiWriteGate<T>(
 
 export function getModelApiWriteGate(): ModelApiWriteGate | undefined {
   return storage.getStore();
+}
+
+/**
+ * Records the reason on the model API frame, when one is open, so the route
+ * answers with it. For plugins that refuse a write wherever it comes from and
+ * throw their own error.
+ */
+export function noteModelApiWriteRejection(
+  rejection: ModelApiWriteRejection
+): void {
+  const gate = storage.getStore();
+  if (gate) gate.rejection ??= rejection;
 }
 
 /** Records the reason on the open frame and returns the error to throw. */

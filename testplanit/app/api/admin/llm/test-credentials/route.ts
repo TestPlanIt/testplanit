@@ -13,6 +13,7 @@ import type { JsonValue } from "@zenstackhq/orm";
 import { getServerSession } from "next-auth";
 import { NextRequest, NextResponse } from "next/server";
 import { baseDb } from "@/lib/db";
+import { validateLlmBaseUrl } from "@/lib/llm/baseUrlValidation";
 import { loadLlmCredentials } from "@/lib/llm/credentials";
 import { authOptions } from "~/server/auth";
 import { withRequestRouting } from "~/lib/db/requestRouting";
@@ -38,14 +39,31 @@ async function handlePOST(request: NextRequest) {
     const body = await request.json();
     const { provider, deploymentName, defaultModel } = body;
     // Editing an integration: a key left blank means the stored one, which
-    // the dialog never receives.
-    const stored =
-      Number.isInteger(body.llmIntegrationId) && !body.apiKey
-        ? await loadLlmCredentials(baseDb as never, body.llmIntegrationId)
-        : null;
+    // the dialog never receives. Its header settings are not in the dialog
+    // either, so the test sends the stored ones, as a real request does.
+    const editedIntegration = Number.isInteger(body.llmIntegrationId)
+      ? await baseDb.llmIntegration.findUnique({
+          where: { id: body.llmIntegrationId },
+          select: { provider: true, settings: true },
+        })
+      : null;
+    const storedCredentials = editedIntegration
+      ? await loadLlmCredentials(baseDb as never, body.llmIntegrationId)
+      : null;
+    // The stored key stands in only for the provider it was saved for: it is
+    // never sent to a provider the dialog was switched to.
+    const sameProvider = editedIntegration?.provider === provider;
+    const stored = body.apiKey || !sameProvider ? null : storedCredentials;
     const apiKey: string | undefined = body.apiKey || stored?.apiKey;
     const endpoint: string | undefined =
       body.endpoint || stored?.endpoint || stored?.baseUrl;
+    const editedSettings = sameProvider ? editedIntegration?.settings : null;
+    const storedSettings: Record<string, JsonValue> =
+      editedSettings &&
+      typeof editedSettings === "object" &&
+      !Array.isArray(editedSettings)
+        ? (editedSettings as Record<string, JsonValue>)
+        : {};
 
     // Testing credentials for provider
 
@@ -57,9 +75,12 @@ async function handlePOST(request: NextRequest) {
         provider,
         status: "ACTIVE",
         settings: {
+          ...storedSettings,
           deploymentName,
-          apiVersion: provider === "AZURE_OPENAI" ? "2024-02-01" : undefined,
-        } as JsonValue,
+          apiVersion:
+            storedSettings.apiVersion ??
+            (provider === "AZURE_OPENAI" ? "2024-02-01" : undefined),
+        } as unknown as JsonValue,
         isDeleted: false,
         deletedAt: null,
         deletedById: null,
@@ -86,13 +107,19 @@ async function handlePOST(request: NextRequest) {
         updatedAt: new Date(),
         settings: {},
         budgetAlertResetAt: null,
+        spendResetAt: null,
       },
       apiKey,
+      additionalHeaders: sameProvider ? storedCredentials?.headers : undefined,
       baseUrl: endpoint,
     };
 
     let adapter;
     try {
+      // The same check a real request makes: a test must not pass against an
+      // endpoint that requests would be refused for.
+      testConfig.baseUrl = validateLlmBaseUrl(provider, endpoint);
+
       switch (provider) {
         case "OPENAI":
           adapter = new OpenAIAdapter(testConfig);

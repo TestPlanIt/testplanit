@@ -16,6 +16,7 @@ import {
 import { captureAuditEvent } from "~/lib/services/auditLog";
 import {
   redactValues,
+  withoutMaskedValues,
   type ParameterSchemaEntry,
 } from "~/lib/services/parameterRedaction";
 import { authOptions } from "~/server/auth";
@@ -180,7 +181,7 @@ const handlePATCH = withAuditContext(
           testRunCase: {
             select: {
               testRun: {
-                select: { projectId: true },
+                select: { projectId: true, isCompleted: true },
               },
             },
           },
@@ -188,6 +189,19 @@ const handlePATCH = withAuditContext(
       });
       if (!iteration) {
         return NextResponse.json({ error: "Not found" }, { status: 404 });
+      }
+
+      // A completed run is frozen: the values a row was executed with are
+      // part of its results. This route writes through the unrestricted
+      // client, so the lock in the access rules does not reach it.
+      if (iteration.testRunCase.testRun.isCompleted) {
+        return NextResponse.json(
+          {
+            error: "This test run is completed and can no longer be modified",
+            code: "RUN_COMPLETED",
+          },
+          { status: 409 }
+        );
       }
 
       // Resolve the snapshot — parametersJson defines the validation contract.
@@ -218,8 +232,17 @@ const handlePATCH = withAuditContext(
         );
       }
 
+      // The stored values, read without the mask a viewer's own read of them
+      // carries: they are merged into what is written back.
+      const stored = await baseDb.testRunCaseIteration.findUnique({
+        where: { id: iterationId },
+        select: { valuesJson: true },
+      });
       const beforeValues =
-        (iteration.valuesJson as Record<string, unknown>) ?? {};
+        (stored?.valuesJson as Record<string, unknown> | null) ?? {};
+      const viewerCanReadSensitive = await resolveCanReadSensitive(
+        session.user.id
+      );
       const snapshotRows = Array.isArray(snapshot.rowsJson)
         ? (snapshot.rowsJson as Array<Record<string, unknown>>)
         : [];
@@ -227,9 +250,13 @@ const handlePATCH = withAuditContext(
 
       // Merge: preserve any keys not in the payload (defensive against
       // partial updates from older clients).
+      // A viewer who was shown the mask sends it back for the values they
+      // did not change; those keep what is stored.
       const afterValues: Record<string, unknown> = {
         ...beforeValues,
-        ...valuesParsed.data,
+        ...(viewerCanReadSensitive
+          ? valuesParsed.data
+          : withoutMaskedValues(valuesParsed.data as Record<string, unknown>)),
       };
 
       await auditedTransaction(async (tx) => {
@@ -244,9 +271,6 @@ const handlePATCH = withAuditContext(
       });
 
       // Post-commit audit emission. Best-effort — never block the response.
-      const viewerCanReadSensitive = await resolveCanReadSensitive(
-        session.user.id
-      );
       const auditSchema = toAuditSchema(paramSchema);
       captureAuditEvent({
         action: "ITERATION_VALUES_OVERRIDDEN",
@@ -271,7 +295,14 @@ const handlePATCH = withAuditContext(
 
       return NextResponse.json({
         ok: true,
-        iteration: { id: iterationId, valuesJson: afterValues },
+        iteration: {
+          id: iterationId,
+          valuesJson: redactValues(
+            afterValues,
+            auditSchema,
+            viewerCanReadSensitive
+          ),
+        },
       });
     } catch (err) {
       console.error("[iteration values PATCH]", err);

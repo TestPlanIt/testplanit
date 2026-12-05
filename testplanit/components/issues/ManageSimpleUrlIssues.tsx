@@ -43,6 +43,8 @@ interface ManageSimpleUrlIssuesProps {
   config?: {
     baseUrl?: string;
   };
+  /** Issues can be linked but not unlinked. Hides the remove control. */
+  addOnly?: boolean;
 }
 
 export function ManageSimpleUrlIssues({
@@ -52,6 +54,7 @@ export function ManageSimpleUrlIssues({
   linkedIssueIds,
   setLinkedIssueIds,
   config,
+  addOnly = false,
 }: ManageSimpleUrlIssuesProps) {
   const t = useTranslations();
   const [isAddOpen, setIsAddOpen] = useState(false);
@@ -233,16 +236,18 @@ export function ManageSimpleUrlIssues({
                 issueTypeName={issue.issueTypeName}
                 issueTypeIconUrl={issue.issueTypeIconUrl}
               />
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="h-5 w-5 p-0 hover:bg-destructive/20 hover:text-destructive-text"
-                aria-label={t("common.actions.remove")}
-                onClick={() => handleRemoveIssue(issue.id)}
-              >
-                <X className="h-3 w-3" />
-              </Button>
+              {!addOnly && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-5 w-5 p-0 hover:bg-destructive/20 hover:text-destructive-text"
+                  aria-label={t("common.actions.remove")}
+                  onClick={() => handleRemoveIssue(issue.id)}
+                >
+                  <X className="h-3 w-3" />
+                </Button>
+              )}
             </div>
           );
         })}

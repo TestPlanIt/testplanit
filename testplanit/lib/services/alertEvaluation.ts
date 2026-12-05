@@ -39,6 +39,7 @@ import {
 import {
   getBillingPeriodKey,
   getBillingPeriodStart,
+  getSpendBaseline,
 } from "~/lib/utils/billingPeriod";
 import type { QueueStat } from "~/lib/alerts/queueStats";
 import {
@@ -74,6 +75,8 @@ export const ALERT_WEBHOOK_EVENT = "alert.triggered";
 
 /** Upper bound on history read per case; no rule window exceeds it. */
 const MAX_HISTORY = 200;
+/** Completed runs looked at to find MAX_HISTORY timed ones. */
+const MAX_DURATION_CANDIDATES = 1000;
 
 export interface AlertRuleRow {
   id: number;
@@ -318,6 +321,7 @@ export class AlertEvaluationService {
     let counts: RunCounts | null = null;
     let issues: number | null = null;
     let newSignatures: number | null = null;
+    let durationLoaded = false;
     const fired: FiredAlert[] = [];
     for (const rule of matching) {
       let outcome: {
@@ -326,6 +330,10 @@ export class AlertEvaluationService {
         details: Record<string, unknown>;
       } | null = null;
       if (rule.metric === AlertMetric.RUN_DURATION_DEVIATION) {
+        if (!durationLoaded) {
+          subject.elapsed = await this.loadRunDuration(subject.runId);
+          durationLoaded = true;
+        }
         const previous = await this.loadPreviousRunDurations(rule, subject);
         const verdict = evaluateDurationDeviation({
           current: subject.elapsed,
@@ -985,8 +993,51 @@ export class AlertEvaluationService {
   }
 
   /**
+   * A run's total duration in seconds: the time of every result recorded in
+   * it (a manual result with its step results, and an imported result), the
+   * figure the run's summary shows. A duration stored on the run itself, which
+   * an import from another tool writes, wins. Null when nothing in the run
+   * was timed.
+   */
+  private async loadRunDuration(runId: number): Promise<number | null> {
+    const rows: any[] = await this.db.$queryRaw`
+      SELECT COALESCE(
+               tr.elapsed::double precision,
+               NULLIF(
+                 COALESCE((
+                   SELECT SUM(
+                     COALESCE(trr.elapsed, 0) + COALESCE((
+                       SELECT SUM(COALESCE(trsr.elapsed, 0))
+                       FROM "TestRunStepResults" trsr
+                       WHERE trsr."testRunResultId" = trr.id
+                     ), 0)
+                   )
+                   FROM "TestRunResults" trr
+                   JOIN "TestRunCases" trc ON trc.id = trr."testRunCaseId"
+                   WHERE trc."testRunId" = tr.id
+                     AND trc."isDeleted" = false
+                     AND trr."isDeleted" = false
+                 ), 0)::double precision
+                 + COALESCE((
+                   SELECT SUM(jr.time)
+                   FROM "JUnitTestResult" jr
+                   JOIN "JUnitTestSuite" js ON js.id = jr."testSuiteId"
+                   WHERE js."testRunId" = tr.id
+                 ), 0)::double precision,
+                 0
+               )
+             ) AS "runDuration"
+      FROM "TestRuns" tr
+      WHERE tr.id = ${runId}
+    `;
+    const value = rows?.[0]?.runDuration;
+    return value == null ? null : Number(value);
+  }
+
+  /**
    * Durations of the earlier completed runs the rule's scope groups together
-   * (same tag, same name fragment, or every run), newest first.
+   * (same tag, same name fragment, or every run), newest first, each worked
+   * out as loadRunDuration does.
    */
   private async loadPreviousRunDurations(
     rule: AlertRuleRow,
@@ -997,18 +1048,55 @@ export class AlertEvaluationService {
         ? `%${(rule.scopeText ?? "").trim()}%`
         : null;
     const tagId = rule.scopeType === AlertScopeType.TAG ? rule.scopeId : null;
+    // The newest completed runs in scope are timed first and the untimed ones
+    // dropped after, so a project full of untimed manual runs costs one
+    // bounded pass, not a sum over its whole history.
     const rows: any[] = await this.db.$queryRaw`
-      SELECT tr.elapsed::double precision AS elapsed
-      FROM "TestRuns" tr
-      WHERE tr."projectId" = ${run.projectId}
-        AND tr.id <> ${run.runId}
-        AND tr."isCompleted" = true
-        AND tr."isDeleted" = false
-        AND tr.elapsed IS NOT NULL
-        AND (${fragment == null} OR tr.name ILIKE ${fragment ?? ""})
-        AND (${tagId == null} OR EXISTS (
-          SELECT 1 FROM "_TagsToTestRuns" x WHERE x."A" = ${tagId ?? -1} AND x."B" = tr.id))
-      ORDER BY tr."completedAt" DESC NULLS LAST, tr.id DESC
+      SELECT d.elapsed
+      FROM (
+        SELECT tr.id, tr."completedAt",
+               COALESCE(
+                 tr.elapsed::double precision,
+                 NULLIF(
+                   COALESCE((
+                     SELECT SUM(
+                       COALESCE(trr.elapsed, 0) + COALESCE((
+                         SELECT SUM(COALESCE(trsr.elapsed, 0))
+                         FROM "TestRunStepResults" trsr
+                         WHERE trsr."testRunResultId" = trr.id
+                       ), 0)
+                     )
+                     FROM "TestRunResults" trr
+                     JOIN "TestRunCases" trc ON trc.id = trr."testRunCaseId"
+                     WHERE trc."testRunId" = tr.id
+                       AND trc."isDeleted" = false
+                       AND trr."isDeleted" = false
+                   ), 0)::double precision
+                   + COALESCE((
+                     SELECT SUM(jr.time)
+                     FROM "JUnitTestResult" jr
+                     JOIN "JUnitTestSuite" js ON js.id = jr."testSuiteId"
+                     WHERE js."testRunId" = tr.id
+                   ), 0)::double precision,
+                   0
+                 )
+               ) AS elapsed
+        FROM (
+          SELECT c.id, c.elapsed, c."completedAt"
+          FROM "TestRuns" c
+          WHERE c."projectId" = ${run.projectId}
+            AND c.id <> ${run.runId}
+            AND c."isCompleted" = true
+            AND c."isDeleted" = false
+            AND (${fragment == null} OR c.name ILIKE ${fragment ?? ""})
+            AND (${tagId == null} OR EXISTS (
+              SELECT 1 FROM "_TagsToTestRuns" x WHERE x."A" = ${tagId ?? -1} AND x."B" = c.id))
+          ORDER BY c."completedAt" DESC NULLS LAST, c.id DESC
+          LIMIT ${MAX_DURATION_CANDIDATES}
+        ) tr
+      ) d
+      WHERE d.elapsed IS NOT NULL
+      ORDER BY d."completedAt" DESC NULLS LAST, d.id DESC
       LIMIT ${MAX_HISTORY}
     `;
     return rows.map((r) => ({
@@ -1545,6 +1633,7 @@ export class AlertEvaluationService {
           monthlyBudget: true,
           billingPeriodStartDay: true,
           budgetAlertResetAt: true,
+          spendResetAt: true,
         },
       });
       const budget = Number(config?.monthlyBudget ?? 0);
@@ -1553,8 +1642,15 @@ export class AlertEvaluationService {
           config.billingPeriodStartDay ?? 1,
           now
         );
+        // Spend counts from the period's start, or from the last reset of
+        // the spend if that is later. A reset keeps the usage records.
+        const spendFrom = getSpendBaseline(
+          config.billingPeriodStartDay ?? 1,
+          config.spendResetAt,
+          now
+        );
         const aggregate = await this.db.llmUsage.aggregate({
-          where: { llmIntegrationId, createdAt: { gte: periodStart } },
+          where: { llmIntegrationId, createdAt: { gte: spendFrom } },
           _sum: { totalCost: true },
         });
         const spend = Number(aggregate?._sum?.totalCost ?? 0);

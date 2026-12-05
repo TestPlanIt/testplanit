@@ -24,6 +24,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Link } from "~/lib/navigation";
 import { apiFetch } from "~/lib/basePath";
+import { useProjectPermissions } from "~/hooks/useProjectPermissions";
+import { ApplicationArea } from "~/zenstack/models";
 
 interface SharedDatasetEditorProps {
   projectId: number;
@@ -88,6 +90,12 @@ export function SharedDatasetEditor({
   const [selectedVersion, setSelectedVersion] =
     useState<SelectedVersion>("current");
   const [pendingRows, setPendingRows] = useState<DatasetTabRow[] | null>(null);
+  // Datasets are written under the Shared Steps area. A viewer without
+  // Add/Edit there gets a read-only grid and no Save, not a refused save.
+  const { permissions: datasetPermissions, isLoading: datasetPermsLoading } =
+    useProjectPermissions(projectId, ApplicationArea.SharedSteps);
+  const canEditDataset =
+    datasetPermsLoading || datasetPermissions?.canAddEdit === true;
   const [pendingParameters, setPendingParameters] = useState<
     ParameterRecord[] | null
   >(null);
@@ -418,7 +426,11 @@ export function SharedDatasetEditor({
               />
               <Button
                 onClick={handleSave}
-                disabled={(!isDirty && !hasNoCommittedVersion) || saving}
+                disabled={
+                  (!isDirty && !hasNoCommittedVersion) ||
+                  saving ||
+                  !canEditDataset
+                }
                 data-testid="shared-dataset-editor-save"
               >
                 {saving ? (
@@ -478,7 +490,7 @@ export function SharedDatasetEditor({
                 caseId={dataSetId}
                 projectId={projectId}
                 parameters={editorParameters}
-                mode="shared-editor"
+                mode={canEditDataset ? "shared-editor" : "shared-readonly"}
                 rows={editorRows}
                 onRowsChange={handleRowsChange}
                 onParametersChange={handleParametersChange}

@@ -4428,6 +4428,11 @@
       "some": "{total, plural, one {Paginerend door # van de {count} gevallen in deze uitvoering, zoals gefilterd op de testuitvoering gevallijst.} other {Paginerend door # van de {count} gevallen in deze uitvoering, zoals gefilterd op de testuitvoering gevallijst.}}",
       "all": "{total, plural, =1 {Het enige geval in deze uitvoering doorpaginerend, zoals gefilterd op de testuitvoering gevallijst.} one {# geval in deze uitvoering doorpaginerend, zoals gefilterd op de testuitvoering gevallijst.} other {# gevallen in deze uitvoering doorpaginerend, zoals gefilterd op de testuitvoering gevallijst.}}"
     },
+    "completedEvidence": {
+      "hint": "Deze run is voltooid. U kunt nog steeds bestanden en koppelingen toevoegen en problemen aan koppelen. Wat al aanwezig is, kan niet worden gewijzigd of verwijderd.",
+      "attach": "Toevoegen",
+      "attached": "Gekoppeld aan de testronde"
+    },
     "distribute": {
       "title": "Toewijzingen verdelen",
       "description": "Wijs de testgevallen van deze run gelijkmatig toe aan teamleden, waarbij verwante gevallen bij elkaar blijven.",
@@ -7121,7 +7126,8 @@
         "spendLabel": "Uitgaven van deze maand",
         "spendOfBudget": "{currentSpend} van {budgetLimit}",
         "budgetPercentage": "{percentage}% van het budget gebruikt",
-        "spendReset": "De uitgaven van de huidige maand zijn gereset."
+        "spendReset": "De uitgaven van de huidige maand zijn gereset.",
+        "spendSinceReset": "Geteld sinds het reset op <date></date>. Eerder gebruik blijft in het gebruiksrapport."
       }
     },
     "prompts": {

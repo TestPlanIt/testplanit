@@ -4428,6 +4428,11 @@
       "some": "{total, plural, other {Paging through {count} of the # cases in this run, as filtered on the test run case list.}}",
       "all": "{total, plural, =1 {Paging through the only case in this run, as filtered on the test run case list.} other {Paging through all # cases in this run, as filtered on the test run case list.}}"
     },
+    "completedEvidence": {
+      "hint": "This run is completed. You can still attach files and links and link issues to it. What is already there cannot be changed or removed.",
+      "attach": "Attach",
+      "attached": "Attached to the test run"
+    },
     "distribute": {
       "title": "Distribute assignments",
       "description": "Evenly assign this run's test cases across team members, keeping related cases together.",
@@ -7121,7 +7126,8 @@
         "spendLabel": "Current Month Spend",
         "spendOfBudget": "{currentSpend} of {budgetLimit}",
         "budgetPercentage": "{percentage}% of budget used",
-        "spendReset": "Current month spend has been reset"
+        "spendReset": "Current month spend has been reset",
+        "spendSinceReset": "Counted since the reset on <date></date>. Earlier usage stays in the usage report."
       }
     },
     "prompts": {

@@ -6,7 +6,7 @@ import type { LlmIntegration, LlmProviderConfig } from "~/zenstack/models";
 import { ColumnDef } from "@/components/tables/tableFeatures";
 import { CheckCircle, Edit, Sparkles, Trash, XCircle } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useMemo, type MutableRefObject } from "react";
+import { createContext, useContext, useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { LlmProviderBadge } from "~/lib/llm/provider-styles";
 import { TestLlmIntegration } from "./TestLlmIntegration";
@@ -16,6 +16,50 @@ export interface ExtendedLlmIntegration extends LlmIntegration {
   isConnected?: boolean;
   projectLlmIntegrations?: { projectId: number }[];
   llmFeatureConfigs?: { projectId: number }[];
+}
+
+/** Current spend per integration id, for the Budget Usage column. */
+export const LlmSpendContext = createContext<Map<number, number>>(new Map());
+
+function BudgetUsageCell({
+  integrationId,
+  budget,
+}: {
+  integrationId: number;
+  budget: LlmProviderConfig["monthlyBudget"] | undefined;
+}) {
+  const usage = useContext(LlmSpendContext).get(integrationId) ?? 0;
+
+  if (!budget || Number(budget) === 0) {
+    return (
+      <span className="text-sm text-muted-foreground">
+        {`$${usage.toFixed(4)}`}
+      </span>
+    );
+  }
+
+  const percentage = (usage / Number(budget)) * 100;
+  const isOverBudget = percentage > 100;
+
+  return (
+    <div className="space-y-1">
+      <div className="text-sm" data-testid="llm-budget-usage">
+        {`$${usage.toFixed(4)} / $${Number(budget).toFixed(2)}`}
+      </div>
+      <div className="h-2 w-24 overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700">
+        <div
+          className={`h-full transition-all ${
+            isOverBudget
+              ? "bg-destructive"
+              : percentage > 80
+                ? "bg-warning"
+                : "bg-success"
+          }`}
+          style={{ width: `${Math.min(percentage, 100)}%` }}
+        />
+      </div>
+    </div>
+  );
 }
 
 export const useColumns = (
@@ -28,7 +72,6 @@ export const useColumns = (
   ) => void,
   tCommon: ReturnType<typeof useTranslations<"common">>,
   t: ReturnType<typeof useTranslations<"admin.llm">>,
-  usageByIntegrationIdRef: MutableRefObject<Map<number, number>>,
   totalIntegrations: number = 0,
   onEditIntegration?: (integration: ExtendedLlmIntegration) => void,
   onDeleteIntegration?: (integration: ExtendedLlmIntegration) => void
@@ -142,42 +185,12 @@ export const useColumns = (
         enableSorting: false,
         enableResizing: true,
         size: 180,
-        cell: ({ row }) => {
-          const budget = row.original.llmProviderConfig?.monthlyBudget;
-          const usage =
-            usageByIntegrationIdRef.current.get(row.original.id) ?? 0;
-
-          if (!budget || Number(budget) === 0) {
-            return (
-              <span className="text-sm text-muted-foreground">
-                {`$${usage.toFixed(4)}`}
-              </span>
-            );
-          }
-
-          const percentage = (usage / Number(budget)) * 100;
-          const isOverBudget = percentage > 100;
-
-          return (
-            <div className="space-y-1">
-              <div className="text-sm">
-                {`$${usage.toFixed(4)} / $${Number(budget).toFixed(2)}`}
-              </div>
-              <div className="h-2 w-24 overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700">
-                <div
-                  className={`h-full transition-all ${
-                    isOverBudget
-                      ? "bg-destructive"
-                      : percentage > 80
-                        ? "bg-warning"
-                        : "bg-success"
-                  }`}
-                  style={{ width: `${Math.min(percentage, 100)}%` }}
-                />
-              </div>
-            </div>
-          );
-        },
+        cell: ({ row }) => (
+          <BudgetUsageCell
+            integrationId={row.original.id}
+            budget={row.original.llmProviderConfig?.monthlyBudget}
+          />
+        ),
       },
       {
         id: "streamingEnabled",

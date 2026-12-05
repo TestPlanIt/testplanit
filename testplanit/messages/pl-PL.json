@@ -4428,6 +4428,11 @@
       "some": "{total, plural, one {Paging through {count} of the # case in this run, as filtered on the test run case list.} few {Paging through {count} of the # cases in this run, as filtered on the test run case list.} many {Paging through {count} of the # cases in this run, as filtered on the test run case list.} other {Paging through {count} of the # cases in this run, as filtered on the test run case list.}}",
       "all": "{total, plural, =1 {Przeglądanie jedynego przypadku w tym przebiegu, zgodnie z filtrowaniem na liście przypadków przebiegu testów.} one {Przeglądanie # przypadku w tym przebiegu, zgodnie z filtrowaniem na liście przypadków przebiegu testów.} few {Przeglądanie # przypadków w tym przebiegu, zgodnie z filtrowaniem na liście przypadków przebiegu testów.} many {Przeglądanie # przypadków w tym przebiegu, zgodnie z filtrowaniem na liście przypadków przebiegu testów.} other {Przeglądanie wszystkich # przypadków w tym przebiegu, zgodnie z filtrowaniem na liście przypadków przebiegu testów.}}"
     },
+    "completedEvidence": {
+      "hint": "Ten przebieg jest zakończony. Możesz nadal dołączać pliki i linki oraz łączyć problemy z nim. To, co już tam jest, nie może być zmieniane ani usuwane.",
+      "attach": "Dołącz",
+      "attached": "Dołączone do przebiegu testów"
+    },
     "distribute": {
       "title": "Rozdziel przypisania",
       "description": "Równo przypisz przypadki testowe tego przebiegu między członków zespołu, zachowując powiązane przypadki razem.",
@@ -7121,7 +7126,8 @@
         "spendLabel": "Wydatki w bieżącym miesiącu",
         "spendOfBudget": "{currentSpend} z {budgetLimit}",
         "budgetPercentage": "{percentage}% wykorzystanego budżetu",
-        "spendReset": "Wydatki z bieżącego miesiąca zostały zresetowane"
+        "spendReset": "Wydatki z bieżącego miesiąca zostały zresetowane",
+        "spendSinceReset": "Liczony od czasu resetowania na <date></date>. Wcześniejsze użycie pozostaje w raporcie użycia."
       }
     },
     "prompts": {

@@ -373,6 +373,29 @@ describe("LlmManager", () => {
       expect(adapter).toBeDefined();
     });
 
+    it.each(["OPENAI", "ANTHROPIC", "GEMINI", "DEEPSEEK"])(
+      "should refuse a blocked private URL for %s instead of using the official one",
+      async (provider) => {
+        const original = process.env.ALLOWED_PRIVATE_HOSTS;
+        process.env.ALLOWED_PRIVATE_HOSTS = "";
+
+        mockDb.llmIntegration.findUnique.mockResolvedValue({
+          ...mockLlmIntegration,
+          provider,
+          credentials: {
+            apiKey: "gateway-key",
+            baseUrl: "http://10.20.30.40:4000/v1",
+          },
+        });
+
+        await expect(manager.getAdapter(1)).rejects.toThrow(
+          "Blocked private/internal URL"
+        );
+
+        process.env.ALLOWED_PRIVATE_HOSTS = original;
+      }
+    );
+
     it("should throw for Ollama adapter with localhost URL when not in ALLOWED_PRIVATE_HOSTS", async () => {
       const original = process.env.ALLOWED_PRIVATE_HOSTS;
       process.env.ALLOWED_PRIVATE_HOSTS = "";
@@ -494,6 +517,47 @@ describe("LlmManager", () => {
           error: "API error",
         }),
       });
+    });
+
+    it("records how long the provider took, for a success and for a failure", async () => {
+      mockDb.llmIntegration.findUnique.mockResolvedValue(mockLlmIntegration);
+      mockDb.llmProviderConfig.findUnique.mockResolvedValue(
+        mockLlmIntegration.llmProviderConfig
+      );
+      mockDb.llmUsage.create.mockResolvedValue({});
+      const adapter = await manager.getAdapter(1);
+      const answer = await adapter.chat({
+        messages: [{ role: "user", content: "Hello" }],
+        userId: "user-123",
+        feature: "test",
+      });
+      const request: LlmRequest = {
+        messages: [{ role: "user", content: "Hello" }],
+        userId: "user-123",
+        feature: "test",
+      };
+      const wait = (ms: number) =>
+        new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+      vi.spyOn(adapter, "chat").mockImplementationOnce(async () => {
+        await wait(40);
+        return answer;
+      });
+      await manager.chat(1, request);
+      const succeeded = mockDb.llmUsage.create.mock.calls.at(-1)?.[0].data;
+      expect(succeeded.success).toBe(true);
+      expect(succeeded.latency).toBeGreaterThanOrEqual(35);
+      expect(succeeded.latency).toBeLessThan(2000);
+
+      vi.spyOn(adapter, "chat").mockImplementationOnce(async () => {
+        await wait(40);
+        throw new Error("API error");
+      });
+      await expect(manager.chat(1, request)).rejects.toThrow("API error");
+      const failed = mockDb.llmUsage.create.mock.calls.at(-1)?.[0].data;
+      expect(failed.success).toBe(false);
+      expect(failed.latency).toBeGreaterThanOrEqual(35);
+      expect(failed.latency).toBeLessThan(2000);
     });
   });
 

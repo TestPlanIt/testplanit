@@ -90,6 +90,8 @@ When you're satisfied with the selections:
 
 1. Review the summary showing how many tags will be applied
 2. Click **Apply** to save the selected tags to their respective items
+
+A completed test run is frozen, its tags included. Suggestions for a completed run are left out when you apply; the rest are applied. To tag a run, apply its suggestions before it is completed.
 3. Existing tags are connected to the items
 4. New tags are created only when **Allow creating new tags** is enabled
 

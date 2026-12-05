@@ -39,6 +39,7 @@ const createTestConfig = (
     isDefault: false,
     settings: null,
     budgetAlertResetAt: null,
+    spendResetAt: null,
     createdAt: new Date(),
     updatedAt: new Date(),
   },

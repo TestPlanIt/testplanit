@@ -753,6 +753,30 @@ describe("Test Results Import API Route", () => {
       );
       expect(baseDb.jUnitTestResult.create).not.toHaveBeenCalled();
     });
+
+    // The route writes through the unrestricted client, so the completed-run
+    // lock in the access rules does not reach it.
+    it("refuses to append to a completed run", async () => {
+      (baseDb.testRuns.findUnique as any).mockResolvedValue({
+        ...mockTestRun,
+        isCompleted: true,
+      });
+
+      const events = await readSseResponse(
+        await importInto({ testRunId: "42" })
+      );
+
+      const refusal = events.find((e) => "error" in e) as
+        | { error: string; code?: string }
+        | undefined;
+      expect(refusal?.code).toBe("RUN_COMPLETED");
+      expect(refusal?.error).toBe(
+        "This test run is completed and can no longer be modified"
+      );
+      expect(baseDb.jUnitTestSuite.create).not.toHaveBeenCalled();
+      expect(baseDb.jUnitTestResult.create).not.toHaveBeenCalled();
+      expect(baseDb.testRunCases.upsert).not.toHaveBeenCalled();
+    });
   });
 
   describe("SSE Stream Response", () => {

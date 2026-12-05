@@ -52,6 +52,7 @@ import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import * as z from "zod/v4";
+import { DateFormatter } from "@/components/DateFormatter";
 import { getBillingPeriodStart } from "~/lib/utils/billingPeriod";
 import { apiFetch } from "~/lib/basePath";
 
@@ -182,8 +183,6 @@ export function EditLlmIntegration({
     useClientQueries(schema).llmIntegration.useUpdate();
   const { mutateAsync: updateLlmProviderConfig } =
     useClientQueries(schema).llmProviderConfig.useUpdate();
-  const { mutateAsync: deleteManyLlmUsage } =
-    useClientQueries(schema).llmUsage.useDeleteMany();
   const [testingConnection, setTestingConnection] = useState(false);
   // What may be shown of the stored credentials: the key never reaches the
   // browser, only whether one is set.
@@ -228,6 +227,9 @@ export function EditLlmIntegration({
   const provider = form.watch("provider");
   const apiKey = form.watch("apiKey");
   const endpoint = form.watch("endpoint");
+  // A key left blank means the stored one, for the provider it was saved for.
+  const canTestWithStoredKey =
+    storedCredentials?.hasApiKey === true && provider === integration?.provider;
   const watchedBudget = form.watch("monthlyBudget");
   const watchedModel = form.watch("defaultModel");
   const watchedDeploymentName = form.watch("deploymentName");
@@ -360,7 +362,7 @@ export function EditLlmIntegration({
     if (
       ["OPENAI", "ANTHROPIC", "GEMINI", "DEEPSEEK"].includes(provider) &&
       !apiKey &&
-      !storedCredentials?.hasApiKey
+      !canTestWithStoredKey
     ) {
       return;
     }
@@ -376,7 +378,14 @@ export function EditLlmIntegration({
     }, 1000); // 1 second delay
 
     return () => clearTimeout(timeoutId);
-  }, [apiKey, endpoint, provider, open, storedCredentials]);
+  }, [
+    apiKey,
+    endpoint,
+    provider,
+    open,
+    storedCredentials,
+    canTestWithStoredKey,
+  ]);
 
   // The stored endpoint, and whether a key is set, for this integration.
   useEffect(() => {
@@ -650,28 +659,36 @@ export function EditLlmIntegration({
     }
   };
 
+  // The last spend reset, when it falls inside the current billing period:
+  // spend is then counted from it, not from the period's start.
+  const [spendResetAt, setSpendResetAt] = useState<Date | null>(null);
+  useEffect(() => {
+    const stored = integration?.llmProviderConfig?.spendResetAt;
+    setSpendResetAt(stored ? new Date(stored) : null);
+  }, [integration?.id, integration?.llmProviderConfig?.spendResetAt]);
+  const spendCountedSince =
+    spendResetAt &&
+    spendResetAt >
+      getBillingPeriodStart(
+        integration?.llmProviderConfig?.billingPeriodStartDay ?? 1
+      )
+      ? spendResetAt
+      : null;
+
   const handleResetSpend = async () => {
-    if (!integration?.id) return;
+    if (!integration?.id || !integration.llmProviderConfig) return;
 
     setResettingSpend(true);
     try {
-      const periodStartDay =
-        integration.llmProviderConfig?.billingPeriodStartDay ?? 1;
-      const periodStart = getBillingPeriodStart(periodStartDay);
-
-      await deleteManyLlmUsage({
-        where: {
-          llmIntegrationId: integration.id,
-          createdAt: { gte: periodStart },
-        },
+      // A reset moves the moment spend counts from. The usage records stay:
+      // they are the trace of what was sent to the model. Spend starts over,
+      // so the AI budget alerts may fire again.
+      const now = new Date();
+      await updateLlmProviderConfig({
+        where: { id: integration.llmProviderConfig.id },
+        data: { spendResetAt: now, budgetAlertResetAt: now },
       });
-      // Spend starts over, so the AI budget alerts may fire again.
-      if (integration.llmProviderConfig) {
-        await updateLlmProviderConfig({
-          where: { id: integration.llmProviderConfig.id },
-          data: { budgetAlertResetAt: new Date() },
-        });
-      }
+      setSpendResetAt(now);
 
       toast.success(tBudgetAlert("spendReset"));
     } catch (error: any) {
@@ -1314,6 +1331,18 @@ export function EditLlmIntegration({
                                   </Button>
                                 </div>
                               </div>
+                              {spendCountedSince && (
+                                <p
+                                  className="text-right text-xs text-muted-foreground"
+                                  data-testid="llm-spend-since-reset"
+                                >
+                                  {tBudgetAlert.rich("spendSinceReset", {
+                                    date: () => (
+                                      <DateFormatter date={spendCountedSince} />
+                                    ),
+                                  })}
+                                </p>
+                              )}
                             </div>
                           );
                         })()}
@@ -1429,7 +1458,9 @@ export function EditLlmIntegration({
                   disabled={
                     testingConnection ||
                     !form.watch("name") ||
-                    (provider !== "OLLAMA" && !form.watch("apiKey"))
+                    (provider !== "OLLAMA" &&
+                      !form.watch("apiKey") &&
+                      !canTestWithStoredKey)
                   }
                 >
                   {testingConnection && (
