@@ -46,9 +46,9 @@ PASSWORDLESS_DEVICE_BOUND=false
 
 Requirements for the default flow to take effect:
 
-- The Magic Link SSO provider is enabled (Admin → SSO) and the
-  `EMAIL_SERVER_*` / `EMAIL_FROM` variables are configured. When Magic Link
-  isn't available, this flag has no effect.
+- The Magic Link provider is enabled (Admin → Authentication →
+  Authentication) and the `EMAIL_SERVER_*` / `EMAIL_FROM` variables are
+  configured. When Magic Link isn't available, this flag has no effect.
 - The `PendingAuth` table exists. It is created by the standard schema
   migration and is purely additive, so no data migration is involved.
 
@@ -61,9 +61,10 @@ anything other than `false`).
 
 ## Self-registration
 
-When **Register through Magic Link** is on (Admin → SSO → Registration
-Settings, see [Single Sign-On](./sso.md#register-through-magic-link)), an
-address with no account gets the same email as an existing user, with a
+When **Register through Magic Link** is on (Admin → Authentication →
+Authentication → Registration Settings, see
+[Single Sign-On](./sso.md#register-through-magic-link)), an address with no
+account gets the same email as an existing user, with a
 closing line saying that no account has been created yet. Opening the link or
 entering the code creates the account and signs the person in. Requests are
 answered the same way whether or not an account exists.
@@ -80,10 +81,10 @@ While the switch is on, each IP address may also make 5 sign-in requests an
 hour, on top of the existing per-minute limits. Requests over it are refused
 with "too many requests".
 
-| Variable                             | Default | Description                                                         |
-| ------------------------------------ | ------- | ------------------------------------------------------------------- |
-| `PASSWORDLESS_IP_LIMIT_PER_HOUR`     | `5`     | Sign-in requests per IP address per hour.                           |
-| `PASSWORDLESS_SEND_CEILING_PER_HOUR` | `200`   | Emails to addresses with no account, per tenant per hour.           |
+| Variable                             | Default | Description                                               |
+| ------------------------------------ | ------- | --------------------------------------------------------- |
+| `PASSWORDLESS_IP_LIMIT_PER_HOUR`     | `5`     | Sign-in requests per IP address per hour.                 |
+| `PASSWORDLESS_SEND_CEILING_PER_HOUR` | `200`   | Emails to addresses with no account, per tenant per hour. |
 
 The limits are kept in Valkey. Without Valkey each app instance keeps its own
 counts in memory.

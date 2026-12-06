@@ -128,13 +128,13 @@ Toggle to enable/disable Magic Link authentication. When enabled, users can sign
 
 1. Configure email server settings via environment variables:
 
-```bash
-EMAIL_SERVER_HOST=smtp.example.com
-EMAIL_SERVER_PORT=587
-EMAIL_SERVER_USER=your-smtp-username
-EMAIL_SERVER_PASSWORD=your-smtp-password
-EMAIL_FROM=noreply@example.com
-```
+   ```bash
+   EMAIL_SERVER_HOST=smtp.example.com
+   EMAIL_SERVER_PORT=587
+   EMAIL_SERVER_USER=your-smtp-username
+   EMAIL_SERVER_PASSWORD=your-smtp-password
+   EMAIL_FROM=noreply@example.com
+   ```
 
 2. In TestPlanIt, go to `/admin/sso`
 3. The Magic Link option will show as "Configured" if email settings are present
@@ -275,7 +275,7 @@ The switch can be turned on only when all of these are true; otherwise it is dis
 Accounts created this way:
 
 - must pass the [email domain restrictions](#email-domain-restrictions)
-- get the [default access level](#default-access-level) and the default role. With **No Access**, a new user sees no projects until an administrator grants access.
+- get the [default access level](#default-access-level) and the default role. With **None**, a new user sees no projects until an administrator grants access.
 - have no password, cannot add a passkey, and sign in with Magic Link, or with Google, Apple or Microsoft when the same address is used there
 - start with the part of the address before the `@` as their name. The first-visit preferences dialog on the home page lets them enter their name.
 
@@ -285,7 +285,7 @@ With the switch on, sign-in emails to addresses with no account are limited. See
 
 #### Default Access Level
 
-The **Default Access Level** setting is the system access level given to users when they register. It defaults to **No Access**: new users cannot access the system until an administrator grants access. The options are No Access, User, Project Admin, and Admin.
+The **Default Access Level** setting is the system access level given to users when they register. It defaults to **None**: new users cannot access the system until an administrator grants access. The options are None, User, Project Admin, and Admin.
 
 #### Require Email Verification
 
