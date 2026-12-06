@@ -1181,7 +1181,14 @@
         "checkEmail": "Überprüfen Sie Ihre E-Mails",
         "success": "Wir haben Ihnen einen Anmeldelink an {email} gesendet, falls Sie ein Konto besitzen. Klicken Sie auf den Link in der E-Mail, um sich anzumelden.",
         "error": "Der magische Link konnte nicht gesendet werden. Bitte versuchen Sie es erneut.",
-        "backToSignIn": "Zurück zur Anmeldeseite"
+        "backToSignIn": "Zurück zur Anmeldeseite",
+        "continueWithEmail": "Mit E-Mail fortfahren",
+        "descriptionSelfRegistration": "Geben Sie Ihre E-Mail-Adresse ein und wir senden Ihnen einen Link und einen Code zum Fortfahren. Kein Passwort erforderlich.",
+        "sentLinkAndCode": "Wir haben einen Link und einen Code an {email} gesendet. Öffnen Sie den Link oder geben Sie den Code ein, um fortzufahren.",
+        "resend": "E-Mail erneut senden",
+        "resendIn": "{seconds, plural, one {Erneut senden in # Sekunde} other {Erneut senden in # Sekunden}}",
+        "useDifferentEmail": "Andere E-Mail verwenden",
+        "stillNothing": "Immer noch keine E-Mail? Überprüfen Sie Ihren Spam-Ordner oder verwenden Sie eine andere Anmeldemethode."
       },
       "passwordless": {
         "waitingInstructions": "Klicken Sie auf den Link in der E-Mail, um sich in diesem Browser anzumelden, oder geben Sie den Code aus der E-Mail unten ein.",
@@ -5519,7 +5526,10 @@
         "emailServerNotConfigured": "E-Mail-Verifizierung kann nicht aktiviert werden: Der E-Mail-Server ist nicht konfiguriert.",
         "openRegistrationEnabled": "Die Selbstregistrierung ist jetzt aktiviert.",
         "openRegistrationDisabled": "Die Selbstregistrierung ist jetzt deaktiviert.",
-        "openRegistrationUpdateFailed": "Die Aktualisierung der Selbstregistrierungseinstellungen ist fehlgeschlagen."
+        "openRegistrationUpdateFailed": "Die Aktualisierung der Selbstregistrierungseinstellungen ist fehlgeschlagen.",
+        "magicLinkRegistrationEnabled": "Registrierung über Magic Link aktiviert",
+        "magicLinkRegistrationDisabled": "Registrierung über Magic Link deaktiviert",
+        "magicLinkRegistrationUpdateFailed": "Fehler beim Aktualisieren der Magic Link-Registrierungseinstellung"
       },
       "dialogs": {
         "googleOAuth": {
@@ -5624,6 +5634,13 @@
         "allowOpenRegistration": {
           "title": "Selbstregistrierung zulassen",
           "description": "Wenn diese Funktion deaktiviert ist, können sich neue Benutzer weder direkt registrieren noch ein Konto per SSO erstellen. Bestehende Benutzer können sich weiterhin anmelden."
+        },
+        "magicLinkRegistration": {
+          "title": "Über Magic Link registrieren",
+          "needsOpenRegistration": "Aktivieren Sie \"Selbstregistrierung zulassen\", um dies zu verwenden.",
+          "needsMagicLink": "Aktivieren Sie den Magic Link-Anmeldeanbieter, um dies zu verwenden.",
+          "needsEmailServer": "Der E-Mail-Server ist nicht konfiguriert, daher kann kein Anmeldecode gesendet werden.",
+          "needsDeviceBound": "Nicht verfügbar, wenn PASSWORDLESS_DEVICE_BOUND auf false gesetzt ist."
         }
       },
       "errors": {
@@ -7450,6 +7467,7 @@
         "userRegisteredTitle": "Neue Benutzerregistrierung",
         "userRegisteredMessageSso": "{userName} ({userEmail}) hat sich über SSO registriert",
         "userRegisteredMessageForm": "{userName} ({userEmail}) hat sich über das Anmeldeformular registriert",
+        "userRegisteredMessageMagicLink": "{userName} ({userEmail}) hat sich über Magic Link registriert",
         "viewUserList": "Benutzerliste anzeigen",
         "newReleaseTitle": "TestPlanIt {version} ist verfügbar",
         "newReleaseMessage": "Sie führen {version} aus. Lesen Sie die Versionshinweise vor dem Upgrade.",
@@ -7574,7 +7592,9 @@
         "reviewDecisionRevertedEmailMessage": "{actorName} machte ihre Entscheidung zu {entityLabel} \"{entityName}\" im Projekt \"{projectName}\" rückgängig — es wartet wieder auf Überprüfung.",
         "reviewDecisionRevertedTitle": "Überprüfungsentscheidung rückgängig gemacht",
         "reviewDecisionRevertedActionOther": "machte {deciderName}s Entscheidung rückgängig zu",
-        "reviewDecisionRevertedEmailMessageOther": "{actorName} machte {deciderName}s Entscheidung zu {entityLabel} \"{entityName}\" im Projekt \"{projectName}\" rückgängig — es wartet wieder auf Überprüfung"
+        "reviewDecisionRevertedEmailMessageOther": "{actorName} machte {deciderName}s Entscheidung zu {entityLabel} \"{entityName}\" im Projekt \"{projectName}\" rückgängig — es wartet wieder auf Überprüfung",
+        "magicLinkSendCeilingTitle": "Magic Link-Registrierungs-E-Mails angehalten",
+        "magicLinkSendCeilingMessage": "Anmelde-E-Mails an Adressen ohne Konto haben das Limit von {ceiling, number} pro Stunde erreicht. Neue Adressen erhalten keine E-Mail, bis die Stunde endet. Bestehende Konten sind nicht betroffen. Falls Sie diese vielen Registrierungen nicht erwartet haben, könnte jemand das Anmeldeformular zum Versenden von E-Mails verwenden. Das Limit wird mit PASSWORDLESS_SEND_CEILING_PER_HOUR festgelegt."
       }
     },
     "issues": {
@@ -8227,6 +8247,7 @@
     "ssoPasskeys": "## Passkeys\nBenutzer mit einem Passwort können Passkeys zu ihrem Profil hinzufügen und sich mit dem Fingerabdruck, dem Gesicht oder der PIN ihres Geräts anmelden. Eine Passkey-Anmeldung zählt als Zwei-Faktor-Authentifizierung.\n\nPasskeys erfordern, dass die Anwendung über HTTPS (oder auf localhost) bereitgestellt wird; andernfalls wird in dieser Zeile \"Nicht konfiguriert\" angezeigt. Sie sind nicht verfügbar, während \"Force SSO Login\" aktiviert ist.",
     "ssoRegistration": "## Registrierungseinstellungen\nLegen Sie fest, wer sich für neue Konten registrieren kann.",
     "ssoAllowRegistration": "## Selbstregistrierung zulassen\nWenn diese Funktion deaktiviert ist, können sich neue Benutzer weder direkt registrieren noch ein Konto per SSO erstellen. Bestehende Benutzer können sich weiterhin anmelden.",
+    "ssoMagicLinkRegistration": "## Über Magic Link registrieren\nEine E-Mail-Adresse ohne Konto kann sich durch Anmeldung mit Magic Link registrieren. Das Konto wird nur erstellt, wenn die Person den per E-Mail gesendeten Link öffnet oder den Code eingibt. Niemand erhält ein Konto für eine Adresse, die er nicht kontrolliert.\n\nNeue Konten erhalten die unten angegebene Standard-Zugriffsstufe. Mit **Kein Zugriff** werden keine Projekte angezeigt, bis ein Administrator Zugriff gewährt.\n\nE-Mails an Adressen ohne Konto sind pro Adresse und pro Stunde begrenzt.",
     "ssoDefaultAccess": "## Standardzugriffsebene\nDie Systemzugriffsebene, die neuen Benutzern bei der Registrierung zugewiesen wird.",
     "ssoRequireEmailVerification": "## E-Mail-Verifizierung erforderlich\nBenutzer müssen ihre E-Mail-Adresse bestätigen, bevor sie auf das System zugreifen können.",
     "ssoRestrictDomains": "## E-Mail-Domänen einschränken\nNur Registrierungen von bestimmten E-Mail-Domänen zulassen.",
@@ -10210,7 +10231,9 @@
     "passwordless": {
       "codeIntro": "Öffnen Sie dies auf einem anderen Gerät? Geben Sie diesen Code auf dem Anmeldebildschirm ein, auf dem Sie den Link angefordert haben:",
       "deviceNotice": "Dieser Link meldet Sie in dem Browser an, in dem Sie ihn angefordert haben. Wenn Sie ihn anderswo öffnen, wird Ihnen der obige Code angezeigt, den Sie in Ihrem ursprünglichen Fenster eingeben können.",
-      "textBody": "Bei TestPlanIt anmelden\n\nKlicken Sie auf den folgenden Link, um sich anzumelden:\n{url}\n\nÖffnen Sie dies auf einem anderen Gerät? Geben Sie diesen Code auf dem Anmeldebildschirm ein, auf dem Sie den Link angefordert haben: {code}\n\nWenn Sie diese E-Mail nicht angefordert haben, können Sie sie ignorieren."
+      "textBody": "Bei TestPlanIt anmelden\n\nKlicken Sie auf den folgenden Link, um sich anzumelden:\n{url}\n\nÖffnen Sie dies auf einem anderen Gerät? Geben Sie diesen Code auf dem Anmeldebildschirm ein, auf dem Sie den Link angefordert haben: {code}\n\nWenn Sie diese E-Mail nicht angefordert haben, können Sie sie ignorieren.",
+      "newAddressNotice": "Jemand hat versucht, sich bei TestPlanIt mit dieser E-Mail-Adresse anzumelden. Falls Sie das nicht waren, ignorieren Sie diese E-Mail: Es wurde kein Konto erstellt.",
+      "newAddressTextBody": "Melden Sie sich bei TestPlanIt an\n\nKlicken Sie auf den folgenden Link, um sich anzumelden:\n{url}\n\nÖffnen Sie dies auf einem anderen Gerät? Geben Sie diesen Code auf dem Anmeldebildschirm ein, auf dem Sie den Link angefordert haben: {code}\n\nJemand hat versucht, sich bei TestPlanIt mit dieser E-Mail-Adresse anzumelden. Falls Sie das nicht waren, ignorieren Sie diese E-Mail: Es wurde kein Konto erstellt."
     }
   },
   "comments": {

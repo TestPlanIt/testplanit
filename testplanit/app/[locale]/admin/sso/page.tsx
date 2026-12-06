@@ -132,6 +132,8 @@ export default function SSOAdminPage() {
 
   // Magic Link state
   const [magicLinkConfigured, setMagicLinkConfigured] = useState(false);
+  // Registration through Magic Link needs the device-bound sign-in code flow
+  const [passwordlessDeviceBound, setPasswordlessDeviceBound] = useState(true);
 
   // Passkey state: whether the application's address can host passkeys
   const [passkeyConfigured, setPasskeyConfigured] = useState(false);
@@ -229,6 +231,7 @@ export default function SSOAdminPage() {
           setMagicLinkConfigured(data.configured);
           // Email server configuration status is the same as magic link status
           setIsEmailServerConfigured(data.configured);
+          setPasswordlessDeviceBound(data.deviceBound !== false);
         }
       } catch (error) {
         console.error("Failed to check Magic Link configuration:", error);
@@ -277,6 +280,8 @@ export default function SSOAdminPage() {
         ...prev,
         allowOpenRegistration:
           registrationSettings.allowOpenRegistration ?? true,
+        allowMagicLinkRegistration:
+          registrationSettings.allowMagicLinkRegistration ?? false,
         allowPasskeys: registrationSettings.allowPasskeys ?? true,
       }));
     }
@@ -757,6 +762,50 @@ export default function SSOAdminPage() {
     }
   };
 
+  const handleToggleMagicLinkRegistration = async (enabled: boolean) => {
+    setToggleState((prev) => ({
+      ...prev,
+      allowMagicLinkRegistration: enabled,
+    }));
+    try {
+      await upsertSettings({
+        where: {
+          id: registrationSettings?.id ?? "default-registration-settings",
+        },
+        create: {
+          id: "default-registration-settings",
+          allowMagicLinkRegistration: enabled,
+        },
+        update: { allowMagicLinkRegistration: enabled },
+      });
+      toast.success(
+        enabled
+          ? t("admin.sso.messages.magicLinkRegistrationEnabled")
+          : t("admin.sso.messages.magicLinkRegistrationDisabled")
+      );
+      void refetchSettings();
+    } catch {
+      setToggleState((prev) => ({
+        ...prev,
+        allowMagicLinkRegistration: !enabled,
+      }));
+      toast.error(t("admin.sso.messages.magicLinkRegistrationUpdateFailed"));
+    }
+  };
+
+  // Why registration through Magic Link cannot work yet, if it cannot.
+  const magicLinkRegistrationBlocker = !(
+    toggleState.allowOpenRegistration ?? true
+  )
+    ? t("admin.sso.registration.magicLinkRegistration.needsOpenRegistration")
+    : !toggleState[SsoProviderType.MAGIC_LINK]
+      ? t("admin.sso.registration.magicLinkRegistration.needsMagicLink")
+      : !isEmailServerConfigured
+        ? t("admin.sso.registration.magicLinkRegistration.needsEmailServer")
+        : !passwordlessDeviceBound
+          ? t("admin.sso.registration.magicLinkRegistration.needsDeviceBound")
+          : null;
+
   const handleToggleDomainRestriction = async (enabled: boolean) => {
     try {
       await upsertSettings({
@@ -1181,6 +1230,40 @@ export default function SSOAdminPage() {
               </Label>
               <HelpPopover helpKey="ssoAllowRegistration" />
             </div>
+          </div>
+
+          {/* Registration through Magic Link */}
+          <div className="space-y-2 ps-11">
+            <div className="flex items-center gap-2">
+              <Switch
+                id="sso-magic-link-registration"
+                data-testid="sso-magic-link-registration-switch"
+                checked={
+                  !magicLinkRegistrationBlocker &&
+                  (toggleState.allowMagicLinkRegistration ?? false)
+                }
+                onCheckedChange={handleToggleMagicLinkRegistration}
+                disabled={magicLinkRegistrationBlocker !== null}
+                className="mt-0.5"
+              />
+              <div className="flex flex-1 items-center gap-2">
+                <Label
+                  htmlFor="sso-magic-link-registration"
+                  className="cursor-pointer"
+                >
+                  {t("admin.sso.registration.magicLinkRegistration.title")}
+                </Label>
+                <HelpPopover helpKey="ssoMagicLinkRegistration" />
+              </div>
+            </div>
+            {magicLinkRegistrationBlocker && ssoProviders !== undefined && (
+              <p
+                className="ps-11 text-sm text-muted-foreground"
+                data-testid="sso-magic-link-registration-blocker"
+              >
+                {magicLinkRegistrationBlocker}
+              </p>
+            )}
           </div>
 
           {/* Default Access Level Setting */}

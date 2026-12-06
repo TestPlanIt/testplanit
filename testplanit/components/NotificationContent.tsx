@@ -431,7 +431,9 @@ export function NotificationContent({
       const messageKey =
         data.registrationMethod === "sso"
           ? "userRegisteredMessageSso"
-          : "userRegisteredMessageForm";
+          : data.registrationMethod === "magicLink"
+            ? "userRegisteredMessageMagicLink"
+            : "userRegisteredMessageForm";
       return (
         <div className="space-y-2">
           <h4 className="text-sm font-medium">{t("userRegisteredTitle")}</h4>
@@ -659,12 +661,23 @@ export function NotificationContent({
   ) {
     const hasRichContent = notification.data?.richContent;
     const hasHtmlContent = notification.data?.htmlContent;
+    const isSendCeilingAlert =
+      notification.data?.alert === "magicLinkSendCeiling" &&
+      typeof notification.data?.ceiling === "number";
+    const title = isSendCeilingAlert
+      ? t("magicLinkSendCeilingTitle")
+      : notification.title;
+    const message = isSendCeilingAlert
+      ? t("magicLinkSendCeilingMessage", {
+          ceiling: notification.data.ceiling,
+        })
+      : notification.message;
 
     return (
       <div className="space-y-2">
         <div className="-mt-1 flex items-start gap-2">
           <Megaphone className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-          <h4 className="text-sm font-medium">{notification.title}</h4>
+          <h4 className="text-sm font-medium">{title}</h4>
         </div>
         <div className="space-y-1">
           {hasHtmlContent ? (
@@ -683,9 +696,7 @@ export function NotificationContent({
               />
             </div>
           ) : (
-            <p className="text-sm text-muted-foreground">
-              {notification.message}
-            </p>
+            <p className="text-sm text-muted-foreground">{message}</p>
           )}
           {notification.data?.sentByName && (
             <p className="mt-2 text-xs text-muted-foreground">

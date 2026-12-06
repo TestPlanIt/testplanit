@@ -235,6 +235,20 @@ const processor = async (job: Job) => {
           notification.type === "SYSTEM_ANNOUNCEMENT" ||
           notification.type === "WHATS_NEW"
         ) {
+          if (
+            data.alert === "magicLinkSendCeiling" &&
+            typeof data.ceiling === "number"
+          ) {
+            translatedTitle = await getServerTranslation(
+              userLocale,
+              "components.notifications.content.magicLinkSendCeilingTitle"
+            );
+            translatedMessage = await getServerTranslation(
+              userLocale,
+              "components.notifications.content.magicLinkSendCeilingMessage",
+              { ceiling: data.ceiling }
+            );
+          }
           // For system announcements, check if we have rich content or raw HTML
           if (data.htmlContent) {
             // Use raw HTML content (e.g., from upgrade notifications)
@@ -280,7 +294,9 @@ const processor = async (job: Job) => {
             userLocale,
             data.registrationMethod === "sso"
               ? "components.notifications.content.userRegisteredMessageSso"
-              : "components.notifications.content.userRegisteredMessageForm",
+              : data.registrationMethod === "magicLink"
+                ? "components.notifications.content.userRegisteredMessageMagicLink"
+                : "components.notifications.content.userRegisteredMessageForm",
             {
               userName: data.newUserName ?? "",
               userEmail: data.newUserEmail ?? "",

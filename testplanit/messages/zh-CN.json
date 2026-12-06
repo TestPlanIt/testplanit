@@ -1181,7 +1181,14 @@
         "checkEmail": "请查看您的电子邮件",
         "success": "如果您有账户，我们已向您的邮箱 {email} 发送了一个魔法链接。点击邮件中的链接即可登录。",
         "error": "发送魔法链接失败，请重试。",
-        "backToSignIn": "返回登录页面"
+        "backToSignIn": "返回登录页面",
+        "continueWithEmail": "继续使用邮箱",
+        "descriptionSelfRegistration": "输入您的邮箱地址，我们将发送给您一个链接和代码以继续。无需密码。",
+        "sentLinkAndCode": "我们已将链接和代码发送到 {email}。打开链接或输入代码以继续。",
+        "resend": "重新发送邮件",
+        "resendIn": "{seconds, plural, one {# 秒后重新发送} other {# 秒后重新发送}}",
+        "useDifferentEmail": "使用其他邮箱",
+        "stillNothing": "仍未收到邮件？请检查垃圾箱，或使用其他方式登录。"
       },
       "passwordless": {
         "waitingInstructions": "点击电子邮件中的链接以从此浏览器登录，或在下方输入电子邮件中的代码。",
@@ -5519,7 +5526,10 @@
         "emailServerNotConfigured": "无法启用电子邮件验证：电子邮件服务器未配置",
         "openRegistrationEnabled": "自助注册功能现已启用。",
         "openRegistrationDisabled": "自助注册功能现已关闭",
-        "openRegistrationUpdateFailed": "更新自助注册设置失败"
+        "openRegistrationUpdateFailed": "更新自助注册设置失败",
+        "magicLinkRegistrationEnabled": "通过魔法链接注册已启用",
+        "magicLinkRegistrationDisabled": "通过魔法链接注册已禁用",
+        "magicLinkRegistrationUpdateFailed": "更新魔法链接注册设置失败"
       },
       "dialogs": {
         "googleOAuth": {
@@ -5624,6 +5634,13 @@
         "allowOpenRegistration": {
           "title": "允许自助注册",
           "description": "禁用此功能后，新用户无法直接注册或通过单点登录 (SSO) 创建帐户。现有用户仍然可以登录。"
+        },
+        "magicLinkRegistration": {
+          "title": "通过魔法链接注册",
+          "needsOpenRegistration": "启用允许自助注册以使用此功能。",
+          "needsMagicLink": "启用魔法链接登录提供商以使用此功能。",
+          "needsEmailServer": "未配置电子邮件服务器，因此无法发送登录代码。",
+          "needsDeviceBound": "当 PASSWORDLESS_DEVICE_BOUND 设置为 false 时不可用。"
         }
       },
       "errors": {
@@ -7450,6 +7467,7 @@
         "userRegisteredTitle": "新用户注册",
         "userRegisteredMessageSso": "{userName} ({userEmail}) 已通过 SSO 注册",
         "userRegisteredMessageForm": "{userName} ({userEmail}) 已通过注册表单注册",
+        "userRegisteredMessageMagicLink": "{userName} ({userEmail}) 已通过魔法链接注册",
         "viewUserList": "查看用户列表",
         "newReleaseTitle": "TestPlanIt {version} 可用",
         "newReleaseMessage": "你正在运行 {version}。升级前请查看发行说明。",
@@ -7574,7 +7592,9 @@
         "reviewDecisionRevertedEmailMessage": "{actorName} 恢复了他们对项目 \"{projectName}\" 中的 {entityLabel} \"{entityName}\" 的决定 — 它现在等待审核。",
         "reviewDecisionRevertedTitle": "审核决定已恢复",
         "reviewDecisionRevertedActionOther": "恢复了 {deciderName} 对以下内容的决定",
-        "reviewDecisionRevertedEmailMessageOther": "{actorName} 恢复了 {deciderName} 对项目 \"{projectName}\" 中的 {entityLabel} \"{entityName}\" 的决定 — 它现在等待审核。"
+        "reviewDecisionRevertedEmailMessageOther": "{actorName} 恢复了 {deciderName} 对项目 \"{projectName}\" 中的 {entityLabel} \"{entityName}\" 的决定 — 它现在等待审核。",
+        "magicLinkSendCeilingTitle": "魔法链接注册邮件已暂停",
+        "magicLinkSendCeilingMessage": "发送到无账户地址的登录邮件达到每小时 {ceiling, number} 的限制。新地址在该小时结束前不会收到邮件；现有账户不受影响。如果您未预料到这么多注册，可能有人在使用登录表单发送邮件。此限制由 PASSWORDLESS_SEND_CEILING_PER_HOUR 设置。"
       }
     },
     "issues": {
@@ -8227,6 +8247,7 @@
     "ssoPasskeys": "## 密钥\n具有密码的用户可以在其个人资料中添加密钥，并使用设备的指纹、面部或PIN码登录。密钥登录计为双因素身份验证。\n\n密钥需要应用程序通过HTTPS（或在localhost上）提供；否则此行显示未配置。启用强制SSO登录时，密钥不可用。",
     "ssoRegistration": "## 注册设置\n控制谁可以注册新帐户。",
     "ssoAllowRegistration": "## 允许自助注册\n禁用此功能后，新用户无法直接注册，也无法通过 SSO 创建帐户。现有用户仍可登录。",
+    "ssoMagicLinkRegistration": "## 通过魔法链接注册\n无账户的邮箱地址可以通过魔法链接登录进行注册。账户仅在用户打开邮件链接或输入代码时才会创建，因此没有人会获得他们不控制的地址的账户。\n\n新账户将获得下面的默认访问级别。使用**无访问权限**时，他们在管理员授予访问权限前不会看到任何项目。\n\n发送到无账户地址的邮件受每个地址和每小时的限制。",
     "ssoDefaultAccess": "## 默认访问级别\n新用户注册时分配的系统访问级别。",
     "ssoRequireEmailVerification": "## 要求电子邮件验证\n用户必须先验证其电子邮件地址才能访问系统。",
     "ssoRestrictDomains": "## 限制电子邮件域\n仅允许来自特定电子邮件域名的注册。",
@@ -10210,7 +10231,9 @@
     "passwordless": {
       "codeIntro": "在不同设备上打开此链接？请在您请求链接的登录界面上输入以下代码：",
       "deviceNotice": "此链接会从您请求它的浏览器为您登录。如果您在其他地方打开它，系统会向您显示上方的代码，供您在原始窗口中输入。",
-      "textBody": "登录 TestPlanIt\n\n点击下方链接登录：\n{url}\n\n在不同设备上打开此链接？请在您请求链接的登录界面上输入此代码：{code}\n\n如果您没有请求此电子邮件，可以放心忽略它。"
+      "textBody": "登录 TestPlanIt\n\n点击下方链接登录：\n{url}\n\n在不同设备上打开此链接？请在您请求链接的登录界面上输入此代码：{code}\n\n如果您没有请求此电子邮件，可以放心忽略它。",
+      "newAddressNotice": "有人要求使用此邮箱地址登录 TestPlanIt。如果不是您，请忽略此邮件：尚未创建账户。",
+      "newAddressTextBody": "登录 TestPlanIt\n\n点击下面的链接以登录：\n{url}\n\n在不同的设备上打开此链接？请在您请求链接的登录屏幕上输入此代码：{code}\n\n有人要求使用此邮箱地址登录 TestPlanIt。如果不是您，请忽略此邮件：尚未创建账户。"
     }
   },
   "comments": {

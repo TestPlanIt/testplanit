@@ -1181,7 +1181,14 @@
         "checkEmail": "이메일을 확인하세요",
         "success": "계정이 있으시면 {email} 로 연결되는 링크를 보내드렸습니다. 이메일에 있는 링크를 클릭하여 로그인하세요.",
         "error": "매직링크 전송에 실패했습니다. 다시 시도해 주세요.",
-        "backToSignIn": "로그인 페이지로 돌아가기"
+        "backToSignIn": "로그인 페이지로 돌아가기",
+        "continueWithEmail": "이메일로 계속하기",
+        "descriptionSelfRegistration": "이메일 주소를 입력하면 계속할 수 있는 링크와 코드를 보내드립니다. 비밀번호가 필요하지 않습니다.",
+        "sentLinkAndCode": "{email}로 링크와 코드를 보냈습니다. 링크를 열거나 코드를 입력하여 계속하세요.",
+        "resend": "이메일 다시 보내기",
+        "resendIn": "{seconds, plural, one {# 초 후 다시 보내기} other {# 초 후 다시 보내기}}",
+        "useDifferentEmail": "다른 이메일 사용",
+        "stillNothing": "여전히 이메일을 받지 못하셨나요? 스팸 폴더를 확인하거나 다른 방법으로 로그인하세요."
       },
       "passwordless": {
         "waitingInstructions": "이 브라우저에서 로그인하려면 이메일의 링크를 클릭하거나 아래에 이메일의 코드를 입력하세요.",
@@ -5519,7 +5526,10 @@
         "emailServerNotConfigured": "이메일 인증을 활성화할 수 없습니다: 이메일 서버가 구성되지 않았습니다.",
         "openRegistrationEnabled": "이제 셀프 등록이 가능합니다.",
         "openRegistrationDisabled": "셀프 등록 기능이 현재 비활성화되었습니다.",
-        "openRegistrationUpdateFailed": "자체 등록 설정 업데이트에 실패했습니다."
+        "openRegistrationUpdateFailed": "자체 등록 설정 업데이트에 실패했습니다.",
+        "magicLinkRegistrationEnabled": "매직 링크를 통한 등록 활성화됨",
+        "magicLinkRegistrationDisabled": "매직 링크를 통한 등록 비활성화됨",
+        "magicLinkRegistrationUpdateFailed": "매직 링크 등록 설정 업데이트 실패"
       },
       "dialogs": {
         "googleOAuth": {
@@ -5624,6 +5634,13 @@
         "allowOpenRegistration": {
           "title": "셀프 등록 허용",
           "description": "이 기능이 비활성화되면 신규 사용자는 직접 가입하거나 SSO를 통해 계정을 생성할 수 없습니다. 기존 사용자는 계속 로그인할 수 있습니다."
+        },
+        "magicLinkRegistration": {
+          "title": "매직 링크로 등록",
+          "needsOpenRegistration": "이 기능을 사용하려면 자가 등록 허용을 켜세요.",
+          "needsMagicLink": "이 기능을 사용하려면 매직 링크 로그인 공급자를 켜세요.",
+          "needsEmailServer": "이메일 서버가 구성되지 않아 로그인 코드를 보낼 수 없습니다.",
+          "needsDeviceBound": "PASSWORDLESS_DEVICE_BOUND가 false로 설정되어 있으면 사용할 수 없습니다."
         }
       },
       "errors": {
@@ -7450,6 +7467,7 @@
         "userRegisteredTitle": "신규 사용자 등록",
         "userRegisteredMessageSso": "{userName} ({userEmail}) 님이 SSO를 통해 등록했습니다.",
         "userRegisteredMessageForm": "{userName} ({userEmail}) 님이 등록 양식을 통해 등록했습니다.",
+        "userRegisteredMessageMagicLink": "{userName} ({userEmail})이(가) 매직 링크를 통해 등록했습니다",
         "viewUserList": "사용자 목록 보기",
         "newReleaseTitle": "TestPlanIt {version}을 사용할 수 있습니다",
         "newReleaseMessage": "{version}을 실행 중입니다. 업그레이드하기 전에 릴리스 노트를 참조하세요.",
@@ -7574,7 +7592,9 @@
         "reviewDecisionRevertedEmailMessage": "{actorName} 님이 프로젝트 \"{projectName}\"에서 {entityLabel} \"{entityName}\"에 대한 결정을 되돌렸습니다 — 다시 검토 대기 중입니다.",
         "reviewDecisionRevertedTitle": "검토 결정 되돌려짐",
         "reviewDecisionRevertedActionOther": "{deciderName}의 결정을 다음에 대해 되돌렸습니다",
-        "reviewDecisionRevertedEmailMessageOther": "{actorName} 님이 프로젝트 \"{projectName}\"에서 {entityLabel} \"{entityName}\"에 대한 {deciderName}의 결정을 되돌렸습니다 — 다시 검토 대기 중입니다."
+        "reviewDecisionRevertedEmailMessageOther": "{actorName} 님이 프로젝트 \"{projectName}\"에서 {entityLabel} \"{entityName}\"에 대한 {deciderName}의 결정을 되돌렸습니다 — 다시 검토 대기 중입니다.",
+        "magicLinkSendCeilingTitle": "매직 링크 등록 이메일 일시 중지됨",
+        "magicLinkSendCeilingMessage": "계정이 없는 주소로 보내는 로그인 이메일이 시간당 {ceiling, number}개 한도에 도달했습니다. 새 주소는 한 시간이 끝날 때까지 이메일을 받지 않습니다. 기존 계정은 영향을 받지 않습니다. 예상보다 많은 등록이 있었다면 누군가 로그인 양식을 사용하여 이메일을 보낼 수 있습니다. 한도는 PASSWORDLESS_SEND_CEILING_PER_HOUR로 설정됩니다."
       }
     },
     "issues": {
@@ -8227,6 +8247,7 @@
     "ssoPasskeys": "## 패스키\n비밀번호가 있는 사용자는 프로필에 패스키를 추가하고 기기의 지문, 얼굴 또는 PIN으로 로그인할 수 있습니다. 패스키 로그인은 2단계 인증으로 계산됩니다.\n\n패스키는 애플리케이션이 HTTPS를 통해 제공되거나 localhost에서 제공되어야 합니다(그렇지 않으면 이 행에 구성되지 않음이 표시됨). Force SSO Login이 활성화된 동안에는 사용할 수 없습니다.",
     "ssoRegistration": "## 등록 설정\n새 계정 등록 권한을 관리하세요.",
     "ssoAllowRegistration": "## 자체 등록 허용\n이 기능이 비활성화되면 신규 사용자는 직접 가입하거나 SSO를 통해 계정을 생성할 수 없습니다. 기존 사용자는 계속 로그인할 수 있습니다.",
+    "ssoMagicLinkRegistration": "## 매직 링크로 등록\n계정이 없는 이메일 주소는 매직 링크로 로그인하여 등록할 수 있습니다. 계정은 사용자가 이메일된 링크를 열거나 코드를 입력할 때만 생성되므로 제어하지 않는 주소에 대해서는 계정이 생성되지 않습니다.\n\n새 계정은 아래의 기본 액세스 수준을 갖습니다. **액세스 없음**으로 설정하면 관리자가 액세스 권한을 부여할 때까지 프로젝트를 볼 수 없습니다.\n\n계정이 없는 주소로 보내는 이메일은 주소별 및 시간별로 제한됩니다.",
     "ssoDefaultAccess": "## 기본 접근 수준\n신규 사용자가 등록할 때 할당되는 시스템 접근 수준.",
     "ssoRequireEmailVerification": "## 이메일 인증 필수\n사용자는 시스템에 접속하기 전에 이메일 주소를 인증해야 합니다.",
     "ssoRestrictDomains": "## 이메일 도메인 제한\n특정 이메일 도메인에서만 가입을 허용합니다.",
@@ -10210,7 +10231,9 @@
     "passwordless": {
       "codeIntro": "다른 기기에서 열고 계신가요? 링크를 요청한 로그인 화면에서 이 코드를 입력하세요:",
       "deviceNotice": "이 링크는 요청한 브라우저에서 로그인합니다. 다른 곳에서 열면 원래 창에 입력할 위의 코드가 표시됩니다.",
-      "textBody": "TestPlanIt에 로그인\n\n로그인하려면 아래 링크를 클릭하세요:\n{url}\n\n다른 기기에서 열고 계신가요? 링크를 요청한 로그인 화면에서 이 코드를 입력하세요: {code}\n\n이 이메일을 요청하지 않으셨다면 무시하셔도 됩니다."
+      "textBody": "TestPlanIt에 로그인\n\n로그인하려면 아래 링크를 클릭하세요:\n{url}\n\n다른 기기에서 열고 계신가요? 링크를 요청한 로그인 화면에서 이 코드를 입력하세요: {code}\n\n이 이메일을 요청하지 않으셨다면 무시하셔도 됩니다.",
+      "newAddressNotice": "누군가 이 이메일 주소로 TestPlanIt에 로그인하려고 했습니다. 본인이 아니라면 이 이메일을 무시하세요. 계정이 생성되지 않습니다.",
+      "newAddressTextBody": "TestPlanIt에 로그인\n\n아래의 링크를 클릭하여 로그인하세요:\n{url}\n\n다른 기기에서 이 작업을 수행하시나요? 링크를 요청한 로그인 화면에서 이 코드를 입력하세요: {code}\n\n누군가 이 이메일 주소로 TestPlanIt에 로그인하려고 했습니다. 본인이 아니라면 이 이메일을 무시하세요. 계정이 생성되지 않습니다."
     }
   },
   "comments": {

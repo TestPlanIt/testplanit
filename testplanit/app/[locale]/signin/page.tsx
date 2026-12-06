@@ -3,7 +3,7 @@
 import { useClientQueries } from "@zenstackhq/tanstack-query/react";
 import { schema } from "~/zenstack/schema";
 import type { NextPage } from "next";
-import { getCsrfToken, signIn } from "next-auth/react";
+import { signIn } from "next-auth/react";
 import { useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
@@ -37,7 +37,6 @@ import { Input } from "@/components/ui/input";
 import {
   InputOTP,
   InputOTPGroup,
-  InputOTPSeparator,
   InputOTPSlot,
 } from "@/components/ui/input-otp";
 import {
@@ -57,6 +56,8 @@ import { Link } from "~/lib/navigation";
 import { TestPlanItLogo } from "@/components/TestPlanItLogo";
 import { apiFetch, stripBasePath, withBasePath } from "~/lib/basePath";
 import { clientCookie } from "~/lib/auth/cookieScope";
+import { clearSessionCookies } from "~/lib/auth/clearSessionCookies";
+import { PasswordlessEmailFlow } from "@/components/auth/PasswordlessEmailFlow";
 
 const GoogleIcon = ({ className }: { className?: string }) => (
   <svg viewBox="0 0 24 24" className={className} fill="currentColor">
@@ -81,33 +82,6 @@ const MicrosoftIcon = ({ className }: { className?: string }) => (
   </svg>
 );
 
-/**
- * Manually clear NextAuth session cookies via document.cookie
- * This is more reliable than signOut() when the session is corrupted
- * because signOut() itself makes API calls that can fail with 410
- */
-function clearSessionCookies() {
-  const cookieNames = [
-    "next-auth.session-token",
-    "__Secure-next-auth.session-token",
-    "next-auth.csrf-token",
-    "__Host-next-auth.csrf-token",
-    "next-auth.callback-url",
-    "__Secure-next-auth.callback-url",
-  ];
-
-  for (const name of cookieNames) {
-    // Clear for all possible paths
-    document.cookie = clientCookie(name, "", [
-      "expires=Thu, 01 Jan 1970 00:00:00 GMT",
-    ]);
-    document.cookie = clientCookie(name, "", [
-      "expires=Thu, 01 Jan 1970 00:00:00 GMT",
-      `domain=${window.location.hostname}`,
-    ]);
-  }
-}
-
 const Signin: NextPage = () => {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -122,21 +96,11 @@ const Signin: NextPage = () => {
   );
   const [showDelayedLoader, setShowDelayedLoader] = useState(false);
   const [showMagicLinkInput, setShowMagicLinkInput] = useState(false);
-  const [isSendingMagicLink, setIsSendingMagicLink] = useState(false);
-  const [magicLinkSent, setMagicLinkSent] = useState(false);
-  const [magicLinkEmail, setMagicLinkEmail] = useState("");
-  // Device-bound passwordless flow (PASSWORDLESS_DEVICE_BOUND): id of the
-  // pending sign-in this browser requested, plus relay-code entry state.
-  const [passwordlessPendingId, setPasswordlessPendingId] = useState<
-    string | null
-  >(null);
-  const [passwordlessCode, setPasswordlessCode] = useState("");
-  const [isVerifyingCode, setIsVerifyingCode] = useState(false);
-  const [passwordlessError, setPasswordlessError] = useState("");
-  // "Already have a code?" mode: code entry without client-side pending
-  // state. The HttpOnly verifier cookie identifies the pending sign-in
-  // server-side, so this works even after the dialog was closed and reopened.
-  const [showCodeEntry, setShowCodeEntry] = useState(false);
+  // Magic Link self-registration: whether an address with no account may
+  // register. Unknown until the config answers.
+  const [passwordlessConfig, setPasswordlessConfig] = useState<{
+    selfRegistration: boolean;
+  } | null>(null);
   const [adminEmail, setAdminEmail] = useState<string | null>(null);
   // Hidden until /api/admin-contact answers, so the line never flashes on
   // deployments that turned it off (SIGNIN_ADMIN_CONTACT=false).
@@ -174,6 +138,22 @@ const Signin: NextPage = () => {
         setAdminEmail(null);
       });
   }, [sessionCleared]);
+
+  // Whether Magic Link self-registration is on (read at run time, since
+  // prebuilt images cannot bake in NEXT_PUBLIC_* values). Anything other than
+  // a clear yes means off.
+  useEffect(() => {
+    if (!sessionCleared) return;
+    apiFetch("/api/auth/passwordless/config")
+      .then((res) => res.json())
+      .then((data) =>
+        setPasswordlessConfig({
+          selfRegistration: data?.selfRegistration === true,
+        })
+      )
+      .catch(() => setPasswordlessConfig({ selfRegistration: false }));
+  }, [sessionCleared]);
+  const selfRegistration = passwordlessConfig?.selfRegistration === true;
 
   // Check for error query parameter
   useEffect(() => {
@@ -257,6 +237,23 @@ const Signin: NextPage = () => {
   const forceSsoEnabled =
     ssoProviders?.some((provider) => provider.forceSso) || false;
 
+  const magicLinkButtonLabel = selfRegistration
+    ? t("auth.signin.magicLink.continueWithEmail")
+    : t("auth.signin.sso.magicLink");
+
+  // With only provider buttons (Force SSO) and self-registration on, the
+  // email field sits in the card instead of behind the Magic Link button.
+  // The button waits for the config so it never turns into the form.
+  const magicLinkEnabled = configuredProviders.some(
+    (provider) => provider.type === SsoProviderType.MAGIC_LINK
+  );
+  const showInlineEmailFlow = magicLinkEnabled && selfRegistration;
+  const forceSsoButtonProviders = configuredProviders.filter(
+    (provider) =>
+      provider.type !== SsoProviderType.MAGIC_LINK ||
+      (passwordlessConfig !== null && !selfRegistration)
+  );
+
   // Shown only once the settings have answered, so the button never flashes
   // on installs that switched passkeys off.
   const showPasskey =
@@ -289,22 +286,11 @@ const Signin: NextPage = () => {
     password: z.string().min(4, t("common.errors.passwordRequired")),
   });
 
-  const MagicLinkFormSchema = z.object({
-    email: z.email({ message: t("common.errors.emailInvalid") }),
-  });
-
   const form = useForm<z.infer<typeof FormSchema>>({
     resolver: standardSchemaResolver(FormSchema),
     defaultValues: {
       email: "",
       password: "",
-    },
-  });
-
-  const magicLinkForm = useForm<z.infer<typeof MagicLinkFormSchema>>({
-    resolver: standardSchemaResolver(MagicLinkFormSchema),
-    defaultValues: {
-      email: "",
     },
   });
 
@@ -444,76 +430,6 @@ const Signin: NextPage = () => {
     }
   }
 
-  async function handleSendMagicLink(
-    data: z.infer<typeof MagicLinkFormSchema>
-  ) {
-    setIsSendingMagicLink(true);
-    setPasswordlessError("");
-    try {
-      // Clear any existing session cookies first to ensure clean state
-      clearSessionCookies();
-      // Small delay to ensure cookies are fully cleared before making API calls
-      await new Promise((resolve) => setTimeout(resolve, 100));
-
-      // Get callback URL from search params, default to "/"
-      const callbackUrl = searchParams.get("callbackUrl") || "/";
-
-      // Device-bound links are the default (PASSWORDLESS_DEVICE_BOUND). Only
-      // an explicit { enabled: false } selects the stock EmailProvider flow; a
-      // failed request does not.
-      let request: { enabled?: boolean; pendingId?: string } | null = null;
-      let throttled = false;
-      try {
-        const csrfToken = await getCsrfToken();
-        const res = await apiFetch("/api/auth/passwordless/request", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            email: data.email,
-            callbackUrl: withBasePath(callbackUrl),
-            csrfToken,
-          }),
-        });
-        if (res.ok) {
-          request = await res.json();
-        } else {
-          throttled = res.status === 429;
-        }
-      } catch (error) {
-        console.error("Passwordless request error:", error);
-      }
-
-      if (request?.enabled === true) {
-        setPasswordlessPendingId(request.pendingId ?? null);
-      } else if (request?.enabled === false) {
-        await signIn("email", {
-          email: data.email,
-          redirect: false,
-          callbackUrl: withBasePath(callbackUrl),
-        });
-      } else {
-        setPasswordlessError(
-          throttled
-            ? t("auth.signin.passwordless.tooManyRequests")
-            : t("auth.signin.magicLink.error")
-        );
-        return;
-      }
-
-      // Always show success message regardless of result
-      // This prevents email enumeration attacks
-      setMagicLinkSent(true);
-      setMagicLinkEmail(data.email);
-    } catch (error) {
-      console.error("Magic Link error:", error);
-      // Still show success message even on error to prevent enumeration
-      setMagicLinkSent(true);
-      setMagicLinkEmail(data.email);
-    } finally {
-      setIsSendingMagicLink(false);
-    }
-  }
-
   // Shared post-sign-in handling (locale cookie + redirect), mirroring the
   // credentials flow above.
   async function completeSignedInRedirect() {
@@ -591,139 +507,6 @@ const Signin: NextPage = () => {
       setIsPasskeyLoading(false);
     }
   }
-
-  async function handleVerifyPasswordlessCode() {
-    if (isVerifyingCode) return;
-    const code = passwordlessCode.replace(/[\s-]/g, "");
-    if (code.length < 8) return;
-
-    setIsVerifyingCode(true);
-    setPasswordlessError("");
-
-    // pendingId is optional: without it the server resolves the pending
-    // sign-in from this browser's verifier cookie ("Already have a code?"
-    // after the dialog was closed).
-    const result = await signIn("passwordless-complete", {
-      redirect: false,
-      ...(passwordlessPendingId ? { pendingId: passwordlessPendingId } : {}),
-      code,
-    });
-
-    if (result?.ok) {
-      await completeSignedInRedirect();
-      return;
-    }
-
-    switch (result?.error) {
-      case "PASSWORDLESS_EXPIRED":
-        setPasswordlessError(t("auth.signin.passwordless.codeExpired"));
-        break;
-      case "PASSWORDLESS_LOCKED":
-        setPasswordlessError(t("auth.signin.passwordless.tooManyAttempts"));
-        break;
-      case "PASSWORDLESS_NO_VERIFIER":
-        setPasswordlessError(t("auth.signin.passwordless.windowLost"));
-        break;
-      default:
-        setPasswordlessError(t("auth.signin.passwordless.invalidCode"));
-    }
-    setIsVerifyingCode(false);
-  }
-
-  // While the device-bound waiting screen is up, watch for the sign-in
-  // completing in another tab of this browser (user clicked the emailed link)
-  // and advance this window too.
-  useEffect(() => {
-    if (!magicLinkSent || !passwordlessPendingId) return;
-    const interval = setInterval(async () => {
-      try {
-        const res = await apiFetch("/api/auth/session");
-        const session = await res.json();
-        if (session?.user?.id) {
-          clearInterval(interval);
-          if (session.user.preferences?.locale) {
-            const urlLocale = session.user.preferences.locale.replace("_", "-");
-            document.cookie = clientCookie("NEXT_LOCALE", urlLocale, [
-              "max-age=31536000",
-            ]);
-          }
-          router.push(stripBasePath(searchParams.get("callbackUrl") || "/"));
-        }
-      } catch {
-        // Transient network error — keep polling.
-      }
-    }, 3000);
-    return () => clearInterval(interval);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [magicLinkSent, passwordlessPendingId]);
-
-  // Shared relay-code entry (error + OTP slots + verify button), used by both
-  // the post-request waiting view and the standalone "Already have a code?"
-  // view.
-  const passwordlessCodeEntry = (
-    <>
-      {passwordlessError && (
-        <div className="rounded-md border border-destructive bg-destructive/10 p-3">
-          <p className="text-center text-sm text-destructive">
-            {passwordlessError}
-          </p>
-        </div>
-      )}
-      <div className="space-y-2">
-        <label className="flex items-center text-sm font-medium">
-          {t("auth.signin.passwordless.codeLabel")}
-          <sup>
-            <Asterisk className="h-3 w-3 text-destructive" />
-          </sup>
-        </label>
-        <div className="flex justify-center">
-          <InputOTP
-            maxLength={8}
-            value={passwordlessCode}
-            onChange={(value) => setPasswordlessCode(value.toUpperCase())}
-            onComplete={() => void handleVerifyPasswordlessCode()}
-            pattern="^[a-zA-Z0-9]*$"
-            pasteTransformer={(pasted) => pasted.replace(/[\s-]/g, "")}
-            autoComplete="one-time-code"
-            disabled={isVerifyingCode}
-            data-testid="passwordless-code-input"
-          >
-            <InputOTPGroup>
-              <InputOTPSlot index={0} />
-              <InputOTPSlot index={1} />
-              <InputOTPSlot index={2} />
-              <InputOTPSlot index={3} />
-            </InputOTPGroup>
-            <InputOTPSeparator />
-            <InputOTPGroup>
-              <InputOTPSlot index={4} />
-              <InputOTPSlot index={5} />
-              <InputOTPSlot index={6} />
-              <InputOTPSlot index={7} />
-            </InputOTPGroup>
-          </InputOTP>
-        </div>
-      </div>
-      <Button
-        type="button"
-        className="w-full"
-        onClick={handleVerifyPasswordlessCode}
-        disabled={
-          isVerifyingCode || passwordlessCode.replace(/[\s-]/g, "").length < 8
-        }
-        data-testid="passwordless-verify-code-button"
-      >
-        {isVerifyingCode ? (
-          <>
-            <Loader2 className="h-4 w-4 animate-spin" />
-            {t("auth.signin.passwordless.verifying")}
-          </>
-        ) : (
-          t("auth.signin.passwordless.verifyCode")
-        )}
-      </Button>
-    </>
-  );
 
   return (
     <div className="flex items-center justify-center">
@@ -885,7 +668,7 @@ const Signin: NextPage = () => {
                                 : provider.type === SsoProviderType.MICROSOFT
                                   ? t("auth.signin.sso.microsoft")
                                   : provider.type === SsoProviderType.MAGIC_LINK
-                                    ? t("auth.signin.sso.magicLink")
+                                    ? magicLinkButtonLabel
                                     : t("auth.signin.sso.samlProvider", {
                                         name: provider.name,
                                       })}
@@ -908,9 +691,9 @@ const Signin: NextPage = () => {
             </Form>
           ) : (
             <div className="w-1/2 space-y-6">
-              {configuredProviders.length > 0 && (
+              {forceSsoButtonProviders.length > 0 && (
                 <div className="space-y-2">
-                  {configuredProviders.map((provider) => (
+                  {forceSsoButtonProviders.map((provider) => (
                     <Button
                       key={provider.id}
                       type="button"
@@ -941,13 +724,35 @@ const Signin: NextPage = () => {
                             : provider.type === SsoProviderType.MICROSOFT
                               ? t("auth.signin.sso.microsoft")
                               : provider.type === SsoProviderType.MAGIC_LINK
-                                ? t("auth.signin.sso.magicLink")
+                                ? magicLinkButtonLabel
                                 : t("auth.signin.sso.samlProvider", {
                                     name: provider.name,
                                   })}
                     </Button>
                   ))}
                 </div>
+              )}
+              {showInlineEmailFlow && (
+                <>
+                  {forceSsoButtonProviders.length > 0 && (
+                    <div className="relative">
+                      <div className="absolute inset-0 flex items-center">
+                        <span className="w-full border-t" />
+                      </div>
+                      <div className="relative flex justify-center text-xs uppercase">
+                        <span className="bg-background px-2 text-muted-foreground">
+                          {t("common.or")}
+                        </span>
+                      </div>
+                    </div>
+                  )}
+                  <PasswordlessEmailFlow
+                    layout="inline"
+                    selfRegistration
+                    callbackUrl={searchParams.get("callbackUrl") || "/"}
+                    onSignedIn={completeSignedInRedirect}
+                  />
+                </>
               )}
             </div>
           )}
@@ -975,184 +780,27 @@ const Signin: NextPage = () => {
       </Card>
 
       {/* Magic Link Email Input Dialog */}
-      <Dialog
-        open={showMagicLinkInput}
-        onOpenChange={(open) => {
-          setShowMagicLinkInput(open);
-          if (!open) {
-            magicLinkForm.reset();
-            setMagicLinkEmail("");
-            setMagicLinkSent(false);
-            setPasswordlessPendingId(null);
-            setPasswordlessCode("");
-            setPasswordlessError("");
-            setIsVerifyingCode(false);
-            setShowCodeEntry(false);
-          }
-        }}
-      >
+      <Dialog open={showMagicLinkInput} onOpenChange={setShowMagicLinkInput}>
         <DialogContent className="sm:max-w-[500px]">
           <DialogHeader>
-            <DialogTitle>{t("auth.signin.sso.magicLink")}</DialogTitle>
+            <DialogTitle>
+              {selfRegistration
+                ? t("auth.signin.magicLink.continueWithEmail")
+                : t("auth.signin.sso.magicLink")}
+            </DialogTitle>
             <DialogDescription>
-              {t("auth.signin.magicLink.description")}
+              {selfRegistration
+                ? t("auth.signin.magicLink.descriptionSelfRegistration")
+                : t("auth.signin.magicLink.description")}
             </DialogDescription>
           </DialogHeader>
-
-          {!magicLinkSent && showCodeEntry ? (
-            <>
-              <div className="space-y-3 py-4">
-                <p className="text-center text-sm text-muted-foreground">
-                  {t("auth.signin.passwordless.codeEntryDescription")}
-                </p>
-                {passwordlessCodeEntry}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowCodeEntry(false);
-                    setPasswordlessCode("");
-                    setPasswordlessError("");
-                  }}
-                  className="w-full text-center text-xs text-primary hover:underline"
-                >
-                  {t("auth.signin.passwordless.backToRequest")}
-                </button>
-              </div>
-              <DialogFooter>
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="w-full"
-                  onClick={() => {
-                    setShowMagicLinkInput(false);
-                    magicLinkForm.reset();
-                    setPasswordlessCode("");
-                    setPasswordlessError("");
-                    setShowCodeEntry(false);
-                  }}
-                  disabled={isVerifyingCode}
-                >
-                  {t("common.actions.close")}
-                </Button>
-              </DialogFooter>
-            </>
-          ) : !magicLinkSent ? (
-            <Form {...magicLinkForm}>
-              <form
-                onSubmit={magicLinkForm.handleSubmit(handleSendMagicLink)}
-                className="space-y-4"
-              >
-                {passwordlessError && (
-                  <div className="rounded-md border border-destructive bg-destructive/10 p-3">
-                    <p className="text-center text-sm text-destructive">
-                      {passwordlessError}
-                    </p>
-                  </div>
-                )}
-                <FormField
-                  control={magicLinkForm.control}
-                  name="email"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel className="flex items-center">
-                        {t("common.fields.email")}
-                        <sup>
-                          <Asterisk className="h-3 w-3 text-destructive" />
-                        </sup>
-                      </FormLabel>
-                      <FormControl>
-                        <Input
-                          type="email"
-                          placeholder={t(
-                            "auth.signin.magicLink.emailPlaceholder"
-                          )}
-                          disabled={isSendingMagicLink}
-                          {...field}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowCodeEntry(true);
-                    setPasswordlessError("");
-                  }}
-                  className="w-full text-center text-xs text-primary hover:underline"
-                  data-testid="passwordless-have-code-button"
-                >
-                  {t("auth.signin.passwordless.haveCode")}
-                </button>
-                <DialogFooter>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => {
-                      setShowMagicLinkInput(false);
-                      magicLinkForm.reset();
-                    }}
-                    disabled={isSendingMagicLink}
-                  >
-                    {t("auth.signin.magicLink.backToSignIn")}
-                  </Button>
-                  <Button type="submit" disabled={isSendingMagicLink}>
-                    {isSendingMagicLink ? (
-                      <>
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                        {t("auth.signin.magicLink.sending")}
-                      </>
-                    ) : (
-                      t("auth.signin.magicLink.sendLink")
-                    )}
-                  </Button>
-                </DialogFooter>
-              </form>
-            </Form>
-          ) : (
-            <>
-              <div className="py-6 text-center">
-                <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-success/10">
-                  <Mail className="h-6 w-6 text-success" />
-                </div>
-                <h3 className="mb-2 text-lg font-semibold">
-                  {t("auth.signin.magicLink.checkEmail")}
-                </h3>
-                <p className="text-sm text-muted-foreground">
-                  {t("auth.signin.magicLink.success", {
-                    email: magicLinkEmail,
-                  })}
-                </p>
-                {passwordlessPendingId && (
-                  <div className="mt-6 space-y-3 text-start">
-                    <p className="text-center text-sm text-muted-foreground">
-                      {t("auth.signin.passwordless.waitingInstructions")}
-                    </p>
-                    {passwordlessCodeEntry}
-                  </div>
-                )}
-              </div>
-              <DialogFooter>
-                <Button
-                  variant={passwordlessPendingId ? "outline" : "default"}
-                  onClick={() => {
-                    setShowMagicLinkInput(false);
-                    magicLinkForm.reset();
-                    setMagicLinkEmail("");
-                    setMagicLinkSent(false);
-                    setPasswordlessPendingId(null);
-                    setPasswordlessCode("");
-                    setPasswordlessError("");
-                    setShowCodeEntry(false);
-                  }}
-                  className="w-full"
-                >
-                  {t("common.actions.close")}
-                </Button>
-              </DialogFooter>
-            </>
-          )}
+          <PasswordlessEmailFlow
+            layout="dialog"
+            selfRegistration={selfRegistration}
+            callbackUrl={searchParams.get("callbackUrl") || "/"}
+            onSignedIn={completeSignedInRedirect}
+            onClose={() => setShowMagicLinkInput(false)}
+          />
         </DialogContent>
       </Dialog>
 

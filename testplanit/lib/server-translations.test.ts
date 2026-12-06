@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   formatLocaleForUrl,
   getServerTranslation,
+  getServerTranslations,
 } from "./server-translations";
 
 // Mock fs/promises with a factory function
@@ -89,6 +90,28 @@ describe("server-translations", () => {
     it("should return key if translation not found", async () => {
       const result = await getServerTranslation("en-US", "non.existent.key");
       expect(result).toBe("non.existent.key");
+    });
+
+    it("reads a key the locale lacks from en-US", async () => {
+      const result = await getServerTranslation(
+        "de-DE",
+        "components.notifications.content.assignedTestCase"
+      );
+      expect(result).toBe("assigned you to test case");
+    });
+
+    it("reads keys the locale lacks from en-US when fetched together", async () => {
+      const result = await getServerTranslations("de-DE", [
+        "components.notifications.content.testCaseAssignmentTitle",
+        "components.notifications.content.inProject",
+        "non.existent.key",
+      ]);
+      expect(result).toEqual({
+        "components.notifications.content.testCaseAssignmentTitle":
+          "New Test Case Assignment",
+        "components.notifications.content.inProject": "in project",
+        "non.existent.key": "non.existent.key",
+      });
     });
 
     it("should fall back to en-US for missing locale", async () => {

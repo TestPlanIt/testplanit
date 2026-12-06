@@ -1181,7 +1181,14 @@
         "checkEmail": "Zkontrolujte svůj e-mail",
         "success": "Pokud máte účet, odeslali jsme magický odkaz na adresu {email}. Klikněte na odkaz v e-mailu pro přihlášení.",
         "error": "Nepodařilo se odeslat magický odkaz. Zkuste to prosím znovu.",
-        "backToSignIn": "Zpět na přihlášení"
+        "backToSignIn": "Zpět na přihlášení",
+        "continueWithEmail": "Pokračovat s e-mailem",
+        "descriptionSelfRegistration": "Zadejte svou e-mailovou adresu a my vám pošleme odkaz a kód pro pokračování. Heslo není vyžadováno.",
+        "sentLinkAndCode": "Na adresu {email} jsme poslali odkaz a kód. Otevřete odkaz nebo zadejte kód a pokračujte.",
+        "resend": "Poslat e-mail znovu",
+        "resendIn": "{seconds, plural, one {Poslat znovu za # sekundu} few {Poslat znovu za # sekundy} many {Poslat znovu za # sekund} other {Poslat znovu za # sekund}}",
+        "useDifferentEmail": "Použít jiný e-mail",
+        "stillNothing": "Stále jste neobdrželi e-mail? Zkontrolujte složku spam nebo se přihlaste jiným způsobem."
       },
       "passwordless": {
         "waitingInstructions": "Klikněte na odkaz v e-mailu pro přihlášení z tohoto prohlížeče, nebo zadejte kód z e-mailu níže.",
@@ -5519,7 +5526,10 @@
         "emailServerNotConfigured": "Ověřování e-mailu nelze povolit: e-mailový server není nakonfigurován",
         "openRegistrationEnabled": "Samoregistrace je nyní povolena",
         "openRegistrationDisabled": "Samoregistrace je nyní zakázána",
-        "openRegistrationUpdateFailed": "Nepodařilo se aktualizovat nastavení samoregistrace"
+        "openRegistrationUpdateFailed": "Nepodařilo se aktualizovat nastavení samoregistrace",
+        "magicLinkRegistrationEnabled": "Registrace prostřednictvím Magic Link je povolena",
+        "magicLinkRegistrationDisabled": "Registrace prostřednictvím Magic Link je zakázána",
+        "magicLinkRegistrationUpdateFailed": "Nepodařilo se aktualizovat nastavení registrace Magic Link"
       },
       "dialogs": {
         "googleOAuth": {
@@ -5624,6 +5634,13 @@
         "allowOpenRegistration": {
           "title": "Povolit samoregistraci",
           "description": "Když je tato možnost zakázána, noví uživatelé se nemohou zaregistrovat přímo ani vytvořit účet přes SSO. Stávající uživatelé se mohou nadále přihlašovat."
+        },
+        "magicLinkRegistration": {
+          "title": "Registrovat prostřednictvím Magic Link",
+          "needsOpenRegistration": "Zapněte Povolit vlastní registraci, abyste to mohli použít.",
+          "needsMagicLink": "Zapněte poskytovatele přihlášení Magic Link, abyste to mohli použít.",
+          "needsEmailServer": "Poštovní server není nakonfigurován, takže nelze poslat žádný přihlašovací kód.",
+          "needsDeviceBound": "Není k dispozici, pokud je PASSWORDLESS_DEVICE_BOUND nastaveno na false."
         }
       },
       "errors": {
@@ -7450,6 +7467,7 @@
         "userRegisteredTitle": "Registrace nového uživatele",
         "userRegisteredMessageSso": "{userName} ({userEmail}) se zaregistroval přes SSO",
         "userRegisteredMessageForm": "{userName} ({userEmail}) se zaregistroval prostřednictvím registračního formuláře",
+        "userRegisteredMessageMagicLink": "Uživatel {userName} ({userEmail}) se zaregistroval prostřednictvím Magic Link",
         "viewUserList": "Zobrazit seznam uživatelů",
         "newReleaseTitle": "TestPlanIt {version} je dostupný",
         "newReleaseMessage": "Spouštíte {version}. Před upgradem si prohlédněte poznámky k verzi.",
@@ -7574,7 +7592,9 @@
         "reviewDecisionRevertedEmailMessage": "{actorName} vrátili své rozhodnutí na {entityLabel} \"{entityName}\" v projektu \"{projectName}\" — čeká se na kontrolu.",
         "reviewDecisionRevertedTitle": "Rozhodnutí při kontrole vráceno",
         "reviewDecisionRevertedActionOther": "vrátili rozhodnutí uživatele {deciderName} na",
-        "reviewDecisionRevertedEmailMessageOther": "{actorName} vrátili rozhodnutí uživatele {deciderName} na {entityLabel} \"{entityName}\" v projektu \"{projectName}\" — čeká se na kontrolu."
+        "reviewDecisionRevertedEmailMessageOther": "{actorName} vrátili rozhodnutí uživatele {deciderName} na {entityLabel} \"{entityName}\" v projektu \"{projectName}\" — čeká se na kontrolu.",
+        "magicLinkSendCeilingTitle": "Registrační e-maily Magic Link jsou pozastaveny",
+        "magicLinkSendCeilingMessage": "E-maily pro přihlášení na adresy bez účtu dosáhly limitu {ceiling, number} za hodinu. Nové adresy neobdrží e-mail, dokud se hodina neskončí; existující účty nejsou ovlivněny. Pokud jste neočekávali tolik registrací, někdo může používat přihlašovací formulář k odesílání e-mailů. Limit je nastaven pomocí PASSWORDLESS_SEND_CEILING_PER_HOUR."
       }
     },
     "issues": {
@@ -8227,6 +8247,7 @@
     "ssoPasskeys": "## Klíče\nUživatelé s heslem mohou přidat klíče do svého profilu a přihlásit se pomocí otisku prstu, obličeje nebo PIN kódu jejich zařízení. Přihlášení pomocí klíče se počítá jako dvoufaktorové ověření.\n\nKlíče vyžadují, aby aplikace byla poskytována přes HTTPS (nebo na localhost); v opačném případě tento řádek zobrazuje Není nakonfigurováno. Nejsou dostupné, když je zapnuto Vynutit přihlášení SSO.",
     "ssoRegistration": "## Nastavení registrace\nUrčete, kdo se může registrovat pro nové účty.",
     "ssoAllowRegistration": "## Povolit vlastní registraci\nPokud je zakázána, noví uživatelé se nemohou zaregistrovat přímo ani vytvořit účet přes SSO. Stávající uživatelé se mohou stále přihlásit.",
+    "ssoMagicLinkRegistration": "## Registrace prostřednictvím Magic Link\nE-mailová adresa bez účtu se může zaregistrovat přihlášením prostřednictvím Magic Link. Účet se vytvoří pouze v případě, že osoba otevře odeslaný odkaz nebo zadá kód, takže nikdo nezískává účet na adresu, kterou nekontroluje.\n\nNové účty získají výchozí úroveň přístupu níže. Pokud je vybrána možnost **Bez přístupu**, neuživatel nevidí projekty, dokud správce nezvolí přístup.\n\nE-maily na adresy bez účtu jsou omezeny na jednu adresu a jednu hodinu.",
     "ssoDefaultAccess": "## Výchozí úroveň přístupu\nSystémová úroveň přístupu přiřazená novým uživatelům při registraci.",
     "ssoRequireEmailVerification": "## Vyžadovat ověření e-mailu\nUživatelé musí ověřit svou e-mailovou adresu před přístupem do systému.",
     "ssoRestrictDomains": "## Omezit e-mailové domény\nPovolte registraci pouze z konkrétních e-mailových domén.",
@@ -10210,7 +10231,9 @@
     "passwordless": {
       "codeIntro": "Otevíráte to na jiném zařízení? Zadejte tento kód na přihlašovací obrazovce, kde jste o odkaz požádali:",
       "deviceNotice": "Tento odkaz vás přihlásí v prohlížeči, ve kterém jste o něj požádali. Pokud jej otevřete jinde, zobrazí se vám výše uvedený kód, který zadáte v původním okně.",
-      "textBody": "Přihlaste se do TestPlanIt\n\nKliknutím na odkaz níže se přihlaste:\n{url}\n\nOtevíráte to na jiném zařízení? Zadejte tento kód na přihlašovací obrazovce, kde jste o odkaz požádali: {code}\n\nPokud jste o tento e-mail nežádali, můžete jej bez obav ignorovat."
+      "textBody": "Přihlaste se do TestPlanIt\n\nKliknutím na odkaz níže se přihlaste:\n{url}\n\nOtevíráte to na jiném zařízení? Zadejte tento kód na přihlašovací obrazovce, kde jste o odkaz požádali: {code}\n\nPokud jste o tento e-mail nežádali, můžete jej bez obav ignorovat.",
+      "newAddressNotice": "Někdo se pokusil přihlásit k TestPlanIt pomocí této e-mailové adresy. Pokud to nebyli vy, ignorujte tento e-mail: nebyl vytvořen žádný účet.",
+      "newAddressTextBody": "Přihlášení do TestPlanIt\n\nKliknutím na odkaz níže se přihlaste:\n{url}\n\nOtevíráte to na jiném zařízení? Zadejte tento kód na přihlašovací obrazovce, kde jste si vyžádali odkaz: {code}\n\nNěkdo se pokusil přihlásit k TestPlanIt pomocí této e-mailové adresy. Pokud to nebyli vy, ignorujte tento e-mail: nebyl vytvořen žádný účet."
     }
   },
   "comments": {

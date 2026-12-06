@@ -1181,7 +1181,14 @@
         "checkEmail": "Controleer je e-mail.",
         "success": "We hebben een magische link naar {email} gestuurd als je een account hebt. Klik op de link in de e-mail om in te loggen.",
         "error": "Het verzenden van de magische link is mislukt. Probeer het opnieuw.",
-        "backToSignIn": "Terug naar inloggen"
+        "backToSignIn": "Terug naar inloggen",
+        "continueWithEmail": "Doorgaan met e-mail",
+        "descriptionSelfRegistration": "Voer uw e-mailadres in en we sturen u een link en een code om door te gaan. Geen wachtwoord nodig.",
+        "sentLinkAndCode": "We hebben een link en een code naar {email} gestuurd. Open de link of voer de code in om door te gaan.",
+        "resend": "E-mail opnieuw verzenden",
+        "resendIn": "{seconds, plural, one {Opnieuw verzenden in # seconde} other {Opnieuw verzenden in # seconden}}",
+        "useDifferentEmail": "Een ander e-mailadres gebruiken",
+        "stillNothing": "Nog steeds geen e-mail ontvangen? Controleer uw spammap of gebruik een ander aanmeldingsscherm."
       },
       "passwordless": {
         "waitingInstructions": "Klik op de link in de e-mail om vanuit deze browser aan te melden, of voer de code uit de e-mail hieronder in.",
@@ -5519,7 +5526,10 @@
         "emailServerNotConfigured": "E-mailverificatie kan niet worden ingeschakeld: de e-mailserver is niet geconfigureerd.",
         "openRegistrationEnabled": "Zelfregistratie is nu mogelijk.",
         "openRegistrationDisabled": "Zelfregistratie is nu uitgeschakeld.",
-        "openRegistrationUpdateFailed": "Het bijwerken van de zelfregistratie-instellingen is mislukt."
+        "openRegistrationUpdateFailed": "Het bijwerken van de zelfregistratie-instellingen is mislukt.",
+        "magicLinkRegistrationEnabled": "Registratie via Magic Link ingeschakeld",
+        "magicLinkRegistrationDisabled": "Registratie via Magic Link uitgeschakeld",
+        "magicLinkRegistrationUpdateFailed": "Instelling voor Magic Link-registratie kon niet worden bijgewerkt"
       },
       "dialogs": {
         "googleOAuth": {
@@ -5624,6 +5634,13 @@
         "allowOpenRegistration": {
           "title": "Zelfregistratie toestaan",
           "description": "Wanneer deze functie is uitgeschakeld, kunnen nieuwe gebruikers zich niet rechtstreeks registreren of een account aanmaken via SSO. Bestaande gebruikers kunnen zich nog steeds aanmelden."
+        },
+        "magicLinkRegistration": {
+          "title": "Registreren via Magic Link",
+          "needsOpenRegistration": "Zet \"Zelfregistratie toestaan\" aan om dit te gebruiken.",
+          "needsMagicLink": "Zet de aanmeldingsprovider Magic Link aan om dit te gebruiken.",
+          "needsEmailServer": "E-mailserver is niet geconfigureerd, dus er kan geen aanmeldingscode worden verzonden.",
+          "needsDeviceBound": "Niet beschikbaar als PASSWORDLESS_DEVICE_BOUND op false is ingesteld."
         }
       },
       "errors": {
@@ -7450,6 +7467,7 @@
         "userRegisteredTitle": "Nieuwe gebruikersregistratie",
         "userRegisteredMessageSso": "{userName} ({userEmail}) heeft zich geregistreerd via SSO",
         "userRegisteredMessageForm": "{userName} ({userEmail}) heeft zich geregistreerd via het registratieformulier",
+        "userRegisteredMessageMagicLink": "{userName} ({userEmail}) heeft zich via Magic Link geregistreerd",
         "viewUserList": "Gebruikerslijst bekijken",
         "newReleaseTitle": "TestPlanIt {version} is beschikbaar",
         "newReleaseMessage": "U voert {version} uit. Bekijk de opmerkingen bij de release voordat u een upgrade uitvoert.",
@@ -7574,7 +7592,9 @@
         "reviewDecisionRevertedEmailMessage": "{actorName} heeft hun beslissing op {entityLabel} \"{entityName}\" in project \"{projectName}\" teruggedraaid — het wacht nu opnieuw op beoordeling.",
         "reviewDecisionRevertedTitle": "Beoordelingsbeslissing teruggedraaid",
         "reviewDecisionRevertedActionOther": "de beslissing van {deciderName} op teruggedraaid",
-        "reviewDecisionRevertedEmailMessageOther": "{actorName} heeft de beslissing van {deciderName} op {entityLabel} \"{entityName}\" in project \"{projectName}\" teruggedraaid — het wacht nu opnieuw op beoordeling."
+        "reviewDecisionRevertedEmailMessageOther": "{actorName} heeft de beslissing van {deciderName} op {entityLabel} \"{entityName}\" in project \"{projectName}\" teruggedraaid — het wacht nu opnieuw op beoordeling.",
+        "magicLinkSendCeilingTitle": "E-mails voor Magic Link-registratie onderbroken",
+        "magicLinkSendCeilingMessage": "Aanmeldings-e-mails naar adressen zonder account hebben de limiet van {ceiling, number} per uur bereikt. Nieuwe adressen krijgen geen e-mail totdat het uur voorbij is; bestaande accounts worden niet beïnvloed. Als u niet zoveel registraties verwachtte, kan iemand het aanmeldingsformulier gebruiken om e-mails te verzenden. De limiet wordt ingesteld met PASSWORDLESS_SEND_CEILING_PER_HOUR."
       }
     },
     "issues": {
@@ -8227,6 +8247,7 @@
     "ssoPasskeys": "## Toegangssleutels\nGebruikers met een wachtwoord kunnen toegangssleutels aan hun profiel toevoegen en zich aanmelden met de vingerafdruk, het gezicht of de pincode van hun apparaat. Een aanmelding met een toegangssleutel telt als twee-factor authenticatie.\n\nToegangssleutels vereisen dat de toepassing via HTTPS (of op localhost) wordt geleverd; anders wordt in deze rij 'Niet geconfigureerd' weergegeven. Ze zijn niet beschikbaar terwijl 'SSO-aanmelding afdwingen' is ingeschakeld.",
     "ssoRegistration": "## Registratie-instellingen\nBepaal wie zich kan registreren voor nieuwe accounts.",
     "ssoAllowRegistration": "## Zelfregistratie toestaan\nWanneer deze functie is uitgeschakeld, kunnen nieuwe gebruikers zich niet rechtstreeks registreren of een account aanmaken via SSO. Bestaande gebruikers kunnen zich nog steeds aanmelden.",
+    "ssoMagicLinkRegistration": "## Registreren via Magic Link\nEen e-mailadres zonder account kan zich registreren door zich aan te melden met Magic Link. Het account wordt alleen gemaakt wanneer de persoon op de e-mailkoppeling klikt of de code invoert, dus niemand krijgt een account voor een adres dat hij niet controleert.\n\nNieuwe accounts krijgen het standaard toegangsniveau hieronder. Met **Geen toegang** zien ze geen projecten totdat een beheerder toegang verleent.\n\nE-mails naar adressen zonder account zijn per adres en per uur beperkt.",
     "ssoDefaultAccess": "## Standaardtoegangsniveau\nHet toegangsniveau tot het systeem dat aan nieuwe gebruikers wordt toegewezen bij hun registratie.",
     "ssoRequireEmailVerification": "## E-mailverificatie vereisen\nGebruikers moeten hun e-mailadres verifiëren voordat ze toegang krijgen tot het systeem.",
     "ssoRestrictDomains": "## E-maildomeinen beperken\nAlleen registratie toestaan vanaf specifieke e-maildomeinen.",
@@ -10210,7 +10231,9 @@
     "passwordless": {
       "codeIntro": "Opent u dit op een ander apparaat? Voer deze code in op het aanmeldingsscherm waar u de link heeft aangevraagd:",
       "deviceNotice": "Deze link meldt u aan vanuit de browser waar u deze heeft aangevraagd. Als u deze ergens anders opent, wordt de code hierboven weergegeven om in uw oorspronkelijke venster in te voeren.",
-      "textBody": "Meld u aan bij TestPlanIt\n\nKlik op de onderstaande link om aan te melden:\n{url}\n\nOpent u dit op een ander apparaat? Voer deze code in op het aanmeldingsscherm waar u de link heeft aangevraagd: {code}\n\nAls u deze e-mail niet heeft aangevraagd, kunt u deze veilig negeren."
+      "textBody": "Meld u aan bij TestPlanIt\n\nKlik op de onderstaande link om aan te melden:\n{url}\n\nOpent u dit op een ander apparaat? Voer deze code in op het aanmeldingsscherm waar u de link heeft aangevraagd: {code}\n\nAls u deze e-mail niet heeft aangevraagd, kunt u deze veilig negeren.",
+      "newAddressNotice": "Iemand heeft gevraagd om zich bij TestPlanIt aan te melden met dit e-mailadres. Als u dat niet bent, negeer deze e-mail: er is geen account aangemaakt.",
+      "newAddressTextBody": "Meld u aan bij TestPlanIt\n\nKlik op de onderstaande link om u aan te melden:\n{url}\n\nOpent u dit op een ander apparaat? Voer deze code in op het aanmeldingsscherm waar u de link hebt aangevraagd: {code}\n\nIemand heeft gevraagd om zich bij TestPlanIt aan te melden met dit e-mailadres. Als u dat niet bent, negeer deze e-mail: er is geen account aangemaakt."
     }
   },
   "comments": {

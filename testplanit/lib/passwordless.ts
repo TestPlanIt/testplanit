@@ -1,6 +1,7 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "crypto";
 import type { DbClient } from "~/lib/zenstack";
 import { withBasePath } from "~/lib/basePath";
+import { isEmailServerConfigured } from "~/lib/email/emailConfig";
 
 /**
  * Device-bound magic-link + OTP sign-in ("passwordless").
@@ -69,6 +70,30 @@ export async function isMagicLinkSignInEnabled(
     select: { id: true },
   });
   return provider !== null;
+}
+
+/**
+ * Whether an address with no account may register through the device-bound
+ * Magic Link flow. Needs the admin switch and open registration on, Magic
+ * Link enabled, the device-bound flow on (the stock flow has no completion
+ * step to create the account in) and an email server to send the code.
+ */
+export async function isMagicLinkRegistrationEnabled(
+  db: Pick<DbClient, "ssoProvider" | "registrationSettings">
+): Promise<boolean> {
+  if (!isPasswordlessDeviceBoundEnabled() || !isEmailServerConfigured()) {
+    return false;
+  }
+  const settings = await db.registrationSettings.findFirst({
+    select: { allowMagicLinkRegistration: true, allowOpenRegistration: true },
+  });
+  if (
+    !settings?.allowMagicLinkRegistration ||
+    !settings.allowOpenRegistration
+  ) {
+    return false;
+  }
+  return isMagicLinkSignInEnabled(db);
 }
 
 function secureCookiesEnabled(): boolean {
@@ -338,6 +363,9 @@ export type PendingAuthDb = Pick<DbClient, "pendingAuth" | "user">;
  * user enumeration). Previous pending rows for the same email are superseded
  * so only the latest emailed link/code is live, and long-expired rows are
  * opportunistically purged (ephemeral security material, not business data).
+ *
+ * `supersede: false` leaves earlier rows live: used when no email will be sent
+ * for this request, so the code already in the inbox keeps working.
  */
 export async function createPendingAuth(
   db: PendingAuthDb,
@@ -346,6 +374,7 @@ export async function createPendingAuth(
     callbackUrl?: string | null;
     requestIp?: string | null;
     requestUserAgent?: string | null;
+    supersede?: boolean;
   }
 ): Promise<CreatedPendingAuth> {
   const verifier = generatePasswordlessSecret();
@@ -353,13 +382,15 @@ export async function createPendingAuth(
   const code = generatePasswordlessCode();
   const expiresAt = new Date(Date.now() + PASSWORDLESS_TTL_MINUTES * 60_000);
 
-  await db.pendingAuth.updateMany({
-    where: {
-      email: { equals: args.email, mode: "insensitive" },
-      status: "PENDING",
-    },
-    data: { status: "SUPERSEDED" },
-  });
+  if (args.supersede !== false) {
+    await db.pendingAuth.updateMany({
+      where: {
+        email: { equals: args.email, mode: "insensitive" },
+        status: "PENDING",
+      },
+      data: { status: "SUPERSEDED" },
+    });
+  }
 
   // Ephemeral auth material: purge rows expired for over a day (same
   // hard-delete treatment NextAuth gives VerificationToken rows).
@@ -541,8 +572,28 @@ export const PASSWORDLESS_ERRORS = {
  * Returns the same { id, email, name } user shape as the existing credentials
  * and email flows, so the jwt/session callbacks in server/auth.ts populate
  * identical claims (token.access, isApi, 2FA enforcement, ...).
+ *
+ * An address with no account gets one only through `registerUnknownEmail`,
+ * after the pending row is consumed: the account never exists before the
+ * address is proven. A row that exists is never re-created.
  */
-export function authorizePasswordlessComplete(prisma: PendingAuthDb) {
+export type RegisterUnknownEmail = (
+  email: string
+) => Promise<
+  | { user: { id: string; email: string; name: string | null } }
+  | { refused: string }
+>;
+
+export function authorizePasswordlessComplete(
+  prisma: PendingAuthDb,
+  options?: {
+    /**
+     * Creates the account when the completed address has none (Magic Link
+     * self-registration). Left out, an unknown address fails as before.
+     */
+    registerUnknownEmail?: RegisterUnknownEmail;
+  }
+) {
   return async (
     credentials:
       Partial<Record<"pendingId" | "linkToken" | "code", string>> | undefined,
@@ -621,13 +672,23 @@ export function authorizePasswordlessComplete(prisma: PendingAuthDb) {
           emailVerified: true,
         },
       }));
+    let refusedRegistration: string | null = null;
+    if (!user && options?.registerUnknownEmail) {
+      const outcome = await options.registerUnknownEmail(result.email);
+      if ("user" in outcome) {
+        // Created verified; LOGIN is audited by the signIn callback.
+        return outcome.user;
+      }
+      refusedRegistration = outcome.refused;
+    }
+
     if (!user || !user.isActive || user.isDeleted) {
       // Row was created for an unknown address (anti-enumeration), or the
       // account is deactivated or deleted. Generic failure.
       auditAuthEvent("LOGIN_FAILED", user?.id ?? null, result.email, {
         provider: "passwordless-complete",
         reason: !user
-          ? "user_not_found"
+          ? (refusedRegistration ?? "user_not_found")
           : user.isDeleted
             ? "user_deleted"
             : "user_inactive",

@@ -88,6 +88,20 @@ function getTranslation(translations: any, keyPath: string): string {
 }
 
 /**
+ * A key the locale has no entry for yet (before Crowdin fills it) reads from
+ * en-US, the source, instead of showing its key path.
+ */
+async function translateWithFallback(
+  translations: any,
+  locale: string,
+  key: string
+): Promise<string> {
+  const text = getTranslation(translations, key);
+  if (text !== key || locale.replace("_", "-") === "en-US") return text;
+  return getTranslation(await loadTranslations("en-US"), key);
+}
+
+/**
  * Replace placeholders in translation string
  */
 function replacePlaceholders(
@@ -213,7 +227,7 @@ export async function getServerTranslation(
 ): Promise<string> {
   try {
     const translations = await loadTranslations(locale);
-    let text = getTranslation(translations, key);
+    let text = await translateWithFallback(translations, locale, key);
 
     if (values) {
       // Handle pluralization first
@@ -240,7 +254,7 @@ export async function getServerTranslations(
   const result: Record<string, string> = {};
 
   for (const key of keys) {
-    result[key] = getTranslation(translations, key);
+    result[key] = await translateWithFallback(translations, locale, key);
   }
 
   return result;

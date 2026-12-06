@@ -40,6 +40,10 @@ vi.mock("bcrypt", () => ({
   hash: vi.fn(async () => "hashed-random-password"),
 }));
 
+vi.mock("~/lib/services/auditLog", () => ({
+  captureAuditEvent: vi.fn(async () => undefined),
+}));
+
 import { NotificationService } from "~/lib/services/notificationService";
 import { createCustomDbAdapter } from "./auth-adapter";
 
@@ -493,9 +497,14 @@ describe("createUser - source-shape sanity", () => {
     "utf-8"
   );
 
-  it("E1: exactly one db.user.create call in the file", () => {
-    const matches = adapterSource.match(/\.user\.create\(/g) || [];
-    expect(matches).toHaveLength(1);
+  it("E1: new users are created only through the shared self-registration helper", () => {
+    const helperSource = readFileSync(
+      join(__dirname, "..", "lib", "auth", "createSelfRegisteredUser.ts"),
+      "utf-8"
+    );
+    expect(adapterSource.match(/\.user\.create\(/g) || []).toHaveLength(0);
+    expect(adapterSource).toContain("createSelfRegisteredUser(db, {");
+    expect(helperSource.match(/\.user\.create\(/g) || []).toHaveLength(1);
   });
 
   it("E2: exactly two db.user.update calls in the file", () => {

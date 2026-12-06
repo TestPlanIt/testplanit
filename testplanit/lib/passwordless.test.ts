@@ -12,7 +12,7 @@
  *     the same user object shape as the existing flows
  */
 import { createHash } from "crypto";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.hoisted(() => {
   process.env.NEXTAUTH_SECRET = "test-secret-key-at-least-32-chars-long";
@@ -37,6 +37,7 @@ import {
   getVerifierCookieName,
   hashPasswordlessSecret,
   inspectPendingAuthLink,
+  isMagicLinkRegistrationEnabled,
   isMagicLinkSignInEnabled,
   isValidPasswordlessCodeFormat,
   normalizePasswordlessCode,
@@ -315,6 +316,22 @@ describe("createPendingAuth", () => {
       email: "ghost@example.com",
     });
     expect(rows.get(created.id)!.email).toBe("ghost@example.com");
+  });
+});
+
+describe("createPendingAuth without superseding", () => {
+  it("leaves the earlier pending row live", async () => {
+    const { db, rows } = makeFakeDb();
+    const first = await createPendingAuth(db, { email: "a@example.com" });
+    db.pendingAuth.updateMany.mockClear();
+    const second = await createPendingAuth(db, {
+      email: "a@example.com",
+      supersede: false,
+    });
+
+    expect(rows.get(first.id)!.status).toBe("PENDING");
+    expect(rows.get(second.id)!.status).toBe("PENDING");
+    expect(db.pendingAuth.updateMany).not.toHaveBeenCalled();
   });
 });
 
@@ -712,6 +729,91 @@ describe("authorizePasswordlessComplete (NextAuth provider)", () => {
     ).rejects.toThrow("PASSWORDLESS_INVALID");
   });
 
+  it("registers an address with no account through the callback", async () => {
+    const { db } = makeFakeDb();
+    const created = await createPendingAuth(db, { email: "New@Example.com" });
+    const registerUnknownEmail = vi.fn(async (email: string) => ({
+      user: { id: "user-new", email: email.toLowerCase(), name: "new" },
+    }));
+
+    const user = await authorizePasswordlessComplete(db, {
+      registerUnknownEmail,
+    })(
+      { pendingId: created.id, code: created.code },
+      makeReq(encodeVerifierCookie(created.id, created.verifier))
+    );
+
+    expect(registerUnknownEmail).toHaveBeenCalledWith("New@Example.com");
+    expect(user).toEqual({
+      id: "user-new",
+      email: "new@example.com",
+      name: "new",
+    });
+    expect(auditAuthEvent).not.toHaveBeenCalled();
+  });
+
+  it("fails generically and audits the reason when registration is refused", async () => {
+    const { db } = makeFakeDb();
+    const created = await createPendingAuth(db, { email: "x@blocked.test" });
+
+    await expect(
+      authorizePasswordlessComplete(db, {
+        registerUnknownEmail: async () => ({ refused: "domain_not_allowed" }),
+      })(
+        { pendingId: created.id, linkToken: created.linkToken },
+        makeReq(encodeVerifierCookie(created.id, created.verifier))
+      )
+    ).rejects.toThrow("PASSWORDLESS_INVALID");
+    expect(auditAuthEvent).toHaveBeenCalledWith(
+      "LOGIN_FAILED",
+      null,
+      "x@blocked.test",
+      expect.objectContaining({ reason: "domain_not_allowed" })
+    );
+  });
+
+  it("never registers over an inactive or deleted account", async () => {
+    const { db } = makeFakeDb();
+    const registerUnknownEmail = vi.fn();
+    const authorize = authorizePasswordlessComplete(db, {
+      registerUnknownEmail,
+    });
+
+    for (const account of [
+      { isActive: false, isDeleted: false },
+      { isActive: true, isDeleted: true },
+    ]) {
+      const created = await createPendingAuth(db, { email: "a@example.com" });
+      db.user.findUnique.mockResolvedValue({
+        id: "user-1",
+        email: "a@example.com",
+        name: null,
+        ...account,
+      });
+      await expect(
+        authorize(
+          { pendingId: created.id, linkToken: created.linkToken },
+          makeReq(encodeVerifierCookie(created.id, created.verifier))
+        )
+      ).rejects.toThrow("PASSWORDLESS_INVALID");
+    }
+    expect(registerUnknownEmail).not.toHaveBeenCalled();
+  });
+
+  it("does not register when the sign-in itself fails", async () => {
+    const { db } = makeFakeDb();
+    const created = await createPendingAuth(db, { email: "a@example.com" });
+    const registerUnknownEmail = vi.fn();
+
+    await expect(
+      authorizePasswordlessComplete(db, { registerUnknownEmail })(
+        { pendingId: created.id, code: "WRONGCOD" },
+        makeReq(encodeVerifierCookie(created.id, created.verifier))
+      )
+    ).rejects.toThrow();
+    expect(registerUnknownEmail).not.toHaveBeenCalled();
+  });
+
   it("returns null when the feature flag is off", async () => {
     process.env.PASSWORDLESS_DEVICE_BOUND = "false";
     const { db } = makeFakeDb();
@@ -741,5 +843,72 @@ describe("isMagicLinkSignInEnabled", () => {
     expect(
       await isMagicLinkSignInEnabled({ ssoProvider: { findFirst } } as any)
     ).toBe(false);
+  });
+});
+
+describe("isMagicLinkRegistrationEnabled", () => {
+  const EMAIL_ENV = {
+    EMAIL_SERVER_HOST: "smtp.example.com",
+    EMAIL_SERVER_PORT: "587",
+    EMAIL_SERVER_USER: "user",
+    EMAIL_SERVER_PASSWORD: "password",
+    EMAIL_FROM: "noreply@example.com",
+  };
+
+  const makeDb = (settings: Record<string, boolean> | null, magicLink = true) =>
+    ({
+      registrationSettings: { findFirst: vi.fn(async () => settings) },
+      ssoProvider: {
+        findFirst: vi.fn(async () => (magicLink ? { id: "magic-link" } : null)),
+      },
+    }) as any;
+
+  const on = { allowMagicLinkRegistration: true, allowOpenRegistration: true };
+
+  beforeEach(() => {
+    Object.assign(process.env, EMAIL_ENV);
+  });
+
+  afterEach(() => {
+    for (const key of Object.keys(EMAIL_ENV)) delete process.env[key];
+  });
+
+  it("is true when every requirement holds", async () => {
+    expect(await isMagicLinkRegistrationEnabled(makeDb(on))).toBe(true);
+  });
+
+  it("is false while the switch is off", async () => {
+    expect(
+      await isMagicLinkRegistrationEnabled(
+        makeDb({ ...on, allowMagicLinkRegistration: false })
+      )
+    ).toBe(false);
+    expect(await isMagicLinkRegistrationEnabled(makeDb(null))).toBe(false);
+  });
+
+  it("is false while Allow Self-Registration is off", async () => {
+    expect(
+      await isMagicLinkRegistrationEnabled(
+        makeDb({ ...on, allowOpenRegistration: false })
+      )
+    ).toBe(false);
+  });
+
+  it("is false while the Magic Link provider is off", async () => {
+    expect(await isMagicLinkRegistrationEnabled(makeDb(on, false))).toBe(false);
+  });
+
+  it("is false without an email server, before reading settings", async () => {
+    delete process.env.EMAIL_SERVER_HOST;
+    const db = makeDb(on);
+
+    expect(await isMagicLinkRegistrationEnabled(db)).toBe(false);
+    expect(db.registrationSettings.findFirst).not.toHaveBeenCalled();
+  });
+
+  it("is false when device-bound sign-in is turned off", async () => {
+    process.env.PASSWORDLESS_DEVICE_BOUND = "false";
+
+    expect(await isMagicLinkRegistrationEnabled(makeDb(on))).toBe(false);
   });
 });

@@ -1181,7 +1181,14 @@
         "checkEmail": "Consultez votre boîte mail",
         "success": "Nous avons envoyé un lien magique à {email} si vous avez un compte. Cliquez sur le lien dans l'e-mail pour vous connecter.",
         "error": "Impossible d'envoyer le lien magique. Veuillez réessayer.",
-        "backToSignIn": "Retour à la page de connexion"
+        "backToSignIn": "Retour à la page de connexion",
+        "continueWithEmail": "Continuer avec l'e-mail",
+        "descriptionSelfRegistration": "Entrez votre adresse e-mail et nous vous enverrons un lien et un code pour continuer. Aucun mot de passe requis.",
+        "sentLinkAndCode": "Nous avons envoyé un lien et un code à {email}. Ouvrez le lien ou entrez le code pour continuer.",
+        "resend": "Renvoyer l'e-mail",
+        "resendIn": "{seconds, plural, one {Renvoyer dans # seconde} other {Renvoyer dans # secondes}}",
+        "useDifferentEmail": "Utiliser une autre adresse e-mail",
+        "stillNothing": "Vous n'avez toujours pas reçu l'e-mail ? Vérifiez votre dossier courrier indésirable ou utilisez une autre méthode pour vous connecter."
       },
       "passwordless": {
         "waitingInstructions": "Cliquez sur le lien dans l'e-mail pour vous connecter depuis ce navigateur, ou saisissez le code indiqué dans l'e-mail ci-dessous.",
@@ -5519,7 +5526,10 @@
         "emailServerNotConfigured": "Impossible d'activer la vérification des e-mails : le serveur de messagerie n'est pas configuré.",
         "openRegistrationEnabled": "L'auto-inscription est désormais activée",
         "openRegistrationDisabled": "L'auto-inscription est désormais désactivée.",
-        "openRegistrationUpdateFailed": "Échec de la mise à jour des paramètres d'auto-inscription"
+        "openRegistrationUpdateFailed": "Échec de la mise à jour des paramètres d'auto-inscription",
+        "magicLinkRegistrationEnabled": "Inscription via Magic Link activée",
+        "magicLinkRegistrationDisabled": "Inscription via Magic Link désactivée",
+        "magicLinkRegistrationUpdateFailed": "Échec de la mise à jour du paramètre d'inscription Magic Link"
       },
       "dialogs": {
         "googleOAuth": {
@@ -5624,6 +5634,13 @@
         "allowOpenRegistration": {
           "title": "Autoriser l'auto-inscription",
           "description": "Lorsque cette fonctionnalité est désactivée, les nouveaux utilisateurs ne peuvent ni s'inscrire directement ni créer de compte via l'authentification unique (SSO). Les utilisateurs existants peuvent toujours se connecter."
+        },
+        "magicLinkRegistration": {
+          "title": "S'inscrire via Magic Link",
+          "needsOpenRegistration": "Activez Autoriser l'auto-inscription pour utiliser cette option.",
+          "needsMagicLink": "Activez le fournisseur de connexion Magic Link pour utiliser cette option.",
+          "needsEmailServer": "Le serveur de messagerie n'est pas configuré, donc aucun code de connexion ne peut être envoyé.",
+          "needsDeviceBound": "Non disponible lorsque PASSWORDLESS_DEVICE_BOUND est défini sur false."
         }
       },
       "errors": {
@@ -7450,6 +7467,7 @@
         "userRegisteredTitle": "Inscription d'un nouvel utilisateur",
         "userRegisteredMessageSso": "{userName} ({userEmail}) s'est enregistré via SSO",
         "userRegisteredMessageForm": "{userName} ({userEmail}) s'est inscrit via le formulaire d'inscription",
+        "userRegisteredMessageMagicLink": "{userName} ({userEmail}) s'est inscrit via Magic Link",
         "viewUserList": "Afficher la liste des utilisateurs",
         "newReleaseTitle": "TestPlanIt {version} est disponible",
         "newReleaseMessage": "Vous exécutez {version}. Consultez les notes de version avant de mettre à niveau.",
@@ -7574,7 +7592,9 @@
         "reviewDecisionRevertedEmailMessage": "{actorName} a annulé sa décision sur {entityLabel} \"{entityName}\" dans le projet \"{projectName}\" — elle est en attente de révision à nouveau.",
         "reviewDecisionRevertedTitle": "Décision de révision annulée",
         "reviewDecisionRevertedActionOther": "a annulé la décision de {deciderName} sur",
-        "reviewDecisionRevertedEmailMessageOther": "{actorName} a annulé la décision de {deciderName} sur {entityLabel} \"{entityName}\" dans le projet \"{projectName}\" — elle est en attente de révision à nouveau."
+        "reviewDecisionRevertedEmailMessageOther": "{actorName} a annulé la décision de {deciderName} sur {entityLabel} \"{entityName}\" dans le projet \"{projectName}\" — elle est en attente de révision à nouveau.",
+        "magicLinkSendCeilingTitle": "E-mails d'inscription Magic Link en pause",
+        "magicLinkSendCeilingMessage": "Les e-mails de connexion aux adresses sans compte ont atteint la limite de {ceiling, number} par heure. Les nouvelles adresses ne recevront pas d'e-mail jusqu'à la fin de l'heure ; les comptes existants ne sont pas affectés. Si vous ne vous attendiez pas à autant d'inscriptions, quelqu'un pourrait utiliser le formulaire de connexion pour envoyer des e-mails. La limite est définie avec PASSWORDLESS_SEND_CEILING_PER_HOUR."
       }
     },
     "issues": {
@@ -8227,6 +8247,7 @@
     "ssoPasskeys": "## Passkeys\nLes utilisateurs disposant d'un mot de passe peuvent ajouter des passkeys à leur profil et se connecter avec l'empreinte digitale, le visage ou le code PIN de leur appareil. Une connexion par passkey est comptabilisée comme une authentification à deux facteurs.\n\nLes passkeys nécessitent que l'application soit servie via HTTPS (ou sur localhost) ; sinon, cette ligne affiche Non configuré. Elles ne sont pas disponibles lorsque la connexion SSO forcée est activée.",
     "ssoRegistration": "## Paramètres d'inscription\nContrôlez qui peut créer de nouveaux comptes.",
     "ssoAllowRegistration": "## Autoriser l'auto-inscription\nLorsque cette fonctionnalité est désactivée, les nouveaux utilisateurs ne peuvent ni s'inscrire directement ni créer de compte via SSO. Les utilisateurs existants peuvent toujours se connecter.",
+    "ssoMagicLinkRegistration": "## S'inscrire via Magic Link\nUne adresse e-mail sans compte peut s'inscrire en se connectant avec Magic Link. Le compte n'est créé que lorsque la personne ouvre le lien envoyé par e-mail ou entre le code, donc personne n'obtient de compte pour une adresse qu'il ne contrôle pas.\n\nLes nouveaux comptes reçoivent le niveau d'accès par défaut ci-dessous. Avec **Pas d'accès**, ils ne voient aucun projet jusqu'à ce qu'un administrateur leur accorde l'accès.\n\nLes e-mails aux adresses sans compte sont limités par adresse et par heure.",
     "ssoDefaultAccess": "## Niveau d'accès par défaut\nLe niveau d'accès au système attribué aux nouveaux utilisateurs lors de leur inscription.",
     "ssoRequireEmailVerification": "## Exiger la vérification de l'e-mail\nLes utilisateurs doivent vérifier leur adresse électronique avant d'accéder au système.",
     "ssoRestrictDomains": "## Restreindre les domaines de messagerie\nAutoriser uniquement les inscriptions provenant de domaines de messagerie spécifiques.",
@@ -10210,7 +10231,9 @@
     "passwordless": {
       "codeIntro": "Vous ouvrez ceci sur un autre appareil ? Saisissez ce code sur l'écran de connexion où vous avez demandé le lien :",
       "deviceNotice": "Ce lien vous connecte depuis le navigateur où vous l'avez demandé. Si vous l'ouvrez ailleurs, le code ci-dessus vous sera présenté pour le saisir dans votre fenêtre d'origine.",
-      "textBody": "Connectez-vous à TestPlanIt\n\nCliquez sur le lien ci-dessous pour vous connecter :\n{url}\n\nVous ouvrez ceci sur un autre appareil ? Saisissez ce code sur l'écran de connexion où vous avez demandé le lien : {code}\n\nSi vous n'avez pas demandé cet e-mail, vous pouvez l'ignorer en toute sécurité."
+      "textBody": "Connectez-vous à TestPlanIt\n\nCliquez sur le lien ci-dessous pour vous connecter :\n{url}\n\nVous ouvrez ceci sur un autre appareil ? Saisissez ce code sur l'écran de connexion où vous avez demandé le lien : {code}\n\nSi vous n'avez pas demandé cet e-mail, vous pouvez l'ignorer en toute sécurité.",
+      "newAddressNotice": "Quelqu'un a demandé à se connecter à TestPlanIt avec cette adresse e-mail. Si ce n'était pas vous, ignorez cet e-mail : aucun compte n'a été créé.",
+      "newAddressTextBody": "Se connecter à TestPlanIt\n\nCliquez sur le lien ci-dessous pour vous connecter :\n{url}\n\nVous ouvrez ceci sur un appareil différent ? Entrez ce code sur l'écran de connexion où vous avez demandé le lien : {code}\n\nQuelqu'un a demandé à se connecter à TestPlanIt avec cette adresse e-mail. Si ce n'était pas vous, ignorez cet e-mail : aucun compte n'a été créé."
     }
   },
   "comments": {

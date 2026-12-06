@@ -97,6 +97,11 @@ interface SendPasswordlessEmailArgs {
   locale?: string | null;
   /** Override the From: address. Defaults to `process.env.EMAIL_FROM`. */
   from?: string;
+  /**
+   * `newAddress` for an address with no account (Magic Link
+   * self-registration): the closing line says no account has been created.
+   */
+  variant?: "account" | "newAddress";
 }
 
 /**
@@ -124,7 +129,12 @@ export async function sendPasswordlessEmail(
     "email.magicLink.disclaimer",
     "email.passwordless.codeIntro",
     "email.passwordless.deviceNotice",
+    "email.passwordless.newAddressNotice",
   ]);
+  const newAddress = args.variant === "newAddress";
+  const closingLine = newAddress
+    ? t["email.passwordless.newAddressNotice"]
+    : t["email.magicLink.disclaimer"];
 
   const displayCode =
     args.code.length === 8
@@ -133,7 +143,9 @@ export async function sendPasswordlessEmail(
 
   const text = await getServerTranslation(
     userLocale,
-    "email.passwordless.textBody",
+    newAddress
+      ? "email.passwordless.newAddressTextBody"
+      : "email.passwordless.textBody",
     { url: args.url, code: displayCode }
   );
 
@@ -156,7 +168,7 @@ export async function sendPasswordlessEmail(
       <p style="color: #666; font-size: 14px;">${t["email.magicLink.copyPasteIntro"]}</p>
       <p style="color: #666; font-size: 14px; word-break: break-all;">${args.url}</p>
       <p style="color: #666; font-size: 14px; background-color: #f3f0ff; border-left: 3px solid ${PURPLE}; padding: 12px 16px; border-radius: 4px; margin: 24px 0;">${t["email.passwordless.deviceNotice"]}</p>
-      <p style="color: #999; font-size: 12px; margin-top: 32px;">${t["email.magicLink.disclaimer"]}</p>
+      <p style="color: #999; font-size: 12px; margin-top: 32px;">${closingLine}</p>
     </div>
   `;
 

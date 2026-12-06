@@ -7083,27 +7083,28 @@ model AllowedEmailDomain {
 }
 
 model RegistrationSettings {
-    id                       String   @id @default(cuid())
-    restrictEmailDomains     Boolean  @default(false) // Enable/disable domain restrictions
-    allowOpenRegistration    Boolean  @default(true)  // Allow any user to register
-    defaultAccess            Access   @default(NONE)  // Default system access for new users
+    id                         String   @id @default(cuid())
+    restrictEmailDomains       Boolean  @default(false) // Enable/disable domain restrictions
+    allowOpenRegistration      Boolean  @default(true)  // Allow any user to register
+    allowMagicLinkRegistration Boolean  @default(false) // An address with no account registers through Magic Link
+    defaultAccess              Access   @default(NONE)  // Default system access for new users
     // Two-factor authentication settings
-    force2FANonSSO           Boolean  @default(false) // Force 2FA for email/password logins
-    force2FAAllLogins        Boolean  @default(false) // Force 2FA for all logins including SSO
-    allowPasskeys            Boolean  @default(true)
+    force2FANonSSO             Boolean  @default(false) // Force 2FA for email/password logins
+    force2FAAllLogins          Boolean  @default(false) // Force 2FA for all logins including SSO
+    allowPasskeys              Boolean  @default(true)
     // Email verification settings
-    requireEmailVerification Boolean  @default(true)  // Require email verification for email/password sign-ups
-    minPasswordLength        Int      @default(12)
-    requireUppercase         Boolean  @default(false)
-    requireLowercase         Boolean  @default(false)
-    requireNumbers           Boolean  @default(false)
-    requiredSpecialChars     String?
-    passwordHistoryDepth     Int      @default(0)
-    passwordExpirationDays   Int      @default(0)
-    lockoutThreshold         Int      @default(5)
-    lockoutDurationMinutes   Int      @default(15)
-    createdAt                DateTime @default(now())
-    updatedAt                DateTime @updatedAt
+    requireEmailVerification   Boolean  @default(true)  // Require email verification for email/password sign-ups
+    minPasswordLength          Int      @default(12)
+    requireUppercase           Boolean  @default(false)
+    requireLowercase           Boolean  @default(false)
+    requireNumbers             Boolean  @default(false)
+    requiredSpecialChars       String?
+    passwordHistoryDepth       Int      @default(0)
+    passwordExpirationDays     Int      @default(0)
+    lockoutThreshold           Int      @default(5)
+    lockoutDurationMinutes     Int      @default(15)
+    createdAt                  DateTime @default(now())
+    updatedAt                  DateTime @updatedAt
 
     // Allow everyone to read registration settings (needed for sign-up page)
     @@allow('read', true)

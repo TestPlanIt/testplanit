@@ -45,6 +45,7 @@ import { passwordChangedSinceIssue } from "~/lib/auth/sessionInvalidation";
 import { resolveSsoConfig } from "~/lib/auth/ssoConfig";
 import { db } from "~/server/db";
 import { createCustomDbAdapter } from "./auth-adapter";
+import { registerMagicLinkUser } from "~/lib/auth/magicLinkRegistration";
 import { authCookies, secureAuthCookiesEnabled } from "~/lib/auth/cookieScope";
 
 /**
@@ -705,7 +706,9 @@ export async function getAuthOptions(): Promise<NextAuthOptions> {
               // including for sign-ins requested before it was.
               authorize: async (credentials: any, req: any) =>
                 (await isMagicLinkSignInEnabled(db))
-                  ? authorizePasswordlessComplete(db)(credentials, req)
+                  ? authorizePasswordlessComplete(db, {
+                      registerUnknownEmail: registerMagicLinkUser(db),
+                    })(credentials, req)
                   : null,
             }),
           ]

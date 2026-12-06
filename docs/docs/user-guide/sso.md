@@ -261,6 +261,28 @@ When disabled:
 Use this setting when you want to manage user onboarding manually — for example, when you provision users through the Admin → People & Access → Users page and do not want self-service sign-ups.
 :::
 
+#### Register through Magic Link
+
+The **Register through Magic Link** switch sits under Allow Self-Registration. It is off by default. When it is on, an email address with no account can register by signing in with Magic Link. The account is created when the person opens the emailed link or enters the emailed code.
+
+The switch can be turned on only when all of these are true; otherwise it is disabled and shows the reason:
+
+- **Allow Self-Registration** is on
+- the **Magic Link** provider is enabled
+- the email server is configured
+- device-bound sign-in is on (`PASSWORDLESS_DEVICE_BOUND` is not `false`)
+
+Accounts created this way:
+
+- must pass the [email domain restrictions](#email-domain-restrictions)
+- get the [default access level](#default-access-level) and the default role. With **No Access**, a new user sees no projects until an administrator grants access.
+- have no password, cannot add a passkey, and sign in with Magic Link, or with Google, Apple or Microsoft when the same address is used there
+- start with the part of the address before the `@` as their name. The first-visit preferences dialog on the home page lets them enter their name.
+
+Administrators receive the usual new-user notification, which names Magic Link as the source.
+
+With the switch on, sign-in emails to addresses with no account are limited. See [Self-registration](./passwordless-sign-in.md#self-registration).
+
 #### Default Access Level
 
 The **Default Access Level** setting is the system access level given to users when they register. It defaults to **No Access**: new users cannot access the system until an administrator grants access. The options are No Access, User, Project Admin, and Admin.
@@ -332,6 +354,11 @@ The sign-in page behavior changes based on SSO configuration:
 - **Only SSO provider buttons are displayed**
 - Users must authenticate through one of the configured SSO providers
 - No link to signup page (as signup is disabled)
+
+#### With Register through Magic Link on
+
+- In standard mode the Magic Link button reads **Continue with email**.
+- In Force SSO mode the email form is shown on the page itself, below the other provider buttons, in place of the Magic Link button.
 
 #### Visual Flow
 

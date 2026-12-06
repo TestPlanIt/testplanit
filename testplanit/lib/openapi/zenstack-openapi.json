@@ -1338872,6 +1338872,9 @@
           "allowOpenRegistration": {
             "type": "boolean"
           },
+          "allowMagicLinkRegistration": {
+            "type": "boolean"
+          },
           "defaultAccess": {
             "$ref": "#/components/schemas/Access"
           },
@@ -1338934,6 +1338937,7 @@
           "id",
           "restrictEmailDomains",
           "allowOpenRegistration",
+          "allowMagicLinkRegistration",
           "defaultAccess",
           "force2FANonSSO",
           "force2FAAllLogins",
@@ -1338961,6 +1338965,9 @@
             "type": "boolean"
           },
           "allowOpenRegistration": {
+            "type": "boolean"
+          },
+          "allowMagicLinkRegistration": {
             "type": "boolean"
           },
           "defaultAccess": {
@@ -1339069,6 +1339076,16 @@
             ]
           },
           "allowOpenRegistration": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/BoolFilter"
+              },
+              {
+                "type": "boolean"
+              }
+            ]
+          },
+          "allowMagicLinkRegistration": {
             "oneOf": [
               {
                 "$ref": "#/components/schemas/BoolFilter"
@@ -1339294,6 +1339311,16 @@
             ]
           },
           "allowOpenRegistration": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/BoolFilter"
+              },
+              {
+                "type": "boolean"
+              }
+            ]
+          },
+          "allowMagicLinkRegistration": {
             "oneOf": [
               {
                 "$ref": "#/components/schemas/BoolFilter"
@@ -1339535,6 +1339562,16 @@
               }
             ]
           },
+          "allowMagicLinkRegistration": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/BoolWithAggregatesFilter"
+              },
+              {
+                "type": "boolean"
+              }
+            ]
+          },
           "defaultAccess": {
             "oneOf": [
               {
@@ -1339714,6 +1339751,9 @@
           "allowOpenRegistration": {
             "$ref": "#/components/schemas/SortOrder"
           },
+          "allowMagicLinkRegistration": {
+            "$ref": "#/components/schemas/SortOrder"
+          },
           "defaultAccess": {
             "$ref": "#/components/schemas/SortOrder"
           },
@@ -1339777,6 +1339817,7 @@
           "id",
           "restrictEmailDomains",
           "allowOpenRegistration",
+          "allowMagicLinkRegistration",
           "defaultAccess",
           "force2FANonSSO",
           "force2FAAllLogins",
@@ -1339805,6 +1339846,9 @@
             "type": "boolean"
           },
           "allowOpenRegistration": {
+            "type": "boolean"
+          },
+          "allowMagicLinkRegistration": {
             "type": "boolean"
           },
           "defaultAccess": {
@@ -1339872,6 +1339916,9 @@
           "allowOpenRegistration": {
             "type": "integer"
           },
+          "allowMagicLinkRegistration": {
+            "type": "integer"
+          },
           "defaultAccess": {
             "type": "integer"
           },
@@ -1339928,6 +1339975,7 @@
           "id",
           "restrictEmailDomains",
           "allowOpenRegistration",
+          "allowMagicLinkRegistration",
           "defaultAccess",
           "force2FANonSSO",
           "force2FAAllLogins",
@@ -1339957,6 +1340005,9 @@
             "type": "boolean"
           },
           "allowOpenRegistration": {
+            "type": "boolean"
+          },
+          "allowMagicLinkRegistration": {
             "type": "boolean"
           },
           "defaultAccess": {
@@ -1340033,6 +1340084,16 @@
             ]
           },
           "allowOpenRegistration": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "boolean"
+              }
+            ]
+          },
+          "allowMagicLinkRegistration": {
             "oneOf": [
               {
                 "type": "null"
@@ -1340218,6 +1340279,9 @@
           "allowOpenRegistration": {
             "type": "boolean"
           },
+          "allowMagicLinkRegistration": {
+            "type": "boolean"
+          },
           "defaultAccess": {
             "type": "boolean"
           },
@@ -1340292,6 +1340356,16 @@
             ]
           },
           "allowOpenRegistration": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "boolean"
+              }
+            ]
+          },
+          "allowMagicLinkRegistration": {
             "oneOf": [
               {
                 "type": "null"
@@ -1340682,6 +1340756,9 @@
           "allowOpenRegistration": {
             "type": "boolean"
           },
+          "allowMagicLinkRegistration": {
+            "type": "boolean"
+          },
           "defaultAccess": {
             "$ref": "#/components/schemas/Access"
           },
@@ -1340794,6 +1340871,7 @@
           "id",
           "restrictEmailDomains",
           "allowOpenRegistration",
+          "allowMagicLinkRegistration",
           "defaultAccess",
           "force2FANonSSO",
           "force2FAAllLogins",
@@ -1340821,6 +1340899,9 @@
             "type": "boolean"
           },
           "allowOpenRegistration": {
+            "type": "boolean"
+          },
+          "allowMagicLinkRegistration": {
             "type": "boolean"
           },
           "defaultAccess": {
@@ -1340906,6 +1340987,16 @@
             ]
           },
           "allowOpenRegistration": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "allowMagicLinkRegistration": {
             "oneOf": [
               {
                 "type": "boolean"
@@ -1341115,6 +1341206,16 @@
               }
             ]
           },
+          "allowMagicLinkRegistration": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
           "defaultAccess": {
             "oneOf": [
               {
@@ -1341292,6 +1341393,9 @@
             "type": "boolean"
           },
           "allowOpenRegistration": {
+            "type": "boolean"
+          },
+          "allowMagicLinkRegistration": {
             "type": "boolean"
           },
           "defaultAccess": {

@@ -22,6 +22,7 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
@@ -57,6 +58,7 @@ import { z } from "zod/v4";
 import { languageNames } from "~/i18n/navigation";
 import { colorSchemeForTheme } from "~/utils/theme";
 import { clientCookie } from "~/lib/auth/cookieScope";
+import { apiFetch } from "~/lib/basePath";
 
 type TimezoneOption = {
   id: string;
@@ -64,6 +66,7 @@ type TimezoneOption = {
 };
 
 const FormSchema = z.object({
+  name: z.string().trim().optional(),
   theme: z.enum(Theme),
   locale: z.enum(Locale),
   itemsPerPage: z.enum(ItemsPerPage),
@@ -108,6 +111,18 @@ export function InitialPreferencesDialog() {
   const { mutateAsync: updateUserPreferences } =
     useClientQueries(schema).userPreferences.useUpdate();
 
+  // The IdP owns the name of a SCIM-provisioned user, so the field is offered
+  // only to everyone else.
+  const { data: currentUser } = useClientQueries(schema).user.useFindUnique(
+    {
+      where: { id: sessionUserId },
+      select: { name: true, scimGivenName: true },
+    },
+    { enabled: !!sessionUserId }
+  );
+  const canEditName = !!currentUser && currentUser.scimGivenName == null;
+  const currentName = currentUser?.name ?? session?.user?.name ?? "";
+
   // Guess the user's timezone from the browser so first-time setup is pre-filled
   // with a sensible value instead of UTC. Falls back to UTC when the browser
   // reports a zone we don't offer (or Intl is unavailable).
@@ -129,6 +144,7 @@ export function InitialPreferencesDialog() {
 
   const defaultValues = useMemo(
     () => ({
+      name: currentName,
       theme: userPreferences?.theme ?? Theme.Purple,
       locale: userPreferences?.locale ?? Locale.en_US,
       itemsPerPage: userPreferences?.itemsPerPage ?? ItemsPerPage.P10,
@@ -145,7 +161,7 @@ export function InitialPreferencesDialog() {
       detailsDisplayMode:
         userPreferences?.detailsDisplayMode ?? DetailsDisplayMode.DOCKED,
     }),
-    [userPreferences, detectedTimezone]
+    [userPreferences, detectedTimezone, currentName]
   );
 
   const form = useForm<z.infer<typeof FormSchema>>({
@@ -156,6 +172,19 @@ export function InitialPreferencesDialog() {
   useEffect(() => {
     form.reset(defaultValues);
   }, [defaultValues, form]);
+
+  // The name field arrives after the dialog has taken focus, so it claims
+  // focus itself, once, with the suggested name selected and ready to replace.
+  const nameInputRef = useRef<HTMLInputElement | null>(null);
+  const nameFocusedRef = useRef(false);
+  const nameValue = form.watch("name");
+  useEffect(() => {
+    const input = nameInputRef.current;
+    if (!input || nameFocusedRef.current || nameValue !== currentName) return;
+    nameFocusedRef.current = true;
+    input.focus();
+    input.select();
+  }, [canEditName, isOpen, nameValue, currentName]);
 
   // Save the original theme when dialog opens, restore it when closed (unless saved)
   useEffect(() => {
@@ -333,6 +362,19 @@ export function InitialPreferencesDialog() {
 
     setIsSubmitting(true);
     try {
+      // Saved first, so a refused name leaves the dialog open.
+      const name = data.name?.trim();
+      if (canEditName && name && name !== currentName) {
+        const response = await apiFetch(`/api/users/${sessionUserId}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name }),
+        });
+        if (!response.ok) {
+          throw new Error(`Name update failed with status ${response.status}`);
+        }
+      }
+
       const updateData = {
         theme: data.theme,
         locale: data.locale,
@@ -492,6 +534,30 @@ export function InitialPreferencesDialog() {
             className="mt-4 space-y-6"
             data-testid="initial-preferences-form"
           >
+            {canEditName && (
+              <FormField
+                control={form.control}
+                name="name"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>{tCommon("name")}</FormLabel>
+                    <FormControl>
+                      <Input
+                        {...field}
+                        ref={(element) => {
+                          field.ref(element);
+                          nameInputRef.current = element;
+                        }}
+                        value={field.value ?? ""}
+                        autoComplete="name"
+                        data-testid="initial-preferences-name-input"
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
             <div className="grid gap-4 sm:grid-cols-2">
               <FormField
                 control={form.control}
@@ -809,7 +875,11 @@ export function InitialPreferencesDialog() {
               >
                 {t("skip")}
               </Button>
-              <Button type="submit" disabled={isSubmitting}>
+              <Button
+                type="submit"
+                disabled={isSubmitting}
+                data-testid="initial-preferences-save-button"
+              >
                 {isSubmitting ? tGlobal("common.actions.saving") : t("save")}
               </Button>
             </DialogFooter>

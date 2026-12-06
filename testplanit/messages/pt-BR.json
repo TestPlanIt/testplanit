@@ -1181,7 +1181,14 @@
         "checkEmail": "Verifique seu e-mail",
         "success": "Enviamos um link mágico para {email} caso você tenha uma conta. Clique no link no e-mail para fazer login.",
         "error": "Não foi possível enviar o link mágico. Tente novamente.",
-        "backToSignIn": "Voltar para a página de login"
+        "backToSignIn": "Voltar para a página de login",
+        "continueWithEmail": "Continuar com email",
+        "descriptionSelfRegistration": "Digite seu endereço de email e enviaremos um link e um código para você continuar. Nenhuma senha necessária.",
+        "sentLinkAndCode": "Enviamos um link e um código para {email}. Abra o link ou digite o código para continuar.",
+        "resend": "Reenviar email",
+        "resendIn": "{seconds, plural, one {Reenviar em # segundo} other {Reenviar em # segundos}}",
+        "useDifferentEmail": "Usar um email diferente",
+        "stillNothing": "Ainda não recebeu o email? Verifique sua pasta de spam ou use outra maneira para fazer login."
       },
       "passwordless": {
         "waitingInstructions": "Clique no link do e-mail para entrar por este navegador ou digite abaixo o código do e-mail.",
@@ -5519,7 +5526,10 @@
         "emailServerNotConfigured": "Não foi possível ativar a verificação de e-mail: o servidor de e-mail não está configurado.",
         "openRegistrationEnabled": "O auto-registro já está ativado.",
         "openRegistrationDisabled": "O auto-registro agora está desativado.",
-        "openRegistrationUpdateFailed": "Falha ao atualizar as configurações de auto-registro"
+        "openRegistrationUpdateFailed": "Falha ao atualizar as configurações de auto-registro",
+        "magicLinkRegistrationEnabled": "Registro por Magic Link ativado",
+        "magicLinkRegistrationDisabled": "Registro por Magic Link desativado",
+        "magicLinkRegistrationUpdateFailed": "Falha ao atualizar a configuração de registro por Magic Link"
       },
       "dialogs": {
         "googleOAuth": {
@@ -5624,6 +5634,13 @@
         "allowOpenRegistration": {
           "title": "Permitir o auto-registro",
           "description": "Quando desativado, o recurso impede que novos usuários se cadastrem diretamente ou criem uma conta via SSO. Usuários já cadastrados ainda poderão acessar suas contas."
+        },
+        "magicLinkRegistration": {
+          "title": "Registrar por Magic Link",
+          "needsOpenRegistration": "Ative Permitir Autoregistro para usar isso.",
+          "needsMagicLink": "Ative o provedor de login Magic Link para usar isso.",
+          "needsEmailServer": "O servidor de email não está configurado, portanto nenhum código de login pode ser enviado.",
+          "needsDeviceBound": "Não disponível enquanto PASSWORDLESS_DEVICE_BOUND está definido como false."
         }
       },
       "errors": {
@@ -7450,6 +7467,7 @@
         "userRegisteredTitle": "Cadastro de novo usuário",
         "userRegisteredMessageSso": "{userName} ({userEmail}) registrou-se via SSO",
         "userRegisteredMessageForm": "{userName} ({userEmail}) se registrou através do formulário de inscrição",
+        "userRegisteredMessageMagicLink": "{userName} ({userEmail}) se registrou por Magic Link",
         "viewUserList": "Ver lista de usuários",
         "newReleaseTitle": "TestPlanIt {version} está disponível",
         "newReleaseMessage": "Você está executando {version}. Consulte as notas de versão antes de atualizar.",
@@ -7574,7 +7592,9 @@
         "reviewDecisionRevertedEmailMessage": "{actorName} reverteu sua decisão em {entityLabel} \"{entityName}\" no projeto \"{projectName}\" — está aguardando revisão novamente.",
         "reviewDecisionRevertedTitle": "Decisão de revisão revertida",
         "reviewDecisionRevertedActionOther": "reverteram a decisão de {deciderName} em",
-        "reviewDecisionRevertedEmailMessageOther": "{actorName} reverteu a decisão de {deciderName} em {entityLabel} \"{entityName}\" no projeto \"{projectName}\" — está aguardando revisão novamente."
+        "reviewDecisionRevertedEmailMessageOther": "{actorName} reverteu a decisão de {deciderName} em {entityLabel} \"{entityName}\" no projeto \"{projectName}\" — está aguardando revisão novamente.",
+        "magicLinkSendCeilingTitle": "Emails de registro Magic Link pausados",
+        "magicLinkSendCeilingMessage": "Emails de login para endereços sem conta atingiram o limite de {ceiling, number} por hora. Novos endereços não receberão email até o final da hora; contas existentes não são afetadas. Se você não esperava tantos registros, alguém pode estar usando o formulário de login para enviar email. O limite é definido com PASSWORDLESS_SEND_CEILING_PER_HOUR."
       }
     },
     "issues": {
@@ -8227,6 +8247,7 @@
     "ssoPasskeys": "## Chaves de acesso\nUsuários com uma senha podem adicionar chaves de acesso ao seu perfil e entrar com a impressão digital, o rosto ou o PIN do seu dispositivo. Uma entrada com chave de acesso conta como autenticação de dois fatores.\n\nAs chaves de acesso precisam que a aplicação seja servida por HTTPS (ou no localhost); caso contrário, esta linha mostra Não Configurado. Elas não estão disponíveis enquanto Forçar Login SSO está ativado.",
     "ssoRegistration": "## Configurações de Registro\nControle quem pode se registrar para novas contas.",
     "ssoAllowRegistration": "## Permitir Autorregistro\nQuando desativado, novos usuários não podem se cadastrar diretamente ou criar uma conta via SSO. Usuários existentes ainda podem fazer login.",
+    "ssoMagicLinkRegistration": "## Registrar por Magic Link\nUm endereço de email sem conta pode se registrar fazendo login com Magic Link. A conta é criada apenas quando a pessoa abre o link enviado por email ou digita o código, portanto ninguém recebe uma conta para um endereço que não controla.\n\nNovas contas recebem o nível de acesso padrão abaixo. Com **Sem Acesso**, elas não veem projetos até que um administrador conceda acesso.\n\nEmails para endereços sem conta são limitados por endereço e por hora.",
     "ssoDefaultAccess": "## Nível de Acesso Padrão\nO nível de acesso do sistema atribuído a novos usuários quando se registram.",
     "ssoRequireEmailVerification": "## Exigir Verificação de E-mail\nOs usuários devem verificar seu endereço de e-mail antes de acessar o sistema.",
     "ssoRestrictDomains": "## Restringir Domínios de E-mail\nPermitir registro apenas de domínios de e-mail específicos.",
@@ -10210,7 +10231,9 @@
     "passwordless": {
       "codeIntro": "Abrindo isso em um dispositivo diferente? Digite este código na tela de login onde você solicitou o link:",
       "deviceNotice": "Este link faz seu login no navegador onde você o solicitou. Se você o abrir em outro lugar, será exibido o código acima para digitar em sua janela original.",
-      "textBody": "Entrar no TestPlanIt\n\nClique no link abaixo para entrar:\n{url}\n\nAbrindo isso em um dispositivo diferente? Digite este código na tela de login onde você solicitou o link: {code}\n\nSe você não solicitou este e-mail, pode ignorá-lo com segurança."
+      "textBody": "Entrar no TestPlanIt\n\nClique no link abaixo para entrar:\n{url}\n\nAbrindo isso em um dispositivo diferente? Digite este código na tela de login onde você solicitou o link: {code}\n\nSe você não solicitou este e-mail, pode ignorá-lo com segurança.",
+      "newAddressNotice": "Alguém pediu para fazer login no TestPlanIt com este endereço de email. Se não foi você, ignore este email: nenhuma conta foi criada.",
+      "newAddressTextBody": "Faça login no TestPlanIt\n\nClique no link abaixo para fazer login:\n{url}\n\nAbrindo em um dispositivo diferente? Digite este código na tela de login onde você solicitou o link: {code}\n\nAlguém pediu para fazer login no TestPlanIt com este endereço de email. Se não foi você, ignore este email: nenhuma conta foi criada."
     }
   },
   "comments": {

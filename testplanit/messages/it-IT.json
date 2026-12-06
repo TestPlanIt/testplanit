@@ -1181,7 +1181,14 @@
         "checkEmail": "Controlla la tua email",
         "success": "Abbiamo inviato un link magico a {email} se hai un account. Clicca sul link nell'email per accedere.",
         "error": "Impossibile inviare il link magico. Riprova.",
-        "backToSignIn": "Torna alla pagina di accesso"
+        "backToSignIn": "Torna alla pagina di accesso",
+        "continueWithEmail": "Continua con l'email",
+        "descriptionSelfRegistration": "Inserisci il tuo indirizzo email e ti invieremo un link e un codice per continuare. Nessuna password richiesta.",
+        "sentLinkAndCode": "Abbiamo inviato un link e un codice a {email}. Apri il link o inserisci il codice per continuare.",
+        "resend": "Rinvia email",
+        "resendIn": "{seconds, plural, one {Rinvia tra # secondo} other {Rinvia tra # secondi}}",
+        "useDifferentEmail": "Usa un'email diversa",
+        "stillNothing": "Nessun email? Controlla la cartella spam o usa un altro modo per accedere."
       },
       "passwordless": {
         "waitingInstructions": "Fai clic sul link nell'email per accedere da questo browser, oppure inserisci il codice riportato nell'email qui sotto.",
@@ -5519,7 +5526,10 @@
         "emailServerNotConfigured": "Impossibile abilitare la verifica dell'e-mail: il server di posta elettronica non è configurato.",
         "openRegistrationEnabled": "La registrazione autonoma è ora abilitata.",
         "openRegistrationDisabled": "La registrazione autonoma è ora disabilitata.",
-        "openRegistrationUpdateFailed": "Impossibile aggiornare le impostazioni di autoregistrazione"
+        "openRegistrationUpdateFailed": "Impossibile aggiornare le impostazioni di autoregistrazione",
+        "magicLinkRegistrationEnabled": "Registrazione tramite Magic Link abilitata",
+        "magicLinkRegistrationDisabled": "Registrazione tramite Magic Link disabilitata",
+        "magicLinkRegistrationUpdateFailed": "Impossibile aggiornare l'impostazione di registrazione Magic Link"
       },
       "dialogs": {
         "googleOAuth": {
@@ -5624,6 +5634,13 @@
         "allowOpenRegistration": {
           "title": "Consenti l'auto-registrazione",
           "description": "Quando questa opzione è disabilitata, i nuovi utenti non possono registrarsi direttamente né creare un account tramite SSO. Gli utenti già registrati possono comunque accedere."
+        },
+        "magicLinkRegistration": {
+          "title": "Registrati tramite Magic Link",
+          "needsOpenRegistration": "Attiva Consenti Autoregistrazione per usare questa funzione.",
+          "needsMagicLink": "Attiva il provider di accesso Magic Link per usare questa funzione.",
+          "needsEmailServer": "Il server di posta non è configurato, quindi nessun codice di accesso può essere inviato.",
+          "needsDeviceBound": "Non disponibile mentre PASSWORDLESS_DEVICE_BOUND è impostato su false."
         }
       },
       "errors": {
@@ -7450,6 +7467,7 @@
         "userRegisteredTitle": "Registrazione nuovo utente",
         "userRegisteredMessageSso": "{userName} ({userEmail}) si è registrato tramite SSO",
         "userRegisteredMessageForm": "{userName} ({userEmail}) si è registrato tramite il modulo di registrazione",
+        "userRegisteredMessageMagicLink": "{userName} ({userEmail}) si è registrato tramite Magic Link",
         "viewUserList": "Visualizza l'elenco degli utenti",
         "newReleaseTitle": "TestPlanIt {version} è disponibile",
         "newReleaseMessage": "Stai eseguendo {version}. Consulta le note di rilascio prima di eseguire l'upgrade.",
@@ -7574,7 +7592,9 @@
         "reviewDecisionRevertedEmailMessage": "{actorName} ha annullato la sua decisione su {entityLabel} \"{entityName}\" nel progetto \"{projectName}\" — è di nuovo in attesa di revisione.",
         "reviewDecisionRevertedTitle": "Decisione di revisione annullata",
         "reviewDecisionRevertedActionOther": "ha annullato la decisione di {deciderName} su",
-        "reviewDecisionRevertedEmailMessageOther": "{actorName} ha annullato la decisione di {deciderName} su {entityLabel} \"{entityName}\" nel progetto \"{projectName}\" — è di nuovo in attesa di revisione."
+        "reviewDecisionRevertedEmailMessageOther": "{actorName} ha annullato la decisione di {deciderName} su {entityLabel} \"{entityName}\" nel progetto \"{projectName}\" — è di nuovo in attesa di revisione.",
+        "magicLinkSendCeilingTitle": "Email di registrazione Magic Link in pausa",
+        "magicLinkSendCeilingMessage": "I messaggi di accesso agli indirizzi senza account hanno raggiunto il limite di {ceiling, number} all'ora. I nuovi indirizzi non ricevono email fino al termine dell'ora; gli account esistenti non sono interessati. Se non ti aspettavi così tante registrazioni, qualcuno potrebbe utilizzare il modulo di accesso per inviare email. Il limite è impostato con PASSWORDLESS_SEND_CEILING_PER_HOUR."
       }
     },
     "issues": {
@@ -8227,6 +8247,7 @@
     "ssoPasskeys": "## Passkey\nGli utenti con una password possono aggiungere passkey al loro profilo e accedere con l'impronta digitale, il volto o il PIN del loro dispositivo. Un accesso con passkey conta come autenticazione a due fattori.\n\nLe passkey richiedono che l'applicazione sia servita su HTTPS (o su localhost); in caso contrario, questa riga mostra Non configurato. Non sono disponibili mentre Forza accesso SSO è attivo.",
     "ssoRegistration": "## Impostazioni di registrazione\nControlla chi può registrarsi per nuovi account.",
     "ssoAllowRegistration": "## Consenti l'autoregistrazione\nQuando questa opzione è disabilitata, i nuovi utenti non possono registrarsi direttamente né creare un account tramite SSO. Gli utenti già registrati possono comunque accedere.",
+    "ssoMagicLinkRegistration": "## Registrati tramite Magic Link\nUn indirizzo email senza account può registrarsi accedendo con Magic Link. L'account viene creato solo quando la persona apre il link inviato via email o inserisce il codice, quindi nessuno ottiene un account per un indirizzo che non controlla.\n\nI nuovi account ottengono il livello di accesso predefinito di seguito. Con **Nessun accesso** non vedono alcun progetto fino a quando un amministratore non concede l'accesso.\n\nI messaggi agli indirizzi senza account sono limitati per indirizzo e per ora.",
     "ssoDefaultAccess": "## Livello di accesso predefinito\nIl livello di accesso al sistema assegnato ai nuovi utenti al momento della registrazione.",
     "ssoRequireEmailVerification": "## Richiedi verifica email\nGli utenti devono verificare il proprio indirizzo email prima di accedere al sistema.",
     "ssoRestrictDomains": "## Limita i domini email\nConsenti la registrazione solo da domini di posta elettronica specifici.",
@@ -10210,7 +10231,9 @@
     "passwordless": {
       "codeIntro": "Stai aprendo questo su un dispositivo diverso? Inserisci questo codice nella schermata di accesso in cui hai richiesto il link:",
       "deviceNotice": "Questo link ti consente di accedere dal browser in cui l'hai richiesto. Se lo apri altrove, ti verrà mostrato il codice sopra da inserire nella finestra originale.",
-      "textBody": "Accedi a TestPlanIt\n\nFai clic sul link seguente per accedere:\n{url}\n\nStai aprendo questo su un dispositivo diverso? Inserisci questo codice nella schermata di accesso in cui hai richiesto il link: {code}\n\nSe non hai richiesto questa email, puoi tranquillamente ignorarla."
+      "textBody": "Accedi a TestPlanIt\n\nFai clic sul link seguente per accedere:\n{url}\n\nStai aprendo questo su un dispositivo diverso? Inserisci questo codice nella schermata di accesso in cui hai richiesto il link: {code}\n\nSe non hai richiesto questa email, puoi tranquillamente ignorarla.",
+      "newAddressNotice": "Qualcuno ha chiesto di accedere a TestPlanIt con questo indirizzo email. Se non sei stato tu, ignora questo messaggio: nessun account è stato creato.",
+      "newAddressTextBody": "Accedi a TestPlanIt\n\nFai clic sul link sottostante per accedere:\n{url}\n\nStai aprendo su un dispositivo diverso? Inserisci questo codice sulla schermata di accesso dove hai richiesto il link: {code}\n\nQualcuno ha chiesto di accedere a TestPlanIt con questo indirizzo email. Se non sei stato tu, ignora questo messaggio: nessun account è stato creato."
     }
   },
   "comments": {

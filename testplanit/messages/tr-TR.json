@@ -1181,7 +1181,14 @@
         "checkEmail": "E-postalarınızı kontrol edin.",
         "success": "Hesabınız varsa {email} adresine sihirli bir bağlantı gönderdik. Giriş yapmak için e-postadaki bağlantıya tıklayın.",
         "error": "Sihirli bağlantı gönderilemedi. Lütfen tekrar deneyin.",
-        "backToSignIn": "Giriş sayfasına geri dön"
+        "backToSignIn": "Giriş sayfasına geri dön",
+        "continueWithEmail": "E-posta ile devam et",
+        "descriptionSelfRegistration": "E-posta adresinizi girin ve devam etmek için size bir bağlantı ve kod göndereceğiz. Parola gerekli değildir.",
+        "sentLinkAndCode": "Size {email} adresine bir bağlantı ve kod gönderdik. Devam etmek için bağlantıyı açın veya kodu girin.",
+        "resend": "E-postayı yeniden gönder",
+        "resendIn": "{seconds, plural, one {# saniye içinde yeniden gönder} other {# saniye içinde yeniden gönder}}",
+        "useDifferentEmail": "Farklı bir e-posta kullan",
+        "stillNothing": "Hala e-posta gelmedi mi? Spam klasörünüzü kontrol edin veya oturum açmak için başka bir yöntem kullanın."
       },
       "passwordless": {
         "waitingInstructions": "E-postadaki bağlantıya tıklayarak bu tarayıcıdan giriş yapın veya aşağıya e-postadaki kodu girin.",
@@ -5519,7 +5526,10 @@
         "emailServerNotConfigured": "E-posta doğrulaması etkinleştirilemiyor: E-posta sunucusu yapılandırılmamış.",
         "openRegistrationEnabled": "Kendi kendine kayıt olma özelliği artık etkinleştirildi.",
         "openRegistrationDisabled": "Kendi kendine kayıt olma özelliği artık devre dışı bırakılmıştır.",
-        "openRegistrationUpdateFailed": "Öz kayıt ayarı güncellenemedi."
+        "openRegistrationUpdateFailed": "Öz kayıt ayarı güncellenemedi.",
+        "magicLinkRegistrationEnabled": "Magic Link aracılığıyla kayıt etkinleştirildi",
+        "magicLinkRegistrationDisabled": "Magic Link aracılığıyla kayıt devre dışı bırakıldı",
+        "magicLinkRegistrationUpdateFailed": "Magic Link kayıt ayarı güncellenemedi"
       },
       "dialogs": {
         "googleOAuth": {
@@ -5624,6 +5634,13 @@
         "allowOpenRegistration": {
           "title": "Öz Kayıt İşlemine İzin Ver",
           "description": "Devre dışı bırakıldığında, yeni kullanıcılar doğrudan kaydolamaz veya SSO aracılığıyla hesap oluşturamaz. Mevcut kullanıcılar yine de giriş yapabilir."
+        },
+        "magicLinkRegistration": {
+          "title": "Magic Link Aracılığıyla Kayıt Olun",
+          "needsOpenRegistration": "Bunu kullanmak için Kendinden Kayıt İzni aç.",
+          "needsMagicLink": "Bunu kullanmak için Magic Link oturum açma sağlayıcısını aç.",
+          "needsEmailServer": "E-posta sunucusu yapılandırılmadığından oturum açma kodu gönderilemez.",
+          "needsDeviceBound": "PASSWORDLESS_DEVICE_BOUND false olarak ayarlandığında kullanılamaz."
         }
       },
       "errors": {
@@ -7450,6 +7467,7 @@
         "userRegisteredTitle": "Yeni Kullanıcı Kaydı",
         "userRegisteredMessageSso": "{userName} ({userEmail}) SSO aracılığıyla kaydoldu",
         "userRegisteredMessageForm": "{userName} ({userEmail}) kayıt formu aracılığıyla kayıt oldu.",
+        "userRegisteredMessageMagicLink": "{userName} ({userEmail}) Magic Link aracılığıyla kaydoldu",
         "viewUserList": "Kullanıcı listesini görüntüle",
         "newReleaseTitle": "TestPlanIt {version} kullanılabilir",
         "newReleaseMessage": "{version} çalıştırıyorsunuz. Yükseltmeden önce sürüm notlarına bakın.",
@@ -7574,7 +7592,9 @@
         "reviewDecisionRevertedEmailMessage": "{actorName} \"{projectName}\" projesindeki {entityLabel} \"{entityName}\" üzerindeki kararını geri aldı — yeniden inceleme bekleniyor.",
         "reviewDecisionRevertedTitle": "İnceleme kararı geri alındı",
         "reviewDecisionRevertedActionOther": "{deciderName}'ın kararını geri aldı",
-        "reviewDecisionRevertedEmailMessageOther": "{actorName} \"{projectName}\" projesindeki {entityLabel} \"{entityName}\" üzerindeki {deciderName}'ın kararını geri aldı — yeniden inceleme bekleniyor."
+        "reviewDecisionRevertedEmailMessageOther": "{actorName} \"{projectName}\" projesindeki {entityLabel} \"{entityName}\" üzerindeki {deciderName}'ın kararını geri aldı — yeniden inceleme bekleniyor.",
+        "magicLinkSendCeilingTitle": "Magic Link kayıt e-postaları duraklatıldı",
+        "magicLinkSendCeilingMessage": "Hesabı olmayan adreslerle yapılan oturum açma e-postaları saatte {ceiling, number} limitine ulaştı. Yeni adresler saat sonuna kadar e-posta almaz; mevcut hesaplar etkilenmez. Bu kadar çok kaydı beklemiyorsanız, birisi oturum açma formunu e-posta göndermek için kullanıyor olabilir. Limit PASSWORDLESS_SEND_CEILING_PER_HOUR ile ayarlanır."
       }
     },
     "issues": {
@@ -8227,6 +8247,7 @@
     "ssoPasskeys": "## Geçiş Anahtarları\nParolası olan kullanıcılar profillerine geçiş anahtarları ekleyebilir ve cihazlarının parmak izi, yüzü veya PIN'i ile oturum açabilir. Geçiş anahtarıyla oturum açma iki faktörlü kimlik doğrulama olarak sayılır.\n\nGeçiş anahtarları uygulamanın HTTPS üzerinden (veya localhost'ta) sunulmasını gerektirir; aksi takdirde bu satırda Yapılandırılmamış gösterilir. Zorunlu SSO Oturum Açma açıkken kullanılamaz.",
     "ssoRegistration": "## Kayıt Ayarları\nYeni hesap açma yetkisini kimlere bırakabileceğinizi kontrol edin.",
     "ssoAllowRegistration": "## Kendi Kendine Kayda İzin Ver\nDevre dışı bırakıldığında, yeni kullanıcılar doğrudan kaydolamaz veya SSO aracılığıyla hesap oluşturamaz. Mevcut kullanıcılar yine de giriş yapabilir.",
+    "ssoMagicLinkRegistration": "## Magic Link Aracılığıyla Kayıt Olun\nHesabı olmayan bir e-posta adresi Magic Link ile oturum açarak kaydolabilir. Hesap yalnızca kişi e-postayla gelen bağlantıyı açtığında veya kodu girdiğinde oluşturulur, bu nedenle hiç kimse kontrol etmedikleri bir adres için hesap almaz.\n\nYeni hesaplar aşağıdaki varsayılan erişim düzeyini alır. **Erişim Yok** ile hiçbir projeyi görmezler; yönetici erişim izni verene kadar.\n\nHesabı olmayan adreslerle yapılan e-postalar adres başına ve saatlik olarak sınırlıdır.",
     "ssoDefaultAccess": "## Varsayılan Erişim Düzeyi\nYeni kullanıcılara kayıt olduklarında atanan sistem erişim düzeyi.",
     "ssoRequireEmailVerification": "## E-posta Doğrulaması Gerektir\nKullanıcılar sisteme erişmeden önce e-posta adreslerini doğrulamalıdır.",
     "ssoRestrictDomains": "## E-posta Alan Adlarını Kısıtla\nYalnızca belirli e-posta alan adlarından kayıt olmaya izin verin.",
@@ -10210,7 +10231,9 @@
     "passwordless": {
       "codeIntro": "Bunu farklı bir cihazda mı açıyorsunuz? Bu kodu, bağlantıyı istediğiniz giriş ekranına girin:",
       "deviceNotice": "Bu bağlantı, sizi istediğiniz tarayıcıdan giriş yaptırır. Başka bir yerde açarsanız, orijinal pencerenizde girmeniz için yukarıdaki kod gösterilecektir.",
-      "textBody": "TestPlanIt'e giriş yapın\n\nGiriş yapmak için aşağıdaki bağlantıya tıklayın:\n{url}\n\nBunu farklı bir cihazda mı açıyorsunuz? Bu kodu, bağlantıyı istediğiniz giriş ekranına girin: {code}\n\nBu e-postayı siz istemediyseniz, güvenle yok sayabilirsiniz."
+      "textBody": "TestPlanIt'e giriş yapın\n\nGiriş yapmak için aşağıdaki bağlantıya tıklayın:\n{url}\n\nBunu farklı bir cihazda mı açıyorsunuz? Bu kodu, bağlantıyı istediğiniz giriş ekranına girin: {code}\n\nBu e-postayı siz istemediyseniz, güvenle yok sayabilirsiniz.",
+      "newAddressNotice": "Birisi bu e-posta adresiyle TestPlanIt'e oturum açmak istedi. Siz değilseniz, bu e-postayı yoksayın: hiç hesap oluşturulmamıştır.",
+      "newAddressTextBody": "TestPlanIt'e Oturum Açın\n\nOturum açmak için aşağıdaki bağlantıyı tıklayın:\n{url}\n\nBunu başka bir cihazda açıyor musunuz? Bağlantıyı istediğiniz oturum açma ekranında bu kodu girin: {code}\n\nBirisi bu e-posta adresiyle TestPlanIt'e oturum açmak istedi. Siz değilseniz, bu e-postayı yoksayın: hiç hesap oluşturulmamıştır."
     }
   },
   "comments": {

@@ -1181,7 +1181,14 @@
         "checkEmail": "Check your email",
         "success": "We've sent a magic link to {email} if you have an account. Click the link in the email to sign in.",
         "error": "Failed to send magic link. Please try again.",
-        "backToSignIn": "Back to sign in"
+        "backToSignIn": "Back to sign in",
+        "continueWithEmail": "Continue with email",
+        "descriptionSelfRegistration": "Enter your email address and we'll send you a link and a code to continue. No password required.",
+        "sentLinkAndCode": "We've sent a link and a code to {email}. Open the link or enter the code to continue.",
+        "resend": "Resend email",
+        "resendIn": "{seconds, plural, one {Resend in # second} other {Resend in # seconds}}",
+        "useDifferentEmail": "Use a different email",
+        "stillNothing": "Still no email? Check your spam folder, or use another way to sign in."
       },
       "passwordless": {
         "waitingInstructions": "Click the link in the email to sign in from this browser, or enter the code from the email below.",
@@ -5519,7 +5526,10 @@
         "emailServerNotConfigured": "Cannot enable email verification: Email server is not configured",
         "openRegistrationEnabled": "Self-registration is now enabled",
         "openRegistrationDisabled": "Self-registration is now disabled",
-        "openRegistrationUpdateFailed": "Failed to update self-registration setting"
+        "openRegistrationUpdateFailed": "Failed to update self-registration setting",
+        "magicLinkRegistrationEnabled": "Registration through Magic Link enabled",
+        "magicLinkRegistrationDisabled": "Registration through Magic Link disabled",
+        "magicLinkRegistrationUpdateFailed": "Failed to update the Magic Link registration setting"
       },
       "dialogs": {
         "googleOAuth": {
@@ -5624,6 +5634,13 @@
         "allowOpenRegistration": {
           "title": "Allow Self-Registration",
           "description": "When disabled, new users cannot sign up directly or create an account via SSO. Existing users can still sign in."
+        },
+        "magicLinkRegistration": {
+          "title": "Register through Magic Link",
+          "needsOpenRegistration": "Turn on Allow Self-Registration to use this.",
+          "needsMagicLink": "Turn on the Magic Link sign-in provider to use this.",
+          "needsEmailServer": "Email server is not configured, so no sign-in code can be sent.",
+          "needsDeviceBound": "Not available while PASSWORDLESS_DEVICE_BOUND is set to false."
         }
       },
       "errors": {
@@ -7450,6 +7467,7 @@
         "userRegisteredTitle": "New User Registration",
         "userRegisteredMessageSso": "{userName} ({userEmail}) has registered via SSO",
         "userRegisteredMessageForm": "{userName} ({userEmail}) has registered via the registration form",
+        "userRegisteredMessageMagicLink": "{userName} ({userEmail}) has registered via Magic Link",
         "viewUserList": "View user list",
         "newReleaseTitle": "TestPlanIt {version} is available",
         "newReleaseMessage": "You are running {version}. See the release notes before upgrading.",
@@ -7574,7 +7592,9 @@
         "reviewDecisionRevertedEmailMessage": "{actorName} reverted their decision on {entityLabel} \"{entityName}\" in project \"{projectName}\" — it is awaiting review again.",
         "reviewDecisionRevertedTitle": "Review decision reverted",
         "reviewDecisionRevertedActionOther": "reverted {deciderName}'s decision on",
-        "reviewDecisionRevertedEmailMessageOther": "{actorName} reverted {deciderName}'s decision on {entityLabel} \"{entityName}\" in project \"{projectName}\" — it is awaiting review again."
+        "reviewDecisionRevertedEmailMessageOther": "{actorName} reverted {deciderName}'s decision on {entityLabel} \"{entityName}\" in project \"{projectName}\" — it is awaiting review again.",
+        "magicLinkSendCeilingTitle": "Magic Link registration emails paused",
+        "magicLinkSendCeilingMessage": "Sign-in emails to addresses with no account reached the limit of {ceiling, number} an hour. New addresses get no email until the hour ends; existing accounts are not affected. If you did not expect this many registrations, someone may be using the sign-in form to send email. The limit is set with PASSWORDLESS_SEND_CEILING_PER_HOUR."
       }
     },
     "issues": {
@@ -8227,6 +8247,7 @@
     "ssoPasskeys": "## Passkeys\nUsers with a password can add passkeys to their profile and sign in with their device's fingerprint, face or PIN. A passkey sign-in counts as two-factor authentication.\n\nPasskeys need the application to be served over HTTPS (or on localhost); otherwise this row shows Not Configured. They are unavailable while Force SSO Login is on.",
     "ssoRegistration": "## Registration Settings\nControl who can register for new accounts.",
     "ssoAllowRegistration": "## Allow Self-Registration\nWhen disabled, new users cannot sign up directly or create an account via SSO. Existing users can still sign in.",
+    "ssoMagicLinkRegistration": "## Register through Magic Link\nAn email address with no account can register by signing in with Magic Link. The account is created only when the person opens the emailed link or enters the code, so nobody gets an account for an address they don't control.\n\nNew accounts get the default access level below. With **No Access** they see no projects until an administrator grants access.\n\nEmails to addresses with no account are limited per address and per hour.",
     "ssoDefaultAccess": "## Default Access Level\nThe system access level assigned to new users when they register.",
     "ssoRequireEmailVerification": "## Require Email Verification\nUsers must verify their email address before accessing the system.",
     "ssoRestrictDomains": "## Restrict Email Domains\nOnly allow registration from specific email domains.",
@@ -10210,7 +10231,9 @@
     "passwordless": {
       "codeIntro": "Opening this on a different device? Enter this code on the sign-in screen where you requested the link:",
       "deviceNotice": "This link signs you in from the browser where you requested it. If you open it anywhere else, you'll be shown the code above to enter in your original window.",
-      "textBody": "Sign in to TestPlanIt\n\nClick the link below to sign in:\n{url}\n\nOpening this on a different device? Enter this code on the sign-in screen where you requested the link: {code}\n\nIf you did not request this email, you can safely ignore it."
+      "textBody": "Sign in to TestPlanIt\n\nClick the link below to sign in:\n{url}\n\nOpening this on a different device? Enter this code on the sign-in screen where you requested the link: {code}\n\nIf you did not request this email, you can safely ignore it.",
+      "newAddressNotice": "Someone asked to sign in to TestPlanIt with this email address. If it wasn't you, ignore this email: no account has been created.",
+      "newAddressTextBody": "Sign in to TestPlanIt\n\nClick the link below to sign in:\n{url}\n\nOpening this on a different device? Enter this code on the sign-in screen where you requested the link: {code}\n\nSomeone asked to sign in to TestPlanIt with this email address. If it wasn't you, ignore this email: no account has been created."
     }
   },
   "comments": {

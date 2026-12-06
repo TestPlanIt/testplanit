@@ -85,6 +85,10 @@ describe("NotificationContent", () => {
           "{userName} ({userEmail}) has registered via SSO",
         userRegisteredMessageForm:
           "{userName} ({userEmail}) has registered via the registration form",
+        userRegisteredMessageMagicLink:
+          "{userName} ({userEmail}) has registered via Magic Link",
+        magicLinkSendCeilingTitle: "Magic Link registration emails paused",
+        magicLinkSendCeilingMessage: "Reached the limit of {ceiling} an hour.",
         viewUserList: "View user list",
         newReleaseTitle: "TestPlanIt {version} is available",
         newReleaseMessage:
@@ -177,6 +181,28 @@ describe("NotificationContent", () => {
         .getByText("Maintenance Notice")
         .parentElement?.querySelector("svg");
       expect(icon).toBeInTheDocument();
+    });
+
+    it("renders the Magic Link send ceiling alert in the reader's language", () => {
+      const notification = {
+        id: "1b",
+        type: "SYSTEM_ANNOUNCEMENT",
+        title: "Stored English title",
+        message: "Stored English message",
+        data: { alert: "magicLinkSendCeiling", ceiling: 200 },
+      };
+
+      render(<NotificationContent notification={notification} />);
+
+      expect(
+        screen.getByText("Magic Link registration emails paused")
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText("Reached the limit of 200 an hour.")
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByText("Stored English message")
+      ).not.toBeInTheDocument();
     });
 
     it("should render system announcement with rich content", () => {
@@ -986,6 +1012,26 @@ describe("NotificationContent", () => {
 
       expect(
         screen.getByText("Jane Doe (jane@example.com) has registered via SSO")
+      ).toBeInTheDocument();
+    });
+
+    it("should render localized Magic Link registration message", () => {
+      const notification = {
+        id: "18d",
+        type: "USER_REGISTERED",
+        title: "New User Registration",
+        message: "Ann (ann@example.com) has registered via Magic Link",
+        data: {
+          newUserName: "Ann",
+          newUserEmail: "ann@example.com",
+          registrationMethod: "magicLink",
+        },
+      };
+
+      render(<NotificationContent notification={notification} />);
+
+      expect(
+        screen.getByText("Ann (ann@example.com) has registered via Magic Link")
       ).toBeInTheDocument();
     });
 

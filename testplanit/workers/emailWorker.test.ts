@@ -363,6 +363,37 @@ describe("EmailWorker", () => {
       expect(callArgs.htmlMessage).toBe("<h1>Important Update</h1>");
     });
 
+    it("localizes the Magic Link send ceiling alert", async () => {
+      mockDb.notification.findUnique.mockResolvedValue({
+        ...baseNotification,
+        type: "SYSTEM_ANNOUNCEMENT",
+        data: { alert: "magicLinkSendCeiling", ceiling: 200 },
+      });
+
+      const { processor } = await import("./emailWorker");
+      const { getServerTranslation } =
+        await import("../lib/server-translations");
+
+      await processor({
+        id: "job-8b",
+        name: "send-notification-email",
+        data: { notificationId: "notif-1", userId: "user-1", immediate: true },
+      } as Job);
+
+      expect(getServerTranslation).toHaveBeenCalledWith(
+        expect.any(String),
+        "components.notifications.content.magicLinkSendCeilingMessage",
+        { ceiling: 200 }
+      );
+      const callArgs = mockSendNotificationEmail.mock.calls[0][0];
+      expect(callArgs.notificationTitle).toBe(
+        "components.notifications.content.magicLinkSendCeilingTitle"
+      );
+      expect(callArgs.notificationMessage).toBe(
+        "components.notifications.content.magicLinkSendCeilingMessage"
+      );
+    });
+
     it("should process SYSTEM_ANNOUNCEMENT with richContent via tiptapToHtml", async () => {
       const richContent = { type: "doc", content: [] };
       mockDb.notification.findUnique.mockResolvedValue({

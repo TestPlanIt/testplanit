@@ -492,7 +492,7 @@ export class NotificationService {
     newUserName: string,
     newUserEmail: string,
     newUserId: string,
-    registrationMethod: "form" | "sso"
+    registrationMethod: "form" | "sso" | "magicLink"
   ) {
     // Import db directly to avoid circular dependencies
     const { db } = await import("~/server/db");
@@ -516,7 +516,12 @@ export class NotificationService {
       }
 
       const title = "New User Registration";
-      const method = registrationMethod === "sso" ? "SSO" : "registration form";
+      const method =
+        registrationMethod === "sso"
+          ? "SSO"
+          : registrationMethod === "magicLink"
+            ? "Magic Link"
+            : "registration form";
       const message = `${newUserName} (${newUserEmail}) has registered via ${method}`;
 
       // Create notifications for each system admin

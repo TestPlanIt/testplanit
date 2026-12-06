@@ -1181,7 +1181,14 @@
         "checkEmail": "メールを確認してください",
         "success": "アカウントをお持ちの場合は、 {email} 宛にマジックリンクを送信しました。メール内のリンクをクリックしてサインインしてください。",
         "error": "マジックリンクの送信に失敗しました。もう一度お試しください。",
-        "backToSignIn": "サインインに戻る"
+        "backToSignIn": "サインインに戻る",
+        "continueWithEmail": "メールで続行",
+        "descriptionSelfRegistration": "メールアドレスを入力してください。リンクとコードをお送りします。パスワードは不要です。",
+        "sentLinkAndCode": "{email}にリンクとコードを送信しました。リンクを開くか、コードを入力して続行してください。",
+        "resend": "メールを再送信",
+        "resendIn": "{seconds, plural, one {# 秒後に再送信} other {# 秒後に再送信}}",
+        "useDifferentEmail": "別のメールアドレスを使用",
+        "stillNothing": "まだメールが届いていませんか？スパムフォルダを確認するか、別の方法でサインインしてください。"
       },
       "passwordless": {
         "waitingInstructions": "メールのリンクをクリックしてこのブラウザからサインインするか、以下にメールに記載されているコードを入力してください。",
@@ -5519,7 +5526,10 @@
         "emailServerNotConfigured": "メール認証を有効にできません: メールサーバーが設定されていません",
         "openRegistrationEnabled": "自己登録が可能になりました",
         "openRegistrationDisabled": "自己登録は現在無効になっています",
-        "openRegistrationUpdateFailed": "自己登録設定の更新に失敗しました"
+        "openRegistrationUpdateFailed": "自己登録設定の更新に失敗しました",
+        "magicLinkRegistrationEnabled": "マジックリンク経由の登録が有効になりました",
+        "magicLinkRegistrationDisabled": "マジックリンク経由の登録が無効になりました",
+        "magicLinkRegistrationUpdateFailed": "マジックリンク登録設定の更新に失敗しました"
       },
       "dialogs": {
         "googleOAuth": {
@@ -5624,6 +5634,13 @@
         "allowOpenRegistration": {
           "title": "自己登録を許可する",
           "description": "無効化されている場合、新規ユーザーは直接登録することも、SSO経由でアカウントを作成することもできません。既存ユーザーは引き続きログインできます。"
+        },
+        "magicLinkRegistration": {
+          "title": "マジックリンクで登録",
+          "needsOpenRegistration": "「セルフ登録を許可」をオンにして使用してください。",
+          "needsMagicLink": "「マジックリンク」サインインプロバイダーをオンにして使用してください。",
+          "needsEmailServer": "メールサーバーが構成されていないため、サインインコードを送信できません。",
+          "needsDeviceBound": "PASSWORDLESS_DEVICE_BOUNDがfalseに設定されている場合は使用できません。"
         }
       },
       "errors": {
@@ -7450,6 +7467,7 @@
         "userRegisteredTitle": "新規ユーザー登録",
         "userRegisteredMessageSso": "{userName} ({userEmail}) は SSO 経由で登録されました",
         "userRegisteredMessageForm": "{userName} ({userEmail}) が登録フォームから登録しました",
+        "userRegisteredMessageMagicLink": "{userName}（{userEmail}）はマジックリンク経由で登録しました",
         "viewUserList": "ユーザーリストを表示",
         "newReleaseTitle": "TestPlanIt {version}が利用可能",
         "newReleaseMessage": "{version}を実行しています。アップグレードする前にリリースノートを確認してください。",
@@ -7574,7 +7592,9 @@
         "reviewDecisionRevertedEmailMessage": "{actorName} は、プロジェクト \"{projectName}\" の {entityLabel} \"{entityName}\" の決定を取り消しました — 再度レビュー待ちになっています。",
         "reviewDecisionRevertedTitle": "レビュー決定が取り消されました",
         "reviewDecisionRevertedActionOther": "{deciderName} の決定を取り消しました",
-        "reviewDecisionRevertedEmailMessageOther": "{actorName} は、プロジェクト \"{projectName}\" の {entityLabel} \"{entityName}\" に対する {deciderName} の決定を取り消しました — 再度レビュー待ちになっています。"
+        "reviewDecisionRevertedEmailMessageOther": "{actorName} は、プロジェクト \"{projectName}\" の {entityLabel} \"{entityName}\" に対する {deciderName} の決定を取り消しました — 再度レビュー待ちになっています。",
+        "magicLinkSendCeilingTitle": "マジックリンク登録メール一時停止中",
+        "magicLinkSendCeilingMessage": "アカウントのないアドレスへのサインインメールが1時間あたり{ceiling, number}件の上限に達しました。新規アドレスは時間が終わるまでメールを受け取りません。既存アカウントには影響ありません。予想より多くの登録がある場合は、誰かがサインインフォームを使用してメールを送信している可能性があります。上限はPASSWORDLESS_SEND_CEILING_PER_HOURで設定されます。"
       }
     },
     "issues": {
@@ -8227,6 +8247,7 @@
     "ssoPasskeys": "## パスキー\nパスワードを持つユーザーは、パスキーをプロフィールに追加し、デバイスの指紋、顔、またはPINでサインインできます。パスキーによるサインインは多要素認証としてカウントされます。\n\nパスキーはアプリケーションをHTTPS（またはlocalhostの場合）で提供する必要があります。そうでない場合、この行は「未設定」と表示されます。強制SSOログインがオンの場合、パスキーは利用できません。",
     "ssoRegistration": "## 登録設定\n新規アカウントの登録を許可するユーザーを制御します。",
     "ssoAllowRegistration": "## セルフ登録を許可\n無効化されている場合、新規ユーザーは直接登録することも、SSO経由でアカウントを作成することもできません。既存ユーザーは引き続きサインインできます。",
+    "ssoMagicLinkRegistration": "## マジックリンクで登録\nアカウントのないメールアドレスは、マジックリンクでサインインして登録できます。アカウントは、ユーザーが送信されたリンクを開くか、コードを入力した場合のみ作成されるため、管理していないアドレスのアカウントは作成されません。\n\n新しいアカウントには、以下のデフォルトアクセスレベルが付与されます。**アクセスなし**の場合、管理者がアクセスを許可するまで、プロジェクトは表示されません。\n\nアカウントのないアドレスへのメールは、アドレスあたり1時間あたりで制限されます。",
     "ssoDefaultAccess": "## デフォルトアクセスレベル\n新規ユーザーが登録する際に割り当てられるシステムアクセスレベルです。",
     "ssoRequireEmailVerification": "## メール確認を必須にする\nユーザーはシステムにアクセスする前にメールアドレスを確認する必要があります。",
     "ssoRestrictDomains": "## メールドメインを制限\n特定のメールドメインからの登録のみを許可します。",
@@ -10210,7 +10231,9 @@
     "passwordless": {
       "codeIntro": "別のデバイスでこれを開いていますか？ リンクをリクエストしたサインイン画面でこのコードを入力してください：",
       "deviceNotice": "このリンクは、リクエストしたブラウザからサインインします。他の場所で開いた場合は、元のウィンドウに入力するための上記のコードが表示されます。",
-      "textBody": "TestPlanIt にサインイン\n\n以下のリンクをクリックしてサインインしてください:\n{url}\n\n別のデバイスでこれを開いていますか? リンクをリクエストしたサインイン画面でこのコードを入力してください: {code}\n\nこのメールに心当たりがない場合は、無視していただいて構いません。"
+      "textBody": "TestPlanIt にサインイン\n\n以下のリンクをクリックしてサインインしてください:\n{url}\n\n別のデバイスでこれを開いていますか? リンクをリクエストしたサインイン画面でこのコードを入力してください: {code}\n\nこのメールに心当たりがない場合は、無視していただいて構いません。",
+      "newAddressNotice": "このメールアドレスでTestPlanItにサインインするようにリクエストがありました。心当たりがない場合は、このメールを無視してください。アカウントは作成されていません。",
+      "newAddressTextBody": "TestPlanItにサインイン\n\n以下のリンクをクリックしてサインインしてください：\n{url}\n\n別のデバイスで開いている場合はこのコードを入力してください：{code}\n\nこのメールアドレスでTestPlanItにサインインするようにリクエストがありました。心当たりがない場合は、このメールを無視してください。アカウントは作成されていません。"
     }
   },
   "comments": {

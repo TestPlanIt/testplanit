@@ -1181,7 +1181,14 @@
         "checkEmail": "Kiểm tra email của bạn",
         "success": "Chúng tôi đã gửi một liên kết thần kỳ đến {email} nếu bạn có tài khoản. Hãy nhấp vào liên kết trong email để đăng nhập.",
         "error": "Không thể gửi liên kết ma thuật. Vui lòng thử lại.",
-        "backToSignIn": "Quay lại trang đăng nhập"
+        "backToSignIn": "Quay lại trang đăng nhập",
+        "continueWithEmail": "Tiếp tục bằng email",
+        "descriptionSelfRegistration": "Nhập địa chỉ email của bạn và chúng tôi sẽ gửi cho bạn một liên kết và mã để tiếp tục. Không cần mật khẩu.",
+        "sentLinkAndCode": "Chúng tôi đã gửi một liên kết và mã tới {email}. Mở liên kết hoặc nhập mã để tiếp tục.",
+        "resend": "Gửi lại email",
+        "resendIn": "{seconds, plural, one {Gửi lại trong # giây} other {Gửi lại trong # giây}}",
+        "useDifferentEmail": "Sử dụng email khác",
+        "stillNothing": "Vẫn không nhận được email? Kiểm tra thư mục thư rác hoặc sử dụng cách khác để đăng nhập."
       },
       "passwordless": {
         "waitingInstructions": "Nhấp vào liên kết trong email để đăng nhập từ trình duyệt này, hoặc nhập mã từ email bên dưới.",
@@ -5519,7 +5526,10 @@
         "emailServerNotConfigured": "Không thể bật xác minh email: Máy chủ email chưa được cấu hình.",
         "openRegistrationEnabled": "Chức năng tự đăng ký hiện đã được kích hoạt.",
         "openRegistrationDisabled": "Chức năng tự đăng ký hiện đã bị vô hiệu hóa.",
-        "openRegistrationUpdateFailed": "Không thể cập nhật cài đặt tự đăng ký."
+        "openRegistrationUpdateFailed": "Không thể cập nhật cài đặt tự đăng ký.",
+        "magicLinkRegistrationEnabled": "Đã bật đăng ký qua Magic Link",
+        "magicLinkRegistrationDisabled": "Đã tắt đăng ký qua Magic Link",
+        "magicLinkRegistrationUpdateFailed": "Không thể cập nhật cài đặt đăng ký Magic Link"
       },
       "dialogs": {
         "googleOAuth": {
@@ -5624,6 +5634,13 @@
         "allowOpenRegistration": {
           "title": "Cho phép tự đăng ký",
           "description": "Khi tính năng này bị vô hiệu hóa, người dùng mới không thể đăng ký trực tiếp hoặc tạo tài khoản thông qua SSO. Người dùng hiện tại vẫn có thể đăng nhập."
+        },
+        "magicLinkRegistration": {
+          "title": "Đăng ký qua Magic Link",
+          "needsOpenRegistration": "Bật Cho phép Tự đăng ký để sử dụng tính năng này.",
+          "needsMagicLink": "Bật nhà cung cấp đăng nhập Magic Link để sử dụng tính năng này.",
+          "needsEmailServer": "Máy chủ email không được cấu hình, vì vậy không thể gửi mã đăng nhập.",
+          "needsDeviceBound": "Không khả dụng khi PASSWORDLESS_DEVICE_BOUND được đặt thành false."
         }
       },
       "errors": {
@@ -7450,6 +7467,7 @@
         "userRegisteredTitle": "Đăng ký người dùng mới",
         "userRegisteredMessageSso": "{userName} ({userEmail}) đã đăng ký qua SSO",
         "userRegisteredMessageForm": "{userName} ({userEmail}) đã đăng ký thông qua mẫu đăng ký",
+        "userRegisteredMessageMagicLink": "{userName} ({userEmail}) đã đăng ký qua Magic Link",
         "viewUserList": "Xem danh sách người dùng",
         "newReleaseTitle": "TestPlanIt {version} có sẵn",
         "newReleaseMessage": "Bạn đang chạy {version}. Xem ghi chú phát hành trước khi nâng cấp.",
@@ -7574,7 +7592,9 @@
         "reviewDecisionRevertedEmailMessage": "{actorName} đã hoàn tác quyết định của họ trên {entityLabel} \"{entityName}\" trong dự án \"{projectName}\" — nó đang chờ xem xét lại.",
         "reviewDecisionRevertedTitle": "Quyết định xem xét đã được hoàn tác",
         "reviewDecisionRevertedActionOther": "đã hoàn tác quyết định của {deciderName} trên",
-        "reviewDecisionRevertedEmailMessageOther": "{actorName} đã hoàn tác quyết định của {deciderName} trên {entityLabel} \"{entityName}\" trong dự án \"{projectName}\" — nó đang chờ xem xét lại."
+        "reviewDecisionRevertedEmailMessageOther": "{actorName} đã hoàn tác quyết định của {deciderName} trên {entityLabel} \"{entityName}\" trong dự án \"{projectName}\" — nó đang chờ xem xét lại.",
+        "magicLinkSendCeilingTitle": "Tạm dừng email đăng ký Magic Link",
+        "magicLinkSendCeilingMessage": "Email đăng nhập tới các địa chỉ không có tài khoản đã đạt giới hạn {ceiling, number} mỗi giờ. Các địa chỉ mới không nhận được email cho đến khi kết thúc giờ; các tài khoản hiện có không bị ảnh hưởng. Nếu bạn không mong đợi có nhiều đăng ký như vậy, có thể ai đó đang sử dụng biểu mẫu đăng nhập để gửi email. Giới hạn được đặt bằng PASSWORDLESS_SEND_CEILING_PER_HOUR."
       }
     },
     "issues": {
@@ -8227,6 +8247,7 @@
     "ssoPasskeys": "## Passkeys\nCác người dùng có mật khẩu có thể thêm passkeys vào hồ sơ của họ và đăng nhập bằng dấu vân tay, khuôn mặt hoặc PIN của thiết bị. Đăng nhập bằng passkey được tính là xác thực hai yếu tố.\n\nPasskeys cần ứng dụng được phục vụ qua HTTPS (hoặc trên localhost); nếu không, hàng này sẽ hiển thị Not Configured. Chúng không khả dụng khi Force SSO Login được bật.",
     "ssoRegistration": "## Cài đặt đăng ký\nKiểm soát ai có thể đăng ký tài khoản mới.",
     "ssoAllowRegistration": "## Cho phép tự đăng ký\nKhi tính năng này bị vô hiệu hóa, người dùng mới không thể đăng ký trực tiếp hoặc tạo tài khoản thông qua SSO. Người dùng hiện tại vẫn có thể đăng nhập.",
+    "ssoMagicLinkRegistration": "## Đăng ký qua Magic Link\nMột địa chỉ email không có tài khoản có thể đăng ký bằng cách đăng nhập với Magic Link. Tài khoản chỉ được tạo khi người đó mở liên kết trong email hoặc nhập mã, do đó không ai nhận được tài khoản cho một địa chỉ họ không kiểm soát.\n\nTài khoản mới nhận được mức truy cập mặc định bên dưới. Với **Không có quyền truy cập**, họ không thấy các dự án cho đến khi quản trị viên cấp quyền truy cập.\n\nEmail tới các địa chỉ không có tài khoản bị giới hạn theo địa chỉ và theo giờ.",
     "ssoDefaultAccess": "## Mức truy cập mặc định\nMức độ truy cập hệ thống được chỉ định cho người dùng mới khi họ đăng ký.",
     "ssoRequireEmailVerification": "## Yêu cầu xác minh email\nNgười dùng phải xác minh địa chỉ email của mình trước khi truy cập vào hệ thống.",
     "ssoRestrictDomains": "## Giới hạn tên miền email\nChỉ cho phép đăng ký từ các tên miền email cụ thể.",
@@ -10210,7 +10231,9 @@
     "passwordless": {
       "codeIntro": "Đang mở trên một thiết bị khác? Hãy nhập mã này trên màn hình đăng nhập nơi bạn đã yêu cầu liên kết:",
       "deviceNotice": "Liên kết này sẽ đăng nhập cho bạn từ trình duyệt nơi bạn đã yêu cầu nó. Nếu bạn mở nó ở nơi khác, bạn sẽ được hiển thị mã ở trên để nhập vào cửa sổ ban đầu của bạn.",
-      "textBody": "Đăng nhập vào TestPlanIt\n\nNhấp vào liên kết dưới đây để đăng nhập:\n{url}\n\nĐang mở trên một thiết bị khác? Hãy nhập mã này trên màn hình đăng nhập nơi bạn đã yêu cầu liên kết: {code}\n\nNếu bạn không yêu cầu email này, bạn có thể yên tâm bỏ qua nó."
+      "textBody": "Đăng nhập vào TestPlanIt\n\nNhấp vào liên kết dưới đây để đăng nhập:\n{url}\n\nĐang mở trên một thiết bị khác? Hãy nhập mã này trên màn hình đăng nhập nơi bạn đã yêu cầu liên kết: {code}\n\nNếu bạn không yêu cầu email này, bạn có thể yên tâm bỏ qua nó.",
+      "newAddressNotice": "Ai đó yêu cầu đăng nhập vào TestPlanIt bằng địa chỉ email này. Nếu không phải là bạn, hãy bỏ qua email này: không có tài khoản nào được tạo.",
+      "newAddressTextBody": "Đăng nhập vào TestPlanIt\n\nNhấp vào liên kết bên dưới để đăng nhập:\n{url}\n\nMở trên thiết bị khác? Nhập mã này trên màn hình đăng nhập nơi bạn yêu cầu liên kết: {code}\n\nAi đó yêu cầu đăng nhập vào TestPlanIt bằng địa chỉ email này. Nếu không phải là bạn, hãy bỏ qua email này: không có tài khoản nào được tạo."
     }
   },
   "comments": {

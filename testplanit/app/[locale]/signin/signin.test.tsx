@@ -696,4 +696,133 @@ describe("Signin Page", () => {
       expect(sentAPlainLink()).toBe(false);
     });
   });
+
+  describe("with Magic Link registration on", () => {
+    const CONFIG_URL = "/api/auth/passwordless/config";
+    const REQUEST_URL = "/api/auth/passwordless/request";
+    const magicLinkProvider = {
+      id: "magic",
+      name: "Magic Link",
+      type: "MAGIC_LINK",
+      enabled: true,
+      forceSso: false,
+    };
+    let requestBodies: any[];
+
+    function serveConfig(config: { selfRegistration: boolean }) {
+      requestBodies = [];
+      (global.fetch as ReturnType<typeof vi.fn>).mockImplementation(
+        (url: string, init?: RequestInit) => {
+          if (url === CONFIG_URL) {
+            return Promise.resolve({
+              ok: true,
+              json: () => Promise.resolve(config),
+            });
+          }
+          if (url === REQUEST_URL) {
+            requestBodies.push(JSON.parse(String(init?.body)));
+            return Promise.resolve({
+              ok: true,
+              status: 200,
+              json: () =>
+                Promise.resolve({
+                  enabled: true,
+                  pendingId: "pa_1",
+                  expiresAt: new Date(Date.now() + 60_000).toISOString(),
+                }),
+            });
+          }
+          return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
+        }
+      );
+    }
+
+    it("labels the Magic Link button Continue with email", async () => {
+      serveConfig({ selfRegistration: true });
+      mockUseFindManySsoProvider.mockReturnValue({
+        data: [magicLinkProvider],
+        isLoading: false,
+      });
+      const user = userEvent.setup();
+
+      render(<Signin />);
+      await waitForFormToRender();
+
+      await user.click(
+        await screen.findByRole("button", {
+          name: "auth.signin.magicLink.continueWithEmail",
+        })
+      );
+      const dialog = await screen.findByRole("dialog");
+      expect(
+        within(dialog).getByText(
+          "auth.signin.magicLink.descriptionSelfRegistration"
+        )
+      ).toBeInTheDocument();
+    });
+
+    it("keeps the usual label while registration is off", async () => {
+      serveConfig({ selfRegistration: false });
+      mockUseFindManySsoProvider.mockReturnValue({
+        data: [magicLinkProvider],
+        isLoading: false,
+      });
+
+      render(<Signin />);
+      await waitForFormToRender();
+
+      expect(
+        await screen.findByRole("button", { name: "auth.signin.sso.magicLink" })
+      ).toBeInTheDocument();
+    });
+
+    it("puts the email form on the page under Force SSO", async () => {
+      serveConfig({ selfRegistration: true });
+      mockUseFindManySsoProvider.mockReturnValue({
+        data: [{ ...magicLinkProvider, forceSso: true }],
+        isLoading: false,
+      });
+
+      render(<Signin />);
+      await waitForFormToRender();
+
+      expect(
+        await screen.findByTestId("passwordless-email-input")
+      ).toBeInTheDocument();
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      // The only email button is the form's own submit, not a dialog opener.
+      expect(
+        screen.getByRole("button", {
+          name: "auth.signin.magicLink.continueWithEmail",
+        })
+      ).toBe(screen.getByTestId("passwordless-submit-button"));
+    });
+
+    it("sends the page locale with the request", async () => {
+      serveConfig({ selfRegistration: true });
+      mockUseFindManySsoProvider.mockReturnValue({
+        data: [{ ...magicLinkProvider, forceSso: true }],
+        isLoading: false,
+      });
+      const user = userEvent.setup();
+
+      render(<Signin />);
+      await waitForFormToRender();
+
+      await user.type(
+        await screen.findByTestId("passwordless-email-input"),
+        "new@example.com"
+      );
+      await user.click(screen.getByTestId("passwordless-submit-button"));
+
+      expect(
+        await screen.findByTestId("passwordless-sent")
+      ).toBeInTheDocument();
+      expect(requestBodies).toHaveLength(1);
+      expect(requestBodies[0]).toMatchObject({
+        email: "new@example.com",
+        locale: "en",
+      });
+    });
+  });
 });
