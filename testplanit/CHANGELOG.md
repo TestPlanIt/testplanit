@@ -1,3 +1,9 @@
+## [1.3.0-beta.28](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.27...v1.3.0-beta.28) (2026-12-06)
+
+### Features
+
+* **auth:** register through Magic Link ([6bf1efc](https://github.com/TestPlanIt/testplanit/commit/6bf1efc375b9c69e963a7509fbd05c5f65a1f7c6))
+
 ## [1.3.0-beta.27](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.26...v1.3.0-beta.27) (2026-12-06)
 
 ### Bug Fixes
