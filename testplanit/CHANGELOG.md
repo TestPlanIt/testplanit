@@ -1,3 +1,17 @@
+## [1.3.0-beta.27](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.26...v1.3.0-beta.27) (2026-12-06)
+
+### Bug Fixes
+
+* **api:** read model API requests the way their handler decodes them ([1f6cc20](https://github.com/TestPlanIt/testplanit/commit/1f6cc2024c351c68f1fb77f51ce97d35c563ede1))
+* lock completed runs, mask sensitive dataset values and tighten AI model handling ([b20ad50](https://github.com/TestPlanIt/testplanit/commit/b20ad507b1117f147b14b55dba6510ce9bd84ff0))
+* **results:** keep step results inside their result's edit window ([d28508e](https://github.com/TestPlanIt/testplanit/commit/d28508ee170ec0a030b9f8f6ebf099037c4fbc6e))
+* **results:** refuse deleting a test result after its edit window closes ([c105596](https://github.com/TestPlanIt/testplanit/commit/c105596866cf7a40fa981b977cbceb48545c3d4e))
+* **translations:** add edit window expiration message to remove cases dialog in multiple languages ([e437846](https://github.com/TestPlanIt/testplanit/commit/e4378466fd5e1e2f74b2867bd8e72a83394f71ef))
+
+### Enhancements
+
+* **api:** add submitTestResult to the API client ([04a61eb](https://github.com/TestPlanIt/testplanit/commit/04a61ebe4b5337cc2708b85e4c6b9ab87503c624))
+
 ## [1.3.0-beta.26](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.25...v1.3.0-beta.26) (2026-12-05)
 
 ### Bug Fixes
