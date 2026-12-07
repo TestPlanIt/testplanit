@@ -1,3 +1,9 @@
+## [1.2.41](https://github.com/TestPlanIt/testplanit/compare/v1.2.40...v1.2.41) (2026-12-07)
+
+### Bug Fixes
+
+* **issues:** show issue titles in Internal search results; leave out deleted issues ([25b9419](https://github.com/TestPlanIt/testplanit/commit/25b94190db2eef579a54c30e7e742c25d9472ff4)), closes [#820](https://github.com/TestPlanIt/testplanit/issues/820)
+
 ## [1.2.40](https://github.com/TestPlanIt/testplanit/compare/v1.2.39...v1.2.40) (2026-12-07)
 
 ### Bug Fixes
