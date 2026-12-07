@@ -1,5 +1,6 @@
 import { ApplicationArea, ProjectAccessType } from "~/zenstack/models";
 import { baseDb } from "~/lib/db";
+import { SYSTEM_PROJECT_ID } from "~/lib/scim/constants";
 import valkeyConnection from "./valkey";
 
 /**
@@ -284,6 +285,12 @@ async function computeProjectScopes(user: UserForAuth): Promise<ProjectScopes> {
   const accessibleProjectIds: number[] = [];
   const adminProjectIds: number[] = [];
   for (const project of projects) {
+    // The sentinel `__system__` project holds the instance-level webhooks and
+    // the tenant-wide SCIM events. Only a system ADMIN reaches it, through
+    // their own clause in the policies; it is on nobody's lists, whatever
+    // rows or default it carries.
+    if (project.id === SYSTEM_PROJECT_ID) continue;
+
     const userPerm = userPermByProject.get(project.id);
     const userAccessType = userPerm?.accessType;
 
