@@ -83,8 +83,9 @@ async function handlePOST(request: Request) {
     }
 
     // The worker writes with the raw client, so write access is checked here
-    // per project: add/edit in the target, and for a move (a soft delete in
-    // the source) add/edit in the source too.
+    // per project: add/edit in the target, and for a move the source too:
+    // delete when the cases leave the project (the originals are deleted),
+    // add/edit when they only change folders inside it.
     const hasTargetWriteAccess = await userHasAreaPermission(
       session.user.id,
       body.targetProjectId,
@@ -97,7 +98,9 @@ async function handlePOST(request: Request) {
             session.user.id,
             body.sourceProjectId,
             ApplicationArea.TestCaseRepository,
-            "canAddEdit"
+            body.sourceProjectId !== body.targetProjectId
+              ? "canDelete"
+              : "canAddEdit"
           )
         : true;
 

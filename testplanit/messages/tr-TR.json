@@ -2432,7 +2432,7 @@
         "sourceUserOverride": "Kullanıcı Geçersiz Kılması",
         "usersTabNote": "Yalnızca doğrudan bu projeye eklenen kullanıcılar burada listelenir. Diğer herkes bir grup veya projenin varsayılan erişimi aracılığıyla erişim alır; Erişim sayfasındaki liste hepsini gösterir.",
         "sourceHelp": {
-          "userOverride": "Bu kullanıcı için bu projede yapılan bir ayar. Gruplarının ve proje varsayılanının verebileceği şeyi geçersiz kılar.",
+          "userOverride": "Bu kullanıcı için bu projede yapılan bir ayar. Onlara hangi rolün uygulanacağını belirler. Gruplarının veya proje varsayılanının izin verdiği şeyleri ortadan kaldırmaz; yalnızca Erişim Yok bunu yapar.",
           "group": "Bu kullanıcının bu projede kendi ayarı yoktur. Rollerini burada {group} grubundan alırlar.",
           "projectDefault": "Ne bu kullanıcının ne de onların gruplarının bu projede bir ayarı yoktur. Projenin varsayılan erişimi rollerini belirler.",
           "systemAdmin": "Bir sistem yöneticisinin her projeye tam erişimi vardır, burada ne ayarlanmış olursa olsun.",
@@ -4627,7 +4627,8 @@
       "title": "Test Vakalarını Kaldır",
       "description": "Bu test vakalarını bu test çalışmasından kaldırmak istediğinizden emin misiniz?",
       "warning": "Bu işlem geri alınamaz. Bu çalışmada bu test vakaları için kaydedilen tüm sonuçlar kaybolacaktır. Test vakalarının kendileri depoda kalacaktır.",
-      "editWindowExpired": "Kaldırmakta olduğunuz bir çalışmanın, düzenleme penceresi kapatılmış bir sonucu vardır. Düzenleme penceresi geçen sonuçlar silinemez, bu nedenle hiçbir çalışma kaldırılmamıştır."
+      "editWindowExpired": "Kaldırmakta olduğunuz bir çalışmanın, düzenleme penceresi kapatılmış bir sonucu vardır. Düzenleme penceresi geçen sonuçlar silinemez, bu nedenle hiçbir çalışma kaldırılmamıştır.",
+      "resultDeleteDenied": "Kaldırmakta olduğunuz bir çalışmanın sonuçları var ve sizin rolünüz test çalıştırması sonuçlarını silmeye izin vermez, bu nedenle hiçbir çalışma kaldırılmadı."
     },
     "filter": {
       "placeholder": "Filtreleme testleri çalışıyor..."
@@ -6296,6 +6297,10 @@
       "permissionGroups": {
         "planning": "Planlama ve Raporlama"
       },
+      "permissionNotices": {
+        "addEditTurnedOn": "{area} için Ekle/Düzenle açıldı, çünkü Tamamla bunu gerektiriyor.",
+        "completeTurnedOff": "{area} için Tamamla kapatıldı, çünkü Ekle/Düzenle gerektirir."
+      },
       "delete": {
         "title": "Rolü Sil",
         "confirmMessage": "{name} rolünü silmek istediğinizden emin misiniz?",
@@ -7663,6 +7668,7 @@
       "checkingCompatibility": "Uyumluluk kontrol ediliyor...",
       "noTargetWriteAccess": "Hedef projeye yazma erişiminiz yok.",
       "noSourceUpdateAccess": "Kaynak projede vakaları taşımak için düzenleme izniniz yok.",
+      "noSourceDeleteAccess": "Çalışmaları başka bir projeye taşımak onları bu projeden siler ve sizin rolünüz bu projede test çalışmalarını silmeye izin vermez.",
       "templateMismatch": "Şablon Uyumsuzluğu",
       "autoAssignTemplates": "Eksik şablonları hedef projeye otomatik olarak atayın.",
       "templatesMayNotDisplay": "Eksik şablonlar hedef projede kullanılamayacaktır. Vakalar kopyalanacak ancak bu şablonlardaki alanlar doğru şekilde görüntülenmeyebilir.",

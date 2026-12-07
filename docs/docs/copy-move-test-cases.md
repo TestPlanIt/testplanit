@@ -52,7 +52,7 @@ The dialog walks you through three steps.
 
 #### Step 1: Select Target
 
-- Choose the destination project from the project picker. You need **Add/Edit** on the **Test Case Repository** in the destination project, and for a move in the source project too; otherwise the dialog says so and the operation can't start. The current project is included — select it to reorganize cases between folders within the same project.
+- Choose the destination project from the project picker. You need **Add/Edit** on the **Test Case Repository** in the destination project. A move to another project deletes the originals, so it also needs **Delete** on the **Test Case Repository** in the source project; a move inside one project needs **Add/Edit** there. Otherwise the dialog says so and the operation can't start. The current project is included — select it to reorganize cases between folders within the same project.
 - Once a project is selected, choose a destination folder within that project.
 - Click **Next** to continue.
 

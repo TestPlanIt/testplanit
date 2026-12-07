@@ -2432,7 +2432,7 @@
         "sourceUserOverride": "使用者覆寫",
         "usersTabNote": "只有直接新增到此專案的使用者才會列在這裡。其他人可透過群組或專案的預設存取取得存取權；「存取」頁面上的清單會顯示所有人。",
         "sourceHelp": {
-          "userOverride": "針對此使用者在此專案上所做的設定。它會覆寫其群組和專案預設會給予他們的內容。",
+          "userOverride": "為此使用者在此專案上所做的設定。它決定了哪個角色適用於他們。它不會移除其群組或專案預設允許的內容；只有「無存取權」會這樣做。",
           "group": "此使用者在此專案上沒有自己的設定。他們從群組 {group} 在此處獲得其角色。",
           "projectDefault": "此使用者或其任何群組在此專案上都沒有設定。專案的預設存取決定其角色。",
           "systemAdmin": "系統管理員對每個專案都具有完整存取權，無論此處設定為何。",
@@ -4627,7 +4627,8 @@
       "title": "移除測試用例",
       "description": "您確定要從此測試運行中移除這些測試用例嗎？",
       "warning": "此操作無法復原。此運行中針對這些測試用例記錄的任何結果都將遺失。測試用例本身將保留在儲存庫中。",
-      "editWindowExpired": "您要移除的一個案例有一個結果，其編輯窗口已關閉。超過編輯窗口的結果無法刪除，因此未移除任何案例。"
+      "editWindowExpired": "您要移除的一個案例有一個結果，其編輯窗口已關閉。超過編輯窗口的結果無法刪除，因此未移除任何案例。",
+      "resultDeleteDenied": "您要移除的案例有結果，而您的角色不允許刪除測試執行結果，因此未移除任何案例。"
     },
     "filter": {
       "placeholder": "過濾器測試運行..."
@@ -6296,6 +6297,10 @@
       "permissionGroups": {
         "planning": "規劃和報告"
       },
+      "permissionNotices": {
+        "addEditTurnedOn": "已為 {area} 開啟「新增/編輯」，因為「完成」需要它。",
+        "completeTurnedOff": "已為 {area} 關閉「完成」，因為它需要「新增/編輯」。"
+      },
       "delete": {
         "title": "刪除角色",
         "confirmMessage": "您確定要刪除 {name} 角色嗎？",
@@ -7663,6 +7668,7 @@
       "checkingCompatibility": "正在檢查相容性…",
       "noTargetWriteAccess": "您沒有目標項目的寫入權限。",
       "noSourceUpdateAccess": "您沒有來源項目的編輯權限，無法移動案例。",
+      "noSourceDeleteAccess": "將案例移至另一個專案會從此專案中刪除它們，而您的角色不允許在此專案中刪除測試案例。",
       "templateMismatch": "模板不匹配",
       "autoAssignTemplates": "自動將缺少的模板分配給目標項目",
       "templatesMayNotDisplay": "目標項目中將無法使用缺少的模板。案例將被複製，但模板中的欄位可能無法正確顯示。",

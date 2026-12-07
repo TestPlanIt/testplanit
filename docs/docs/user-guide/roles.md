@@ -110,8 +110,13 @@ Each role defines specific permissions (e.g., Add/Edit, Delete, Complete, Read S
 - **Delete** lets a role delete items in the area: milestones, test cases and folders, test runs, sessions, session results, shared step groups and datasets. It does not let the role create or change them.
 - A completed test run or session is deleted with **Delete** on **Closed Test Runs** or **Closed Sessions**, not with **Delete** on **Test Runs** or **Sessions**.
 - A test run result is deleted from its edit dialog. That takes **Delete** on **Test Run Results** and the right to change the result: **Add/Edit** on **Test Run Results**, or being the run's creator or the case's assignee.
+- Removing a test case from a test run deletes the results recorded for it in that run, so it takes **Delete** on **Test Run Results** when the case has results. A case with no results is removed with **Add/Edit** on **Test Runs**.
+- Moving test cases to another project deletes them from the project they leave, so it takes **Delete** on the **Test Case Repository** there. Copying, and moving between folders of one project, take **Add/Edit**.
+- Merging duplicate test cases deletes the case that is not kept, so it takes **Delete** on the **Test Case Repository** as well as **Add/Edit**.
 
 System administrators and project administrators can delete in every area.
+
+**Complete** needs **Add/Edit** on the same area, because completing a test run or a session is a change to it. The role editor keeps the two together: turning **Complete** on turns **Add/Edit** on, turning **Add/Edit** off turns **Complete** off, and a notice says which switch was changed for you. A role saved earlier with **Complete** and without **Add/Edit** keeps its settings, and cannot complete runs or sessions until **Add/Edit** is turned on.
 
 The `Read Sensitive` permission is only honored on the **Test Case Restricted Fields** and **Test Run Result Restricted Fields** areas, where it controls whether the role can view sensitive parameter values; the other areas ignore it. Without this grant, sensitive values render as `••••••` in dataset rows and iteration cells, and as `[REDACTED]` in the issue-prefill body and CSV exports. The grant is read from the user's **global** role: a role given on a single project, directly or through a group, does not carry it, and project administrators do not get it automatically.
 

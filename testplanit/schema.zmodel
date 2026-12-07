@@ -4672,6 +4672,39 @@ model TestRunResults {
         (testRun.project.defaultAccessType == 'SPECIFIC_ROLE' && auth().access != 'NONE' &&
          testRun.project.defaultRole.rolePermissions?[area == 'TestRunResults' && canAddEdit])
     )
+    // A result may not end up in the trash without Delete for Test Run
+    // Results. Removing a case from a run trashes its results, so that takes
+    // it too. Recording and editing stay on the rules above.
+    @@deny('post-update', auth().access != 'ADMIN' && isDeleted && !(
+        testRun.project.creator.id == auth().id ||
+    // User with SPECIFIC_ROLE access type
+        testRun.projectId in auth().adminProjectIds ||
+        testRun.project.userPermissions?[user.id == auth().id && accessType == 'SPECIFIC_ROLE' &&
+                                          role.rolePermissions?[area == 'TestRunResults' && canDelete]] ||
+    // User with GLOBAL_ROLE access type (use their global role)
+        testRun.project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE' &&
+                                         auth().role.rolePermissions?[area == 'TestRunResults' && canDelete]] ||
+    // System PROJECTADMIN assigned to project
+        testRun.project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
+    // Group with SPECIFIC_ROLE access type
+        testRun.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+                                          accessType == 'SPECIFIC_ROLE' &&
+                                          role.rolePermissions?[area == 'TestRunResults' && canDelete]] ||
+    // Group with GLOBAL_ROLE access type
+        testRun.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
+                                          accessType == 'GLOBAL_ROLE' &&
+                                          auth().role.rolePermissions?[area == 'TestRunResults' && canDelete]] ||
+    // Project default GLOBAL_ROLE - user's global role has permission
+        (testRun.project.defaultAccessType == 'GLOBAL_ROLE' && auth().role != null && auth().access != 'NONE' &&
+         auth().role.rolePermissions?[area == 'TestRunResults' && canDelete]) ||
+    // Project default SPECIFIC_ROLE - project's default role has permission
+        (testRun.project.assignedUsers?[user.id == auth().id] &&
+         testRun.project.defaultAccessType == 'SPECIFIC_ROLE' &&
+         testRun.project.defaultRole.rolePermissions?[area == 'TestRunResults' && canDelete]) ||
+    // Default access for all users (not just assigned)
+        (testRun.project.defaultAccessType == 'SPECIFIC_ROLE' && auth().access != 'NONE' &&
+         testRun.project.defaultRole.rolePermissions?[area == 'TestRunResults' && canDelete])
+    ))
 
     @@allow('all', auth().access == 'ADMIN')
     @@index([testRunId])

@@ -770,7 +770,11 @@ export function CopyMoveDialog({
                 !preflight.hasSourceUpdateAccess && (
                   <Alert variant="destructive">
                     <AlertDescription>
-                      {t("noSourceUpdateAccess")}
+                      {t(
+                        targetProjectId !== sourceProjectId
+                          ? "noSourceDeleteAccess"
+                          : "noSourceUpdateAccess"
+                      )}
                     </AlertDescription>
                   </Alert>
                 )}

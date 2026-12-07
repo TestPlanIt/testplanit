@@ -2432,7 +2432,7 @@
         "sourceUserOverride": "Remplacement utilisateur",
         "usersTabNote": "Seuls les utilisateurs ajoutés directement à ce projet sont répertoriés ici. Tous les autres obtiennent l'accès via un groupe ou l'accès par défaut du projet ; la liste de la page d'accès les affiche tous.",
         "sourceHelp": {
-          "userOverride": "Un paramètre défini pour cet utilisateur sur ce projet. Il remplace ce que leurs groupes et la valeur par défaut du projet leur donneraient.",
+          "userOverride": "Un paramètre défini pour cet utilisateur sur ce projet. Il détermine le rôle qui s'applique à lui. Il ne supprime pas ce que leurs groupes ou la valeur par défaut du projet autorisent ; seul Pas d'accès le fait.",
           "group": "Cet utilisateur n'a aucun paramètre personnel sur ce projet. Il obtient son rôle ici du groupe {group}.",
           "projectDefault": "Ni cet utilisateur ni aucun de ses groupes n'a de paramètre sur ce projet. L'accès par défaut du projet décide de son rôle.",
           "systemAdmin": "Un administrateur système a un accès complet à tous les projets, quel que soit ce qui est défini ici.",
@@ -4627,7 +4627,8 @@
       "title": "Supprimer les cas de test",
       "description": "Êtes-vous sûr de vouloir supprimer ces cas de test de cet essai ?",
       "warning": "Cette action est irréversible. Tous les résultats enregistrés pour ces cas de test dans cet essai seront perdus. Les cas de test eux-mêmes resteront dans le référentiel.",
-      "editWindowExpired": "Un cas que vous supprimez contient un résultat dont la fenêtre de modification a été fermée. Les résultats dépassant leur fenêtre de modification ne peuvent pas être supprimés, donc aucun cas n'a été supprimé."
+      "editWindowExpired": "Un cas que vous supprimez contient un résultat dont la fenêtre de modification a été fermée. Les résultats dépassant leur fenêtre de modification ne peuvent pas être supprimés, donc aucun cas n'a été supprimé.",
+      "resultDeleteDenied": "Un cas que vous supprimez contient des résultats, et votre rôle ne vous permet pas de supprimer les résultats des exécutions de test, donc aucun cas n'a été supprimé."
     },
     "filter": {
       "placeholder": "Exécution des tests de filtrage..."
@@ -6296,6 +6297,10 @@
       "permissionGroups": {
         "planning": "Planification et création de rapports"
       },
+      "permissionNotices": {
+        "addEditTurnedOn": "Ajouter/Modifier a été activé pour {area}, car Terminer en a besoin.",
+        "completeTurnedOff": "Terminer a été désactivé pour {area}, car il a besoin d'Ajouter/Modifier."
+      },
       "delete": {
         "title": "Supprimer le rôle",
         "confirmMessage": "Êtes-vous sûr de vouloir supprimer le rôle {name} ?",
@@ -7663,6 +7668,7 @@
       "checkingCompatibility": "Vérification de la compatibilité...",
       "noTargetWriteAccess": "Vous ne disposez pas des droits d'écriture sur le projet cible.",
       "noSourceUpdateAccess": "Vous ne disposez pas des autorisations de modification sur le projet source pour déplacer les cas.",
+      "noSourceDeleteAccess": "Le déplacement de cas vers un autre projet les supprime de celui-ci, et votre rôle ne vous permet pas de supprimer des cas de test dans ce projet.",
       "templateMismatch": "Incompatibilité de modèle",
       "autoAssignTemplates": "Attribuer automatiquement les modèles manquants au projet cible",
       "templatesMayNotDisplay": "Les modèles manquants ne seront pas disponibles dans le projet cible. Les cas seront copiés, mais les champs de ces modèles risquent de ne pas s'afficher correctement.",

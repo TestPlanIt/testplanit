@@ -2432,7 +2432,7 @@
         "sourceUserOverride": "Přepsání uživatelem",
         "usersTabNote": "Zde jsou uvedeni pouze uživatelé přidaní do tohoto projektu přímo. Všichni ostatní získají přístup prostřednictvím skupiny nebo výchozího přístupu projektu; seznam na stránce Přístup je zobrazuje všechny.",
         "sourceHelp": {
-          "userOverride": "Nastavení provedené pro tohoto uživatele v tomto projektu. Přepíše to, co by jim daly jejich skupiny a výchozí hodnota projektu.",
+          "userOverride": "Nastavení vytvořené pro tohoto uživatele v tomto projektu. Určuje, jakou roli se na ně vztahuje. Neodebírá to, co jejich skupiny nebo výchozí nastavení projektu umožňují; to dělá pouze Bez přístupu.",
           "group": "Tento uživatel nemá v tomto projektu své vlastní nastavení. Jeho roli zde získává ze skupiny {group}.",
           "projectDefault": "Ani tento uživatel ani žádná z jejich skupin nemá nastavení v tomto projektu. Roli rozhoduje výchozí přístup projektu.",
           "systemAdmin": "Správce systému má úplný přístup ke každému projektu, bez ohledu na to, co je zde nastaveno.",
@@ -4627,7 +4627,8 @@
       "title": "Odebrat testovací případy",
       "description": "Opravdu chcete odebrat tyto testovací případy z tohoto testovacího běhu?",
       "warning": "Tuto akci nelze vrátit zpět. Veškeré výsledky zaznamenané pro tyto testovací případy v tomto běhu budou ztraceny. Samotné testovací případy zůstanou v úložišti.",
-      "editWindowExpired": "Případ, který odstraňujete, má výsledek, jehož okno pro úpravu se zavřelo. Výsledky po uzavření okna pro úpravu nelze smazat, proto nebyly odstraněny žádné případy."
+      "editWindowExpired": "Případ, který odstraňujete, má výsledek, jehož okno pro úpravu se zavřelo. Výsledky po uzavření okna pro úpravu nelze smazat, proto nebyly odstraněny žádné případy.",
+      "resultDeleteDenied": "Případ, který odebíráte, má výsledky a vaše role neumožňuje odstranění výsledků spuštění testu, takže nebyly odstraněny žádné případy."
     },
     "filter": {
       "placeholder": "Filtrovat testovací běhy..."
@@ -6296,6 +6297,10 @@
       "permissionGroups": {
         "planning": "Plánování a hlášení"
       },
+      "permissionNotices": {
+        "addEditTurnedOn": "Možnost Přidat/Upravit byla zapnuta pro {area}, protože ji Dokončit potřebuje.",
+        "completeTurnedOff": "Možnost Dokončit byla vypnuta pro {area}, protože potřebuje Přidat/Upravit."
+      },
       "delete": {
         "title": "Smazat roli",
         "confirmMessage": "Opravdu chcete smazat roli {name}?",
@@ -7663,6 +7668,7 @@
       "checkingCompatibility": "Kontrola kompatibility...",
       "noTargetWriteAccess": "Nemáte oprávnění k zápisu do cílového projektu.",
       "noSourceUpdateAccess": "Nemáte oprávnění k úpravě zdrojového projektu pro přesun případů.",
+      "noSourceDeleteAccess": "Přesunutí případů do jiného projektu je v tomto projektu odstraní a vaše role neumožňuje odstranění testovacích případů v tomto projektu.",
       "templateMismatch": "Neshoda šablon",
       "autoAssignTemplates": "Automaticky přiřadit chybějící šablony k cílovému projektu",
       "templatesMayNotDisplay": "Chybějící šablony nebudou v cílovém projektu k dispozici. Případy budou zkopírovány, ale pole z těchto šablon se nemusí zobrazit správně.",

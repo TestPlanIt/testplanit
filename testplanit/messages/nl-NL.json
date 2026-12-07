@@ -2432,7 +2432,7 @@
         "sourceUserOverride": "Gebruikersvervaging",
         "usersTabNote": "Alleen gebruikers die rechtstreeks aan dit project zijn toegevoegd, worden hier vermeld. Iedereen anders krijgt toegang via een groep of de standaardtoegang van het project; de lijst op de pagina Toegang toont ze allemaal.",
         "sourceHelp": {
-          "userOverride": "Een instelling voor deze gebruiker op dit project. Dit overschrijft wat hun groepen en de projectstandaard hun zouden geven.",
+          "userOverride": "Een instelling gemaakt voor deze gebruiker in dit project. Dit bepaalt welke rol op hen van toepassing is. Het verwijdert niet wat hun groepen of de projectstandaard toestaan; alleen Geen toegang doet dat.",
           "group": "Deze gebruiker heeft geen eigen instelling op dit project. Ze krijgen hun rol hier van de groep {group}.",
           "projectDefault": "Deze gebruiker noch een van hun groepen heeft een instelling op dit project. De standaardtoegang van het project bepaalt hun rol.",
           "systemAdmin": "Een systeembeheerder heeft volledige toegang tot elk project, ongeacht wat hier is ingesteld.",
@@ -4627,7 +4627,8 @@
       "title": "Testcases verwijderen",
       "description": "Weet u zeker dat u deze testcases uit deze testrun wilt verwijderen?",
       "warning": "Deze actie kan niet ongedaan worden gemaakt. Alle resultaten die voor deze testcases in deze run zijn geregistreerd, gaan verloren. De testcases zelf blijven behouden in de repository.",
-      "editWindowExpired": "Een case die u verwijdert, heeft een resultaat waarvan het bewerkingsvenster is gesloten. Resultaten die voorbij hun bewerkingsvenster liggen, kunnen niet worden verwijderd, dus er zijn geen cases verwijderd."
+      "editWindowExpired": "Een case die u verwijdert, heeft een resultaat waarvan het bewerkingsvenster is gesloten. Resultaten die voorbij hun bewerkingsvenster liggen, kunnen niet worden verwijderd, dus er zijn geen cases verwijderd.",
+      "resultDeleteDenied": "Een testcase die u verwijdert, heeft resultaten, en uw rol staat het verwijderen van testuitvoeringsresultaten niet toe, dus geen testcases werden verwijderd."
     },
     "filter": {
       "placeholder": "Filtertest uitgevoerd..."
@@ -6296,6 +6297,10 @@
       "permissionGroups": {
         "planning": "Planning en rapportage"
       },
+      "permissionNotices": {
+        "addEditTurnedOn": "Toevoegen/Bewerken is ingeschakeld voor {area}, omdat Voltooien dit nodig heeft.",
+        "completeTurnedOff": "Voltooien is uitgeschakeld voor {area}, omdat het Toevoegen/Bewerken nodig heeft."
+      },
       "delete": {
         "title": "Rol verwijderen",
         "confirmMessage": "Weet je zeker dat je de rol {name} wilt verwijderen?",
@@ -7663,6 +7668,7 @@
       "checkingCompatibility": "Compatibiliteit controleren...",
       "noTargetWriteAccess": "Je hebt geen schrijftoegang tot het betreffende project.",
       "noSourceUpdateAccess": "Je hebt geen bewerkingsrechten voor het bronproject om cases te verplaatsen.",
+      "noSourceDeleteAccess": "Het verplaatsen van testcases naar een ander project verwijdert ze uit dit project, en uw rol staat het verwijderen van testcases in dit project niet toe.",
       "templateMismatch": "Sjabloon komt niet overeen",
       "autoAssignTemplates": "Ontbrekende sjablonen automatisch toewijzen aan het doelproject",
       "templatesMayNotDisplay": "Ontbrekende sjablonen zijn niet beschikbaar in het doelproject. Casussen worden wel gekopieerd, maar velden uit die sjablonen worden mogelijk niet correct weergegeven.",

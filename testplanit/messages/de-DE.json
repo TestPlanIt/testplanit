@@ -2432,7 +2432,7 @@
         "sourceUserOverride": "Benutzer-Außerkraftsetzung",
         "usersTabNote": "Nur Benutzer, die direkt zu diesem Projekt hinzugefügt wurden, werden hier aufgelistet. Alle anderen erhalten Zugriff über eine Gruppe oder den Standardzugriff des Projekts; die Liste auf der Seite \"Zugriff\" zeigt sie alle.",
         "sourceHelp": {
-          "userOverride": "Eine Einstellung für diesen Benutzer in diesem Projekt. Sie setzt außer Kraft, was seine Gruppen und der Projektstandard ihm geben würden.",
+          "userOverride": "Eine Einstellung für diesen Benutzer in diesem Projekt. Sie bestimmt, welche Rolle auf ihn angewendet wird. Sie hebt nicht auf, was ihre Gruppen oder der Projektstandard zulassen; nur \"Kein Zugriff\" tut das.",
           "group": "Dieser Benutzer hat keine eigene Einstellung in diesem Projekt. Er erhält seine Rolle hier von der Gruppe {group}.",
           "projectDefault": "Weder dieser Benutzer noch eine seiner Gruppen hat eine Einstellung in diesem Projekt. Der Standardzugriff des Projekts bestimmt seine Rolle.",
           "systemAdmin": "Ein Systemadministrator hat unabhängig davon, was hier eingestellt ist, vollständigen Zugriff auf jedes Projekt.",
@@ -4627,7 +4627,8 @@
       "title": "Testfälle entfernen",
       "description": "Sind Sie sicher, dass Sie diese Testfälle aus diesem Testlauf entfernen möchten?",
       "warning": "Diese Aktion kann nicht rückgängig gemacht werden. Alle für diese Testfälle in diesem Testlauf erfassten Ergebnisse gehen verloren. Die Testfälle selbst bleiben im Repository erhalten.",
-      "editWindowExpired": "Ein Fall, den Sie entfernen, hat ein Ergebnis, dessen Bearbeitungsfenster geschlossen wurde. Ergebnisse, deren Bearbeitungsfenster abgelaufen ist, können nicht gelöscht werden. Daher wurden keine Fälle entfernt."
+      "editWindowExpired": "Ein Fall, den Sie entfernen, hat ein Ergebnis, dessen Bearbeitungsfenster geschlossen wurde. Ergebnisse, deren Bearbeitungsfenster abgelaufen ist, können nicht gelöscht werden. Daher wurden keine Fälle entfernt.",
+      "resultDeleteDenied": "Ein Fall, den Sie entfernen, hat Ergebnisse, und Ihre Rolle erlaubt nicht, Testlaufergebnisse zu löschen, daher wurden keine Fälle entfernt."
     },
     "filter": {
       "placeholder": "Filtertestläufe..."
@@ -6296,6 +6297,10 @@
       "permissionGroups": {
         "planning": "Planung und Berichterstattung"
       },
+      "permissionNotices": {
+        "addEditTurnedOn": "\"Hinzufügen/Bearbeiten\" wurde für {area} aktiviert, da \"Vollständig\" dies benötigt.",
+        "completeTurnedOff": "\"Vollständig\" wurde für {area} deaktiviert, da es \"Hinzufügen/Bearbeiten\" benötigt."
+      },
       "delete": {
         "title": "Rolle löschen",
         "confirmMessage": "Möchten Sie die Rolle {name} wirklich löschen?",
@@ -7663,6 +7668,7 @@
       "checkingCompatibility": "Kompatibilitätsprüfung...",
       "noTargetWriteAccess": "Sie haben keine Schreibberechtigung für das Zielprojekt.",
       "noSourceUpdateAccess": "Sie haben keine Bearbeitungsberechtigung für das Quellprojekt, um Fälle zu verschieben.",
+      "noSourceDeleteAccess": "Das Verschieben von Fällen in ein anderes Projekt löscht sie aus diesem, und Ihre Rolle erlaubt nicht, Testfälle in diesem Projekt zu löschen.",
       "templateMismatch": "Vorlagenkonflikt",
       "autoAssignTemplates": "Fehlende Vorlagen automatisch dem Zielprojekt zuweisen",
       "templatesMayNotDisplay": "Fehlende Vorlagen stehen im Zielprojekt nicht zur Verfügung. Fälle werden zwar kopiert, aber die Felder aus diesen Vorlagen werden möglicherweise nicht korrekt angezeigt.",

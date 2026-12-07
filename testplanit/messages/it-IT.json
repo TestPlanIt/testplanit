@@ -2432,7 +2432,7 @@
         "sourceUserOverride": "Sostituzione utente",
         "usersTabNote": "Qui sono elencati solo gli utenti aggiunti direttamente a questo progetto. Tutti gli altri ottengono l'accesso attraverso un gruppo o l'accesso predefinito del progetto; l'elenco sulla pagina Accesso mostra tutti.",
         "sourceHelp": {
-          "userOverride": "Un'impostazione effettuata per questo utente su questo progetto. Sostituisce ciò che i loro gruppi e l'impostazione predefinita del progetto gli darebbe.",
+          "userOverride": "Un'impostazione creata per questo utente su questo progetto. Determina quale ruolo si applica a loro. Non rimuove ciò che i loro gruppi o l'impostazione predefinita del progetto consentono; solo \"No Access\" lo fa.",
           "group": "Questo utente non ha un'impostazione propria su questo progetto. Ottiene il suo ruolo qui dal gruppo {group}.",
           "projectDefault": "Né questo utente né nessuno dei suoi gruppi ha un'impostazione su questo progetto. L'accesso predefinito del progetto decide il loro ruolo.",
           "systemAdmin": "Un amministratore di sistema ha pieno accesso a ogni progetto, indipendentemente da ciò che è impostato qui.",
@@ -4627,7 +4627,8 @@
       "title": "Rimuovi casi di prova",
       "description": "Sei sicuro di voler rimuovere questi casi di prova da questa prova?",
       "warning": "Questa azione non può essere annullata. Eventuali risultati registrati per questi casi di prova in questa prova verranno persi. I casi di prova rimarranno nel repository.",
-      "editWindowExpired": "Un caso che stai rimuovendo ha un risultato la cui finestra di modifica è stata chiusa. I risultati oltre la loro finestra di modifica non possono essere eliminati, quindi nessun caso è stato rimosso."
+      "editWindowExpired": "Un caso che stai rimuovendo ha un risultato la cui finestra di modifica è stata chiusa. I risultati oltre la loro finestra di modifica non possono essere eliminati, quindi nessun caso è stato rimosso.",
+      "resultDeleteDenied": "Un caso che stai rimuovendo ha risultati e il tuo ruolo non consente l'eliminazione dei risultati dell'esecuzione dei test, quindi nessun caso è stato rimosso."
     },
     "filter": {
       "placeholder": "Esecuzione del test del filtro..."
@@ -6296,6 +6297,10 @@
       "permissionGroups": {
         "planning": "Pianificazione e reporting"
       },
+      "permissionNotices": {
+        "addEditTurnedOn": "Aggiungi/Modifica è stato attivato per {area}, perché Completa lo richiede.",
+        "completeTurnedOff": "Completa è stato disattivato per {area}, perché richiede Aggiungi/Modifica."
+      },
       "delete": {
         "title": "Elimina ruolo",
         "confirmMessage": "Sei sicuro di voler eliminare il ruolo {name}?",
@@ -7663,6 +7668,7 @@
       "checkingCompatibility": "Verifica della compatibilità...",
       "noTargetWriteAccess": "Non si dispone dei permessi di scrittura per il progetto di destinazione.",
       "noSourceUpdateAccess": "Non si dispone dell'autorizzazione di modifica sul progetto sorgente per spostare i casi.",
+      "noSourceDeleteAccess": "Lo spostamento dei casi in un altro progetto li elimina da questo, e il tuo ruolo non consente l'eliminazione dei test case in questo progetto.",
       "templateMismatch": "Mancata corrispondenza del modello",
       "autoAssignTemplates": "Assegna automaticamente i modelli mancanti al progetto di destinazione",
       "templatesMayNotDisplay": "I modelli mancanti non saranno disponibili nel progetto di destinazione. I casi verranno copiati, ma i campi di tali modelli potrebbero non essere visualizzati correttamente.",

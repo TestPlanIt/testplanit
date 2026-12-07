@@ -2432,7 +2432,7 @@
         "sourceUserOverride": "Przesłonięcie Użytkownika",
         "usersTabNote": "Tutaj wyświetlani są tylko użytkownicy dodani bezpośrednio do tego projektu. Wszyscy pozostali otrzymują dostęp poprzez grupę lub domyślny dostęp projektu; lista na stronie Dostęp pokazuje ich wszystkich.",
         "sourceHelp": {
-          "userOverride": "Ustawienie wprowadzone dla tego użytkownika w tym projekcie. Przesłania to, co przyznałyby im ich grupy i domyślny dostęp projektu.",
+          "userOverride": "Ustawienie wprowadzone dla tego użytkownika w tym projekcie. Określa, która rola do niego się stosuje. Nie usuwa tego, co pozwalają jego grupy lub domyślna konfiguracja projektu; tylko Brak dostępu to robi.",
           "group": "Ten użytkownik nie ma własnego ustawienia w tym projekcie. Ich rola tutaj pochodzi z grupy {group}.",
           "projectDefault": "Ani ten użytkownik, ani żadna z jego grup nie ma ustawienia w tym projekcie. Domyślny dostęp projektu decyduje o ich roli.",
           "systemAdmin": "Administrator systemu ma pełny dostęp do każdego projektu, niezależnie od tego, co jest tutaj ustawione.",
@@ -4627,7 +4627,8 @@
       "title": "Usuń przypadki testowe",
       "description": "Czy na pewno chcesz usunąć te przypadki testowe z tego testu?",
       "warning": "Ta akcja nie może zostać odwrócona. Wszelkie wyniki zapisane dla tych przypadków testowych w tym teście zostaną utracone. Same przypadki testowe pozostaną w repozytorium.",
-      "editWindowExpired": "Przypadek, który usuwasz, ma wynik, którego okno edycji zostało zamknięte. Wyniki, których okno edycji zostało zamknięte, nie mogą być usuwane, dlatego żaden przypadek nie został usunięty."
+      "editWindowExpired": "Przypadek, który usuwasz, ma wynik, którego okno edycji zostało zamknięte. Wyniki, których okno edycji zostało zamknięte, nie mogą być usuwane, dlatego żaden przypadek nie został usunięty.",
+      "resultDeleteDenied": "Przypadek, który usuwasz, ma wyniki, a Twoja rola nie pozwala na usuwanie wyników przebiegów testów, więc żaden przypadek nie został usunięty."
     },
     "filter": {
       "placeholder": "Filtruj przebiegi testowe..."
@@ -6296,6 +6297,10 @@
       "permissionGroups": {
         "planning": "Planowanie i Raportowanie"
       },
+      "permissionNotices": {
+        "addEditTurnedOn": "Opcja Dodaj/Edytuj została włączona dla {area}, ponieważ Zakończenie jej wymaga.",
+        "completeTurnedOff": "Opcja Zakończenie została wyłączona dla {area}, ponieważ wymaga Dodaj/Edytuj."
+      },
       "delete": {
         "title": "Usuń rolę",
         "confirmMessage": "Czy na pewno chcesz usunąć rolę {name}?",
@@ -7663,6 +7668,7 @@
       "checkingCompatibility": "Sprawdzanie zgodności...",
       "noTargetWriteAccess": "Nie masz uprawnień do zapisu w projekcie docelowym.",
       "noSourceUpdateAccess": "Nie masz uprawnień do edycji projektu źródłowego, aby móc przenosić przypadki.",
+      "noSourceDeleteAccess": "Przeniesienie przypadków do innego projektu usuwa je z tego projektu, a Twoja rola nie pozwala na usuwanie przypadków testowych w tym projekcie.",
       "templateMismatch": "Niedopasowanie szablonu",
       "autoAssignTemplates": "Automatyczne przypisywanie brakujących szablonów do projektu docelowego",
       "templatesMayNotDisplay": "Brakujące szablony nie będą dostępne w projekcie docelowym. Przypadki zostaną skopiowane, ale pola z tych szablonów mogą nie wyświetlać się poprawnie.",

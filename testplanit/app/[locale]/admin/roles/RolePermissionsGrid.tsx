@@ -7,7 +7,9 @@ import { useTranslations } from "next-intl";
 import { Label } from "radix-ui";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { useFormContext } from "react-hook-form";
+import { toast } from "sonner";
 import {
+  completeNeedsAddEdit,
   permissionAppliesToArea,
   ROLE_PERMISSION_FIELDS,
   ROLE_PERMISSION_GROUPS,
@@ -33,7 +35,7 @@ const ALL_AREAS = ROLE_PERMISSION_GROUPS.flatMap((group) => group.areas);
 export function RolePermissionsGrid() {
   const t = useTranslations();
   const tAreas = useTranslations("enums.ApplicationArea");
-  const { control, setValue, watch } =
+  const { control, getValues, setValue, watch } =
     useFormContext<RolePermissionsFormValues>();
   const permissions = watch("permissions");
 
@@ -92,12 +94,48 @@ export function RolePermissionsGrid() {
     administration: t("navigation.menu.admin"),
   };
 
+  /**
+   * Sets one switch. Complete needs Add/Edit on the same area, so turning
+   * Complete on turns Add/Edit on, turning Add/Edit off turns Complete off,
+   * and the user is told which switch moved with theirs.
+   */
+  const setPermission = (
+    area: ApplicationArea,
+    field: RolePermissionField,
+    checked: boolean
+  ) => {
+    setValue(`permissions.${area}.${field}`, checked, { shouldDirty: true });
+    if (!completeNeedsAddEdit(area)) return;
+    if (
+      field === "canClose" &&
+      checked &&
+      !getValues(`permissions.${area}.canAddEdit`)
+    ) {
+      setValue(`permissions.${area}.canAddEdit`, true, { shouldDirty: true });
+      toast.info(
+        t("admin.roles.permissionNotices.addEditTurnedOn", {
+          area: tAreas(area),
+        })
+      );
+    }
+    if (
+      field === "canAddEdit" &&
+      !checked &&
+      getValues(`permissions.${area}.canClose`)
+    ) {
+      setValue(`permissions.${area}.canClose`, false, { shouldDirty: true });
+      toast.info(
+        t("admin.roles.permissionNotices.completeTurnedOff", {
+          area: tAreas(area),
+        })
+      );
+    }
+  };
+
   const selectAll = (field: RolePermissionField, checked: boolean) => {
     for (const area of ALL_AREAS) {
       if (permissionAppliesToArea(field, area)) {
-        setValue(`permissions.${area}.${field}`, checked, {
-          shouldDirty: true,
-        });
+        setPermission(area, field, checked);
       }
     }
   };
@@ -193,7 +231,9 @@ export function RolePermissionsGrid() {
                               <FormControl>
                                 <Switch
                                   checked={input.value ?? false}
-                                  onCheckedChange={input.onChange}
+                                  onCheckedChange={(checked) =>
+                                    setPermission(area, field, checked)
+                                  }
                                   aria-label={`${tAreas(area)} ${columns[field].label}`}
                                 />
                               </FormControl>

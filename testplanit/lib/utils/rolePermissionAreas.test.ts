@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ApplicationArea } from "~/zenstack/models";
 import enUS from "~/messages/en-US.json";
 import {
+  completeNeedsAddEdit,
   permissionAppliesToArea,
   ROLE_PERMISSION_FIELDS,
   ROLE_PERMISSION_GROUPS,
@@ -13,6 +14,17 @@ describe("role permission areas", () => {
   it("lists every application area once, so a new area cannot be left out of the role editor", () => {
     expect([...grouped].sort()).toEqual(Object.values(ApplicationArea).sort());
     expect(new Set(grouped).size).toBe(grouped.length);
+  });
+
+  it("ties Complete to Add/Edit on exactly the areas that have both switches", () => {
+    const tied = grouped.filter(completeNeedsAddEdit);
+    expect(tied.sort()).toEqual(
+      [ApplicationArea.Sessions, ApplicationArea.TestRuns].sort()
+    );
+    for (const area of tied) {
+      expect(permissionAppliesToArea("canClose", area)).toBe(true);
+      expect(permissionAppliesToArea("canAddEdit", area)).toBe(true);
+    }
   });
 
   it("gives every area at least one permission to switch", () => {

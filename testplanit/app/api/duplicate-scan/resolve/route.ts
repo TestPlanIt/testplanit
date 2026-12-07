@@ -61,7 +61,7 @@ const resolveSchema = z.discriminatedUnion("action", [
 /**
  * Same gate as the DuplicateScanResult update policy: project admin, or
  * TestCaseRepository add/edit. The service layer writes through rawDb, so this
- * is the only permission check on this route.
+ * and the Delete check on a merge are the only permission checks on this route.
  */
 async function canResolve(userId: string, projectId: number) {
   return (
@@ -103,6 +103,19 @@ const handlePOST = withAuditContext(async (request: NextRequest) => {
 
     switch (data.action) {
       case "merge": {
+        // A merge deletes the case that is not kept, which takes Delete on
+        // the Test Case Repository as well.
+        if (
+          !(await isProjectAdminFor(session.user.id, data.projectId)) &&
+          !(await userHasAreaPermission(
+            session.user.id,
+            data.projectId,
+            "TestCaseRepository",
+            "canDelete"
+          ))
+        ) {
+          return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+        }
         // mergeCases takes bare case ids; make sure both live in the project
         // the caller was authorized against.
         const inProject = await rawDb.repositoryCases.count({

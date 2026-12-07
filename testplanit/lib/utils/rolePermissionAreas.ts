@@ -94,6 +94,15 @@ const CLOSE: readonly ApplicationArea[] = [
   ApplicationArea.Sessions,
 ];
 
+/**
+ * Whether Complete on an area takes Add/Edit on it as well. Completing a run
+ * or a session is a change to it, which the server allows only with Add/Edit,
+ * so the role editor keeps the two switches together.
+ */
+export function completeNeedsAddEdit(area: ApplicationArea): boolean {
+  return CLOSE.includes(area) && !NO_ADD_EDIT.includes(area);
+}
+
 /** Whether a permission bit means anything on an area; the rest are hidden. */
 export function permissionAppliesToArea(
   field: RolePermissionField,

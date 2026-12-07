@@ -128,7 +128,10 @@ import {
 import { useSession } from "next-auth/react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { hasModelApiErrorCode } from "~/utils/modelApiErrorCode";
+import {
+  hasModelApiErrorCode,
+  isModelApiPolicyRejection,
+} from "~/utils/modelApiErrorCode";
 import {
   clearSelectedRunCase,
   resolveSheetRunId,
@@ -466,6 +469,9 @@ export default function TestRunPage() {
   const canExecuteAutomation =
     (resultsPermissions?.canAddEdit ?? false) &&
     (automationPermissions?.canAddEdit ?? false);
+  // Removing a case from the run deletes its results, which takes Delete for
+  // Test Run Results.
+  const canDeleteResults = resultsPermissions?.canDelete ?? false;
 
   // Extract permissions
   const canAddEditRun = testRunPermissions?.canAddEdit ?? false;
@@ -1410,6 +1416,7 @@ export default function TestRunPage() {
 
         if (removedCaseIds.length > 0) {
           // Results first: a result past its edit window cannot be deleted,
+          // nor can any result by a role without Delete for Test Run Results,
           // and when one is among them nothing else may have changed yet.
           await softDeleteTestRunResults({
             where: {
@@ -1634,9 +1641,19 @@ export default function TestRunPage() {
         setPendingFormData(null);
         setIsRemoveCasesDialogOpen(false);
       } catch (err) {
-        if (!hasModelApiErrorCode(err, "EDIT_WINDOW_EXPIRED")) throw err;
+        const editWindowExpired = hasModelApiErrorCode(
+          err,
+          "EDIT_WINDOW_EXPIRED"
+        );
+        const resultDeleteDenied =
+          !canDeleteResults && isModelApiPolicyRejection(err);
+        if (!editWindowExpired && !resultDeleteDenied) throw err;
         toast.error(tCommon("errors.error"), {
-          description: t("runs.removeCasesDialog.editWindowExpired"),
+          description: t(
+            editWindowExpired
+              ? "runs.removeCasesDialog.editWindowExpired"
+              : "runs.removeCasesDialog.resultDeleteDenied"
+          ),
         });
         setPendingFormData(null);
         setIsRemoveCasesDialogOpen(false);
