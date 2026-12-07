@@ -1029,6 +1029,27 @@ describe("resolveAdminProjectIds — the project-admin ladder", () => {
     ).toEqual([]);
   });
 
+  it("keeps the sentinel system project off every list, whatever it carries", async () => {
+    // Open default, the user's own admin row, and created by them: each
+    // would qualify any other project.
+    wire([
+      {
+        id: -1,
+        createdBy: USER_ID,
+        defaultAccessType: "GLOBAL_ROLE",
+        userPerm: { accessType: "SPECIFIC_ROLE", roleId: ADMIN_ROLE },
+        assigned: true,
+      },
+      { id: 2, defaultAccessType: "GLOBAL_ROLE" },
+    ]);
+    const { resolveProjectScopes } = await import("./authContext");
+    expect(
+      await resolveProjectScopes(
+        user({ access: "PROJECTADMIN", roleId: ADMIN_ROLE })
+      )
+    ).toEqual({ accessibleProjectIds: [2], adminProjectIds: [2] });
+  });
+
   it("is returned on the auth context beside accessibleProjectIds", async () => {
     wire([
       { id: 1, createdBy: USER_ID },

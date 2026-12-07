@@ -563,7 +563,9 @@ async function seedCoreData() {
   // Tenant-wide SCIM webhook events (no natural project scope) FK to this row
   // via WebhookOutboxEvent.projectId. The row is flagged deleted so it never
   // surfaces in any admin list; createdBy points at the SCIM Provisioner above
-  // so the FK is valid the moment this upsert runs.
+  // so the FK is valid the moment this upsert runs. Its default access is
+  // NO_ACCESS: the column default, GLOBAL_ROLE, would give every user access
+  // to it through their global role.
   await db.projects.upsert({
     where: { id: SYSTEM_PROJECT_ID },
     update: {},
@@ -571,6 +573,7 @@ async function seedCoreData() {
       id: SYSTEM_PROJECT_ID,
       name: "__system__",
       isDeleted: true,
+      defaultAccessType: "NO_ACCESS",
       createdBy: SCIM_SYSTEM_USER_ID,
     },
   });
