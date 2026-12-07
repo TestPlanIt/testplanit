@@ -118,6 +118,7 @@ async function setupFixture(): Promise<Fixture> {
   });
   if (!template) throw new Error("Test prerequisite: no Templates row");
   const fieldType = await db.caseFieldTypes.findFirst({
+    where: { type: "Text String" },
     select: { id: true },
   });
   if (!fieldType) throw new Error("Test prerequisite: no CaseFieldTypes row");
