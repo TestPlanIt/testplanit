@@ -142,10 +142,11 @@ const defaultProps = {
   projectId: 1,
 };
 
+// A locally created issue: `name` and `title` hold the same text.
 const makeInternalIssue = (id: number) => ({
   id,
   name: `Issue ${id}`,
-  title: `Issue Title ${id}`,
+  title: `Issue ${id}`,
   description: "Description",
   status: "open",
   priority: "medium",
@@ -203,8 +204,84 @@ describe("SearchIssuesDialog", () => {
     const searchInput = screen.getByRole("textbox");
     fireEvent.change(searchInput, { target: { value: "Issue" } });
 
-    // Issues should be rendered - internal issues show issue.name (not title)
     expect(screen.getAllByText(/Issue 1/).length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("shows the key and the title of a tracker issue in internal results", () => {
+    mockUseFindManyIssue.mockReturnValue({
+      data: [
+        {
+          ...makeInternalIssue(7),
+          name: "group/app#12",
+          title: "Login button does nothing",
+          externalId: "12",
+          externalKey: "group/app#12",
+        },
+      ],
+      isLoading: false,
+    });
+
+    render(<SearchIssuesDialog {...defaultProps} />);
+    fireEvent.change(screen.getByRole("textbox"), {
+      target: { value: "Login" },
+    });
+
+    const title = screen.getByText("Login button does nothing");
+    expect(title.closest("h4")).toHaveTextContent(
+      "[group/app#12] Login button does nothing"
+    );
+  });
+
+  it("shows the name as the key when an internal issue has no external key", () => {
+    mockUseFindManyIssue.mockReturnValue({
+      data: [
+        {
+          ...makeInternalIssue(8),
+          name: "BUG-44",
+          title: "Export times out",
+        },
+      ],
+      isLoading: false,
+    });
+
+    render(<SearchIssuesDialog {...defaultProps} />);
+    fireEvent.change(screen.getByRole("textbox"), {
+      target: { value: "Export" },
+    });
+
+    expect(
+      screen.getByText("Export times out").closest("h4")
+    ).toHaveTextContent("[BUG-44] Export times out");
+  });
+
+  it("shows a locally created issue's title once, without a key", () => {
+    mockUseFindManyIssue.mockReturnValue({
+      data: [makeInternalIssue(9)],
+      isLoading: false,
+    });
+
+    render(<SearchIssuesDialog {...defaultProps} />);
+    fireEvent.change(screen.getByRole("textbox"), {
+      target: { value: "Issue" },
+    });
+
+    const title = screen.getByText("Issue 9");
+    expect(title.closest("h4")?.textContent).toBe("Issue 9");
+  });
+
+  it("leaves the key out when it repeats the title", () => {
+    mockUseFindManyIssue.mockReturnValue({
+      data: [{ ...makeInternalIssue(11), externalKey: "Issue 11" }],
+      isLoading: false,
+    });
+
+    render(<SearchIssuesDialog {...defaultProps} />);
+    fireEvent.change(screen.getByRole("textbox"), {
+      target: { value: "Issue" },
+    });
+
+    const title = screen.getByText("Issue 11");
+    expect(title.closest("h4")?.textContent).toBe("Issue 11");
   });
 
   it("calls onIssueSelected and closes dialog in single-select mode", () => {
@@ -227,7 +304,6 @@ describe("SearchIssuesDialog", () => {
     const searchInput = screen.getByRole("textbox");
     fireEvent.change(searchInput, { target: { value: "Issue" } });
 
-    // Click an issue - internal issues show issue.name not issue.title
     const issueNames = screen.getAllByText(/^Issue 10$/);
     fireEvent.click(issueNames[0]);
 
@@ -268,7 +344,6 @@ describe("SearchIssuesDialog", () => {
     const searchInput = screen.getByRole("textbox");
     fireEvent.change(searchInput, { target: { value: "Issue" } });
 
-    // The linked issue should be rendered - internal issues show issue.name
     const issueNames = screen.queryAllByText(/^Issue 5$/);
     expect(issueNames.length).toBeGreaterThan(0);
   });
@@ -656,6 +731,32 @@ describe("SearchIssuesDialog", () => {
       });
     });
 
+    it("shows a tracker search failure only while the tracker source is selected", async () => {
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: false,
+        status: 500,
+        json: async () => ({ error: "Internal server error" }),
+      });
+
+      render(<SearchIssuesDialog {...defaultProps} />);
+
+      fireEvent.change(screen.getByRole("textbox"), {
+        target: { value: "bug" },
+      });
+
+      await waitFor(() => {
+        expect(screen.queryAllByRole("alert").length).toBeGreaterThan(0);
+      });
+
+      fireEvent.click(screen.getByTestId("issue-source-internal"));
+      expect(screen.queryAllByRole("alert")).toHaveLength(0);
+
+      fireEvent.click(screen.getByTestId("issue-source-external"));
+      await waitFor(() => {
+        expect(screen.queryAllByRole("alert").length).toBeGreaterThan(0);
+      });
+    });
+
     it("shows successful results even when one project search fails", async () => {
       global.fetch = vi.fn().mockImplementation((url: string) => {
         if (url.includes("projectId=10005")) {
@@ -781,6 +882,30 @@ describe("SearchIssuesDialog", () => {
           expect(screen.queryByText(/ABT Only Issue/)).toBeTruthy();
         });
       }
+    });
+  });
+
+  describe("internal search query", () => {
+    it("leaves soft-deleted issues out", () => {
+      render(<SearchIssuesDialog {...defaultProps} />);
+
+      const lastCall = mockUseFindManyIssue.mock.calls.at(-1)?.[0];
+      expect(lastCall?.where).toEqual(
+        expect.objectContaining({ isDeleted: false })
+      );
+    });
+
+    it("matches the search term against the issue name", () => {
+      render(<SearchIssuesDialog {...defaultProps} />);
+
+      fireEvent.change(screen.getByRole("textbox"), {
+        target: { value: "BUG-2" },
+      });
+
+      const lastCall = mockUseFindManyIssue.mock.calls.at(-1)?.[0];
+      expect(lastCall?.where.OR).toContainEqual({
+        name: { contains: "BUG-2", mode: "insensitive" },
+      });
     });
   });
 

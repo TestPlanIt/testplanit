@@ -223,10 +223,12 @@ export function SearchIssuesDialog({
     {
       where: {
         AND: [issueInProjectWhere(projectId)],
+        isDeleted: false,
         ...(includeRequirements ? {} : DEFECT_SCOPE_WHERE),
         ...(debouncedSearchQuery && {
           OR: [
             { title: { contains: debouncedSearchQuery, mode: "insensitive" } },
+            { name: { contains: debouncedSearchQuery, mode: "insensitive" } },
             {
               description: {
                 contains: debouncedSearchQuery,
@@ -668,7 +670,7 @@ export function SearchIssuesDialog({
             </div>
           </DialogHeader>
 
-          <div className="max-w-[660px] space-y-4">
+          <div className="max-w-[660px] min-w-0 space-y-4">
             <div className="relative">
               <Search className="absolute inset-s-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
@@ -749,7 +751,7 @@ export function SearchIssuesDialog({
                 exception). Distinct from "no matches" — shown when the API
                 actually returned a non-2xx, so the user knows the empty
                 state below is NOT just "nothing matched". */}
-            {searchError && (
+            {searchExternal && searchError && (
               <Alert variant="destructive">
                 <AlertCircle className="h-4 w-4" />
                 <AlertTitle>{t("issues.searchFailedTitle")}</AlertTitle>
@@ -762,7 +764,7 @@ export function SearchIssuesDialog({
                 the admin can see which project's search broke and why
                 (e.g. "ACME: Validation Failed — listed users and
                 repositories cannot be searched"). */}
-            {searchFailures.length > 0 && (
+            {searchExternal && searchFailures.length > 0 && (
               <Alert variant="destructive">
                 <AlertCircle className="h-4 w-4" />
                 <AlertDescription>
@@ -786,7 +788,7 @@ export function SearchIssuesDialog({
               </Alert>
             )}
 
-            {authError && (
+            {searchExternal && authError && (
               <Alert variant="destructive">
                 <AlertCircle className="h-4 w-4" />
                 <AlertTitle>{t("issues.authenticationRequired")}</AlertTitle>
@@ -851,6 +853,17 @@ export function SearchIssuesDialog({
                       const key = issue.isExternal
                         ? `external-${issue.id}`
                         : `internal-${issue.id}`;
+                      // A tracker issue stored locally keeps its key in `name`
+                      // and its summary in `title`; an issue created locally
+                      // can hold the same text in all three.
+                      const rowTitle = issue.isExternal
+                        ? issue.title
+                        : issue.title || issue.name;
+                      const candidateKey = issue.isExternal
+                        ? issue.key || issue.externalKey
+                        : issue.externalKey || issue.name;
+                      const rowKey =
+                        candidateKey !== rowTitle ? candidateKey : null;
                       return (
                         <div
                           key={key}
@@ -880,21 +893,14 @@ export function SearchIssuesDialog({
                                   />
                                 )}
                                 <h4 className="flex min-w-0 flex-1 items-center gap-2 text-sm font-medium">
-                                  {issue.isExternal &&
-                                    ((issue as any).key ||
-                                      issue.externalKey) && (
-                                      <span className="shrink-0 text-muted-foreground">
-                                        {"["}
-                                        {(issue as any).key ||
-                                          issue.externalKey}
-                                        {"] "}
-                                      </span>
-                                    )}
-                                  <span className="truncate">
-                                    {issue.isExternal
-                                      ? issue.title
-                                      : issue.name}
-                                  </span>
+                                  {rowKey && (
+                                    <span className="shrink-0 text-muted-foreground">
+                                      {"["}
+                                      {rowKey}
+                                      {"] "}
+                                    </span>
+                                  )}
+                                  <span className="truncate">{rowTitle}</span>
                                   <span className="ms-auto flex shrink-0 items-center gap-2">
                                     {isAlreadyLinked && (
                                       <Badge
