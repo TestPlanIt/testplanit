@@ -1,3 +1,13 @@
+## [1.3.0-beta.29](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.28...v1.3.0-beta.29) (2026-12-07)
+
+### Features
+
+* **permissions:** add a role permission for managing project access ([591b8bb](https://github.com/TestPlanIt/testplanit/commit/591b8bb6e6773e2562446f687219d92ba1328581)), closes [#796](https://github.com/TestPlanIt/testplanit/issues/796)
+
+### Bug Fixes
+
+* **permissions:** keep the system project out of default access ([d5b2e97](https://github.com/TestPlanIt/testplanit/commit/d5b2e97d6a6b51cd9833bdca5a5913aedc23c221))
+
 ## [1.3.0-beta.28](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.27...v1.3.0-beta.28) (2026-12-06)
 
 ### Features
