@@ -451,12 +451,14 @@ export class MilestoneSyncService {
     //
     // Best-effort, mirroring `SyncService.upsertIssueFromExternal` — index
     // drift is recoverable, the row commit is not.
-    await syncMilestoneToElasticsearch(result.id).catch((error: unknown) => {
-      console.error(
-        `Failed to sync milestone ${result.id} to Elasticsearch:`,
-        error
-      );
-    });
+    await syncMilestoneToElasticsearch(result.id, undefined, db).catch(
+      (error: unknown) => {
+        console.error(
+          `Failed to sync milestone ${result.id} to Elasticsearch:`,
+          error
+        );
+      }
+    );
 
     return result;
   }
@@ -597,12 +599,14 @@ export class MilestoneSyncService {
     // Same rawDb-bypasses-the-plugin reason as the shell upsert: conversion
     // rewrites `externalState` (and may set `mergedToExternalId`) on a row
     // that stays live and searchable, so the index has to be told.
-    await syncMilestoneToElasticsearch(milestoneId).catch((error: unknown) => {
-      console.error(
-        `Failed to sync converted milestone ${milestoneId} to Elasticsearch:`,
-        error
-      );
-    });
+    await syncMilestoneToElasticsearch(milestoneId, undefined, db).catch(
+      (error: unknown) => {
+        console.error(
+          `Failed to sync converted milestone ${milestoneId} to Elasticsearch:`,
+          error
+        );
+      }
+    );
 
     return { success: true };
   }

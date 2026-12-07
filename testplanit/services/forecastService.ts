@@ -10,6 +10,7 @@ type UpdateRepositoryCaseForecastOptions = {
   skipTestRunUpdate?: boolean;
   collectAffectedTestRuns?: boolean;
   dbClient?: DbClient; // Optional: use provided client for multi-tenant support
+  tenantId?: string; // Optional: the tenant whose search indexes to update
 };
 
 type UpdateRepositoryCaseForecastResult = {
@@ -20,6 +21,7 @@ type UpdateRepositoryCaseForecastResult = {
 type UpdateTestRunForecastOptions = {
   alreadyRefreshedCaseIds?: Set<number>;
   dbClient?: DbClient; // Optional: use provided client for multi-tenant support
+  tenantId?: string; // Optional: the tenant whose search indexes to update
 };
 
 type GetUniqueCaseGroupIdsOptions = {
@@ -190,15 +192,17 @@ export async function updateRepositoryCaseForecast(
         // forecast the case had when something else last happened to reindex
         // it. Best-effort: a stale forecast in search must not fail the
         // forecast recalculation itself.
-        await syncRepositoryCaseToElasticsearch(current.id).catch(
-          (error: unknown) => {
-            console.error(
-              "Failed to sync case %s forecast to Elasticsearch:",
-              current.id,
-              error
-            );
-          }
-        );
+        await syncRepositoryCaseToElasticsearch(
+          current.id,
+          options.tenantId,
+          rawDb
+        ).catch((error: unknown) => {
+          console.error(
+            "Failed to sync case %s forecast to Elasticsearch:",
+            current.id,
+            error
+          );
+        });
       }
     }
     if (process.env.DEBUG_FORECAST) {
@@ -227,6 +231,7 @@ export async function updateRepositoryCaseForecast(
         await updateTestRunForecast(testRunId, {
           alreadyRefreshedCaseIds: new Set(uniqueCaseIds),
           dbClient: rawDb,
+          tenantId: options.tenantId,
         });
       }
     }
@@ -297,6 +302,7 @@ export async function updateTestRunForecast(
         const result = await updateRepositoryCaseForecast(repositoryCaseId, {
           skipTestRunUpdate: true,
           dbClient: rawDb,
+          tenantId: options.tenantId,
         });
 
         if (result.updatedCaseIds.length > 0) {
@@ -348,7 +354,11 @@ export async function updateTestRunForecast(
         });
         // Same rawDb-skips-the-plugin reason as the case write above; the run
         // document carries both forecast fields too (`testRunSearch`).
-        await syncTestRunToElasticsearch(testRunId).catch((error: unknown) => {
+        await syncTestRunToElasticsearch(
+          testRunId,
+          options.tenantId,
+          rawDb
+        ).catch((error: unknown) => {
           console.error(
             "Failed to sync run %s cleared forecast to Elasticsearch:",
             testRunId,
@@ -413,7 +423,11 @@ export async function updateTestRunForecast(
         },
       });
       // See the cleared-forecast write above — same plugin bypass.
-      await syncTestRunToElasticsearch(testRunId).catch((error: unknown) => {
+      await syncTestRunToElasticsearch(
+        testRunId,
+        options.tenantId,
+        rawDb
+      ).catch((error: unknown) => {
         console.error(
           "Failed to sync run %s forecast to Elasticsearch:",
           testRunId,

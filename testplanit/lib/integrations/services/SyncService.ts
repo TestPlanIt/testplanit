@@ -11,6 +11,7 @@ import { syncIssueToElasticsearch } from "~/services/issueSearch";
 import { enqueueWithAuditContext } from "../../auditContextEnqueue";
 import { getCurrentTenantId } from "../../multiTenantDb";
 import { getSyncQueue } from "../../queues";
+import { currentTenantScope } from "../../tenantContext";
 import valkeyConnection from "../../valkey";
 import { projectIssueUpdateChannel } from "../../webhooks/issueUpdateChannels";
 import type { IssueAdapter, IssueData } from "../adapters/IssueAdapter";
@@ -2022,7 +2023,7 @@ export class SyncService {
           addedToProject = true;
           // The issue document lists every project it is visible in; the
           // refresh above indexed it before this project joined.
-          await syncIssueToElasticsearch(existingIssue.id).catch(
+          await syncIssueToElasticsearch(existingIssue.id, db).catch(
             (error: any) => {
               console.error(
                 `Failed to sync issue ${existingIssue.id} to Elasticsearch after adding it to project ${createIfMissing.projectId}:`,
@@ -2034,7 +2035,7 @@ export class SyncService {
             projectId: createIfMissing.projectId,
             issueId: existingIssue.id,
             event: "issue-created",
-            tenantId: getCurrentTenantId() ?? "default",
+            tenantId: currentTenantScope(),
           });
         }
       }
@@ -2303,7 +2304,7 @@ export class SyncService {
 
     // Index newly-created issues just like manual import does. Best-effort
     // — search index drift is recoverable, the row commit isn't.
-    await syncIssueToElasticsearch(upserted.id).catch((error: any) => {
+    await syncIssueToElasticsearch(upserted.id, db).catch((error: any) => {
       console.error(
         `Failed to sync newly created issue ${upserted.id} to Elasticsearch:`,
         error
@@ -2318,7 +2319,7 @@ export class SyncService {
       // WR-02: reconciliation re-upserts long-existing issues on every
       // pass — signal the branch actually taken, not always "created".
       event: existing ? "issue-updated" : "issue-created",
-      tenantId: getCurrentTenantId() ?? "default",
+      tenantId: currentTenantScope(),
     });
 
     // PROV-04 / plan 22-05: additive third field, derived from the value
@@ -2473,7 +2474,7 @@ export class SyncService {
       (existingIssue.contentUpdatedAt?.getTime() ?? null);
 
     // Manually sync to Elasticsearch since enhanced Prisma client bypasses extensions
-    await syncIssueToElasticsearch(existingIssue.id).catch((error: any) => {
+    await syncIssueToElasticsearch(existingIssue.id, db).catch((error: any) => {
       console.error(
         `Failed to sync issue ${existingIssue.id} to Elasticsearch:`,
         error
@@ -2521,7 +2522,7 @@ export class SyncService {
         projectId: existingIssue.projectId,
         issueId: existingIssue.id,
         event: "issue-updated",
-        tenantId: getCurrentTenantId() ?? "default",
+        tenantId: currentTenantScope(),
       });
     }
 

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mockPublish = vi.fn();
 
@@ -6,22 +6,26 @@ vi.mock("~/lib/valkey", () => ({
   default: { publish: (...args: unknown[]) => mockPublish(...args) },
 }));
 
-vi.mock("~/lib/multiTenantDb", () => ({
-  getCurrentTenantId: vi.fn(),
+vi.mock("~/lib/tenantSecrets", () => ({
+  getTenantEncryptionKey: vi.fn(async () => "key"),
 }));
 
-import { getCurrentTenantId } from "~/lib/multiTenantDb";
+import { runWithTenantContext } from "~/lib/tenantContext";
 import { publishMilestoneWakeUp, publishTestRunWakeUp } from "./publish";
 
 async function flushImmediate() {
   await new Promise<void>((resolve) => setImmediate(resolve));
 }
 
+afterEach(() => {
+  delete process.env.INSTANCE_TENANT_ID;
+});
+
 describe("publishTestRunWakeUp", () => {
   beforeEach(() => {
     mockPublish.mockReset();
     mockPublish.mockResolvedValue(1);
-    vi.mocked(getCurrentTenantId).mockReturnValue("acme");
+    process.env.INSTANCE_TENANT_ID = "acme";
   });
 
   it("publishes the wake-up to both the per-run and per-project channels", async () => {
@@ -50,7 +54,7 @@ describe("publishTestRunWakeUp", () => {
   });
 
   it("falls back to the default tenant when one is not resolved", async () => {
-    vi.mocked(getCurrentTenantId).mockReturnValue(undefined);
+    delete process.env.INSTANCE_TENANT_ID;
     publishTestRunWakeUp({
       event: "test_run.completed",
       runId: 7,
@@ -60,6 +64,23 @@ describe("publishTestRunWakeUp", () => {
     const channels = mockPublish.mock.calls.map((c) => c[0]);
     expect(channels).toContain("live:tenant:default:testrun:7");
     expect(channels).toContain("live:tenant:default:project:3:testruns");
+  });
+
+  it("publishes under the tenant of the job a shared worker is running", async () => {
+    delete process.env.INSTANCE_TENANT_ID;
+    await runWithTenantContext("globex", async () => {
+      publishTestRunWakeUp({
+        event: "test_run.completed",
+        runId: 7,
+        projectId: 3,
+      });
+    });
+    await flushImmediate();
+    const channels = mockPublish.mock.calls.map((c) => c[0]);
+    expect(channels).toEqual([
+      "live:tenant:globex:testrun:7",
+      "live:tenant:globex:project:3:testruns",
+    ]);
   });
 
   it("includes the targetId in both channel payloads when provided", async () => {
@@ -119,7 +140,7 @@ describe("publishMilestoneWakeUp", () => {
   beforeEach(() => {
     mockPublish.mockReset();
     mockPublish.mockResolvedValue(1);
-    vi.mocked(getCurrentTenantId).mockReturnValue("acme");
+    process.env.INSTANCE_TENANT_ID = "acme";
   });
 
   it("publishes the wake-up to both the per-milestone and per-project channels", async () => {
@@ -146,7 +167,7 @@ describe("publishMilestoneWakeUp", () => {
   });
 
   it("falls back to the default tenant when one is not resolved", async () => {
-    vi.mocked(getCurrentTenantId).mockReturnValue(undefined);
+    delete process.env.INSTANCE_TENANT_ID;
     publishMilestoneWakeUp({
       event: "milestone.created",
       milestoneId: 7,
@@ -156,6 +177,23 @@ describe("publishMilestoneWakeUp", () => {
     const channels = mockPublish.mock.calls.map((c) => c[0]);
     expect(channels).toContain("live:tenant:default:milestone:7");
     expect(channels).toContain("live:tenant:default:project:3:milestones");
+  });
+
+  it("publishes under the tenant of the job a shared worker is running", async () => {
+    delete process.env.INSTANCE_TENANT_ID;
+    await runWithTenantContext("globex", async () => {
+      publishMilestoneWakeUp({
+        event: "milestone.updated",
+        milestoneId: 7,
+        projectId: 3,
+      });
+    });
+    await flushImmediate();
+    const channels = mockPublish.mock.calls.map((c) => c[0]);
+    expect(channels).toEqual([
+      "live:tenant:globex:milestone:7",
+      "live:tenant:globex:project:3:milestones",
+    ]);
   });
 
   it("defers both publishes until after setImmediate (fires after the surrounding tx commits — D-14)", async () => {

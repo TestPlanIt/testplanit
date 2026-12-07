@@ -273,6 +273,7 @@ export const processor = async (job: Job<ForecastJobDataBase>) =>
         try {
           await updateRepositoryCaseForecast(singleData.repositoryCaseId, {
             dbClient: db,
+            tenantId: job.data.tenantId,
           });
           successCount = 1;
           console.log(
@@ -294,7 +295,10 @@ export const processor = async (job: Job<ForecastJobDataBase>) =>
             `Invalid data for job ${job.id}: testRunId missing or not a number.`
           );
         }
-        await updateTestRunForecast(runData.testRunId, { dbClient: db });
+        await updateTestRunForecast(runData.testRunId, {
+          dbClient: db,
+          tenantId: job.data.tenantId,
+        });
         successCount = 1;
         console.log(
           `Job ${job.id} completed: Updated forecast for run ${runData.testRunId}`
@@ -320,6 +324,7 @@ export const processor = async (job: Job<ForecastJobDataBase>) =>
               skipTestRunUpdate: true,
               collectAffectedTestRuns: true,
               dbClient: db,
+              tenantId: job.data.tenantId,
             });
 
             // Collect affected TestRun IDs
@@ -369,7 +374,10 @@ export const processor = async (job: Job<ForecastJobDataBase>) =>
 
         for (const testRunId of activeTestRunIds) {
           try {
-            await updateTestRunForecast(testRunId, { dbClient: db });
+            await updateTestRunForecast(testRunId, {
+              dbClient: db,
+              tenantId: job.data.tenantId,
+            });
             testRunSuccessCount++;
           } catch (error) {
             console.error(
@@ -1039,11 +1047,12 @@ export const processor = async (job: Job<ForecastJobDataBase>) =>
                 },
               }).catch(() => {});
 
-              syncTestRunToElasticsearch(run.id).catch((error) =>
-                console.error(
-                  `Job ${job.id}: Failed to sync test run ${run.id} to Elasticsearch:`,
-                  error
-                )
+              syncTestRunToElasticsearch(run.id, job.data.tenantId, db).catch(
+                (error) =>
+                  console.error(
+                    `Job ${job.id}: Failed to sync test run ${run.id} to Elasticsearch:`,
+                    error
+                  )
               );
 
               successCount++;

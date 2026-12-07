@@ -1126,14 +1126,15 @@ const handlePOST = withAuditContext(async (request: NextRequest) => {
             }
 
             // Sync to Elasticsearch
-            await syncRepositoryCaseToElasticsearch(newCase.id).catch(
-              (error: any) => {
-                console.error(
-                  `Failed to sync repository case ${newCase.id} to Elasticsearch:`,
-                  error
-                );
-              }
-            );
+            await syncRepositoryCaseToElasticsearch(
+              newCase.id,
+              getCurrentTenantId()
+            ).catch((error: any) => {
+              console.error(
+                `Failed to sync repository case ${newCase.id} to Elasticsearch:`,
+                error
+              );
+            });
 
             importedCount++;
             // Send progress update after each case

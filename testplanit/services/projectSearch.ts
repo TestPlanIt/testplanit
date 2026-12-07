@@ -2,6 +2,7 @@ import type { Projects } from "~/zenstack/models";
 import { rawDb as defaultDb } from "~/lib/rawDb";
 import { SearchableEntityType } from "~/types/search";
 import { extractTextFromNode } from "~/utils/extractTextFromJson";
+import { resolveSearchDb } from "./searchTenant";
 import {
   getElasticsearchClient,
   getEntityIndexName,
@@ -93,10 +94,12 @@ export async function deleteProjectFromIndex(
  * Sync a single project to Elasticsearch
  * @param projectId - The ID of the project to sync
  * @param tenantId - Optional tenant ID for multi-tenant mode
+ * @param dbClient - Optional client for tenant-specific queries
  */
 export async function syncProjectToElasticsearch(
   projectId: number,
-  tenantId?: string
+  tenantId?: string,
+  dbClient?: DbClientType
 ): Promise<boolean> {
   const client = getElasticsearchClient();
   if (!client) {
@@ -105,7 +108,7 @@ export async function syncProjectToElasticsearch(
   }
 
   try {
-    const project = await defaultDb.projects.findUnique({
+    const project = await resolveSearchDb(dbClient).projects.findUnique({
       where: { id: projectId },
       include: {
         creator: true,
@@ -143,7 +146,7 @@ export async function syncAllProjectsToElasticsearch(
     return;
   }
 
-  const rawDb = dbClient || defaultDb;
+  const rawDb = resolveSearchDb(dbClient);
   const indexName = getEntityIndexName(SearchableEntityType.PROJECT, tenantId);
 
   console.log(

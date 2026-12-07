@@ -87,11 +87,11 @@ vi.mock("../services/testRunSearch", () => ({
 const MINUTE_MS = 60 * 1000;
 const DAY_MS = 24 * 60 * MINUTE_MS;
 
-function makeJob() {
+function makeJob(tenantId?: string) {
   return {
     id: "job-sweep",
     name: "sweep-abandoned-runs",
-    data: { tenantId: undefined, actorContext: {} },
+    data: { tenantId, actorContext: {} },
   } as any;
 }
 
@@ -203,7 +203,11 @@ describe("JOB_SWEEP_ABANDONED_RUNS", () => {
       mockDb,
       { actorUserId: null }
     );
-    expect(mockSyncTestRunToElasticsearch).toHaveBeenCalledWith(92163);
+    expect(mockSyncTestRunToElasticsearch).toHaveBeenCalledWith(
+      92163,
+      undefined,
+      mockDb
+    );
     expect(mockCaptureAuditEvent).toHaveBeenCalledWith(
       expect.objectContaining({
         entityType: "TestRuns",
@@ -212,6 +216,22 @@ describe("JOB_SWEEP_ABANDONED_RUNS", () => {
           source: "forecast-worker:abandoned-run-sweep",
         }),
       })
+    );
+  });
+
+  it("re-indexes the closed run under the job's tenant, read through the job's client", async () => {
+    const { processor } = await import("./forecastWorker");
+    setAppConfigMinutes(1440);
+    mockDb.testRuns.findMany.mockResolvedValue([makeRun()]);
+    setLastImportActivity(new Date(Date.now() - 2 * DAY_MS));
+    mockDb.workflows.findFirst.mockResolvedValue({ id: 9 });
+
+    await processor(makeJob("acme"));
+
+    expect(mockSyncTestRunToElasticsearch).toHaveBeenCalledWith(
+      92163,
+      "acme",
+      mockDb
     );
   });
 

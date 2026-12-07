@@ -1,6 +1,7 @@
 import { Client } from "@elastic/elasticsearch";
 import { env } from "../env.js";
 import { rawDb as defaultDb } from "../lib/rawDb";
+import { resolveSearchDb, resolveSearchTenantId } from "./searchTenant";
 
 type DbClientType = typeof defaultDb;
 
@@ -58,13 +59,14 @@ export async function testElasticsearchConnection(): Promise<boolean> {
 export const REPOSITORY_CASE_INDEX = "testplanit-repository-cases";
 
 /**
- * Get the repository case index name, optionally prefixed with tenant ID
- * In multi-tenant mode: testplanit-{tenantId}-repository-cases
+ * Get the repository case index name.
+ * With a tenant (see resolveSearchTenantId): testplanit-{tenantId}-repository-cases
  * In single-tenant mode: testplanit-repository-cases
  */
 export function getRepositoryCaseIndexName(tenantId?: string): string {
-  if (tenantId) {
-    return `testplanit-${tenantId}-repository-cases`;
+  const resolved = resolveSearchTenantId(tenantId);
+  if (resolved) {
+    return `testplanit-${resolved}-repository-cases`;
   }
   return REPOSITORY_CASE_INDEX;
 }
@@ -152,7 +154,7 @@ export const repositoryCaseMapping = {
  * Get Elasticsearch replica settings from database
  */
 async function getElasticsearchSettings(dbClient?: DbClientType) {
-  const rawDb = dbClient || defaultDb;
+  const rawDb = resolveSearchDb(dbClient);
   try {
     const config = await rawDb.appConfig.findUnique({
       where: { key: "elasticsearch_replicas" },

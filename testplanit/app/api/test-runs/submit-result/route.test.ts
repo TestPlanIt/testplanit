@@ -693,12 +693,20 @@ describe("Submit Result API Route", () => {
         automatedRunCase
       );
 
-      await POST(createRequest(validBody));
+      process.env.INSTANCE_TENANT_ID = "acme";
+      try {
+        await POST(createRequest(validBody));
+      } finally {
+        delete process.env.INSTANCE_TENANT_ID;
+      }
 
       // Allow the fire-and-forget void promise to settle
       await Promise.resolve();
 
-      expect(syncRepositoryCaseToElasticsearch).toHaveBeenCalledWith(55);
+      expect(syncRepositoryCaseToElasticsearch).toHaveBeenCalledWith(
+        55,
+        "acme"
+      );
     });
 
     it("does not flip automated flag when run type is REGULAR", async () => {

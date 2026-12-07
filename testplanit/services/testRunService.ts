@@ -1,6 +1,7 @@
 "use server";
 import type { TestRunCases } from "~/zenstack/models";
 import { actionUserInProject } from "~/lib/auth/actionAccess";
+import { getCurrentTenantId } from "~/lib/multiTenantDb";
 import { rawDb } from "~/lib/rawDb";
 import { syncTestRunToElasticsearch } from "./testRunSearch";
 
@@ -81,13 +82,15 @@ export async function updateTestRunForecast(testRunId: number): Promise<void> {
     // `rawDb` skips `sideEffectsPlugin`, so nothing else reindexes this run —
     // and both forecast fields are part of the indexed run document.
     // Best-effort: search drift must not fail the forecast update.
-    await syncTestRunToElasticsearch(testRunId).catch((error: unknown) => {
-      console.error(
-        "Failed to sync run %s forecast to Elasticsearch:",
-        testRunId,
-        error
-      );
-    });
+    await syncTestRunToElasticsearch(testRunId, getCurrentTenantId()).catch(
+      (error: unknown) => {
+        console.error(
+          "Failed to sync run %s forecast to Elasticsearch:",
+          testRunId,
+          error
+        );
+      }
+    );
 
     console.log(
       `Updated forecast for TestRun ${testRunId} to forecastManual=${totalForecastManual}, forecastAutomated=${totalForecastAutomated}`
