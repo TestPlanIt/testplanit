@@ -32,7 +32,8 @@ interface DeleteFolderModalProps {
   refetchFolders?: () => void;
   refetchCases?: () => void;
   onDeleted?: () => void;
-  canAddEdit: boolean;
+  /** Delete for the Test Case Repository. */
+  canDelete: boolean;
   open: boolean;
   onClose: () => void;
 }
@@ -42,7 +43,7 @@ export function DeleteFolderModal({
   refetchFolders,
   refetchCases,
   onDeleted,
-  canAddEdit,
+  canDelete,
   open,
   onClose,
 }: DeleteFolderModalProps) {
@@ -66,7 +67,7 @@ export function DeleteFolderModal({
 
   const caseCount = open ? (isCasesLoading ? null : (totalCount ?? 0)) : 0;
 
-  if (!canAddEdit || folderNode.id === 0) return null;
+  if (!canDelete || folderNode.id === 0) return null;
 
   const handleDelete = async () => {
     setIsSubmitting(true);

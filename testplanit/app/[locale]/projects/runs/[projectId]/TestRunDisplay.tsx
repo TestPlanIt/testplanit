@@ -250,7 +250,14 @@ const TestRunDisplay: React.FC<TestRunDisplayProps> = ({
   const canAddEditRun = testRunPermissions?.canAddEdit ?? false;
   const canCloseRun = testRunPermissions?.canClose ?? false;
   const canDeleteRun = testRunPermissions?.canDelete ?? false;
-  const bulkSelectable = canAddEditRun || canCloseRun || canDeleteRun;
+  // A completed run is deleted with its own permission.
+  const { permissions: closedTestRunPermissions } = useProjectPermissions(
+    numericProjectId,
+    "ClosedTestRuns"
+  );
+  const canDeleteClosedRun = closedTestRunPermissions?.canDelete ?? false;
+  const bulkSelectable =
+    canAddEditRun || canCloseRun || canDeleteRun || canDeleteClosedRun;
 
   const queryClient = useQueryClient();
 
@@ -591,8 +598,11 @@ const TestRunDisplay: React.FC<TestRunDisplayProps> = ({
     [selectedRuns]
   );
   const deleteEligibleIds = useMemo(
-    () => selectedRuns.map((run) => run.id),
-    [selectedRuns]
+    () =>
+      selectedRuns
+        .filter((run) => (run.isCompleted ? canDeleteClosedRun : canDeleteRun))
+        .map((run) => run.id),
+    [selectedRuns, canDeleteRun, canDeleteClosedRun]
   );
 
   const milestoneOptions = useMemo(
@@ -688,7 +698,7 @@ const TestRunDisplay: React.FC<TestRunDisplayProps> = ({
       label: tCommon("bulk.deleteAction", { count: deleteEligibleIds.length }),
       onClick: () => setBulkDialog("delete"),
       disabled: deleteEligibleIds.length === 0,
-      hidden: !canDeleteRun,
+      hidden: !canDeleteRun && !canDeleteClosedRun,
       destructive: true,
       testId: "testrun-bulk-delete",
     },

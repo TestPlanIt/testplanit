@@ -297,7 +297,14 @@ const SessionDisplay: React.FC<SessionDisplayProps> = ({
     "Sessions"
   );
   const canDeleteSession = sessionPermissions?.canDelete ?? false;
-  const bulkSelectable = canAddEdit || canCloseSession || canDeleteSession;
+  // A completed session is deleted with its own permission.
+  const { permissions: closedSessionPermissions } = useProjectPermissions(
+    numericProjectId,
+    "ClosedSessions"
+  );
+  const canDeleteClosedSession = closedSessionPermissions?.canDelete ?? false;
+  const bulkSelectable =
+    canAddEdit || canCloseSession || canDeleteSession || canDeleteClosedSession;
 
   const [selectedSessionIds, setSelectedSessionIds] = useState<Set<number>>(
     () => new Set()
@@ -344,8 +351,13 @@ const SessionDisplay: React.FC<SessionDisplayProps> = ({
     [selectedSessionsList]
   );
   const deleteEligibleIds = useMemo(
-    () => selectedSessionsList.map((s) => s.id),
-    [selectedSessionsList]
+    () =>
+      selectedSessionsList
+        .filter((s) =>
+          s.isCompleted ? canDeleteClosedSession : canDeleteSession
+        )
+        .map((s) => s.id),
+    [selectedSessionsList, canDeleteSession, canDeleteClosedSession]
   );
 
   const milestoneOptions = useMemo(
@@ -805,7 +817,7 @@ const SessionDisplay: React.FC<SessionDisplayProps> = ({
       label: tCommon("bulk.deleteAction", { count: deleteEligibleIds.length }),
       onClick: () => setBulkDialog("delete"),
       disabled: deleteEligibleIds.length === 0,
-      hidden: !canDeleteSession,
+      hidden: !canDeleteSession && !canDeleteClosedSession,
       destructive: true,
       testId: "session-bulk-delete",
     },

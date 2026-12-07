@@ -183,6 +183,10 @@ export interface PagedDataTableProps<
    * repository details panel can drive it from its own `case` param. String
    * ids are accepted for tables keyed by a cuid (e.g. the reviews inbox). */
   selectedRowId?: number | string | null;
+  /** Decides the highlighted row instead of the id comparison, for a table
+   * where several rows share an id (a run page listing a case once per
+   * configuration). */
+  isRowSelected?: (row: TData) => boolean;
   /** Whether to scroll the selected row into view. Defaults to true (the run
    * page); the repository details panel disables it so opening/stepping through
    * a case highlights the row without jumping the list. */
@@ -535,6 +539,7 @@ function PagedTable<TData extends DataRow, TValue>({
   emptyMessage,
   rowTestIdPrefix = "case-row",
   selectedRowId,
+  isRowSelected,
   scrollToSelectedRow = true,
   storageKey,
   enableColumnReorder = !!storageKey,
@@ -1111,7 +1116,9 @@ function PagedTable<TData extends DataRow, TValue>({
           {showSkeleton
             ? skeletonRows
             : table.getRowModel().rows.map((row, index) => {
-                const isSelected = selectedCaseId === row.original.id;
+                const isSelected = isRowSelected
+                  ? isRowSelected(row.original)
+                  : selectedCaseId === row.original.id;
                 const depth = row.depth;
                 const isGrouped = row.getIsGrouped();
                 const isSubRow = depth > 0;
@@ -1178,6 +1185,9 @@ function PagedTable<TData extends DataRow, TValue>({
                       selectedItemsForDrag={selectedItemsForDragFinal}
                       itemType={itemType}
                       selectedRowId={selectedCaseId}
+                      isSelectedOverride={
+                        isRowSelected ? isSelected : undefined
+                      }
                       scrollToSelectedRow={scrollToSelectedRow}
                     />
                   );
@@ -1209,6 +1219,7 @@ function PagedTable<TData extends DataRow, TValue>({
                             : tableStyles.rowSurface
                     }`}
                     data-row-id={row.original.id}
+                    data-row-selected={isSelected ? "true" : undefined}
                     data-testid={`${rowTestIdPrefix}-${row.original.id}`}
                     onClick={() => {
                       if (onTestCaseClick && !isGrouped) {

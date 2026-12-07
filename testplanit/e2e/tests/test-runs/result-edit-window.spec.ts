@@ -131,9 +131,15 @@ test("blocks a non-admin from deleting a result once the project disables editin
     },
   });
 
+  // The role may delete results, so only the edit window stands in the way.
   const roleId = await api.createRole(`dw_role_${ts}`);
   for (const area of ["TestCaseRepository", "TestRuns", "TestRunResults"]) {
-    await api.setRolePermission({ roleId, area, canAddEdit: true });
+    await api.setRolePermission({
+      roleId,
+      area,
+      canAddEdit: true,
+      canDelete: area === "TestRunResults",
+    });
   }
   const email = `dw-user-${ts}@example.com`;
   const password = "testpassword123";

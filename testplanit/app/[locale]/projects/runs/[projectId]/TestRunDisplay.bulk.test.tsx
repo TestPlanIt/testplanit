@@ -213,4 +213,40 @@ describe("TestRunDisplay bulk selection permission gating", () => {
     expect(screen.getByTestId("testrun-bulk-complete")).toBeEnabled();
     expect(screen.getByTestId("testrun-bulk-delete")).toBeEnabled();
   });
+
+  it("deletes completed runs on the Closed Test Runs permission, open ones on Test Runs", () => {
+    const byArea = (deletes: Record<string, boolean>) =>
+      mockUseProjectPermissions.mockImplementation(
+        (_projectId: number, area: string) => ({
+          permissions: {
+            canAddEdit: false,
+            canClose: false,
+            canDelete: deletes[area] ?? false,
+          },
+          isLoading: false,
+        })
+      );
+    // The list shows open runs, or completed ones when every run is completed.
+    const openRuns = [makeRun(1)];
+    const completedRuns = [
+      makeRun(2, { isCompleted: true, completedAt: new Date("2026-02-01") }),
+    ];
+    const deleteAfterSelecting = (runs: unknown[], id: number) => {
+      const view = renderDisplay(runs as never);
+      fireEvent.click(screen.getByTestId(`stub-run-${id}`));
+      const enabled = !(
+        screen.getByTestId("testrun-bulk-delete") as HTMLButtonElement
+      ).disabled;
+      view.unmount();
+      return enabled;
+    };
+
+    byArea({ TestRuns: true });
+    expect(deleteAfterSelecting(openRuns, 1)).toBe(true);
+    expect(deleteAfterSelecting(completedRuns, 2)).toBe(false);
+
+    byArea({ ClosedTestRuns: true });
+    expect(deleteAfterSelecting(openRuns, 1)).toBe(false);
+    expect(deleteAfterSelecting(completedRuns, 2)).toBe(true);
+  });
 });
