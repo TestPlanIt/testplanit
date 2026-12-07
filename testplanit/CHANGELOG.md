@@ -1,3 +1,9 @@
+## [1.2.39](https://github.com/TestPlanIt/testplanit/compare/v1.2.38...v1.2.39) (2026-12-07)
+
+### Bug Fixes
+
+* **multi-tenant:** keep search indexes and live updates scoped to the tenant ([733d137](https://github.com/TestPlanIt/testplanit/commit/733d137039a60123e1ce6fde868d8f215f9cc196))
+
 ## [1.2.38](https://github.com/TestPlanIt/testplanit/compare/v1.2.37...v1.2.38) (2026-12-07)
 
 ### Bug Fixes
