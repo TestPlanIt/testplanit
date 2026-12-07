@@ -103,6 +103,15 @@ When a user is assigned to a project, they are also assigned a project-specific 
 
 Each role defines specific permissions (e.g., Add/Edit, Delete, Complete, Read Sensitive, Approve) for these areas.
 
+**Add/Edit** and **Delete** are separate, in the app and through the API:
+
+- **Add/Edit** lets a role create and change items in the area. It does not let the role delete them.
+- **Delete** lets a role delete items in the area: milestones, test cases and folders, test runs, sessions, session results, shared step groups and datasets. It does not let the role create or change them.
+- A completed test run or session is deleted with **Delete** on **Closed Test Runs** or **Closed Sessions**, not with **Delete** on **Test Runs** or **Sessions**.
+- A test run result is deleted from its edit dialog. That takes **Delete** on **Test Run Results** and the right to change the result: **Add/Edit** on **Test Run Results**, or being the run's creator or the case's assignee.
+
+System administrators and project administrators can delete in every area.
+
 The `Read Sensitive` permission is only honored on the **Test Case Restricted Fields** and **Test Run Result Restricted Fields** areas, where it controls whether the role can view sensitive parameter values; the other areas ignore it. Without this grant, sensitive values render as `••••••` in dataset rows and iteration cells, and as `[REDACTED]` in the issue-prefill body and CSV exports.
 
 The `Approve` permission is only honored on the **Test Case Repository**, **Test Runs**, and **Sessions** areas (approval is meaningless outside the three review-relevant scopes, so the UI hides the toggle on every other area row). It gates eligibility under [Review & Approval](./review-approvals.md): only users whose effective project role grants `Approve` on the entity's area appear in the assignee picker, the `requestReview` server action rejects mismatched assignees with a typed error, and the same check runs again at decision time on the reviewer's side. System administrators (access = `ADMIN`) bypass the decision-time check so they can always unblock stalled reviews — but they still only appear as eligible assignees if their role grants `Approve` for the area.

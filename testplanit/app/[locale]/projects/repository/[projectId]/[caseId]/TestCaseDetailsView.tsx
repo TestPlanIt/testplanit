@@ -432,6 +432,7 @@ export function TestCaseDetailsView({
 
   // Extract canAddEdit permission
   const canAddEdit = projectPermissions?.canAddEdit ?? false;
+  const canDelete = projectPermissions?.canDelete ?? false;
 
   // Fetch Tags permissions (ADDED)
   // Ad-hoc automated execution creates or extends a run, records results on
@@ -2544,8 +2545,9 @@ export function TestCaseDetailsView({
                           {errors.root.message}
                         </div>
                       )}
-                      {/* Do not allow deletion of automated test cases */}
-                      {!isAutomatedCaseSource(testcase.source) && (
+                      {/* Deleting takes the Delete permission, and automated
+                          test cases are never deleted here. */}
+                      {canDelete && !isAutomatedCaseSource(testcase.source) && (
                         <div className="w-full flex justify-end">
                           <Button
                             variant="destructive"
