@@ -33,7 +33,21 @@ vi.mock("../lib/auditContext", () => ({
 vi.mock("../lib/multiTenantDb", () => ({
   validateMultiTenantJobData: vi.fn(),
   isMultiTenantMode: vi.fn(() => false),
+  getDbClientForJob: vi.fn(),
   disconnectAllTenantClients: vi.fn(),
+}));
+
+// ── Audit GUC mock (the hook-free tenant client path) ───────────────────────
+vi.mock("../lib/audit/gucContext", () => ({
+  buildGucPayload: vi.fn(() => ({
+    userId: "admin-user-1",
+    source: "scim",
+    tenantId: null,
+  })),
+  withAuditGuc: vi.fn(
+    async (_client: unknown, _payload: unknown, fn: (tx: unknown) => unknown) =>
+      fn({ tenantTx: true })
+  ),
 }));
 
 // ── Tenant context mock ──────────────────────────────────────────────────────
@@ -66,7 +80,12 @@ vi.mock("../lib/bullPrefix", () => ({
 import { processor } from "./scimAccessRecomputeWorker";
 import { baseDb } from "../lib/db";
 import { runWithAuditContext } from "../lib/auditContext";
-import { validateMultiTenantJobData } from "../lib/multiTenantDb";
+import { withAuditGuc } from "../lib/audit/gucContext";
+import {
+  getDbClientForJob,
+  isMultiTenantMode,
+  validateMultiTenantJobData,
+} from "../lib/multiTenantDb";
 import { recomputeUserAccess } from "../lib/scim/services/recompute";
 
 // Top-level baseDb.groupAssignment.findMany / baseDb.user.findMany are called
@@ -235,7 +254,7 @@ describe("scimAccessRecomputeWorker processor", () => {
     expect(ctxArg.scimTokenId).toBe("worker:scim-access-recompute");
   });
 
-  it("W5: uses the hooked lib/baseDb client, NOT getDbClientForJob", async () => {
+  it("W5: a single-tenant worker uses the hooked lib/baseDb client and asks for no tenant client", async () => {
     dbGroupAssignment.findMany.mockResolvedValue([{ userId: "user-b" }]);
 
     await processor(makeJob({ groupId: 5 }));
@@ -243,5 +262,79 @@ describe("scimAccessRecomputeWorker processor", () => {
     // The mocked baseDb.$transaction was called — this proves the processor
     // used the module we mocked (../lib/baseDb), not an unmocked raw client.
     expect((baseDb as any).$transaction).toHaveBeenCalledTimes(1);
+    expect(getDbClientForJob).not.toHaveBeenCalled();
+    expect(withAuditGuc).not.toHaveBeenCalled();
+  });
+
+  describe("in a shared multi-tenant worker", () => {
+    function tenantClient() {
+      return {
+        groupAssignment: { findMany: vi.fn().mockResolvedValue([]) },
+        user: { findMany: vi.fn().mockResolvedValue([]) },
+      };
+    }
+
+    it("W10: reads a group's members and recomputes them in the database of the job's tenant", async () => {
+      const client = tenantClient();
+      client.groupAssignment.findMany.mockResolvedValue([
+        { userId: "user-a" },
+        { userId: "user-b" },
+      ]);
+      vi.mocked(isMultiTenantMode).mockReturnValueOnce(true);
+      vi.mocked(getDbClientForJob).mockReturnValueOnce(client as never);
+
+      const job = makeJob({ groupId: 7, tenantId: "tenant-a" });
+      await processor(job);
+
+      expect(getDbClientForJob).toHaveBeenCalledWith(job.data);
+      expect(client.groupAssignment.findMany).toHaveBeenCalledWith({
+        where: { groupId: 7 },
+        select: { userId: true },
+      });
+      // Nothing touches the worker process's own database.
+      expect(dbGroupAssignment.findMany).not.toHaveBeenCalled();
+      expect(dbUser.findMany).not.toHaveBeenCalled();
+      expect((baseDb as any).$transaction).not.toHaveBeenCalled();
+
+      // The tenant client has no hooks, so the transaction sets the audit
+      // attribution itself, under the job's tenant.
+      expect(withAuditGuc).toHaveBeenCalledTimes(1);
+      expect(withAuditGuc).toHaveBeenCalledWith(
+        client,
+        expect.objectContaining({
+          userId: "admin-user-1",
+          source: "scim",
+          tenantId: "tenant-a",
+        }),
+        expect.any(Function)
+      );
+      expect(recomputeUserAccess).toHaveBeenCalledTimes(2);
+      expect(recomputeUserAccess).toHaveBeenCalledWith(
+        { tenantTx: true },
+        "user-a",
+        "NONE"
+      );
+    });
+
+    it("W11: the role and fallback sweeps read the tenant's users too", async () => {
+      for (const overrides of [{ roleValue: "employee" }, {}]) {
+        const client = tenantClient();
+        client.user.findMany.mockResolvedValue([{ id: "user-c" }]);
+        vi.mocked(isMultiTenantMode).mockReturnValueOnce(true);
+        vi.mocked(getDbClientForJob).mockReturnValueOnce(client as never);
+
+        await processor(makeJob({ ...overrides, tenantId: "tenant-b" }));
+
+        expect(client.user.findMany).toHaveBeenCalledTimes(1);
+        expect(recomputeUserAccess).toHaveBeenLastCalledWith(
+          { tenantTx: true },
+          "user-c",
+          "NONE"
+        );
+      }
+      expect(dbUser.findMany).not.toHaveBeenCalled();
+      expect((baseDb as any).$transaction).not.toHaveBeenCalled();
+      expect(withAuditGuc).toHaveBeenCalledTimes(2);
+    });
   });
 });
