@@ -1,3 +1,9 @@
+## [1.2.40](https://github.com/TestPlanIt/testplanit/compare/v1.2.39...v1.2.40) (2026-12-07)
+
+### Bug Fixes
+
+* **permissions:** require Delete for moves, merges and case removal; pair Complete with Add/Edit ([41f1e23](https://github.com/TestPlanIt/testplanit/commit/41f1e239c7fd47b4332f297fb1d28b1d9815740d))
+
 ## [1.2.39](https://github.com/TestPlanIt/testplanit/compare/v1.2.38...v1.2.39) (2026-12-07)
 
 ### Bug Fixes
