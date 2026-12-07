@@ -1,3 +1,16 @@
+## [1.3.0-beta.30](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.29...v1.3.0-beta.30) (2026-12-07)
+
+### Bug Fixes
+
+* **access:** say that a user override does not take access away ([08b48a5](https://github.com/TestPlanIt/testplanit/commit/08b48a5b9a78df4e31f59f34d30b11ad486ca22d))
+* **multi-tenant:** keep search indexes and live updates scoped to the tenant ([29e2fa1](https://github.com/TestPlanIt/testplanit/commit/29e2fa111a6bbf6b5a159e166123a81dde554b9e))
+* **multi-tenant:** recompute SCIM access in the job's tenant database ([c0ce0d9](https://github.com/TestPlanIt/testplanit/commit/c0ce0d97252482f8f17c83789bb6578c762735b2))
+* **permissions:** require Delete for moves, merges and case removal; pair Complete with Add/Edit ([541aa56](https://github.com/TestPlanIt/testplanit/commit/541aa56a0223507fdcbbc5525840af8374452a18)), closes [#826](https://github.com/TestPlanIt/testplanit/issues/826)
+* **permissions:** require the Delete permission to delete ([e4903a8](https://github.com/TestPlanIt/testplanit/commit/e4903a8ae8674fee18cc0dd4234a55242f26f010)), closes [#824](https://github.com/TestPlanIt/testplanit/issues/824)
+* **runs:** mark each configuration's row blocked by its own run ([1278227](https://github.com/TestPlanIt/testplanit/commit/1278227f5a2a3efaada8e6e7c156321a041e7a31))
+* **runs:** open the clicked configuration's case in the run details panel ([71ab9bf](https://github.com/TestPlanIt/testplanit/commit/71ab9bf91dc2acd1e58d4ead543b744c80afc480))
+* **runs:** show the blocked-by-dependency notice in the warning colours ([7b1a01d](https://github.com/TestPlanIt/testplanit/commit/7b1a01d7843c9b7bf7181da1361b8bd9746cbabc))
+
 ## [1.3.0-beta.29](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.28...v1.3.0-beta.29) (2026-12-07)
 
 ### Features
