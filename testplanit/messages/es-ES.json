@@ -6298,8 +6298,8 @@
         "planning": "Planificación e informes"
       },
       "permissionNotices": {
-        "addEditTurnedOn": "Add/Edit se activó para {area}, porque Complete lo necesita.",
-        "completeTurnedOff": "Complete se desactivó para {area}, porque necesita Add/Edit."
+        "addEditTurnedOn": "Añadir/Editar se activó para {area}, porque Complete lo necesita.",
+        "completeTurnedOff": "Complete se desactivó para {area}, porque necesita Añadir/Editar."
       },
       "delete": {
         "title": "Eliminar rol",
