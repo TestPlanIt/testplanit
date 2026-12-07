@@ -1,6 +1,6 @@
 import { useClientQueries } from "@zenstackhq/tanstack-query/react";
 import { schema } from "~/zenstack/schema";
-import { useRunDependencyState } from "~/hooks/useRunDependencyState";
+import { useRunsDependencyState } from "~/hooks/useRunDependencyState";
 import {
   isSelectedRunCaseRow,
   parseSelectedRunParam,
@@ -871,12 +871,21 @@ export default function Cases({
   const excludeNotStartedFromRuns =
     projectSettings?.excludeNotStartedFromRuns ?? false;
 
-  // Run mode: which cases are blocked by an unpassed dependency in this run.
+  // Determine which run IDs to query - use selectedRunIds if provided (multi-config), otherwise use single runId
+  const effectiveRunIds =
+    selectedRunIds && selectedRunIds.length > 0
+      ? selectedRunIds
+      : runId
+        ? [runId]
+        : [];
+
+  // Run mode: which cases are blocked by an unpassed dependency, per listed
+  // run — a row is blocked by the state of its own run, not the page's.
   // Fetched only when the project enforces dependencies; each row carries its
   // own state so the status cell can badge it and refuse to open the result
   // form (the server refuses the result anyway — this keeps the two agreeing).
-  const runDependencyState = useRunDependencyState(
-    isRunMode ? runId : null,
+  const runDependencyState = useRunsDependencyState(
+    isRunMode ? effectiveRunIds : [],
     projectSettings?.enforceCaseDependencies === true
   );
 
@@ -1373,14 +1382,6 @@ export default function Cases({
       // the whole table — fall back to run order instead.
       return { order: "asc" };
     }, [sortConfig, isDefaultSort]);
-
-  // Determine which run IDs to query - use selectedRunIds if provided (multi-config), otherwise use single runId
-  const effectiveRunIds =
-    selectedRunIds && selectedRunIds.length > 0
-      ? selectedRunIds
-      : runId
-        ? [runId]
-        : [];
 
   // Run-mode TestRunCases predicate. The route forces the run scope, the
   // project on both ends and (in search) the case id set; this carries only
@@ -1956,7 +1957,9 @@ export default function Cases({
         // Phase 3 — surface the iteration count so the status cell can
         // detect parameterized cases and render read-only.
         totalIterations: (trc as { totalIterations?: number }).totalIterations,
-        dependencyState: runDependencyState.get(trc.repositoryCaseId),
+        dependencyState: runDependencyState
+          .get(trc.testRun?.id ?? runId ?? -1)
+          ?.get(trc.repositoryCaseId),
       }));
     }
     // Not in isRunMode. Use 'data' directly (already server-side paginated and filtered).
@@ -1988,6 +1991,7 @@ export default function Cases({
     optimisticReorder,
     sortedPageIds,
     runDependencyState,
+    runId,
   ]);
 
   // Bulk-fetch PENDING ReviewRequests for the visible page (D-06; one round
