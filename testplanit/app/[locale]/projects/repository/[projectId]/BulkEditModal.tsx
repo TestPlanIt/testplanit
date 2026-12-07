@@ -301,6 +301,13 @@ export function BulkEditModal({
   const canEditRestricted = restrictedFieldsPermissions?.canAddEdit ?? false;
   const canEditRestrictedPerm = canEditRestricted || isSuperAdmin; // NEW
 
+  // Deleting the selected cases takes Delete for the Test Case Repository.
+  const { permissions: repositoryPermissions } = useProjectPermissions(
+    projectId,
+    ApplicationArea.TestCaseRepository
+  );
+  const canDeleteCases = repositoryPermissions?.canDelete ?? false;
+
   // --- Data Fetching via POST to avoid URL length limits ---
   const [casesData, setCasesData] = useState<BulkEditCase[] | undefined>(
     undefined
@@ -2563,55 +2570,59 @@ export function BulkEditModal({
         </div>
 
         <DialogFooter className="flex justify-between items-center w-full">
-          {/* Left: Delete button */}
+          {/* Left: Delete button, for roles that may delete cases */}
           <div>
-            <Popover
-              open={deletePopoverOpen}
-              onOpenChange={setDeletePopoverOpen}
-            >
-              <PopoverTrigger asChild>
-                <Button
-                  type="button"
-                  variant="destructive"
-                  disabled={
-                    isLoading ||
-                    isUpdating ||
-                    isDeleting ||
-                    hasFetchError ||
-                    isSaving
-                  }
-                >
-                  <Trash className="h-5 w-5" />
-                  {tCommon("actions.delete")}
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-fit max-w-sm" side="top">
-                {tBulkEdit("confirmDeleteCases", {
-                  count: selectedCaseIds.length,
-                })}
-                <div className="flex items-start justify-end gap-4 mt-2">
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    onClick={() => setDeletePopoverOpen(false)}
-                    disabled={isDeleting}
-                  >
-                    <CircleSlash2 className="h-4 w-4" />
-                    {tCommon("cancel")}
-                  </Button>
+            {canDeleteCases && (
+              <Popover
+                open={deletePopoverOpen}
+                onOpenChange={setDeletePopoverOpen}
+              >
+                <PopoverTrigger asChild>
                   <Button
                     type="button"
                     variant="destructive"
-                    onClick={handleBulkDelete}
-                    disabled={isDeleting}
+                    disabled={
+                      isLoading ||
+                      isUpdating ||
+                      isDeleting ||
+                      hasFetchError ||
+                      isSaving
+                    }
                   >
-                    {isDeleting && <Loader2 className="h-4 w-4 animate-spin" />}
-                    <Trash className="h-4 w-4" />
+                    <Trash className="h-5 w-5" />
                     {tCommon("actions.delete")}
                   </Button>
-                </div>
-              </PopoverContent>
-            </Popover>
+                </PopoverTrigger>
+                <PopoverContent className="w-fit max-w-sm" side="top">
+                  {tBulkEdit("confirmDeleteCases", {
+                    count: selectedCaseIds.length,
+                  })}
+                  <div className="flex items-start justify-end gap-4 mt-2">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      onClick={() => setDeletePopoverOpen(false)}
+                      disabled={isDeleting}
+                    >
+                      <CircleSlash2 className="h-4 w-4" />
+                      {tCommon("cancel")}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      onClick={handleBulkDelete}
+                      disabled={isDeleting}
+                    >
+                      {isDeleting && (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      )}
+                      <Trash className="h-4 w-4" />
+                      {tCommon("actions.delete")}
+                    </Button>
+                  </div>
+                </PopoverContent>
+              </Popover>
+            )}
           </div>
           {/* Center: Copy/Move */}
           {onCopyMove && (

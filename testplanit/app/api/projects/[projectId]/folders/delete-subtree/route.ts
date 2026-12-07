@@ -5,6 +5,8 @@ import { z } from "zod/v4";
 import { auditedTransaction } from "~/lib/audit/auditedTransaction";
 import { withAuditContext } from "~/lib/auditContextWrappers";
 import { baseDb } from "~/lib/db";
+import { userHasAreaPermission } from "~/lib/services/areaPermission";
+import { ApplicationArea } from "~/zenstack/models";
 import { authOptions } from "~/server/auth";
 
 // Soft-delete a repository folder and its entire subtree in ONE request.
@@ -47,11 +49,10 @@ export const POST = withAuditContext(
 
       // Load the root folder through the policy client: confirms it exists,
       // belongs to this project, isn't already deleted, and the caller has READ
-      // access. `order` is selected so the authorization probe below is a true
-      // no-op (re-sets the column to its current value).
+      // access.
       const root = await db.repositoryFolders.findUnique({
         where: { id: folderId },
-        select: { id: true, projectId: true, isDeleted: true, order: true },
+        select: { id: true, projectId: true, isDeleted: true },
       });
 
       if (!root || root.isDeleted || root.projectId !== projectId) {
@@ -61,17 +62,17 @@ export const POST = withAuditContext(
         );
       }
 
-      // Authorize the destructive operation against the REAL RepositoryFolders
-      // `@@allow('update')` policy without mutating anything: a policy-denied
-      // update throws. The policy is project-uniform (it depends on the
-      // project/user/role, not per-folder fields), so being allowed to update
-      // the root means being allowed to update every folder in the subtree.
-      try {
-        await db.repositoryFolders.update({
-          where: { id: folderId },
-          data: { order: root.order },
-        });
-      } catch {
+      // The writes below bypass the access policies, so the permission is
+      // asked here: deleting a folder, and the cases and folders inside it,
+      // takes Delete for the Test Case Repository.
+      if (
+        !(await userHasAreaPermission(
+          session.user.id,
+          projectId,
+          ApplicationArea.TestCaseRepository,
+          "canDelete"
+        ))
+      ) {
         return NextResponse.json(
           { error: "You do not have permission to delete this folder" },
           { status: 403 }

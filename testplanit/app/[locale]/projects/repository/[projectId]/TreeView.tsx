@@ -265,6 +265,8 @@ const TreeView: React.FC<{
   selectedFolderId: number | null;
   filteredFolders?: number[];
   canAddEdit: boolean;
+  /** Delete for the Test Case Repository: shows a folder's Delete action. */
+  canDelete: boolean;
   runId?: number;
   folderStatsData?: Array<{
     folderId: number;
@@ -285,6 +287,7 @@ const TreeView: React.FC<{
   selectedFolderId,
   filteredFolders,
   canAddEdit,
+  canDelete,
   runId: _runId,
   folderStatsData,
   onRefetchFolders,
@@ -1439,6 +1442,7 @@ const TreeView: React.FC<{
       [
         data?.folderId,
         canAddEdit,
+        canDelete,
         filteredFolders,
         updateCase,
         refetchCases,
@@ -1585,74 +1589,80 @@ const TreeView: React.FC<{
           </span>
         )}
 
-        {canAddEdit && !filteredFolders && data?.folderId !== 0 && (
-          <div className="ms-1 flex items-center h-7 invisible group-hover:visible shrink-0">
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-7 w-6 p-0"
-                  data-testid={`folder-actions-trigger-${data?.folderId ?? 0}`}
-                  aria-label={t("common.actions.actionsLabel")}
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <MoreVertical className="h-5 w-5" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem
-                  onClick={() =>
-                    setEditModalState({
-                      open: true,
-                      folderId: data?.folderId || null,
-                    })
-                  }
-                >
-                  <div className="flex items-center gap-2">
-                    <SquarePenIcon className="h-4 w-4" />
-                    {t("repository.folderActions.edit")}
-                  </div>
-                </DropdownMenuItem>
-                {onCopyMoveFolder && (
-                  <DropdownMenuItem
-                    data-testid={`folder-action-copy-move-${data?.folderId ?? 0}`}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onCopyMoveFolder(data?.folderId ?? 0, node.data.name);
-                    }}
+        {(canAddEdit || canDelete) &&
+          !filteredFolders &&
+          data?.folderId !== 0 && (
+            <div className="ms-1 flex items-center h-7 invisible group-hover:visible shrink-0">
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-7 w-6 p-0"
+                    data-testid={`folder-actions-trigger-${data?.folderId ?? 0}`}
+                    aria-label={t("common.actions.actionsLabel")}
+                    onClick={(e) => e.stopPropagation()}
                   >
-                    <div className="flex items-center gap-2">
-                      <ArrowRightLeft className="h-4 w-4" />
-                      {t("repository.cases.copyMoveToProject")}
-                    </div>
-                  </DropdownMenuItem>
-                )}
-                <DropdownMenuItem
-                  onClick={() => {
-                    const folderNode: FolderNode = {
-                      id: data?.folderId || 0,
-                      parent: data?.parentId ?? 0,
-                      text: node.data.name,
-                      droppable: true,
-                      hasChildren: !!node.children?.length,
-                      data: data?.originalData,
-                      directCaseCount: data?.directCaseCount || 0,
-                      totalCaseCount: data?.totalCaseCount || 0,
-                    };
-                    setDeleteModalState({ open: true, node: folderNode });
-                  }}
-                  className="text-destructive"
-                >
-                  <div className="flex items-center gap-2">
-                    <TrashIcon className="h-4 w-4" />
-                    {t("repository.folderActions.delete")}
-                  </div>
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-        )}
+                    <MoreVertical className="h-5 w-5" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  {canAddEdit && (
+                    <DropdownMenuItem
+                      onClick={() =>
+                        setEditModalState({
+                          open: true,
+                          folderId: data?.folderId || null,
+                        })
+                      }
+                    >
+                      <div className="flex items-center gap-2">
+                        <SquarePenIcon className="h-4 w-4" />
+                        {t("repository.folderActions.edit")}
+                      </div>
+                    </DropdownMenuItem>
+                  )}
+                  {canAddEdit && onCopyMoveFolder && (
+                    <DropdownMenuItem
+                      data-testid={`folder-action-copy-move-${data?.folderId ?? 0}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onCopyMoveFolder(data?.folderId ?? 0, node.data.name);
+                      }}
+                    >
+                      <div className="flex items-center gap-2">
+                        <ArrowRightLeft className="h-4 w-4" />
+                        {t("repository.cases.copyMoveToProject")}
+                      </div>
+                    </DropdownMenuItem>
+                  )}
+                  {canDelete && (
+                    <DropdownMenuItem
+                      onClick={() => {
+                        const folderNode: FolderNode = {
+                          id: data?.folderId || 0,
+                          parent: data?.parentId ?? 0,
+                          text: node.data.name,
+                          droppable: true,
+                          hasChildren: !!node.children?.length,
+                          data: data?.originalData,
+                          directCaseCount: data?.directCaseCount || 0,
+                          totalCaseCount: data?.totalCaseCount || 0,
+                        };
+                        setDeleteModalState({ open: true, node: folderNode });
+                      }}
+                      className="text-destructive"
+                    >
+                      <div className="flex items-center gap-2">
+                        <TrashIcon className="h-4 w-4" />
+                        {t("repository.folderActions.delete")}
+                      </div>
+                    </DropdownMenuItem>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+          )}
       </div>
     );
   };
@@ -1856,7 +1866,7 @@ const TreeView: React.FC<{
       {deleteModalState.open && deleteModalState.node && (
         <DeleteFolderModal
           folderNode={deleteModalState.node}
-          canAddEdit={canAddEdit}
+          canDelete={canDelete}
           refetchFolders={refetchFolders}
           refetchCases={refetchCases}
           onDeleted={() => {

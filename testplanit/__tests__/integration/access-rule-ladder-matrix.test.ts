@@ -96,17 +96,20 @@ const created = {
   integrations: [] as number[],
 };
 
-async function makeRole(label: string, areas: ApplicationArea[]) {
+async function makeRole(
+  label: string,
+  areas: ApplicationArea[],
+  bits: { canAddEdit: boolean; canDelete: boolean; canClose: boolean } = {
+    canAddEdit: true,
+    canDelete: true,
+    canClose: true,
+  }
+) {
   const role = await raw.roles.create({
     data: {
       name: `${TAG}-${label}`,
       rolePermissions: {
-        create: areas.map((area) => ({
-          area,
-          canAddEdit: true,
-          canDelete: true,
-          canClose: true,
-        })),
+        create: areas.map((area) => ({ area, ...bits })),
       },
     },
   });
@@ -297,6 +300,38 @@ async function setupFixture(): Promise<Fixture> {
   const writer = await makeRole("writer", ALL_AREAS);
   const reader = await makeRole("reader", []);
   const settings = await makeRole("settings", [ApplicationArea.Settings]);
+  // One switch each, to tell Add/Edit from Delete.
+  const editOnly = await makeRole("edit-only", ALL_AREAS, {
+    canAddEdit: true,
+    canDelete: false,
+    canClose: false,
+  });
+  const deleteOnly = await makeRole("delete-only", ALL_AREAS, {
+    canAddEdit: false,
+    canDelete: true,
+    canClose: false,
+  });
+  // Delete on open items and on completed ones are separate switches.
+  const closedAreas: ApplicationArea[] = [
+    ApplicationArea.ClosedTestRuns,
+    ApplicationArea.ClosedSessions,
+  ];
+  const deleteOpenOnly = await makeRole(
+    "delete-open-only",
+    ALL_AREAS.filter((area) => !closedAreas.includes(area)),
+    { canAddEdit: false, canDelete: true, canClose: false }
+  );
+  const deleteClosedOnly = await makeRole("delete-closed-only", closedAreas, {
+    canAddEdit: false,
+    canDelete: true,
+    canClose: false,
+  });
+  // Complete with Delete and without Add/Edit.
+  const closeAndDelete = await makeRole("close-and-delete", ALL_AREAS, {
+    canAddEdit: false,
+    canDelete: true,
+    canClose: true,
+  });
 
   const owner = await makeUser("owner", reader.id);
 
@@ -412,6 +447,34 @@ async function setupFixture(): Promise<Fixture> {
   const readOnly = await makeUser("read-only", reader.id);
   await grantUser(readOnly.id, closed.projectId, "SPECIFIC_ROLE", reader.id);
   add("read-only role", readOnly.id, "closed");
+
+  const ownEditOnly = await makeUser("own-edit-only", reader.id);
+  await grantUser(
+    ownEditOnly.id,
+    closed.projectId,
+    "SPECIFIC_ROLE",
+    editOnly.id
+  );
+  add("own row, Add/Edit without Delete", ownEditOnly.id, "closed");
+
+  const ownDeleteOnly = await makeUser("own-delete-only", reader.id);
+  await grantUser(
+    ownDeleteOnly.id,
+    closed.projectId,
+    "SPECIFIC_ROLE",
+    deleteOnly.id
+  );
+  add("own row, Delete without Add/Edit", ownDeleteOnly.id, "closed");
+
+  for (const [label, role] of [
+    ["own row, Delete on open items only", deleteOpenOnly],
+    ["own row, Delete on completed items only", deleteClosedOnly],
+    ["own row, Complete and Delete without Add/Edit", closeAndDelete],
+  ] as const) {
+    const user = await makeUser(role.name.slice(TAG.length + 1), reader.id);
+    await grantUser(user.id, closed.projectId, "SPECIFIC_ROLE", role.id);
+    add(label, user.id, "closed");
+  }
 
   const outsider = await makeUser("outsider", writer.id);
   add("outsider", outsider.id, "closed");
@@ -616,7 +679,290 @@ const otherParents = (actor: Actor): Parents =>
 const ownerId = () =>
   fixture!.actors.find((a) => a.label === "project creator")!.user.id;
 
+const softDelete =
+  (
+    model: string,
+    fresh: (p: Parents, f: Fixture) => Promise<{ id: number }>
+  ): OpCase["run"] =>
+  async (db, p, f) => {
+    const target = await fresh(p, f);
+    await attempt(() =>
+      any(db)[model].update({
+        where: { id: target.id },
+        data: { isDeleted: true },
+      })
+    );
+    const row = await (raw as any)[model].findUnique({
+      where: { id: target.id },
+      select: { isDeleted: true },
+    });
+    return row?.isDeleted === true;
+  };
+
+const hardDelete =
+  (
+    model: string,
+    fresh: (p: Parents, f: Fixture) => Promise<{ id: number }>
+  ): OpCase["run"] =>
+  async (db, p, f) => {
+    const target = await fresh(p, f);
+    await attempt(() => any(db)[model].delete({ where: { id: target.id } }));
+    const left = await (raw as any)[model].count({ where: { id: target.id } });
+    if (left > 0)
+      await (raw as any)[model].delete({ where: { id: target.id } });
+    return left === 0;
+  };
+
+const freshMilestone = (p: Parents, f: Fixture) =>
+  raw.milestones.create({
+    data: {
+      projectId: p.projectId,
+      name: marker("ms-del"),
+      milestoneTypesId: f.milestoneTypeId,
+      createdBy: ownerId(),
+    },
+    select: { id: true },
+  });
+const freshRun = (p: Parents, f: Fixture) =>
+  raw.testRuns.create({
+    data: {
+      projectId: p.projectId,
+      name: marker("run-del"),
+      stateId: f.runWorkflowId,
+      createdById: ownerId(),
+    },
+    select: { id: true },
+  });
+const freshSession = (p: Parents, f: Fixture) =>
+  raw.sessions.create({
+    data: {
+      projectId: p.projectId,
+      name: marker("session-del"),
+      templateId: f.templateId,
+      stateId: f.sessionWorkflowId,
+      createdById: ownerId(),
+    },
+    select: { id: true },
+  });
+const freshFolder = (p: Parents) =>
+  raw.repositoryFolders.create({
+    data: {
+      projectId: p.projectId,
+      repositoryId: p.repositoryId,
+      name: marker("folder-del"),
+      creatorId: ownerId(),
+    },
+    select: { id: true },
+  });
+const freshSharedStepGroup = (p: Parents) =>
+  raw.sharedStepGroup.create({
+    data: {
+      projectId: p.projectId,
+      name: marker("ssg-del"),
+      createdById: ownerId(),
+    },
+    select: { id: true },
+  });
+
+const freshSessionResult = (p: Parents, f: Fixture) =>
+  raw.sessionResults.create({
+    data: {
+      sessionId: p.sessionId,
+      statusId: f.statusId,
+      createdById: ownerId(),
+    },
+    select: { id: true },
+  });
+
+const freshCompletedRun = (p: Parents, f: Fixture) =>
+  raw.testRuns.create({
+    data: {
+      projectId: p.projectId,
+      name: marker("run-done"),
+      stateId: f.runWorkflowId,
+      createdById: ownerId(),
+      isCompleted: true,
+      completedAt: new Date(),
+    },
+    select: { id: true },
+  });
+const freshCompletedSession = (p: Parents, f: Fixture) =>
+  raw.sessions.create({
+    data: {
+      projectId: p.projectId,
+      name: marker("session-done"),
+      templateId: f.templateId,
+      stateId: f.sessionWorkflowId,
+      createdById: ownerId(),
+      isCompleted: true,
+      completedAt: new Date(),
+    },
+    select: { id: true },
+  });
+
+/** Deleting takes the area's Delete switch, as the role editor says. */
+const DELETE_CASES: OpCase[] = [
+  {
+    label: "Milestones soft-delete",
+    area: ApplicationArea.Milestones,
+    permission: ["canDelete"],
+    run: softDelete("milestones", freshMilestone),
+  },
+  {
+    label: "Milestones delete",
+    area: ApplicationArea.Milestones,
+    permission: ["canDelete"],
+    run: hardDelete("milestones", freshMilestone),
+  },
+  {
+    label: "RepositoryCases soft-delete",
+    area: ApplicationArea.TestCaseRepository,
+    permission: ["canDelete"],
+    run: softDelete("repositoryCases", freshCase),
+  },
+  {
+    label: "RepositoryCases delete",
+    area: ApplicationArea.TestCaseRepository,
+    permission: ["canDelete"],
+    run: hardDelete("repositoryCases", freshCase),
+  },
+  {
+    label: "RepositoryFolders soft-delete",
+    area: ApplicationArea.TestCaseRepository,
+    permission: ["canDelete"],
+    run: softDelete("repositoryFolders", freshFolder),
+  },
+  {
+    label: "TestRuns soft-delete",
+    area: ApplicationArea.TestRuns,
+    permission: ["canDelete"],
+    run: softDelete("testRuns", freshRun),
+  },
+  {
+    label: "TestRuns delete",
+    area: ApplicationArea.TestRuns,
+    permission: ["canDelete"],
+    run: hardDelete("testRuns", freshRun),
+  },
+  {
+    label: "Sessions soft-delete",
+    area: ApplicationArea.Sessions,
+    permission: ["canDelete"],
+    run: softDelete("sessions", freshSession),
+  },
+  {
+    label: "Sessions delete",
+    area: ApplicationArea.Sessions,
+    permission: ["canDelete"],
+    run: hardDelete("sessions", freshSession),
+  },
+  {
+    label: "TestRuns soft-delete (completed run)",
+    area: ApplicationArea.ClosedTestRuns,
+    permission: ["canDelete"],
+    run: softDelete("testRuns", freshCompletedRun),
+  },
+  {
+    label: "TestRuns delete (completed run)",
+    area: ApplicationArea.ClosedTestRuns,
+    permission: ["canDelete"],
+    run: hardDelete("testRuns", freshCompletedRun),
+  },
+  {
+    label: "Sessions soft-delete (completed session)",
+    area: ApplicationArea.ClosedSessions,
+    permission: ["canDelete"],
+    run: softDelete("sessions", freshCompletedSession),
+  },
+  {
+    label: "Sessions delete (completed session)",
+    area: ApplicationArea.ClosedSessions,
+    permission: ["canDelete"],
+    run: hardDelete("sessions", freshCompletedSession),
+  },
+  {
+    // The run's creator may still edit it; deleting it is not theirs by right.
+    label: "TestRuns soft-delete of a run the user created",
+    area: ApplicationArea.TestRuns,
+    permission: ["canDelete"],
+    run: async (db, p, f, actor) => {
+      const run = await raw.testRuns.create({
+        data: {
+          projectId: p.projectId,
+          name: marker("run-own"),
+          stateId: f.runWorkflowId,
+          createdById: actor.user.id,
+        },
+        select: { id: true },
+      });
+      await attempt(() =>
+        any(db).testRuns.update({
+          where: { id: run.id },
+          data: { isDeleted: true },
+        })
+      );
+      const row = await raw.testRuns.findUnique({
+        where: { id: run.id },
+        select: { isDeleted: true },
+      });
+      return row?.isDeleted === true;
+    },
+  },
+  {
+    // The rule lets Add/Edit update the run; the Complete permission itself
+    // is checked by the model API's write gate, which this client does not
+    // run. Without Add/Edit, only completing with Complete gets through, and
+    // only for a holder of Delete, whose update the trash needs.
+    label: "TestRuns complete",
+    area: ApplicationArea.TestRuns,
+    permission: ["canClose"],
+    expected: async (actor) =>
+      (await ladder(actor, ApplicationArea.TestRuns, "canAddEdit")) ||
+      ((await ladder(actor, ApplicationArea.TestRuns, "canClose")) &&
+        (await ladder(actor, ApplicationArea.TestRuns, "canDelete"))),
+    run: async (db, p, f) => {
+      const run = await freshRun(p, f);
+      await attempt(() =>
+        any(db).testRuns.update({
+          where: { id: run.id },
+          data: { isCompleted: true, completedAt: new Date() },
+        })
+      );
+      const row = await raw.testRuns.findUnique({
+        where: { id: run.id },
+        select: { isCompleted: true },
+      });
+      return row?.isCompleted === true;
+    },
+  },
+  {
+    label: "SessionResults soft-delete",
+    area: ApplicationArea.SessionResults,
+    permission: ["canDelete"],
+    run: softDelete("sessionResults", freshSessionResult),
+  },
+  {
+    label: "SessionResults delete",
+    area: ApplicationArea.SessionResults,
+    permission: ["canDelete"],
+    run: hardDelete("sessionResults", freshSessionResult),
+  },
+  {
+    label: "SharedStepGroup soft-delete",
+    area: ApplicationArea.SharedSteps,
+    permission: ["canDelete"],
+    run: softDelete("sharedStepGroup", freshSharedStepGroup),
+  },
+  {
+    label: "SharedStepGroup delete",
+    area: ApplicationArea.SharedSteps,
+    permission: ["canDelete"],
+    run: hardDelete("sharedStepGroup", freshSharedStepGroup),
+  },
+];
+
 const OP_CASES: OpCase[] = [
+  ...DELETE_CASES,
   {
     label: "RepositoryCases create",
     area: ApplicationArea.TestCaseRepository,
