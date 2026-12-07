@@ -138,8 +138,17 @@ vi.mock("~/hooks/useLatestTestResults", () => ({
   useLatestTestResults: () => ({}),
 }));
 
+// A plain holder, for the reason given below for the id-sort hooks.
+const runDependencyHolder = vi.hoisted(() => ({
+  byRun: new Map<number, Map<number, unknown>>(),
+  runIds: [] as number[][],
+}));
+
 vi.mock("~/hooks/useRunDependencyState", () => ({
-  useRunDependencyState: () => new Map(),
+  useRunsDependencyState: (runIds: number[]) => {
+    runDependencyHolder.runIds.push([...runIds]);
+    return runDependencyHolder.byRun;
+  },
 }));
 
 // Plain holders rather than vi.fn: afterEach's vi.clearAllMocks() would strip
@@ -1751,5 +1760,49 @@ describe("One transport for the list", () => {
     // `repositoryCase`.
     expect(JSON.stringify(runCall.repositoryCaseWhere)).toContain("projectId");
     expect(runCall.where.isDeleted).toBe(false);
+  });
+
+  it("gives each configuration's row the dependency state of its own run", async () => {
+    // Case 1 is listed once per member run. It is blocked in run 31 only.
+    const blockedInRun31 = {
+      blockedBy: [{ testRunCaseId: 900, repositoryCaseId: 9, name: "Setup" }],
+      notInRun: [],
+    };
+    runDependencyHolder.byRun = new Map([
+      [31, new Map([[1, blockedInRun31]])],
+      [32, new Map()],
+    ]);
+    runDependencyHolder.runIds = [];
+    const runRow = (id: number, testRunId: number) => ({
+      id,
+      order: 1,
+      repositoryCaseId: mockCase.id,
+      repositoryCase: mockCase,
+      testRun: { id: testRunId, configuration: null },
+    });
+    setupMocks({ data: [runRow(501, 31), runRow(502, 32)] });
+
+    try {
+      render(
+        <Cases
+          {...defaultProps}
+          isRunMode
+          selectedRunIds={[31, 32]}
+          viewType="all"
+        />
+      );
+      await screen.findByTestId("data-table");
+
+      const rows = (vi.mocked(DataTable).mock.calls.at(-1)?.[0] as any).data;
+      expect(
+        rows.map((row: any) => [row.testRunId, row.dependencyState])
+      ).toEqual([
+        [31, blockedInRun31],
+        [32, undefined],
+      ]);
+      expect(runDependencyHolder.runIds.at(-1)).toEqual([31, 32]);
+    } finally {
+      runDependencyHolder.byRun = new Map();
+    }
   });
 });
