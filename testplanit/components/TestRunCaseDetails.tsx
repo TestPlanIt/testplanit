@@ -670,13 +670,13 @@ export function TestRunCaseDetails({
       {dependencyState &&
         (isBlockedByDependency || dependencyState.notInRun.length > 0) && (
           <div
-            className="mx-4 mt-2 space-y-2 rounded-md border px-3 py-2 text-sm"
+            className="ms-4 me-12 mt-2 space-y-2 rounded-md border border-warning/50 bg-warning/15 px-3 py-2 text-sm text-foreground"
             data-testid="run-case-dependency-notice"
           >
             {isBlockedByDependency && (
               <div className="space-y-1">
                 <div className="flex items-center gap-2 font-medium">
-                  <Lock className="h-4 w-4 shrink-0" />
+                  <Lock className="h-4 w-4 shrink-0 text-warning-text" />
                   <span>
                     {tGlobal("runs.dependencies.blockedNotice", {
                       count: dependencyState.blockedBy.length,
