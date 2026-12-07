@@ -1,3 +1,12 @@
+## [1.2.38](https://github.com/TestPlanIt/testplanit/compare/v1.2.37...v1.2.38) (2026-12-07)
+
+### Bug Fixes
+
+* **permissions:** require the Delete permission to delete ([8cfbbf4](https://github.com/TestPlanIt/testplanit/commit/8cfbbf4ddf8801246a21801351f7ccbae08630fb))
+* **runs:** mark each configuration's row blocked by its own run ([6471242](https://github.com/TestPlanIt/testplanit/commit/6471242da2a390516d5dffcdc566f8036128625d))
+* **runs:** open the clicked configuration's case in the run details panel ([2dfd0a0](https://github.com/TestPlanIt/testplanit/commit/2dfd0a0a96ff51947be0aa217641137e1a0634c3))
+* **runs:** show the blocked-by-dependency notice in the warning colours ([305e648](https://github.com/TestPlanIt/testplanit/commit/305e648333d7bb0514b1803e3d9819b0da27779c))
+
 ## [1.2.37](https://github.com/TestPlanIt/testplanit/compare/v1.2.36...v1.2.37) (2026-12-07)
 
 ### Bug Fixes
