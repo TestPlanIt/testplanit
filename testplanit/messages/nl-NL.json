@@ -2425,7 +2425,19 @@
       },
       "access": {
         "editButton": "Projecttoegang bewerken",
-        "adminOnlyNote": "Alleen systeembeheerders kunnen projecttoegang wijzigen."
+        "adminOnlyNote": "Projecttoegang wordt gewijzigd door systeembeheerders en door gebruikers wiens rol in dit project Projecttoegangsbeheer verleent.",
+        "saveError": "Enkele wijzigingen in projecttoegang konden niet worden opgeslagen.",
+        "lockedRow": "Alleen een systeembeheerder kan deze toegang wijzigen.",
+        "sourceColumn": "Toegang van",
+        "sourceUserOverride": "Gebruikersvervaging",
+        "usersTabNote": "Alleen gebruikers die rechtstreeks aan dit project zijn toegevoegd, worden hier vermeld. Iedereen anders krijgt toegang via een groep of de standaardtoegang van het project; de lijst op de pagina Toegang toont ze allemaal.",
+        "sourceHelp": {
+          "userOverride": "Een instelling voor deze gebruiker op dit project. Dit overschrijft wat hun groepen en de projectstandaard hun zouden geven.",
+          "group": "Deze gebruiker heeft geen eigen instelling op dit project. Ze krijgen hun rol hier van de groep {group}.",
+          "projectDefault": "Deze gebruiker noch een van hun groepen heeft een instelling op dit project. De standaardtoegang van het project bepaalt hun rol.",
+          "systemAdmin": "Een systeembeheerder heeft volledige toegang tot elk project, ongeacht wat hier is ingesteld.",
+          "systemProjectAdmin": "Een systeemprojectbeheerder die lid is van dit project, heeft volledige toegang ertoe."
+        }
       }
     },
     "matrix": {
@@ -5743,13 +5755,9 @@
       "edit": {
         "title": "Project bewerken",
         "labels": {
-          "groupProjectAccess": "Toegang tot groepsprojecten",
           "groupPermissions": "Groepsrechten",
-          "userPermissions": "Gebruikersrechten",
-          "noEffect": "Geen effect",
-          "access": {
-            "effectiveAccess": "Effectieve toegang"
-          },
+          "membersGet": "Leden krijgen",
+          "noAccessFromGroup": "Geen toegang van deze groep",
           "accessHints": {
             "noAccess": "Gebruikers krijgen geen toegang tot dit project, tenzij dit expliciet is verleend via een directe toewijzing of lidmaatschap van een groep.",
             "globalRole": "Alle gebruikers met toegang tot de site kunnen dit project bekijken. Hun rechten worden bepaald door hun globaal toegewezen rol.",
@@ -6271,7 +6279,7 @@
       "description": "Definieer welke acties gebruikers kunnen uitvoeren door de machtigingen voor elk toepassingsgebied in of uit te schakelen.",
       "confirmDefaultDescription": "Weet u zeker dat u deze rol als standaard wilt instellen?",
       "defaultWarning": "Nieuwe gebruikers krijgen deze rol standaard toegewezen.",
-      "defaultLockedDescription": "Om de standaard te wijzigen, bewerkt u een andere rol en stelt u deze in als standaard.",
+      "defaultLockedDescription": "Deze rol is standaard, dus de schakelaar is vergrendeld. U kunt nog steeds alles hier bewerken. Om een andere rol als standaard in te stellen, bewerkt u die rol en zet u Standaard aan.",
       "filterPlaceholder": "Rollen filteren...",
       "add": {
         "button": "Rol toevoegen",
@@ -6284,6 +6292,9 @@
         "title": "Rol bewerken",
         "permissionsTitle": "Machtigingen",
         "areaHeader": "Toepassingsgebied"
+      },
+      "permissionGroups": {
+        "planning": "Planning en rapportage"
       },
       "delete": {
         "title": "Rol verwijderen",
@@ -6514,7 +6525,7 @@
       "confirmDefaultDescription": "Weet u zeker dat u dit mijlpaaltype als standaard wilt instellen?",
       "warning": "Dit mijlpaaltype wordt aan alle projecten toegevoegd.",
       "defaultLockedTitle": "Standaard mijlpaaltype",
-      "defaultLockedDescription": "Om de standaard te wijzigen, bewerkt u een ander mijlpaaltype en stelt u dit in als standaard.",
+      "defaultLockedDescription": "Dit milestonetype is standaard, dus de schakelaar is vergrendeld. U kunt nog steeds alles hier bewerken. Om een ander milestonetype als standaard in te stellen, bewerkt u dat en zet u Standaard aan.",
       "wizard": {
         "selectProjects": "Selecteer projecten",
         "createMilestone": "Mijlpaal maken",
@@ -8144,7 +8155,8 @@
       "Issues": "Problemen",
       "Reporting": "Rapportage",
       "Settings": "Projectbeheer",
-      "Alerts": "Waarschuwingen"
+      "Alerts": "Waarschuwingen",
+      "ProjectAccessControl": "Projecttoegangsbeheer"
     },
     "WorkflowType": {
       "NOT_STARTED": "Nog niet gestart",
@@ -8239,7 +8251,7 @@
     "projectParameters": "## Testgevalparameters\nConfigureer de datagestuurde tests van dit project — JUnit-iteratie-eigenschapsnamen voor geïmporteerde resultaten en herbruikbare datasets voor geparametriseerde gevallen.",
     "projectAdvanced": "## Geavanceerd\nInstellingen per project, onderverdeeld in Algemeen, Beoordelingen, Testruns en Resultaten. Open de ? van een instelling voor informatie over de functie ervan. Schakelaars worden direct opgeslagen; de projectcode en de instellingen voor het tijdvenster worden opgeslagen met hun eigen Opslaan-knop.",
     "projectShares": "## Deelinstellingen beheren\nDeelbare links naar de rapporten van dit project, elk met een eigen toegangsniveau — openbaar, aanmelding vereist of met wachtwoord beveiligd. Het intrekken van een link stopt de toegang.",
-    "projectAccess": "## Toegang\nElke gebruiker die dit project kan openen en de rol die bepaalt wat ze hier mogen doen. De rol van een gebruiker komt uit hun eigen projecttoeganginstelling, een groep waartoe zij behoren, of de standaardtoegang van het project, in die volgorde. Systeembeheerders en projectbeheerders hebben volledige toegang ongeacht de rol. Toegang wordt gewijzigd door een beheerder onder Beheer › Projecten › Project bewerken.",
+    "projectAccess": "## Toegang\nElke gebruiker die dit project kan openen en de rol die bepaalt wat ze hier mogen doen. De rol van een gebruiker komt van hun eigen instelling voor projecttoegang, een groep waartoe ze behoren, of de standaardtoegang van het project, in die volgorde. De kolom **Toegang van** zegt welke van deze van toepassing is: **Gebruikersvervaging** voor een instelling voor die gebruiker op dit project, de naam van de groep, of **Projectstandaard**. Systeembeheerders en projectbeheerders hebben volledige toegang ongeacht de rol. De toegang wordt hier gewijzigd door een systeembeheerder of door een gebruiker wiens rol in dit project Projecttoegangsbeheer verleent. Alleen een systeembeheerder geeft rollen uit die Projectbeheer of Projecttoegangsbeheer bevatten, wijzigt de toegang van een projectbeheerder, of wijzigt de standaardtoegang van het project.",
     "groups": "## Groepen\nMet groepen kunt u projecttoegang en rollen aan meerdere gebruikers tegelijk toewijzen. Voeg leden direct toe, of koppel een groep vanuit uw identiteitsprovider.",
     "roles": "## Rollen\nRollen bepalen wat gebruikers kunnen doen — elke rol schakelt machtigingen per toepassingsgebied in of uit. Wijs een rol direct toe aan gebruikers of als projectstandaard.",
     "sso": "## Authenticatie\nBeheer hoe gebruikers zich aanmelden en of nieuwe accounts zich kunnen registreren.",
@@ -8391,11 +8403,34 @@
       "name": "## Rolnaam\nEen duidelijke, beknopte, beschrijvende naam of trefwoord(en) die in alle projecten wordt gebruikt.\n\n- Helpt teamleden snel gerelateerde testcases, testruns en sessies te vinden.",
       "isDefault": "## Standaardrol\nGeeft aan of deze rol de standaard is voor uw project.\n\n- Standaardrol is vooraf geselecteerd voor nieuwe gebruikers.\n- Kan op elk moment worden gewijzigd.",
       "permissions": {
-        "canAddEdit": "## Toevoegen/Bewerken\nGeeft aan of deze rol kan toevoegen en bewerken in het gerelateerde toepassingsgebied.\n\n- **Geautomatiseerde uitvoering** verleent het recht om geautomatiseerde uitvoeringen op een CI-provider te starten, opnieuw uit te voeren en te annuleren. Het opnemen van de resultaten vereist nog steeds **Testuitvoeringsresultaten** Toevoegen/Bewerken, en het starten vanuit de repository vereist ook **Testruns** Toevoegen/Bewerken omdat het een run maakt of uitbreidt.\n- **Foutpatronen** verleent het recht om de hoofdoorzaak van een foutpatroon in te stellen of uit te schakelen, of de AI om één te vragen, op te lossen, te negeren of opnieuw te openen, de notities ervan te bewerken, problemen te koppelen en los te koppelen, en testcases in quarantaine te plaatsen of vrijgeven. Iedereen met toegang tot het project kan de foutpatronen zien; projectbeheerders beheren de instellingen voor Foutpatronen.\n- **Waarschuwingen** verleent het recht om waarschuwingen in het project te maken en de waarschuwingen die je hebt gemaakt, te bewerken, pauze in te stellen en te verwijderen. Projectbeheerders beheren elke waarschuwing en abonnementen van andere gebruikers; iedereen kan een waarschuwing volgen of verlaten.",
-        "canDelete": "## Verwijderen\nGeeft aan of deze rol het gerelateerde toepassingsgebied kan verwijderen.",
+        "canAddEdit": "## Toevoegen/Bewerken\nSta deze rol toe om toe te voegen en te bewerken in het toepassingsgebied. De hulp op elke rij zegt precies wat dat omvat.",
+        "canDelete": "## Verwijderen\nSta deze rol toe om te verwijderen in het toepassingsgebied. De hulp op elke rij zegt precies wat dat omvat.",
         "canClose": "## Close\nGeeft aan of deze rol het gerelateerde toepassingsgebied kan sluiten.",
         "canApprove": "## Goedkeuren\nGeeft aan of deze rol beoordelingsverzoeken voor het betreffende toepassingsgebied mag goedkeuren. Is alleen van toepassing op Test Case Repository, Test Runs en Sessions.",
-        "canReadSensitive": "## Gevoelige waarden lezen\nGeeft aan of deze rol gevoelige parameterwaarden kan bekijken bij het lezen van gegevens met beperkte velden. Zonder deze machtiging worden gevoelige waarden weergegeven als ●●●●●● in datasetrijen en iteratiecellen, en als [GEREDACTEERD] in issue-prefill-teksten en CSV-exports. Dit geldt alleen voor beperkte velden in testcases en beperkte velden in testresultaten."
+        "canReadSensitive": "## Gevoelige informatie lezen\nGeeft aan of deze rol gevoelige parameterwaarden kan bekijken bij het lezen van gegevens met beperkte velden. Zonder deze machtiging worden gevoelige waarden weergegeven als ●●●●●● in gegevensrijen en iteratiecellen, en als [REDACTED] in aanvulrijen van kwesties en CSV-exporten. Geldt alleen voor testcasus beperkte velden en testuitvoering resultaat beperkte velden. Dit wordt gelezen uit de globale rol van de gebruiker; een rol gegeven op een enkel project verleent het niet, en projectbeheerders krijgen het niet automatisch."
+      },
+      "areas": {
+        "TestCaseRepository": "## Testcasus repository\n- **Toevoegen/Bewerken**: maak, bewerk, kopieer en verplaats testcasus en mappen, inclusief de stappen van een zaak, veldwaarden, tags, koppelingen en kwesties. Importeer of genereer ook zaken en vraag om beoordeling van een zaak.\n- **Verwijderen**: verwijder testcasus uit de repository.\n- **Goedkeuren**: kan worden gekozen als revisor voor testcasus en beslis over hun beoordelingsverzoeken. Projectbeheerders hebben het ook nodig.",
+        "TestCaseRestrictedFields": "## Testcasus beperkte velden\n- **Toevoegen/Bewerken**: wijzig de waarde van casisvelden die als Beperkt zijn gemarkeerd. Zonder dit zijn die velden alleen-lezen.\n- **Gevoelige informatie lezen**: zie de werkelijke waarden van gevoelige parameters in een dataset van een zaak; anders worden ze gemaskeerd. Dit wordt gelezen uit de globale rol van de gebruiker; een rol gegeven op een enkel project verleent het niet.",
+        "SharedSteps": "## Gedeelde stappen\n- **Toevoegen/Bewerken**: maak en bewerk gedeelde stappengroepen en hun stappen, en de gegevenssets van geparametriseerde testcasus, inclusief de eigen parameterrijen van een zaak.\n- **Verwijderen**: verwijder gedeelde stappengroepen, hun stappen en gedeelde gegevenssets.\n\nBeiden tonen de pagina Gedeelde stappen in het projectmenu.",
+        "Tags": "## Tags\n- **Toevoegen/Bewerken**: maak een nieuwe tag aan terwijl u een item van een tag voorziet.\n\nHet toepassen van bestaande tags op een item vereist Toevoegen/Bewerken op het eigen gebied van dat item. Het hernoemen en verwijderen van tags is voor systeembeheerders.",
+        "TestRuns": "## Testuitvoeringen\n- **Toevoegen/Bewerken**: maak en bewerk testuitvoeringen, voeg zaken toe en wijs zaken toe, vergrendel de samenstelling van een uitvoering, importeer geautomatiseerde resultaten, koppel kwesties, en vraag om beoordeling van een uitvoering.\n- **Verwijderen**: verwijder testuitvoeringen.\n- **Voltooien**: voltooi een testuitvoering.\n- **Goedkeuren**: kan worden gekozen als revisor voor testuitvoeringen en beslis over hun beoordelingsverzoeken. Projectbeheerders hebben het ook nodig.\n\nDe maker van een uitvoering kan altijd zijn of haar eigen uitvoering bewerken en verwijderen.",
+        "ClosedTestRuns": "## Gesloten testuitvoeringen\n- **Verwijderen**: verwijder een voltooide testuitvoering van de desbetreffende pagina.",
+        "TestRunResults": "## Testuitvoering resultaten\n- **Toevoegen/Bewerken**: leg resultaten en stapresultaten vast en bewerk ze, stel de status van een zaak in een uitvoering in, en koppel kwesties aan een resultaat.\n- **Verwijderen**: verwijder een resultaat uit het dialoogvenster Resultaat bewerken.\n\nDe maker van een uitvoering en de ontvanger van een zaak kunnen resultaten vastleggen zonder het. Resultaten van een voltooide uitvoering kunnen niet worden gewijzigd, en bewerkingen volgen het bewerkingsvenster van het projectresultaat.",
+        "TestRunResultRestrictedFields": "## Testuitvoering resultaat beperkte velden\n- **Toevoegen/Bewerken**: vul resultaatvelden in die als Beperkt zijn gemarkeerd bij het toevoegen of bewerken van een resultaat.\n- **Gevoelige informatie lezen**: zie de werkelijke waarden van gevoelige parameters aan de kant van de uitvoering: iteratiewaarden, de matrix en de export ervan, en de kwestietekst die vooraf is ingevuld uit een mislukte iteratie. Dit wordt gelezen uit de globale rol van de gebruiker; een rol gegeven op een enkel project verleent het niet.",
+        "AutomatedExecution": "## Geautomatiseerde uitvoering\n- **Toevoegen/Bewerken**: start, opnieuw uit en annuleer geautomatiseerde uitvoeringen op een CI-provider.\n\nHet werkt samen met **Testuitvoering resultaten** Toevoegen/Bewerken; het starten van één in de repository vereist ook **Testuitvoeringen** Toevoegen/Bewerken. Het importeren van geautomatiseerde resultaten vereist alleen **Testuitvoeringen** Toevoegen/Bewerken. Uitvoeringsmogelijkheden worden beheerd door projectbeheerders.",
+        "FailurePatterns": "## Foutpatronen\n- **Toevoegen/Bewerken**: stel de hoofdoorzaak van een patroon in of wis het, vraag de AI om er een, los het op, negeer het of heropen het, bewerk de opmerkingen ervan, koppel en ontkoppel kwesties, en zet de testcasus in quarantaine of geef ze vrij.\n\nIedereen met toegang tot het project kan de foutpatronen ervan zien. Projectbeheerders beheren de instellingen van foutpatronen.",
+        "Sessions": "## Zittingen\n- **Toevoegen/Bewerken**: maak en bewerk zittingen, koppel kwesties, en vraag om beoordeling van een zitting.\n- **Verwijderen**: verwijder zittingen.\n- **Voltooien**: voltooi een zitting.\n- **Goedkeuren**: kan worden gekozen als revisor voor zittingen en beslis over hun beoordelingsverzoeken. Projectbeheerders hebben het ook nodig.\n\nDe maker van een zitting kan altijd zijn of haar eigen zitting bewerken en verwijderen.",
+        "ClosedSessions": "## Gesloten zittingen\n- **Verwijderen**: verwijder een voltooide zitting van de desbetreffende pagina.",
+        "SessionResults": "## Zittingsresultaten\n- **Toevoegen/Bewerken**: voeg resultaten in een zitting toe en bewerk ze, en koppel kwesties eraan.\n- **Verwijderen**: verwijder een resultaat terwijl de zitting open is.\n\nDe auteur van een resultaat kan altijd zijn of haar eigen resultaat bewerken en verwijderen.",
+        "SessionsRestrictedFields": "## Zittingen beperkte velden\n- **Toevoegen/Bewerken**: vul resultaatvelden in die als Beperkt zijn gemarkeerd bij het vastleggen of bewerken van een zittingsresultaat.",
+        "Milestones": "## Milepalen\n- **Toevoegen/Bewerken**: maak en bewerk milepalen, en koppel of ontkoppel kwesties op een milepaal.\n- **Verwijderen**: verwijder een milepaal.\n\nHet voltooien van een milepaal is voorbehouden aan projectbeheerders.",
+        "Documentation": "## Documentatie\n- **Toevoegen/Bewerken**: bewerk de pagina Documentatie van het project.\n\nIedereen met toegang tot het project kan het lezen.",
+        "Issues": "## Kwesties\n- **Toevoegen/Bewerken**: herstel een kwestie die u uit uw Prullenbak hebt verwijderd.\n\nHet maken of koppelen van een kwestie gebruikt dit gebied niet: het vereist Toevoegen/Bewerken op het item waaraan de kwestie is gekoppeld, zoals een testcasus, een uitvoering, een zitting of een resultaat.",
+        "Reporting": "## Rapportage\n- **Toevoegen/Bewerken**: open de pagina Rapporten van het project, sla een bevroren rapport op of deel het, leg momentopnamen van vereistentracering vast, en genereer het rapport Automatiseringskandidaten.\n- **Verwijderen**: verwijder opgeslagen momentopnamen van vereistentracering en Automatiseringskandidaten. Dit opent ook de pagina Rapporten.",
+        "Alerts": "## Waarschuwingen\n- **Toevoegen/Bewerken**: maak waarschuwingen in het project, en bewerk, onderbreek en verwijder degene die u hebt gemaakt.\n\nIedereen kan een waarschuwing volgen of verlaten die hij of zij kan zien. Projectbeheerders beheren elke waarschuwing en abonnementen van andere gebruikers.",
+        "Settings": "## Projectbeheer\n- **Toevoegen/Bewerken**: maakt dit een projectbeheersrol. In een project waar een gebruiker deze rol heeft, krijgen ze Toevoegen/Bewerken, Verwijderen en Voltooien op elk ander gebied behalve **Projecttoegangsbeheer**, zien de pagina's Instellingen en het auditlogboek van het project, en beheren de integraties, webhooks, koppelingslinks en waarschuwingen ervan.\n- **Verwijderen**: verwijder een integratie uit het project.\n\nHet omvat niet **Goedkeuren**, **Gevoelige informatie lezen** of **Projecttoegangsbeheer**.",
+        "ProjectAccessControl": "## Projecttoegangsbeheer\n**Toevoegen/Bewerken** geeft de rol de mogelijkheid om te wijzigen wie toegang heeft tot een project waar een gebruiker deze rol heeft: voeg een bestaande gebruiker toe, stel de rol van een gebruiker of groep daar in, en verwijder hen, op de pagina **Instellingen > Toegang** van het project.\n\n- Dit geldt alleen in projecten waar de gebruiker deze rol heeft. Projectbeheerders hebben het ook nodig.\n- Het kan geen rol geven die **Projectbeheer** of **Projecttoegangsbeheer** omvat, de toegang wijzigen die een daarvan draagt, of een systeemprojectbeheerder toevoegen of verwijderen. Dat vergt een systeembeheerder.\n- Het bereikt niet de standaardtoegang van het project, rollen, leden van groepen, of systeemtoegang van gebruikers."
       }
     },
     "group": {

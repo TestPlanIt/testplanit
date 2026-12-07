@@ -2425,7 +2425,19 @@
       },
       "access": {
         "editButton": "Projektzugriff bearbeiten",
-        "adminOnlyNote": "Nur Systemadministratoren können den Projektzugriff ändern."
+        "adminOnlyNote": "Der Projektzugriff wird von Systemadministratoren und von Benutzern geändert, deren Rolle in diesem Projekt die Projektzugriffskontrolle gewährt.",
+        "saveError": "Einige Änderungen am Projektzugriff konnten nicht gespeichert werden.",
+        "lockedRow": "Nur ein Systemadministrator kann diesen Zugriff ändern.",
+        "sourceColumn": "Zugriff von",
+        "sourceUserOverride": "Benutzer-Außerkraftsetzung",
+        "usersTabNote": "Nur Benutzer, die direkt zu diesem Projekt hinzugefügt wurden, werden hier aufgelistet. Alle anderen erhalten Zugriff über eine Gruppe oder den Standardzugriff des Projekts; die Liste auf der Seite \"Zugriff\" zeigt sie alle.",
+        "sourceHelp": {
+          "userOverride": "Eine Einstellung für diesen Benutzer in diesem Projekt. Sie setzt außer Kraft, was seine Gruppen und der Projektstandard ihm geben würden.",
+          "group": "Dieser Benutzer hat keine eigene Einstellung in diesem Projekt. Er erhält seine Rolle hier von der Gruppe {group}.",
+          "projectDefault": "Weder dieser Benutzer noch eine seiner Gruppen hat eine Einstellung in diesem Projekt. Der Standardzugriff des Projekts bestimmt seine Rolle.",
+          "systemAdmin": "Ein Systemadministrator hat unabhängig davon, was hier eingestellt ist, vollständigen Zugriff auf jedes Projekt.",
+          "systemProjectAdmin": "Ein Systemprojektadministrator, der Mitglied dieses Projekts ist, hat vollständigen Zugriff darauf."
+        }
       }
     },
     "matrix": {
@@ -5743,13 +5755,9 @@
       "edit": {
         "title": "Projekt bearbeiten",
         "labels": {
-          "groupProjectAccess": "Gruppenprojektzugriff",
           "groupPermissions": "Gruppenberechtigungen",
-          "userPermissions": "Benutzerberechtigungen",
-          "noEffect": "Keine Wirkung",
-          "access": {
-            "effectiveAccess": "Effektiver Zugang"
-          },
+          "membersGet": "Mitglieder erhalten",
+          "noAccessFromGroup": "Kein Zugriff von dieser Gruppe",
           "accessHints": {
             "noAccess": "Benutzer haben keinen Zugriff auf dieses Projekt, es sei denn, ihnen wird dieser ausdrücklich durch direkte Zuweisung oder Gruppenzugehörigkeit gewährt.",
             "globalRole": "Alle Benutzer mit Zugriff auf die Website können dieses Projekt einsehen. Ihre Berechtigungen werden durch ihre global zugewiesene Rolle bestimmt.",
@@ -6271,7 +6279,7 @@
       "description": "Definieren Sie, welche Aktionen Benutzer ausführen können, indem Sie die Berechtigungen für jeden Anwendungsbereich umschalten.",
       "confirmDefaultDescription": "Möchten Sie diese Rolle wirklich als Standard festlegen?",
       "defaultWarning": "Neuen Benutzern wird diese Rolle standardmäßig zugewiesen.",
-      "defaultLockedDescription": "Um den Standard zu ändern, bearbeiten Sie eine andere Rolle und legen Sie diese als Standard fest.",
+      "defaultLockedDescription": "Diese Rolle ist die Standardeinstellung, daher ist der Schalter gesperrt. Sie können jedoch alles andere hier noch bearbeiten. Um eine andere Rolle als Standard festzulegen, bearbeiten Sie diese Rolle und aktivieren Sie Standard.",
       "filterPlaceholder": "Filterrollen...",
       "add": {
         "button": "Rolle hinzufügen",
@@ -6284,6 +6292,9 @@
         "title": "Rolle bearbeiten",
         "permissionsTitle": "Berechtigungen",
         "areaHeader": "Anwendungsgebiet"
+      },
+      "permissionGroups": {
+        "planning": "Planung und Berichterstattung"
       },
       "delete": {
         "title": "Rolle löschen",
@@ -6514,7 +6525,7 @@
       "confirmDefaultDescription": "Möchten Sie diesen Meilensteintyp wirklich als Standard festlegen?",
       "warning": "Dieser Meilensteintyp wird allen Projekten hinzugefügt.",
       "defaultLockedTitle": "Standard-Meilensteintyp",
-      "defaultLockedDescription": "Um den Standard zu ändern, bearbeiten Sie einen anderen Meilensteintyp und legen Sie diesen als Standard fest.",
+      "defaultLockedDescription": "Dieser Meilensteintyp ist der Standard, daher ist der Schalter gesperrt. Sie können jedoch alles andere hier noch bearbeiten. Um einen anderen Meilensteintyp als Standard festzulegen, bearbeiten Sie diesen und aktivieren Sie Standard.",
       "wizard": {
         "selectProjects": "Projekte auswählen",
         "createMilestone": "Meilenstein erstellen",
@@ -8144,7 +8155,8 @@
       "Issues": "Probleme",
       "Reporting": "Berichterstattung",
       "Settings": "Projektverwaltung",
-      "Alerts": "Warnmeldungen"
+      "Alerts": "Warnmeldungen",
+      "ProjectAccessControl": "Projektzugriffskontrolle"
     },
     "WorkflowType": {
       "NOT_STARTED": "Nicht gestartet",
@@ -8239,7 +8251,7 @@
     "projectParameters": "## Testfallparameter\nKonfigurieren Sie die datengesteuerten Tests dieses Projekts – JUnit-Iterationseigenschaftsnamen für importierte Ergebnisse und wiederverwendbare Datensätze für parametrisierte Fälle.",
     "projectAdvanced": "## Erweitert\nProjektspezifische Einstellungen, gruppiert in Allgemein, Rezensionen, Testläufe und Ergebnisse. Öffnen Sie das ? einer Einstellung, um zu erfahren, was sie bewirkt. Schalter werden sofort gespeichert, wenn sie sich ändern; der Projektcode und die Zeitfenster-Einstellungen werden mit ihrer eigenen Schaltfläche Speichern gespeichert.",
     "projectShares": "## Freigaben verwalten\nFreigebbare Links zu den Berichten dieses Projekts, jeweils mit eigener Zugriffsebene – öffentlich, Anmeldung erforderlich oder passwortgeschützt. Das Widerrufen eines Links beendet dessen Zugriff.",
-    "projectAccess": "## Zugriff\nJeder Benutzer, der dieses Projekt öffnen kann, und die Rolle, die bestimmt, was er hier tun darf. Die Rolle eines Benutzers stammt von seiner eigenen Projektzugriffseinstel­lung, einer Gruppe, der er angehört, oder dem Standard­zugriff des Projekts, in dieser Reihen­folge. System­administratoren und Projekt­administratoren haben unabhängig von der Rolle vollständigen Zugriff. Der Zugriff wird von einem Administrator unter Verwaltung › Projekte › Projekt bearbeiten geändert.",
+    "projectAccess": "## Zugriff\nJeder Benutzer, der dieses Projekt öffnen kann, und die Rolle, die bestimmt, was er hier tun darf. Die Rolle eines Benutzers ergibt sich aus seiner eigenen Projektzugriffseinstellung, einer Gruppe, der er angehört, oder dem Standardzugriff des Projekts, in dieser Reihenfolge. Die Spalte **Zugriff von** gibt an, welche davon gilt: **Benutzer-Außerkraftsetzung** für eine Einstellung für diesen Benutzer in diesem Projekt, der Name der Gruppe oder **Projektstandard**. Systemadministratoren und Projektadministratoren haben unabhängig von der Rolle vollständigen Zugriff. Der Zugriff wird hier von einem Systemadministrator oder von einem Benutzer geändert, dessen Rolle in diesem Projekt die Projektzugriffskontrolle gewährt. Nur ein Systemadministrator vergibt Rollen, die Projektadministration oder Projektzugriffskontrolle einschließen, ändert den Zugriff eines Projektadministrators oder ändert den Standardzugriff des Projekts.",
     "groups": "## Gruppen\nMit Gruppen können Sie Projektzugriff und Rollen für viele Benutzer gleichzeitig zuweisen. Fügen Sie Mitglieder direkt hinzu oder ordnen Sie eine Gruppe Ihres Identitätsanbieters zu.",
     "roles": "## Rollen\nRollen steuern, was Benutzer tun können – jede schaltet Berechtigungen pro Anwendungsbereich um. Weisen Sie Benutzern eine Rolle direkt oder als Projektstandard zu.",
     "sso": "## Authentifizierung\nVerwalten Sie, wie sich Benutzer anmelden und ob neue Konten registriert werden können.",
@@ -8391,11 +8403,34 @@
       "name": "## Rollenname\nEin klarer, prägnanter und beschreibender Name oder ein oder mehrere Schlüsselwörter, die in allen Projekten verwendet werden.\n\n– Hilft Teammitgliedern, schnell zugehörige Testfälle, Testläufe und Sitzungen zu finden.",
       "isDefault": "## Standardrolle\nGibt an, ob diese Rolle die Standardrolle für Ihr Projekt ist.\n\n- Die Standardrolle ist für neue Benutzer vorausgewählt.\n- Kann jederzeit geändert werden.",
       "permissions": {
-        "canAddEdit": "## Hinzufügen/Bearbeiten\nGibt an, ob diese Rolle das zugehörige Anwendungsbereich hinzufügen und bearbeiten kann.\n\n- **Automatisierte Ausführung** erteilt das Recht, automatisierte Ausführungen bei einem CI-Anbieter zu starten, zu wiederholen und abzubrechen. Das Aufzeichnen der Ergebnisse erfordert jedoch immer noch **Testergebnisse** Hinzufügen/Bearbeiten, und das Starten aus dem Repository benötigt auch **Testausführungen** Hinzufügen/Bearbeiten, da dies eine Ausführung erstellt oder erweitert.\n- **Fehlermuster** erteilt das Recht, die Grundursache eines Fehlermusters festzulegen oder zu löschen, die KI um eine Empfehlung zu bitten, es zu beheben, zu ignorieren oder erneut zu öffnen, seine Notizen zu bearbeiten, Probleme zu verknüpfen und zu trennen sowie Testfälle unter Quarantäne zu stellen oder freizugeben. Jeder mit Zugriff auf das Projekt kann dessen Fehlermuster sehen; Projektadministratoren verwalten die Einstellungen für Fehlermuster.\n- **Warnmeldungen** erteilt das Recht, Warnmeldungen im Projekt zu erstellen und die von Ihnen erstellten zu bearbeiten, anzuhalten und zu löschen. Projektadministratoren verwalten alle Warnmeldungen und Abos anderer Benutzer; jeder kann eine Warnmeldung folgen oder verlassen.",
-        "canDelete": "## Löschen\nGibt an, ob diese Rolle den zugehörigen Anwendungsbereich löschen kann.",
+        "canAddEdit": "## Hinzufügen/Bearbeiten\nErmöglicht es dieser Rolle, in dem Anwendungsbereich hinzuzufügen und zu bearbeiten. Die Hilfe auf jeder Zeile sagt genau, was das abdeckt.",
+        "canDelete": "## Löschen\nErmöglicht es dieser Rolle, im Anwendungsbereich zu löschen. Die Hilfe auf jeder Zeile sagt genau, was das abdeckt.",
         "canClose": "## Schließen\nGibt an, ob diese Rolle den zugehörigen Anwendungsbereich schließen kann.",
         "canApprove": "## Genehmigen\nGibt an, ob diese Rolle Überprüfungsanfragen für den zugehörigen Anwendungsbereich genehmigen kann. Gilt nur für Testfall-Repository, Testläufe und Sitzungen.",
-        "canReadSensitive": "## Sensible Daten lesen\nGibt an, ob diese Rolle beim Lesen von Daten aus eingeschränkten Feldern sensible Parameterwerte einsehen darf. Ohne diese Berechtigung werden sensible Werte in Datensatzzeilen und Iterationszellen als ●●●●●● und in Problem-Vorausfülltexten und CSV-Exporten als [REDACTED] dargestellt. Gilt nur für eingeschränkte Felder in Testfällen und Testlaufergebnissen."
+        "canReadSensitive": "## Sensible Daten lesen\nGibt an, ob diese Rolle sensible Parameterwerte beim Lesen von Daten mit eingeschränkten Feldern anzeigen kann. Ohne diese Berechtigung werden sensible Werte als ●●●●●● in Datensatzzeilen und Iterationszellen und als [REDACTED] in Issue-Vorabfüll-Texten und CSV-Exporten angezeigt. Gilt nur für Test Case Restricted Fields und Test Run Result Restricted Fields. Sie wird aus der globalen Rolle des Benutzers gelesen; eine Rolle in einem einzelnen Projekt gewährt sie nicht, und Projektadministratoren erhalten sie nicht automatisch."
+      },
+      "areas": {
+        "TestCaseRepository": "## Test Case Repository\n- **Hinzufügen/Bearbeiten**: Erstellen, bearbeiten, kopieren und verschieben Sie Testfälle und Ordner, einschließlich der Schritte, Feldwerte, Tags, Links und Probleme eines Falls. Importieren oder generieren Sie auch Fälle und fordern Sie eine Überprüfung eines Falls an.\n- **Löschen**: Löschen Sie Testfälle aus dem Repository.\n- **Genehmigen**: Kann als Prüfer für Testfälle ausgewählt werden und über ihre Überprüfungsanfragen entscheiden. Projektadministratoren benötigen es auch.",
+        "TestCaseRestrictedFields": "## Test Case Restricted Fields\n- **Hinzufügen/Bearbeiten**: Ändern Sie den Wert von Fallfeldern, die als eingeschränkt markiert sind. Ohne diese sind diese Felder schreibgeschützt.\n- **Sensible Daten lesen**: Sehen Sie die realen Werte von sensiblen Parametern im Dataset eines Falls; andernfalls sind sie maskiert. Sie wird aus der globalen Rolle des Benutzers gelesen; eine Rolle in einem einzelnen Projekt gewährt sie nicht.",
+        "SharedSteps": "## Shared Steps\n- **Hinzufügen/Bearbeiten**: Erstellen und bearbeiten Sie Shared-Step-Gruppen und ihre Schritte sowie die Datensätze von parametrisierten Testfällen, einschließlich der eigenen Parameterzeilen eines Falls.\n- **Löschen**: Löschen Sie Shared-Step-Gruppen, ihre Schritte und freigegebene Datensätze.\n\nEines von beiden zeigt die Seite \"Shared Steps\" im Projektmenü an.",
+        "Tags": "## Tags\n- **Hinzufügen/Bearbeiten**: Erstellen Sie ein neues Tag beim Taggen eines Elements.\n\nDas Versehen von vorhandenen Tags mit einem Element erfordert Hinzufügen/Bearbeiten im eigenen Bereich des Elements. Das Umbenennen und Löschen von Tags ist für Systemadministratoren.",
+        "TestRuns": "## Test Runs\n- **Hinzufügen/Bearbeiten**: Erstellen und bearbeiten Sie Testläufe, fügen Fälle hinzu und weisen sie zu, sperren Sie die Zusammensetzung eines Laufs, importieren Sie automatisierte Ergebnisse, verknüpfen Sie Probleme und fordern Sie eine Überprüfung eines Laufs an.\n- **Löschen**: Löschen Sie Testläufe.\n- **Abschließen**: Schließen Sie einen Testlauf ab.\n- **Genehmigen**: Kann als Prüfer für Testläufe ausgewählt werden und über ihre Überprüfungsanfragen entscheiden. Projektadministratoren benötigen es auch.\n\nDer Ersteller eines Laufs kann seinen eigenen Lauf immer bearbeiten und löschen.",
+        "ClosedTestRuns": "## Geschlossene Testläufe\n- **Löschen**: Löschen Sie einen abgeschlossenen Testlauf von seiner eigenen Seite.",
+        "TestRunResults": "## Test Run Results\n- **Hinzufügen/Bearbeiten**: Erfassen und bearbeiten Sie Ergebnisse und Schrittergebnisse, legen Sie den Status eines Falls in einem Lauf fest und verknüpfen Sie Probleme mit einem Ergebnis.\n- **Löschen**: Löschen Sie ein Ergebnis aus dem Dialogfeld \"Ergebnis bearbeiten\".\n\nDer Ersteller eines Laufs und der Bearbeiter eines Falls können Ergebnisse ohne diese erfassen. Ergebnisse eines abgeschlossenen Laufs können nicht geändert werden, und Bearbeitungen folgen dem Ergebnis-Bearbeitungsfenster des Projekts.",
+        "TestRunResultRestrictedFields": "## Test Run Result Restricted Fields\n- **Hinzufügen/Bearbeiten**: Füllen Sie Ergebnisfelder aus, die beim Hinzufügen oder Bearbeiten eines Ergebnisses als eingeschränkt markiert sind.\n- **Sensible Daten lesen**: Sehen Sie die realen Werte von sensiblen Parametern auf der Laufseite: Iterationswerte, die Matrix und ihr Export sowie den aus einer fehlgeschlagenen Iteration vorausgefüllten Issue-Text. Sie wird aus der globalen Rolle des Benutzers gelesen; eine Rolle in einem einzelnen Projekt gewährt sie nicht.",
+        "AutomatedExecution": "## Automatisierte Ausführung\n- **Hinzufügen/Bearbeiten**: Starten, wiederholen und brechen Sie automatisierte Ausführungen bei einem CI-Anbieter ab.\n\nEs funktioniert zusammen mit **Test Run Results** Hinzufügen/Bearbeiten; das Starten eines aus dem Repository erfordert auch **Test Runs** Hinzufügen/Bearbeiten. Das Importieren automatisierter Ergebnisse erfordert nur **Test Runs** Hinzufügen/Bearbeiten. Ausführungsziele werden von Projektadministratoren verwaltet.",
+        "FailurePatterns": "## Failure Patterns\n- **Hinzufügen/Bearbeiten**: Legen Sie die Grundursache eines Musters fest oder löschen Sie sie, fordern Sie die KI auf, eine zu finden, lösen Sie es auf, ignorieren oder öffnen Sie es erneut, bearbeiten Sie die Notizen, verknüpfen und trennen Sie Probleme und unter Quarantäne stellen oder geben Sie die Testfälle des Musters frei.\n\nJeder mit Zugriff auf das Projekt kann seine Fehlermuster sehen. Projektadministratoren verwalten die Einstellungen für Fehlermuster.",
+        "Sessions": "## Sessions\n- **Hinzufügen/Bearbeiten**: Erstellen und bearbeiten Sie Sessions, verknüpfen Sie Probleme und fordern Sie eine Überprüfung einer Session an.\n- **Löschen**: Löschen Sie Sessions.\n- **Abschließen**: Schließen Sie eine Session ab.\n- **Genehmigen**: Kann als Prüfer für Sessions ausgewählt werden und über ihre Überprüfungsanfragen entscheiden. Projektadministratoren benötigen es auch.\n\nDer Ersteller einer Session kann seine eigene Session immer bearbeiten und löschen.",
+        "ClosedSessions": "## Geschlossene Sessions\n- **Löschen**: Löschen Sie eine abgeschlossene Session von ihrer eigenen Seite.",
+        "SessionResults": "## Session Results\n- **Hinzufügen/Bearbeiten**: Fügen Sie Ergebnisse in einer Session hinzu und bearbeiten Sie sie und verknüpfen Sie Probleme mit ihnen.\n- **Löschen**: Löschen Sie ein Ergebnis, während die Session offen ist.\n\nDer Autor eines Ergebnisses kann sein eigenes immer bearbeiten und löschen.",
+        "SessionsRestrictedFields": "## Sessions Restricted Fields\n- **Hinzufügen/Bearbeiten**: Füllen Sie Ergebnisfelder aus, die beim Erfassen oder Bearbeiten eines Sessionsergebnisses als eingeschränkt markiert sind.",
+        "Milestones": "## Meilensteine\n- **Hinzufügen/Bearbeiten**: Erstellen und bearbeiten Sie Meilensteine und verknüpfen oder trennen Sie Probleme in einem Meilenstein.\n- **Löschen**: Löschen Sie einen Meilenstein.\n\nDas Abschließen eines Meilensteins ist für Projektadministratoren zuständig.",
+        "Documentation": "## Dokumentation\n- **Hinzufügen/Bearbeiten**: Bearbeiten Sie die Dokumentationsseite des Projekts.\n\nJeder mit Zugriff auf das Projekt kann es lesen.",
+        "Issues": "## Probleme\n- **Hinzufügen/Bearbeiten**: Stellen Sie ein Problem wieder her, das Sie aus dem Papierkorb gelöscht haben.\n\nDas Erstellen eines Problems oder das Verknüpfen eines Problems verwendet diesen Bereich nicht: Es erfordert Hinzufügen/Bearbeiten auf dem Element, an das das Problem angefügt ist, z. B. einen Testfall, einen Lauf, eine Session oder ein Ergebnis.",
+        "Reporting": "## Berichterstattung\n- **Hinzufügen/Bearbeiten**: Öffnen Sie die Seite \"Berichte\" des Projekts, speichern oder teilen Sie einen eingefrorenen Bericht, erfassen Sie Anforderungsrückverfolgungs-Snapshots und generieren Sie den Bericht \"Automatisierungskandidaten\".\n- **Löschen**: Löschen Sie gespeicherte Rückverfolgbarkeits- und Automatisierungskandidaten-Snapshots. Es öffnet auch die Seite \"Berichte\".",
+        "Alerts": "## Benachrichtigungen\n- **Hinzufügen/Bearbeiten**: Erstellen Sie Benachrichtigungen im Projekt und bearbeiten, pausieren und löschen Sie die, die Sie erstellt haben.\n\nJeder kann einer Benachrichtigung folgen oder diese verlassen, die er sehen kann. Projektadministratoren verwalten jede Benachrichtigung und die Abos anderer Benutzer.",
+        "Settings": "## Projektverwaltung\n- **Hinzufügen/Bearbeiten**: macht dies zu einer Projektverwaltungsrolle. In einem Projekt, in dem ein Benutzer dies hält, erhalten sie Hinzufügen/Bearbeiten, Löschen und Abschließen in jedem anderen Bereich außer **Projektzugriffskontrolle**, sehen die Seiten \"Einstellungen\" und das Audit-Protokoll des Projekts und verwalten seine Integrationen, Webhooks, Freigabelinks und Benachrichtigungen.\n- **Löschen**: Entfernen Sie eine Integration aus dem Projekt.\n\nEs umfasst nicht **Genehmigen**, **Sensible Daten lesen** oder **Projektzugriffskontrolle**.",
+        "ProjectAccessControl": "## Projektzugriffskontrolle\n**Hinzufügen/Bearbeiten** ermöglicht es der Rolle, zu ändern, wer in einem Projekt, in dem ein Benutzer dies hält, Zugriff hat: Fügen Sie einen vorhandenen Benutzer hinzu, legen Sie eine Benutzer- oder Gruppenrolle dort fest und entfernen Sie diese auf der Seite **Einstellungen > Zugriff** des Projekts.\n\n- Es gilt nur in Projekten, in denen der Benutzer diese Rolle hält. Projektadministratoren benötigen es auch.\n- Es kann keine Rolle ausgeben, die **Projektverwaltung** oder **Projektzugriffskontrolle** einschließt, Zugriff ändern, der eine trägt, oder einen Systemprojektadministrator hinzufügen oder entfernen. Die erfordern einen Systemadministrator.\n- Es erreicht nicht den Standardzugriff des Projekts, Rollen, Gruppenmitglieder oder Systemzugriff der Benutzer."
       }
     },
     "group": {

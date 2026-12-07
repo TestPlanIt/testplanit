@@ -2425,7 +2425,19 @@
       },
       "access": {
         "editButton": "Modifier l'accès au projet",
-        "adminOnlyNote": "Seuls les administrateurs système peuvent modifier l'accès au projet."
+        "adminOnlyNote": "L'accès au projet est modifié par les administrateurs système et par les utilisateurs dont le rôle dans ce projet accorde le contrôle d'accès au projet.",
+        "saveError": "Certaines modifications d'accès au projet n'ont pas pu être enregistrées.",
+        "lockedRow": "Seul un administrateur système peut modifier cet accès.",
+        "sourceColumn": "Accès à partir de",
+        "sourceUserOverride": "Remplacement utilisateur",
+        "usersTabNote": "Seuls les utilisateurs ajoutés directement à ce projet sont répertoriés ici. Tous les autres obtiennent l'accès via un groupe ou l'accès par défaut du projet ; la liste de la page d'accès les affiche tous.",
+        "sourceHelp": {
+          "userOverride": "Un paramètre défini pour cet utilisateur sur ce projet. Il remplace ce que leurs groupes et la valeur par défaut du projet leur donneraient.",
+          "group": "Cet utilisateur n'a aucun paramètre personnel sur ce projet. Il obtient son rôle ici du groupe {group}.",
+          "projectDefault": "Ni cet utilisateur ni aucun de ses groupes n'a de paramètre sur ce projet. L'accès par défaut du projet décide de son rôle.",
+          "systemAdmin": "Un administrateur système a un accès complet à tous les projets, quel que soit ce qui est défini ici.",
+          "systemProjectAdmin": "Un administrateur système du projet qui est membre de ce projet y a un accès complet."
+        }
       }
     },
     "matrix": {
@@ -5743,13 +5755,9 @@
       "edit": {
         "title": "Modifier le projet",
         "labels": {
-          "groupProjectAccess": "Accès au projet de groupe",
           "groupPermissions": "Autorisations de groupe",
-          "userPermissions": "Autorisations de l'utilisateur",
-          "noEffect": "Aucun effet",
-          "access": {
-            "effectiveAccess": "Accès effectif"
-          },
+          "membersGet": "Les membres obtiennent",
+          "noAccessFromGroup": "Pas d'accès à partir de ce groupe",
           "accessHints": {
             "noAccess": "Les utilisateurs n'auront accès à ce projet que s'ils y sont explicitement autorisés par le biais d'une affectation directe ou d'une appartenance à un groupe.",
             "globalRole": "Tous les utilisateurs ayant accès au site peuvent consulter ce projet. Leurs autorisations sont déterminées par leur rôle global.",
@@ -6271,7 +6279,7 @@
       "description": "Définissez les actions que les utilisateurs peuvent effectuer en activant ou désactivant les autorisations pour chaque zone de l'application.",
       "confirmDefaultDescription": "Êtes-vous sûr de vouloir définir ce rôle comme rôle par défaut ?",
       "defaultWarning": "Les nouveaux utilisateurs se verront attribuer ce rôle par défaut.",
-      "defaultLockedDescription": "Pour changer le rôle par défaut, modifiez un autre rôle et définissez-le comme rôle par défaut.",
+      "defaultLockedDescription": "Ce rôle est le rôle par défaut, le commutateur est verrouillé. Vous pouvez toujours modifier le reste ici. Pour définir un autre rôle comme rôle par défaut, modifiez ce rôle et activez Par défaut.",
       "filterPlaceholder": "Rôles de filtrage...",
       "add": {
         "button": "Ajouter un rôle",
@@ -6284,6 +6292,9 @@
         "title": "Rôle de modification",
         "permissionsTitle": "Autorisations",
         "areaHeader": "Domaine d'application"
+      },
+      "permissionGroups": {
+        "planning": "Planification et création de rapports"
       },
       "delete": {
         "title": "Supprimer le rôle",
@@ -6514,7 +6525,7 @@
       "confirmDefaultDescription": "Êtes-vous sûr de vouloir définir ce type de jalon comme type par défaut ?",
       "warning": "Ce type de jalon sera ajouté à tous les projets.",
       "defaultLockedTitle": "Type de jalon par défaut",
-      "defaultLockedDescription": "Pour changer le type par défaut, modifiez un autre type de jalon et définissez-le comme type par défaut.",
+      "defaultLockedDescription": "Ce type de jalon est le type par défaut, le commutateur est verrouillé. Vous pouvez toujours modifier le reste ici. Pour définir un autre type de jalon comme type par défaut, modifiez ce type et activez Par défaut.",
       "wizard": {
         "selectProjects": "Sélectionner les projets",
         "createMilestone": "Créer un jalon",
@@ -8144,7 +8155,8 @@
       "Issues": "Problèmes",
       "Reporting": "Signalement",
       "Settings": "Administration de projet",
-      "Alerts": "Alertes"
+      "Alerts": "Alertes",
+      "ProjectAccessControl": "Contrôle d'accès au projet"
     },
     "WorkflowType": {
       "NOT_STARTED": "Non démarré",
@@ -8239,7 +8251,7 @@
     "projectParameters": "## Paramètres de cas de test\nConfigurez les tests pilotés par les données de ce projet — les noms de propriétés d'itération JUnit pour les résultats importés et les ensembles de données réutilisables pour les cas paramétrés.",
     "projectAdvanced": "## Avancé\nParamètres par projet, regroupés en Général, Avis, Essais et Résultats. Ouvrez le ? d'un paramètre pour savoir ce qu'il fait. Les commutateurs s'enregistrent dès qu'ils changent ; le code du projet et les paramètres de fenêtre temporelle s'enregistrent avec leur propre bouton Enregistrer.",
     "projectShares": "## Gérer les partages\nLiens partageables vers les rapports de ce projet, chacun avec son propre niveau d'accès — public, connexion requise, ou protégé par mot de passe. La révocation d'un lien coupe son accès.",
-    "projectAccess": "## Accès\nChaque utilisateur pouvant ouvrir ce projet et le rôle qui détermine ce qu'il peut faire ici. Le rôle d'un utilisateur provient de son propre paramètre d'accès au projet, d'un groupe auquel il appartient, ou de l'accès par défaut du projet, dans cet ordre. Les administrateurs système et les administrateurs de projet ont un accès complet indépendamment du rôle. L'accès est modifié par un administrateur sous Administration › Projets › Modifier le projet.",
+    "projectAccess": "## Accès\nChaque utilisateur pouvant ouvrir ce projet et le rôle qui détermine ce qu'il peut faire ici. Le rôle d'un utilisateur provient de son propre paramètre d'accès au projet, d'un groupe auquel il appartient, ou de l'accès par défaut du projet, dans cet ordre. La colonne **Accès à partir de** indique lequel s'applique : **Remplacement utilisateur** pour un paramètre défini pour cet utilisateur sur ce projet, le nom du groupe, ou **Accès par défaut du projet**. Les administrateurs système et les administrateurs de projet ont un accès complet quel que soit le rôle. L'accès est modifié ici par un administrateur système ou par un utilisateur dont le rôle dans ce projet accorde le contrôle d'accès au projet. Seul un administrateur système attribue les rôles incluant l'administration du projet ou le contrôle d'accès au projet, modifie l'accès d'un administrateur de projet ou modifie l'accès par défaut du projet.",
     "groups": "## Groupes\nLes groupes vous permettent d'attribuer un accès aux projets et des rôles à plusieurs utilisateurs à la fois. Ajoutez des membres directement, ou associez un groupe de votre fournisseur d'identité.",
     "roles": "## Rôles\nLes rôles contrôlent ce que les utilisateurs peuvent faire — chacun active ou désactive des permissions par domaine d'application. Attribuez un rôle aux utilisateurs directement ou comme rôle par défaut du projet.",
     "sso": "## Authentification\nGérez la manière dont les utilisateurs se connectent et si de nouveaux comptes peuvent s'inscrire.",
@@ -8391,11 +8403,34 @@
       "name": "## Nom du rôle\nUn nom ou des mots-clés clairs, concis et descriptifs, utilisés dans tous les projets.\n\n- Permet aux membres de l'équipe de trouver rapidement les cas de test, les exécutions de test et les sessions associés.",
       "isDefault": "## Rôle par défaut\nIndique si ce rôle est le rôle par défaut pour votre projet.\n\n- Le rôle par défaut est présélectionné pour les nouveaux utilisateurs.\n- Peut être modifié à tout moment.",
       "permissions": {
-        "canAddEdit": "## Ajouter/Modifier\nIndique si ce rôle peut ajouter et modifier la zone d'application associée.\n\n- **Exécution automatisée** donne le droit de démarrer, réessayer et annuler les exécutions automatisées sur un fournisseur d'intégration continue. L'enregistrement des résultats nécessite toujours **Résultats d'exécution de test** Ajouter/Modifier, et le démarrage à partir du référentiel nécessite également **Exécutions de test** Ajouter/Modifier car il crée ou prolonge une exécution.\n- **Modèles d'échec** donne le droit de définir ou d'effacer la cause première d'un modèle d'échec ou de demander à l'IA d'en fournir une, le résoudre, l'ignorer ou le rouvrir, modifier ses notes, lier et délier des problèmes, et mettre en quarantaine ou libérer ses cas de test. Quiconque ayant accès au projet peut voir ses modèles d'échec ; les administrateurs de projet gèrent les paramètres des modèles d'échec.\n- **Alertes** donne le droit de créer des alertes dans le projet et de modifier, mettre en pause et supprimer celles que vous avez créées. Les administrateurs de projet gèrent toutes les alertes et les abonnements des autres utilisateurs ; quiconque peut suivre ou quitter une alerte.",
-        "canDelete": "## Supprimer\nIndique si ce rôle peut supprimer la zone d'application associée.",
+        "canAddEdit": "## Ajouter/Modifier\nPermet à ce rôle d'ajouter et de modifier dans le domaine d'application. L'aide sur chaque ligne indique exactement ce que cela couvre.",
+        "canDelete": "## Supprimer\nPermet à ce rôle de supprimer dans le domaine d'application. L'aide sur chaque ligne indique exactement ce que cela couvre.",
         "canClose": "## Fermer\nIndique si ce rôle peut fermer la zone d'application associée.",
         "canApprove": "## Approuver\nIndique si ce rôle peut approuver les demandes de révision pour le domaine d'application concerné. S'applique uniquement au référentiel de cas de test, aux exécutions de tests et aux sessions.",
-        "canReadSensitive": "## Autorisation de lecture des données sensibles\nIndique si ce rôle est autorisé à consulter les valeurs des paramètres sensibles lors de la lecture des données des champs restreints. Sans cette autorisation, les valeurs sensibles s'affichent sous forme de ●●●●●● dans les lignes de l'ensemble de données et les cellules d'itération, et sous forme de [REDACTED] dans le corps des préremplissages des problèmes et les exportations CSV. S'applique uniquement aux champs restreints des cas de test et aux champs restreints des résultats d'exécution de test."
+        "canReadSensitive": "## Lire les données sensibles\nIndique si ce rôle peut afficher les valeurs de paramètres sensibles lors de la lecture des données à champs restreints. Sans cette autorisation, les valeurs sensibles s'affichent sous la forme ●●●●●● dans les lignes de jeu de données et les cellules d'itération, et sous la forme [REDACTED] dans les corps de préremplissage des problèmes et les exports CSV. S'applique uniquement aux champs restreints des cas de test et aux champs restreints des résultats des exécutions de test. Elle est lue à partir du rôle global de l'utilisateur ; un rôle attribué sur un seul projet ne l'accorde pas, et les administrateurs de projet ne l'obtiennent pas automatiquement."
+      },
+      "areas": {
+        "TestCaseRepository": "## Référentiel de cas de test\n- **Ajouter/Modifier** : créer, modifier, copier et déplacer des cas de test et des dossiers, y compris les étapes, les valeurs de champ, les tags, les liens et les problèmes d'un cas. Importez ou générez également des cas et demandez une révision d'un cas.\n- **Supprimer** : supprimer des cas de test du référentiel.\n- **Approuver** : peut être choisi comme examinateur pour les cas de test et décider de ses demandes d'examen. Les administrateurs de projet en ont également besoin.",
+        "TestCaseRestrictedFields": "## Champs restreints des cas de test\n- **Ajouter/Modifier** : modifier la valeur des champs de cas marqués Restreint. Sans cela, ces champs sont en lecture seule.\n- **Lire les données sensibles** : voir les vraies valeurs des paramètres sensibles dans le jeu de données d'un cas ; sinon elles sont masquées. Elle est lue à partir du rôle global de l'utilisateur ; un rôle attribué sur un seul projet ne l'accorde pas.",
+        "SharedSteps": "## Étapes partagées\n- **Ajouter/Modifier** : créer et modifier des groupes d'étapes partagées et leurs étapes, et les jeux de données des cas de test paramétrés, y compris les lignes de paramètres propres à un cas.\n- **Supprimer** : supprimer les groupes d'étapes partagées, leurs étapes et les jeux de données partagés.\n\nL'un ou l'autre affiche la page Étapes partagées dans le menu du projet.",
+        "Tags": "## Tags\n- **Ajouter/Modifier** : créer un nouveau tag lors de l'étiquetage d'un élément.\n\nL'ajout de tags existants à un élément nécessite Ajouter/Modifier sur le domaine propre de cet élément. Le renommage et la suppression de tags sont réservés aux administrateurs système.",
+        "TestRuns": "## Exécutions de test\n- **Ajouter/Modifier** : créer et modifier les exécutions de test, ajouter et assigner les cas, verrouiller la composition d'une exécution, importer les résultats automatisés, lier les problèmes et demander une révision d'une exécution.\n- **Supprimer** : supprimer les exécutions de test.\n- **Terminer** : terminer une exécution de test.\n- **Approuver** : peut être choisi comme examinateur pour les exécutions de test et décider de ses demandes d'examen. Les administrateurs de projet en ont également besoin.\n\nLe créateur d'une exécution peut toujours modifier et supprimer sa propre exécution.",
+        "ClosedTestRuns": "## Exécutions de test terminées\n- **Supprimer** : supprimer une exécution de test terminée de sa propre page.",
+        "TestRunResults": "## Résultats des exécutions de test\n- **Ajouter/Modifier** : enregistrer et modifier les résultats et les résultats des étapes, définir le statut d'un cas dans une exécution et lier les problèmes à un résultat.\n- **Supprimer** : supprimer un résultat de la boîte de dialogue Modifier le résultat.\n\nLe créateur d'une exécution et l'assignataire d'un cas peuvent enregistrer les résultats sans cela. Les résultats d'une exécution terminée ne peuvent pas être modifiés, et les modifications suivent la fenêtre de modification des résultats du projet.",
+        "TestRunResultRestrictedFields": "## Champs restreints des résultats des exécutions de test\n- **Ajouter/Modifier** : remplir les champs de résultat marqués Restreint lors de l'ajout ou de la modification d'un résultat.\n- **Lire les données sensibles** : voir les vraies valeurs des paramètres sensibles du côté de l'exécution : valeurs d'itération, la matrice et son export, et le texte du problème prérempli à partir d'une itération échouée. Elle est lue à partir du rôle global de l'utilisateur ; un rôle attribué sur un seul projet ne l'accorde pas.",
+        "AutomatedExecution": "## Exécution automatisée\n- **Ajouter/Modifier** : démarrer, réessayer et annuler les exécutions automatisées sur un fournisseur CI.\n\nCela fonctionne avec **Résultats des exécutions de test** Ajouter/Modifier ; le démarrage d'une depuis le référentiel nécessite également **Exécutions de test** Ajouter/Modifier. L'importation des résultats automatisés ne nécessite que **Exécutions de test** Ajouter/Modifier. Les cibles d'exécution sont gérées par les administrateurs de projet.",
+        "FailurePatterns": "## Modèles d'erreur\n- **Ajouter/Modifier** : définir ou effacer la cause racine d'un modèle ou demander à l'IA de le faire, le résoudre, l'ignorer ou le rouvrir, modifier ses notes, lier et délier les problèmes, et mettre en quarantaine ou libérer ses cas de test.\n\nToute personne ayant accès au projet peut voir ses modèles d'erreur. Les administrateurs de projet gèrent les paramètres des modèles d'erreur.",
+        "Sessions": "## Sessions\n- **Ajouter/Modifier** : créer et modifier les sessions, lier les problèmes et demander une révision d'une session.\n- **Supprimer** : supprimer les sessions.\n- **Terminer** : terminer une session.\n- **Approuver** : peut être choisi comme examinateur pour les sessions et décider de ses demandes d'examen. Les administrateurs de projet en ont également besoin.\n\nLe créateur d'une session peut toujours modifier et supprimer sa propre session.",
+        "ClosedSessions": "## Sessions terminées\n- **Supprimer** : supprimer une session terminée de sa propre page.",
+        "SessionResults": "## Résultats des sessions\n- **Ajouter/Modifier** : ajouter et modifier les résultats dans une session et lier les problèmes à ceux-ci.\n- **Supprimer** : supprimer un résultat pendant que la session est ouverte.\n\nL'auteur d'un résultat peut toujours modifier et supprimer le sien.",
+        "SessionsRestrictedFields": "## Champs restreints des sessions\n- **Ajouter/Modifier** : remplir les champs de résultat marqués Restreint lors de l'enregistrement ou de la modification d'un résultat de session.",
+        "Milestones": "## Jalons\n- **Ajouter/Modifier** : créer et modifier les jalons, et lier ou délier les problèmes sur un jalon.\n- **Supprimer** : supprimer un jalon.\n\nTerminer un jalon est réservé aux administrateurs de projet.",
+        "Documentation": "## Documentation\n- **Ajouter/Modifier** : modifier la page Documentation du projet.\n\nToute personne ayant accès au projet peut la lire.",
+        "Issues": "## Problèmes\n- **Ajouter/Modifier** : restaurer un problème que vous avez supprimé de votre Corbeille.\n\nCréer un problème ou en lier un n'utilise pas ce domaine : il faut Ajouter/Modifier sur l'élément auquel le problème est attaché, comme un cas de test, une exécution, une session ou un résultat.",
+        "Reporting": "## Rapports\n- **Ajouter/Modifier** : ouvrir la page Rapports du projet, enregistrer ou partager un rapport figé, capturer les instantanés de traçabilité des exigences et générer le rapport Candidats à l'automatisation.\n- **Supprimer** : supprimer les instantanés de traçabilité et de Candidats à l'automatisation enregistrés. Elle ouvre également la page Rapports.",
+        "Alerts": "## Alertes\n- **Ajouter/Modifier** : créer des alertes dans le projet, et modifier, mettre en pause et supprimer celles que vous avez créées.\n\nTout le monde peut suivre ou quitter une alerte qu'il peut voir. Les administrateurs de projet gèrent toutes les alertes et les abonnements des autres utilisateurs.",
+        "Settings": "## Administration du projet\n- **Ajouter/Modifier** : rend ce un rôle d'administrateur de projet. Dans un projet où un utilisateur le détient, il obtient Ajouter/Modifier, Supprimer et Terminer sur tous les autres domaines sauf **Contrôle d'accès au projet**, voir les pages des paramètres du projet et le journal d'audit, et gérer ses intégrations, webhooks, liens de partage et alertes.\n- **Supprimer** : supprimer une intégration du projet.\n\nCela n'inclut pas **Approuver**, **Lire les données sensibles** ou **Contrôle d'accès au projet**.",
+        "ProjectAccessControl": "## Contrôle d'accès au projet\n**Ajouter/Modifier** permet au rôle de modifier qui peut accéder à un projet où un utilisateur le détient : ajouter un utilisateur existant, définir le rôle d'un utilisateur ou d'un groupe là-bas, et les supprimer, sur la page **Paramètres > Accès** du projet.\n\n- Il s'applique uniquement dans les projets où l'utilisateur détient ce rôle. Les administrateurs de projet en ont également besoin.\n- Il ne peut pas attribuer un rôle qui inclut **Administration du projet** ou **Contrôle d'accès au projet**, modifier l'accès qui en comporte un, ou ajouter ou supprimer un administrateur de projet système. Ceux-ci nécessitent un administrateur système.\n- Il ne concerne pas l'accès par défaut du projet, les rôles, les membres des groupes ou l'accès système des utilisateurs."
       }
     },
     "group": {

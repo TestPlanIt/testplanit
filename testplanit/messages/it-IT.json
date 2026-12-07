@@ -2425,7 +2425,19 @@
       },
       "access": {
         "editButton": "Modifica accesso al progetto",
-        "adminOnlyNote": "Solo gli amministratori di sistema possono modificare l'accesso al progetto."
+        "adminOnlyNote": "L'accesso al progetto viene modificato dagli amministratori di sistema e dagli utenti il cui ruolo in questo progetto concede il controllo dell'accesso al progetto.",
+        "saveError": "Alcune modifiche dell'accesso al progetto non è stato possibile salvare.",
+        "lockedRow": "Solo un amministratore di sistema può modificare questo accesso.",
+        "sourceColumn": "Accesso da",
+        "sourceUserOverride": "Sostituzione utente",
+        "usersTabNote": "Qui sono elencati solo gli utenti aggiunti direttamente a questo progetto. Tutti gli altri ottengono l'accesso attraverso un gruppo o l'accesso predefinito del progetto; l'elenco sulla pagina Accesso mostra tutti.",
+        "sourceHelp": {
+          "userOverride": "Un'impostazione effettuata per questo utente su questo progetto. Sostituisce ciò che i loro gruppi e l'impostazione predefinita del progetto gli darebbe.",
+          "group": "Questo utente non ha un'impostazione propria su questo progetto. Ottiene il suo ruolo qui dal gruppo {group}.",
+          "projectDefault": "Né questo utente né nessuno dei suoi gruppi ha un'impostazione su questo progetto. L'accesso predefinito del progetto decide il loro ruolo.",
+          "systemAdmin": "Un amministratore di sistema ha pieno accesso a ogni progetto, indipendentemente da ciò che è impostato qui.",
+          "systemProjectAdmin": "Un amministratore di progetto di sistema che è un membro di questo progetto ha pieno accesso ad esso."
+        }
       }
     },
     "matrix": {
@@ -5743,13 +5755,9 @@
       "edit": {
         "title": "Modifica progetto",
         "labels": {
-          "groupProjectAccess": "Accesso al progetto di gruppo",
           "groupPermissions": "Autorizzazioni di gruppo",
-          "userPermissions": "Autorizzazioni utente",
-          "noEffect": "Nessun effetto",
-          "access": {
-            "effectiveAccess": "Accesso efficace"
-          },
+          "membersGet": "I membri ottengono",
+          "noAccessFromGroup": "Nessun accesso da questo gruppo",
           "accessHints": {
             "noAccess": "Gli utenti non avranno accesso a questo progetto a meno che non venga loro esplicitamente concesso l'accesso tramite assegnazione diretta o appartenenza al gruppo.",
             "globalRole": "Tutti gli utenti con accesso al sito possono visualizzare questo progetto. Le loro autorizzazioni sono determinate dal ruolo assegnato a livello globale.",
@@ -6271,7 +6279,7 @@
       "description": "Definisci quali azioni gli utenti possono eseguire attivando o disattivando le autorizzazioni per ciascuna area dell'applicazione.",
       "confirmDefaultDescription": "Vuoi davvero impostare questo Ruolo come predefinito?",
       "defaultWarning": "Ai nuovi utenti verrà assegnato questo Ruolo per impostazione predefinita.",
-      "defaultLockedDescription": "Per modificare l'impostazione predefinita, modifica un Ruolo diverso e impostalo come predefinito.",
+      "defaultLockedDescription": "Questo ruolo è l'impostazione predefinita, quindi l'interruttore è bloccato. Puoi comunque modificare tutto il resto qui. Per fare di un altro ruolo l'impostazione predefinita, modifica quel ruolo e attiva Predefinito.",
       "filterPlaceholder": "Filtra i ruoli...",
       "add": {
         "button": "Aggiungi ruolo",
@@ -6284,6 +6292,9 @@
         "title": "Modifica ruolo",
         "permissionsTitle": "Permessi",
         "areaHeader": "Area di applicazione"
+      },
+      "permissionGroups": {
+        "planning": "Pianificazione e reporting"
       },
       "delete": {
         "title": "Elimina ruolo",
@@ -6514,7 +6525,7 @@
       "confirmDefaultDescription": "Vuoi davvero impostare questo tipo di traguardo come predefinito?",
       "warning": "Questo tipo di traguardo verrà aggiunto a tutti i progetti.",
       "defaultLockedTitle": "Tipo di Traguardo Predefinito",
-      "defaultLockedDescription": "Per modificare l'impostazione predefinita, modifica un Tipo di Traguardo diverso e impostalo come predefinito.",
+      "defaultLockedDescription": "Questo tipo di milestone è l'impostazione predefinita, quindi l'interruttore è bloccato. Puoi comunque modificare tutto il resto qui. Per fare di un altro tipo di milestone l'impostazione predefinita, modificalo e attiva Predefinito.",
       "wizard": {
         "selectProjects": "Seleziona progetti",
         "createMilestone": "Crea traguardo",
@@ -8144,7 +8155,8 @@
       "Issues": "Problemi",
       "Reporting": "Segnalazione",
       "Settings": "Amministrazione del progetto",
-      "Alerts": "Avvisi"
+      "Alerts": "Avvisi",
+      "ProjectAccessControl": "Controllo dell'accesso al progetto"
     },
     "WorkflowType": {
       "NOT_STARTED": "Non avviato",
@@ -8239,7 +8251,7 @@
     "projectParameters": "## Parametri dei casi di test\nConfigura i test basati sui dati di questo progetto: nomi delle proprietà di iterazione JUnit per i risultati importati e set di dati riutilizzabili per i casi parametrizzati.",
     "projectAdvanced": "## Avanzate\nImpostazioni per progetto, raggruppate in Generale, Recensioni, Esecuzioni di test e Risultati. Apri l'icona ? di un'impostazione per sapere cosa fa. Le opzioni si salvano non appena vengono modificate; il codice del progetto e le impostazioni della finestra temporale si salvano con il pulsante Salva dedicato.",
     "projectShares": "## Gestisci condivisioni\nLink condivisibili ai report di questo progetto, ciascuno con il proprio livello di accesso: pubblico, con accesso richiesto o protetto da password. Revocare un link ne interrompe l'accesso.",
-    "projectAccess": "## Accesso\nOgni utente che può aprire questo progetto e il ruolo che decide cosa può fare qui. Il ruolo di un utente proviene dalla sua impostazione di accesso al progetto, da un gruppo a cui appartiene o dall'accesso predefinito del progetto, in questo ordine. Gli amministratori di sistema e gli amministratori di progetto hanno accesso completo indipendentemente dal ruolo. L'accesso viene modificato da un amministratore in Amministrazione › Progetti › Modifica progetto.",
+    "projectAccess": "## Accesso\nOgni utente che può aprire questo progetto e il ruolo che decide cosa può fare qui. Il ruolo di un utente proviene dalla sua impostazione di accesso al progetto, da un gruppo a cui appartiene o dall'accesso predefinito del progetto, in questo ordine. La colonna **Accesso da** indica quale di questi si applica: **Sostituzione utente** per un'impostazione effettuata per quell'utente su questo progetto, il nome del gruppo o **Impostazione predefinita del progetto**. Gli amministratori di sistema e gli amministratori di progetto hanno pieno accesso indipendentemente dal ruolo. L'accesso viene modificato qui da un amministratore di sistema o da un utente il cui ruolo in questo progetto concede il controllo dell'accesso al progetto. Solo un amministratore di sistema assegna ruoli che includono Amministrazione del progetto o Controllo dell'accesso al progetto, modifica l'accesso di un amministratore di progetto o modifica l'accesso predefinito del progetto.",
     "groups": "## Gruppi\nI gruppi permettono di assegnare l'accesso ai progetti e i ruoli a più utenti contemporaneamente. Aggiungi membri direttamente, oppure associa un gruppo dal tuo provider di identità.",
     "roles": "## Ruoli\nI ruoli controllano cosa possono fare gli utenti: ciascuno attiva o disattiva le autorizzazioni per area applicativa. Assegna un ruolo agli utenti direttamente o come predefinito del progetto.",
     "sso": "## Autenticazione\nGestisci le modalità di accesso degli utenti e se è possibile registrare nuovi account.",
@@ -8391,11 +8403,34 @@
       "name": "## Nome ruolo\nUn nome o una o più parole chiave chiare, concise e descrittive, utilizzate in tutti i progetti.\n\n- Aiuta i membri del team a trovare rapidamente casi di test, esecuzioni di test e sessioni correlate.",
       "isDefault": "## Ruolo predefinito\nIndica se questo ruolo è quello predefinito per il tuo progetto.\n\n- Il ruolo predefinito è preselezionato per i nuovi utenti\n- Può essere modificato in qualsiasi momento",
       "permissions": {
-        "canAddEdit": "## Aggiungi/Modifica\nIndica se questo ruolo può aggiungere e modificare l'area dell'applicazione correlata.\n\n- **Esecuzione automatizzata** concede il diritto di avviare, riprovare e annullare le esecuzioni automatizzate su un provider CI. La registrazione dei risultati richiede ancora **Risultati esecuzione test** Aggiungi/Modifica e l'avvio da un repository richiede anche **Esecuzioni test** Aggiungi/Modifica perché crea o estende un'esecuzione.\n- **Schemi di errori** concede il diritto di impostare o cancellare la causa principale di uno schema di errori o chiedere all'IA di calcolarne una, risolverlo, ignorarlo o riaprirlo, modificarne le note, collegare e scollegare problemi, e mettere in quarantena o rilasciare i relativi casi di test. Chiunque abbia accesso al progetto può visualizzare i suoi schemi di errori; gli amministratori del progetto gestiscono le impostazioni di Schemi di errori.\n- **Avvisi** concede il diritto di creare avvisi nel progetto e di modificare, sospendere ed eliminare quelli creati. Gli amministratori del progetto gestiscono ogni avviso e gli abbonamenti di altri utenti; chiunque può seguire o abbandonare un avviso.",
-        "canDelete": "## Elimina\nIndica se questo ruolo può eliminare l'area di applicazione correlata.",
+        "canAddEdit": "## Aggiungi/Modifica\nConsente a questo ruolo di aggiungere e modificare nell'area dell'applicazione. L'aiuto su ogni riga dice esattamente cosa copre.",
+        "canDelete": "## Elimina\nConsente a questo ruolo di eliminare nell'area dell'applicazione. L'aiuto su ogni riga dice esattamente cosa copre.",
         "canClose": "## Chiudi\nIndica se questo ruolo può chiudere l'area dell'applicazione correlata.",
         "canApprove": "## Approva\nIndica se questo ruolo può approvare le richieste di revisione per l'area applicativa correlata. Si applica solo a Repository dei casi di test, Esecuzioni di test e Sessioni.",
-        "canReadSensitive": "## Leggi i dati sensibili\nIndica se questo ruolo può visualizzare i valori dei parametri sensibili durante la lettura dei dati dei campi con restrizioni. Senza questa autorizzazione, i valori sensibili vengono visualizzati come ●●●●●● nelle righe del dataset e nelle celle di iterazione, e come [REDATTO] nei corpi di precompilazione dei problemi e nelle esportazioni CSV. Si applica solo ai campi con restrizioni dei casi di test e ai campi con restrizioni dei risultati dell'esecuzione del test."
+        "canReadSensitive": "## Leggi sensibile\nIndica se questo ruolo può visualizzare valori di parametri sensibili durante la lettura di dati con campi limitati. Senza questa concessione, i valori sensibili vengono visualizzati come ●●●●●● nelle righe del set di dati e nelle celle di iterazione, e come [REDACTED] nei corpi di pre-compilazione dei problemi e nelle esportazioni CSV. Si applica solo ai campi limitati del caso di test e ai campi limitati del risultato dell'esecuzione del test. Viene letto dal ruolo globale dell'utente; un ruolo assegnato su un singolo progetto non lo concede e gli amministratori di progetto non lo ottengono automaticamente."
+      },
+      "areas": {
+        "TestCaseRepository": "## Repository di test case\n- **Aggiungi/Modifica**: crea, modifica, copia e sposta test case e cartelle, inclusi i passaggi di un caso, i valori dei campi, i tag, i link e i problemi. Inoltre importa o genera casi e richiedi una revisione di un caso.\n- **Elimina**: elimina test case dal repository.\n- **Approva**: può essere scelto come revisore per test case e decidere le loro richieste di revisione. Gli amministratori di progetto ne hanno bisogno anche loro.",
+        "TestCaseRestrictedFields": "## Campi limitati del caso di test\n- **Aggiungi/Modifica**: modifica il valore dei campi del caso contrassegnati come Limitati. Senza di esso, questi campi sono di sola lettura.\n- **Leggi Sensibile**: visualizza i valori reali dei parametri sensibili nel set di dati di un caso; altrimenti sono mascherati. Viene letto dal ruolo globale dell'utente; un ruolo assegnato su un singolo progetto non lo concede.",
+        "SharedSteps": "## Passaggi condivisi\n- **Aggiungi/Modifica**: crea e modifica gruppi di passaggi condivisi e i loro passaggi, e i set di dati di test case parametrizzati, incluse le righe di parametri del caso stesso.\n- **Elimina**: elimina gruppi di passaggi condivisi, i loro passaggi e set di dati condivisi.\n\nUno qualsiasi dei due mostra la pagina Passaggi condivisi nel menu del progetto.",
+        "Tags": "## Tag\n- **Aggiungi/Modifica**: crea un nuovo tag mentre etichetti un elemento.\n\nL'inserimento di tag esistenti su un elemento richiede Aggiungi/Modifica nell'area del proprio elemento. La ridenominazione e l'eliminazione dei tag sono riservate agli amministratori di sistema.",
+        "TestRuns": "## Esecuzioni test\n- **Aggiungi/Modifica**: crea e modifica esecuzioni di test, aggiungi e assegna casi, blocca la composizione di un'esecuzione, importa risultati automatizzati, collega problemi e richiedi una revisione di un'esecuzione.\n- **Elimina**: elimina esecuzioni di test.\n- **Completa**: completa un'esecuzione di test.\n- **Approva**: può essere scelto come revisore per esecuzioni di test e decidere le loro richieste di revisione. Gli amministratori di progetto ne hanno bisogno anche loro.\n\nIl creatore di un'esecuzione può sempre modificare ed eliminare la propria esecuzione.",
+        "ClosedTestRuns": "## Esecuzioni test chiuse\n- **Elimina**: elimina un'esecuzione di test completata dalla propria pagina.",
+        "TestRunResults": "## Risultati dell'esecuzione test\n- **Aggiungi/Modifica**: registra e modifica i risultati e i risultati dei passaggi, imposta lo stato di un caso in un'esecuzione e collega problemi a un risultato.\n- **Elimina**: elimina un risultato dalla finestra di dialogo Modifica risultato.\n\nIl creatore di un'esecuzione e l'assegnatario di un caso possono registrare i risultati senza di esso. I risultati di un'esecuzione completata non possono essere modificati e le modifiche seguono la finestra di modifica dei risultati del progetto.",
+        "TestRunResultRestrictedFields": "## Campi limitati del risultato dell'esecuzione test\n- **Aggiungi/Modifica**: compila i campi dei risultati contrassegnati come Limitati durante l'aggiunta o la modifica di un risultato.\n- **Leggi Sensibile**: visualizza i valori reali dei parametri sensibili sul lato dell'esecuzione: valori di iterazione, la matrice e la sua esportazione e il testo del problema pre-compilato da un'iterazione non riuscita. Viene letto dal ruolo globale dell'utente; un ruolo assegnato su un singolo progetto non lo concede.",
+        "AutomatedExecution": "## Esecuzione automatizzata\n- **Aggiungi/Modifica**: avvia, riprova e annulla esecuzioni automatizzate su un provider CI.\n\nFunziona insieme ai **Risultati dell'esecuzione test** Aggiungi/Modifica; l'avvio di uno dal repository richiede anche **Esecuzioni test** Aggiungi/Modifica. L'importazione di risultati automatizzati richiede solo **Esecuzioni test** Aggiungi/Modifica. I target di esecuzione sono gestiti dagli amministratori di progetto.",
+        "FailurePatterns": "## Modelli di errore\n- **Aggiungi/Modifica**: imposta o cancella la causa principale di un modello o chiedi all'intelligenza artificiale una, risolvi, ignora o riapri, modifica le sue note, collega e scollega problemi, e metti in quarantena o rilascia i suoi test case.\n\nChiunque abbia accesso al progetto può vederne i modelli di errore. Gli amministratori di progetto gestiscono le impostazioni dei modelli di errore.",
+        "Sessions": "## Sessioni\n- **Aggiungi/Modifica**: crea e modifica sessioni, collega problemi e richiedi una revisione di una sessione.\n- **Elimina**: elimina sessioni.\n- **Completa**: completa una sessione.\n- **Approva**: può essere scelto come revisore per sessioni e decidere le loro richieste di revisione. Gli amministratori di progetto ne hanno bisogno anche loro.\n\nIl creatore di una sessione può sempre modificare ed eliminare la propria sessione.",
+        "ClosedSessions": "## Sessioni chiuse\n- **Elimina**: elimina una sessione completata dalla propria pagina.",
+        "SessionResults": "## Risultati della sessione\n- **Aggiungi/Modifica**: aggiungi e modifica i risultati in una sessione e collega problemi ad essi.\n- **Elimina**: elimina un risultato mentre la sessione è aperta.\n\nL'autore di un risultato può sempre modificare ed eliminare il proprio.",
+        "SessionsRestrictedFields": "## Campi limitati delle sessioni\n- **Aggiungi/Modifica**: compila i campi dei risultati contrassegnati come Limitati durante la registrazione o la modifica di un risultato di sessione.",
+        "Milestones": "## Milestone\n- **Aggiungi/Modifica**: crea e modifica milestone e collega o scollega problemi su una milestone.\n- **Elimina**: elimina una milestone.\n\nCompletare una milestone è riservato agli amministratori di progetto.",
+        "Documentation": "## Documentazione\n- **Aggiungi/Modifica**: modifica la pagina Documentazione del progetto.\n\nChiunque abbia accesso al progetto può leggerla.",
+        "Issues": "## Problemi\n- **Aggiungi/Modifica**: ripristina un problema che hai eliminato dal tuo Cestino.\n\nLa creazione di un problema o il collegamento di uno non utilizza questa area: richiede Aggiungi/Modifica sull'elemento a cui il problema è allegato, ad esempio un test case, un'esecuzione, una sessione o un risultato.",
+        "Reporting": "## Reporting\n- **Aggiungi/Modifica**: apri la pagina Report del progetto, salva o condividi un report congelato, acquisisci snapshot di tracciabilità dei requisiti e genera il report Candidati di automazione.\n- **Elimina**: elimina snapshot di tracciabilità e candidati di automazione salvati. Apre anche la pagina Report.",
+        "Alerts": "## Avvisi\n- **Aggiungi/Modifica**: crea avvisi nel progetto e modifica, sospendi ed elimina quelli che hai creato.\n\nChiunque può seguire o lasciare un avviso che può vedere. Gli amministratori di progetto gestiscono ogni avviso e le iscrizioni degli altri utenti.",
+        "Settings": "## Amministrazione del progetto\n- **Aggiungi/Modifica**: rende questo un ruolo di amministratore di progetto. In un progetto in cui un utente lo possiede, ottiene Aggiungi/Modifica, Elimina e Completa su ogni altra area tranne **Controllo dell'accesso al progetto**, visualizza le pagine delle impostazioni del progetto e il registro di controllo, e gestisce le integrazioni, i webhook, i link di condivisione e gli avvisi.\n- **Elimina**: rimuove un'integrazione dal progetto.\n\nNon include **Approva**, **Leggi sensibile** o **Controllo dell'accesso al progetto**.",
+        "ProjectAccessControl": "## Controllo dell'accesso al progetto\n**Aggiungi/Modifica** consente al ruolo di modificare chi può accedere a un progetto in cui un utente lo possiede: aggiungere un utente esistente, impostare il ruolo di un utente o di un gruppo lì e rimuoverli, nella pagina **Impostazioni > Accesso** del progetto.\n\n- Si applica solo nei progetti in cui l'utente possiede questo ruolo. Gli amministratori di progetto ne hanno bisogno anche loro.\n- Non può assegnare un ruolo che includa **Amministrazione del progetto** o **Controllo dell'accesso al progetto**, modificare l'accesso che ne porta uno, o aggiungere o rimuovere un amministratore di progetto di sistema. Questi richiedono un amministratore di sistema.\n- Non raggiunge l'accesso predefinito del progetto, i ruoli, i membri dei gruppi o l'accesso di sistema degli utenti."
       }
     },
     "group": {

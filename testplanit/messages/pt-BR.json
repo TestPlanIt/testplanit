@@ -2425,7 +2425,19 @@
       },
       "access": {
         "editButton": "Editar Acesso ao Projeto",
-        "adminOnlyNote": "Apenas administradores do sistema podem modificar o acesso ao projeto."
+        "adminOnlyNote": "O acesso do projeto é alterado por Administradores do Sistema e por usuários cuja função neste projeto concede Controle de Acesso do Projeto.",
+        "saveError": "Algumas alterações de acesso do projeto não puderam ser salvas.",
+        "lockedRow": "Apenas um Administrador do Sistema pode alterar este acesso.",
+        "sourceColumn": "Acesso De",
+        "sourceUserOverride": "Substituição do Usuário",
+        "usersTabNote": "Apenas usuários adicionados diretamente a este projeto estão listados aqui. Todos os outros obtêm acesso através de um grupo ou do acesso padrão do projeto; a lista na página de Acesso mostra todos eles.",
+        "sourceHelp": {
+          "userOverride": "Uma configuração feita para este usuário neste projeto. Substitui o que seus grupos e o padrão do projeto lhe dariam.",
+          "group": "Este usuário não tem uma configuração própria neste projeto. Ele obtém sua função aqui do grupo {group}.",
+          "projectDefault": "Nem este usuário nem nenhum de seus grupos tem uma configuração neste projeto. O acesso padrão do projeto decide sua função.",
+          "systemAdmin": "Um administrador do sistema tem acesso total a cada projeto, independentemente do que está definido aqui.",
+          "systemProjectAdmin": "Um administrador de projeto do sistema que é membro deste projeto tem acesso total a ele."
+        }
       }
     },
     "matrix": {
@@ -5743,13 +5755,9 @@
       "edit": {
         "title": "Editar projeto",
         "labels": {
-          "groupProjectAccess": "Acesso ao projeto em grupo",
           "groupPermissions": "Permissões de grupo",
-          "userPermissions": "Permissões do usuário",
-          "noEffect": "Sem efeito",
-          "access": {
-            "effectiveAccess": "Acesso Efetivo"
-          },
+          "membersGet": "Membros obtêm",
+          "noAccessFromGroup": "Sem acesso deste grupo",
           "accessHints": {
             "noAccess": "Os usuários não terão acesso a este projeto a menos que seja explicitamente concedido por meio de atribuição direta ou participação em grupo.",
             "globalRole": "Todos os usuários com acesso ao site podem visualizar este projeto. Suas permissões são determinadas pela função que lhes foi atribuída globalmente.",
@@ -6271,7 +6279,7 @@
       "description": "Defina quais ações os usuários podem executar, ativando ou desativando as permissões para cada área do aplicativo.",
       "confirmDefaultDescription": "Tem certeza de que deseja definir esta Função como Padrão?",
       "defaultWarning": "Novos usuários receberão esta Função por padrão.",
-      "defaultLockedDescription": "Para alterar o padrão, edite uma Função diferente e defina-a como padrão.",
+      "defaultLockedDescription": "Esta função é a padrão, portanto o comutador está bloqueado. Você ainda pode editar tudo o mais aqui. Para fazer outra função a padrão, edite essa função e ative Padrão.",
       "filterPlaceholder": "Funções de filtro...",
       "add": {
         "button": "Adicionar função",
@@ -6284,6 +6292,9 @@
         "title": "Editar função",
         "permissionsTitle": "Permissões",
         "areaHeader": "Área de aplicação"
+      },
+      "permissionGroups": {
+        "planning": "Planejamento e Relatórios"
       },
       "delete": {
         "title": "Excluir função",
@@ -6514,7 +6525,7 @@
       "confirmDefaultDescription": "Tem certeza de que deseja definir este tipo de marco como padrão?",
       "warning": "Este tipo de marco será adicionado a todos os projetos.",
       "defaultLockedTitle": "Tipo de Marco Padrão",
-      "defaultLockedDescription": "Para alterar o padrão, edite um Tipo de Marco diferente e defina-o como padrão.",
+      "defaultLockedDescription": "Este tipo de marco é o padrão, portanto o comutador está bloqueado. Você ainda pode editar tudo o mais aqui. Para fazer outro tipo de marco o padrão, edite esse e ative Padrão.",
       "wizard": {
         "selectProjects": "Selecionar projetos",
         "createMilestone": "Criar marco",
@@ -8144,7 +8155,8 @@
       "Issues": "Problemas",
       "Reporting": "Relatórios",
       "Settings": "Administração de Projetos",
-      "Alerts": "Alertas"
+      "Alerts": "Alertas",
+      "ProjectAccessControl": "Controle de Acesso do Projeto"
     },
     "WorkflowType": {
       "NOT_STARTED": "Não iniciado",
@@ -8239,7 +8251,7 @@
     "projectParameters": "## Parâmetros de Casos de Teste\nConfigure os testes baseados em dados deste projeto — nomes de propriedades de iteração do JUnit para resultados importados e conjuntos de dados reutilizáveis para casos parametrizados.",
     "projectAdvanced": "## Avançado\nConfigurações por projeto, agrupadas em Geral, Avaliações, Execuções de testes e Resultados. Abra a ? de uma configuração para saber o que ela faz. As opções são salvas assim que mudam; o código do projeto e as configurações de janela de tempo são salvos com seu próprio botão Salvar.",
     "projectShares": "## Gerenciar Compartilhamentos\nLinks compartilháveis para os relatórios deste projeto, cada um com seu próprio nível de acesso — público, login necessário ou protegido por senha. Revogar um link corta seu acesso.",
-    "projectAccess": "## Acesso\nTodo usuário que pode abrir este projeto e a função que decide o que ele pode fazer aqui. A função de um usuário vem de sua própria configuração de acesso ao projeto, de um grupo ao qual pertence ou do acesso padrão do projeto, nessa ordem. Administradores do sistema e administradores do projeto têm acesso total independentemente da função. O acesso é alterado por um administrador em Administração › Projetos › Editar Projeto.",
+    "projectAccess": "## Acesso\nCada usuário que pode abrir este projeto e a função que decide o que ele pode fazer aqui. A função de um usuário vem de sua própria configuração de acesso ao projeto, um grupo ao qual pertence ou o acesso padrão do projeto, nessa ordem. A coluna **Acesso De** diz qual desses se aplica: **Substituição do Usuário** para uma configuração feita para esse usuário neste projeto, o nome do grupo ou **Padrão do Projeto**. Administradores do sistema e administradores de projeto têm acesso total independentemente da função. O acesso é alterado aqui por um administrador do sistema ou por um usuário cuja função neste projeto concede Controle de Acesso do Projeto. Apenas um administrador do sistema distribui funções que incluem Administração de Projeto ou Controle de Acesso do Projeto, altera o acesso de um administrador de projeto ou altera o acesso padrão do projeto.",
     "groups": "## Grupos\nOs grupos permitem atribuir acesso a projetos e funções a muitos usuários de uma só vez. Adicione membros diretamente ou mapeie um grupo do seu provedor de identidade.",
     "roles": "## Funções\nAs funções controlam o que os usuários podem fazer — cada uma alterna permissões por área do aplicativo. Atribua uma função aos usuários diretamente ou como padrão do projeto.",
     "sso": "## Autenticação\nGerencie como os usuários fazem login e se novas contas podem se registrar.",
@@ -8391,11 +8403,34 @@
       "name": "## Nome da função\nUm nome ou palavra(s)-chave clara(s), concisa(s) e descritiva(s) que seja(m) usada(s) em todos os projetos.\n\n- Ajuda os membros da equipe a encontrar rapidamente casos de teste, execuções de teste e sessões relacionadas.",
       "isDefault": "## Função Padrão\nIndica se esta função é a padrão para o seu projeto.\n\n- A função padrão é pré-selecionada para novos usuários.\n- Pode ser alterada a qualquer momento.",
       "permissions": {
-        "canAddEdit": "## Adicionar/Editar\nIndica se este papel pode adicionar e editar a área de aplicação relacionada.\n\n- **Execução Automatizada** concede o direito de iniciar, tentar novamente e cancelar execuções automatizadas em um provedor de CI. O registro dos resultados ainda precisa de **Resultados de Execução de Teste** Adicionar/Editar, e iniciar um do repositório também precisa de **Execuções de Teste** Adicionar/Editar porque cria ou estende uma execução.\n- **Padrões de Falha** concede o direito de definir ou limpar a causa raiz de um padrão de falha ou pedir um à IA, resolver, ignorar ou reabrir, editar suas notas, vincular e desvincular issues, e colocar em quarentena ou liberar seus casos de teste. Qualquer um com acesso ao projeto pode ver seus padrões de falha; os administradores do projeto gerenciam as configurações de Padrões de Falha.\n- **Alertas** concede o direito de criar alertas no projeto e editar, pausar e deletar os que você criou. Os administradores do projeto gerenciam todos os alertas e as assinaturas de outros usuários; qualquer um pode seguir ou deixar um alerta.",
-        "canDelete": "## Excluir\nIndica se esta função pode excluir a área de aplicação relacionada.",
+        "canAddEdit": "## Adicionar/Editar\nPermite que esta função adicione e edite na área da aplicação. A ajuda em cada linha diz exatamente o que isso abrange.",
+        "canDelete": "## Excluir\nPermite que esta função exclua na área da aplicação. A ajuda em cada linha diz exatamente o que isso abrange.",
         "canClose": "## Fechar\nIndica se esta função pode fechar a área de aplicação relacionada.",
         "canApprove": "## Aprovar\nIndica se esta função pode aprovar solicitações de revisão para a área de aplicação relacionada. Aplica-se somente ao Repositório de Casos de Teste, Execuções de Teste e Sessões.",
-        "canReadSensitive": "## Ler valores sensíveis\nIndica se esta função pode visualizar valores de parâmetros sensíveis ao ler dados de campos restritos. Sem essa permissão, os valores sensíveis são exibidos como ●●●●●● nas linhas do conjunto de dados e nas células de iteração, e como [REDACTED] nos corpos de preenchimento automático de problemas e nas exportações CSV. Aplica-se somente a Campos Restritos de Casos de Teste e Campos Restritos de Resultados de Execução de Teste."
+        "canReadSensitive": "## Ler sensível\nIndica se esta função pode visualizar valores de parâmetros sensíveis ao ler dados de campos restritos. Sem esta concessão, valores sensíveis são renderizados como ●●●●●● nas linhas de conjunto de dados e células de iteração, e como [REDACTED] em corpos de preenchimento prévio de problemas e exportações CSV. Aplica-se apenas a Campos Restritos de Caso de Teste e Campos Restritos de Resultado de Execução de Teste. É lido da função global do usuário; uma função dada em um único projeto não a concede e administradores de projeto não a obtêm automaticamente."
+      },
+      "areas": {
+        "TestCaseRepository": "## Repositório de Casos de Teste\n- **Adicionar/Editar**: criar, editar, copiar e mover casos de teste e pastas, incluindo as etapas de um caso, valores de campo, tags, links e problemas. Também importar ou gerar casos e solicitar uma revisão de um caso.\n- **Excluir**: excluir casos de teste do repositório.\n- **Aprovar**: pode ser escolhido como revisor para casos de teste e decidir suas solicitações de revisão. Administradores de projeto também precisam disso.",
+        "TestCaseRestrictedFields": "## Campos Restritos de Caso de Teste\n- **Adicionar/Editar**: alterar o valor dos campos de caso marcados como Restritos. Sem isso, esses campos são somente leitura.\n- **Ler Sensível**: ver os valores reais de parâmetros sensíveis no conjunto de dados de um caso; caso contrário, eles são mascarados. É lido da função global do usuário; uma função dada em um único projeto não a concede.",
+        "SharedSteps": "## Etapas Compartilhadas\n- **Adicionar/Editar**: criar e editar grupos de etapas compartilhadas e suas etapas, e os conjuntos de dados de casos de teste parametrizados, incluindo as linhas de parâmetro próprias de um caso.\n- **Excluir**: excluir grupos de etapas compartilhadas, suas etapas e conjuntos de dados compartilhados.\n\nQualquer um deles mostra a página Etapas Compartilhadas no menu do projeto.",
+        "Tags": "## Tags\n- **Adicionar/Editar**: criar uma nova tag ao etiquetar um item.\n\nColocar tags existentes em um item precisa de Adicionar/Editar na própria área do item. Renomear e excluir tags é para administradores do sistema.",
+        "TestRuns": "## Execuções de Teste\n- **Adicionar/Editar**: criar e editar execuções de teste, adicionar e atribuir casos, bloquear a composição de uma execução, importar resultados automatizados, vincular problemas e solicitar uma revisão de uma execução.\n- **Excluir**: excluir execuções de teste.\n- **Concluir**: concluir uma execução de teste.\n- **Aprovar**: pode ser escolhido como revisor para execuções de teste e decidir suas solicitações de revisão. Administradores de projeto também precisam disso.\n\nO criador de uma execução sempre pode editar e excluir sua própria execução.",
+        "ClosedTestRuns": "## Execuções de Teste Concluídas\n- **Excluir**: excluir uma execução de teste concluída de sua própria página.",
+        "TestRunResults": "## Resultados de Execução de Teste\n- **Adicionar/Editar**: registrar e editar resultados e resultados de etapas, definir o status de um caso em uma execução e vincular problemas a um resultado.\n- **Excluir**: excluir um resultado da caixa de diálogo Editar Resultado.\n\nO criador de uma execução e o responsável por um caso podem registrar resultados sem isso. Resultados de uma execução concluída não podem ser alterados e edições seguem a janela de edição de resultado do projeto.",
+        "TestRunResultRestrictedFields": "## Campos Restritos de Resultado de Execução de Teste\n- **Adicionar/Editar**: preencher campos de resultado marcados como Restritos ao adicionar ou editar um resultado.\n- **Ler Sensível**: ver os valores reais de parâmetros sensíveis no lado da execução: valores de iteração, a matriz e sua exportação, e o texto de problema preenchido previamente a partir de uma iteração com falha. É lido da função global do usuário; uma função dada em um único projeto não a concede.",
+        "AutomatedExecution": "## Execução Automatizada\n- **Adicionar/Editar**: iniciar, tentar novamente e cancelar execuções automatizadas em um provedor de CI.\n\nFunciona junto com **Resultados de Execução de Teste** Adicionar/Editar; iniciar um do repositório também precisa de **Execuções de Teste** Adicionar/Editar. Importar resultados automatizados precisa apenas de **Execuções de Teste** Adicionar/Editar. Destinos de execução são gerenciados por administradores de projeto.",
+        "FailurePatterns": "## Padrões de Falha\n- **Adicionar/Editar**: definir ou limpar a causa raiz de um padrão ou solicitar uma ao IA, resolver, ignorar ou reabrir, editar suas notas, vincular e desvinculat problemas e quarentena ou liberar seus casos de teste.\n\nQualquer pessoa com acesso ao projeto pode ver seus padrões de falha. Administradores de projeto gerenciam as configurações de Padrões de Falha.",
+        "Sessions": "## Sessões\n- **Adicionar/Editar**: criar e editar sessões, vincular problemas e solicitar uma revisão de uma sessão.\n- **Excluir**: excluir sessões.\n- **Concluir**: concluir uma sessão.\n- **Aprovar**: pode ser escolhido como revisor para sessões e decidir suas solicitações de revisão. Administradores de projeto também precisam disso.\n\nO criador de uma sessão sempre pode editar e excluir sua própria sessão.",
+        "ClosedSessions": "## Sessões Concluídas\n- **Excluir**: excluir uma sessão concluída de sua própria página.",
+        "SessionResults": "## Resultados de Sessão\n- **Adicionar/Editar**: adicionar e editar resultados em uma sessão e vincular problemas a eles.\n- **Excluir**: excluir um resultado enquanto a sessão está aberta.\n\nO autor de um resultado sempre pode editar e excluir o seu próprio.",
+        "SessionsRestrictedFields": "## Campos Restritos de Sessões\n- **Adicionar/Editar**: preencher campos de resultado marcados como Restritos ao registrar ou editar um resultado de sessão.",
+        "Milestones": "## Marcos\n- **Adicionar/Editar**: criar e editar marcos, e vincular ou desvinculat problemas em um marco.\n- **Excluir**: excluir um marco.\n\nConcluir um marco é para administradores de projeto.",
+        "Documentation": "## Documentação\n- **Adicionar/Editar**: editar a página Documentação do projeto.\n\nTodos com acesso ao projeto podem lê-la.",
+        "Issues": "## Problemas\n- **Adicionar/Editar**: restaurar um problema que você excluiu da sua Lixeira.\n\nCriar um problema ou vincular um não usa esta área: precisa de Adicionar/Editar no item ao qual o problema está anexado, como um caso de teste, uma execução, uma sessão ou um resultado.",
+        "Reporting": "## Relatórios\n- **Adicionar/Editar**: abrir a página Relatórios do projeto, salvar ou compartilhar um relatório congelado, capturar instantâneos de rastreabilidade de requisitos e gerar o relatório de Candidatos à Automação.\n- **Excluir**: excluir instantâneos de rastreabilidade e de Candidatos à Automação salvos. Também abre a página Relatórios.",
+        "Alerts": "## Alertas\n- **Adicionar/Editar**: criar alertas no projeto e editar, pausar e excluir os que você criou.\n\nQualquer pessoa pode seguir ou deixar um alerta que pode ver. Administradores de projeto gerenciam cada alerta e as inscrições de outros usuários.",
+        "Settings": "## Administração de Projeto\n- **Adicionar/Editar**: torna esta uma função de administrador de projeto. Em um projeto onde um usuário o mantém, ele obtém Adicionar/Editar, Excluir e Concluir em cada outra área, exceto **Controle de Acesso do Projeto**, vê as páginas de Configurações do projeto e log de auditoria e gerencia suas integrações, webhooks, links compartilhados e alertas.\n- **Excluir**: remover uma integração do projeto.\n\nNão inclui **Aprovar**, **Ler Sensível** ou **Controle de Acesso do Projeto**.",
+        "ProjectAccessControl": "## Controle de Acesso do Projeto\n**Adicionar/Editar** permite que a função altere quem pode acessar um projeto onde um usuário a mantém: adicionar um usuário existente, definir a função de um usuário ou grupo lá e removê-los, na página **Configurações > Acesso** do projeto.\n\n- Aplica-se apenas em projetos onde o usuário mantém esta função. Administradores de projeto também precisam disso.\n- Não pode distribuir uma função que inclua **Administração de Projeto** ou **Controle de Acesso do Projeto**, alterar acesso que tenha uma, ou adicionar ou remover um administrador de projeto do sistema. Essas exigem um administrador do sistema.\n- Não alcança o acesso padrão do projeto, funções, membros de grupos ou acesso de sistema dos usuários."
       }
     },
     "group": {

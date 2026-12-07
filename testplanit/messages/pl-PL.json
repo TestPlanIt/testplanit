@@ -2425,7 +2425,19 @@
       },
       "access": {
         "editButton": "Edytuj dostęp do projektu",
-        "adminOnlyNote": "Tylko administratorzy systemowi mogą modyfikować dostęp do projektu."
+        "adminOnlyNote": "Dostęp do projektu jest zmieniany przez Administratorów Systemu i przez użytkowników, których rola w tym projekcie przyznaje Kontrolę Dostępu Projektu.",
+        "saveError": "Nie można było zapisać niektórych zmian dostępu do projektu.",
+        "lockedRow": "Tylko Administrator Systemu może zmienić ten dostęp.",
+        "sourceColumn": "Dostęp Od",
+        "sourceUserOverride": "Przesłonięcie Użytkownika",
+        "usersTabNote": "Tutaj wyświetlani są tylko użytkownicy dodani bezpośrednio do tego projektu. Wszyscy pozostali otrzymują dostęp poprzez grupę lub domyślny dostęp projektu; lista na stronie Dostęp pokazuje ich wszystkich.",
+        "sourceHelp": {
+          "userOverride": "Ustawienie wprowadzone dla tego użytkownika w tym projekcie. Przesłania to, co przyznałyby im ich grupy i domyślny dostęp projektu.",
+          "group": "Ten użytkownik nie ma własnego ustawienia w tym projekcie. Ich rola tutaj pochodzi z grupy {group}.",
+          "projectDefault": "Ani ten użytkownik, ani żadna z jego grup nie ma ustawienia w tym projekcie. Domyślny dostęp projektu decyduje o ich roli.",
+          "systemAdmin": "Administrator systemu ma pełny dostęp do każdego projektu, niezależnie od tego, co jest tutaj ustawione.",
+          "systemProjectAdmin": "Administrator projektu systemu, który jest członkiem tego projektu, ma do niego pełny dostęp."
+        }
       }
     },
     "matrix": {
@@ -5743,13 +5755,9 @@
       "edit": {
         "title": "Edytuj projekt",
         "labels": {
-          "groupProjectAccess": "Dostęp do projektu grupowego",
           "groupPermissions": "Uprawnienia grupy",
-          "userPermissions": "Uprawnienia użytkownika",
-          "noEffect": "Brak efektu",
-          "access": {
-            "effectiveAccess": "Skuteczny dostęp"
-          },
+          "membersGet": "Członkowie otrzymują",
+          "noAccessFromGroup": "Brak dostępu z tej grupy",
           "accessHints": {
             "noAccess": "Użytkownicy nie będą mieli dostępu do tego projektu, dopóki nie otrzymają na to wyraźnej zgody poprzez bezpośrednie przypisanie lub członkostwo w grupie.",
             "globalRole": "Wszyscy użytkownicy z dostępem do witryny mogą przeglądać ten projekt. Ich uprawnienia są określone przez globalnie przypisaną rolę.",
@@ -6271,7 +6279,7 @@
       "description": "Zdefiniuj, jakie działania mogą wykonywać użytkownicy, przełączając uprawnienia dla każdego obszaru aplikacji.",
       "confirmDefaultDescription": "Czy na pewno chcesz ustawić tę rolę jako domyślną?",
       "defaultWarning": "Nowi użytkownicy będą domyślnie przypisywani do tej roli.",
-      "defaultLockedDescription": "Aby zmienić wartość domyślną, edytuj inną rolę i ustaw ją jako domyślną.",
+      "defaultLockedDescription": "Ta rola jest domyślna, więc przełącznik jest zablokowany. Możesz nadal edytować wszystko inne tutaj. Aby uczynić inną rolę domyślną, edytuj tę rolę i włącz Domyślna.",
       "filterPlaceholder": "Filtruj role...",
       "add": {
         "button": "Dodaj rolę",
@@ -6284,6 +6292,9 @@
         "title": "Edytuj rolę",
         "permissionsTitle": "Uprawnienia",
         "areaHeader": "Obszar zastosowania"
+      },
+      "permissionGroups": {
+        "planning": "Planowanie i Raportowanie"
       },
       "delete": {
         "title": "Usuń rolę",
@@ -6514,7 +6525,7 @@
       "confirmDefaultDescription": "Czy na pewno chcesz ustawić ten typ kamienia milowego jako domyślny?",
       "warning": "Ten typ kamienia milowego zostanie dodany do wszystkich projektów.",
       "defaultLockedTitle": "Domyślny typ kamienia milowego",
-      "defaultLockedDescription": "Aby zmienić wartość domyślną, edytuj inny typ kamienia milowego i ustaw go jako domyślny.",
+      "defaultLockedDescription": "Ten typ kamienia milowego jest domyślny, więc przełącznik jest zablokowany. Możesz nadal edytować wszystko inne tutaj. Aby uczynić inny typ kamienia milowego domyślnym, edytuj go i włącz Domyślny.",
       "wizard": {
         "selectProjects": "Wybierz projekty",
         "createMilestone": "Utwórz kamień milowy",
@@ -8144,7 +8155,8 @@
       "Issues": "Problemy",
       "Reporting": "Raportowanie",
       "Settings": "Administracja projektu",
-      "Alerts": "Alerty"
+      "Alerts": "Alerty",
+      "ProjectAccessControl": "Kontrola Dostępu Projektu"
     },
     "WorkflowType": {
       "NOT_STARTED": "Nie rozpoczęto",
@@ -8239,7 +8251,7 @@
     "projectParameters": "## Parametry przypadków testowych\nSkonfiguruj testowanie sterowane danymi dla tego projektu — nazwy właściwości iteracji JUnit dla importowanych wyników oraz wielokrotnego użytku zestawy danych dla przypadków parametryzowanych.",
     "projectAdvanced": "## Zaawansowane\nUstawienia dla poszczególnych projektów, pogrupowane na Ogólny, Recenzje, Przebiegi testowe i Wyniki. Otwórz ? ustawienia, aby dowiedzieć się, co robi. Przełączniki zapisują się natychmiast po zmianie; kod projektu i ustawienia okna czasowego zapisują się za pomocą własnego przycisku Zapisz.",
     "projectShares": "## Zarządzaj udostępnianiem\nUdostępnialne łącza do raportów tego projektu, z których każde ma własny poziom dostępu — publiczny, wymagający logowania lub chroniony hasłem. Cofnięcie łącza odcina do niego dostęp.",
-    "projectAccess": "## Dostęp\nKażdy użytkownik, który może otworzyć ten projekt, oraz rola, która decyduje o tym, co może tutaj robić. Rola użytkownika pochodzi z jego ustawienia dostępu do projektu, grupy, do której należy, lub domyślnego dostępu projektu, w tej kolejności. Administratorzy systemu i administratorzy projektów mają pełny dostęp niezależnie od roli. Dostęp jest zmieniany przez administratora w sekcji Administracja › Projekty › Edytuj projekt.",
+    "projectAccess": "## Dostęp\nKażdy użytkownik, który może otworzyć ten projekt, i rola, która określa, co może tutaj robić. Rola użytkownika pochodzi z jego własnego ustawienia dostępu do projektu, grupy, do której należy, lub domyślnego dostępu projektu, w tej kolejności. Kolumna **Dostęp Od** mówi, które z nich się stosuje: **Przesłonięcie Użytkownika** dla ustawienia wprowadzonego dla tego użytkownika w tym projekcie, nazwa grupy lub **Domyślny Dostęp Projektu**. Administratorzy systemu i administratorzy projektów mają pełny dostęp niezależnie od roli. Dostęp jest zmieniany tutaj przez administratora systemu lub użytkownika, którego rola w tym projekcie przyznaje Kontrolę Dostępu Projektu. Tylko administrator systemu przydziela role, które obejmują Administrację Projektu lub Kontrolę Dostępu Projektu, zmienia dostęp administratora projektu lub zmienia domyślny dostęp projektu.",
     "groups": "## Grupy\nGrupy umożliwiają przypisywanie dostępu do projektów i ról wielu użytkownikom jednocześnie. Dodawaj członków bezpośrednio lub mapuj grupę od dostawcy tożsamości.",
     "roles": "## Role\nRole kontrolują, co użytkownicy mogą robić — każda z nich przełącza uprawnienia dla poszczególnych obszarów aplikacji. Przypisz rolę użytkownikom bezpośrednio lub jako domyślną dla projektu.",
     "sso": "## Uwierzytelnianie\nZarządzaj sposobem logowania użytkowników oraz możliwością rejestracji nowych kont.",
@@ -8391,11 +8403,34 @@
       "name": "## Nazwa roli\nJasna, zwięzła, opisowa nazwa lub słowo(a) kluczowe używane we wszystkich projektach.\n\n— Pomaga członkom zespołu szybko znaleźć powiązane przypadki testowe, przebiegi testów i sesje.",
       "isDefault": "## Rola domyślna\nWskazuje, czy ta rola jest domyślna dla Twojego projektu.\n\n— Rola domyślna jest wstępnie wybrana dla nowych użytkowników.\n— Można ją zmienić w dowolnym momencie.",
       "permissions": {
-        "canAddEdit": "## Dodaj/Edytuj\nWskazuje, czy ta rola może dodawać i edytować powiązany obszar aplikacji.\n\n- **Automatyczne wykonanie** przyznaje prawo do uruchamiania, ponownego próbowania i anulowania automatycznych wykonań u dostawcy CI. Rejestrowanie wyników nadal wymaga **Wyniki przebiegów testowych** Dodaj/Edytuj, a uruchomienie z repozytorium wymaga również **Przebiegi testowe** Dodaj/Edytuj, ponieważ tworzy lub rozszerza przebieg.\n- **Wzorce awarii** przyznaje prawo do ustawiania lub czyszczenia przyczyny głównej wzorca awarii lub proszenia o nią sztuczną inteligencję, rozwiązywania, ignorowania lub ponownego otwierania go, edytowania jego notatek, linkowania i odlinkowania problemów oraz kwarantanny lub zwolnienia jego przypadków testowych. Każdy mający dostęp do projektu może zobaczyć jego wzorce awarii; administratorzy projektów zarządzają ustawieniami Wzorców awarii.\n- **Alerty** przyznaje prawo do tworzenia alertów w projekcie i edytowania, wstrzymywania i usuwania utworzonych alertów. Administratorzy projektów zarządzają każdym alertem i subskrypcjami innych użytkowników; każdy może śledzić lub opuścić alert.",
-        "canDelete": "## Usuń\nWskazuje, czy ta rola może usunąć powiązany obszar aplikacji.",
+        "canAddEdit": "## Dodawanie/Edycja\nUmożliwia tej roli dodawanie i edycję w obszarze aplikacji. Pomoc w każdym wierszu mówi dokładnie, co to obejmuje.",
+        "canDelete": "## Usuwanie\nUmożliwia tej roli usuwanie w obszarze aplikacji. Pomoc w każdym wierszu mówi dokładnie, co to obejmuje.",
         "canClose": "## Zamknij\nWskazuje, czy ta rola może zamknąć powiązany obszar aplikacji.",
         "canApprove": "## Zatwierdź\nWskazuje, czy ta rola może zatwierdzać prośby o recenzję dla powiązanego obszaru aplikacji. Dotyczy tylko repozytorium przypadków testowych, przebiegów testów i sesji.",
-        "canReadSensitive": "## Odczyt poufnych\nWskazuje, czy ta rola może wyświetlać poufne wartości parametrów podczas odczytu danych z pól zastrzeżonych. Bez tego nadania poufne wartości są wyświetlane jako ●●●●●● w wierszach zestawu danych i komórkach iteracji oraz jako [USUNIĘTO] w treściach wstępnie wypełnianych zgłoszeń i eksportach CSV. Dotyczy tylko pól zastrzeżonych przypadków testowych i pól zastrzeżonych wyników przebiegów testowych."
+        "canReadSensitive": "## Odczyt poufnych\nWskazuje, czy ta rola może wyświetlać wartości parametrów poufnych podczas odczytywania danych pól ograniczonych. Bez tego przyznania wartości poufne są renderowane jako ●●●●●● w wierszach zestawu danych i komórkach iteracji oraz jako [REDACTED] w treściach wstępnego wypełniania problemów i eksportach CSV. Ma zastosowanie tylko do Pól Ograniczonych Przypadków Testowych i Pól Ograniczonych Wyników Przebiegów Testowych. Jest odczytywany z globalnej roli użytkownika; rola przyznana w jednym projekcie nie przyznaje jej, a administratorzy projektów jej automatycznie nie otrzymują."
+      },
+      "areas": {
+        "TestCaseRepository": "## Repozytorium Przypadków Testowych\n- **Dodawanie/Edycja**: tworzenie, edycję, kopiowanie i przenoszenie przypadków testowych i folderów, łącznie z krokami przypadku, wartościami pól, tagami, linkami i problemami. Również importowanie lub generowanie przypadków i żądanie przeglądu przypadku.\n- **Usuwanie**: usuwanie przypadków testowych z repozytorium.\n- **Zatwierdzanie**: może być wybrana jako recenzent przypadków testowych i decydować o ich żądaniach przeglądu. Administratorzy projektów również go potrzebują.",
+        "TestCaseRestrictedFields": "## Pola Ograniczone Przypadków Testowych\n- **Dodawanie/Edycja**: zmiana wartości pól przypadku oznaczonych jako Ograniczone. Bez tego pola te są tylko do odczytu.\n- **Odczyt Poufnych**: zobacz rzeczywiste wartości parametrów poufnych w zestawie danych przypadku; w przeciwnym razie są maskowane. Jest odczytywany z globalnej roli użytkownika; rola przyznana w jednym projekcie nie przyznaje jej.",
+        "SharedSteps": "## Wspólne Kroki\n- **Dodawanie/Edycja**: tworzenie i edycję grup wspólnych kroków i ich kroków oraz zestawów danych sparametryzowanych przypadków testowych, łącznie z wierszami parametrów własnych przypadku.\n- **Usuwanie**: usuwanie grup wspólnych kroków, ich kroków i wspólnych zestawów danych.\n\nKażdy z nich wyświetla stronę Wspólne Kroki w menu projektu.",
+        "Tags": "## Tagi\n- **Dodawanie/Edycja**: tworzenie nowego tagu podczas tagowania elementu.\n\nUmieszczenie istniejących tagów na elemencie wymaga Dodawania/Edycji w jego własnym obszarze. Zmiana nazwy i usuwanie tagów jest dla administratorów systemu.",
+        "TestRuns": "## Przebiegi Testowe\n- **Dodawanie/Edycja**: tworzenie i edycję przebiegów testowych, dodawanie i przydzielanie przypadków, blokowanie składu przebiegu, importowanie zautomatyzowanych wyników, łączenie problemów i żądanie przeglądu przebiegu.\n- **Usuwanie**: usuwanie przebiegów testowych.\n- **Ukończenie**: ukończenie przebiegu testowego.\n- **Zatwierdzanie**: może być wybrana jako recenzent przebiegów testowych i decydować o ich żądaniach przeglądu. Administratorzy projektów również go potrzebują.\n\nTwórca przebiegu zawsze może edytować i usuwać swój własny przebieg.",
+        "ClosedTestRuns": "## Zamknięte Przebiegi Testowe\n- **Usuwanie**: usuwanie ukończonego przebiegu testowego z jego własnej strony.",
+        "TestRunResults": "## Wyniki Przebiegów Testowych\n- **Dodawanie/Edycja**: rejestrowanie i edycja wyników i wyników kroków, ustawianie statusu przypadku w przebiegu i łączenie problemów z wynikiem.\n- **Usuwanie**: usuwanie wyniku z okna dialogowego Edytuj Wynik.\n\nTwórca przebiegu i osoba przydzielona do przypadku mogą rejestrować wyniki bez niego. Wyniki ukończonego przebiegu nie mogą być zmieniane, a edycje podlegają oknu edycji wyniku projektu.",
+        "TestRunResultRestrictedFields": "## Pola Ograniczone Wyników Przebiegów Testowych\n- **Dodawanie/Edycja**: wypełnianie pól wyników oznaczonych jako Ograniczone podczas dodawania lub edycji wyniku.\n- **Odczyt Poufnych**: zobacz rzeczywiste wartości parametrów poufnych po stronie przebiegu: wartości iteracji, macierz i jej eksport oraz tekst problemu wstępnie wypełniony z nieudanej iteracji. Jest odczytywany z globalnej roli użytkownika; rola przyznana w jednym projekcie nie przyznaje jej.",
+        "AutomatedExecution": "## Zautomatyzowane Wykonanie\n- **Dodawanie/Edycja**: uruchamianie, ponowienie próby i anulowanie zautomatyzowanych wykonań dostawcy CI.\n\nDziała razem z **Wyniki Przebiegów Testowych** Dodawanie/Edycja; uruchomienie jednego z repozytorium wymaga również **Przebiegi Testowe** Dodawanie/Edycja. Importowanie zautomatyzowanych wyników wymaga tylko **Przebiegi Testowe** Dodawanie/Edycja. Cele wykonania są zarządzane przez administratorów projektów.",
+        "FailurePatterns": "## Wzorce Błędów\n- **Dodawanie/Edycja**: ustawienie lub wyczyszczenie głównej przyczyny wzorca lub poproszenie AI o nią, rozwiązanie, zignorowanie lub ponowne otwarcie, edycja jego notatek, łączenie i rozłączanie problemów, oraz poddanie kwarantannie lub zwolnienie jego przypadków testowych.\n\nKażdy z dostępem do projektu może zobaczyć jego wzorce błędów. Administratorzy projektów zarządzają ustawieniami Wzorców Błędów.",
+        "Sessions": "## Sesje\n- **Dodawanie/Edycja**: tworzenie i edycję sesji, łączenie problemów i żądanie przeglądu sesji.\n- **Usuwanie**: usuwanie sesji.\n- **Ukończenie**: ukończenie sesji.\n- **Zatwierdzanie**: może być wybrana jako recenzent sesji i decydować o ich żądaniach przeglądu. Administratorzy projektów również go potrzebują.\n\nTwórca sesji zawsze może edytować i usuwać swoją własną sesję.",
+        "ClosedSessions": "## Zamknięte Sesje\n- **Usuwanie**: usuwanie ukończonej sesji z jej własnej strony.",
+        "SessionResults": "## Wyniki Sesji\n- **Dodawanie/Edycja**: dodawanie i edycja wyników w sesji i łączenie problemów z nimi.\n- **Usuwanie**: usuwanie wyniku, gdy sesja jest otwarta.\n\nAutor wyniku zawsze może edytować i usuwać swój własny.",
+        "SessionsRestrictedFields": "## Pola Ograniczone Sesji\n- **Dodawanie/Edycja**: wypełnianie pól wyników oznaczonych jako Ograniczone podczas rejestrowania lub edycji wyniku sesji.",
+        "Milestones": "## Kamienie Milowe\n- **Dodawanie/Edycja**: tworzenie i edycję kamieni milowych, oraz łączenie lub rozłączanie problemów na kamieniu milowym.\n- **Usuwanie**: usuwanie kamienia milowego.\n\nUkończenie kamienia milowego jest dla administratorów projektów.",
+        "Documentation": "## Dokumentacja\n- **Dodawanie/Edycja**: edycja strony Dokumentacja projektu.\n\nKażdy z dostępem do projektu może ją przeczytać.",
+        "Issues": "## Problemy\n- **Dodawanie/Edycja**: przywrócenie problemu, który usunąłeś z Kosza.\n\nTworzenie problemu lub łączenie jednego nie wykorzystuje tego obszaru: wymaga Dodawania/Edycji na elemencie, do którego jest dołączony problem, takim jak przypadek testowy, przebieg, sesja lub wynik.",
+        "Reporting": "## Raportowanie\n- **Dodawanie/Edycja**: otwarcie strony Raporty projektu, zapisanie lub udostępnienie zamrożonego raportu, przechwycenie migawek śledzenia wymagań i wygenerowanie raportu Kandydaci do Automatyzacji.\n- **Usuwanie**: usuwanie zapisanych migawek śledzenia i Kandydatów do Automatyzacji. Otwiera również stronę Raporty.",
+        "Alerts": "## Alerty\n- **Dodawanie/Edycja**: tworzenie alertów w projekcie, oraz edycja, wstrzymanie i usuwanie utworzonych przez Ciebie.\n\nKażdy może śledzić lub opuścić alert, który może zobaczyć. Administratorzy projektów zarządzają każdym alertem i subskrypcjami innych użytkowników.",
+        "Settings": "## Administracja Projektu\n- **Dodawanie/Edycja**: czyni tę rolę rolą administratora projektu. W projekcie, gdzie użytkownik ją posiada, otrzymuje Dodawanie/Edycja, Usuwanie i Ukończenie na każdym innym obszarze oprócz **Kontrola Dostępu Projektu**, widzi strony Ustawienia projektu i dziennik inspekcji oraz zarządza jego integracjami, webhookami, linkami udostępniającymi i alertami.\n- **Usuwanie**: usuwanie integracji z projektu.\n\nNie obejmuje **Zatwierdzania**, **Odczyt Poufnych** ani **Kontrola Dostępu Projektu**.",
+        "ProjectAccessControl": "## Kontrola Dostępu Projektu\n**Dodawanie/Edycja** pozwala roli zmieniać, kto ma dostęp do projektu, gdzie użytkownik ją posiada: dodać istniejącego użytkownika, ustawić rolę użytkownika lub grupy tam, i usunąć ich, na stronie Ustawienia > Dostęp projektu.\n\n- Ma zastosowanie tylko w projektach, gdzie użytkownik posiada tę rolę. Administratorzy projektów również jej potrzebują.\n- Nie może przydzielić roli, która obejmuje **Administracja Projektu** lub **Kontrola Dostępu Projektu**, zmienić dostęp, który ją zawiera, lub dodać lub usunąć administratora projektu systemu. Te czynności wymagają administratora systemu.\n- Nie obejmuje domyślnego dostępu projektu, ról, członków grup ani dostępu systemu użytkowników."
       }
     },
     "group": {

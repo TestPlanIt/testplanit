@@ -2425,7 +2425,19 @@
       },
       "access": {
         "editButton": "Proje Erişimini Düzenle",
-        "adminOnlyNote": "Yalnızca Sistem Yöneticileri proje erişimini değiştirebilir."
+        "adminOnlyNote": "Proje erişimi Sistem Yöneticileri ve bu projede Proje Erişim Kontrolü izni olan kullanıcılar tarafından değiştirilir.",
+        "saveError": "Bazı proje erişimi değişiklikleri kaydedilemedi.",
+        "lockedRow": "Yalnızca bir Sistem Yöneticisi bu erişimi değiştirebilir.",
+        "sourceColumn": "Erişim Kaynağı",
+        "sourceUserOverride": "Kullanıcı Geçersiz Kılması",
+        "usersTabNote": "Yalnızca doğrudan bu projeye eklenen kullanıcılar burada listelenir. Diğer herkes bir grup veya projenin varsayılan erişimi aracılığıyla erişim alır; Erişim sayfasındaki liste hepsini gösterir.",
+        "sourceHelp": {
+          "userOverride": "Bu kullanıcı için bu projede yapılan bir ayar. Gruplarının ve proje varsayılanının verebileceği şeyi geçersiz kılar.",
+          "group": "Bu kullanıcının bu projede kendi ayarı yoktur. Rollerini burada {group} grubundan alırlar.",
+          "projectDefault": "Ne bu kullanıcının ne de onların gruplarının bu projede bir ayarı yoktur. Projenin varsayılan erişimi rollerini belirler.",
+          "systemAdmin": "Bir sistem yöneticisinin her projeye tam erişimi vardır, burada ne ayarlanmış olursa olsun.",
+          "systemProjectAdmin": "Bu projenin üyesi olan bir sistem projesi yöneticisinin bu projeye tam erişimi vardır."
+        }
       }
     },
     "matrix": {
@@ -5743,13 +5755,9 @@
       "edit": {
         "title": "Projeyi Düzenle",
         "labels": {
-          "groupProjectAccess": "Grup Projesi Erişimi",
           "groupPermissions": "Grup İzinleri",
-          "userPermissions": "Kullanıcı İzinleri",
-          "noEffect": "Etkisi Yok",
-          "access": {
-            "effectiveAccess": "Etkin Erişim"
-          },
+          "membersGet": "Üyeler alır",
+          "noAccessFromGroup": "Bu gruptan erişim yok",
           "accessHints": {
             "noAccess": "Kullanıcılar, doğrudan atama veya grup üyeliği yoluyla açıkça izin verilmedikçe bu projeye erişemezler.",
             "globalRole": "Siteye erişim izni olan tüm kullanıcılar bu projeyi görüntüleyebilir. İzinleri, kendilerine atanan genel role göre belirlenir.",
@@ -6271,7 +6279,7 @@
       "description": "Her uygulama alanı için izinleri değiştirerek kullanıcıların hangi eylemleri gerçekleştirebileceğini tanımlayın.",
       "confirmDefaultDescription": "Bu rolü varsayılan olarak ayarlamak istediğinizden emin misiniz?",
       "defaultWarning": "Yeni kullanıcılara varsayılan olarak bu rol atanacaktır.",
-      "defaultLockedDescription": "Varsayılanı değiştirmek için farklı bir Rolü düzenleyin ve onu varsayılan olarak ayarlayın.",
+      "defaultLockedDescription": "Bu rol varsayılan olduğu için anahtar kilitli. Yine de buradaki diğer her şeyi düzenleyebilirsiniz. Başka bir rolü varsayılan yapmak için, o rolü düzenleyin ve Varsayılan'ı açın.",
       "filterPlaceholder": "Filtreleme rolleri...",
       "add": {
         "button": "Rol Ekle",
@@ -6284,6 +6292,9 @@
         "title": "Rolü Düzenle",
         "permissionsTitle": "İzinler",
         "areaHeader": "Uygulama Alanı"
+      },
+      "permissionGroups": {
+        "planning": "Planlama ve Raporlama"
       },
       "delete": {
         "title": "Rolü Sil",
@@ -6514,7 +6525,7 @@
       "confirmDefaultDescription": "Bu kilometre taşı türünü varsayılan olarak ayarlamak istediğinizden emin misiniz?",
       "warning": "Bu kilometre taşı türü tüm projelere eklenecektir.",
       "defaultLockedTitle": "Varsayılan Kilometre Taşı Türü",
-      "defaultLockedDescription": "Varsayılanı değiştirmek için farklı bir Kilometre Taşı Türünü düzenleyin ve onu varsayılan olarak ayarlayın.",
+      "defaultLockedDescription": "Bu kilometre taşı türü varsayılan olduğu için anahtar kilitli. Yine de buradaki diğer her şeyi düzenleyebilirsiniz. Başka bir kilometre taşı türünü varsayılan yapmak için, onu düzenleyin ve Varsayılan'ı açın.",
       "wizard": {
         "selectProjects": "Projeleri Seç",
         "createMilestone": "Dönüm Noktası Oluştur",
@@ -8144,7 +8155,8 @@
       "Issues": "Sorunlar",
       "Reporting": "Raporlama",
       "Settings": "Proje Yönetimi",
-      "Alerts": "Uyarılar"
+      "Alerts": "Uyarılar",
+      "ProjectAccessControl": "Proje Erişim Kontrolü"
     },
     "WorkflowType": {
       "NOT_STARTED": "Başlamadı",
@@ -8239,7 +8251,7 @@
     "projectParameters": "## Test Senaryosu Parametreleri\nBu projenin veri odaklı testini yapılandırın — içe aktarılan sonuçlar için JUnit yineleme özellik adları ve parametreli senaryolar için yeniden kullanılabilir veri kümeleri.",
     "projectAdvanced": "## Gelişmiş\nProje başına ayarlar, Genel, İncelemeler, Test çalışmaları ve Sonuçlar halinde gruplandırılmıştır. Bir ayarın ne yaptığını öğrenmek için ? işaretini açın. Anahtarlar değiştikçe hemen kaydedilir; proje kodu ve zaman penceresi ayarları kendi Kaydet düğmesiyle kaydedilir.",
     "projectShares": "## Paylaşımları Yönet\nBu projenin raporlarına, her biri kendi erişim düzeyine sahip — herkese açık, oturum açma gerektiren veya parola korumalı — paylaşılabilir bağlantılar. Bir bağlantıyı iptal etmek erişimini keser.",
-    "projectAccess": "## Erişim\nBu projeyi açabilen her kullanıcı ve burada neler yapabileceklerini belirleyen rol. Bir kullanıcının rolü, kendi proje erişim ayarından, ait olduğu bir gruptan veya projenin varsayılan erişiminden gelir (bu sırayla). Sistem yöneticileri ve proje yöneticileri rolünden bağımsız olarak tam erişime sahiptir. Erişim, Yönetim › Projeler › Projeyi Düzenle altında bir yönetici tarafından değiştirilir.",
+    "projectAccess": "## Erişim\nBu projeyi açabilen ve yaptıklarını belirleyen role sahip her kullanıcı. Bir kullanıcının rolü kendi proje erişim ayarından, ait olduğu bir gruptan veya projenin varsayılan erişiminden, bu sırayla gelir. **Erişim Kaynağı** sütunu bunlardan hangisinin geçerli olduğunu söyler: o kullanıcı için bu projede yapılan bir ayar için **Kullanıcı Geçersiz Kılması**, grubun adı veya **Proje Varsayılanı**. Sistem yöneticileri ve proje yöneticileri rolden bağımsız olarak tam erişime sahiptir. Erişim buradan bir sistem yöneticisi veya bu projede Proje Erişim Kontrolü izni veren bir role sahip bir kullanıcı tarafından değiştirilir. Yalnızca bir sistem yöneticisi Proje Yönetimi veya Proje Erişim Kontrolü içeren roller verir, bir proje yöneticisinin erişimini değiştirir veya projenin varsayılan erişimini değiştirir.",
     "groups": "## Gruplar\nGruplar, birçok kullanıcıya aynı anda proje erişimi ve rolleri atamanızı sağlar. Üyeleri doğrudan ekleyin veya kimlik sağlayıcınızdan bir grup eşleyin.",
     "roles": "## Roller\nRoller, kullanıcıların neler yapabileceğini kontrol eder — her biri uygulama alanı başına izinleri açar/kapatır. Bir rolü kullanıcılara doğrudan veya proje varsayılanı olarak atayın.",
     "sso": "## Kimlik Doğrulama\nKullanıcıların nasıl oturum açacağını ve yeni hesapların kaydolup kaydolamayacağını yönetin.",
@@ -8391,11 +8403,34 @@
       "name": "## Rol Adı\nTüm projelerde kullanılan açık, özlü ve açıklayıcı bir ad veya anahtar kelime(ler).\n\n- Ekip üyelerinin ilgili test senaryolarını, test çalıştırmalarını ve oturumlarını hızlı bir şekilde bulmasına yardımcı olur.",
       "isDefault": "## Varsayılan Rol\nBu rolün projeniz için varsayılan rol olup olmadığını gösterir.\n\n- Varsayılan rol yeni kullanıcılar için önceden seçilmiştir.\n- İstediğiniz zaman değiştirilebilir.",
       "permissions": {
-        "canAddEdit": "## Ekle/Düzenle\nBu rolün ilgili uygulama alanını ekleyip düzenleyebilip düzenleme yeteneğini belirtir.\n\n- **Otomatik Yürütme** bir CI sağlayıcısında otomatik yürütmeleri başlatma, yeniden deneme ve iptal etme hakkı verir. Sonuçları kaydedilmek için yine de **Test Çalıştırması Sonuçları** Ekle/Düzenle gerekir ve depo'dan başlatmak için de **Test Çalıştırmaları** Ekle/Düzenle gerekir çünkü bir çalıştırma oluşturur veya genişletir.\n- **Başarısızlık Desenleri** bir başarısızlık deseninin temel nedenini ayarlama veya temizleme ve AI'dan isteme, çözme, yoksayma veya yeniden açma, notlarını düzenleme, sorunları bağlama ve bağlantısını kesme ve test durumlarını karantinaya alma veya serbest bırakma hakkı verir. Projeye erişimi olan herkes başarısızlık desenlerini görebilir; proje yöneticileri Başarısızlık Desenleri ayarlarını yönetir.\n- **Uyarılar** projede uyarı oluşturma ve oluşturduğunuz uyarıları düzenleme, duraklatma ve silme hakkı verir. Proje yöneticileri her uyarıyı ve diğer kullanıcıların aboneliklerini yönetir; herkes bir uyarıyı izleyebilir veya bırakabilir.",
-        "canDelete": "## Sil\nBu rolün ilgili uygulama alanını silip silemeyeceğini gösterir.",
+        "canAddEdit": "## Ekle/Düzenle\nBu role uygulama alanında ekleme ve düzenleme yapmasını sağlar. Her satırdaki yardım bunun tam olarak ne içerdiğini söyler.",
+        "canDelete": "## Sil\nBu role uygulama alanında silme yapmasını sağlar. Her satırdaki yardım bunun tam olarak ne içerdiğini söyler.",
         "canClose": "## Kapat\nBu rolün ilgili uygulama alanını kapatıp kapatamayacağını gösterir.",
         "canApprove": "## Onayla\nBu rolün ilgili uygulama alanı için inceleme isteklerini onaylayıp onaylayamayacağını gösterir. Yalnızca Test Durumu Deposu, Test Çalıştırmaları ve Oturumlar için geçerlidir.",
-        "canReadSensitive": "## Hassas Verileri Oku\nBu rolün, kısıtlı alan verilerini okurken hassas parametre değerlerini görüntüleyip görüntüleyemeyeceğini belirtir. Bu yetki olmadan, hassas değerler veri kümesi satırlarında ve yineleme hücrelerinde ●●●●●● olarak, sorun ön doldurma gövdelerinde ve CSV dışa aktarımlarında ise [REDACTED] olarak görüntülenir. Yalnızca Test Durumu Kısıtlı Alanları ve Test Çalıştırma Sonucu Kısıtlı Alanları için geçerlidir."
+        "canReadSensitive": "## Hassas bilgileri oku\nBu rolün kısıtlı alanlar verilerini okurken hassas parametre değerlerini görebilip göremeyeceğini gösterir. Bu izin olmadan, hassas değerler veri seti satırlarında ve yineleme hücrelerinde ●●●●●● olarak, sorun ön doldurma gövdelerinde ve CSV dışarı aktarmalarında [REDACTED] olarak gösterilir. Yalnızca Test Çalışması Kısıtlı Alanları ve Test Çalışması Sonucu Kısıtlı Alanları için geçerlidir. Kullanıcının küresel rolünden okunur; tek bir projede verilen bir rol bunu vermez ve proje yöneticileri bunu otomatik olarak almaz."
+      },
+      "areas": {
+        "TestCaseRepository": "## Test Çalışması Deposu\n- **Ekle/Düzenle**: test çalışmaları ve klasörleri oluşturun, düzenleyin, kopyalayın ve taşıyın; bir çalışmanın adımları, alan değerleri, etiketleri, bağlantıları ve sorunları dahil. Ayrıca çalışmaları içe aktarın veya oluşturun ve bir çalışmanın incelemesini isteyin.\n- **Sil**: depodan test çalışmalarını silin.\n- **Onayla**: test çalışmaları için gözlemci olarak seçilebilir ve bunların inceleme isteklerine karar verebilir. Proje yöneticilerinin buna ihtiyacı da vardır.",
+        "TestCaseRestrictedFields": "## Test Çalışması Kısıtlı Alanları\n- **Ekle/Düzenle**: Kısıtlı olarak işaretlenen çalışma alanlarının değerini değiştirin. Bunu olmadan bu alanlar salt okunurdur.\n- **Hassas Bilgileri Oku**: bir çalışmanın veri setindeki hassas parametrelerin gerçek değerlerini görebilir; aksi takdirde maskelenirler. Kullanıcının küresel rolünden okunur; tek bir projede verilen bir rol bunu vermez.",
+        "SharedSteps": "## Paylaşılan Adımlar\n- **Ekle/Düzenle**: paylaşılan adım grupları ve bunların adımlarını oluşturun ve düzenleyin; parametreli test çalışmalarının veri setleri, bir çalışmanın kendi parametre satırları dahil.\n- **Sil**: paylaşılan adım gruplarını, bunların adımlarını ve paylaşılan veri setlerini silin.\n\nBirisi proje menüsünde Paylaşılan Adımlar sayfasını gösterir.",
+        "Tags": "## Etiketler\n- **Ekle/Düzenle**: bir öğeyi etiketlerken yeni bir etiket oluşturun.\n\nMevcut etiketleri bir öğeye koymak, o öğenin kendi alanında Ekle/Düzenle gerektirir. Etiketleri yeniden adlandırma ve silme, sistem yöneticilerine aittir.",
+        "TestRuns": "## Test Çalışmaları\n- **Ekle/Düzenle**: test çalışmaları oluşturun ve düzenleyin, çalışmaları ekleyin ve atayın, bir çalışmanın bileşimini kilitleyin, otomatikleştirilmiş sonuçları içe aktarın, sorunları bağlayın ve bir çalışmanın incelemesini isteyin.\n- **Sil**: test çalışmalarını silin.\n- **Tamamla**: bir test çalışmasını tamamlayın.\n- **Onayla**: test çalışmaları için gözlemci olarak seçilebilir ve bunların inceleme isteklerine karar verebilir. Proje yöneticilerinin buna ihtiyacı da vardır.\n\nBir çalışmanın oluşturucusu her zaman kendi çalışmasını düzenleyebilir ve silebilir.",
+        "ClosedTestRuns": "## Kapalı Test Çalışmaları\n- **Sil**: tamamlanan bir test çalışmasını kendi sayfasından silin.",
+        "TestRunResults": "## Test Çalışması Sonuçları\n- **Ekle/Düzenle**: sonuçları ve adım sonuçlarını kaydedin ve düzenleyin, bir çalışmanın durumunu bir çalışmada ayarlayın ve sonuçlara sorunları bağlayın.\n- **Sil**: Sonucu Düzenle iletişim kutusundan bir sonuç silin.\n\nBir çalışmanın oluşturucusu ve bir çalışmanın atanmış kişi bunu olmadan sonuçları kaydedebilir. Tamamlanan bir çalışmanın sonuçları değiştirilemez ve düzenlemeler projenin sonuç düzenleme penceresini takip eder.",
+        "TestRunResultRestrictedFields": "## Test Çalışması Sonucu Kısıtlı Alanları\n- **Ekle/Düzenle**: bir sonuç eklerken veya düzenlerken Kısıtlı olarak işaretlenen sonuç alanlarını doldurun.\n- **Hassas Bilgileri Oku**: çalışma tarafındaki hassas parametrelerin gerçek değerlerini görebilir: yineleme değerleri, matris ve dışa aktarması, başarısız bir yinelemeden ön doldurulmuş sorun metni. Kullanıcının küresel rolünden okunur; tek bir projede verilen bir rol bunu vermez.",
+        "AutomatedExecution": "## Otomatikleştirilmiş Yürütme\n- **Ekle/Düzenle**: bir CI sağlayıcısında otomatikleştirilmiş yürütmeleri başlatın, yeniden deneyin ve iptal edin.\n\nBunun **Test Çalışması Sonuçları** Ekle/Düzenle ile çalışır; depodan bir başlatmak ayrıca **Test Çalışmaları** Ekle/Düzenle gerektirir. Otomatikleştirilmiş sonuçları içe aktarmak yalnızca **Test Çalışmaları** Ekle/Düzenle gerektirir. Yürütme hedefleri proje yöneticileri tarafından yönetilir.",
+        "FailurePatterns": "## Hata Desenleri\n- **Ekle/Düzenle**: bir desenin temel nedenini ayarlayın veya temizleyin ya da AI'dan bir tane isteyin, çöz, yoksay veya yeniden açın, notlarını düzenleyin, sorunları bağlayın ve bağlantısını kaldırın, test çalışmalarını karantinaya alın veya serbest bırakın.\n\nProjeye erişimi olan herkes hata desenlerini görebilir. Proje yöneticileri Hata Desenleri ayarlarını yönetir.",
+        "Sessions": "## Oturumlar\n- **Ekle/Düzenle**: oturumlar oluşturun ve düzenleyin, sorunları bağlayın ve bir oturumun incelemesini isteyin.\n- **Sil**: oturumları silin.\n- **Tamamla**: bir oturumu tamamlayın.\n- **Onayla**: oturumlar için gözlemci olarak seçilebilir ve bunların inceleme isteklerine karar verebilir. Proje yöneticilerinin buna ihtiyacı da vardır.\n\nBir oturumun oluşturucusu her zaman kendi oturumunu düzenleyebilir ve silebilir.",
+        "ClosedSessions": "## Kapalı Oturumlar\n- **Sil**: tamamlanan bir oturumu kendi sayfasından silin.",
+        "SessionResults": "## Oturum Sonuçları\n- **Ekle/Düzenle**: bir oturumda sonuçlar ekleyin ve düzenleyin ve onlara sorunları bağlayın.\n- **Sil**: oturum açıkken bir sonucu silin.\n\nBir sonucun yazarı her zaman kendi sonuçlarını düzenleyebilir ve silebilir.",
+        "SessionsRestrictedFields": "## Oturumlar Kısıtlı Alanları\n- **Ekle/Düzenle**: bir oturum sonucu kaydederken veya düzenlerken Kısıtlı olarak işaretlenen sonuç alanlarını doldurun.",
+        "Milestones": "## Kilometre Taşları\n- **Ekle/Düzenle**: kilometre taşları oluşturun ve düzenleyin; bir kilometre taşında sorunları bağlayın veya bağlantısını kaldırın.\n- **Sil**: bir kilometre taşını silin.\n\nBir kilometre taşını tamamlamak proje yöneticileri içindir.",
+        "Documentation": "## Belgelendirme\n- **Ekle/Düzenle**: projenin Belgelendirme sayfasını düzenleyin.\n\nProjeye erişimi olan herkes bunu okuyabilir.",
+        "Issues": "## Sorunlar\n- **Ekle/Düzenle**: Çöpünüzden sildiğiniz bir sorununu geri yükleyin.\n\nBir sorun oluşturmak veya bağlamak bu alanı kullanmaz: test çalışması, çalışma, oturum veya sonuç gibi sorunun bağlandığı öğede Ekle/Düzenle gerekir.",
+        "Reporting": "## Raporlama\n- **Ekle/Düzenle**: projenin Raporlar sayfasını açın, dondurulmuş bir raporu kaydedin veya paylaşın, gereksinim izlenebilirliği anlık görüntülerini yakalayın ve Otomasyon Adayları raporunu oluşturun.\n- **Sil**: kaydedilen izlenebilirlik ve Otomasyon Adayları anlık görüntülerini silin. Bu ayrıca Raporlar sayfasını açar.",
+        "Alerts": "## Uyarılar\n- **Ekle/Düzenle**: projede uyarılar oluşturun; oluşturduğunuz uyarıları düzenleyin, duraklatın ve silin.\n\nHerkes görebildiği bir uyarıyı takip edebilir veya bırakabilir. Proje yöneticileri her uyarıyı ve diğer kullanıcıların aboneliklerini yönetir.",
+        "Settings": "## Proje Yönetimi\n- **Ekle/Düzenle**: bu rolü bir proje yöneticisi rolü yapar. Bir kullanıcının bunu tuttuğu bir projede, **Proje Erişim Kontrolü** hariç diğer tüm alanlarda Ekle/Düzenle, Sil ve Tamamla alır, projenin Ayarlar sayfalarını ve denetim günlüğünü görür; entegrasyonlarını, web kancalarını, paylaşım bağlantılarını ve uyarılarını yönetir.\n- **Sil**: projeden bir entegrasyonu kaldırın.\n\nBu **Onayla**, **Hassas Bilgileri Oku** veya **Proje Erişim Kontrolü** içermez.",
+        "ProjectAccessControl": "## Proje Erişim Kontrolü\n**Ekle/Düzenle**, rolün bir kullanıcının bunu tuttuğu bir projede projeye kimin erişebileceğini değiştirebilmesini sağlar: mevcut bir kullanıcı ekleyin, bir kullanıcının veya grubun orada rolünü ayarlayın ve bunları kaldırın, projenin **Ayarlar > Erişim** sayfasında.\n\n- Bu yalnızca kullanıcının bu rolü tuttuğu projelerde geçerlidir. Proje yöneticilerinin buna ihtiyacı da vardır.\n- **Proje Yönetimi** veya **Proje Erişim Kontrolü** içeren bir rol veremez, bunlardan birini içeren erişimi değiştiremez veya sistem projesi yöneticisini ekleyemez veya kaldıramaz. Bunlar bir sistem yöneticisine ihtiyaç duyar.\n- Projenin varsayılan erişimine, rollerine, grupların üyelerine veya kullanıcıların sistem erişimine ulaşmaz."
       }
     },
     "group": {

@@ -2425,7 +2425,19 @@
       },
       "access": {
         "editButton": "Upravit přístup k projektu",
-        "adminOnlyNote": "Pouze správci systému mohou upravit přístup k projektu."
+        "adminOnlyNote": "Přístup k projektu mění správci systému a uživatelé, jejichž role v tomto projektu uděluje kontrolu přístupu k projektu.",
+        "saveError": "Některé změny přístupu k projektu se nepodařilo uložit.",
+        "lockedRow": "Přístup může měnit pouze správce systému.",
+        "sourceColumn": "Přístup z",
+        "sourceUserOverride": "Přepsání uživatelem",
+        "usersTabNote": "Zde jsou uvedeni pouze uživatelé přidaní do tohoto projektu přímo. Všichni ostatní získají přístup prostřednictvím skupiny nebo výchozího přístupu projektu; seznam na stránce Přístup je zobrazuje všechny.",
+        "sourceHelp": {
+          "userOverride": "Nastavení provedené pro tohoto uživatele v tomto projektu. Přepíše to, co by jim daly jejich skupiny a výchozí hodnota projektu.",
+          "group": "Tento uživatel nemá v tomto projektu své vlastní nastavení. Jeho roli zde získává ze skupiny {group}.",
+          "projectDefault": "Ani tento uživatel ani žádná z jejich skupin nemá nastavení v tomto projektu. Roli rozhoduje výchozí přístup projektu.",
+          "systemAdmin": "Správce systému má úplný přístup ke každému projektu, bez ohledu na to, co je zde nastaveno.",
+          "systemProjectAdmin": "Správce projektu systému, který je členem tohoto projektu, má k němu úplný přístup."
+        }
       }
     },
     "matrix": {
@@ -5743,13 +5755,9 @@
       "edit": {
         "title": "Upravit projekt",
         "labels": {
-          "groupProjectAccess": "Přístup skupiny k projektu",
           "groupPermissions": "Oprávnění skupiny",
-          "userPermissions": "Oprávnění uživatele",
-          "noEffect": "Žádný účinek",
-          "access": {
-            "effectiveAccess": "Výsledný přístup"
-          },
+          "membersGet": "Členové získají",
+          "noAccessFromGroup": "Žádný přístup z této skupiny",
           "accessHints": {
             "noAccess": "Uživatelé nebudou mít přístup k tomuto projektu, pokud jim nebude explicitně udělen prostřednictvím přímého přiřazení nebo členství ve skupině.",
             "globalRole": "Tento projekt mohou zobrazit všichni uživatelé s přístupem k webu. Jejich oprávnění jsou určena jejich globálně přiřazenou rolí.",
@@ -6271,7 +6279,7 @@
       "description": "Definujte, jaké akce mohou uživatelé provádět, přepínáním oprávnění pro každou oblast aplikace.",
       "confirmDefaultDescription": "Opravdu chcete nastavit tuto roli jako výchozí?",
       "defaultWarning": "Novým uživatelům bude tato role přiřazena jako výchozí.",
-      "defaultLockedDescription": "Chcete-li změnit výchozí roli, upravte jinou roli a nastavte ji jako výchozí.",
+      "defaultLockedDescription": "Tato role je výchozí, proto je přepínač uzamčen. Přesto můžete upravit vše ostatní. Chcete-li udělat z jiné role výchozí, upravte ji a zapněte možnost Výchozí.",
       "filterPlaceholder": "Filtrovat role...",
       "add": {
         "button": "Přidat roli",
@@ -6284,6 +6292,9 @@
         "title": "Upravit roli",
         "permissionsTitle": "Oprávnění",
         "areaHeader": "Oblast aplikace"
+      },
+      "permissionGroups": {
+        "planning": "Plánování a hlášení"
       },
       "delete": {
         "title": "Smazat roli",
@@ -6514,7 +6525,7 @@
       "confirmDefaultDescription": "Opravdu chcete nastavit tento typ milníku jako výchozí?",
       "warning": "Tento typ milníku bude přidán do všech projektů.",
       "defaultLockedTitle": "Výchozí typ milníku",
-      "defaultLockedDescription": "Chcete-li změnit výchozí typ, upravte jiný typ milníku a nastavte jej jako výchozí.",
+      "defaultLockedDescription": "Tento typ milníku je výchozí, proto je přepínač uzamčen. Přesto můžete upravit vše ostatní. Chcete-li udělat z jiného typu milníku výchozí, upravte jej a zapněte možnost Výchozí.",
       "wizard": {
         "selectProjects": "Vybrat projekty",
         "createMilestone": "Vytvořit milník",
@@ -8144,7 +8155,8 @@
       "Issues": "Problémy",
       "Reporting": "Vytváření sestav",
       "Settings": "Správa projektu",
-      "Alerts": "Upozornění"
+      "Alerts": "Upozornění",
+      "ProjectAccessControl": "Kontrola přístupu k projektu"
     },
     "WorkflowType": {
       "NOT_STARTED": "Nezahájeno",
@@ -8239,7 +8251,7 @@
     "projectParameters": "## Parametry testovacích případů\nNakonfigurujte datově řízené testování tohoto projektu — názvy vlastností iterace JUnit pro importované výsledky a znovupoužitelné datové sady pro parametrizované případy.",
     "projectAdvanced": "## Pokročilé\nNastavení jednotlivých projektů seskupená do kategorií Obecné, Recenze, Testovací běhy a Výsledky. Otevřete ? u libovolného nastavení, abyste se dozvěděli více. Přepínače se ukládají okamžitě po změně; kód projektu a nastavení časového okna se ukládají pomocí vlastního tlačítka Uložit.",
     "projectShares": "## Spravovat sdílení\nSdílitelné odkazy na reporty tohoto projektu, každý s vlastní úrovní přístupu — veřejný, vyžadující přihlášení nebo chráněný heslem. Odvolání odkazu ukončí jeho přístup.",
-    "projectAccess": "## Přístup\nKaždý uživatel, který může otevřít tento projekt, a role, která určuje, co zde mohou dělat. Role uživatele pochází z jejich vlastního nastavení přístupu k projektu, skupiny, do které patří, nebo výchozího přístupu projektu, v tomto pořadí. Správci systému a správci projektů mají plný přístup bez ohledu na roli. Přístup se změňuje správcem v sekci Administrace › Projekty › Upravit projekt.",
+    "projectAccess": "## Přístup\nKaždý uživatel, který může otevřít tento projekt, a role, která rozhoduje, co zde může dělat. Role uživatele pochází z jejich vlastního nastavení přístupu k projektu, skupiny, do které patří, nebo výchozího přístupu projektu, v tomto pořadí. Sloupec **Přístup z** říká, která z těchto možností se vztahuje: **Přepsání uživatelem** pro nastavení provedené pro tohoto uživatele v tomto projektu, název skupiny nebo **Výchozí hodnota projektu**. Správci systému a správci projektů mají úplný přístup bez ohledu na roli. Přístup zde mění správce systému nebo uživatel, jehož role v tomto projektu uděluje kontrolu přístupu k projektu. Pouze správce systému přiděluje role, které zahrnují administraci projektů nebo kontrolu přístupu k projektu, mění přístup správce projektu nebo mění výchozí přístup projektu.",
     "groups": "## Skupiny\nSkupiny vám umožňují přiřadit přístup k projektu a role mnoha uživatelům najednou. Přidejte členy přímo, nebo namapujte skupinu od vašeho poskytovatele identity.",
     "roles": "## Role\nRole určují, co mohou uživatelé dělat — každá z nich přepíná oprávnění pro jednotlivé oblasti aplikace. Přiřaďte roli uživatelům přímo nebo jako výchozí pro projekt.",
     "sso": "## Ověřování\nSpravujte, jak se uživatelé přihlašují a zda se mohou registrovat nové účty.",
@@ -8391,11 +8403,34 @@
       "name": "## Název role\nJasný, stručný a výstižný název nebo klíčové slovo (slova), které se používají napříč všemi projekty.\n\n- Pomáhá členům týmu rychle najít související testovací případy, testovací běhy a relace.",
       "isDefault": "## Výchozí role\nUdává, zda je tato role výchozí pro váš projekt.\n\n- Výchozí role je předvybraná pro nové uživatele\n- Lze kdykoli změnit",
       "permissions": {
-        "canAddEdit": "## Přidat/Upravit\nUdává, zda tato role může přidávat a upravovat související aplikační oblast.\n\n- **Automatické spouštění** uděluje právo spouštět, opakovat a rušit automatizovaná spouštění u poskytovatele CI. Zaznamenávání výsledků stále vyžaduje **Výsledky testovacího běhu** Přidat/Upravit a spuštění z úložiště také vyžaduje **Testovací běhy** Přidat/Upravit, protože vytváří nebo prodlužuje běh.\n- **Failure Patterns** uděluje právo nastavit nebo vymazat hlavní příčinu vzoru selhání nebo požádat AI, vyřešit, ignorovat nebo znovu otevřít, upravit jeho poznámky, propojit a odpojit problémy a karanténu nebo uvolnit své testovací případy. Každý s přístupem k projektu může vidět jeho vzory selhání; správci projektů spravují nastavení Failure Patterns.\n- **Upozornění** uděluje právo vytvářet upozornění v projektu a upravovat, pozastavovat a odstraňovat ty, které jste vytvořili. Správci projektů spravují všechna upozornění a odběry jiných uživatelů; každý se může přihlásit nebo opustit upozornění.",
-        "canDelete": "## Smazat\nUdává, zda může tato role mazat související oblast aplikace.",
+        "canAddEdit": "## Přidat/Upravit\nUmožňuje této roli přidávat a upravovat v oblasti aplikace. Nápověda na každém řádku přesně určuje, co to zahrnuje.",
+        "canDelete": "## Smazat\nUmožňuje této roli smazat v oblasti aplikace. Nápověda na každém řádku přesně určuje, co to zahrnuje.",
         "canClose": "## Uzavřít\nUdává, zda může tato role uzavírat související oblast aplikace.",
         "canApprove": "## Schválit\nUrčuje, zda tato role může schvalovat žádosti o revizi pro související oblast aplikace. Vztahuje se pouze na Úložiště testovacích případů, testovací běhy a relace.",
-        "canReadSensitive": "## Číst citlivé\nUrčuje, zda tato role může zobrazovat citlivé hodnoty parametrů při čtení dat omezených polí. Bez tohoto oprávnění se citlivé hodnoty zobrazují jako ●●●●●● v řádcích datových sad a buňkách iterací a jako [REDACTED] v předvyplněných tělech úkolů a exportech CSV. Vztahuje se pouze na Omezená pole testovacích případů a Omezená pole výsledků testovacích běhů."
+        "canReadSensitive": "## Čtení citlivých\nUdává, zda má tato role možnost zobrazit citlivé hodnoty parametrů při čtení dat s omezeným přístupem. Bez tohoto oprávnění se citlivé hodnoty v řádcích datové sady a buňkách iterace zobrazí jako ●●●●●●, v textech pro předvyplnění problémů a exportech CSV jako [REDACTED]. Vztahuje se pouze na omezená pole testovacího případu a omezená pole výsledků testovacího běhu. Čte se z globální role uživatele; role přidělená v jednom projektu ji neuděluje a správci projektů ji nedostanou automaticky."
+      },
+      "areas": {
+        "TestCaseRepository": "## Úložiště testovacích případů\n- **Přidat/Upravit**: vytvářet, upravovat, kopírovat a přesouvat testovací případy a složky, včetně kroků případu, hodnot polí, značek, odkazů a problémů. Také importovat nebo generovat případy a požadovat kontrolu případu.\n- **Smazat**: smazat testovací případy z úložiště.\n- **Schválit**: může být vybrán jako recenzent testovacích případů a rozhodovat o jejich žádostech o kontrolu. Správci projektů to také potřebují.",
+        "TestCaseRestrictedFields": "## Omezená pole testovacího případu\n- **Přidat/Upravit**: změnit hodnotu polí případu označených jako Omezená. Bez ní jsou tato pole pouze pro čtení.\n- **Čtení citlivých**: zobrazit skutečné hodnoty citlivých parametrů v datové sadě případu; v opačném případě jsou maskované. Čte se z globální role uživatele; role přidělená v jednom projektu ji neuděluje.",
+        "SharedSteps": "## Sdílené kroky\n- **Přidat/Upravit**: vytvářet a upravovat skupiny sdílených kroků a jejich kroky a datové sady parametrizovaných testovacích případů, včetně vlastních řádků parametrů případu.\n- **Smazat**: smazat skupiny sdílených kroků, jejich kroky a sdílené datové sady.\n\nKterákoli z nich zobrazuje stránku Sdílené kroky v nabídce projektu.",
+        "Tags": "## Značky\n- **Přidat/Upravit**: vytvořit novou značku při označování položky.\n\nUmístění existujících značek na položku vyžaduje Přidat/Upravit v oblasti samotné položky. Přejmenování a odstraňování značek je pro správce systému.",
+        "TestRuns": "## Testovací běhy\n- **Přidat/Upravit**: vytvářet a upravovat testovací běhy, přidávat a přiřazovat případy, uzamknout složení běhu, importovat automatizované výsledky, propojit problémy a požadovat kontrolu běhu.\n- **Smazat**: smazat testovací běhy.\n- **Dokončit**: dokončit testovací běh.\n- **Schválit**: může být vybrán jako recenzent testovacích běhů a rozhodovat o jejich žádostech o kontrolu. Správci projektů to také potřebují.\n\nTvůrce běhu může vždy upravovat a odstraňovat svůj vlastní běh.",
+        "ClosedTestRuns": "## Uzavřené testovací běhy\n- **Smazat**: smazat dokončený testovací běh z jeho vlastní stránky.",
+        "TestRunResults": "## Výsledky testovacího běhu\n- **Přidat/Upravit**: zaznamenat a upravovat výsledky a výsledky kroků, nastavit stav případu v běhu a propojit problémy s výsledkem.\n- **Smazat**: smazat výsledek z dialogu Upravit výsledek.\n\nTvůrce běhu a osoba přiřazená k případu mohou zaznamenávat výsledky bez toho. Výsledky dokončeného běhu nelze změnit a úpravy se řídí oknem pro úpravy výsledků projektu.",
+        "TestRunResultRestrictedFields": "## Omezená pole výsledků testovacího běhu\n- **Přidat/Upravit**: vyplnit pole výsledků označená jako Omezená při přidávání nebo úpravě výsledku.\n- **Čtení citlivých**: zobrazit skutečné hodnoty citlivých parametrů na straně běhu: hodnoty iterace, matici a její export a text problému předvyplněný z neúspěšné iterace. Čte se z globální role uživatele; role přidělená v jednom projektu ji neuděluje.",
+        "AutomatedExecution": "## Automatizované spuštění\n- **Přidat/Upravit**: spustit, znovu pokusit a zrušit automatizované spuštění u poskytovatele CI.\n\nFunguje spolu s možností Přidat/Upravit v **Výsledcích testovacího běhu**; spuštění z úložiště také vyžaduje Přidat/Upravit v **Testovacích bězích**. Import automatizovaných výsledků vyžaduje pouze Přidat/Upravit v **Testovacích bězích**. Cíle spuštění spravují správci projektů.",
+        "FailurePatterns": "## Vzory selhání\n- **Přidat/Upravit**: nastavit nebo vymazat původní příčinu vzoru nebo požádat AI o jednu, vyřešit, ignorovat nebo znovu otevřít, upravit její poznámky, propojit a odpojit problémy a karanténu nebo uvolnit její testovací případy.\n\nKdokoli s přístupem k projektu může vidět jeho vzory selhání. Správci projektů spravují nastavení Vzorů selhání.",
+        "Sessions": "## Relace\n- **Přidat/Upravit**: vytvářet a upravovat relace, propojovat problémy a požadovat kontrolu relace.\n- **Smazat**: smazat relace.\n- **Dokončit**: dokončit relaci.\n- **Schválit**: může být vybrán jako recenzent relací a rozhodovat o jejich žádostech o kontrolu. Správci projektů to také potřebují.\n\nTvůrce relace může vždy upravovat a odstraňovat svou vlastní relaci.",
+        "ClosedSessions": "## Uzavřené relace\n- **Smazat**: smazat dokončenou relaci z její vlastní stránky.",
+        "SessionResults": "## Výsledky relací\n- **Přidat/Upravit**: přidávat a upravovat výsledky v relaci a propojovat s nimi problémy.\n- **Smazat**: smazat výsledek, zatímco je relace otevřena.\n\nAutor výsledku může vždy upravovat a odstraňovat svůj vlastní.",
+        "SessionsRestrictedFields": "## Omezená pole relací\n- **Přidat/Upravit**: vyplnit pole výsledků označená jako Omezená při záznamování nebo úpravě výsledku relace.",
+        "Milestones": "## Milníky\n- **Přidat/Upravit**: vytvářet a upravovat milníky a propojovat nebo odpojovat problémy v milníku.\n- **Smazat**: smazat milník.\n\nDokončení milníku je pro správce projektů.",
+        "Documentation": "## Dokumentace\n- **Přidat/Upravit**: upravit stránku Dokumentace projektu.\n\nKdokoli s přístupem k projektu ji může číst.",
+        "Issues": "## Problémy\n- **Přidat/Upravit**: obnovit problém, který jste smazali ze své Koše.\n\nVytváření problému nebo jeho propojení nepoužívá tuto oblast: vyžaduje Přidat/Upravit v položce, ke které je problém připojen, jako je testovací případ, běh, relace nebo výsledek.",
+        "Reporting": "## Hlášení\n- **Přidat/Upravit**: otevřít stránku Zprávy projektu, uložit nebo sdílet zmraženou zprávu, zachytit snímky trasování požadavků a vygenerovat zprávu Automation Candidates.\n- **Smazat**: smazat uložené snímky trasování a Automation Candidates. Otevře také stránku Zprávy.",
+        "Alerts": "## Upozornění\n- **Přidat/Upravit**: vytvářet upozornění v projektu a upravovat, pozastavovat a odstraňovat ta, která jste vytvořili.\n\nKdokoli může sledovat nebo opustit upozornění, které vidí. Správci projektů spravují každé upozornění a předplatné ostatních uživatelů.",
+        "Settings": "## Administrace projektu\n- **Přidat/Upravit**: dělá z toho roli správce projektu. V projektu, kde to má uživatel, získá Přidat/Upravit, Smazat a Dokončit na všech ostatních oblastech kromě **Kontrola přístupu k projektu**, vidí stránky Nastavení projektu a protokol auditu a spravuje jeho integrace, webhooky, sdílené odkazy a upozornění.\n- **Smazat**: odebrat integraci z projektu.\n\nNezahrnuje **Schválit**, **Čtení citlivých** ani **Kontrolu přístupu k projektu**.",
+        "ProjectAccessControl": "## Kontrola přístupu k projektu\n**Přidat/Upravit** umožňuje roli změnit, kdo má přístup k projektu, kde to má uživatel: přidat existujícího uživatele, nastavit roli uživatele nebo skupiny tam a odstranit je na stránce **Nastavení > Přístup** projektu.\n\n- Vztahuje se pouze na projekty, kde má uživatel tuto roli. Správci projektů to také potřebují.\n- Nemůže přidělit roli, která zahrnuje **Administraci projektu** nebo **Kontrolu přístupu k projektu**, změnit přístup, který obsahuje jednu, nebo přidat či odebrat správce projektu systému. Ty vyžadují správce systému.\n- Nedosahuje výchozího přístupu projektu, rolí, členů skupin nebo přístupu uživatelů v systému."
       }
     },
     "group": {

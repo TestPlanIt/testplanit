@@ -2425,7 +2425,19 @@
       },
       "access": {
         "editButton": "Chỉnh sửa Quyền truy cập Dự án",
-        "adminOnlyNote": "Chỉ có Quản trị viên Hệ thống mới có thể sửa đổi quyền truy cập dự án."
+        "adminOnlyNote": "Quyền truy cập dự án được thay đổi bởi Quản trị viên hệ thống và bởi những người dùng có vai trò trong dự án này cấp Kiểm soát quyền truy cập dự án.",
+        "saveError": "Không thể lưu một số thay đổi quyền truy cập dự án.",
+        "lockedRow": "Chỉ có Quản trị viên hệ thống mới có thể thay đổi quyền truy cập này.",
+        "sourceColumn": "Truy cập từ",
+        "sourceUserOverride": "Ghi đè của người dùng",
+        "usersTabNote": "Chỉ những người dùng được thêm trực tiếp vào dự án này mới được liệt kê ở đây. Tất cả những người khác có quyền truy cập thông qua một nhóm hoặc quyền truy cập mặc định của dự án; danh sách trên trang Truy cập hiển thị tất cả họ.",
+        "sourceHelp": {
+          "userOverride": "Một cài đặt được thực hiện cho người dùng này trên dự án này. Nó ghi đè những gì các nhóm và mặc định dự án của họ sẽ cung cấp cho họ.",
+          "group": "Người dùng này không có cài đặt riêng của họ trên dự án này. Họ nhận được vai trò của họ ở đây từ nhóm {group}.",
+          "projectDefault": "Cả người dùng này và bất kỳ nhóm nào của họ đều không có cài đặt trên dự án này. Quyền truy cập mặc định của dự án quyết định vai trò của họ.",
+          "systemAdmin": "Quản trị viên hệ thống có quyền truy cập đầy đủ vào mọi dự án, bất kể những gì được đặt ở đây.",
+          "systemProjectAdmin": "Quản trị viên dự án hệ thống là thành viên của dự án này có quyền truy cập đầy đủ vào nó."
+        }
       }
     },
     "matrix": {
@@ -5743,13 +5755,9 @@
       "edit": {
         "title": "Chỉnh sửa dự án",
         "labels": {
-          "groupProjectAccess": "Truy cập dự án nhóm",
           "groupPermissions": "Quyền nhóm",
-          "userPermissions": "Quyền của người dùng",
-          "noEffect": "Không có tác dụng",
-          "access": {
-            "effectiveAccess": "Tiếp cận hiệu quả"
-          },
+          "membersGet": "Thành viên nhận được",
+          "noAccessFromGroup": "Không có quyền truy cập từ nhóm này",
           "accessHints": {
             "noAccess": "Người dùng sẽ không có quyền truy cập vào dự án này trừ khi được cấp phép rõ ràng thông qua việc chỉ định trực tiếp hoặc tư cách thành viên nhóm.",
             "globalRole": "Tất cả người dùng có quyền truy cập trang web đều có thể xem dự án này. Quyền hạn của họ được xác định bởi vai trò được chỉ định toàn cầu.",
@@ -6271,7 +6279,7 @@
       "description": "Xác định các hành động mà người dùng có thể thực hiện bằng cách bật/tắt quyền truy cập cho từng khu vực ứng dụng.",
       "confirmDefaultDescription": "Bạn có chắc chắn muốn đặt Vai trò này làm Mặc định không?",
       "defaultWarning": "Người dùng mới sẽ được gán Vai trò này theo mặc định.",
-      "defaultLockedDescription": "Để thay đổi mặc định, hãy chỉnh sửa một Vai trò khác và đặt vai trò đó làm mặc định.",
+      "defaultLockedDescription": "Vai trò này là mặc định, do đó công tắc bị khóa. Bạn vẫn có thể chỉnh sửa mọi thứ khác ở đây. Để làm cho một vai trò khác trở thành mặc định, hãy chỉnh sửa vai trò đó và bật Mặc định.",
       "filterPlaceholder": "Lọc theo vai trò...",
       "add": {
         "button": "Thêm vai trò",
@@ -6284,6 +6292,9 @@
         "title": "Chỉnh sửa vai trò",
         "permissionsTitle": "Quyền hạn",
         "areaHeader": "Lĩnh vực ứng dụng"
+      },
+      "permissionGroups": {
+        "planning": "Lập kế hoạch và báo cáo"
       },
       "delete": {
         "title": "Xóa vai trò",
@@ -6514,7 +6525,7 @@
       "confirmDefaultDescription": "Bạn có chắc chắn muốn đặt Loại Mốc quan trọng này làm Mặc định không?",
       "warning": "Loại mốc quan trọng này sẽ được thêm vào tất cả các dự án.",
       "defaultLockedTitle": "Loại mốc mặc định",
-      "defaultLockedDescription": "Để thay đổi mặc định, hãy chỉnh sửa một Loại mốc khác và đặt loại đó làm mặc định.",
+      "defaultLockedDescription": "Loại cột mốc này là mặc định, do đó công tắc bị khóa. Bạn vẫn có thể chỉnh sửa mọi thứ khác ở đây. Để làm cho một loại cột mốc khác trở thành mặc định, hãy chỉnh sửa loại đó và bật Mặc định.",
       "wizard": {
         "selectProjects": "Chọn dự án",
         "createMilestone": "Tạo cột mốc",
@@ -8144,7 +8155,8 @@
       "Issues": "Vấn đề",
       "Reporting": "Báo cáo",
       "Settings": "Quản lý Dự án",
-      "Alerts": "Cảnh báo"
+      "Alerts": "Cảnh báo",
+      "ProjectAccessControl": "Kiểm soát quyền truy cập dự án"
     },
     "WorkflowType": {
       "NOT_STARTED": "Chưa bắt đầu",
@@ -8239,7 +8251,7 @@
     "projectParameters": "## Tham số trường hợp kiểm thử\nCấu hình kiểm thử hướng dữ liệu của dự án này — tên thuộc tính lặp JUnit cho kết quả đã nhập và bộ dữ liệu có thể tái sử dụng cho các trường hợp tham số hóa.",
     "projectAdvanced": "## Cài đặt nâng cao\nCác cài đặt theo dự án, được nhóm thành Tổng quan, Đánh giá, Chạy thử nghiệm và Kết quả. Mở ? của cài đặt để xem nó làm gì. Các công tắc được lưu ngay khi thay đổi; mã dự án và các cài đặt cửa sổ thời gian được lưu bằng nút Lưu riêng của chúng.",
     "projectShares": "## Quản lý chia sẻ\nLiên kết chia sẻ đến các báo cáo của dự án này, mỗi liên kết có mức truy cập riêng — công khai, yêu cầu đăng nhập hoặc bảo vệ bằng mật khẩu. Thu hồi liên kết sẽ cắt quyền truy cập của liên kết đó.",
-    "projectAccess": "## Truy cập\nMọi người dùng có thể mở dự án này và vai trò quyết định những gì họ có thể làm ở đây. Vai trò của người dùng đến từ cài đặt truy cập dự án của họ, một nhóm họ thuộc về, hoặc truy cập mặc định của dự án, theo thứ tự đó. Quản trị viên hệ thống và quản trị viên dự án có quyền truy cập đầy đủ bất kể vai trò. Truy cập được thay đổi bởi người quản trị dưới Administration › Projects › Edit Project.",
+    "projectAccess": "## Truy cập\nMỗi người dùng có thể mở dự án này và vai trò quyết định những gì họ có thể làm ở đây. Vai trò của người dùng đến từ cài đặt quyền truy cập dự án của riêng họ, một nhóm họ thuộc về, hoặc quyền truy cập mặc định của dự án, theo thứ tự đó. Cột **Truy cập từ** cho biết cái nào trong số này áp dụng: **Ghi đè của người dùng** cho cài đặt được thực hiện cho người dùng đó trên dự án này, tên nhóm hoặc **Mặc định dự án**. Quản trị viên hệ thống và quản trị viên dự án có quyền truy cập đầy đủ bất kể vai trò. Quyền truy cập được thay đổi ở đây bởi quản trị viên hệ thống, hoặc bởi người dùng có vai trò trong dự án này cấp Kiểm soát quyền truy cập dự án. Chỉ có quản trị viên hệ thống mới cấp các vai trò bao gồm Quản trị dự án hoặc Kiểm soát quyền truy cập dự án, thay đổi quyền truy cập của quản trị viên dự án, hoặc thay đổi quyền truy cập mặc định của dự án.",
     "groups": "## Nhóm\nNhóm cho phép bạn gán quyền truy cập dự án và vai trò cho nhiều người dùng cùng lúc. Thêm thành viên trực tiếp hoặc ánh xạ một nhóm từ nhà cung cấp danh tính của bạn.",
     "roles": "## Vai trò\nVai trò kiểm soát những gì người dùng có thể làm — mỗi vai trò bật/tắt quyền theo từng khu vực ứng dụng. Gán vai trò cho người dùng trực tiếp hoặc làm mặc định của dự án.",
     "sso": "## Xác thực\nQuản lý cách người dùng đăng nhập và liệu tài khoản mới có thể đăng ký hay không.",
@@ -8391,11 +8403,34 @@
       "name": "## Tên vai trò\nMột tên hoặc từ khóa rõ ràng, ngắn gọn, mô tả được sử dụng trong tất cả các dự án.\n\n- Giúp các thành viên nhóm nhanh chóng tìm thấy các trường hợp kiểm thử, các lần chạy thử nghiệm và các phiên liên quan.",
       "isDefault": "## Vai trò mặc định\nCho biết liệu vai trò này có phải là vai trò mặc định cho dự án của bạn hay không.\n\n- Vai trò mặc định được chọn sẵn cho người dùng mới\n- Có thể thay đổi bất cứ lúc nào",
       "permissions": {
-        "canAddEdit": "## Thêm/Chỉnh sửa\nChi phối việc vai trò này có thể thêm và chỉnh sửa vùng ứng dụng liên quan.\n\n- **Thực thi tự động** cấp quyền bắt đầu, thử lại và hủy các quá trình thực thi tự động trên nhà cung cấp CI. Ghi lại kết quả vẫn cần **Kết quả chạy kiểm thử** Thêm/Chỉnh sửa, và bắt đầu một từ kho lưu trữ cũng cần **Chạy kiểm thử** Thêm/Chỉnh sửa vì nó tạo ra hoặc mở rộng một lần chạy.\n- **Các mẫu lỗi** cấp quyền đặt hoặc xóa nguyên nhân gốc của mẫu lỗi hoặc yêu cầu AI để có được một, giải quyết, bỏ qua hoặc mở lại nó, chỉnh sửa ghi chú của nó, liên kết và hủy liên kết các vấn đề, và cách ly hoặc phát hành các trường hợp kiểm thử của nó. Bất kỳ ai có quyền truy cập vào dự án đều có thể thấy các mẫu lỗi của nó; quản trị viên dự án quản lý cài đặt Các mẫu lỗi.\n- **Cảnh báo** cấp quyền tạo cảnh báo trong dự án và chỉnh sửa, tạm dừng và xóa các cảnh báo bạn đã tạo. Quản trị viên dự án quản lý mọi cảnh báo và đăng ký của người dùng khác; bất kỳ ai cũng có thể theo dõi hoặc rời khỏi cảnh báo.",
-        "canDelete": "## Xóa\nCho biết liệu vai trò này có thể xóa khu vực ứng dụng liên quan hay không.",
+        "canAddEdit": "## Thêm/Chỉnh sửa\nCho phép vai trò này thêm và chỉnh sửa trong khu vực ứng dụng. Trợ giúp trên mỗi hàng cho biết chính xác những gì bao gồm.",
+        "canDelete": "## Xóa\nCho phép vai trò này xóa trong khu vực ứng dụng. Trợ giúp trên mỗi hàng cho biết chính xác những gì bao gồm.",
         "canClose": "## Đóng\nCho biết liệu vai trò này có thể đóng khu vực ứng dụng liên quan hay không.",
         "canApprove": "## Phê duyệt\nCho biết liệu vai trò này có thể phê duyệt các yêu cầu xem xét cho khu vực ứng dụng liên quan hay không. Chỉ áp dụng cho Kho lưu trữ trường hợp thử nghiệm, Chạy thử nghiệm và Phiên.",
-        "canReadSensitive": "## Đọc thông tin nhạy cảm\nCho biết liệu vai trò này có thể xem các giá trị tham số nhạy cảm khi đọc dữ liệu trường bị hạn chế hay không. Nếu không có quyền này, các giá trị nhạy cảm sẽ hiển thị dưới dạng ●●●●●● trong các hàng của tập dữ liệu và các ô lặp, và dưới dạng [ĐÃ BỊ ẨN] trong phần thân điền trước sự cố và xuất CSV. Chỉ áp dụng cho Trường bị hạn chế của Trường hợp kiểm thử và Trường bị hạn chế của Kết quả chạy kiểm thử."
+        "canReadSensitive": "## Đọc nhạy cảm\nChi phí có thể xem các giá trị tham số nhạy cảm khi đọc dữ liệu có trường bị hạn chế. Nếu không có cấp phép này, các giá trị nhạy cảm được hiển thị dưới dạng ●●●●●● trong các hàng tập dữ liệu và ô lặp, và dưới dạng [REDACTED] trong phần tiền điền vấn đề và xuất CSV. Chỉ áp dụng cho Trường bị hạn chế trong trường hợp kiểm tra và Trường bị hạn chế trong kết quả chạy kiểm tra. Nó được đọc từ vai trò toàn cầu của người dùng; vai trò được cấp trong một dự án duy nhất không cấp nó, và quản trị viên dự án không tự động nhận được nó."
+      },
+      "areas": {
+        "TestCaseRepository": "## Kho lưu trữ trường hợp kiểm tra\n- **Thêm/Chỉnh sửa**: tạo, chỉnh sửa, sao chép và di chuyển các trường hợp kiểm tra và thư mục, bao gồm các bước, giá trị trường, thẻ, liên kết và vấn đề của trường hợp. Cũng nhập hoặc tạo các trường hợp và yêu cầu xem xét một trường hợp.\n- **Xóa**: xóa các trường hợp kiểm tra khỏi kho lưu trữ.\n- **Phê duyệt**: có thể được chọn làm người xem xét cho các trường hợp kiểm tra và quyết định các yêu cầu xem xét của họ. Quản trị viên dự án cũng cần nó.",
+        "TestCaseRestrictedFields": "## Trường bị hạn chế trong trường hợp kiểm tra\n- **Thêm/Chỉnh sửa**: thay đổi giá trị của các trường trường hợp được đánh dấu là Bị hạn chế. Nếu không có nó, những trường đó chỉ có thể đọc.\n- **Đọc nhạy cảm**: xem các giá trị thực của các tham số nhạy cảm trong tập dữ liệu của trường hợp; nếu không, chúng sẽ bị che dấu. Nó được đọc từ vai trò toàn cầu của người dùng; vai trò được cấp trong một dự án duy nhất không cấp nó.",
+        "SharedSteps": "## Các bước được chia sẻ\n- **Thêm/Chỉnh sửa**: tạo và chỉnh sửa các nhóm bước được chia sẻ và các bước của chúng, cũng như tập dữ liệu của các trường hợp kiểm tra được tham số hóa, bao gồm các hàng tham số riêng của trường hợp.\n- **Xóa**: xóa các nhóm bước được chia sẻ, các bước của chúng và tập dữ liệu được chia sẻ.\n\nMột trong hai cách hiển thị trang Các bước được chia sẻ trong menu dự án.",
+        "Tags": "## Thẻ\n- **Thêm/Chỉnh sửa**: tạo thẻ mới khi gắn thẻ cho một mục.\n\nĐặt các thẻ hiện có trên một mục cần Thêm/Chỉnh sửa trong khu vực của chính mục đó. Đổi tên và xóa thẻ dành cho quản trị viên hệ thống.",
+        "TestRuns": "## Chạy kiểm tra\n- **Thêm/Chỉnh sửa**: tạo và chỉnh sửa các chạy kiểm tra, thêm và gán các trường hợp, khóa thành phần của một chạy, nhập kết quả tự động, liên kết các vấn đề và yêu cầu xem xét một chạy.\n- **Xóa**: xóa các chạy kiểm tra.\n- **Hoàn thành**: hoàn thành một chạy kiểm tra.\n- **Phê duyệt**: có thể được chọn làm người xem xét cho các chạy kiểm tra và quyết định các yêu cầu xem xét của họ. Quản trị viên dự án cũng cần nó.\n\nNười tạo chạy luôn có thể chỉnh sửa và xóa chạy của riêng họ.",
+        "ClosedTestRuns": "## Các chạy kiểm tra đã đóng\n- **Xóa**: xóa một chạy kiểm tra đã hoàn thành từ trang của nó.",
+        "TestRunResults": "## Kết quả chạy kiểm tra\n- **Thêm/Chỉnh sửa**: ghi lại và chỉnh sửa kết quả và kết quả bước, đặt trạng thái của trường hợp trong một chạy và liên kết các vấn đề với một kết quả.\n- **Xóa**: xóa một kết quả khỏi hộp thoại Chỉnh sửa kết quả.\n\nNười tạo chạy và người được gán trường hợp có thể ghi lại kết quả mà không cần nó. Không thể thay đổi kết quả của một chạy đã hoàn thành, và các chỉnh sửa tuân theo cửa sổ chỉnh sửa kết quả của dự án.",
+        "TestRunResultRestrictedFields": "## Trường bị hạn chế trong kết quả chạy kiểm tra\n- **Thêm/Chỉnh sửa**: điền các trường kết quả được đánh dấu là Bị hạn chế khi thêm hoặc chỉnh sửa một kết quả.\n- **Đọc nhạy cảm**: xem các giá trị thực của các tham số nhạy cảm ở phía chạy: giá trị lặp, ma trận và xuất của nó, cũng như văn bản vấn đề được điền trước từ một lần lặp không thành công. Nó được đọc từ vai trò toàn cầu của người dùng; vai trò được cấp trong một dự án duy nhất không cấp nó.",
+        "AutomatedExecution": "## Thực thi tự động\n- **Thêm/Chỉnh sửa**: bắt đầu, thử lại và hủy các thực thi tự động trên nhà cung cấp CI.\n\nNó hoạt động cùng với **Kết quả chạy kiểm tra** Thêm/Chỉnh sửa; bắt đầu từ kho lưu trữ cũng cần **Chạy kiểm tra** Thêm/Chỉnh sửa. Nhập kết quả tự động chỉ cần **Chạy kiểm tra** Thêm/Chỉnh sửa. Các mục tiêu thực thi được quản lý bởi quản trị viên dự án.",
+        "FailurePatterns": "## Mô hình hỏng hóc\n- **Thêm/Chỉnh sửa**: đặt hoặc xóa nguyên nhân gốc của mô hình hoặc yêu cầu AI cung cấp một, giải quyết, bỏ qua hoặc mở lại nó, chỉnh sửa ghi chú của nó, liên kết và hủy liên kết các vấn đề, cũng như cách ly hoặc phát hành các trường hợp kiểm tra của nó.\n\nBất kỳ ai có quyền truy cập vào dự án đều có thể thấy các mô hình hỏng hóc của nó. Quản trị viên dự án quản lý các cài đặt Mô hình hỏng hóc.",
+        "Sessions": "## Phiên\n- **Thêm/Chỉnh sửa**: tạo và chỉnh sửa các phiên, liên kết các vấn đề và yêu cầu xem xét một phiên.\n- **Xóa**: xóa các phiên.\n- **Hoàn thành**: hoàn thành một phiên.\n- **Phê duyệt**: có thể được chọn làm người xem xét cho các phiên và quyết định các yêu cầu xem xét của họ. Quản trị viên dự án cũng cần nó.\n\nNười tạo phiên luôn có thể chỉnh sửa và xóa phiên của riêng họ.",
+        "ClosedSessions": "## Các phiên đã đóng\n- **Xóa**: xóa một phiên đã hoàn thành từ trang của nó.",
+        "SessionResults": "## Kết quả phiên\n- **Thêm/Chỉnh sửa**: thêm và chỉnh sửa kết quả trong một phiên và liên kết các vấn đề với chúng.\n- **Xóa**: xóa một kết quả khi phiên đang mở.\n\nTác giả của một kết quả luôn có thể chỉnh sửa và xóa kết quả của riêng họ.",
+        "SessionsRestrictedFields": "## Trường bị hạn chế trong phiên\n- **Thêm/Chỉnh sửa**: điền các trường kết quả được đánh dấu là Bị hạn chế khi ghi lại hoặc chỉnh sửa kết quả của phiên.",
+        "Milestones": "## Các cột mốc\n- **Thêm/Chỉnh sửa**: tạo và chỉnh sửa các cột mốc, cũng như liên kết hoặc hủy liên kết các vấn đề trên một cột mốc.\n- **Xóa**: xóa một cột mốc.\n\nHoàn thành một cột mốc dành cho quản trị viên dự án.",
+        "Documentation": "## Tài liệu\n- **Thêm/Chỉnh sửa**: chỉnh sửa trang Tài liệu của dự án.\n\nMọi người có quyền truy cập vào dự án đều có thể đọc nó.",
+        "Issues": "## Vấn đề\n- **Thêm/Chỉnh sửa**: khôi phục một vấn đề bạn đã xóa khỏi Thùng rác của mình.\n\nTạo một vấn đề hoặc liên kết một vấn đề không sử dụng khu vực này: nó cần Thêm/Chỉnh sửa trên mục có vấn đề được đính kèm, chẳng hạn như một trường hợp kiểm tra, một chạy, một phiên hoặc một kết quả.",
+        "Reporting": "## Báo cáo\n- **Thêm/Chỉnh sửa**: mở trang Báo cáo của dự án, lưu hoặc chia sẻ một báo cáo đã lưu trữ, chụp ảnh chỉ số truy xuất yêu cầu và tạo báo cáo Ứng cử viên tự động.\n- **Xóa**: xóa các ảnh chụp truy xuất và Ứng cử viên tự động đã lưu. Nó cũng mở trang Báo cáo.",
+        "Alerts": "## Cảnh báo\n- **Thêm/Chỉnh sửa**: tạo cảnh báo trong dự án, chỉnh sửa, tạm dừng và xóa cảnh báo bạn đã tạo.\n\nBất kỳ ai cũng có thể theo dõi hoặc rời khỏi một cảnh báo họ có thể thấy. Quản trị viên dự án quản lý mọi cảnh báo và đăng ký của những người dùng khác.",
+        "Settings": "## Quản trị dự án\n- **Thêm/Chỉnh sửa**: làm cho đây là vai trò quản trị viên dự án. Trong một dự án nơi người dùng giữ nó, họ nhận được Thêm/Chỉnh sửa, Xóa và Hoàn thành trên mọi khu vực khác ngoại trừ **Kiểm soát quyền truy cập dự án**, xem các trang Cài đặt của dự án và nhật ký kiểm toán, cũng như quản lý các tích hợp, webhook, liên kết chia sẻ và cảnh báo của nó.\n- **Xóa**: xóa một tích hợp khỏi dự án.\n\nNó không bao gồm **Phê duyệt**, **Đọc nhạy cảm** hoặc **Kiểm soát quyền truy cập dự án**.",
+        "ProjectAccessControl": "## Kiểm soát quyền truy cập dự án\n**Thêm/Chỉnh sửa** cho phép vai trò thay đổi ai có thể truy cập một dự án nơi người dùng giữ nó: thêm người dùng hiện có, đặt vai trò của người dùng hoặc nhóm ở đó và xóa họ, trên trang **Cài đặt > Truy cập** của dự án.\n\n- Nó chỉ áp dụng trong các dự án nơi người dùng giữ vai trò này. Quản trị viên dự án cũng cần nó.\n- Nó không thể cấp một vai trò bao gồm **Quản trị dự án** hoặc **Kiểm soát quyền truy cập dự án**, thay đổi quyền truy cập mang theo một vai trò, hoặc thêm hoặc xóa quản trị viên dự án hệ thống. Những người đó cần quản trị viên hệ thống.\n- Nó không đạt được quyền truy cập mặc định của dự án, vai trò, thành viên nhóm hoặc quyền truy cập hệ thống của người dùng."
       }
     },
     "group": {
