@@ -9,6 +9,7 @@ import {
   createRepositoryCaseIndex,
   RepositoryCaseDocument,
 } from "./elasticsearchService";
+import { resolveSearchDb } from "./searchTenant";
 import { buildCustomFieldDocuments } from "./unifiedElasticsearchService";
 
 type DbClientType = typeof defaultDb;
@@ -40,7 +41,7 @@ export async function buildRepositoryCaseDocument(
   caseId: number,
   dbClient?: DbClientType
 ): Promise<RepositoryCaseDocument | null> {
-  const rawDb = dbClient || defaultDb;
+  const rawDb = resolveSearchDb(dbClient);
   const repoCase = await rawDb.repositoryCases.findUnique({
     where: { id: caseId },
     include: {
@@ -288,7 +289,7 @@ export async function syncProjectCasesToElasticsearch(
   dbClient?: DbClientType,
   tenantId?: string
 ): Promise<boolean> {
-  const rawDb = dbClient || defaultDb;
+  const rawDb = resolveSearchDb(dbClient);
   try {
     // Ensure index exists
     await createRepositoryCaseIndex(rawDb, tenantId);

@@ -13,8 +13,8 @@ import { syncProjectSharedStepsToElasticsearch } from "../services/sharedStepSea
 import { syncProjectTestRunsToElasticsearch } from "../services/testRunSearch";
 import {
   createAllEntityIndices,
-  ENTITY_INDICES,
   getElasticsearchClient,
+  getIndicesForEntityTypes,
 } from "../services/unifiedElasticsearchService";
 
 const db = createRawDbClient();
@@ -26,7 +26,7 @@ async function deleteAllIndices(): Promise<void> {
     return;
   }
 
-  for (const [_entityType, indexName] of Object.entries(ENTITY_INDICES)) {
+  for (const indexName of getIndicesForEntityTypes()) {
     try {
       const indexExists = await client.indices.exists({ index: indexName });
       if (indexExists) {
@@ -204,7 +204,7 @@ async function reindexAllEntities() {
 
     // Step 5: Verify indices
     console.log("\n=== Verifying indices ===");
-    for (const [_entityType, indexName] of Object.entries(ENTITY_INDICES)) {
+    for (const indexName of getIndicesForEntityTypes()) {
       try {
         const stats = await client.indices.stats({ index: indexName });
         const docCount = stats._all?.primaries?.docs?.count || 0;
@@ -217,7 +217,7 @@ async function reindexAllEntities() {
     // Test search
     console.log("\n=== Testing search functionality ===");
     const testSearch = await client.search({
-      index: Object.values(ENTITY_INDICES),
+      index: getIndicesForEntityTypes(),
       size: 1,
       query: { match_all: {} },
     });

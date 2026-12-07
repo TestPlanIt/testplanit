@@ -20,7 +20,7 @@
  * update on next manual refresh or the next event.
  */
 
-import { getCurrentTenantId } from "~/lib/multiTenantDb";
+import { currentTenantScope } from "~/lib/tenantContext";
 import valkeyConnection from "~/lib/valkey";
 import {
   milestoneChannel,
@@ -55,7 +55,7 @@ interface TestRunWakeUp {
 
 export function publishTestRunWakeUp(payload: TestRunWakeUp): void {
   if (!valkeyConnection) return; // single-pod dev / SKIP_VALKEY_CONNECTION
-  const tenantId = getCurrentTenantId() ?? "default";
+  const tenantId = currentTenantScope();
   const runChan = testRunChannel(tenantId, payload.runId);
   const projChan = testRunProjectChannel(tenantId, payload.projectId);
   const body = JSON.stringify(payload);
@@ -113,7 +113,7 @@ export interface MilestoneWakeUp {
 
 export function publishMilestoneWakeUp(payload: MilestoneWakeUp): void {
   if (!valkeyConnection) return; // single-pod dev / SKIP_VALKEY_CONNECTION
-  const tenantId = getCurrentTenantId() ?? "default";
+  const tenantId = currentTenantScope();
   const milestoneChan = milestoneChannel(tenantId, payload.milestoneId);
   const projChan = milestoneProjectChannel(tenantId, payload.projectId);
   const body = JSON.stringify(payload);

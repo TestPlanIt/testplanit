@@ -338,23 +338,15 @@ In multi-tenant mode, Elasticsearch indices are automatically prefixed with the 
 
 ### How It Works
 
-When a worker processes an Elasticsearch job (e.g., reindexing):
+Every Elasticsearch read and write names its index from a tenant ID. The tenant ID is the first of these that is set:
 
-1. The job includes the `tenantId` from the web application that created it
-2. The worker retrieves the tenant-specific database client for database access
-3. All Elasticsearch operations use tenant-prefixed index names
-4. Search results and counts reflect only that tenant's data
+1. The tenant ID the calling code passes, such as the `tenantId` of the job a worker is processing
+2. The tenant of the job the shared worker is currently running
+3. `INSTANCE_TENANT_ID`, on a web application instance
 
-```javascript
-// Example: Index name generation
-function getEntityIndexName(entityType, tenantId) {
-  const baseName = 'repository-cases'; // or other entity type
-  if (tenantId) {
-    return `testplanit-${tenantId}-${baseName}`;
-  }
-  return `testplanit-${baseName}`;
-}
-```
+A worker reads the rows it indexes through the tenant-specific database client, so search results and counts reflect only that tenant's data.
+
+When `MULTI_TENANT_MODE` is `true` and none of the three is set, the operation fails with the error `Elasticsearch index requested without a tenant id in multi-tenant mode` and nothing is written. The unprefixed index names are only used by a single-tenant installation, which sets neither `MULTI_TENANT_MODE` nor `INSTANCE_TENANT_ID`.
 
 ### Benefits
 

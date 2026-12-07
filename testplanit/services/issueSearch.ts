@@ -4,9 +4,9 @@ import {
   ISSUE_PROJECT_IDS_SELECT,
 } from "~/lib/issues/projectMembershipWhere";
 import type { DbClient } from "~/lib/zenstack";
-import { rawDb as defaultDb } from "~/lib/rawDb";
 import { SearchableEntityType } from "~/types/search";
 import { extractTextFromNode } from "~/utils/extractTextFromJson";
+import { resolveSearchDb } from "./searchTenant";
 import {
   getElasticsearchClient,
   getEntityIndexName,
@@ -266,7 +266,7 @@ export async function syncIssueToElasticsearch(
   dbClient?: DbClient,
   tenantId?: string
 ): Promise<boolean> {
-  const rawDb = dbClient || defaultDb;
+  const rawDb = resolveSearchDb(dbClient);
   const client = getElasticsearchClient();
   if (!client) {
     console.warn("Elasticsearch client not available");

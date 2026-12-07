@@ -201,8 +201,12 @@ describe("composeRunFromCases", () => {
       tx,
       { actorUserId: "system-automation-user" }
     );
-    expect(mockForecast).toHaveBeenCalledWith(300, { dbClient: db });
-    expect(mockSync).toHaveBeenCalledWith(300, "t-1");
+    // The shared worker's own client and environment name no tenant.
+    expect(mockForecast).toHaveBeenCalledWith(300, {
+      dbClient: db,
+      tenantId: "t-1",
+    });
+    expect(mockSync).toHaveBeenCalledWith(300, "t-1", db);
   });
 
   it("drops duplicates and cases that are deleted, archived, from another project or ineligible", async () => {
@@ -337,7 +341,7 @@ describe("composeRunFromCases", () => {
     const { db } = setup();
     await composeRunFromCases(db, { ...input, tenantId: undefined });
     expect(mockWithAuditGuc.mock.calls[0][1].tenantId).toBeNull();
-    expect(mockSync).toHaveBeenCalledWith(300, undefined);
+    expect(mockSync).toHaveBeenCalledWith(300, undefined, db);
   });
 
   it("still reports the run when the forecast or search sync fails", async () => {

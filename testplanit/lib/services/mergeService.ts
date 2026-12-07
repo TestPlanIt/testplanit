@@ -12,6 +12,7 @@
  */
 
 import { LinkType } from "~/zenstack/models";
+import { getCurrentTenantId } from "~/lib/multiTenantDb";
 import { rawDb } from "~/lib/rawDb";
 import { withAuditGuc, buildGucPayload } from "~/lib/audit/gucContext";
 import { syncRepositoryCaseToElasticsearch } from "~/services/repositoryCaseSync";
@@ -318,8 +319,9 @@ export async function mergeCases(
   // Post-transaction: Elasticsearch sync (best-effort, non-blocking)
   // victimId is now isDeleted=true — sync handles re-indexing accordingly.
   // -------------------------------------------------------------------------
-  syncRepositoryCaseToElasticsearch(survivorId).catch(console.error);
-  syncRepositoryCaseToElasticsearch(victimId).catch(console.error);
+  const tenantId = getCurrentTenantId();
+  syncRepositoryCaseToElasticsearch(survivorId, tenantId).catch(console.error);
+  syncRepositoryCaseToElasticsearch(victimId, tenantId).catch(console.error);
 
   return result;
 }

@@ -161,10 +161,13 @@ export async function composeRunFromCases(
     }
   );
 
-  await updateTestRunForecast(run.id, { dbClient: db }).catch((error) =>
+  await updateTestRunForecast(run.id, {
+    dbClient: db,
+    tenantId: input.tenantId,
+  }).catch((error) =>
     console.error(`[webhook-actions] forecast for run ${run.id} failed`, error)
   );
-  void syncTestRunToElasticsearch(run.id, input.tenantId).catch((error) =>
+  void syncTestRunToElasticsearch(run.id, input.tenantId, db).catch((error) =>
     console.error(
       `[webhook-actions] search sync for run ${run.id} failed`,
       error

@@ -3,7 +3,7 @@
 import { createRawDbClient } from "~/lib/rawDbClient";
 import {
   getElasticsearchClient,
-  REPOSITORY_CASE_INDEX,
+  getRepositoryCaseIndexName,
 } from "../services/elasticsearchService";
 import {
   initializeElasticsearchIndexes,
@@ -11,6 +11,7 @@ import {
 } from "../services/repositoryCaseSync";
 
 const db = createRawDbClient();
+const REPOSITORY_CASE_INDEX = getRepositoryCaseIndexName();
 
 async function deleteExistingIndex(): Promise<void> {
   const client = getElasticsearchClient();

@@ -1,4 +1,5 @@
 import { baseDb } from "@/lib/db";
+import { getCurrentTenantId } from "@/lib/multiTenantDb";
 import { getServerSession } from "next-auth";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod/v4";
@@ -346,7 +347,7 @@ export async function POST(request: NextRequest) {
       if (!esClient) {
       } else {
         try {
-          const indexName = getRepositoryCaseIndexName();
+          const indexName = getRepositoryCaseIndexName(getCurrentTenantId());
           console.log("Searching index:", indexName);
 
           // Query using text fields that support full-text search

@@ -344,7 +344,11 @@ describe("performIssueRefreshSystem — an existing issue reaching another proje
     expect(mocks.issueUpsert).not.toHaveBeenCalled();
     // ...and re-indexed after the new project joined (the refresh indexed
     // it once already, before the membership existed).
-    expect(mocks.syncIssueToElasticsearch).toHaveBeenLastCalledWith(100);
+    // The indexer reads the issue through the client the refresh wrote with.
+    expect(mocks.syncIssueToElasticsearch).toHaveBeenLastCalledWith(
+      100,
+      (await import("@/lib/rawDb")).rawDb
+    );
     expect(mocks.syncIssueToElasticsearch).toHaveBeenCalledTimes(2);
   });
 

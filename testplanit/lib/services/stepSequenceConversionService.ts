@@ -1,6 +1,7 @@
 // Uses rawDb (raw client) — ZenStack v3 Kysely generates aliases that exceed
 // PostgreSQL's 63-char limit for deeply nested conversion queries
 
+import { getCurrentTenantId } from "~/lib/multiTenantDb";
 import { rawDb } from "~/lib/rawDb";
 import { withAuditGuc, buildGucPayload } from "~/lib/audit/gucContext";
 import { createTestCaseVersionInTransaction } from "~/lib/services/testCaseVersionService";
@@ -278,12 +279,13 @@ export async function convertMatch(
   // -------------------------------------------------------------------------
   // Post-transaction: Elasticsearch sync (best-effort, non-blocking)
   // -------------------------------------------------------------------------
+  const tenantId = getCurrentTenantId();
   for (const caseId of result.convertedCaseIds) {
-    syncRepositoryCaseToElasticsearch(caseId).catch((err: unknown) =>
+    syncRepositoryCaseToElasticsearch(caseId, tenantId).catch((err: unknown) =>
       console.error("ES sync failed for case", caseId, err)
     );
   }
-  syncSharedStepToElasticsearch(result.sharedStepGroupId).catch(
+  syncSharedStepToElasticsearch(result.sharedStepGroupId, tenantId).catch(
     (err: unknown) =>
       console.error("ES sync failed for group", result.sharedStepGroupId, err)
   );

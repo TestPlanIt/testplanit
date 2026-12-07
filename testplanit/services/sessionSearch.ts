@@ -1,8 +1,8 @@
 import type { DbClient } from "~/lib/zenstack";
 import type { Sessions } from "~/zenstack/models";
-import { rawDb as defaultDb } from "~/lib/rawDb";
 import { SearchableEntityType } from "~/types/search";
 import { extractTextFromNode } from "~/utils/extractTextFromJson";
+import { resolveSearchDb } from "./searchTenant";
 import {
   getElasticsearchClient,
   getEntityIndexName,
@@ -130,7 +130,8 @@ export async function deleteSessionFromIndex(
  */
 export async function syncSessionToElasticsearch(
   sessionId: number,
-  tenantId?: string
+  tenantId?: string,
+  dbClient?: DbClient
 ): Promise<boolean> {
   const client = getElasticsearchClient();
   if (!client) {
@@ -139,7 +140,7 @@ export async function syncSessionToElasticsearch(
   }
 
   try {
-    const session = await defaultDb.sessions.findUnique({
+    const session = await resolveSearchDb(dbClient).sessions.findUnique({
       where: { id: sessionId },
       include: {
         project: true,
