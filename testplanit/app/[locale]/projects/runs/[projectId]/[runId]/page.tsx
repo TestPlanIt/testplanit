@@ -129,6 +129,10 @@ import { useSession } from "next-auth/react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { hasModelApiErrorCode } from "~/utils/modelApiErrorCode";
+import {
+  clearSelectedRunCase,
+  resolveSheetRunId,
+} from "~/utils/runCaseSelection";
 import { useParams, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Resolver } from "react-hook-form";
@@ -479,6 +483,15 @@ export default function TestRunPage() {
     ? parseInt(searchParams.get("selectedCase")!)
     : null;
 
+  // The run whose copy of that case the details Sheet shows. With several
+  // configurations listed, the same case has one row per member run, and the
+  // clicked row names its run in `selectedRun`; otherwise it is this page's.
+  const sheetRunId = resolveSheetRunId(
+    Number(runId),
+    searchParams.get("selectedRun")
+  );
+  const sheetShowsSiblingRun = sheetRunId !== Number(runId);
+
   // In-place case editing inside the details Sheet. Held in component state
   // rather than a URL param: the case table's own load-time URL syncs (column
   // visibility, page, pageSize) each rebuild the query string from their own
@@ -492,7 +505,7 @@ export default function TestRunPage() {
   // leaves edit mode behind with it.
   useEffect(() => {
     setIsEditingCase(false);
-  }, [selectedTestCaseId]);
+  }, [selectedTestCaseId, sheetRunId]);
 
   const { data: statusScope } = useClientQueries(
     schema
@@ -602,6 +615,68 @@ export default function TestRunPage() {
     !isNaN(Number(runId)) ? Number(runId) : null,
     testRunData?.project?.enforceCaseDependencies === true
   );
+
+  // The details Sheet's run when it is another member of this run's
+  // configuration group. Scoped to the group and the project, so a
+  // `selectedRun` naming an unrelated run resolves to nothing and the Sheet
+  // stays on this page's run.
+  const siblingSheetRunEnabled =
+    sheetShowsSiblingRun &&
+    selectedTestCaseId != null &&
+    !!testRunData?.configurationGroupId;
+  const { data: siblingSheetRun, isLoading: isSiblingSheetRunLoading } =
+    useClientQueries(schema).testRuns.useFindFirst(
+      {
+        where: {
+          id: sheetRunId,
+          projectId: testRunData?.project?.id,
+          configurationGroupId: testRunData?.configurationGroupId ?? undefined,
+          isDeleted: false,
+        },
+        select: {
+          id: true,
+          isCompleted: true,
+          testCases: {
+            where: { isDeleted: false },
+            select: {
+              id: true,
+              order: true,
+              repositoryCaseId: true,
+              totalIterations: true,
+              status: {
+                select: {
+                  id: true,
+                  name: true,
+                  systemName: true,
+                  color: { select: { value: true } },
+                },
+              },
+            },
+          },
+        },
+      },
+      { enabled: siblingSheetRunEnabled }
+    );
+  const siblingRunDependencyState = useRunDependencyState(
+    siblingSheetRunEnabled ? sheetRunId : null,
+    testRunData?.project?.enforceCaseDependencies === true
+  );
+  // Null while the sibling is still loading, so the Sheet never shows this
+  // page's copy of the case first and then swaps to the one that was clicked.
+  const sheetRun: Pick<
+    TestRunWithRelations,
+    "id" | "isCompleted" | "testCases"
+  > | null = !testRunData
+    ? null
+    : !siblingSheetRunEnabled
+      ? testRunData
+      : isSiblingSheetRunLoading
+        ? null
+        : (siblingSheetRun ?? testRunData);
+  const sheetRunDependencyState =
+    sheetRun && sheetRun.id !== Number(runId)
+      ? siblingRunDependencyState
+      : runDependencyState;
 
   // Execution-start composition lock (BOR-1): freezes which cases are in the
   // run (add/remove/reorder) while execution & assignment continue. Locking is
@@ -756,11 +831,26 @@ export default function TestRunPage() {
   );
   const [executeDialogOpen, setExecuteDialogOpen] = useState(false);
 
-  // This run's cases behind the case table's active filters. Starting and
-  // stepping through execution stay inside that list.
-  const [filteredRunCaseIds, setFilteredRunCaseIds] = useState<number[] | null>(
-    null
+  // The cases behind the case table's active filters, for the run named with
+  // them: this page's run, or the sibling run whose row is open in the details
+  // Sheet. Starting and stepping through execution stay inside that list.
+  const [filteredRunCases, setFilteredRunCases] = useState<{
+    runId: number;
+    caseIds: number[];
+  } | null>(null);
+  const handleRunFilteredCaseIdsChange = useCallback(
+    (caseIds: number[] | null, filteredRunId?: number) => {
+      setFilteredRunCases(
+        caseIds === null
+          ? null
+          : { runId: filteredRunId ?? Number(runId), caseIds }
+      );
+    },
+    [runId]
   );
+  // "Start manual testing" works on this page's run only.
+  const filteredRunCaseIds =
+    filteredRunCases?.runId === Number(runId) ? filteredRunCases.caseIds : null;
   const [runFilterTexts, setRunFilterTexts] = useState<string[]>([]);
   const runTestCases = testRunData?.testCases;
   const startCaseId = useMemo(() => {
@@ -1172,9 +1262,9 @@ export default function TestRunPage() {
   // Sheet controls
   const handleSheetOpenChange = (open: boolean) => {
     if (!open) {
-      // If sheet is closing, remove selectedCase from URL
+      // If sheet is closing, remove the selection from URL
       const params = new URLSearchParams(searchParams.toString());
-      params.delete("selectedCase");
+      clearSelectedRunCase(params);
       router.replace(`${pathname}?${params.toString()}`);
     }
     // Opening is handled by URL change triggered from TestCasesSection clicking a row
@@ -1576,7 +1666,7 @@ export default function TestRunPage() {
     setConfigGroupStampTargetId(null);
     // Exit edit mode
     const params = new URLSearchParams(searchParams.toString());
-    params.delete("selectedCase"); // Also close sheet on cancel
+    clearSelectedRunCase(params); // Also close sheet on cancel
     params.delete("edit");
     router.replace(`?${params.toString()}`);
   };
@@ -1586,7 +1676,7 @@ export default function TestRunPage() {
     // Enter edit mode and remove selectedCase parameter
     const params = new URLSearchParams(searchParams);
     params.set("edit", "true");
-    params.delete("selectedCase");
+    clearSelectedRunCase(params);
     router.replace(`?${params.toString()}`);
   };
 
@@ -1730,7 +1820,7 @@ export default function TestRunPage() {
   // queries. See lib/services/testRunCaseDetail.ts.
   const { data: testcase, isLoading: isTestcaseLoading } = useTestRunCaseDetail(
     isJUnitRun ? null : selectedTestCaseId,
-    Number(runId)
+    sheetRun?.id ?? sheetRunId
   );
 
   useEffect(() => {
@@ -2645,7 +2735,9 @@ export default function TestRunPage() {
                             setSelectedConfigurations
                           }
                           onRunSelectionChange={setRunSelection}
-                          onRunFilteredCaseIdsChange={setFilteredRunCaseIds}
+                          onRunFilteredCaseIdsChange={
+                            handleRunFilteredCaseIdsChange
+                          }
                           startCaseId={startCaseId}
                           runHasAutomatedCases={automatedCaseIds.length > 0}
                           onRunFilterTextsChange={setRunFilterTexts}
@@ -2999,27 +3091,33 @@ export default function TestRunPage() {
           </SheetHeader>
           {/* Using key to force remount on case change */}
           {selectedTestCaseId &&
-            testRunData &&
+            sheetRun &&
             (() => {
-              const trc = testRunData.testCases.find(
+              const trc = sheetRun.testCases.find(
                 (tc) => tc.repositoryCaseId === selectedTestCaseId
               );
               if (!trc) return null;
+              // The filter's cases in the Sheet's own run: stepping stays in
+              // the configuration whose row was opened.
+              const sheetFilteredCaseIds =
+                filteredRunCases?.runId === sheetRun.id
+                  ? filteredRunCases.caseIds
+                  : null;
               const pagedCases = scopeRunCasesToFilter(
-                testRunData.testCases,
-                filteredRunCaseIds,
+                sheetRun.testCases,
+                sheetFilteredCaseIds,
                 selectedTestCaseId
               );
               // The list's search box and folder selection narrow it without a
               // chip, so a shorter list counts as filtered too.
               const pagingIsFiltered =
-                filteredRunCaseIds !== null &&
+                sheetFilteredCaseIds !== null &&
                 (runFilterTexts.length > 0 ||
-                  pagedCases.length < testRunData.testCases.length);
+                  pagedCases.length < sheetRun.testCases.length);
               const innerProps = {
                 caseId: selectedTestCaseId,
                 projectId: Number(projectId),
-                testRunId: Number(runId),
+                testRunId: sheetRun.id,
                 testRunCaseId: trc.id,
                 currentStatus: trc.status,
                 onClose: () => handleSheetOpenChange(false),
@@ -3037,12 +3135,13 @@ export default function TestRunPage() {
                 })),
                 pagingFilter: pagingIsFiltered
                   ? {
-                      totalInRun: testRunData.testCases.length,
+                      totalInRun: sheetRun.testCases.length,
                       filters: runFilterTexts,
                     }
                   : undefined,
-                isCompleted: testRunData.isCompleted,
-                dependencyState: runDependencyState.get(selectedTestCaseId),
+                isCompleted: sheetRun.isCompleted,
+                dependencyState:
+                  sheetRunDependencyState.get(selectedTestCaseId),
                 onEditCase: canAddEditCases
                   ? () => setIsEditingCase(true)
                   : undefined,
@@ -3068,7 +3167,7 @@ export default function TestRunPage() {
                             queryKey: [
                               "test-run-case-detail",
                               selectedTestCaseId,
-                              Number(runId),
+                              sheetRun.id,
                             ],
                           });
                         }
@@ -3083,7 +3182,7 @@ export default function TestRunPage() {
               if (totalIterations === 0) {
                 return (
                   <TestRunCaseDetails
-                    key={selectedTestCaseId}
+                    key={`${sheetRun.id}-${selectedTestCaseId}`}
                     {...innerProps}
                   />
                 );
@@ -3091,11 +3190,11 @@ export default function TestRunPage() {
 
               return (
                 <IterationAwareTestRunCaseDetails
-                  key={selectedTestCaseId}
+                  key={`${sheetRun.id}-${selectedTestCaseId}`}
                   testRunCaseId={trc.id}
-                  testRunId={Number(runId)}
+                  testRunId={sheetRun.id}
                   totalIterations={totalIterations}
-                  isRunCompleted={!!testRunData.isCompleted}
+                  isRunCompleted={!!sheetRun.isCompleted}
                   innerProps={innerProps}
                 />
               );

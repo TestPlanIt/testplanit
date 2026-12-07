@@ -1,6 +1,10 @@
 import { useClientQueries } from "@zenstackhq/tanstack-query/react";
 import { schema } from "~/zenstack/schema";
 import { useRunDependencyState } from "~/hooks/useRunDependencyState";
+import {
+  isSelectedRunCaseRow,
+  parseSelectedRunParam,
+} from "~/utils/runCaseSelection";
 import AddTestRunModal from "@/[locale]/projects/runs/[projectId]/AddTestRunModal";
 import { AttachmentsCarousel } from "@/components/AttachmentsCarousel";
 import { Button } from "@/components/ui/button";
@@ -542,7 +546,10 @@ interface CasesProps {
   /** Run mode only: the viewed run's case ids that match the active filters,
    * in run order, for the run page's "Start manual testing" button and the
    * execution panel's previous/next. Null while that list is not known. */
-  onRunFilteredCaseIdsChange?: (caseIds: number[] | null) => void;
+  onRunFilteredCaseIdsChange?: (
+    caseIds: number[] | null,
+    runId?: number
+  ) => void;
   onTestCaseClick?: (caseId: number) => void;
   /** Lifts prev/next context for the selected `?case` up to ProjectRepository,
    * which renders the docked details panel. Null when no case is selected. */
@@ -1782,14 +1789,23 @@ export default function Cases({
     clientPaginated ? { skip: postQuerySkip, take: postQueryTake } : undefined
   );
 
-  // The viewed run's cases behind the active filters, across every page and in
-  // run order. A multi-configuration view lists sibling runs too, but a result
-  // is always recorded against the viewed run, so only its rows are asked for.
+  // One run's cases behind the active filters, across every page and in run
+  // order. A multi-configuration view lists sibling runs too, and a result is
+  // recorded against the run whose row is open in the details sheet: that
+  // run's rows are asked for while its row is open, the viewed run's otherwise.
   const runFilteredIdsWanted =
     isRunMode && !isSelectionMode && !!onRunFilteredCaseIdsChange && !!runId;
+  const openSheetRunId = parseSelectedRunParam(searchParams.get("selectedRun"));
+  const filteredIdsRunId =
+    openSheetRunId != null &&
+    selectedRunIds &&
+    selectedRunIds.length > 1 &&
+    selectedRunIds.includes(openSheetRunId)
+      ? openSheetRunId
+      : runId;
   const runFilteredIdsResult = useRepositoryCasesQuery({
     projectId,
-    testRunIds: runId ? [runId] : [],
+    testRunIds: filteredIdsRunId ? [filteredIdsRunId] : [],
     where: testRunCasesWhere,
     repositoryCaseWhere: repositoryCaseWhereClause,
     orderBy: RUN_ORDER,
@@ -1810,8 +1826,15 @@ export default function Cases({
     onRunFilteredCaseIdsChangeRef.current = onRunFilteredCaseIdsChange;
   }, [onRunFilteredCaseIdsChange]);
   useEffect(() => {
-    onRunFilteredCaseIdsChangeRef.current?.(runFilteredCaseIds);
-  }, [runFilteredCaseIds]);
+    if (runFilteredCaseIds === null) {
+      onRunFilteredCaseIdsChangeRef.current?.(null);
+    } else {
+      onRunFilteredCaseIdsChangeRef.current?.(
+        runFilteredCaseIds,
+        filteredIdsRunId
+      );
+    }
+  }, [runFilteredCaseIds, filteredIdsRunId]);
   useEffect(
     () => () => {
       onRunFilteredCaseIdsChangeRef.current?.(null);
@@ -2271,6 +2294,19 @@ export default function Cases({
   // Check if we're in multi-config mode (multiple test runs selected)
   const isMultiConfigMode =
     isRunMode && selectedRunIds && selectedRunIds.length > 1;
+
+  // A case has one row per configuration there, all sharing its id, so the
+  // highlight follows the run of the row opened in the details sheet.
+  const sheetCaseParam = searchParams.get("selectedCase");
+  const sheetRunParam = parseSelectedRunParam(searchParams.get("selectedRun"));
+  const isSheetRow = useMemo(() => {
+    if (!isMultiConfigMode || !sheetCaseParam || sheetRunParam == null) {
+      return undefined;
+    }
+    const sheetCaseId = Number(sheetCaseParam);
+    return (row: { id: number; testRunId?: number | null }) =>
+      isSelectedRunCaseRow(row, sheetCaseId, sheetRunParam);
+  }, [isMultiConfigMode, sheetCaseParam, sheetRunParam]);
 
   // Dragging a case has two destinations, gated separately so a sort does not
   // hide the whole feature:
@@ -3658,6 +3694,7 @@ export default function Cases({
                 selectedRowId={
                   selectedCaseIdParam ? Number(selectedCaseIdParam) : null
                 }
+                isRowSelected={isSheetRow}
                 scrollToSelectedRow={false}
                 onSortChange={isCompleted ? undefined : handleSortChange}
                 onSortColumn={isCompleted ? undefined : handleSortColumn}

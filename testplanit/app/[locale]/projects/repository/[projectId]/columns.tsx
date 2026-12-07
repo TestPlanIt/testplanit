@@ -108,6 +108,7 @@ import { useDetailsDisplayMode } from "~/hooks/useDetailsDisplayMode";
 import LoadingSpinner from "~/components/LoadingSpinner";
 import { Link } from "~/lib/navigation";
 import { IconName } from "~/types/globals";
+import { setSelectedRunCase } from "~/utils/runCaseSelection";
 import { isAutomatedCaseSource } from "~/utils/testResultTypes";
 import { isUntestedStatus, unexecutedLabelKey } from "~/utils/untestedStatus";
 import { RecordId } from "@/components/RecordId";
@@ -312,6 +313,9 @@ interface NameCellProps {
   isSoftDeletedInRun?: boolean;
   showDescendants?: boolean;
   folderPathMap?: Map<number, string> | null;
+  /** The row's run when the table lists several configurations of a group;
+   * opening the case then opens that run's copy of it. */
+  selectedRunId?: number;
 }
 
 const NameCell = React.memo(function NameCell({
@@ -330,6 +334,7 @@ const NameCell = React.memo(function NameCell({
   isSoftDeletedInRun,
   showDescendants,
   folderPathMap,
+  selectedRunId,
 }: NameCellProps) {
   const replaceUrlParams = useUrlParamWriter();
   const { opensInNewWindow } = useDetailsDisplayMode();
@@ -394,7 +399,9 @@ const NameCell = React.memo(function NameCell({
       if (isSoftDeletedInRun) return;
       // Through the shared writer so this click cannot drop a `view`, `f` or
       // `columns` write the page still has in flight.
-      replaceUrlParams((params) => params.set("selectedCase", id.toString()));
+      replaceUrlParams((params) =>
+        setSelectedRunCase(params, id, selectedRunId)
+      );
     };
 
     return (
@@ -557,6 +564,7 @@ const TestRunStatusCell = React.memo(function TestRunStatusCell({
   onOpenAssignModal,
   totalIterations,
   dependencyState,
+  selectedRunId,
 }: {
   status: ExtendedCases["testRunStatus"];
   caseId: number;
@@ -597,6 +605,8 @@ const TestRunStatusCell = React.memo(function TestRunStatusCell({
   totalIterations?: number;
   /** Dependency gate state; a blocked case cannot open the result form. */
   dependencyState?: CaseDependencyState;
+  /** The row's run when the table lists several configurations of a group. */
+  selectedRunId?: number;
 }) {
   // For parameterized cases, the status is derived from the iteration
   // rollup (no per-case-level result writes). Render a click-to-open-sheet
@@ -681,7 +691,9 @@ const TestRunStatusCell = React.memo(function TestRunStatusCell({
     if (isSoftDeletedInRun) return;
     // Through the shared writer so this click cannot drop a `view`, `f` or
     // `columns` write the page still has in flight.
-    replaceUrlParams((params) => params.set("selectedCase", caseId.toString()));
+    replaceUrlParams((params) =>
+      setSelectedRunCase(params, caseId, selectedRunId)
+    );
   };
 
   // A case blocked by an unpassed dependency in this run cannot take a
@@ -1980,6 +1992,9 @@ export const getColumns = (
                 isSoftDeletedInRun={isRunMode && row.original.isDeleted}
                 showDescendants={showDescendants}
                 folderPathMap={folderPathMap}
+                selectedRunId={
+                  isMultiConfigRun ? row.original.testRunId : undefined
+                }
               />
             </div>
             {renderPendingBadge ? (
@@ -2511,6 +2526,9 @@ export const getColumns = (
             onOpenAssignModal={onOpenAssignModal}
             totalIterations={row.original.totalIterations}
             dependencyState={row.original.dependencyState}
+            selectedRunId={
+              isMultiConfigRun ? row.original.testRunId : undefined
+            }
           />
         );
       },

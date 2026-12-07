@@ -24,6 +24,7 @@ import {
   reconcileConfigurationSelection,
   resolveSelectionFromUrl,
 } from "~/lib/configurationGroupSwitcher";
+import { setSelectedRunCase } from "~/utils/runCaseSelection";
 import { usePathname, useRouter } from "~/lib/navigation";
 import type { RunCaseSelection } from "~/lib/execution/selection";
 import ProjectRepository from "../../../repository/[projectId]/ProjectRepository";
@@ -114,7 +115,10 @@ interface TestCasesSectionProps {
   /** The case table's bulk selection in view mode, for `headerActions`. */
   onRunSelectionChange?: (selection: RunCaseSelection) => void;
   /** This run's cases behind the case table's active filters, in run order. */
-  onRunFilteredCaseIdsChange?: (caseIds: number[] | null) => void;
+  onRunFilteredCaseIdsChange?: (
+    caseIds: number[] | null,
+    runId?: number
+  ) => void;
   /** The case "Start manual testing" opens; null when the filtered list has
    * no case to open. Omitted: the run's first case. */
   startCaseId?: number | null;
@@ -151,6 +155,8 @@ export function TestCasesSection({
   const selectedCaseId = searchParams.get("selectedCase")
     ? parseInt(searchParams.get("selectedCase")!)
     : null;
+
+  const selectedRunParam = searchParams.get("selectedRun");
 
   // Parse configurations from URL
   const configurationsFromUrl = useMemo(() => {
@@ -447,8 +453,12 @@ export function TestCasesSection({
 
       // Set up an interval to attempt scrolling
       scrollInterval.current = setInterval(() => {
+        // With several configurations listed the case has one row per run;
+        // only the highlighted one is the row that was opened.
         const selectedRow = document.querySelector(
-          `[data-row-id="${selectedCaseId}"]`
+          selectedRunParam
+            ? `[data-row-id="${selectedCaseId}"][data-row-selected="true"]`
+            : `[data-row-id="${selectedCaseId}"]`
         );
 
         if (selectedRow) {
@@ -475,7 +485,7 @@ export function TestCasesSection({
         }
       };
     }
-  }, [selectedCaseId, isTableReady]);
+  }, [selectedCaseId, selectedRunParam, isTableReady]);
 
   // Set table ready state after a short delay to ensure rendering is complete
   useEffect(() => {
@@ -499,7 +509,7 @@ export function TestCasesSection({
           : sortedTestCases[0]?.repositoryCaseId;
       if (firstTestCaseId) {
         const newSearchParams = new URLSearchParams(searchParams.toString());
-        newSearchParams.set("selectedCase", firstTestCaseId.toString());
+        setSelectedRunCase(newSearchParams, firstTestCaseId);
         router.push(`${pathname}?${newSearchParams.toString()}`);
       }
     }

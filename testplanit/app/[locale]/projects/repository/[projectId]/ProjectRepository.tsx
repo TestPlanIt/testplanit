@@ -232,7 +232,10 @@ export interface ProjectRepositoryProps {
   /** Run mode: the case table's bulk selection (see Cases). */
   onRunSelectionChange?: (selection: RunCaseSelection) => void;
   /** Run mode: the viewed run's cases behind the active filters (see Cases). */
-  onRunFilteredCaseIdsChange?: (caseIds: number[] | null) => void;
+  onRunFilteredCaseIdsChange?: (
+    caseIds: number[] | null,
+    runId?: number
+  ) => void;
   /** Run mode: the run holds automated cases (offers the Manual quick filter). */
   runHasAutomatedCases?: boolean;
   /** Run mode: the applied filters, as the texts their chips show. */

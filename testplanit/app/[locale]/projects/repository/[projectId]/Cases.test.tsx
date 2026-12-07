@@ -1816,8 +1816,9 @@ describe("Run view filtered case ids", () => {
     const call = runFilteredIdsCall();
     expect(call.enabled).toBe(true);
     expect(call.idsOnly).toBe(true);
-    // Results are recorded against the viewed run, so a sibling
-    // configuration's rows are not part of what execution steps through.
+    // With no sibling row open, results are recorded against the viewed run,
+    // so a sibling configuration's rows are not part of what execution steps
+    // through.
     expect(call.testRunIds).toEqual([31]);
     expect(call.orderBy).toEqual({ order: "asc" });
     // Same predicates as the list, so the two cannot disagree.
@@ -1829,9 +1830,62 @@ describe("Run view filtered case ids", () => {
     expect(JSON.stringify(call.where)).toContain("untested");
 
     await waitFor(() =>
-      expect(onRunFilteredCaseIdsChange).toHaveBeenLastCalledWith([7, 9])
+      expect(onRunFilteredCaseIdsChange).toHaveBeenLastCalledWith([7, 9], 31)
     );
   });
+
+  it.each([
+    ["a listed sibling run's row is open", "selectedCase=7&selectedRun=32", 32],
+    ["selectedRun names a run that is not listed", "selectedRun=99", 31],
+  ])(
+    "asks for the filtered case ids of the right run when %s",
+    async (_label, query, expectedRunId) => {
+      (NextNavigation.useParams as any).mockImplementation(() => ({
+        projectId: "42",
+        runId: "31",
+      }));
+      (NextNavigation.useSearchParams as any).mockImplementation(
+        () => new URLSearchParams(query)
+      );
+      setupMocks({ data: [] });
+      (useRepositoryCasesQuery as any).mockImplementation((args: any) => ({
+        data: [],
+        ids: args?.selectKey === "runFilteredIds" ? [501, 502] : [],
+        caseIds: args?.selectKey === "runFilteredIds" ? [7, 9] : undefined,
+        isLoading: false,
+        isFetching: false,
+        error: null,
+        totalCount: 0,
+        refetch: vi.fn(),
+      }));
+      const onRunFilteredCaseIdsChange = vi.fn();
+
+      try {
+        render(
+          <Cases
+            {...defaultProps}
+            isRunMode
+            selectedRunIds={[31, 32]}
+            viewType="all"
+            onRunFilteredCaseIdsChange={onRunFilteredCaseIdsChange}
+          />
+        );
+        await screen.findByTestId("column-selection");
+
+        expect(runFilteredIdsCall().testRunIds).toEqual([expectedRunId]);
+        await waitFor(() =>
+          expect(onRunFilteredCaseIdsChange).toHaveBeenLastCalledWith(
+            [7, 9],
+            expectedRunId
+          )
+        );
+      } finally {
+        (NextNavigation.useSearchParams as any).mockImplementation(
+          () => new URLSearchParams()
+        );
+      }
+    }
+  );
 
   it("reports the list as unknown outside the run view", async () => {
     setupMocks({ data: [mockCase] });
