@@ -2162,6 +2162,28 @@ describe("BulkEditModal", () => {
       expect([...linkRows.get(2)!]).toEqual([]);
     });
 
+    it("offers no Delete to a role without Delete on the repository", () => {
+      (useProjectPermissions as Mock).mockImplementation(() => ({
+        permissions: { canAddEdit: true, canDelete: false },
+        isLoading: false,
+        error: null,
+      }));
+
+      render(
+        <BulkEditModal
+          isOpen={true}
+          onClose={vi.fn()}
+          onSaveSuccess={vi.fn()}
+          selectedCaseIds={[1, 2]}
+          projectId={1}
+        />
+      );
+
+      expect(
+        screen.queryByRole("button", { name: "[t]common.actions.delete" })
+      ).not.toBeInTheDocument();
+    });
+
     it("should handle bulk delete", async () => {
       const user = userEvent.setup();
       const onSaveSuccess = vi.fn();

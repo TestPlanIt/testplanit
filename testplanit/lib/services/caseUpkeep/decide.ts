@@ -27,14 +27,17 @@ export type DecideResult =
        * not_found: no such suggestion on this case. not_pending: already
        * decided or superseded. gone: the case was deleted. stale: the case
        * has changed since the suggestion was made, so it cannot be applied
-       * as it stands.
+       * as it stands. forbidden: the suggestion retires the case and the user
+       * may not delete test cases.
        */
-      code: "not_found" | "not_pending" | "gone" | "stale";
+      code: "not_found" | "not_pending" | "gone" | "stale" | "forbidden";
     };
 
 /**
  * Apply or dismiss a pending suggestion, inside the caller's transaction and
- * after the caller has checked the user may edit the case.
+ * after the caller has checked the user may edit the case. Applying a
+ * retirement deletes the case, so it also takes `mayDelete`: whether the user
+ * may delete test cases in the project.
  *
  * Applying an update saves the proposed case as a normal edit (a new version);
  * applying a retirement archives the case. Either way the user becomes the
@@ -48,9 +51,10 @@ export async function decideSuggestion(
     caseId: number;
     action: "apply" | "dismiss";
     userId: string;
+    mayDelete: boolean;
   }
 ): Promise<DecideResult> {
-  const { suggestionId, caseId, action, userId } = params;
+  const { suggestionId, caseId, action, userId, mayDelete } = params;
   const found = await tx.caseChangeSuggestion.findFirst({
     where: { id: suggestionId, caseId },
     select: { issueId: true },
@@ -85,6 +89,9 @@ export async function decideSuggestion(
     return { ok: true as const, status };
   };
   if (action === "dismiss") return close("DISMISSED");
+  if (suggestion.kind === "RETIRE" && !mayDelete) {
+    return { ok: false, code: "forbidden" };
+  }
 
   const testCase = await tx.repositoryCases.findFirst({
     where: { id: caseId, isDeleted: false },

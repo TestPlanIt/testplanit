@@ -208,4 +208,36 @@ describe("SessionDisplay bulk selection permission gating", () => {
       screen.queryByTestId("session-bulk-complete")
     ).not.toBeInTheDocument();
   });
+
+  it("deletes completed sessions on the Closed Sessions permission, open ones on Sessions", () => {
+    const byArea = (deletes: Record<string, boolean>) =>
+      mockUseProjectPermissions.mockImplementation(
+        (_projectId: number, area: string) => ({
+          permissions: {
+            canAddEdit: false,
+            canClose: false,
+            canDelete: deletes[area] ?? false,
+          },
+          isLoading: false,
+        })
+      );
+    const sessions = [makeSession(1), makeSession(2, { isCompleted: true })];
+
+    // Delete on open sessions only: the completed one is not eligible.
+    byArea({ Sessions: true });
+    const first = renderDisplay({ sessions });
+    fireEvent.click(screen.getByTestId("stub-session-2"));
+    expect(screen.getByTestId("session-bulk-delete")).toBeDisabled();
+    fireEvent.click(screen.getByTestId("stub-session-1"));
+    expect(screen.getByTestId("session-bulk-delete")).toBeEnabled();
+    first.unmount();
+
+    // Delete on completed sessions only: the open one is not eligible.
+    byArea({ ClosedSessions: true });
+    renderDisplay({ sessions });
+    fireEvent.click(screen.getByTestId("stub-session-1"));
+    expect(screen.getByTestId("session-bulk-delete")).toBeDisabled();
+    fireEvent.click(screen.getByTestId("stub-session-2"));
+    expect(screen.getByTestId("session-bulk-delete")).toBeEnabled();
+  });
 });

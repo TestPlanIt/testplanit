@@ -439,6 +439,7 @@ export function TestCaseDetailsView({
 
   // Extract canAddEdit permission
   const canAddEdit = projectPermissions?.canAddEdit ?? false;
+  const canDelete = projectPermissions?.canDelete ?? false;
 
   // Fetch Tags permissions (ADDED)
   // Ad-hoc automated execution creates or extends a run, records results on
@@ -2813,30 +2814,34 @@ export function TestCaseDetailsView({
                           timeFormat={session?.user.preferences?.timeFormat}
                           timezone={session?.user.preferences?.timezone}
                         />
-                        {/* Do not allow deletion of automated test cases */}
-                        {!isAutomatedCaseSource(testcase.source) && (
-                          <>
-                            <Button
-                              variant="destructive"
-                              className={`h-auto px-2 py-1 ${compactActionClass || "flex-1"}`}
-                              type="button"
-                              onClick={() => setIsDeleteCaseOpen(true)}
-                            >
-                              {renderActionButtonContent(
-                                Trash,
-                                t("common.actions.delete")
+                        {/* Deleting takes the Delete permission, and automated
+                            test cases are never deleted here. */}
+                        {canDelete &&
+                          !isAutomatedCaseSource(testcase.source) && (
+                            <>
+                              <Button
+                                variant="destructive"
+                                className={`h-auto px-2 py-1 ${compactActionClass || "flex-1"}`}
+                                type="button"
+                                onClick={() => setIsDeleteCaseOpen(true)}
+                              >
+                                {renderActionButtonContent(
+                                  Trash,
+                                  t("common.actions.delete")
+                                )}
+                              </Button>
+                              {isDeleteCaseOpen && (
+                                <DeleteCaseModal
+                                  testcase={testcase}
+                                  open={isDeleteCaseOpen}
+                                  onClose={() => setIsDeleteCaseOpen(false)}
+                                  onDeleteSuccess={
+                                    inSheet ? onClose : undefined
+                                  }
+                                />
                               )}
-                            </Button>
-                            {isDeleteCaseOpen && (
-                              <DeleteCaseModal
-                                testcase={testcase}
-                                open={isDeleteCaseOpen}
-                                onClose={() => setIsDeleteCaseOpen(false)}
-                                onDeleteSuccess={inSheet ? onClose : undefined}
-                              />
-                            )}
-                          </>
-                        )}
+                            </>
+                          )}
                       </div>
                     </div>
                   ) : headerCompact ? (
@@ -3204,6 +3209,7 @@ export function TestCaseDetailsView({
               testcase={testcase}
               currentVersion={testcase.currentVersion}
               canDecide={canAddEdit}
+              canDelete={canDelete}
               onCaseChanged={() => void refetch()}
               onCaseDeleted={() =>
                 router.push(`/projects/repository/${projectId}`)

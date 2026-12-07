@@ -24,6 +24,7 @@ const STATUS_BY_CODE = {
   gone: 404,
   not_pending: 409,
   stale: 409,
+  forbidden: 403,
   no_llm: 409,
   failed: 502,
 } as const;
@@ -32,6 +33,8 @@ const STATUS_BY_CODE = {
  * Decide a suggested change to a test case: apply it, dismiss it, or work it
  * out again against the case as it reads now. Open to whoever may edit test
  * cases in the project, the same people who could make the change by hand.
+ * Applying a suggestion that retires the case deletes it, which also takes
+ * Delete on the Test Case Repository.
  */
 const handlePOST = withAuditContext(
   async (
@@ -63,8 +66,9 @@ const handlePOST = withAuditContext(
     if (!testCase) {
       return NextResponse.json({ code: "not_found" }, { status: 404 });
     }
+    const isAdmin = await isProjectAdminFor(userId, testCase.projectId);
     const mayEdit =
-      (await isProjectAdminFor(userId, testCase.projectId)) ||
+      isAdmin ||
       (await userHasAreaPermission(
         userId,
         testCase.projectId,
@@ -74,6 +78,15 @@ const handlePOST = withAuditContext(
     if (!mayEdit) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
+    const mayDelete =
+      body.data.action === "apply" &&
+      (isAdmin ||
+        (await userHasAreaPermission(
+          userId,
+          testCase.projectId,
+          "TestCaseRepository",
+          "canDelete"
+        )));
 
     try {
       const result =
@@ -90,6 +103,7 @@ const handlePOST = withAuditContext(
                 caseId,
                 action: body.data.action as "apply" | "dismiss",
                 userId,
+                mayDelete,
               })
             );
       if (!result.ok) {

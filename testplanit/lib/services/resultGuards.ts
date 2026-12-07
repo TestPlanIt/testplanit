@@ -41,7 +41,7 @@ export function isOutcomeFlip(
 }
 
 /**
- * Whether `userId` may record, edit or delete a result on a run case. The
+ * Whether `userId` may record or edit a result on a run case. The
  * result screens show those actions on Add/Edit for Test Run Results, so this
  * asks the same ladder (lib/services/areaPermission.ts). The run's creator and
  * the case's assignee may also record results, as long as they can still open
@@ -63,6 +63,25 @@ export async function userCanMutateResults(
   }
   if (testRunCreatedById !== userId && assignedToId !== userId) return false;
   return userHasProjectAccess({ id: userId }, projectId);
+}
+
+/**
+ * Whether `userId` may delete a result on a run case: they must be able to
+ * change results at all, and their role must carry Delete for Test Run
+ * Results, which is what shows Delete in the Edit Result dialog.
+ */
+export async function userCanDeleteResults(
+  userId: string,
+  projectId: number,
+  context: { testRunCreatedById: string; assignedToId: string | null }
+): Promise<boolean> {
+  const resolution = await resolveEffectiveProjectAccess(userId, projectId);
+  if (
+    !areaPermissionsFrom(resolution, ApplicationArea.TestRunResults).canDelete
+  ) {
+    return false;
+  }
+  return userCanMutateResults(userId, projectId, context);
 }
 
 /**

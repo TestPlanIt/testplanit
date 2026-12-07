@@ -78,6 +78,8 @@ interface Props {
   currentVersion: number;
   /** Whether the user may edit the case, and so decide its suggestions. */
   canDecide: boolean;
+  /** Whether the user may delete the case, and so apply a retirement. */
+  canDelete: boolean;
   /** Called after a suggestion changed the case, so the page can reload it. */
   onCaseChanged?: () => void;
   /** Called after a suggestion deleted the case, so the page can leave it. */
@@ -96,6 +98,7 @@ export function CaseChangeSuggestions({
   testcase,
   currentVersion,
   canDecide,
+  canDelete,
   onCaseChanged,
   onCaseDeleted,
 }: Props) {
@@ -403,16 +406,18 @@ export function CaseChangeSuggestions({
                           {t("regenerate")}
                         </Button>
                       ) : suggestion.kind === "RETIRE" ? (
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="destructive"
-                          disabled={working}
-                          onClick={() => setConfirmingDelete(suggestion.id)}
-                          data-testid={`case-suggestion-delete-${suggestion.id}`}
-                        >
-                          {tCommon("actions.delete")}
-                        </Button>
+                        canDelete && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="destructive"
+                            disabled={working}
+                            onClick={() => setConfirmingDelete(suggestion.id)}
+                            data-testid={`case-suggestion-delete-${suggestion.id}`}
+                          >
+                            {tCommon("actions.delete")}
+                          </Button>
+                        )
                       ) : (
                         <Button
                           type="button"

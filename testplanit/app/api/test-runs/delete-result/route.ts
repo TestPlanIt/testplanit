@@ -11,7 +11,7 @@ import {
   assertResultEditWindowOpen,
   isEditWindowExpiredError,
 } from "~/lib/services/editWindow";
-import { userCanMutateResults } from "~/lib/services/resultGuards";
+import { userCanDeleteResults } from "~/lib/services/resultGuards";
 import { syncRunCaseStatusAfterResultRemoval } from "~/lib/services/runCaseStatusSync";
 import { isNotFoundError } from "~/lib/utils/errors";
 import { authOptions } from "~/server/auth";
@@ -127,7 +127,7 @@ const handlePOST = withAuditContext(async (req: NextRequest) => {
     }
 
     if (
-      !(await userCanMutateResults(
+      !(await userCanDeleteResults(
         user.id,
         existing.testRunCase.testRun.projectId,
         {

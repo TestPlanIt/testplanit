@@ -478,6 +478,7 @@ describeIntegration("Keeping AI-drafted cases current (live DB)", () => {
         caseId: ids.c,
         action: "apply",
         userId: fx.personId,
+        mayDelete: true,
       })
     );
     expect(result).toEqual({ ok: true, status: "APPLIED" });
@@ -566,6 +567,7 @@ describeIntegration("Keeping AI-drafted cases current (live DB)", () => {
         caseId: ids.d,
         action: "dismiss",
         userId: fx.personId,
+        mayDelete: true,
       })
     );
     expect(dismissed).toEqual({ ok: true, status: "DISMISSED" });
@@ -604,6 +606,7 @@ describeIntegration("Keeping AI-drafted cases current (live DB)", () => {
         caseId: ids.c,
         action: "apply",
         userId: fx.personId,
+        mayDelete: true,
       })
     );
     expect(stale).toEqual({ ok: false, code: "stale" });

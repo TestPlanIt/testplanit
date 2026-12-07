@@ -127,7 +127,7 @@ Nobody is told when the check finds nothing to change. A check that fails is rep
 
 A test case with a suggested change shows it at the top of its page: the issue that changed, the reason, and the change itself against the test case as it reads. Anyone who can edit test cases in the project can decide it:
 
-- **Apply** saves the change as a normal edit, creating a new version. Applying a suggestion to delete a test case deletes it, and an administrator can restore it. The person who applies a change becomes the test case's reviewer.
+- **Apply** saves the change as a normal edit, creating a new version. Applying a suggestion to delete a test case deletes it, which also takes the **Delete** permission on the **Test Case Repository**; without it the suggestion can only be dismissed. An administrator can restore a deleted test case. The person who applies a change becomes the test case's reviewer.
 - **Dismiss** leaves the test case as it is.
 
 Either way the suggestion is not raised again until the issue's text changes again. A later change to the issue replaces a suggestion that is still waiting. When the test case has been edited since the change was suggested, **Suggest again** takes the place of **Apply** and works the suggestion out against the test case as it reads now.

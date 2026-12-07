@@ -2334,6 +2334,7 @@ const ProjectRepository: React.FC<ProjectRepositoryProps> = ({
                               isRunMode ? folderIdsWithTestCases : undefined
                             }
                             canAddEdit={canAddEdit}
+                            canDelete={canDelete}
                             runId={
                               isRunMode && params.runId
                                 ? Number(params.runId)

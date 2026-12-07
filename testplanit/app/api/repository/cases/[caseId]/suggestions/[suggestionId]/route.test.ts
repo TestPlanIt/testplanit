@@ -142,9 +142,45 @@ describe("POST /api/repository/cases/[caseId]/suggestions/[suggestionId]", () =>
         caseId: 12,
         action,
         userId: "u1",
+        mayDelete: action === "apply",
       });
     }
     expect(mocks.regenerate).not.toHaveBeenCalled();
+  });
+
+  it("tells the decision whether the user may delete test cases, asked only when applying", async () => {
+    mocks.hasArea.mockImplementation(
+      async (_user, _project, _area, permission) => permission === "canAddEdit"
+    );
+    await call({ action: "apply" });
+    expect(mocks.hasArea).toHaveBeenCalledWith(
+      "u1",
+      7,
+      "TestCaseRepository",
+      "canDelete"
+    );
+    expect(mocks.decide).toHaveBeenLastCalledWith(
+      mocks.tx,
+      expect.objectContaining({ action: "apply", mayDelete: false })
+    );
+
+    mocks.hasArea.mockClear();
+    await call({ action: "dismiss" });
+    expect(mocks.hasArea).toHaveBeenCalledTimes(1);
+    expect(mocks.decide).toHaveBeenLastCalledWith(
+      mocks.tx,
+      expect.objectContaining({ action: "dismiss", mayDelete: false })
+    );
+  });
+
+  it("lets a project administrator apply a retirement", async () => {
+    mocks.isAdmin.mockResolvedValue(true);
+    mocks.hasArea.mockResolvedValue(false);
+    await call({ action: "apply" });
+    expect(mocks.decide).toHaveBeenLastCalledWith(
+      mocks.tx,
+      expect.objectContaining({ mayDelete: true })
+    );
   });
 
   it("regenerates for the signed-in user and tenant", async () => {
@@ -165,6 +201,7 @@ describe("POST /api/repository/cases/[caseId]/suggestions/[suggestionId]", () =>
     ["gone", 404],
     ["not_pending", 409],
     ["stale", 409],
+    ["forbidden", 403],
   ] as const)(
     "answers a %s refusal with %i and its code",
     async (code, status) => {

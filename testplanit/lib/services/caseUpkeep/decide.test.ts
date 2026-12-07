@@ -65,8 +65,18 @@ function makeTx(
   };
 }
 
-const decide = (tx: ReturnType<typeof makeTx>, action: "apply" | "dismiss") =>
-  decideSuggestion(tx, { suggestionId: 9, caseId: 12, action, userId: "u1" });
+const decide = (
+  tx: ReturnType<typeof makeTx>,
+  action: "apply" | "dismiss",
+  mayDelete = true
+) =>
+  decideSuggestion(tx, {
+    suggestionId: 9,
+    caseId: 12,
+    action,
+    userId: "u1",
+    mayDelete,
+  });
 
 const closedAs = (tx: ReturnType<typeof makeTx>, status: string) => {
   expect(tx.caseChangeSuggestion.update).toHaveBeenCalledWith({
@@ -169,6 +179,38 @@ describe("decideSuggestion", () => {
     });
     expect(mocks.rewrite).not.toHaveBeenCalled();
     closedAs(tx, "APPLIED");
+  });
+
+  it("refuses a retirement from a user who may not delete test cases, and leaves it pending", async () => {
+    const retirement = {
+      status: "PENDING",
+      kind: "RETIRE",
+      issueId: 100,
+      baseCaseVersion: 3,
+      proposed: null,
+    };
+    const tx = makeTx({ suggestion: retirement });
+    expect(await decide(tx, "apply", false)).toEqual({
+      ok: false,
+      code: "forbidden",
+    });
+    expect(tx.repositoryCases.update).not.toHaveBeenCalled();
+    expect(tx.caseChangeSuggestion.update).not.toHaveBeenCalled();
+
+    // The same user may still dismiss it.
+    const other = makeTx({ suggestion: retirement });
+    expect(await decide(other, "dismiss", false)).toEqual({
+      ok: true,
+      status: "DISMISSED",
+    });
+  });
+
+  it("applies an update for a user who may not delete test cases", async () => {
+    const tx = makeTx();
+    expect(await decide(tx, "apply", false)).toEqual({
+      ok: true,
+      status: "APPLIED",
+    });
   });
 
   it("refuses to apply to a case that was deleted", async () => {

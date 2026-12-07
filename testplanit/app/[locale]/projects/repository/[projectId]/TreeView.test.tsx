@@ -254,6 +254,7 @@ const defaultProps = {
   onHierarchyChange: vi.fn(),
   selectedFolderId: null,
   canAddEdit: true,
+  canDelete: true,
 };
 
 describe("TreeView", () => {
@@ -433,16 +434,38 @@ describe("TreeView", () => {
       refetch: vi.fn(),
     } as any);
 
-    render(<TreeView {...defaultProps} canAddEdit={false} />);
+    render(<TreeView {...defaultProps} canAddEdit={false} canDelete={false} />);
 
-    // No more button (DropdownMenuTrigger) should be visible
-    // The folder node is rendered but no edit/delete button
-    const folderNode = screen.getByTestId("folder-node-6");
-    expect(folderNode).toBeInTheDocument();
+    // The folder node is rendered, without its actions menu.
+    expect(screen.getByTestId("folder-node-6")).toBeInTheDocument();
+    expect(
+      screen.queryByTestId("folder-actions-trigger-6")
+    ).not.toBeInTheDocument();
+  });
 
-    // canAddEdit=false means no dropdown menu trigger button
-    const moreButtons = document.querySelectorAll('[data-testid*="more"]');
-    expect(moreButtons.length).toBe(0);
+  it("keeps the folder menu for a role with Delete and no Add/Edit", async () => {
+    vi.mocked(useFindManyRepositoryFolders).mockReturnValue({
+      data: [
+        {
+          id: 7,
+          name: "Deletable Folder",
+          parentId: null,
+          order: 0,
+          projectId: 1,
+          isDeleted: false,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          createdById: "user-1",
+        },
+      ],
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    } as any);
+
+    render(<TreeView {...defaultProps} canAddEdit={false} canDelete={true} />);
+
+    expect(screen.getByTestId("folder-actions-trigger-7")).toBeInTheDocument();
   });
 
   it("calls onHierarchyChange when folders are loaded", async () => {

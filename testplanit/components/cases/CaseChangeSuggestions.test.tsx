@@ -132,6 +132,7 @@ function renderBanner(
       testcase={{ id: 12, name: "Checkout" }}
       currentVersion={3}
       canDecide={true}
+      canDelete={true}
       onCaseChanged={onCaseChanged}
       {...props}
     />
@@ -208,6 +209,7 @@ describe("CaseChangeSuggestions", () => {
         testcase={{ id: 12, name: "Checkout" }}
         currentVersion={3}
         canDecide={true}
+        canDelete={true}
       />
     );
     expect(loading.container).toBeEmptyDOMElement();
@@ -219,6 +221,7 @@ describe("CaseChangeSuggestions", () => {
         testcase={{ id: 12, name: "Checkout" }}
         currentVersion={3}
         canDecide={true}
+        canDelete={true}
       />
     );
     expect(none.container).toBeEmptyDOMElement();
@@ -231,6 +234,7 @@ describe("CaseChangeSuggestions", () => {
         testcase={{ id: 12, name: "Checkout" }}
         currentVersion={3}
         canDecide={true}
+        canDelete={true}
       />
     );
     const banner = screen.getByTestId("case-suggestion-9");
@@ -317,6 +321,20 @@ describe("CaseChangeSuggestions", () => {
     expect(screen.queryByTestId("case-suggestion-dismiss-9")).toBeNull();
   });
 
+  it("offers no Delete on a retirement to someone who may not delete the case", () => {
+    mocks.find.mockReturnValue({
+      data: [update, retire],
+      refetch: mocks.refetch,
+    });
+    renderBanner({ canDelete: false });
+    expect(screen.queryByTestId("case-suggestion-delete-10")).toBeNull();
+    expect(
+      screen.getByTestId("case-suggestion-dismiss-10")
+    ).toBeInTheDocument();
+    // An update is an edit, so it stays.
+    expect(screen.getByTestId("case-suggestion-apply-9")).toBeInTheDocument();
+  });
+
   it("applies a suggestion, tells the page the case changed and reloads the list", async () => {
     const { onCaseChanged } = renderBanner();
     fireEvent.click(screen.getByTestId("case-suggestion-apply-9"));
@@ -373,6 +391,7 @@ describe("CaseChangeSuggestions", () => {
         testcase={{ id: 12, name: "Checkout" }}
         currentVersion={3}
         canDecide={true}
+        canDelete={true}
       />
     );
     expandAll();
@@ -498,6 +517,7 @@ describe("CaseChangeSuggestions", () => {
         testcase={{ id: 12, name: "Checkout" }}
         currentVersion={3}
         canDecide={true}
+        canDelete={true}
       />
     );
     expandAll();
@@ -597,6 +617,7 @@ describe("CaseChangeSuggestions: issues that changed without a suggestion", () =
         testcase={{ id: 12, name: "Checkout" }}
         currentVersion={3}
         canDecide={true}
+        canDelete={true}
       />
     );
     expect(view.container).toBeEmptyDOMElement();
@@ -652,6 +673,7 @@ describe("CaseChangeSuggestions: issues that changed without a suggestion", () =
         testcase={{ id: 12, name: "Checkout" }}
         currentVersion={3}
         canDecide={true}
+        canDelete={true}
       />
     );
     fireEvent.click(screen.getByTestId("case-issue-mark-aligned-200"));

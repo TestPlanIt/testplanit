@@ -7,12 +7,12 @@ vi.mock("next-auth", () => ({ getServerSession: vi.fn() }));
 vi.mock("~/server/auth", () => ({ authOptions: {} }));
 vi.mock("~/lib/api-token-auth", () => ({ authenticateRequest: vi.fn() }));
 
-const { mockUserCanMutateResults } = vi.hoisted(() => ({
-  mockUserCanMutateResults: vi.fn(),
+const { mockUserCanDeleteResults } = vi.hoisted(() => ({
+  mockUserCanDeleteResults: vi.fn(),
 }));
 vi.mock("~/lib/services/resultGuards", () => ({
-  userCanMutateResults: (...args: unknown[]) =>
-    mockUserCanMutateResults(...args),
+  userCanDeleteResults: (...args: unknown[]) =>
+    mockUserCanDeleteResults(...args),
 }));
 
 vi.mock("~/lib/db", () => ({
@@ -96,7 +96,7 @@ describe("Delete Result API Route", () => {
       id: "user-1",
       access: "USER",
     } as never);
-    mockUserCanMutateResults.mockResolvedValue(true);
+    mockUserCanDeleteResults.mockResolvedValue(true);
     mockAssertResultEditWindowOpen.mockResolvedValue(undefined);
     vi.mocked(baseDb.testRunResults.findMany).mockResolvedValue([] as never);
     txMock.testRunResults.update.mockResolvedValue({ id: 468927 });
@@ -184,7 +184,7 @@ describe("Delete Result API Route", () => {
     expect(txMock.testRunResults.update).not.toHaveBeenCalled();
   });
 
-  it("rejects a caller without result permissions", async () => {
+  it("rejects a caller who may not delete results", async () => {
     vi.mocked(baseDb.user.findUnique).mockResolvedValue({
       id: "user-2",
       access: "USER",
@@ -192,12 +192,12 @@ describe("Delete Result API Route", () => {
     vi.mocked(baseDb.testRunResults.findFirst).mockResolvedValue(
       baseExisting as never
     );
-    mockUserCanMutateResults.mockResolvedValue(false);
+    mockUserCanDeleteResults.mockResolvedValue(false);
 
     const res = await POST(createRequest({ resultId: 468927 }));
 
     expect(res.status).toBe(403);
-    expect(mockUserCanMutateResults).toHaveBeenCalledWith("user-2", 2, {
+    expect(mockUserCanDeleteResults).toHaveBeenCalledWith("user-2", 2, {
       testRunCreatedById: "user-1",
       assignedToId: "user-1",
     });
@@ -302,7 +302,7 @@ describe("Delete Result API Route", () => {
       vi.mocked(baseDb.testRunCaseIteration.findFirst).mockResolvedValue(
         iteration as never
       );
-      mockUserCanMutateResults.mockResolvedValue(false);
+      mockUserCanDeleteResults.mockResolvedValue(false);
 
       const res = await POST(createRequest({ iterationId: 500 }));
 
