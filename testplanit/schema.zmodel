@@ -35,6 +35,13 @@ type AuthCtx {
     // assigned to it, or a user whose effective role there carries the
     // Settings area's canAddEdit bit. Resolved in lib/authContext.ts.
     adminProjectIds               Int[]
+    // Every project whose user and group access this user may change: those
+    // where their effective role carries the ProjectAccessControl area's
+    // canAddEdit bit. Project-admin authority does not put a project here.
+    accessControlProjectIds       Int[]
+    // True when the list above is non-empty. Lets such a user read the
+    // directory of active users, so they can add one to a project.
+    managesProjectAccess          Boolean
     // Collaborator scope for the User read policy: users sharing ≥1 of the
     // projects above, resolved alongside them in lib/authContext.ts.
     // Enumerable grants by id; default-access grants as class flags with
@@ -268,6 +275,9 @@ model User {
     @@allow('read', auth().collabViaAdminAccess == true && access == 'ADMIN')
     @@allow('read', auth().collabViaOpenDefault == true && access != 'NONE' && !(id in auth().collabOpenDefaultDenied))
     @@allow('read', auth().collabViaGlobalRoleDefault == true && access != 'NONE' && !(id in auth().collabGlobalRoleDefaultDenied))
+    // Someone who manages a project's access reads every active user, to be
+    // able to add one who shares no project with them yet.
+    @@allow('read', auth().managesProjectAccess == true && isActive && !isDeleted && access != 'NONE')
     // The "Deleted User" row that purged users' content points at.
     @@allow('read', id == 'system-deleted-user')
     // SCIM contract: IdP owns the lifecycle of SCIM-provisioned users.
@@ -728,8 +738,8 @@ model Projects {
     sessions                         Sessions[]
     sessionVersions                  SessionVersions[]
     testRuns                         TestRuns[]
-    defaultAccessType                ProjectAccessType                     @default(GLOBAL_ROLE) @deny('update', auth().access != 'ADMIN' && !(id in auth().adminProjectIds) && creator.id != auth().id)
-    defaultRoleId                    Int?                                  @deny('update', auth().access != 'ADMIN' && !(id in auth().adminProjectIds) && creator.id != auth().id)
+    defaultAccessType                ProjectAccessType                     @default(GLOBAL_ROLE) @deny('update', auth().access != 'ADMIN')
+    defaultRoleId                    Int?                                  @deny('update', auth().access != 'ADMIN')
     defaultRole                      Roles?                                @relation("ProjectDefaultRole", fields: [defaultRoleId], references: [id])
     userPermissions                  UserProjectPermission[]
     groupPermissions                 GroupProjectPermission[]
@@ -838,8 +848,13 @@ model Projects {
     // Users with PROJECTADMIN access and assigned to project
     @@allow('read,update,delete', assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'])
 
-    // Explicit NO_ACCESS denial (highest priority for non-admins/creators)
-    @@deny('read', userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
+    // The project's default access decides who gets in without a grant of
+    // their own: only a system admin changes it, whichever way the update
+    // is written.
+    @@deny('post-update', auth().access != 'ADMIN' && (defaultAccessType != before().defaultAccessType || defaultRoleId != before().defaultRoleId))
+
+    // Explicit NO_ACCESS denial (highest priority for non-admins)
+    @@deny('read', auth().access != 'ADMIN' && userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
 
     // Read access - ultra simplified to fix query explosion
     @@allow('read',
@@ -904,7 +919,15 @@ model ProjectAssignment {
     @@index([projectId])
     @@index([userId])
     @@deny('all', auth() == null)
+    @@deny('create,delete', auth().access != 'ADMIN' && project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
     @@allow('all', auth().access == 'ADMIN')
+    // Holders of the ProjectAccessControl permission add and remove members.
+    @@allow('create,delete', projectId in auth().accessControlProjectIds)
+    // They add accounts that can sign in and use the app, nothing else.
+    @@deny('create', auth().access != 'ADMIN' && (!user.isActive || user.isDeleted || user.access == 'NONE'))
+    // Membership makes a system PROJECTADMIN the project's admin, so theirs
+    // is a system admin's to give and take.
+    @@deny('create,delete', auth().access != 'ADMIN' && user.access == 'PROJECTADMIN')
     @@allow('read', auth().access != null)
 }
 
@@ -2135,7 +2158,7 @@ model StepSequenceMatch {
     @@deny('all', auth().access == 'NONE')
     @@deny('create,update,delete', auth().access != 'ADMIN' && project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
 
-    @@deny('read', project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
+    @@deny('read', auth().access != 'ADMIN' && project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
 
     // Read access is inherited from the project, resolved once per request
     // into auth().accessibleProjectIds instead of re-derived per row. The id
@@ -4826,6 +4849,7 @@ enum ApplicationArea {
     Reporting
     Settings
     Alerts
+    ProjectAccessControl
 
 
     @@deny('all', auth() == null)
@@ -4873,21 +4897,31 @@ model UserProjectPermission {
 
     @@id([userId, projectId])
 
-    // Access policies - only admins and project admins can manage explicit permissions
+    // Access policies - only admins and holders of the ProjectAccessControl
+    // permission can manage explicit permissions
     @@deny('all', auth() == null)
     @@deny('create,update,delete', auth().access != 'ADMIN' && project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
 
     // System admins have full access
     @@allow('all', auth().access == 'ADMIN')
 
-    // Project creators can manage permissions
-    @@allow('all', project.creator.id == auth().id)
+    // Holders of the ProjectAccessControl permission manage permissions
+    @@allow('all', projectId in auth().accessControlProjectIds)
 
-    // Project admins can manage permissions
-    @@allow('all', project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'])
+    // Project admins see permissions; changing them takes the permission above
+    @@allow('read', projectId in auth().adminProjectIds)
 
-    // Project admins can manage permissions
-    @@allow('all', projectId in auth().adminProjectIds)
+    // They grant to accounts that can sign in and use the app, nothing else.
+    @@deny('create', auth().access != 'ADMIN' && (!user.isActive || user.isDeleted || user.access == 'NONE'))
+
+    // Project administration and access control are a system admin's to hand
+    // out. Anyone else neither gives a role that carries one of them (the
+    // user's own global role included), nor changes or removes a grant that
+    // does.
+    @@deny('create,update,delete', auth().access != 'ADMIN' && role.rolePermissions?[canAddEdit && (area == 'Settings' || area == 'ProjectAccessControl')])
+    @@deny('post-update', auth().access != 'ADMIN' && role.rolePermissions?[canAddEdit && (area == 'Settings' || area == 'ProjectAccessControl')])
+    @@deny('create,update,delete', auth().access != 'ADMIN' && accessType == 'GLOBAL_ROLE' && user.role.rolePermissions?[canAddEdit && (area == 'Settings' || area == 'ProjectAccessControl')])
+    @@deny('post-update', auth().access != 'ADMIN' && accessType == 'GLOBAL_ROLE' && user.role.rolePermissions?[canAddEdit && (area == 'Settings' || area == 'ProjectAccessControl')])
 
     // Users can read their own permissions
     @@allow('read', user.id == auth().id)
@@ -4924,14 +4958,26 @@ model GroupProjectPermission {
     // System admins have full access
     @@allow('all', auth().access == 'ADMIN')
 
-    // Project creators can manage permissions
-    @@allow('all', project.creator.id == auth().id)
+    // Holders of the ProjectAccessControl permission manage permissions
+    @@allow('all', projectId in auth().accessControlProjectIds)
 
-    // Project admins can manage permissions
-    @@allow('all', project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'])
+    // Project admins see permissions; changing them takes the permission above
+    @@allow('read', projectId in auth().adminProjectIds)
 
-    // Project admins can manage permissions
-    @@allow('all', projectId in auth().adminProjectIds)
+    // A grant materialized from a GroupProjectAccessMapping belongs to the
+    // materializer: only a system admin creates, changes or removes one, or
+    // marks a row as one.
+    @@deny('create,update,delete', auth().access != 'ADMIN' && derivedFromMapping)
+    @@deny('post-update', auth().access != 'ADMIN' && derivedFromMapping)
+
+    // Project administration and access control are a system admin's to hand
+    // out. Anyone else neither gives a group a role that carries one of them
+    // (a member's own global role included), nor changes or removes a grant
+    // that does.
+    @@deny('create,update,delete', auth().access != 'ADMIN' && role.rolePermissions?[canAddEdit && (area == 'Settings' || area == 'ProjectAccessControl')])
+    @@deny('post-update', auth().access != 'ADMIN' && role.rolePermissions?[canAddEdit && (area == 'Settings' || area == 'ProjectAccessControl')])
+    @@deny('create,update,delete', auth().access != 'ADMIN' && accessType == 'GLOBAL_ROLE' && group.assignedUsers?[user.role.rolePermissions?[canAddEdit && (area == 'Settings' || area == 'ProjectAccessControl')]])
+    @@deny('post-update', auth().access != 'ADMIN' && accessType == 'GLOBAL_ROLE' && group.assignedUsers?[user.role.rolePermissions?[canAddEdit && (area == 'Settings' || area == 'ProjectAccessControl')]])
 
     // Group members can read their group's permissions
     @@allow('read', group.assignedUsers?[user.id == auth().id])
@@ -6309,7 +6355,7 @@ model WebhookConfig {
 
     @@deny('all', auth() == null)
 
-    @@deny('read', project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
+    @@deny('read', auth().access != 'ADMIN' && project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
     @@allow('read',
         project.creator.id == auth().id ||
         projectId in auth().adminProjectIds ||
@@ -6445,7 +6491,7 @@ model WebhookAction {
     @@index([projectId])
 
     @@deny('all', auth() == null)
-    @@deny('read', project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
+    @@deny('read', auth().access != 'ADMIN' && project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
     @@allow('read',
         project.creator.id == auth().id ||
         projectId in auth().adminProjectIds ||
@@ -7584,7 +7630,7 @@ model AuditLog {
     @@deny('update, delete', true)
 
     @@deny('read', (entityType == 'RepositoryCases' || entityType == 'TestRuns' || entityType == 'Sessions' || entityType == 'Milestones') && auth().access == 'NONE')
-    @@deny('read', (entityType == 'RepositoryCases' || entityType == 'TestRuns' || entityType == 'Sessions' || entityType == 'Milestones') && project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
+    @@deny('read', auth().access != 'ADMIN' && (entityType == 'RepositoryCases' || entityType == 'TestRuns' || entityType == 'Sessions' || entityType == 'Milestones') && project.userPermissions?[user.id == auth().id && accessType == 'NO_ACCESS'])
     @@allow('read', auth().access == 'ADMIN')
     @@allow('read', auth().id == userId)
     @@allow('read', project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'])

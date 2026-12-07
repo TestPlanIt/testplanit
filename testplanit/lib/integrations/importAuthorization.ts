@@ -1,6 +1,9 @@
 import type { Session } from "next-auth";
 import { baseDb } from "~/lib/db";
-import { isProjectAdminFor } from "~/lib/services/areaPermission";
+import {
+  canViewProjectAccess,
+  isProjectAdminFor,
+} from "~/lib/services/areaPermission";
 
 export interface ImportAuthResult {
   ok: boolean;
@@ -127,6 +130,38 @@ export async function authorizeProjectAdminForProject(
   ]);
 
   if (!project || !isAdmin) {
+    return { ok: false, status: 403, error: "Forbidden" };
+  }
+
+  return { ok: true, status: 200, projectId };
+}
+
+/**
+ * Authorize reading who has access to a project: its project admins, and
+ * holders of the ProjectAccessControl permission there, who may change it.
+ */
+export async function authorizeProjectAccessViewerForProject(
+  session: Session,
+  projectId: number
+): Promise<MilestoneSyncAuthResult> {
+  const userId = session.user?.id;
+  if (!userId) {
+    return { ok: false, status: 401, error: "Unauthorized" };
+  }
+
+  if (session.user!.access === "ADMIN") {
+    return { ok: true, status: 200, projectId };
+  }
+
+  const [project, mayView] = await Promise.all([
+    baseDb.projects.findFirst({
+      where: { id: projectId, isDeleted: false },
+      select: { id: true },
+    }),
+    canViewProjectAccess(userId, projectId),
+  ]);
+
+  if (!project || !mayView) {
     return { ok: false, status: 403, error: "Forbidden" };
   }
 

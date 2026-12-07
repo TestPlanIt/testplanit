@@ -2425,7 +2425,19 @@
       },
       "access": {
         "editButton": "Edit Project Access",
-        "adminOnlyNote": "Only System Administrators can modify project access."
+        "adminOnlyNote": "Project access is changed by System Administrators and by users whose role in this project grants Project Access Control.",
+        "saveError": "Some project access changes could not be saved.",
+        "lockedRow": "Only a System Administrator can change this access.",
+        "sourceColumn": "Access From",
+        "sourceUserOverride": "User Override",
+        "usersTabNote": "Only users added to this project directly are listed here. Everyone else gets access through a group or the project's default access; the list on the Access page shows them all.",
+        "sourceHelp": {
+          "userOverride": "A setting made for this user on this project. It overrides what their groups and the project default would give them.",
+          "group": "This user has no setting of their own on this project. They get their role here from the group {group}.",
+          "projectDefault": "Neither this user nor any of their groups has a setting on this project. The project's default access decides their role.",
+          "systemAdmin": "A system administrator has full access to every project, whatever is set here.",
+          "systemProjectAdmin": "A system project administrator who is a member of this project has full access to it."
+        }
       }
     },
     "matrix": {
@@ -5743,13 +5755,9 @@
       "edit": {
         "title": "Edit Project",
         "labels": {
-          "groupProjectAccess": "Group Project Access",
           "groupPermissions": "Group Permissions",
-          "userPermissions": "User Permissions",
-          "noEffect": "No Effect",
-          "access": {
-            "effectiveAccess": "Effective Access"
-          },
+          "membersGet": "Members get",
+          "noAccessFromGroup": "No access from this group",
           "accessHints": {
             "noAccess": "Users will not have access to this project unless explicitly granted through direct assignment or group membership.",
             "globalRole": "All users with site access can view this project. Their permissions are determined by their globally assigned role.",
@@ -6271,7 +6279,7 @@
       "description": "Define what actions users can perform by toggling permissions for each application area.",
       "confirmDefaultDescription": "Are you sure you want to set this Role as the Default?",
       "defaultWarning": "New users will be assigned this Role by default.",
-      "defaultLockedDescription": "To change the default, edit a different Role and set it as the default.",
+      "defaultLockedDescription": "This role is the default, so the switch is locked on. You can still edit everything else here. To make another role the default, edit that role and turn on Default.",
       "filterPlaceholder": "Filter roles...",
       "add": {
         "button": "Add Role",
@@ -6284,6 +6292,9 @@
         "title": "Edit Role",
         "permissionsTitle": "Permissions",
         "areaHeader": "Application Area"
+      },
+      "permissionGroups": {
+        "planning": "Planning and Reporting"
       },
       "delete": {
         "title": "Delete Role",
@@ -6514,7 +6525,7 @@
       "confirmDefaultDescription": "Are you sure you want to set this Milestone Type as the Default?",
       "warning": "This Milestone Type will be added to all Projects.",
       "defaultLockedTitle": "Default Milestone Type",
-      "defaultLockedDescription": "To change the default, edit a different Milestone Type and set it as the default.",
+      "defaultLockedDescription": "This milestone type is the default, so the switch is locked on. You can still edit everything else here. To make another milestone type the default, edit that one and turn on Default.",
       "wizard": {
         "selectProjects": "Select Projects",
         "createMilestone": "Create Milestone",
@@ -8144,7 +8155,8 @@
       "Issues": "Issues",
       "Reporting": "Reporting",
       "Settings": "Project Administration",
-      "Alerts": "Alerts"
+      "Alerts": "Alerts",
+      "ProjectAccessControl": "Project Access Control"
     },
     "WorkflowType": {
       "NOT_STARTED": "Not Started",
@@ -8239,7 +8251,7 @@
     "projectParameters": "## Test Case Parameters\nConfigure this project's data-driven testing — JUnit iteration property names for imported results and reusable data sets for parameterized cases.",
     "projectAdvanced": "## Advanced\nPer-project settings, grouped into General, Reviews, Test runs and Results. Open a setting's ? for what it does. Switches save as soon as they change; the project code and the time-window settings save with their own Save button.",
     "projectShares": "## Manage Shares\nShareable links to this project's reports, each with its own access level — public, sign-in required, or password protected. Revoking a link cuts off its access.",
-    "projectAccess": "## Access\nEvery user who can open this project and the role that decides what they may do here. A user's role comes from their own project access setting, a group they belong to, or the project's default access, in that order. System administrators and project administrators have full access regardless of role. Access is changed by an administrator under Administration › Projects › Edit Project.",
+    "projectAccess": "## Access\nEvery user who can open this project and the role that decides what they may do here. A user's role comes from their own project access setting, a group they belong to, or the project's default access, in that order. The **Access From** column says which of these applies: **User Override** for a setting made for that user on this project, the group's name, or **Project Default**. System administrators and project administrators have full access regardless of role. Access is changed here by a system administrator, or by a user whose role in this project grants Project Access Control. Only a system administrator gives out roles that include Project Administration or Project Access Control, changes a project administrator's access, or changes the project's default access.",
     "groups": "## Groups\nGroups let you assign project access and roles to many users at once. Add members directly, or map a group from your identity provider.",
     "roles": "## Roles\nRoles control what users can do — each one toggles permissions per application area. Assign a role to users directly or as a project default.",
     "sso": "## Authentication\nManage how users sign in and whether new accounts can register.",
@@ -8391,11 +8403,34 @@
       "name": "## Role Name\nA clear, concise, descriptive name or keyword(s) that is used across all projects.\n\n- Helps team members quickly find related test cases, test runs and sessions.",
       "isDefault": "## Default Role\nIndicates whether this role is the default for your project.\n\n- Default role is pre-selected for new users\n- Can be changed at any time",
       "permissions": {
-        "canAddEdit": "## Add/Edit\nIndicates whether this role can add and edit the related application area.\n\n- **Automated Execution** grants the right to start, retry, and cancel automated executions on a CI provider. Recording the results still needs **Test Run Results** Add/Edit, and starting one from the repository also needs **Test Runs** Add/Edit because it creates or extends a run.\n- **Failure Patterns** grants the right to set or clear a failure pattern's root cause or ask the AI for one, resolve, ignore or reopen it, edit its notes, link and unlink issues, and quarantine or release its test cases. Anyone with access to the project can see its failure patterns; project administrators manage the Failure Patterns settings.\n- **Alerts** grants the right to create alerts in the project and to edit, pause and delete the ones you created. Project administrators manage every alert and other users' subscriptions; anyone can follow or leave an alert.",
-        "canDelete": "## Delete\nIndicates whether this role can delete the related application area.",
+        "canAddEdit": "## Add/Edit\nLets this role add and edit in the application area. The help on each row says exactly what that covers.",
+        "canDelete": "## Delete\nLets this role delete in the application area. The help on each row says exactly what that covers.",
         "canClose": "## Close\nIndicates whether this role can close the related application area.",
         "canApprove": "## Approve\nIndicates whether this role can approve review requests for the related application area. Applies only to Test Case Repository, Test Runs, and Sessions.",
-        "canReadSensitive": "## Read sensitive\nIndicates whether this role can view sensitive parameter values when reading restricted-fields data. Without this grant, sensitive values render as ●●●●●● in dataset rows and iteration cells, and as [REDACTED] in issue-prefill bodies and CSV exports. Applies only to Test Case Restricted Fields and Test Run Result Restricted Fields."
+        "canReadSensitive": "## Read sensitive\nIndicates whether this role can view sensitive parameter values when reading restricted-fields data. Without this grant, sensitive values render as ●●●●●● in dataset rows and iteration cells, and as [REDACTED] in issue-prefill bodies and CSV exports. Applies only to Test Case Restricted Fields and Test Run Result Restricted Fields. It is read from the user's global role; a role given on a single project does not grant it, and project administrators do not get it automatically."
+      },
+      "areas": {
+        "TestCaseRepository": "## Test Case Repository\n- **Add/Edit**: create, edit, copy and move test cases and folders, including a case's steps, field values, tags, links and issues. Also import or generate cases and request a review of a case.\n- **Delete**: delete test cases from the repository.\n- **Approve**: can be chosen as a reviewer for test cases and decide their review requests. Project administrators need it too.",
+        "TestCaseRestrictedFields": "## Test Case Restricted Fields\n- **Add/Edit**: change the value of case fields marked Restricted. Without it those fields are read-only.\n- **Read Sensitive**: see the real values of sensitive parameters in a case's dataset; otherwise they are masked. It is read from the user's global role; a role given on a single project does not grant it.",
+        "SharedSteps": "## Shared Steps\n- **Add/Edit**: create and edit shared step groups and their steps, and the datasets of parameterized test cases, a case's own parameter rows included.\n- **Delete**: delete shared step groups, their steps and shared datasets.\n\nEither one shows the Shared Steps page in the project menu.",
+        "Tags": "## Tags\n- **Add/Edit**: create a new tag while tagging an item.\n\nPutting existing tags on an item needs Add/Edit on that item's own area. Renaming and deleting tags is for system administrators.",
+        "TestRuns": "## Test Runs\n- **Add/Edit**: create and edit test runs, add and assign cases, lock a run's composition, import automated results, link issues, and request a review of a run.\n- **Delete**: delete test runs.\n- **Complete**: complete a test run.\n- **Approve**: can be chosen as a reviewer for test runs and decide their review requests. Project administrators need it too.\n\nA run's creator can always edit and delete their own run.",
+        "ClosedTestRuns": "## Closed Test Runs\n- **Delete**: delete a completed test run from its own page.",
+        "TestRunResults": "## Test Run Results\n- **Add/Edit**: record and edit results and step results, set a case's status in a run, and link issues to a result.\n- **Delete**: delete a result from the Edit Result dialog.\n\nA run's creator and a case's assignee can record results without it. Results of a completed run cannot be changed, and edits follow the project's result edit window.",
+        "TestRunResultRestrictedFields": "## Test Run Result Restricted Fields\n- **Add/Edit**: fill in result fields marked Restricted when adding or editing a result.\n- **Read Sensitive**: see the real values of sensitive parameters on the run side: iteration values, the matrix and its export, and the issue text prefilled from a failed iteration. It is read from the user's global role; a role given on a single project does not grant it.",
+        "AutomatedExecution": "## Automated Execution\n- **Add/Edit**: start, retry and cancel automated executions on a CI provider.\n\nIt works together with **Test Run Results** Add/Edit; starting one from the repository also needs **Test Runs** Add/Edit. Importing automated results needs only **Test Runs** Add/Edit. Execution targets are managed by project administrators.",
+        "FailurePatterns": "## Failure Patterns\n- **Add/Edit**: set or clear a pattern's root cause or ask the AI for one, resolve, ignore or reopen it, edit its notes, link and unlink issues, and quarantine or release its test cases.\n\nAnyone with access to the project can see its failure patterns. Project administrators manage the Failure Patterns settings.",
+        "Sessions": "## Sessions\n- **Add/Edit**: create and edit sessions, link issues, and request a review of a session.\n- **Delete**: delete sessions.\n- **Complete**: complete a session.\n- **Approve**: can be chosen as a reviewer for sessions and decide their review requests. Project administrators need it too.\n\nA session's creator can always edit and delete their own session.",
+        "ClosedSessions": "## Closed Sessions\n- **Delete**: delete a completed session from its own page.",
+        "SessionResults": "## Session Results\n- **Add/Edit**: add and edit results in a session and link issues to them.\n- **Delete**: delete a result while the session is open.\n\nThe author of a result can always edit and delete their own.",
+        "SessionsRestrictedFields": "## Sessions Restricted Fields\n- **Add/Edit**: fill in result fields marked Restricted when recording or editing a session result.",
+        "Milestones": "## Milestones\n- **Add/Edit**: create and edit milestones, and link or unlink issues on a milestone.\n- **Delete**: delete a milestone.\n\nCompleting a milestone is for project administrators.",
+        "Documentation": "## Documentation\n- **Add/Edit**: edit the project's Documentation page.\n\nEveryone with access to the project can read it.",
+        "Issues": "## Issues\n- **Add/Edit**: restore an issue you deleted from your Trash.\n\nCreating an issue or linking one does not use this area: it needs Add/Edit on the item the issue is attached to, such as a test case, a run, a session or a result.",
+        "Reporting": "## Reporting\n- **Add/Edit**: open the project's Reports page, save or share a frozen report, capture requirement traceability snapshots, and generate the Automation Candidates report.\n- **Delete**: delete saved traceability and Automation Candidates snapshots. It also opens the Reports page.",
+        "Alerts": "## Alerts\n- **Add/Edit**: create alerts in the project, and edit, pause and delete the ones you created.\n\nAnyone can follow or leave an alert they can see. Project administrators manage every alert and other users' subscriptions.",
+        "Settings": "## Project Administration\n- **Add/Edit**: makes this a project administrator role. In a project where a user holds it they get Add/Edit, Delete and Complete on every other area except **Project Access Control**, see the project's Settings pages and audit log, and manage its integrations, webhooks, share links and alerts.\n- **Delete**: remove an integration from the project.\n\nIt does not include **Approve**, **Read Sensitive** or **Project Access Control**.",
+        "ProjectAccessControl": "## Project Access Control\n**Add/Edit** lets the role change who can access a project where a user holds it: add an existing user, set a user's or a group's role there, and remove them, on the project's **Settings > Access** page.\n\n- It applies only in projects where the user holds this role. Project administrators need it too.\n- It cannot hand out a role that includes **Project Administration** or **Project Access Control**, change access that carries one, or add or remove a system project administrator. Those take a system administrator.\n- It does not reach the project's default access, roles, groups' members, or users' system access."
       }
     },
     "group": {

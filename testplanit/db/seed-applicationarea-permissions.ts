@@ -109,6 +109,11 @@ export const getComprehensiveRolePermissions = () => {
         canDelete: false,
         canClose: false,
       },
+      [ApplicationArea.ProjectAccessControl]: {
+        canAddEdit: false,
+        canDelete: false,
+        canClose: false,
+      },
     },
 
     // Manager - Can manage most areas but limited in some
@@ -209,6 +214,11 @@ export const getComprehensiveRolePermissions = () => {
         canClose: false,
       }, // No settings access
       [ApplicationArea.Alerts]: {
+        canAddEdit: false,
+        canDelete: false,
+        canClose: false,
+      },
+      [ApplicationArea.ProjectAccessControl]: {
         canAddEdit: false,
         canDelete: false,
         canClose: false,
@@ -317,6 +327,11 @@ export const getComprehensiveRolePermissions = () => {
         canDelete: false,
         canClose: false,
       },
+      [ApplicationArea.ProjectAccessControl]: {
+        canAddEdit: false,
+        canDelete: false,
+        canClose: false,
+      },
     },
 
     // Contributor - Can contribute content in specific areas
@@ -417,6 +432,11 @@ export const getComprehensiveRolePermissions = () => {
         canClose: false,
       },
       [ApplicationArea.Alerts]: {
+        canAddEdit: false,
+        canDelete: false,
+        canClose: false,
+      },
+      [ApplicationArea.ProjectAccessControl]: {
         canAddEdit: false,
         canDelete: false,
         canClose: false,
@@ -526,6 +546,11 @@ export const getComprehensiveRolePermissions = () => {
         canDelete: false,
         canClose: false,
       },
+      [ApplicationArea.ProjectAccessControl]: {
+        canAddEdit: false,
+        canDelete: false,
+        canClose: false,
+      },
     },
   };
 };
@@ -567,6 +592,11 @@ export const getSpecialAreaRules = () => {
       description: "Project settings management",
     },
     [ApplicationArea.Alerts]: {
+      canAddEdit: false,
+      canDelete: false,
+      canClose: false,
+    },
+    [ApplicationArea.ProjectAccessControl]: {
       canAddEdit: false,
       canDelete: false,
       canClose: false,

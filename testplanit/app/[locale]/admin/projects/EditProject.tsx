@@ -2,20 +2,12 @@
 /* eslint-disable react-hooks/incompatible-library */
 import { useClientQueries } from "@zenstackhq/tanstack-query/react";
 import { schema } from "~/zenstack/schema";
-import type {
-  GroupProjectPermissionUpsertArgs,
-  UserProjectPermissionUpsertArgs,
-} from "~/zenstack/input";
 import { ProjectAccessType } from "~/zenstack/models";
-import type {
-  GroupProjectPermission,
-  UserProjectPermission,
-} from "~/zenstack/models";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { standardSchemaResolver } from "@hookform/resolvers/standard-schema";
-import { useForm } from "react-hook-form";
+import { useForm, type UseFormReturn } from "react-hook-form";
 import { z } from "zod/v4";
 import { optionalImageUrlSchema } from "~/lib/schemas/imageUrl";
 
@@ -67,6 +59,12 @@ import { ExtendedProjects } from "./columns";
 import { ProjectGroupPermissions } from "./ProjectGroupPermissions";
 import { ProjectUserPermissions } from "./ProjectUserPermissions";
 import { isUniqueConstraintError } from "~/lib/utils/errors";
+import {
+  buildProjectAccessFormState,
+  useSaveProjectAccess,
+  type ProjectAccessFormData,
+  type ProjectAccessFormEntry,
+} from "~/hooks/useProjectAccessForm";
 
 export type EditProjectTab = "details" | "users" | "groups";
 
@@ -109,19 +107,8 @@ function buildEditProjectFormSchema(t: (key: any) => string) {
   });
 }
 
-// --- Type for User Permission in Form State ---
-// We use string for accessType to allow for "PROJECT_DEFAULT"
-// We use string | null for roleId to store "NONE" or role ID string
-type UserPermissionFormState = {
-  accessType: string; // ProjectAccessType | "PROJECT_DEFAULT"
-  roleId: string | null;
-};
-
-// --- Type for Group Permission in Form State ---
-type GroupPermissionFormState = {
-  accessType: string; // ProjectAccessType | "PROJECT_DEFAULT"
-  roleId: string | null;
-};
+type UserPermissionFormState = ProjectAccessFormEntry;
+type GroupPermissionFormState = ProjectAccessFormEntry;
 
 // Use inferred type from Zod schema directly
 type EditProjectFormData = z.infer<
@@ -209,65 +196,7 @@ export function EditProjectModal({
     { enabled: isOpen }
   );
 
-  const upsertUserPermission = useClientQueries(
-    schema
-  ).userProjectPermission.useUpsert({
-    onSuccess: () => {},
-    onError: (error) => {
-      console.error("Error upserting user permission:", error);
-      toast.error(tCommon("errors.unknown"));
-    },
-  });
-
-  const deleteManyUserPermission = useClientQueries(
-    schema
-  ).userProjectPermission.useDeleteMany({
-    onSuccess: () => {},
-    onError: (error) => {
-      console.error("Error deleting user permissions:", error);
-      toast.error(tCommon("errors.unknown"));
-    },
-  });
-
-  const upsertGroupPermission = useClientQueries(
-    schema
-  ).groupProjectPermission.useUpsert({
-    onSuccess: () => {},
-    onError: (error) => {
-      console.error("Error upserting group permission:", error);
-      toast.error(tCommon("errors.unknown"));
-    },
-  });
-
-  const deleteManyGroupPermission = useClientQueries(
-    schema
-  ).groupProjectPermission.useDeleteMany({
-    onSuccess: () => {},
-    onError: (error) => {
-      console.error("Error deleting group permissions:", error);
-      toast.error(tCommon("errors.unknown"));
-    },
-  });
-
-  const createManyProjectAssignment = useClientQueries(
-    schema
-  ).projectAssignment.useCreateMany({
-    onSuccess: () => {},
-    onError: (error) => {
-      console.error("Error creating project assignments:", error);
-      toast.error(tCommon("errors.unknown"));
-    },
-  });
-
-  const deleteManyProjectAssignment = useClientQueries(
-    schema
-  ).projectAssignment.useDeleteMany({
-    onSuccess: () => {},
-    onError: (error) => {
-      console.error("Error deleting project assignments:", error);
-      toast.error(tCommon("errors.unknown"));
-    },
-  });
+  const saveProjectAccess = useSaveProjectAccess(project.id);
 
   const handleCancel = () => onClose();
 
@@ -307,6 +236,13 @@ export function EditProjectModal({
     getValues,
   } = form;
 
+  // The access editors read and write only the two permission maps, a slice
+  // of this form.
+  const accessForm = { control, setValue, watch, getValues } as unknown as Pick<
+    UseFormReturn<ProjectAccessFormData>,
+    "control" | "setValue" | "watch" | "getValues"
+  >;
+
   const isCompleted = watch("isCompleted");
   const defaultAccessType = watch("defaultAccessType");
 
@@ -334,69 +270,15 @@ export function EditProjectModal({
       groupPermissionsData &&
       allGroups
     ) {
-      // Create a map of existing specific permissions for quick lookup
-      const specificPermissionsMap = new Map<string, UserProjectPermission>();
-      userPermissionsData.forEach((perm) =>
-        specificPermissionsMap.set(perm.userId, perm)
-      );
-
-      // Process assigned users, applying specific perms or defaulting
-      const processedUserPerms: Record<string, UserPermissionFormState> =
-        projectAssignments.reduce(
-          (acc, assignment) => {
-            const specificPerm = specificPermissionsMap.get(assignment.userId);
-            if (specificPerm) {
-              // User has a specific permission override
-              acc[assignment.userId] = {
-                accessType: specificPerm.accessType,
-                roleId: specificPerm.roleId?.toString() ?? "NONE",
-              };
-            } else {
-              // User exists in project but uses default permissions
-              acc[assignment.userId] = {
-                accessType: "PROJECT_DEFAULT",
-                roleId: "NONE",
-              };
-            }
-            return acc;
-          },
-          {} as Record<string, UserPermissionFormState>
-        );
-
-      // Create a map of existing specific group permissions
-      const specificGroupPermissionsMap = new Map<
-        string,
-        GroupProjectPermission
-      >();
-      groupPermissionsData.forEach((perm) =>
-        specificGroupPermissionsMap.set(perm.groupId.toString(), perm)
-      );
-
-      // Process all available groups to determine their initial state in the form
-      const processedGroupPerms: Record<string, GroupPermissionFormState> =
-        allGroups.reduce(
-          (acc, group) => {
-            const groupIdStr = group.id.toString(); // Convert ID to string for key
-            const specificPerm = specificGroupPermissionsMap.get(groupIdStr);
-            if (specificPerm) {
-              // Group has a specific permission override
-              acc[groupIdStr] = {
-                accessType: specificPerm.accessType,
-                roleId: specificPerm.roleId?.toString() ?? "NONE",
-              };
-            } else {
-              // Group uses default permissions (or no specific permission set)
-              // We represent this state initially in the form as PROJECT_DEFAULT
-              // We only show groups that *could* have permissions (i.e., all non-deleted groups)
-              acc[groupIdStr] = {
-                accessType: "PROJECT_DEFAULT",
-                roleId: "NONE",
-              };
-            }
-            return acc;
-          },
-          {} as Record<string, GroupPermissionFormState>
-        );
+      const {
+        userPermissions: processedUserPerms,
+        groupPermissions: processedGroupPerms,
+      } = buildProjectAccessFormState({
+        assignments: projectAssignments,
+        userPermissions: userPermissionsData,
+        groupPermissions: groupPermissionsData,
+        groups: allGroups,
+      });
 
       filledForProjectRef.current = project.id;
       reset(
@@ -496,271 +378,17 @@ export function EditProjectModal({
         },
       });
 
-      // --- Handle Project Assignments (User Membership) ---
-      const initialAssignedUserIds = new Set(
-        projectAssignments?.map((a) => a.userId) ?? []
-      );
-      const submittedUserIdsSet = new Set(
-        Object.keys(data.userPermissions || {})
-      );
-
-      const assignmentsToCreate = Object.keys(data.userPermissions || {})
-        .filter((userId) => !initialAssignedUserIds.has(userId))
-        .map((userId) => ({ userId, projectId: project.id }));
-
-      // Calculate assignments to delete safely
-      let assignmentsToDelete: { userId: string; projectId: number }[] = [];
-      if (projectAssignments) {
-        assignmentsToDelete = projectAssignments
-          .filter((assignment) => !submittedUserIdsSet.has(assignment.userId))
-          .map((assignment) => ({
-            userId: assignment.userId,
-            projectId: project.id,
-          }));
-      }
-
-      let assignmentErrors = false;
-
-      // Create new assignments
-      if (assignmentsToCreate.length > 0) {
-        try {
-          await createManyProjectAssignment.mutateAsync({
-            data: assignmentsToCreate,
-          });
-        } catch (err) {
-          console.error("Failed to create project assignments:", err);
-          assignmentErrors = true;
-        }
-      }
-
-      // Delete removed assignments
-      if (assignmentsToDelete.length > 0) {
-        try {
-          await deleteManyProjectAssignment.mutateAsync({
-            where: {
-              OR: assignmentsToDelete.map((a) => ({
-                userId: a.userId,
-                projectId: a.projectId,
-              })),
-            },
-          });
-        } catch (err) {
-          console.error("Failed to delete project assignments:", err);
-          assignmentErrors = true;
-        }
-      }
-
-      // --- Handle User Permission Changes ---
-      const permissionsToUpsert: UserProjectPermissionUpsertArgs[] = [];
-      const permissionIdsToDelete: { userId: string; projectId: number }[] = [];
-
-      const submittedPermissions = data.userPermissions || {};
-
-      // Determine upserts and deletes by comparing initial state with submitted state
-      for (const userId in submittedPermissions) {
-        const submittedPerm = submittedPermissions[userId];
-        const initialPerm = initialUserPermissions[userId];
-
-        if (submittedPerm.accessType === "PROJECT_DEFAULT") {
-          // If it was initially specific, mark for deletion (revert to default)
-          if (initialPerm && initialPerm.accessType !== "PROJECT_DEFAULT") {
-            permissionIdsToDelete.push({ userId, projectId: project.id });
-          }
-          // If it was already default, do nothing
-        } else {
-          // Submitted permission is specific (NO_ACCESS, GLOBAL_ROLE, SPECIFIC_ROLE)
-          const permRoleId =
-            submittedPerm.roleId === "NONE" || submittedPerm.roleId === null
-              ? null
-              : parseInt(submittedPerm.roleId, 10);
-
-          // Check if roleId is valid when accessType is SPECIFIC_ROLE
-          if (
-            submittedPerm.accessType === ProjectAccessType.SPECIFIC_ROLE &&
-            permRoleId === null
-          ) {
-            // This should ideally be caught by form validation, but double-check
-            console.error(
-              `Invalid state: SPECIFIC_ROLE requires a Role ID for user ${userId}`
-            );
-            continue; // Skip this potentially invalid permission
-          }
-
-          const upsertData: UserProjectPermissionUpsertArgs = {
-            where: { userId_projectId: { userId, projectId: project.id } },
-            create: {
-              userId,
-              projectId: project.id,
-              accessType: submittedPerm.accessType as ProjectAccessType, // Cast needed here
-              roleId: permRoleId,
-            },
-            update: {
-              accessType: submittedPerm.accessType as ProjectAccessType,
-              roleId: permRoleId,
-            },
-          };
-          permissionsToUpsert.push(upsertData);
-        }
-      }
-
-      // Check for users who were initially specific but are now missing (should revert to default -> delete)
-      for (const userId in initialUserPermissions) {
-        if (
-          initialUserPermissions[userId].accessType !== "PROJECT_DEFAULT" &&
-          !submittedPermissions[userId]
-        ) {
-          // User had a specific permission but is no longer in the submitted list
-          permissionIdsToDelete.push({ userId, projectId: project.id });
-        }
-      }
-
-      // --- Execute Permission Updates ---
-      let permissionErrors = false;
-
-      // Deletions first
-      if (permissionIdsToDelete.length > 0) {
-        try {
-          await deleteManyUserPermission.mutateAsync({
-            where: {
-              OR: permissionIdsToDelete.map((id) => ({
-                userId: id.userId,
-                projectId: id.projectId,
-              })),
-            },
-          });
-        } catch (err) {
-          console.error("Failed to delete user permissions:", err);
-          permissionErrors = true;
-        }
-      }
-
-      // Then Upserts (one by one for now, check if ZenStack offers batch upsert)
-      if (permissionsToUpsert.length > 0) {
-        for (const upsertArg of permissionsToUpsert) {
-          try {
-            await upsertUserPermission.mutateAsync(upsertArg);
-          } catch (err) {
-            console.error(
-              `Failed to upsert permission for user ${upsertArg.where.userId_projectId!.userId}:`,
-              err
-            );
-            permissionErrors = true; // Continue trying others but flag error
-          }
-        }
-      }
-
-      // --- Handle Group Permission Changes (Similar logic to users) ---
-      const groupPermissionsToUpsert: GroupProjectPermissionUpsertArgs[] = [];
-      const groupPermissionIdsToDelete: {
-        groupId: string;
-        projectId: number;
-      }[] = [];
-
-      const submittedGroupPermissions = data.groupPermissions || {};
-
-      for (const groupIdStr in submittedGroupPermissions) {
-        const submittedPerm = submittedGroupPermissions[groupIdStr];
-        const initialPerm = initialGroupPermissions[groupIdStr]; // Use string key
-
-        if (submittedPerm.accessType === "PROJECT_DEFAULT") {
-          // If it was initially specific, mark for deletion
-          if (initialPerm && initialPerm.accessType !== "PROJECT_DEFAULT") {
-            groupPermissionIdsToDelete.push({
-              groupId: groupIdStr,
-              projectId: project.id,
-            });
-          }
-        } else {
-          // Specific group permission
-          const permRoleId =
-            submittedPerm.roleId === "NONE" || submittedPerm.roleId === null
-              ? null
-              : parseInt(submittedPerm.roleId, 10);
-          if (
-            submittedPerm.accessType === ProjectAccessType.SPECIFIC_ROLE &&
-            permRoleId === null
-          ) {
-            console.error(
-              `Invalid state: SPECIFIC_ROLE requires a Role ID for group ${groupIdStr}`
-            );
-            continue;
-          }
-
-          const upsertData: GroupProjectPermissionUpsertArgs = {
-            // Use number for the actual DB operation if the schema expects numbers
-            // Assuming Prisma schema uses Int for groupId in the relation table
-            where: {
-              groupId_projectId: {
-                groupId: parseInt(groupIdStr, 10),
-                projectId: project.id,
-              },
-            },
-            create: {
-              groupId: parseInt(groupIdStr, 10),
-              projectId: project.id,
-              accessType: submittedPerm.accessType as ProjectAccessType,
-              roleId: permRoleId,
-            },
-            update: {
-              accessType: submittedPerm.accessType as ProjectAccessType,
-              roleId: permRoleId,
-            },
-          };
-          groupPermissionsToUpsert.push(upsertData);
-        }
-      }
-
-      // Check for groups initially specific but now missing
-      for (const groupIdStr in initialGroupPermissions) {
-        if (
-          initialGroupPermissions[groupIdStr].accessType !==
-            "PROJECT_DEFAULT" &&
-          !submittedGroupPermissions[groupIdStr]
-        ) {
-          groupPermissionIdsToDelete.push({
-            groupId: groupIdStr,
-            projectId: project.id,
-          });
-        }
-      }
-
-      // --- Execute Group Permission Updates ---
-      // Deletions first
-      if (groupPermissionIdsToDelete.length > 0) {
-        try {
-          // Need to convert groupId back to number for the where clause if schema uses Int
-          const whereClauses = groupPermissionIdsToDelete.map((id) => ({
-            groupId: parseInt(id.groupId, 10),
-            projectId: id.projectId,
-          }));
-
-          await deleteManyGroupPermission.mutateAsync({
-            where: { OR: whereClauses },
-          });
-        } catch (err) {
-          console.error("Failed to delete group permissions:", err);
-          permissionErrors = true;
-        }
-      }
-
-      // Then Upserts
-      if (groupPermissionsToUpsert.length > 0) {
-        for (const upsertArg of groupPermissionsToUpsert) {
-          try {
-            await upsertGroupPermission.mutateAsync(upsertArg);
-          } catch (err) {
-            // Use number ID in error message if that's what upsertArg.where contains
-            console.error(
-              `Failed to upsert permission for group ${upsertArg.where.groupId_projectId!.groupId}:`,
-              err
-            );
-            permissionErrors = true;
-          }
-        }
-      }
+      const accessSaved = await saveProjectAccess({
+        initial: {
+          userPermissions: initialUserPermissions,
+          groupPermissions: initialGroupPermissions,
+        },
+        submitted: data,
+        assignedUserIds: projectAssignments?.map((a) => a.userId) ?? [],
+      });
 
       // --- Final Feedback & Closing ---
-      if (permissionErrors || assignmentErrors) {
+      if (!accessSaved) {
         toast.error(tCommon("messages.projectUpdateError")); // Use user's specific error message
         // Keep dialog open on error
       } else {
@@ -1059,10 +687,7 @@ export function EditProjectModal({
                   defaultProjectAccessType={defaultAccessType}
                   defaultProjectRoleId={form.getValues("defaultRoleId")}
                   roles={roles}
-                  control={control}
-                  setValue={setValue}
-                  watch={watch}
-                  getValues={getValues}
+                  {...accessForm}
                   isLoading={
                     assignmentsLoading ||
                     allUsersLoading ||
@@ -1083,10 +708,7 @@ export function EditProjectModal({
                   defaultProjectAccessType={defaultAccessType}
                   defaultProjectRoleId={form.getValues("defaultRoleId")}
                   roles={roles}
-                  control={control}
-                  setValue={setValue}
-                  watch={watch}
-                  getValues={getValues}
+                  {...accessForm}
                   isLoading={groupsLoading || rolesLoading}
                 />
               </TabsContent>

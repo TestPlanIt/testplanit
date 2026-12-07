@@ -14,7 +14,7 @@ import {
   getBatchUserEffectiveProjectAccess,
   UserEffectiveAccess,
 } from "~/app/actions/getUserEffectiveProjectAccess";
-import { EditProjectFormData } from "./EditProject";
+import type { ProjectAccessFormData } from "~/hooks/useProjectAccessForm";
 
 // UI Imports (Add as needed)
 import { RoleNameCell } from "@/components/tables/RoleNameCell";
@@ -29,6 +29,7 @@ import {
   SelectTrigger,
 } from "@/components/ui/select";
 import { Loader2, Trash } from "lucide-react";
+import { AccessLockedHint } from "./AccessLockedHint";
 
 // Type for user data including their global role
 type UserWithRole = User & { role: Roles | null };
@@ -38,13 +39,19 @@ interface ProjectUserPermissionsProps {
   allUsers: UserWithRole[] | undefined; // All active users with roles
   assignedUsersList: { userId: string }[] | undefined | null; // Add this prop
   roles: Roles[] | undefined; // All available roles
-  control: Control<EditProjectFormData>;
-  setValue: UseFormSetValue<EditProjectFormData>;
-  watch: UseFormWatch<EditProjectFormData>;
-  getValues: UseFormGetValues<EditProjectFormData>;
+  control: Control<ProjectAccessFormData>;
+  setValue: UseFormSetValue<ProjectAccessFormData>;
+  watch: UseFormWatch<ProjectAccessFormData>;
+  getValues: UseFormGetValues<ProjectAccessFormData>;
   isLoading?: boolean; // Optional loading state
   defaultProjectAccessType: ProjectAccessType;
   defaultProjectRoleId: string | null; // "NONE" or roleId string
+  /** Users whose access only a system admin adds, changes or removes. */
+  lockedUserIds?: ReadonlySet<string>;
+  /** Roles the viewer may not hand out. */
+  restrictedRoleIds?: ReadonlySet<number>;
+  /** Users who may not be given their own global role. */
+  noGlobalRoleUserIds?: ReadonlySet<string>;
 }
 
 // Type for managing individual user permission state in the form
@@ -65,6 +72,9 @@ export function ProjectUserPermissions({
   isLoading,
   defaultProjectAccessType,
   defaultProjectRoleId,
+  lockedUserIds,
+  restrictedRoleIds,
+  noGlobalRoleUserIds,
 }: ProjectUserPermissionsProps) {
   const t = useTranslations("admin.projects.edit");
   const tGlobal = useTranslations();
@@ -163,8 +173,11 @@ export function ProjectUserPermissions({
   // --- Derived State ---
   const assignedUserIds = Object.keys(userPermissionsState || {});
   const availableUsersToAdd = useMemo(
-    () => allUsers?.filter((u) => !userPermissionsState?.[u.id]) ?? [],
-    [allUsers, userPermissionsState]
+    () =>
+      allUsers?.filter(
+        (u) => !userPermissionsState?.[u.id] && !lockedUserIds?.has(u.id)
+      ) ?? [],
+    [allUsers, userPermissionsState, lockedUserIds]
   );
 
   // AsyncCombobox refetches whenever `fetchOptions` changes identity, so it
@@ -345,6 +358,7 @@ export function ProjectUserPermissions({
                 <tr
                   key={userId}
                   className="border-b transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted"
+                  data-testid={`project-user-access-row-${userId}`}
                 >
                   <td className="ps-4 align-middle">
                     <UserNameCell userId={userId} hideLink={true} />
@@ -360,9 +374,12 @@ export function ProjectUserPermissions({
                       onValueChange={(value) =>
                         handleCombinedUserAccessChange(userId, value)
                       }
-                      disabled={isLoadingAccess}
+                      disabled={isLoadingAccess || lockedUserIds?.has(userId)}
                     >
-                      <SelectTrigger className="w-[250px]">
+                      <SelectTrigger
+                        className="w-[250px]"
+                        data-testid={`project-user-access-select-${userId}`}
+                      >
                         {isLoadingAccess ? (
                           <Loader2 className="h-4 w-4 animate-spin" />
                         ) : (
@@ -415,31 +432,47 @@ export function ProjectUserPermissions({
                         <SelectItem value="NO_ACCESS">
                           {tGlobal("common.labels.access.noAccess")}
                         </SelectItem>
-                        <SelectItem value="GLOBAL_ROLE">
-                          {tGlobal("common.labels.access.usersGlobalRole")}
-                        </SelectItem>
-                        <SelectSeparator />
-                        {roles?.map((role) => (
-                          <SelectItem
-                            key={role.id}
-                            value={`ROLE_${role.id.toString()}`}
-                          >
-                            {role.name}
+                        {(combinedValue === "GLOBAL_ROLE" ||
+                          !noGlobalRoleUserIds?.has(userId)) && (
+                          <SelectItem value="GLOBAL_ROLE">
+                            {tGlobal("common.labels.access.usersGlobalRole")}
                           </SelectItem>
-                        ))}
+                        )}
+                        <SelectSeparator />
+                        {roles
+                          ?.filter(
+                            (role) =>
+                              combinedValue === `ROLE_${role.id}` ||
+                              !restrictedRoleIds?.has(role.id)
+                          )
+                          .map((role) => (
+                            <SelectItem
+                              key={role.id}
+                              value={`ROLE_${role.id.toString()}`}
+                            >
+                              {role.name}
+                            </SelectItem>
+                          ))}
                       </SelectContent>
                     </Select>
                   </td>
                   <td className="text-center align-middle">
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => handleClearUserPermission(userId)}
-                      aria-label={t("actions.removeUser")}
-                      disabled={!permission}
-                    >
-                      <Trash className="h-4 w-4 text-destructive" />
-                    </Button>
+                    {lockedUserIds?.has(userId) ? (
+                      <AccessLockedHint
+                        testId={`project-user-access-locked-${userId}`}
+                      />
+                    ) : (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => handleClearUserPermission(userId)}
+                        aria-label={t("actions.removeUser")}
+                        disabled={!permission}
+                        data-testid={`project-user-access-remove-${userId}`}
+                      >
+                        <Trash className="h-4 w-4 text-destructive" />
+                      </Button>
+                    )}
                   </td>
                 </tr>
               );
@@ -449,7 +482,7 @@ export function ProjectUserPermissions({
       </div>
 
       {/* Add User Combobox */}
-      <div className="pt-4">
+      <div className="pt-4" data-testid="project-user-access-add">
         <AsyncCombobox<UserWithRole>
           value={null}
           onValueChange={(user) => handleAddUser(user?.id ?? null)}

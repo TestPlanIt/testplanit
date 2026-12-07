@@ -495,6 +495,7 @@ const DELETE_EXCLUDED_AREAS = new Set<ApplicationArea>([
   ApplicationArea.SessionsRestrictedFields,
   ApplicationArea.Tags,
   ApplicationArea.Alerts,
+  ApplicationArea.ProjectAccessControl,
 ]);
 
 const CLOSE_ALLOWED_AREAS = new Set<ApplicationArea>([

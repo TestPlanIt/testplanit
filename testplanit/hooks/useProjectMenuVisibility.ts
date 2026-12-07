@@ -12,6 +12,7 @@ export type ProjectMenuVisibility = {
   canSeeSharedSteps: boolean;
   canSeeReports: boolean;
   canSeeSettings: boolean;
+  canSeeAccess: boolean;
   canSeeAuditLogs: boolean;
 };
 
@@ -58,6 +59,12 @@ export function useProjectMenuVisibility(
     safeProjectId,
     ApplicationArea.Settings
   );
+  // The Access page is also for whoever may change the project's access,
+  // which a role grants on its own, apart from project administration.
+  const { permissions: accessControlPerms } = useProjectPermissions(
+    safeProjectId,
+    ApplicationArea.ProjectAccessControl
+  );
 
   return {
     requirementsEnabled: project?.requirementsEnabled === true,
@@ -71,6 +78,7 @@ export function useProjectMenuVisibility(
       (reportingPerms.canAddEdit || reportingPerms.canDelete)
     ),
     canSeeSettings: !!isProjectAdmin,
+    canSeeAccess: !!isProjectAdmin || accessControlPerms?.canAddEdit === true,
     canSeeAuditLogs:
       !!isProjectAdmin ||
       session?.user?.access === "ADMIN" ||

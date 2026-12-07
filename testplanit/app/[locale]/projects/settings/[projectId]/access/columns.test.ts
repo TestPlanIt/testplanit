@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sortAccessRows, type AccessRow } from "./columns";
+import { accessSourceHelpKey, sortAccessRows, type AccessRow } from "./columns";
 
 function row(name: string, overrides: Partial<AccessRow> = {}): AccessRow {
   return {
@@ -11,6 +11,7 @@ function row(name: string, overrides: Partial<AccessRow> = {}): AccessRow {
     systemAccess: "USER",
     effectiveRole: { id: 1, name: "Tester" },
     source: "PROJECT_DEFAULT",
+    sourceGroup: null,
     ...overrides,
   };
 }
@@ -64,6 +65,23 @@ describe("sortAccessRows", () => {
     ).toEqual(["Amy", "Bea", "Kim", "Zed"]);
   });
 
+  it("orders group-given access by the group's name", () => {
+    const viaGroups = [
+      row("Ann", {
+        source: "GROUP_PERMISSION",
+        sourceGroup: { id: 2, name: "Testers" },
+      }),
+      row("Bob", {
+        source: "GROUP_PERMISSION",
+        sourceGroup: { id: 1, name: "Leads" },
+      }),
+      row("Cy", { source: "USER_PERMISSION" }),
+    ];
+    expect(
+      sortAccessRows(viaGroups, "source", "asc").map((r) => r.name)
+    ).toEqual(["Bob", "Ann", "Cy"]);
+  });
+
   it("sorts by source", () => {
     expect(sortAccessRows(rows, "source", "asc").map((r) => r.source)).toEqual([
       "GROUP_PERMISSION",
@@ -71,5 +89,17 @@ describe("sortAccessRows", () => {
       "SYSTEM_PROJECT_ADMIN",
       "USER_PERMISSION",
     ]);
+  });
+});
+
+describe("accessSourceHelpKey", () => {
+  it("explains each source with its own text", () => {
+    expect(accessSourceHelpKey("SYSTEM_ADMIN")).toBe("systemAdmin");
+    expect(accessSourceHelpKey("SYSTEM_PROJECT_ADMIN")).toBe(
+      "systemProjectAdmin"
+    );
+    expect(accessSourceHelpKey("USER_PERMISSION")).toBe("userOverride");
+    expect(accessSourceHelpKey("GROUP_PERMISSION")).toBe("group");
+    expect(accessSourceHelpKey("PROJECT_DEFAULT")).toBe("projectDefault");
   });
 });

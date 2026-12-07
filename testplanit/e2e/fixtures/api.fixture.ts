@@ -4585,6 +4585,8 @@ export class ApiHelper {
     userId: string;
     projectId: number;
     accessType?: "DEFAULT" | "NO_ACCESS" | "GLOBAL_ROLE" | "SPECIFIC_ROLE";
+    /** The role for a SPECIFIC_ROLE grant. */
+    roleId?: number;
   }): Promise<void> {
     const response = await this.request.post(
       `${this.baseURL}/api/model/userProjectPermission/create`,
@@ -4594,6 +4596,9 @@ export class ApiHelper {
             user: { connect: { id: options.userId } },
             project: { connect: { id: options.projectId } },
             accessType: options.accessType || "DEFAULT",
+            ...(options.roleId !== undefined
+              ? { role: { connect: { id: options.roleId } } }
+              : {}),
           },
         },
       }
@@ -4603,6 +4608,24 @@ export class ApiHelper {
       const error = await response.text();
       throw new Error(`Failed to give user project access: ${error}`);
     }
+  }
+
+  /**
+   * Create a group
+   */
+  async createGroup(name: string): Promise<number> {
+    const response = await this.request.post(
+      `${this.baseURL}/api/model/groups/create`,
+      { data: { data: { name } } }
+    );
+
+    if (!response.ok()) {
+      const error = await response.text();
+      throw new Error(`Failed to create group: ${error}`);
+    }
+
+    const result = await response.json();
+    return result.data.id;
   }
 
   /**

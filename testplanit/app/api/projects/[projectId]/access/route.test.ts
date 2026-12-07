@@ -11,7 +11,7 @@ vi.mock("~/server/auth", () => ({
 
 const authorizeMock = vi.fn();
 vi.mock("~/lib/integrations/importAuthorization", () => ({
-  authorizeProjectAdminForProject: (...args: unknown[]) =>
+  authorizeProjectAccessViewerForProject: (...args: unknown[]) =>
     authorizeMock(...args),
 }));
 
@@ -68,7 +68,7 @@ describe("GET /api/projects/[projectId]/access", () => {
     expect(rosterMock).not.toHaveBeenCalled();
   });
 
-  it("returns the roster for a project admin", async () => {
+  it("returns the roster for an authorized caller", async () => {
     const res = await call("12");
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ users: [{ userId: "u-1" }] });

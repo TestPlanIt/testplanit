@@ -18,6 +18,8 @@ export interface ProjectAccessRosterEntry {
   /** Null for system admins and assigned project admins, whose system access decides. */
   effectiveRole: { id: number; name: string } | null;
   source: ProjectAccessSource;
+  /** The group whose grant gives the user this role, when a group decides. */
+  sourceGroup: { id: number; name: string } | null;
 }
 
 /**
@@ -86,6 +88,22 @@ export async function getProjectAccessRoster(
         });
   const roleById = new Map(roles.map((r) => [r.id, r]));
 
+  const groupIds = Array.from(
+    new Set(
+      Array.from(resolutions.values())
+        .map((r) => r.groupId)
+        .filter((id): id is number => id !== undefined)
+    )
+  );
+  const groups =
+    groupIds.length === 0
+      ? []
+      : await baseDb.groups.findMany({
+          where: { id: { in: groupIds } },
+          select: { id: true, name: true },
+        });
+  const groupById = new Map(groups.map((g) => [g.id, g]));
+
   const entries: ProjectAccessRosterEntry[] = [];
   for (const user of users) {
     const base = {
@@ -101,6 +119,7 @@ export async function getProjectAccessRoster(
         systemAccess: "ADMIN",
         effectiveRole: null,
         source: "SYSTEM_ADMIN",
+        sourceGroup: null,
       });
       continue;
     }
@@ -110,6 +129,7 @@ export async function getProjectAccessRoster(
         systemAccess: "PROJECTADMIN",
         effectiveRole: null,
         source: "SYSTEM_PROJECT_ADMIN",
+        sourceGroup: null,
       });
       continue;
     }
@@ -124,6 +144,10 @@ export async function getProjectAccessRoster(
       systemAccess: "USER",
       effectiveRole: role,
       source: resolution.source,
+      sourceGroup:
+        resolution.groupId !== undefined
+          ? (groupById.get(resolution.groupId) ?? null)
+          : null,
     });
   }
 

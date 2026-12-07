@@ -257,14 +257,38 @@ describe("ProjectsMenu", () => {
       // The server folds `Settings.canAddEdit` into `isProjectAdmin`; the
       // menu never re-derives it from the permission grid.
       mockUseSession.mockReturnValue(mockRegularSession);
-      mockUseProjectPermissions.mockReturnValue({
-        permissions: { canAddEdit: true, canDelete: true, canClose: true },
-        isProjectAdmin: false,
-        isLoading: false,
-        error: null,
-      });
+      mockUseProjectPermissions.mockImplementation(
+        (_projectId: unknown, area: string) => ({
+          permissions:
+            area === "Settings"
+              ? { canAddEdit: true, canDelete: true, canClose: true }
+              : { canAddEdit: false, canDelete: false, canClose: false },
+          isProjectAdmin: false,
+          isLoading: false,
+          error: null,
+        })
+      );
       render(<ProjectsMenu isCollapsed={false} onToggleCollapse={vi.fn()} />);
       expect(screen.queryByTestId("project-menu-section-settings")).toBeNull();
+    });
+
+    it("shows only the Access link to a USER whose role grants Project Access Control", () => {
+      mockUseSession.mockReturnValue(mockRegularSession);
+      mockUseProjectPermissions.mockImplementation(
+        (_projectId: unknown, area: string) => ({
+          permissions:
+            area === "ProjectAccessControl"
+              ? { canAddEdit: true, canDelete: false, canClose: false }
+              : { canAddEdit: false, canDelete: false, canClose: false },
+          isProjectAdmin: false,
+          isLoading: false,
+          error: null,
+        })
+      );
+      render(<ProjectsMenu isCollapsed={false} onToggleCollapse={vi.fn()} />);
+      expect(screen.getByTestId("project-menu-section-settings")).toBeDefined();
+      expect(document.getElementById("settings-access-link")).not.toBeNull();
+      expect(document.getElementById("settings-integrations-link")).toBeNull();
     });
 
     it("shows settings section for PROJECTADMIN user", () => {

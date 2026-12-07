@@ -182684,7 +182684,8 @@
           "Issues",
           "Reporting",
           "Settings",
-          "Alerts"
+          "Alerts",
+          "ProjectAccessControl"
         ]
       },
       "EnumApplicationAreaFilter": {

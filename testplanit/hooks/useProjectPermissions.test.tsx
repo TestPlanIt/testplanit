@@ -29,6 +29,7 @@ enum ApplicationArea {
   Reporting = "Reporting",
   Settings = "Settings",
   Alerts = "Alerts",
+  ProjectAccessControl = "ProjectAccessControl",
 }
 
 // Mock next-auth/react entirely within the factory
@@ -193,6 +194,11 @@ const mockAllAreaPermissions: AllAreaPermissions = {
     canClose: false,
   },
   [ApplicationArea.Alerts]: {
+    canAddEdit: false,
+    canDelete: false,
+    canClose: false,
+  },
+  [ApplicationArea.ProjectAccessControl]: {
     canAddEdit: false,
     canDelete: false,
     canClose: false,

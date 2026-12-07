@@ -17,6 +17,7 @@ const {
   ALL_AREA_PERMISSIONS,
   NO_AREA_PERMISSIONS,
   areaPermissionsFrom,
+  canViewProjectAccess,
   hasProjectAccess,
   isProjectAdminFor,
   permissionsForArea,
@@ -52,6 +53,7 @@ interface Fixture {
   projectDefaultRole?: unknown;
   projectCreatedBy?: string;
   assigned?: boolean;
+  projectDeleted?: boolean;
   missingUser?: boolean;
   missingProject?: boolean;
 }
@@ -76,6 +78,7 @@ const makeDb = (f: Fixture) => ({
         : {
             id: 1,
             createdBy: f.projectCreatedBy ?? "someone-else",
+            isDeleted: f.projectDeleted ?? false,
             defaultAccessType: f.projectDefaultAccessType ?? "DEFAULT",
             defaultRole: f.projectDefaultRole ?? null,
           }
@@ -504,6 +507,157 @@ describe("project admins", () => {
   it("reports isProjectAdmin: false when unresolved", async () => {
     const r = await resolve({ missingProject: true });
     expect(r.isProjectAdmin).toBe(false);
+  });
+});
+
+describe("the ProjectAccessControl area", () => {
+  const AREA = "ProjectAccessControl" as never;
+  const accessManagerRole = (id = 11) => ({
+    id,
+    name: "Manager",
+    rolePermissions: [
+      {
+        area: "ProjectAccessControl",
+        canAddEdit: true,
+        canDelete: false,
+        canClose: false,
+      },
+    ],
+  });
+  const settingsAdminRole = (id = 9) => ({
+    id,
+    name: "Lead",
+    rolePermissions: [
+      { area: "Settings", canAddEdit: true, canDelete: false, canClose: false },
+    ],
+  });
+
+  const resolve = (f: Fixture) =>
+    resolveEffectiveProjectAccess("u1", 1, makeDb(f) as never);
+  const canView = (f: Fixture) =>
+    canViewProjectAccess("u1", 1, makeDb(f) as never);
+
+  it("is granted by the effective role, however the ladder reaches it", async () => {
+    const own = await resolve({
+      userPerm: { accessType: "SPECIFIC_ROLE", role: accessManagerRole() },
+    });
+    expect(areaPermissionsFrom(own, AREA).canAddEdit).toBe(true);
+    expect(own.isProjectAdmin).toBe(false);
+
+    const viaGroup = await resolve({
+      groupIds: [1],
+      groupPerms: [{ accessType: "SPECIFIC_ROLE", role: accessManagerRole() }],
+    });
+    expect(areaPermissionsFrom(viaGroup, AREA).canAddEdit).toBe(true);
+
+    const viaGlobal = await resolve({
+      globalRole: accessManagerRole() as never,
+      projectDefaultAccessType: "GLOBAL_ROLE",
+    });
+    expect(areaPermissionsFrom(viaGlobal, AREA).canAddEdit).toBe(true);
+  });
+
+  it("is always held by a system ADMIN", async () => {
+    const r = await resolve({ access: "ADMIN" });
+    expect(areaPermissionsFrom(r, AREA)).toEqual(ALL_AREA_PERMISSIONS);
+  });
+
+  it("does not come with a Settings canAddEdit role, though every other area does", async () => {
+    const r = await resolve({
+      userPerm: { accessType: "SPECIFIC_ROLE", role: settingsAdminRole() },
+    });
+    expect(r.isProjectAdmin).toBe(true);
+    expect(areaPermissionsFrom(r, "TestRuns" as never)).toEqual(
+      ALL_AREA_PERMISSIONS
+    );
+    expect(areaPermissionsFrom(r, AREA)).toEqual(NO_AREA_PERMISSIONS);
+  });
+
+  it("does not come with creating the project", async () => {
+    const r = await resolve({
+      projectCreatedBy: "u1",
+      projectDefaultAccessType: "GLOBAL_ROLE",
+      globalRole: closerRole() as never,
+    });
+    expect(r.isProjectAdmin).toBe(true);
+    expect(areaPermissionsFrom(r, AREA)).toEqual(NO_AREA_PERMISSIONS);
+  });
+
+  it("does not come with being the project's assigned system PROJECTADMIN", async () => {
+    const r = await resolve({
+      access: "PROJECTADMIN",
+      assigned: true,
+      projectDefaultAccessType: "GLOBAL_ROLE",
+      globalRole: closerRole() as never,
+    });
+    expect(r.isProjectAdmin).toBe(true);
+    expect(areaPermissionsFrom(r, AREA)).toEqual(NO_AREA_PERMISSIONS);
+  });
+
+  it("an assigned system PROJECTADMIN holds it when their role there grants it", async () => {
+    const r = await resolve({
+      access: "PROJECTADMIN",
+      assigned: true,
+      userPerm: { accessType: "SPECIFIC_ROLE", role: accessManagerRole() },
+    });
+    expect(areaPermissionsFrom(r, AREA).canAddEdit).toBe(true);
+  });
+
+  it("is removed by the user's own NO_ACCESS row", async () => {
+    const r = await resolve({
+      globalRole: accessManagerRole() as never,
+      projectDefaultAccessType: "GLOBAL_ROLE",
+      userPerm: { accessType: "NO_ACCESS" },
+    });
+    expect(areaPermissionsFrom(r, AREA)).toEqual(NO_AREA_PERMISSIONS);
+  });
+
+  it("is granted when any of several group grants carries it, as the policy does", async () => {
+    const r = await resolve({
+      groupIds: [1, 2],
+      groupPerms: [
+        { accessType: "SPECIFIC_ROLE", role: closerRole() },
+        { accessType: "SPECIFIC_ROLE", role: accessManagerRole() },
+      ],
+    });
+    expect(r.effectiveRole?.name).toBe("Tester");
+    expect(areaPermissionsFrom(r, AREA).canAddEdit).toBe(true);
+  });
+
+  it("is not granted by a soft-deleted role", async () => {
+    const r = await resolve({
+      userPerm: {
+        accessType: "SPECIFIC_ROLE",
+        role: { ...accessManagerRole(), isDeleted: true },
+      },
+    });
+    expect(areaPermissionsFrom(r, AREA)).toEqual(NO_AREA_PERMISSIONS);
+  });
+
+  it("is not granted on a soft-deleted project", async () => {
+    const r = await resolve({
+      projectDeleted: true,
+      userPerm: { accessType: "SPECIFIC_ROLE", role: accessManagerRole() },
+    });
+    expect(areaPermissionsFrom(r, AREA)).toEqual(NO_AREA_PERMISSIONS);
+  });
+
+  it("canViewProjectAccess admits project admins and access managers, nobody else", async () => {
+    expect(
+      await canView({
+        userPerm: { accessType: "SPECIFIC_ROLE", role: accessManagerRole() },
+      })
+    ).toBe(true);
+    expect(
+      await canView({
+        userPerm: { accessType: "SPECIFIC_ROLE", role: settingsAdminRole() },
+      })
+    ).toBe(true);
+    expect(
+      await canView({
+        userPerm: { accessType: "SPECIFIC_ROLE", role: closerRole() },
+      })
+    ).toBe(false);
   });
 });
 

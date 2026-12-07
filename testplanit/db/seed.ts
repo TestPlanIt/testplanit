@@ -90,8 +90,19 @@ async function seedCoreData() {
     });
     const areas = Object.values(ApplicationArea);
     for (const area of areas) {
+      // Changing who can access a project is granted by a system admin, role
+      // by role; no seeded role starts with it.
+      const adminAreaPermissions =
+        area === ApplicationArea.ProjectAccessControl
+          ? {
+              canAddEdit: false,
+              canDelete: false,
+              canClose: false,
+              canApprove: false,
+            }
+          : adminPermissions;
       await db.rolePermission.create({
-        data: { roleId: adminRole.id, area, ...adminPermissions },
+        data: { roleId: adminRole.id, area, ...adminAreaPermissions },
       });
       await db.rolePermission.create({
         data: { roleId: userRole.id, area, ...getUserPermissionForArea(area) },

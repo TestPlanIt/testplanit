@@ -109,6 +109,8 @@ export interface EffectiveProjectRoleResolution {
   roleId: number | null;
   /** Null when the user or project row does not exist. */
   source: EffectiveRoleSource | null;
+  /** The group whose grant decided, when `source` is GROUP_PERMISSION. */
+  groupId?: number;
 }
 
 /**
@@ -181,11 +183,19 @@ export async function resolveEffectiveProjectAccessForUsers(
         });
   const groupPermsByGroupId = new Map<
     number,
-    Array<{ accessType: ProjectAccessType; roleId: number | null }>
+    Array<{
+      groupId: number;
+      accessType: ProjectAccessType;
+      roleId: number | null;
+    }>
   >();
   for (const gp of groupPerms) {
     const list = groupPermsByGroupId.get(gp.groupId) ?? [];
-    list.push({ accessType: gp.accessType, roleId: gp.roleId });
+    list.push({
+      groupId: gp.groupId,
+      accessType: gp.accessType,
+      roleId: gp.roleId,
+    });
     groupPermsByGroupId.set(gp.groupId, list);
   }
 
@@ -235,6 +245,7 @@ export async function resolveEffectiveProjectAccessForUsers(
       result.set(userId, {
         roleId: groupSpecific.roleId ?? null,
         source: "GROUP_PERMISSION",
+        groupId: groupSpecific.groupId,
       });
       continue;
     }
@@ -245,6 +256,7 @@ export async function resolveEffectiveProjectAccessForUsers(
       result.set(userId, {
         roleId: user.roleId ?? null,
         source: "GROUP_PERMISSION",
+        groupId: groupGlobal.groupId,
       });
       continue;
     }

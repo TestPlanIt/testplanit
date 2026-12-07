@@ -173,9 +173,10 @@ Individual users can have explicit permissions that override project defaults:
 Groups can have permissions that apply to all their members:
 
 - **`PROJECT_DEFAULT`**: Inherit from project's default settings
-- **`NO_ACCESS`**: The group grants nothing on this project. It does not block access members get from the project default or another group — to deny a person, set **No Access** on the user
 - **`GLOBAL_ROLE`** (shown as **User's Global Role**): Each member uses their own global role in this project
 - **`SPECIFIC_ROLE`**: All group members get a specific role
+
+A group only grants access. It does not block access members get from the project default or another group — to deny a person, set **No Access** on the user. A group that already shows **No Access** grants nothing on the project, the same as **Project Default**; the option is listed only for such a group.
 
 ### Access Resolution Order
 

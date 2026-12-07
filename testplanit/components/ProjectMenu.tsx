@@ -155,6 +155,7 @@ export default function ProjectsMenu({
     canSeeSharedSteps,
     canSeeReports,
     canSeeSettings,
+    canSeeAccess,
     canSeeAuditLogs,
   } = useProjectMenuVisibility(projectId as string | undefined);
 
@@ -279,8 +280,9 @@ export default function ProjectsMenu({
           },
         ]
       : []),
-    // Settings
-    ...(canSeeSettings
+    // Settings. Access is listed for project admins and for whoever may
+    // change the project's access; the rest is for project admins.
+    ...(canSeeAccess
       ? [
           {
             icon: KeyRound,
@@ -289,6 +291,10 @@ export default function ProjectsMenu({
             id: "settings-access-link",
             section: "settings" as MenuSection,
           },
+        ]
+      : []),
+    ...(canSeeSettings
+      ? [
           {
             icon: Plug,
             label: t("admin.menu.integrations"),

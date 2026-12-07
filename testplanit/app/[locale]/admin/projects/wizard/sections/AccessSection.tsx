@@ -201,7 +201,6 @@ export function AccessSection({
             "control" | "setValue" | "watch" | "getValues"
           >)}
           isLoading={groupsLoading || rolesLoading}
-          hideHeading
         />
       </SettingsGroup>
     </div>

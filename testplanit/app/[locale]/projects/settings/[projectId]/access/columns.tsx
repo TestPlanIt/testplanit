@@ -1,7 +1,13 @@
 import { EmailCell } from "@/components/EmailDisplay";
 import type { ColumnDef } from "@/components/tables/tableFeatures";
+import { GroupNameCell } from "@/components/tables/GroupNameCell";
 import { UserNameCell } from "@/components/tables/UserNameCell";
 import { Badge } from "@/components/ui/badge";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { useTranslations } from "next-intl";
 import { useMemo } from "react";
 import { RoleNameDisplay } from "~/components/RoleNameDisplay";
@@ -37,8 +43,15 @@ export function sortAccessRows(
           ) ||
           a.name.localeCompare(b.name)
         );
+      // By kind of source, then by group for those a group decides.
       case "source":
-        return a.source.localeCompare(b.source) || a.name.localeCompare(b.name);
+        return (
+          a.source.localeCompare(b.source) ||
+          (a.sourceGroup?.name ?? "").localeCompare(
+            b.sourceGroup?.name ?? ""
+          ) ||
+          a.name.localeCompare(b.name)
+        );
       case "email":
         return (
           (a.email ?? "").localeCompare(b.email ?? "") ||
@@ -63,31 +76,83 @@ function RoleCell({ row }: { row: AccessRow }) {
   return <RoleNameDisplay role={row.effectiveRole} />;
 }
 
-/** Which grant decides the user's access, in the Edit Project dialog's terms. */
-function SourceCell({ source }: { source: AccessRow["source"] }) {
+/** Which explanation the Access From tooltip gives for a row. */
+export type AccessSourceHelpKey =
+  | "systemAdmin"
+  | "systemProjectAdmin"
+  | "userOverride"
+  | "group"
+  | "projectDefault";
+
+export function accessSourceHelpKey(
+  source: AccessRow["source"]
+): AccessSourceHelpKey {
+  switch (source) {
+    case "SYSTEM_ADMIN":
+      return "systemAdmin";
+    case "SYSTEM_PROJECT_ADMIN":
+      return "systemProjectAdmin";
+    case "USER_PERMISSION":
+      return "userOverride";
+    case "GROUP_PERMISSION":
+      return "group";
+    default:
+      return "projectDefault";
+  }
+}
+
+/**
+ * Where the user's access comes from: a setting made for them on this
+ * project, which overrides the rest; a group (named); the project default;
+ * or system access. A tooltip spells out what each one means.
+ */
+function SourceCell({ row }: { row: AccessRow }) {
   const tCommon = useTranslations("common");
   const tEdit = useTranslations("admin.projects.edit.labels");
-  let label: string;
-  switch (source) {
+  const tAccess = useTranslations("projects.settings.access");
+
+  let label: React.ReactNode;
+  switch (row.source) {
     case "SYSTEM_ADMIN":
     case "SYSTEM_PROJECT_ADMIN":
       label = tCommon("fields.systemAccess");
       break;
     case "USER_PERMISSION":
-      label = tEdit("userPermissions");
+      label = tAccess("sourceUserOverride");
       break;
     case "GROUP_PERMISSION":
-      label = tEdit("groupPermissions");
+      label = row.sourceGroup ? (
+        <GroupNameCell groupId={row.sourceGroup.id.toString()} />
+      ) : (
+        tEdit("groupPermissions")
+      );
       break;
     default:
       label = tCommon("labels.access.projectDefault");
   }
-  return <span className="text-muted-foreground">{label}</span>;
+
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span
+          className="inline-flex text-muted-foreground"
+          data-testid={`project-access-source-${row.userId}`}
+        >
+          {label}
+        </span>
+      </TooltipTrigger>
+      <TooltipContent className="max-w-xs">
+        {tAccess(`sourceHelp.${accessSourceHelpKey(row.source)}`, {
+          group: row.sourceGroup?.name ?? "",
+        })}
+      </TooltipContent>
+    </Tooltip>
+  );
 }
 
 export function useAccessColumns(): ColumnDef<AccessRow>[] {
   const tCommon = useTranslations("common");
-  const tEdit = useTranslations("admin.projects.edit.labels");
+  const tAccess = useTranslations("projects.settings.access");
   return useMemo(
     () => [
       {
@@ -126,13 +191,13 @@ export function useAccessColumns(): ColumnDef<AccessRow>[] {
       {
         id: "source",
         accessorKey: "source",
-        header: tEdit("access.effectiveAccess"),
+        header: tAccess("sourceColumn"),
         enableSorting: true,
         enableResizing: true,
         size: 220,
-        cell: ({ row }) => <SourceCell source={row.original.source} />,
+        cell: ({ row }) => <SourceCell row={row.original} />,
       },
     ],
-    [tCommon, tEdit]
+    [tCommon, tAccess]
   );
 }

@@ -9,14 +9,13 @@ import {
   UseFormSetValue,
   UseFormWatch,
 } from "react-hook-form";
-import { EditProjectFormData } from "./EditProject"; // Removed GroupPermissionFormState import
+import type { ProjectAccessFormData } from "~/hooks/useProjectAccessForm";
 
 // UI Imports
 import { GroupNameCell } from "@/components/tables/GroupNameCell"; // Corrected import path
 import { RoleNameCell } from "@/components/tables/RoleNameCell"; // Import RoleNameCell
 import { UserListDisplay } from "@/components/tables/UserListDisplay"; // Import UserListDisplay
 import { Badge } from "@/components/ui/badge";
-import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -32,6 +31,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { Star } from "lucide-react";
+import { AccessLockedHint } from "./AccessLockedHint";
 
 // Define the type for Group with included users
 type GroupWithUsers = DbGroups & {
@@ -42,15 +42,19 @@ interface ProjectGroupPermissionsProps {
   projectId: number;
   allGroups: GroupWithUsers[] | undefined; // Use the extended type
   roles: Roles[] | undefined; // All available roles
-  control: Control<EditProjectFormData>;
-  setValue: UseFormSetValue<EditProjectFormData>;
-  watch: UseFormWatch<EditProjectFormData>;
-  getValues: UseFormGetValues<EditProjectFormData>;
+  control: Control<ProjectAccessFormData>;
+  setValue: UseFormSetValue<ProjectAccessFormData>;
+  watch: UseFormWatch<ProjectAccessFormData>;
+  getValues: UseFormGetValues<ProjectAccessFormData>;
   isLoading?: boolean; // Optional loading state for groups/roles
   defaultProjectAccessType: ProjectAccessType;
   defaultProjectRoleId: string | null; // "NONE" or roleId string
-  /** Leave the heading out where the surrounding section already names the table. */
-  hideHeading?: boolean;
+  /** Groups whose access only a system admin changes. */
+  lockedGroupIds?: ReadonlySet<string>;
+  /** Roles the viewer may not hand out. */
+  restrictedRoleIds?: ReadonlySet<number>;
+  /** Groups that may not be given their members' own global roles. */
+  noGlobalRoleGroupIds?: ReadonlySet<string>;
 }
 
 export function ProjectGroupPermissions({
@@ -64,7 +68,9 @@ export function ProjectGroupPermissions({
   isLoading,
   defaultProjectAccessType,
   defaultProjectRoleId,
-  hideHeading = false,
+  lockedGroupIds,
+  restrictedRoleIds,
+  noGlobalRoleGroupIds,
 }: ProjectGroupPermissionsProps) {
   const t = useTranslations("admin.projects.edit");
   const tGlobal = useTranslations();
@@ -126,7 +132,6 @@ export function ProjectGroupPermissions({
 
   return (
     <div className="space-y-4">
-      {!hideHeading && <Label>{t("labels.groupProjectAccess")}</Label>}
       {/* List of Groups */}
       <div className="max-h-[55vh] overflow-y-auto rounded-md border">
         <table className="w-full caption-bottom text-sm">
@@ -183,10 +188,15 @@ export function ProjectGroupPermissions({
                 combinedValue = "PROJECT_DEFAULT";
               }
 
+              const offersGlobalRole =
+                combinedValue === "GLOBAL_ROLE" ||
+                !noGlobalRoleGroupIds?.has(groupIdStr);
+
               return (
                 <tr
                   key={groupIdStr}
                   className="border-b transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted"
+                  data-testid={`project-group-access-row-${groupIdStr}`}
                 >
                   <td className="px-4 align-middle font-medium">
                     <GroupNameCell groupId={groupIdStr} />
@@ -205,11 +215,14 @@ export function ProjectGroupPermissions({
                           handleCombinedGroupAccessChange(groupIdStr, value)
                         }
                         value={combinedValue}
-                        disabled={!roles} // Disable if roles haven't loaded
+                        // Disabled until roles load, and for a grant the
+                        // viewer may not change.
+                        disabled={!roles || lockedGroupIds?.has(groupIdStr)}
                       >
-                        <SelectTrigger className="w-[200px]">
-                          {" "}
-                          {/* Adjust width if needed */}
+                        <SelectTrigger
+                          className="w-[200px]"
+                          data-testid={`project-group-access-select-${groupIdStr}`}
+                        >
                           <SelectValue
                             placeholder={t("placeholders.selectAccess")}
                           />
@@ -218,40 +231,57 @@ export function ProjectGroupPermissions({
                           <SelectItem value="PROJECT_DEFAULT">
                             {tGlobal("common.labels.access.projectDefault")}
                           </SelectItem>
-                          <SelectSeparator />
-                          <SelectItem value="NO_ACCESS">
-                            {tGlobal("common.labels.access.noAccess")}
-                          </SelectItem>
-                          <SelectItem value="GLOBAL_ROLE">
-                            {tGlobal("common.labels.access.usersGlobalRole")}
-                          </SelectItem>
-                          <SelectSeparator />
-                          {roles?.map((role) => (
-                            <SelectItem key={role.id} value={`ROLE_${role.id}`}>
-                              {role.name}
-                              {role.isDefault && (
-                                <Tooltip>
-                                  <TooltipTrigger className="ms-1" asChild>
-                                    <Badge variant="secondary">
-                                      <Star className="h-3 w-3 fill-current" />
-                                    </Badge>
-                                  </TooltipTrigger>
-                                  <TooltipContent>
-                                    {tCommon("defaultOption")}
-                                  </TooltipContent>
-                                </Tooltip>
-                              )}
+                          {/* A group cannot deny access, so No Access is
+                              listed only for a group that already has it. */}
+                          {(combinedValue === "NO_ACCESS" ||
+                            offersGlobalRole) && <SelectSeparator />}
+                          {combinedValue === "NO_ACCESS" && (
+                            <SelectItem value="NO_ACCESS">
+                              {tGlobal("common.labels.access.noAccess")}
                             </SelectItem>
-                          ))}
+                          )}
+                          {offersGlobalRole && (
+                            <SelectItem value="GLOBAL_ROLE">
+                              {tGlobal("common.labels.access.usersGlobalRole")}
+                            </SelectItem>
+                          )}
+                          <SelectSeparator />
+                          {roles
+                            ?.filter(
+                              (role) =>
+                                combinedValue === `ROLE_${role.id}` ||
+                                !restrictedRoleIds?.has(role.id)
+                            )
+                            .map((role) => (
+                              <SelectItem
+                                key={role.id}
+                                value={`ROLE_${role.id}`}
+                              >
+                                {role.name}
+                                {role.isDefault && (
+                                  <Tooltip>
+                                    <TooltipTrigger className="ms-1" asChild>
+                                      <Badge variant="secondary">
+                                        <Star className="h-3 w-3 fill-current" />
+                                      </Badge>
+                                    </TooltipTrigger>
+                                    <TooltipContent>
+                                      {tCommon("defaultOption")}
+                                    </TooltipContent>
+                                  </Tooltip>
+                                )}
+                              </SelectItem>
+                            ))}
                         </SelectContent>
                       </Select>
-                      {/* Display the effective access based on selection */}
+                      {lockedGroupIds?.has(groupIdStr) && (
+                        <AccessLockedHint
+                          testId={`project-group-access-locked-${groupIdStr}`}
+                        />
+                      )}
+                      {/* What the group's members end up with on this project */}
                       <div className="flex items-center text-xs whitespace-nowrap text-muted-foreground">
-                        {" "}
-                        {/* Removed pt-1, added whitespace-nowrap */}
-                        <span className="me-1">
-                          {t("labels.access.effectiveAccess")}:
-                        </span>
+                        <span className="me-1">{t("labels.membersGet")}:</span>
                         {/* Render RoleNameCell or text based on logic */}
                         {currentAccessType ===
                           ProjectAccessType.SPECIFIC_ROLE &&
@@ -290,9 +320,7 @@ export function ProjectGroupPermissions({
                             ProjectAccessType.SPECIFIC_ROLE &&
                             (!currentRoleId || currentRoleId === "NONE"))) && (
                           <span className="ms-1 text-muted-foreground italic">
-                            {currentAccessType === ProjectAccessType.NO_ACCESS
-                              ? "-"
-                              : t("labels.noEffect")}
+                            {t("labels.noAccessFromGroup")}
                           </span>
                         )}
                       </div>

@@ -122,6 +122,18 @@ describeIntegration("db/seed.ts on an existing install", () => {
       { name: "admin", isDefault: false },
       { name: "user", isDefault: true },
     ]);
+    // Changing who can access a project is opt-in: every role has the row,
+    // no seeded role has the grant.
+    expect(
+      await rows(
+        `select r.name, p."canAddEdit" from "RolePermission" p
+         join "Roles" r on r.id = p."roleId"
+         where p.area = 'ProjectAccessControl' order by r.name`
+      )
+    ).toEqual([
+      { name: "admin", canAddEdit: false },
+      { name: "user", canAddEdit: false },
+    ]);
     expect(
       await rows(
         `select o.name, o."isDefault" from "CaseFieldAssignment" a
