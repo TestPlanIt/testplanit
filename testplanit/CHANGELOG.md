@@ -1,3 +1,9 @@
+## [1.2.37](https://github.com/TestPlanIt/testplanit/compare/v1.2.36...v1.2.37) (2026-12-07)
+
+### Bug Fixes
+
+* **permissions:** keep the system project out of default access ([e685cd1](https://github.com/TestPlanIt/testplanit/commit/e685cd1cf72251edd439c0e298d78eb4e34c29ad))
+
 ## [1.2.36](https://github.com/TestPlanIt/testplanit/compare/v1.2.35...v1.2.36) (2026-12-05)
 
 ### Bug Fixes
