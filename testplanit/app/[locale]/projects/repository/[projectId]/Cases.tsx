@@ -1,6 +1,10 @@
 import { useClientQueries } from "@zenstackhq/tanstack-query/react";
 import { schema } from "~/zenstack/schema";
 import { useRunDependencyState } from "~/hooks/useRunDependencyState";
+import {
+  isSelectedRunCaseRow,
+  parseSelectedRunParam,
+} from "~/utils/runCaseSelection";
 import AddTestRunModal from "@/[locale]/projects/runs/[projectId]/AddTestRunModal";
 import { AttachmentsCarousel } from "@/components/AttachmentsCarousel";
 import { Button } from "@/components/ui/button";
@@ -2145,6 +2149,19 @@ export default function Cases({
   const isMultiConfigMode =
     isRunMode && selectedRunIds && selectedRunIds.length > 1;
 
+  // A case has one row per configuration there, all sharing its id, so the
+  // highlight follows the run of the row opened in the details sheet.
+  const sheetCaseParam = searchParams.get("selectedCase");
+  const sheetRunParam = parseSelectedRunParam(searchParams.get("selectedRun"));
+  const isSheetRow = useMemo(() => {
+    if (!isMultiConfigMode || !sheetCaseParam || sheetRunParam == null) {
+      return undefined;
+    }
+    const sheetCaseId = Number(sheetCaseParam);
+    return (row: { id: number; testRunId?: number | null }) =>
+      isSelectedRunCaseRow(row, sheetCaseId, sheetRunParam);
+  }, [isMultiConfigMode, sheetCaseParam, sheetRunParam]);
+
   // Dragging a case has two destinations, gated separately so a sort does not
   // hide the whole feature:
   //  - back into the list, to reorder — only in the default `order` sort and
@@ -3531,6 +3548,7 @@ export default function Cases({
                 selectedRowId={
                   selectedCaseIdParam ? Number(selectedCaseIdParam) : null
                 }
+                isRowSelected={isSheetRow}
                 scrollToSelectedRow={false}
                 onSortChange={isCompleted ? undefined : handleSortChange}
                 onSortColumn={isCompleted ? undefined : handleSortColumn}

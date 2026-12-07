@@ -17,6 +17,11 @@ import { expect, test } from "../../fixtures";
  *   as the row identifier. In multi-config mode the same repo case appears once
  *   per config, so all copies shared an ID — causing incorrect range boundaries
  *   and duplicate entries in the selection set.
+ *
+ * BUG 3 — Details sheet always opened the URL run's copy of the case
+ *   Clicking a case name wrote only the repository case id to the URL, so the
+ *   sheet looked the case up in the URL's primary run whichever config's row
+ *   was clicked.
  */
 test.describe("Multi-Config Run Interaction", () => {
   /**
@@ -339,6 +344,65 @@ test.describe("Multi-Config Run Interaction", () => {
       await expect(rowCheckboxes.nth(2)).toBeChecked({ timeout: 5000 });
       // Row 3 should remain unchecked
       await expect(rowCheckboxes.nth(3)).not.toBeChecked({ timeout: 3000 });
+    });
+  });
+
+  // ---------------------------------------------------------------------------
+  // BUG 3: the details sheet must show the clicked config row's run
+  // ---------------------------------------------------------------------------
+  test("opens the details sheet for the clicked config row's run", async ({
+    api,
+    page,
+  }) => {
+    const ts = Date.now();
+    const caseName = `MC Case 1 ${ts}`;
+    const setup = await setupMultiConfigRun(api, ts, 1);
+    const { projectId, config1Name, config2Name, run1Id, run2Id } = setup;
+
+    const rows = page.locator("tbody tr");
+    const run1Row = rows.filter({ hasText: config1Name });
+    const run2Row = rows.filter({ hasText: config2Name });
+    const sheet = page.locator(".test-run-details-sheet");
+
+    await test.step("Open run1 with both configs selected", async () => {
+      await page.goto(
+        `/en-US/projects/runs/${projectId}/${run1Id}?configs=${run1Id},${run2Id}`
+      );
+      await page.waitForLoadState("load");
+      await expect(rows).toHaveCount(2, { timeout: 15000 });
+    });
+
+    await test.step("Clicking the run2 row opens run2's copy of the case", async () => {
+      await run2Row.getByText(caseName).click();
+
+      await expect(sheet).toBeVisible({ timeout: 10000 });
+      await expect(sheet.getByText(config2Name)).toBeVisible({
+        timeout: 10000,
+      });
+      await expect(sheet.getByText(config1Name)).toHaveCount(0);
+      await expect(page).toHaveURL(new RegExp(`selectedRun=${run2Id}(&|$)`));
+
+      // Both rows share the case id; only the opened one is highlighted.
+      await expect(run2Row).toHaveAttribute("data-row-selected", "true");
+      await expect(run1Row).not.toHaveAttribute("data-row-selected", "true");
+    });
+
+    await test.step("Closing the sheet clears the selection from the URL", async () => {
+      await page.keyboard.press("Escape");
+      await expect(sheet).toBeHidden({ timeout: 10000 });
+      await expect(page).not.toHaveURL(/selectedCase=|selectedRun=/);
+    });
+
+    await test.step("Clicking the run1 row opens run1's copy of the case", async () => {
+      await run1Row.getByText(caseName).click();
+
+      await expect(sheet).toBeVisible({ timeout: 10000 });
+      await expect(sheet.getByText(config1Name)).toBeVisible({
+        timeout: 10000,
+      });
+      await expect(sheet.getByText(config2Name)).toHaveCount(0);
+      await expect(run1Row).toHaveAttribute("data-row-selected", "true");
+      await expect(run2Row).not.toHaveAttribute("data-row-selected", "true");
     });
   });
 });

@@ -35,6 +35,7 @@ function SortableItem({
   selectedItemsForDrag,
   itemType = ItemTypes.TEST_CASE,
   selectedRowId,
+  isSelectedOverride,
   scrollToSelectedRow = true,
 }: {
   id: string;
@@ -51,6 +52,9 @@ function SortableItem({
   selectedItemsForDrag?: DraggedCaseInfo[];
   itemType?: string;
   selectedRowId?: number | string | null;
+  /** Set by a table that decides the highlighted row itself; replaces the
+   * id comparison. */
+  isSelectedOverride?: boolean;
   scrollToSelectedRow?: boolean;
 }) {
   const [hoverPosition, setHoverPosition] = useState<"top" | "bottom" | null>(
@@ -63,7 +67,7 @@ function SortableItem({
     (searchParams.get("selectedCase")
       ? parseInt(searchParams.get("selectedCase")!)
       : null);
-  const isSelected = selectedCaseId === row.original.id;
+  const isSelected = isSelectedOverride ?? selectedCaseId === row.original.id;
 
   const rowRef = useRef<HTMLTableRowElement>(null);
 
@@ -307,6 +311,7 @@ function SortableItem({
           transition-opacity duration-100 ease-in-out
         `}
         data-row-id={row.original.id}
+        data-row-selected={isSelected ? "true" : undefined}
         data-testid={`case-row-${row.original.id}`}
         data-handler-id={handlerId}
       >
