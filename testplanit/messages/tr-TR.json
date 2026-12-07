@@ -4594,7 +4594,8 @@
       "title": "Test Vakalarını Kaldır",
       "description": "Bu test vakalarını bu test çalışmasından kaldırmak istediğinizden emin misiniz?",
       "warning": "Bu işlem geri alınamaz. Bu çalışmada bu test vakaları için kaydedilen tüm sonuçlar kaybolacaktır. Test vakalarının kendileri depoda kalacaktır.",
-      "editWindowExpired": "Kaldırmakta olduğunuz bir çalışmanın, düzenleme penceresi kapatılmış bir sonucu vardır. Düzenleme penceresi geçen sonuçlar silinemez, bu nedenle hiçbir çalışma kaldırılmamıştır."
+      "editWindowExpired": "Kaldırmakta olduğunuz bir çalışmanın, düzenleme penceresi kapatılmış bir sonucu vardır. Düzenleme penceresi geçen sonuçlar silinemez, bu nedenle hiçbir çalışma kaldırılmamıştır.",
+      "resultDeleteDenied": "Kaldırmakta olduğunuz bir çalışmanın sonuçları var ve sizin rolünüz test çalıştırması sonuçlarını silmeye izin vermez, bu nedenle hiçbir çalışma kaldırılmadı."
     },
     "filter": {
       "placeholder": "Filtreleme testleri çalışıyor..."
@@ -6055,6 +6056,10 @@
         "permissionsTitle": "İzinler",
         "areaHeader": "Uygulama Alanı"
       },
+      "permissionNotices": {
+        "addEditTurnedOn": "{area} için Ekle/Düzenle açıldı, çünkü Tamamla bunu gerektiriyor.",
+        "completeTurnedOff": "{area} için Tamamla kapatıldı, çünkü Ekle/Düzenle gerektirir."
+      },
       "delete": {
         "title": "Rolü Sil",
         "confirmMessage": "{name} rolünü silmek istediğinizden emin misiniz?",
@@ -7393,6 +7398,7 @@
       "checkingCompatibility": "Uyumluluk kontrol ediliyor...",
       "noTargetWriteAccess": "Hedef projeye yazma erişiminiz yok.",
       "noSourceUpdateAccess": "Kaynak projede vakaları taşımak için düzenleme izniniz yok.",
+      "noSourceDeleteAccess": "Çalışmaları başka bir projeye taşımak onları bu projeden siler ve sizin rolünüz bu projede test çalışmalarını silmeye izin vermez.",
       "templateMismatch": "Şablon Uyumsuzluğu",
       "autoAssignTemplates": "Eksik şablonları hedef projeye otomatik olarak atayın.",
       "templatesMayNotDisplay": "Eksik şablonlar hedef projede kullanılamayacaktır. Vakalar kopyalanacak ancak bu şablonlardaki alanlar doğru şekilde görüntülenmeyebilir.",

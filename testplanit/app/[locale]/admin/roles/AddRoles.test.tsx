@@ -14,6 +14,11 @@ vi.mock("next-intl", () => ({
   },
 }));
 
+const { mockToastInfo } = vi.hoisted(() => ({ mockToastInfo: vi.fn() }));
+vi.mock("sonner", () => ({
+  toast: { info: mockToastInfo, error: vi.fn(), success: vi.fn() },
+}));
+
 vi.mock("@/components/ui/help-popover", () => ({
   HelpPopover: () => null,
 }));
@@ -257,5 +262,41 @@ describe("AddRole", () => {
         expect(typeof args.create.canReadSensitive).toBe("boolean");
       }
     });
+  });
+});
+
+describe("AddRole: Complete needs Add/Edit", () => {
+  test("turning Complete on turns Add/Edit on, turning Add/Edit off turns Complete off, and each is announced", async () => {
+    const { user } = renderWithProvider();
+    const complete = await screen.findByRole("switch", {
+      name: "TestRuns common.actions.complete",
+    });
+    const addEdit = screen.getByRole("switch", {
+      name: "TestRuns common.permissions.addEdit",
+    });
+    if (complete.getAttribute("aria-checked") === "true") {
+      await user.click(complete);
+    }
+    if (addEdit.getAttribute("aria-checked") === "true") {
+      await user.click(addEdit);
+    }
+    mockToastInfo.mockClear();
+
+    await user.click(complete);
+    expect(complete).toBeChecked();
+    expect(addEdit).toBeChecked();
+    expect(mockToastInfo).toHaveBeenCalledWith(
+      "admin.roles.permissionNotices.addEditTurnedOn"
+    );
+
+    await user.click(addEdit);
+    expect(addEdit).not.toBeChecked();
+    expect(complete).not.toBeChecked();
+    expect(mockToastInfo).toHaveBeenLastCalledWith(
+      "admin.roles.permissionNotices.completeTurnedOff"
+    );
+
+    // Sessions was not touched.
+    expect(mockToastInfo).toHaveBeenCalledTimes(2);
   });
 });

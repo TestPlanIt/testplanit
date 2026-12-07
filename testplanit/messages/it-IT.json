@@ -4594,7 +4594,8 @@
       "title": "Rimuovi casi di prova",
       "description": "Sei sicuro di voler rimuovere questi casi di prova da questa prova?",
       "warning": "Questa azione non può essere annullata. Eventuali risultati registrati per questi casi di prova in questa prova verranno persi. I casi di prova rimarranno nel repository.",
-      "editWindowExpired": "Un caso che stai rimuovendo ha un risultato la cui finestra di modifica è stata chiusa. I risultati oltre la loro finestra di modifica non possono essere eliminati, quindi nessun caso è stato rimosso."
+      "editWindowExpired": "Un caso che stai rimuovendo ha un risultato la cui finestra di modifica è stata chiusa. I risultati oltre la loro finestra di modifica non possono essere eliminati, quindi nessun caso è stato rimosso.",
+      "resultDeleteDenied": "Un caso che stai rimuovendo ha risultati e il tuo ruolo non consente l'eliminazione dei risultati dell'esecuzione dei test, quindi nessun caso è stato rimosso."
     },
     "filter": {
       "placeholder": "Esecuzione del test del filtro..."
@@ -6055,6 +6056,10 @@
         "permissionsTitle": "Permessi",
         "areaHeader": "Area di applicazione"
       },
+      "permissionNotices": {
+        "addEditTurnedOn": "Aggiungi/Modifica è stato attivato per {area}, perché Completa lo richiede.",
+        "completeTurnedOff": "Completa è stato disattivato per {area}, perché richiede Aggiungi/Modifica."
+      },
       "delete": {
         "title": "Elimina ruolo",
         "confirmMessage": "Sei sicuro di voler eliminare il ruolo {name}?",
@@ -7393,6 +7398,7 @@
       "checkingCompatibility": "Verifica della compatibilità...",
       "noTargetWriteAccess": "Non si dispone dei permessi di scrittura per il progetto di destinazione.",
       "noSourceUpdateAccess": "Non si dispone dell'autorizzazione di modifica sul progetto sorgente per spostare i casi.",
+      "noSourceDeleteAccess": "Lo spostamento dei casi in un altro progetto li elimina da questo, e il tuo ruolo non consente l'eliminazione dei test case in questo progetto.",
       "templateMismatch": "Mancata corrispondenza del modello",
       "autoAssignTemplates": "Assegna automaticamente i modelli mancanti al progetto di destinazione",
       "templatesMayNotDisplay": "I modelli mancanti non saranno disponibili nel progetto di destinazione. I casi verranno copiati, ma i campi di tali modelli potrebbero non essere visualizzati correttamente.",

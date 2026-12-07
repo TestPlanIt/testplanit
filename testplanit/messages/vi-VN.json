@@ -4594,7 +4594,8 @@
       "title": "Xóa các trường hợp kiểm thử",
       "description": "Bạn có chắc chắn muốn xóa các trường hợp kiểm thử này khỏi lần chạy thử này không?",
       "warning": "Hành động này không thể hoàn tác. Mọi kết quả đã ghi cho các trường hợp kiểm thử này trong lần chạy này sẽ bị mất. Các trường hợp kiểm thử vẫn sẽ được giữ lại trong kho lưu trữ.",
-      "editWindowExpired": "Một trường hợp bạn đang xóa có kết quả mà cửa sổ chỉnh sửa của nó đã đóng. Các kết quả nằm ngoài cửa sổ chỉnh sửa không thể xóa được, vì vậy không có trường hợp nào bị xóa."
+      "editWindowExpired": "Một trường hợp bạn đang xóa có kết quả mà cửa sổ chỉnh sửa của nó đã đóng. Các kết quả nằm ngoài cửa sổ chỉnh sửa không thể xóa được, vì vậy không có trường hợp nào bị xóa.",
+      "resultDeleteDenied": "Một trường hợp bạn đang xóa có kết quả, và vai trò của bạn không cho phép xóa kết quả chạy kiểm tra, vì vậy không có trường hợp nào bị xóa."
     },
     "filter": {
       "placeholder": "Chạy thử nghiệm bộ lọc..."
@@ -6055,6 +6056,10 @@
         "permissionsTitle": "Quyền hạn",
         "areaHeader": "Lĩnh vực ứng dụng"
       },
+      "permissionNotices": {
+        "addEditTurnedOn": "Tính năng Thêm/Chỉnh sửa đã được bật cho {area}, vì Hoàn thành cần nó.",
+        "completeTurnedOff": "Tính năng Hoàn thành đã bị tắt cho {area}, vì nó cần Thêm/Chỉnh sửa."
+      },
       "delete": {
         "title": "Xóa vai trò",
         "confirmMessage": "Bạn có chắc chắn muốn xóa vai trò {name} không?",
@@ -7393,6 +7398,7 @@
       "checkingCompatibility": "Kiểm tra khả năng tương thích...",
       "noTargetWriteAccess": "Bạn không có quyền ghi vào dự án mục tiêu.",
       "noSourceUpdateAccess": "Bạn không có quyền chỉnh sửa dự án nguồn để di chuyển các trường hợp.",
+      "noSourceDeleteAccess": "Di chuyển các trường hợp sang dự án khác sẽ xóa chúng khỏi dự án này, và vai trò của bạn không cho phép xóa các trường hợp kiểm tra trong dự án này.",
       "templateMismatch": "Mẫu không khớp",
       "autoAssignTemplates": "Tự động gán các mẫu bị thiếu cho dự án mục tiêu",
       "templatesMayNotDisplay": "Các mẫu bị thiếu sẽ không có sẵn trong dự án đích. Các trường hợp sẽ được sao chép nhưng các trường từ các mẫu đó có thể không hiển thị chính xác.",

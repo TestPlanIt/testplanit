@@ -540,12 +540,35 @@ describe("POST /api/repository/copy-move/preflight", () => {
     const data = await res.json();
     expect(data.hasSourceUpdateAccess).toBe(false);
     expect(data.hasTargetWriteAccess).toBe(true);
+    // The cases leave project 10, so the source side takes Delete.
     expect(mockUserHasAreaPermission).toHaveBeenCalledWith(
       "user-1",
       10,
       "TestCaseRepository",
-      "canAddEdit"
+      "canDelete"
     );
+  });
+
+  it("reports a move to another project as refused for Add/Edit without Delete, and a move inside the project as allowed", async () => {
+    setupDefaultMocks();
+    mockDbUserFindUnique.mockResolvedValue({ ...baseUser, access: "USER" });
+    mockUserHasAreaPermission.mockImplementation(
+      async (
+        _userId: string,
+        _projectId: number,
+        _area: string,
+        permission: string
+      ) => permission === "canAddEdit"
+    );
+    const { POST } = await import("./route");
+
+    const across = await POST(makeRequest({ ...validBody, operation: "move" }));
+    expect((await across.json()).hasSourceUpdateAccess).toBe(false);
+
+    const within = await POST(
+      makeRequest({ ...validBody, operation: "move", targetProjectId: 10 })
+    );
+    expect((await within.json()).hasSourceUpdateAccess).toBe(true);
   });
 
   it("reports hasTargetWriteAccess=false when the target is readable but not writable", async () => {

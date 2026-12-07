@@ -4594,7 +4594,8 @@
       "title": "Testfälle entfernen",
       "description": "Sind Sie sicher, dass Sie diese Testfälle aus diesem Testlauf entfernen möchten?",
       "warning": "Diese Aktion kann nicht rückgängig gemacht werden. Alle für diese Testfälle in diesem Testlauf erfassten Ergebnisse gehen verloren. Die Testfälle selbst bleiben im Repository erhalten.",
-      "editWindowExpired": "Ein Fall, den Sie entfernen, hat ein Ergebnis, dessen Bearbeitungsfenster geschlossen wurde. Ergebnisse, deren Bearbeitungsfenster abgelaufen ist, können nicht gelöscht werden. Daher wurden keine Fälle entfernt."
+      "editWindowExpired": "Ein Fall, den Sie entfernen, hat ein Ergebnis, dessen Bearbeitungsfenster geschlossen wurde. Ergebnisse, deren Bearbeitungsfenster abgelaufen ist, können nicht gelöscht werden. Daher wurden keine Fälle entfernt.",
+      "resultDeleteDenied": "Ein Fall, den Sie entfernen, hat Ergebnisse, und Ihre Rolle erlaubt nicht, Testlaufergebnisse zu löschen, daher wurden keine Fälle entfernt."
     },
     "filter": {
       "placeholder": "Filtertestläufe..."
@@ -6055,6 +6056,10 @@
         "permissionsTitle": "Berechtigungen",
         "areaHeader": "Anwendungsgebiet"
       },
+      "permissionNotices": {
+        "addEditTurnedOn": "\"Hinzufügen/Bearbeiten\" wurde für {area} aktiviert, da \"Vollständig\" dies benötigt.",
+        "completeTurnedOff": "\"Vollständig\" wurde für {area} deaktiviert, da es \"Hinzufügen/Bearbeiten\" benötigt."
+      },
       "delete": {
         "title": "Rolle löschen",
         "confirmMessage": "Möchten Sie die Rolle {name} wirklich löschen?",
@@ -7393,6 +7398,7 @@
       "checkingCompatibility": "Kompatibilitätsprüfung...",
       "noTargetWriteAccess": "Sie haben keine Schreibberechtigung für das Zielprojekt.",
       "noSourceUpdateAccess": "Sie haben keine Bearbeitungsberechtigung für das Quellprojekt, um Fälle zu verschieben.",
+      "noSourceDeleteAccess": "Das Verschieben von Fällen in ein anderes Projekt löscht sie aus diesem, und Ihre Rolle erlaubt nicht, Testfälle in diesem Projekt zu löschen.",
       "templateMismatch": "Vorlagenkonflikt",
       "autoAssignTemplates": "Fehlende Vorlagen automatisch dem Zielprojekt zuweisen",
       "templatesMayNotDisplay": "Fehlende Vorlagen stehen im Zielprojekt nicht zur Verfügung. Fälle werden zwar kopiert, aber die Felder aus diesen Vorlagen werden möglicherweise nicht korrekt angezeigt.",

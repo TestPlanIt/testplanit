@@ -273,7 +273,7 @@ describe("POST /api/repository/copy-move", () => {
   });
 
   // Test 7
-  it("returns 403 when move operation and user lacks source update access", async () => {
+  it("returns 403 when a move to another project and the user may not delete in the source", async () => {
     setupDefaultMocks({ userAccess: "USER" });
     // The global role allows edits, but the source project does not.
     mockDbUserFindUnique.mockResolvedValue({
@@ -297,14 +297,65 @@ describe("POST /api/repository/copy-move", () => {
     const res = await POST(makeRequest({ ...validBody, operation: "move" }));
     expect(res.status).toBe(403);
     const data = await res.json();
-    expect(data.error).toMatch(/update/i);
+    expect(data.error).toMatch(/delete/i);
     expect(mockUserHasAreaPermission).toHaveBeenCalledWith(
       "user-1",
       10,
       "TestCaseRepository",
-      "canAddEdit"
+      "canDelete"
     );
     expect(mockQueueAdd).not.toHaveBeenCalled();
+  });
+
+  it("refuses a move to another project to a role with Add/Edit and no Delete in the source", async () => {
+    setupDefaultMocks({ userAccess: "USER" });
+    mockUserHasAreaPermission.mockImplementation(
+      async (
+        _userId: string,
+        _projectId: number,
+        _area: string,
+        permission: string
+      ) => permission === "canAddEdit"
+    );
+    const { POST } = await import("./route");
+    const res = await POST(makeRequest({ ...validBody, operation: "move" }));
+    expect(res.status).toBe(403);
+    expect(mockQueueAdd).not.toHaveBeenCalled();
+  });
+
+  it("asks for Add/Edit, not Delete, for a move inside one project", async () => {
+    setupDefaultMocks({ userAccess: "USER" });
+    mockUserHasAreaPermission.mockImplementation(
+      async (
+        _userId: string,
+        _projectId: number,
+        _area: string,
+        permission: string
+      ) => permission === "canAddEdit"
+    );
+    const { POST } = await import("./route");
+    const res = await POST(
+      makeRequest({ ...validBody, operation: "move", targetProjectId: 10 })
+    );
+    expect(res.status).not.toBe(403);
+    expect(mockUserHasAreaPermission).not.toHaveBeenCalledWith(
+      "user-1",
+      10,
+      "TestCaseRepository",
+      "canDelete"
+    );
+  });
+
+  it("does not ask for Delete for a copy", async () => {
+    setupDefaultMocks({ userAccess: "USER" });
+    const { POST } = await import("./route");
+    await POST(makeRequest(validBody));
+    expect(mockUserHasAreaPermission).not.toHaveBeenCalledWith(
+      expect.anything(),
+      expect.anything(),
+      "TestCaseRepository",
+      "canDelete"
+    );
   });
 
   it("returns 403 when the target project is readable but not writable", async () => {

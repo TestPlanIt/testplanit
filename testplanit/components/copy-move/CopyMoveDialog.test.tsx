@@ -439,6 +439,44 @@ describe("CopyMoveDialog", () => {
     expect(screen.getByText("noTargetWriteAccess")).toBeInTheDocument();
   });
 
+  it("Step 2 says a move to another project needs Delete in the source, and blocks it", async () => {
+    const user = userEvent.setup();
+    mockJobState.preflight = {
+      ...MOCK_PREFLIGHT,
+      hasSourceUpdateAccess: false,
+    };
+    render(<CopyMoveDialog {...DEFAULT_PROPS} />);
+
+    await advanceToConfigureStep(user);
+    // A copy leaves the source alone, so nothing is said yet.
+    expect(screen.queryByText("noSourceDeleteAccess")).toBeNull();
+
+    await user.click(screen.getByRole("radio", { name: /operationMove/i }));
+
+    expect(screen.getByText("noSourceDeleteAccess")).toBeInTheDocument();
+    expect(screen.queryByText("noSourceUpdateAccess")).toBeNull();
+    expect(screen.getByRole("button", { name: /^go$/i })).toBeDisabled();
+  });
+
+  it("Step 2 keeps the edit message for a move inside the source project", async () => {
+    const user = userEvent.setup();
+    mockJobState.preflight = {
+      ...MOCK_PREFLIGHT,
+      hasSourceUpdateAccess: false,
+    };
+    render(<CopyMoveDialog {...DEFAULT_PROPS} />);
+
+    const projectSelect = await screen.findByTestId("project-select");
+    await user.selectOptions(projectSelect, "1"); // the source project
+    const folderSelect = await screen.findByTestId("folder-select");
+    await user.selectOptions(folderSelect, "10");
+    await user.click(screen.getByRole("button", { name: /next/i }));
+    await user.click(screen.getByRole("radio", { name: /operationMove/i }));
+
+    expect(screen.getByText("noSourceUpdateAccess")).toBeInTheDocument();
+    expect(screen.queryByText("noSourceDeleteAccess")).toBeNull();
+  });
+
   // Test 11: Step 3 shows progress bar with processed/total text during active state (BULK-02)
   it("Step 3 shows progress bar and processed/total text during active state", async () => {
     const user = userEvent.setup();

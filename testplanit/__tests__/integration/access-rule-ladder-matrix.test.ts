@@ -774,6 +774,22 @@ const freshSessionResult = (p: Parents, f: Fixture) =>
     select: { id: true },
   });
 
+const freshRunResult = async (p: Parents, f: Fixture) => {
+  const target = await freshCase(p, f);
+  const runCase = await raw.testRunCases.create({
+    data: { testRunId: p.runId, repositoryCaseId: target.id },
+  });
+  return raw.testRunResults.create({
+    data: {
+      testRunId: p.runId,
+      testRunCaseId: runCase.id,
+      statusId: f.statusId,
+      executedById: ownerId(),
+    },
+    select: { id: true },
+  });
+};
+
 const freshCompletedRun = (p: Parents, f: Fixture) =>
   raw.testRuns.create({
     data: {
@@ -934,6 +950,18 @@ const DELETE_CASES: OpCase[] = [
       });
       return row?.isCompleted === true;
     },
+  },
+  {
+    // Trashing a result takes the right to change it and, on top of that,
+    // Delete for Test Run Results. Removing a case from a run does this to
+    // the case's results.
+    label: "TestRunResults soft-delete",
+    area: ApplicationArea.TestRunResults,
+    permission: ["canDelete"],
+    expected: async (actor) =>
+      (await ladder(actor, ApplicationArea.TestRunResults, "canAddEdit")) &&
+      (await ladder(actor, ApplicationArea.TestRunResults, "canDelete")),
+    run: softDelete("testRunResults", freshRunResult),
   },
   {
     label: "SessionResults soft-delete",

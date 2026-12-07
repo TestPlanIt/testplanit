@@ -173,7 +173,7 @@ The lock is enforced everywhere — in the interface, through the API, and at th
 
 ## Dialogs
 
-- **Remove Cases Confirmation**: Appears in Edit mode if the user attempts to save after removing test cases, warning that results will be deleted.
+- **Remove Cases Confirmation**: Appears in Edit mode if the user attempts to save after removing test cases, warning that results will be deleted. Removing a case that has results takes **Delete** on **Test Run Results**; without it nothing is removed and a message says why.
 
 ## Included Test Cases Table
 

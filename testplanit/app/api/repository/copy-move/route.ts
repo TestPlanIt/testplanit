@@ -123,19 +123,23 @@ export const POST = withAuditContext(async (request: NextRequest) => {
       }
     }
 
-    // 7. Move update check (move = soft-delete = update permission needed)
+    // 7. Move check on the source. A move to another project deletes the
+    // cases from the source, which takes Delete there; a move inside one
+    // project only relocates them, which is an edit.
     if (body.operation === "move") {
+      const leavesSourceProject = body.sourceProjectId !== body.targetProjectId;
       const hasSourceUpdateAccess = await userHasAreaPermission(
         session.user.id,
         body.sourceProjectId,
         ApplicationArea.TestCaseRepository,
-        "canAddEdit"
+        leavesSourceProject ? "canDelete" : "canAddEdit"
       );
       if (!hasSourceUpdateAccess) {
         return NextResponse.json(
           {
-            error:
-              "No update access on source project for move operation (soft-delete requires edit permission)",
+            error: leavesSourceProject
+              ? "No delete access on source project for move operation (moving cases to another project deletes them from the source)"
+              : "No update access on source project for move operation",
           },
           { status: 403 }
         );
