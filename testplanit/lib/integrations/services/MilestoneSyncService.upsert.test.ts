@@ -185,7 +185,11 @@ describe("Milestone upsert idempotency (MSYNC-03)", () => {
       minFreshnessSeconds: 0,
     });
     const createdId = milestonesTable.get("7000:42:100").id;
-    expect(mockSyncMilestoneToElasticsearch).toHaveBeenCalledWith(createdId);
+    expect(mockSyncMilestoneToElasticsearch).toHaveBeenCalledWith(
+      createdId,
+      undefined,
+      (await import("@/lib/rawDb")).rawDb
+    );
 
     // The update branch is the one that matters most: it carries the state
     // change (a release flipping isCompleted), which is exactly what search
@@ -198,7 +202,11 @@ describe("Milestone upsert idempotency (MSYNC-03)", () => {
       minFreshnessSeconds: 0,
     });
     expect(milestonesTable.get("7000:42:100").isCompleted).toBe(true);
-    expect(mockSyncMilestoneToElasticsearch).toHaveBeenCalledWith(createdId);
+    expect(mockSyncMilestoneToElasticsearch).toHaveBeenCalledWith(
+      createdId,
+      undefined,
+      (await import("@/lib/rawDb")).rawDb
+    );
   });
 
   it("a failed index does not fail the sync — the row commit is what matters", async () => {

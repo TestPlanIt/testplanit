@@ -1,6 +1,7 @@
 import { rawDb as defaultDb } from "~/lib/rawDb";
 import { CustomFieldDocument, SearchableEntityType } from "~/types/search";
 import { getElasticsearchClient } from "./elasticsearchService";
+import { resolveSearchDb, resolveSearchTenantId } from "./searchTenant";
 
 type DbClientType = typeof defaultDb;
 
@@ -19,8 +20,8 @@ export const BASE_INDEX_NAMES = {
 } as const;
 
 /**
- * Get the index name for an entity type, optionally prefixed with tenant ID
- * In multi-tenant mode: testplanit-{tenantId}-{entityType}
+ * Get the index name for an entity type.
+ * With a tenant (see resolveSearchTenantId): testplanit-{tenantId}-{entityType}
  * In single-tenant mode: testplanit-{entityType}
  */
 export function getEntityIndexName(
@@ -28,8 +29,9 @@ export function getEntityIndexName(
   tenantId?: string
 ): string {
   const baseName = BASE_INDEX_NAMES[entityType];
-  if (tenantId) {
-    return `testplanit-${tenantId}-${baseName}`;
+  const resolved = resolveSearchTenantId(tenantId);
+  if (resolved) {
+    return `testplanit-${resolved}-${baseName}`;
   }
   return `testplanit-${baseName}`;
 }
@@ -382,7 +384,7 @@ export const ENTITY_MAPPINGS = {
  * Get Elasticsearch replica settings from database
  */
 async function getElasticsearchSettings(dbClient?: DbClientType) {
-  const rawDb = dbClient || defaultDb;
+  const rawDb = resolveSearchDb(dbClient);
   try {
     const config = await rawDb.appConfig.findUnique({
       where: { key: "elasticsearch_replicas" },

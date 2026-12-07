@@ -51,26 +51,41 @@ import { schema } from "~/zenstack/schema";
 // cost is a map lookup per call. `sideEffectsPlugin` breaks the same cycle the
 // same way for `~/lib/multiTenantDb`.
 const syncOne = {
-  repositoryCase: async (id: number) =>
+  repositoryCase: async (id: number, tenantId?: string) =>
     (
       await import("~/services/repositoryCaseSync")
-    ).syncRepositoryCaseToElasticsearch(id),
-  testRun: async (id: number) =>
-    (await import("~/services/testRunSearch")).syncTestRunToElasticsearch(id),
-  session: async (id: number) =>
-    (await import("~/services/sessionSearch")).syncSessionToElasticsearch(id),
-  issue: async (id: number) =>
-    (await import("~/services/issueSearch")).syncIssueToElasticsearch(id),
-  sharedStep: async (id: number) =>
+    ).syncRepositoryCaseToElasticsearch(id, tenantId),
+  testRun: async (id: number, tenantId?: string) =>
+    (await import("~/services/testRunSearch")).syncTestRunToElasticsearch(
+      id,
+      tenantId
+    ),
+  session: async (id: number, tenantId?: string) =>
+    (await import("~/services/sessionSearch")).syncSessionToElasticsearch(
+      id,
+      tenantId
+    ),
+  issue: async (id: number, tenantId?: string) =>
+    (await import("~/services/issueSearch")).syncIssueToElasticsearch(
+      id,
+      undefined,
+      tenantId
+    ),
+  sharedStep: async (id: number, tenantId?: string) =>
     (await import("~/services/sharedStepSearch")).syncSharedStepToElasticsearch(
-      id
+      id,
+      tenantId
     ),
-  milestone: async (id: number) =>
+  milestone: async (id: number, tenantId?: string) =>
     (await import("~/services/milestoneSearch")).syncMilestoneToElasticsearch(
-      id
+      id,
+      tenantId
     ),
-  project: async (id: number) =>
-    (await import("~/services/projectSearch")).syncProjectToElasticsearch(id),
+  project: async (id: number, tenantId?: string) =>
+    (await import("~/services/projectSearch")).syncProjectToElasticsearch(
+      id,
+      tenantId
+    ),
 };
 
 /**
@@ -89,20 +104,38 @@ const syncOne = {
  * indexers store `isDeleted` and filter at search time).
  */
 const removeOne = {
-  repositoryCase: async (id: number) =>
-    (await import("~/services/elasticsearchIndexing")).deleteRepositoryCase(id),
-  testRun: async (id: number) =>
-    (await import("~/services/testRunSearch")).deleteTestRunFromIndex(id),
-  session: async (id: number) =>
-    (await import("~/services/sessionSearch")).deleteSessionFromIndex(id),
-  issue: async (id: number) =>
-    (await import("~/services/issueSearch")).deleteIssueFromIndex(id),
-  sharedStep: async (id: number) =>
-    (await import("~/services/sharedStepSearch")).deleteSharedStep(id),
-  milestone: async (id: number) =>
-    (await import("~/services/milestoneSearch")).deleteMilestoneFromIndex(id),
-  project: async (id: number) =>
-    (await import("~/services/projectSearch")).deleteProjectFromIndex(id),
+  repositoryCase: async (id: number, tenantId?: string) =>
+    (await import("~/services/elasticsearchIndexing")).deleteRepositoryCase(
+      id,
+      tenantId
+    ),
+  testRun: async (id: number, tenantId?: string) =>
+    (await import("~/services/testRunSearch")).deleteTestRunFromIndex(
+      id,
+      tenantId
+    ),
+  session: async (id: number, tenantId?: string) =>
+    (await import("~/services/sessionSearch")).deleteSessionFromIndex(
+      id,
+      tenantId
+    ),
+  issue: async (id: number, tenantId?: string) =>
+    (await import("~/services/issueSearch")).deleteIssueFromIndex(id, tenantId),
+  sharedStep: async (id: number, tenantId?: string) =>
+    (await import("~/services/sharedStepSearch")).deleteSharedStep(
+      id,
+      tenantId
+    ),
+  milestone: async (id: number, tenantId?: string) =>
+    (await import("~/services/milestoneSearch")).deleteMilestoneFromIndex(
+      id,
+      tenantId
+    ),
+  project: async (id: number, tenantId?: string) =>
+    (await import("~/services/projectSearch")).deleteProjectFromIndex(
+      id,
+      tenantId
+    ),
 };
 /**
  * TestPlanIt model -> indexer key. Only these models have Elasticsearch
@@ -185,6 +218,9 @@ export const esSyncPlugin = definePlugin(schema, {
         )
           return;
 
+        // Not `getCurrentTenantId()`: `~/lib/multiTenantDb` is in the cycle above.
+        const tenantId = process.env.INSTANCE_TENANT_ID;
+
         const before = (beforeMutationEntities ?? []) as any[];
         // A delete has no after-image; skip the load rather than pay for a query
         // that can only come back empty.
@@ -204,7 +240,7 @@ export const esSyncPlugin = definePlugin(schema, {
           }
           for (const caseId of caseIds) {
             syncOne
-              .repositoryCase(caseId)
+              .repositoryCase(caseId, tenantId)
               .catch(logEsError("repository case", caseId));
           }
           return;
@@ -216,12 +252,10 @@ export const esSyncPlugin = definePlugin(schema, {
             if (row?.issueId != null) issueIds.add(row.issueId);
           }
           if (issueIds.size === 0) return;
-          const { syncIssueToElasticsearch } =
-            await import("~/services/issueSearch");
           for (const issueId of issueIds) {
-            syncIssueToElasticsearch(issueId).catch(
-              logEsError("issue", issueId)
-            );
+            syncOne
+              .issue(issueId, tenantId)
+              .catch(logEsError("issue", issueId));
           }
           return;
         }
@@ -233,13 +267,14 @@ export const esSyncPlugin = definePlugin(schema, {
         if (action === "delete") {
           for (const row of before) {
             if (row?.id)
-              removeOne[kind](row.id).catch(logEsError(kind, row.id));
+              removeOne[kind](row.id, tenantId).catch(logEsError(kind, row.id));
           }
           return;
         }
 
         for (const row of after) {
-          if (row?.id) syncOne[kind](row.id).catch(logEsError(kind, row.id));
+          if (row?.id)
+            syncOne[kind](row.id, tenantId).catch(logEsError(kind, row.id));
         }
       },
     },

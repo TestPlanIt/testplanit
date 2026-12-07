@@ -1,6 +1,7 @@
 import { rawDb as defaultDb } from "~/lib/rawDb";
 import { SearchableEntityType } from "~/types/search";
 import { extractTextFromNode } from "~/utils/extractTextFromJson";
+import { resolveSearchDb } from "./searchTenant";
 import {
   createEntityIndex,
   getElasticsearchClient,
@@ -39,7 +40,7 @@ export async function buildSharedStepDocument(
   stepGroupId: number,
   dbClient?: DbClientType
 ): Promise<SharedStepDocument | null> {
-  const rawDb = dbClient || defaultDb;
+  const rawDb = resolveSearchDb(dbClient);
   const stepGroup = await rawDb.sharedStepGroup.findUnique({
     where: { id: stepGroupId },
     include: {
@@ -193,12 +194,14 @@ export async function deleteSharedStep(
  * Sync a shared step to Elasticsearch after create/update
  * @param stepId - The ID of the shared step to sync
  * @param tenantId - Optional tenant ID for multi-tenant mode
+ * @param dbClient - Optional client for tenant-specific queries
  */
 export async function syncSharedStepToElasticsearch(
   stepId: number,
-  tenantId?: string
+  tenantId?: string,
+  dbClient?: DbClientType
 ): Promise<boolean> {
-  const doc = await buildSharedStepDocument(stepId);
+  const doc = await buildSharedStepDocument(stepId, dbClient);
   if (!doc) return false;
 
   // Index shared step including deleted ones (filtering happens at search time based on admin permissions)
@@ -218,7 +221,7 @@ export async function syncProjectSharedStepsToElasticsearch(
   dbClient?: DbClientType,
   tenantId?: string
 ): Promise<boolean> {
-  const rawDb = dbClient || defaultDb;
+  const rawDb = resolveSearchDb(dbClient);
   try {
     // Ensure index exists
     await createEntityIndex(SearchableEntityType.SHARED_STEP, rawDb, tenantId);

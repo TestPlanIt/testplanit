@@ -115,6 +115,10 @@ const { mockValkeyStore, mockValkeySet, mockValkeyDel, mockValkeyPublish } =
     };
   });
 
+vi.mock("../../tenantSecrets", () => ({
+  getTenantEncryptionKey: vi.fn(async () => "key"),
+}));
+
 vi.mock("../../valkey", () => ({
   default: {
     set: (key: string, val: string, ...opts: unknown[]) =>
@@ -125,6 +129,7 @@ vi.mock("../../valkey", () => ({
   },
 }));
 
+import { runWithTenantContext } from "../../tenantContext";
 import { AuthenticationService } from "../AuthenticationService";
 import { syncService } from "./SyncService";
 
@@ -665,6 +670,31 @@ describe("performIssueRefreshSystem — SSE wake-up publish", () => {
       issueId: 55,
       projectId: 13,
     });
+  });
+
+  it("publishes on the job's tenant channel when a shared worker runs the refresh", async () => {
+    mockIntegrationFindUnique.mockResolvedValueOnce({
+      id: 1,
+      authType: "PERSONAL_ACCESS_TOKEN",
+      credentials: { token: "x" },
+      provider: "JIRA",
+    });
+    mockIssueFindFirst.mockResolvedValue({
+      id: 55,
+      projectId: 13,
+      integrationId: 1,
+      externalId: "JIRA-1",
+      lastSyncedAt: null,
+    });
+
+    await runWithTenantContext("globex", () =>
+      syncService.performIssueRefreshSystem(1, "JIRA-1")
+    );
+
+    expect(mockValkeyPublish).toHaveBeenCalledWith(
+      "issue-updates:tenant:globex:project:13",
+      expect.stringContaining('"event":"issue-updated"')
+    );
   });
 
   it("does NOT publish when sync is short-circuited by freshness gate (cached)", async () => {

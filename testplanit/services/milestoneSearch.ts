@@ -1,8 +1,8 @@
 import type { DbClient } from "~/lib/zenstack";
 import type { Milestones } from "~/zenstack/models";
-import { rawDb as defaultDb } from "~/lib/rawDb";
 import { SearchableEntityType } from "~/types/search";
 import { extractTextFromNode } from "~/utils/extractTextFromJson";
+import { resolveSearchDb } from "./searchTenant";
 import {
   getElasticsearchClient,
   getEntityIndexName,
@@ -111,10 +111,12 @@ export async function deleteMilestoneFromIndex(
  * Sync a single milestone to Elasticsearch
  * @param milestoneId - The ID of the milestone to sync
  * @param tenantId - Optional tenant ID for multi-tenant mode
+ * @param dbClient - Optional client for tenant-specific queries
  */
 export async function syncMilestoneToElasticsearch(
   milestoneId: number,
-  tenantId?: string
+  tenantId?: string,
+  dbClient?: DbClient
 ): Promise<boolean> {
   const client = getElasticsearchClient();
   if (!client) {
@@ -123,7 +125,7 @@ export async function syncMilestoneToElasticsearch(
   }
 
   try {
-    const milestone = await defaultDb.milestones.findUnique({
+    const milestone = await resolveSearchDb(dbClient).milestones.findUnique({
       where: { id: milestoneId },
       include: {
         project: true,
@@ -277,10 +279,12 @@ export async function syncProjectMilestonesToElasticsearch(
  * Sync all milestones that have a specific parent
  * @param parentId - The parent milestone ID
  * @param tenantId - Optional tenant ID for multi-tenant mode
+ * @param dbClient - Optional client for tenant-specific queries
  */
 export async function syncChildMilestonesToElasticsearch(
   parentId: number,
-  tenantId?: string
+  tenantId?: string,
+  dbClient?: DbClient
 ): Promise<void> {
   const client = getElasticsearchClient();
   if (!client) {
@@ -289,7 +293,8 @@ export async function syncChildMilestonesToElasticsearch(
   }
 
   try {
-    const childMilestones = await defaultDb.milestones.findMany({
+    const db = resolveSearchDb(dbClient);
+    const childMilestones = await db.milestones.findMany({
       where: {
         parentId: parentId,
         // Include deleted items (filtering happens at search time based on admin permissions)
@@ -297,7 +302,7 @@ export async function syncChildMilestonesToElasticsearch(
     });
 
     for (const child of childMilestones) {
-      await syncMilestoneToElasticsearch(child.id, tenantId);
+      await syncMilestoneToElasticsearch(child.id, tenantId, dbClient);
     }
   } catch (error) {
     console.error(

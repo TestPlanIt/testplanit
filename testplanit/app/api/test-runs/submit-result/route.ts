@@ -9,6 +9,7 @@ import { updateAuditContext } from "~/lib/auditContext";
 import { auditedTransaction } from "~/lib/audit/auditedTransaction";
 import { withAuditContext } from "~/lib/auditContextWrappers";
 import { baseDb } from "~/lib/db";
+import { getCurrentTenantId } from "~/lib/multiTenantDb";
 import { isTiptapEmpty } from "~/lib/tiptap/isTiptapEmpty";
 import { normalizeTiptapInput } from "~/lib/tiptap/normalizeTiptapInput";
 import { captureAuditEvent } from "~/lib/services/auditLog";
@@ -828,12 +829,14 @@ export const POST = withAuditContext(async (req: NextRequest) => {
     }
 
     if (needsAutomatedFlip) {
-      void syncRepositoryCaseToElasticsearch(runCase.repositoryCaseId).catch(
-        (err) =>
-          console.error(
-            `ES sync failed after automated flag update for case ${runCase.repositoryCaseId}:`,
-            err
-          )
+      void syncRepositoryCaseToElasticsearch(
+        runCase.repositoryCaseId,
+        getCurrentTenantId()
+      ).catch((err) =>
+        console.error(
+          `ES sync failed after automated flag update for case ${runCase.repositoryCaseId}:`,
+          err
+        )
       );
     }
 

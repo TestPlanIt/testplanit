@@ -1,8 +1,8 @@
 import type { DbClient } from "~/lib/zenstack";
 import type { TestRuns } from "~/zenstack/models";
-import { rawDb as defaultDb } from "~/lib/rawDb";
 import { SearchableEntityType } from "~/types/search";
 import { extractTextFromNode } from "~/utils/extractTextFromJson";
+import { resolveSearchDb } from "./searchTenant";
 import {
   getElasticsearchClient,
   getEntityIndexName,
@@ -116,10 +116,12 @@ export async function deleteTestRunFromIndex(
  * Sync a single test run to Elasticsearch
  * @param testRunId - The ID of the test run to sync
  * @param tenantId - Optional tenant ID for multi-tenant mode
+ * @param dbClient - Optional client for tenant-specific queries
  */
 export async function syncTestRunToElasticsearch(
   testRunId: number,
-  tenantId?: string
+  tenantId?: string,
+  dbClient?: DbClient
 ): Promise<boolean> {
   const client = getElasticsearchClient();
   if (!client) {
@@ -128,7 +130,7 @@ export async function syncTestRunToElasticsearch(
   }
 
   try {
-    const testRun = await defaultDb.testRuns.findUnique({
+    const testRun = await resolveSearchDb(dbClient).testRuns.findUnique({
       where: { id: testRunId },
       include: {
         project: true,

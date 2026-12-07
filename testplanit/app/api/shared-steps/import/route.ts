@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 import Papa from "papaparse";
 import { emptyEditorContent } from "~/app/constants/backend";
 import { baseDb } from "~/lib/db";
+import { getCurrentTenantId } from "~/lib/multiTenantDb";
 import { authOptions } from "~/server/auth";
 import { syncSharedStepToElasticsearch } from "~/services/sharedStepSearch";
 import {
@@ -317,14 +318,15 @@ export async function POST(request: NextRequest) {
         }
 
         // Manually sync to Elasticsearch since enhanced Prisma client bypasses extensions
-        await syncSharedStepToElasticsearch(sharedStepGroup.id).catch(
-          (error: any) => {
-            console.error(
-              `Failed to sync shared step group ${sharedStepGroup.id} to Elasticsearch:`,
-              error
-            );
-          }
-        );
+        await syncSharedStepToElasticsearch(
+          sharedStepGroup.id,
+          getCurrentTenantId()
+        ).catch((error: any) => {
+          console.error(
+            `Failed to sync shared step group ${sharedStepGroup.id} to Elasticsearch:`,
+            error
+          );
+        });
       } catch (error: any) {
         // Log error but continue with other groups
         console.error(
