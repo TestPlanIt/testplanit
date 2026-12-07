@@ -11,6 +11,8 @@ import { REVIEW_RELEVANT_AREAS } from "~/lib/utils/reviewAreas";
 
 import { standardSchemaResolver } from "@hookform/resolvers/standard-schema";
 import { useForm } from "react-hook-form";
+import { toast } from "sonner";
+import { setRolePermission } from "./completeNeedsAddEdit";
 import { z } from "zod/v4";
 
 import { Button } from "@/components/ui/button";
@@ -123,6 +125,7 @@ export function AddRole({ open, onClose }: AddRoleProps) {
 
   const {
     control,
+    getValues,
     setValue,
     watch,
     handleSubmit,
@@ -158,12 +161,31 @@ export function AddRole({ open, onClose }: AddRoleProps) {
       (RESTRICTED_FIELDS_AREAS as readonly ApplicationArea[]).includes(area));
 
   // --- Start Re-added Handlers and Watcher ---
+  // Complete needs Add/Edit on the same area, so the two switches move
+  // together and the user is told when one was changed for them.
+  const setPermission = (
+    area: ApplicationArea,
+    field: PermissionField,
+    checked: boolean
+  ) => {
+    const notice = setRolePermission({
+      area,
+      field,
+      checked,
+      getValues,
+      setValue,
+    });
+    if (notice) {
+      toast.info(
+        t(`admin.roles.permissionNotices.${notice}`, { area: tAreas(area) })
+      );
+    }
+  };
+
   const handleSelectAll = (field: PermissionField, checked: boolean) => {
     applicationAreaValues.forEach((area) => {
       if (fieldAppliesToArea(field, area)) {
-        setValue(`permissions.${area}.${field}`, checked, {
-          shouldDirty: true,
-        });
+        setPermission(area, field, checked);
       }
     });
   };
@@ -509,7 +531,13 @@ export function AddRole({ open, onClose }: AddRoleProps) {
                                   <FormControl>
                                     <Switch
                                       checked={field.value}
-                                      onCheckedChange={field.onChange}
+                                      onCheckedChange={(checked) =>
+                                        setPermission(
+                                          area,
+                                          "canAddEdit",
+                                          checked
+                                        )
+                                      }
                                       aria-label={`${tAreas(area)} ${t("common.permissions.addEdit")}`}
                                     />
                                   </FormControl>
@@ -553,7 +581,9 @@ export function AddRole({ open, onClose }: AddRoleProps) {
                                   <FormControl>
                                     <Switch
                                       checked={field.value}
-                                      onCheckedChange={field.onChange}
+                                      onCheckedChange={(checked) =>
+                                        setPermission(area, "canClose", checked)
+                                      }
                                       aria-label={`${tAreas(area)} ${t("common.actions.complete")}`}
                                     />
                                   </FormControl>

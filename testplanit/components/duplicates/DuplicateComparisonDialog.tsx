@@ -25,6 +25,8 @@ import { toast } from "sonner";
 import { scoreToConfidence } from "~/lib/utils/similarity";
 import { wordDiffTokens } from "~/lib/utils/wordDiff";
 import { apiFetch } from "~/lib/basePath";
+import { useProjectPermissions } from "~/hooks/useProjectPermissions";
+import { ApplicationArea } from "~/zenstack/models";
 
 interface CaseDetails {
   id: number;
@@ -493,6 +495,13 @@ export function DuplicateComparisonDialog({
   const [activeAction, setActiveAction] = useState<
     "merge" | "link" | "dismiss" | null
   >(null);
+  // A merge deletes the case that is not kept, which takes Delete for the
+  // Test Case Repository.
+  const { permissions: repositoryPermissions } = useProjectPermissions(
+    pair?.projectId ?? 0,
+    ApplicationArea.TestCaseRepository
+  );
+  const canMerge = repositoryPermissions?.canDelete ?? false;
 
   const { data, isLoading, isError } = useQuery<CaseDetailsResponse>({
     queryKey: ["duplicate-case-details", pair?.caseAId, pair?.caseBId],
@@ -704,21 +713,23 @@ export function DuplicateComparisonDialog({
                 t("linkButton")
               )}
             </Button>
-            <Button
-              data-testid="merge-button"
-              variant="destructive"
-              onClick={() => handleResolve("merge")}
-              disabled={isSubmitting || isLoading || primaryId === null}
-            >
-              {isSubmitting && activeAction === "merge" ? (
-                <>
-                  <Loader2 className="h-4 w-4 me-2 animate-spin" />
-                  {t("merging")}
-                </>
-              ) : (
-                t("mergeButton")
-              )}
-            </Button>
+            {canMerge && (
+              <Button
+                data-testid="merge-button"
+                variant="destructive"
+                onClick={() => handleResolve("merge")}
+                disabled={isSubmitting || isLoading || primaryId === null}
+              >
+                {isSubmitting && activeAction === "merge" ? (
+                  <>
+                    <Loader2 className="h-4 w-4 me-2 animate-spin" />
+                    {t("merging")}
+                  </>
+                ) : (
+                  t("mergeButton")
+                )}
+              </Button>
+            )}
           </div>
         </div>
       </DialogContent>

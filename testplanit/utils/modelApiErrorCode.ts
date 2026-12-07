@@ -25,3 +25,27 @@ export function hasModelApiErrorCode(error: unknown, code: string): boolean {
     typeof candidate.message === "string" && candidate.message.includes(code)
   );
 }
+
+/**
+ * Whether an error from a model API call is a refusal by the access policies:
+ * the route answers those with `{ error: { rejectedByPolicy: true } }`.
+ */
+export function isModelApiPolicyRejection(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+
+  const candidate = error as {
+    rejectedByPolicy?: unknown;
+    error?: { rejectedByPolicy?: unknown };
+    info?: {
+      error?: { rejectedByPolicy?: unknown };
+      rejectedByPolicy?: unknown;
+    };
+  };
+
+  return (
+    candidate.rejectedByPolicy === true ||
+    candidate.error?.rejectedByPolicy === true ||
+    candidate.info?.rejectedByPolicy === true ||
+    candidate.info?.error?.rejectedByPolicy === true
+  );
+}

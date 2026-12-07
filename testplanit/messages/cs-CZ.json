@@ -4594,7 +4594,8 @@
       "title": "Odebrat testovací případy",
       "description": "Opravdu chcete odebrat tyto testovací případy z tohoto testovacího běhu?",
       "warning": "Tuto akci nelze vrátit zpět. Veškeré výsledky zaznamenané pro tyto testovací případy v tomto běhu budou ztraceny. Samotné testovací případy zůstanou v úložišti.",
-      "editWindowExpired": "Případ, který odstraňujete, má výsledek, jehož okno pro úpravu se zavřelo. Výsledky po uzavření okna pro úpravu nelze smazat, proto nebyly odstraněny žádné případy."
+      "editWindowExpired": "Případ, který odstraňujete, má výsledek, jehož okno pro úpravu se zavřelo. Výsledky po uzavření okna pro úpravu nelze smazat, proto nebyly odstraněny žádné případy.",
+      "resultDeleteDenied": "Případ, který odebíráte, má výsledky a vaše role neumožňuje odstranění výsledků spuštění testu, takže nebyly odstraněny žádné případy."
     },
     "filter": {
       "placeholder": "Filtrovat testovací běhy..."
@@ -6055,6 +6056,10 @@
         "permissionsTitle": "Oprávnění",
         "areaHeader": "Oblast aplikace"
       },
+      "permissionNotices": {
+        "addEditTurnedOn": "Možnost Přidat/Upravit byla zapnuta pro {area}, protože ji Dokončit potřebuje.",
+        "completeTurnedOff": "Možnost Dokončit byla vypnuta pro {area}, protože potřebuje Přidat/Upravit."
+      },
       "delete": {
         "title": "Smazat roli",
         "confirmMessage": "Opravdu chcete smazat roli {name}?",
@@ -7393,6 +7398,7 @@
       "checkingCompatibility": "Kontrola kompatibility...",
       "noTargetWriteAccess": "Nemáte oprávnění k zápisu do cílového projektu.",
       "noSourceUpdateAccess": "Nemáte oprávnění k úpravě zdrojového projektu pro přesun případů.",
+      "noSourceDeleteAccess": "Přesunutí případů do jiného projektu je v tomto projektu odstraní a vaše role neumožňuje odstranění testovacích případů v tomto projektu.",
       "templateMismatch": "Neshoda šablon",
       "autoAssignTemplates": "Automaticky přiřadit chybějící šablony k cílovému projektu",
       "templatesMayNotDisplay": "Chybějící šablony nebudou v cílovém projektu k dispozici. Případy budou zkopírovány, ale pole z těchto šablon se nemusí zobrazit správně.",

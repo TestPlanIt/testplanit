@@ -4594,7 +4594,8 @@
       "title": "Eliminar Casos de Prueba",
       "description": "¿Está seguro que desea eliminar estos casos de prueba de esta ejecución de prueba?",
       "warning": "Esta acción no se puede deshacer. Se perderán todos los resultados registrados para estos casos de prueba en esta ejecución. Los casos de prueba en sí permanecerán en el repositorio.",
-      "editWindowExpired": "Un caso que está eliminando tiene un resultado cuya ventana de edición se ha cerrado. Los resultados que han pasado su ventana de edición no se pueden eliminar, por lo que no se eliminó ningún caso."
+      "editWindowExpired": "Un caso que está eliminando tiene un resultado cuya ventana de edición se ha cerrado. Los resultados que han pasado su ventana de edición no se pueden eliminar, por lo que no se eliminó ningún caso.",
+      "resultDeleteDenied": "Un caso que está eliminando tiene resultados, y su rol no permite eliminar resultados de ejecución de pruebas, por lo que no se eliminó ningún caso."
     },
     "filter": {
       "placeholder": "Filtrar ejecuciones de prueba..."
@@ -6055,6 +6056,10 @@
         "permissionsTitle": "Permisos",
         "areaHeader": "Área de la aplicación"
       },
+      "permissionNotices": {
+        "addEditTurnedOn": "Add/Edit se activó para {area}, porque Complete lo necesita.",
+        "completeTurnedOff": "Complete se desactivó para {area}, porque necesita Add/Edit."
+      },
       "delete": {
         "title": "Eliminar rol",
         "confirmMessage": "¿Estás seguro de que quieres eliminar el rol {name}?",
@@ -7393,6 +7398,7 @@
       "checkingCompatibility": "Comprobando la compatibilidad...",
       "noTargetWriteAccess": "No tienes permisos de escritura para el proyecto de destino.",
       "noSourceUpdateAccess": "No tienes permiso de edición en el proyecto de origen para mover los casos.",
+      "noSourceDeleteAccess": "Mover casos a otro proyecto los elimina de este, y su rol no permite eliminar casos de prueba en este proyecto.",
       "templateMismatch": "Discrepancia en la plantilla",
       "autoAssignTemplates": "Asignar automáticamente las plantillas faltantes al proyecto de destino.",
       "templatesMayNotDisplay": "Las plantillas que falten no estarán disponibles en el proyecto de destino. Los casos se copiarán, pero es posible que los campos de esas plantillas no se muestren correctamente.",

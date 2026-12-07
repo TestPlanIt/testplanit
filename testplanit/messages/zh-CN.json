@@ -4594,7 +4594,8 @@
       "title": "移除测试用例",
       "description": "您确定要从此测试运行中移除这些测试用例吗？",
       "warning": "此操作无法撤销。为这些测试用例在此次运行中记录的所有结果都将丢失。测试用例本身将保留在仓库中。",
-      "editWindowExpired": "您要删除的某个测试用例具有已关闭编辑窗口的结果。超过编辑窗口的结果无法删除，因此未删除任何测试用例。"
+      "editWindowExpired": "您要删除的某个测试用例具有已关闭编辑窗口的结果。超过编辑窗口的结果无法删除，因此未删除任何测试用例。",
+      "resultDeleteDenied": "您要移除的用例有结果,您的角色不允许删除测试运行结果,因此未移除任何用例。"
     },
     "filter": {
       "placeholder": "过滤器测试运行..."
@@ -6055,6 +6056,10 @@
         "permissionsTitle": "权限",
         "areaHeader": "应用领域"
       },
+      "permissionNotices": {
+        "addEditTurnedOn": "为{area}打开了添加/编辑,因为完成功能需要它。",
+        "completeTurnedOff": "关闭了{area}的完成功能,因为它需要添加/编辑。"
+      },
       "delete": {
         "title": "删除角色",
         "confirmMessage": "您确定要删除 {name} 角色吗？",
@@ -7393,6 +7398,7 @@
       "checkingCompatibility": "正在检查兼容性……",
       "noTargetWriteAccess": "您没有目标项目的写入权限。",
       "noSourceUpdateAccess": "您没有源项目的编辑权限，无法移动案例。",
+      "noSourceDeleteAccess": "将用例移动到另一个项目会从该项目中删除它们,您的角色不允许删除该项目中的测试用例。",
       "templateMismatch": "模板不匹配",
       "autoAssignTemplates": "自动将缺失的模板分配给目标项目",
       "templatesMayNotDisplay": "目标项目中将无法使用缺失的模板。案例将被复制，但模板中的字段可能无法正确显示。",

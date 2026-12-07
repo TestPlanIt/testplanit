@@ -153,6 +153,45 @@ describe("POST /api/duplicate-scan/resolve", () => {
     expect(mockMergeCases).not.toHaveBeenCalled();
   });
 
+  it("refuses a merge to a role with Add/Edit and no Delete, and still lets it link", async () => {
+    mockCaseCount.mockResolvedValue(2);
+    mockUserHasAreaPermission.mockImplementation(
+      async (
+        _userId: string,
+        _projectId: number,
+        _area: string,
+        permission: string
+      ) => permission === "canAddEdit"
+    );
+    const merge = await POST(
+      makeRequest({ action: "merge", projectId: 5, survivorId: 1, victimId: 2 })
+    );
+    expect(merge.status).toBe(403);
+    expect(mockMergeCases).not.toHaveBeenCalled();
+    expect(mockUserHasAreaPermission).toHaveBeenCalledWith(
+      "user-1",
+      5,
+      "TestCaseRepository",
+      "canDelete"
+    );
+
+    const link = await POST(
+      makeRequest({ action: "bulkLink", projectId: 5, pairs })
+    );
+    expect(link.status).toBe(200);
+  });
+
+  it("lets a project admin merge without the area permissions", async () => {
+    mockCaseCount.mockResolvedValue(2);
+    mockIsProjectAdminFor.mockResolvedValue(true);
+    mockUserHasAreaPermission.mockResolvedValue(false);
+    const res = await POST(
+      makeRequest({ action: "merge", projectId: 5, survivorId: 1, victimId: 2 })
+    );
+    expect(res.status).toBe(200);
+    expect(mockMergeCases).toHaveBeenCalledWith(1, 2, "user-1");
+  });
+
   it("merges when both cases are in the project", async () => {
     mockCaseCount.mockResolvedValue(2);
     const res = await POST(

@@ -4594,7 +4594,8 @@
       "title": "Testcases verwijderen",
       "description": "Weet u zeker dat u deze testcases uit deze testrun wilt verwijderen?",
       "warning": "Deze actie kan niet ongedaan worden gemaakt. Alle resultaten die voor deze testcases in deze run zijn geregistreerd, gaan verloren. De testcases zelf blijven behouden in de repository.",
-      "editWindowExpired": "Een case die u verwijdert, heeft een resultaat waarvan het bewerkingsvenster is gesloten. Resultaten die voorbij hun bewerkingsvenster liggen, kunnen niet worden verwijderd, dus er zijn geen cases verwijderd."
+      "editWindowExpired": "Een case die u verwijdert, heeft een resultaat waarvan het bewerkingsvenster is gesloten. Resultaten die voorbij hun bewerkingsvenster liggen, kunnen niet worden verwijderd, dus er zijn geen cases verwijderd.",
+      "resultDeleteDenied": "Een testcase die u verwijdert, heeft resultaten, en uw rol staat het verwijderen van testuitvoeringsresultaten niet toe, dus geen testcases werden verwijderd."
     },
     "filter": {
       "placeholder": "Filtertest uitgevoerd..."
@@ -6055,6 +6056,10 @@
         "permissionsTitle": "Machtigingen",
         "areaHeader": "Toepassingsgebied"
       },
+      "permissionNotices": {
+        "addEditTurnedOn": "Toevoegen/Bewerken is ingeschakeld voor {area}, omdat Voltooien dit nodig heeft.",
+        "completeTurnedOff": "Voltooien is uitgeschakeld voor {area}, omdat het Toevoegen/Bewerken nodig heeft."
+      },
       "delete": {
         "title": "Rol verwijderen",
         "confirmMessage": "Weet je zeker dat je de rol {name} wilt verwijderen?",
@@ -7393,6 +7398,7 @@
       "checkingCompatibility": "Compatibiliteit controleren...",
       "noTargetWriteAccess": "Je hebt geen schrijftoegang tot het betreffende project.",
       "noSourceUpdateAccess": "Je hebt geen bewerkingsrechten voor het bronproject om cases te verplaatsen.",
+      "noSourceDeleteAccess": "Het verplaatsen van testcases naar een ander project verwijdert ze uit dit project, en uw rol staat het verwijderen van testcases in dit project niet toe.",
       "templateMismatch": "Sjabloon komt niet overeen",
       "autoAssignTemplates": "Ontbrekende sjablonen automatisch toewijzen aan het doelproject",
       "templatesMayNotDisplay": "Ontbrekende sjablonen zijn niet beschikbaar in het doelproject. Casussen worden wel gekopieerd, maar velden uit die sjablonen worden mogelijk niet correct weergegeven.",

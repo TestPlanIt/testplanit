@@ -1,7 +1,35 @@
 import { describe, expect, it } from "vitest";
 
 import { isCompleteNotPermittedError } from "./completionError";
-import { hasModelApiErrorCode } from "./modelApiErrorCode";
+import {
+  hasModelApiErrorCode,
+  isModelApiPolicyRejection,
+} from "./modelApiErrorCode";
+
+describe("isModelApiPolicyRejection", () => {
+  it.each([
+    ["on the error itself", { rejectedByPolicy: true }],
+    ["in the response body", { error: { rejectedByPolicy: true } }],
+    ["in the hook's info", { info: { rejectedByPolicy: true } }],
+    [
+      "in the body under the hook's info",
+      { info: { error: { message: "denied", rejectedByPolicy: true } } },
+    ],
+  ])("recognises a policy refusal %s", (_where, error) => {
+    expect(isModelApiPolicyRejection(error)).toBe(true);
+  });
+
+  it("does not take another refusal, or something that is no error, for one", () => {
+    expect(
+      isModelApiPolicyRejection({
+        info: { error: { code: "EDIT_WINDOW_EXPIRED" } },
+      })
+    ).toBe(false);
+    expect(isModelApiPolicyRejection(new Error("Network error"))).toBe(false);
+    expect(isModelApiPolicyRejection(null)).toBe(false);
+    expect(isModelApiPolicyRejection("rejectedByPolicy")).toBe(false);
+  });
+});
 
 describe("hasModelApiErrorCode", () => {
   it.each([

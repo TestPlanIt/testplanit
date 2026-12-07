@@ -4594,7 +4594,8 @@
       "title": "Remover Casos de Teste",
       "description": "Tem certeza de que deseja remover estes casos de teste desta execução de teste?",
       "warning": "Esta ação não pode ser desfeita. Todos os resultados registrados para esses casos de teste nesta execução serão perdidos. Os casos de teste em si permanecerão no repositório.",
-      "editWindowExpired": "Um caso que você está removendo tem um resultado cuja janela de edição foi fechada. Resultados que ultrapassaram sua janela de edição não podem ser deletados, portanto nenhum caso foi removido."
+      "editWindowExpired": "Um caso que você está removendo tem um resultado cuja janela de edição foi fechada. Resultados que ultrapassaram sua janela de edição não podem ser deletados, portanto nenhum caso foi removido.",
+      "resultDeleteDenied": "Um caso que você está removendo tem resultados, e sua função não permite excluir resultados de execução de teste, portanto nenhum caso foi removido."
     },
     "filter": {
       "placeholder": "Execução de testes de filtro..."
@@ -6055,6 +6056,10 @@
         "permissionsTitle": "Permissões",
         "areaHeader": "Área de aplicação"
       },
+      "permissionNotices": {
+        "addEditTurnedOn": "Adicionar/Editar foi ativado para {area}, porque Concluir necessita disso.",
+        "completeTurnedOff": "Concluir foi desativado para {area}, porque necessita de Adicionar/Editar."
+      },
       "delete": {
         "title": "Excluir função",
         "confirmMessage": "Tem certeza de que deseja excluir a função {name}?",
@@ -7393,6 +7398,7 @@
       "checkingCompatibility": "Verificando compatibilidade...",
       "noTargetWriteAccess": "Você não tem permissão de escrita para o projeto de destino.",
       "noSourceUpdateAccess": "Você não tem permissão de edição no projeto de origem para mover casos.",
+      "noSourceDeleteAccess": "Mover casos para outro projeto os exclui deste, e sua função não permite excluir casos de teste neste projeto.",
       "templateMismatch": "Modelo incompatível",
       "autoAssignTemplates": "Atribua automaticamente modelos ausentes ao projeto de destino.",
       "templatesMayNotDisplay": "Os modelos ausentes não estarão disponíveis no projeto de destino. Os casos serão copiados, mas os campos desses modelos podem não ser exibidos corretamente.",

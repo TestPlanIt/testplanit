@@ -4594,7 +4594,8 @@
       "title": "Remove Test Cases",
       "description": "Are you sure you want to remove these test cases from this test run?",
       "warning": "This action cannot be undone. Any results recorded for these test cases in this run will be lost. The test cases themselves will remain in the repository.",
-      "editWindowExpired": "A case you are removing has a result whose edit window has closed. Results past their edit window can't be deleted, so no cases were removed."
+      "editWindowExpired": "A case you are removing has a result whose edit window has closed. Results past their edit window can't be deleted, so no cases were removed.",
+      "resultDeleteDenied": "A case you are removing has results, and your role does not allow deleting test run results, so no cases were removed."
     },
     "filter": {
       "placeholder": "Filter test runs..."
@@ -6055,6 +6056,10 @@
         "permissionsTitle": "Permissions",
         "areaHeader": "Application Area"
       },
+      "permissionNotices": {
+        "addEditTurnedOn": "Add/Edit was turned on for {area}, because Complete needs it.",
+        "completeTurnedOff": "Complete was turned off for {area}, because it needs Add/Edit."
+      },
       "delete": {
         "title": "Delete Role",
         "confirmMessage": "Are you sure you want to delete the {name} role?",
@@ -7393,6 +7398,7 @@
       "checkingCompatibility": "Checking compatibility...",
       "noTargetWriteAccess": "You do not have write access to the target project.",
       "noSourceUpdateAccess": "You do not have edit permission on the source project to move cases.",
+      "noSourceDeleteAccess": "Moving cases to another project deletes them from this one, and your role does not allow deleting test cases in this project.",
       "templateMismatch": "Template Mismatch",
       "autoAssignTemplates": "Auto-assign missing templates to target project",
       "templatesMayNotDisplay": "Missing templates will not be available in the target project. Cases will be copied but fields from those templates may not display correctly.",

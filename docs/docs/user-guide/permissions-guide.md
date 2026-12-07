@@ -273,6 +273,7 @@ Marking a test run or a session **completed** is treated as a privileged, one-wa
 
 This has three consequences worth knowing:
 
+- **Complete goes with Add/Edit.** Completing a run or a session is a change to it, so the role also needs **canAddEdit** on the same area. The [role editor](./roles.md) turns Add/Edit on when Complete is turned on.
 - **Every route is covered.** The check applies to the write itself, so it holds for the UI, the [public API](../api-reference.md), the SDKs, and the MCP server alike. Holding **canAddEdit** on Test Runs does not let an integration complete a run through the API.
 - **Users see a clear refusal.** If a user's permissions changed while they had a page open, the **Complete** dialog reports that they do not have permission rather than appearing to do nothing.
 - **Completing a milestone needs its own grants.** Milestone completion optionally cascades into the milestone's test runs and sessions. Each half of that cascade requires **canClose** on **that** area — **canClose** on Milestones alone is not a side door into closing runs. If a user can close the milestone but not its runs, the milestone still completes and a message tells them which half was left open, so the runs can be closed by someone who holds the permission. (When [review gates](./review-approvals.md#milestone-completion) block a cascade, the behavior is different: the whole cascade is rolled back.)

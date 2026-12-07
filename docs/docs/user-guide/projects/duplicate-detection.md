@@ -66,7 +66,7 @@ The comparison dialog offers three resolution options.
 
 ### Keep Primary
 
-**Keep Primary** merges the two cases into one. You select which case is the **primary** — the other is soft-deleted. The primary case inherits:
+**Keep Primary** merges the two cases into one. You select which case is the **primary** — the other is soft-deleted. Because a case is deleted, the button is shown only to roles with **Delete** on the **Test Case Repository**. The primary case inherits:
 
 - All version history from both cases
 - All tags, issue links, and attachments from the other case (if not already present)
