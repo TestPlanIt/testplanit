@@ -34,7 +34,7 @@ Type in the filter box to narrow the list by name or email; the count beside it 
 
 A user's role in a project is resolved in this order, and the first match wins:
 
-1. **User override** — an access setting made for the user themselves on this project, set under [Changing access](#changing-access). It overrides what their groups and the project default would give them.
+1. **User override** — an access setting made for the user themselves on this project, set under [Changing access](#changing-access). It decides which role applies to them. It does not take away what their groups or the project default allow; only **No Access** does that (see [Role Assignment](../../permissions-guide.md#role-assignment)).
 2. **Group permission** — an access setting on a group the user belongs to. The **Access From** column names the group.
 3. **Project default** — the project's default access type: the user's global role, or a specific role chosen for the project.
 

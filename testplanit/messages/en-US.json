@@ -2432,7 +2432,7 @@
         "sourceUserOverride": "User Override",
         "usersTabNote": "Only users added to this project directly are listed here. Everyone else gets access through a group or the project's default access; the list on the Access page shows them all.",
         "sourceHelp": {
-          "userOverride": "A setting made for this user on this project. It overrides what their groups and the project default would give them.",
+          "userOverride": "A setting made for this user on this project. It decides which role applies to them. It does not take away what their groups or the project default allow; only No Access does that.",
           "group": "This user has no setting of their own on this project. They get their role here from the group {group}.",
           "projectDefault": "Neither this user nor any of their groups has a setting on this project. The project's default access decides their role.",
           "systemAdmin": "A system administrator has full access to every project, whatever is set here.",
