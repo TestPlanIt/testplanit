@@ -106,7 +106,7 @@ describe("issueSearch document construction", () => {
     await syncProjectIssuesToElasticsearch(100, db);
 
     expect(mockClient.bulk).toHaveBeenCalledTimes(1);
-    const bulkBody = mockClient.bulk.mock.calls[0][0].body;
+    const bulkBody = mockClient.bulk.mock.calls[0][0].operations;
     // Even indices are the { index: { _index, _id } } action headers; odd
     // indices are the document bodies themselves.
     const documents = bulkBody.filter((_: unknown, i: number) => i % 2 === 1);
@@ -171,7 +171,7 @@ describe("issueSearch document construction", () => {
       where: { id: { in: [10, 11] } },
       select: { id: true, ...ISSUE_PROJECT_IDS_SELECT },
     });
-    const documents = mockClient.bulk.mock.calls[0][0].body.filter(
+    const documents = mockClient.bulk.mock.calls[0][0].operations.filter(
       (_: unknown, i: number) => i % 2 === 1
     );
     expect(documents[0]).toEqual(
@@ -196,7 +196,7 @@ describe("issueSearch document construction", () => {
     };
     const db = dbMock as unknown as DbClient & typeof dbMock;
     await syncProjectIssuesToElasticsearch(100, db);
-    const bulkDocument = mockClient.bulk.mock.calls[0][0].body[1];
+    const bulkDocument = mockClient.bulk.mock.calls[0][0].operations[1];
 
     // Compare the FIELD SET, not the values — the two writers legitimately
     // produce different content for the same row (e.g. different query
