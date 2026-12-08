@@ -1,6 +1,22 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+// Add/Edit on Issues, which is asked for before an issue is created or a
+// link to one is written. `mayEdit` is what the user is taken to have.
+const issueAccess = vi.hoisted(() => ({ mayEdit: true }));
+vi.mock("~/lib/services/issueAccess", () => ({
+  userMayEditIssues: async () => issueAccess.mayEdit,
+  userMayLinkIssues: async (
+    _userId: string,
+    _projectId: number,
+    issueIds: readonly number[]
+  ) => issueIds.length === 0 || issueAccess.mayEdit,
+  resolveIssueProjects: async () => new Set<number>(),
+}));
+beforeEach(() => {
+  issueAccess.mayEdit = true;
+});
+
 // Mock dependencies before importing route handler
 vi.mock("next-auth/next", () => ({
   getServerSession: vi.fn(),
@@ -1029,6 +1045,20 @@ describe("POST /api/integrations/[id]/create-issue", () => {
       );
       expect(response.status).toBe(403);
       expect(userHasProjectAccess).toHaveBeenCalledWith(mockSession.user, 100);
+      expectNothingCreated();
+    });
+
+    it("refuses a user without Add/Edit on Issues, before anything reaches the tracker", async () => {
+      issueAccess.mayEdit = false;
+      const response = await POST(
+        createRequest({ title: "T", projectId: "PROJ" }),
+        params
+      );
+      expect(response.status).toBe(403);
+      expect(await response.json()).toEqual({
+        error:
+          "You do not have permission to add or edit issues in this project.",
+      });
       expectNothingCreated();
     });
 

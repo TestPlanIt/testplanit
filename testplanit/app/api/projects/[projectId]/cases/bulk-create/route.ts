@@ -6,6 +6,8 @@ import { withAuditContext } from "~/lib/auditContextWrappers";
 import { baseDb } from "~/lib/db";
 import { findProjectDefaultTemplateId } from "~/lib/defaultTemplate";
 import { loadTemplateData } from "~/lib/services/jira-panel-generation";
+import { ISSUES_NOT_PERMITTED_MESSAGE } from "~/lib/issues/issuePermission";
+import { userMayEditIssues } from "~/lib/services/issueAccess";
 import { DEFECT_SCOPE_WHERE } from "~/lib/services/issueRoleScope";
 import { userCanAddEditArea } from "~/lib/services/projectPermissions";
 import { resolveTagByName } from "~/lib/services/tagResolution";
@@ -249,7 +251,15 @@ const handlePOST = withAuditContext(
       // that cite it out of the batch — the rest still import.
       const issueKeyResults = new Map<string, IssueKeyResolution>();
       const allIssueKeys = valid.flatMap((c) => c.issues ?? []);
-      if (allIssueKeys.length > 0) {
+      // Linking an issue, or creating the local copy of a tracker issue,
+      // takes Add/Edit on Issues. Without it nothing is looked up or
+      // created, and the cases that name an issue fail below.
+      const namesIssues = valid.some(
+        (c) => (c.issues?.length ?? 0) > 0 || (c.issueIds?.length ?? 0) > 0
+      );
+      const mayEditIssues =
+        !namesIssues || (await userMayEditIssues(userId, projectId));
+      if (allIssueKeys.length > 0 && mayEditIssues) {
         try {
           const resolvedKeys = await resolveIssueKeys({
             projectId,
@@ -296,6 +306,18 @@ const handlePOST = withAuditContext(
       const issueIdsByCase = new Map<string, number[]>();
       for (const c of valid) {
         const keys = c.issues ?? [];
+        if (
+          !mayEditIssues &&
+          (keys.length > 0 || (c.issueIds?.length ?? 0) > 0)
+        ) {
+          resultsById.set(c.__id, {
+            id: c.__id,
+            name: c.name,
+            status: "error",
+            error: ISSUES_NOT_PERMITTED_MESSAGE,
+          });
+          continue;
+        }
         const failures: string[] = [];
         const issueIds: number[] = [];
         for (const id of c.issueIds ?? []) {

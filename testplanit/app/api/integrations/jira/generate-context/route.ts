@@ -2,8 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   authenticateForgeWrite,
   forgeUserHasProjectAccess,
-  forgeUserMayAddCases,
+  forgeUserMayGenerateCases,
   FORGE_CORS_HEADERS,
+  type ForgeSourceIssue,
   type ForgeUser,
 } from "@/lib/services/forge-jira-auth";
 import {
@@ -24,18 +25,21 @@ function projectKeyFromIssueKey(issueKey: string | null): string | null {
 }
 
 /**
- * The projects the user could save generated cases into: the ones they can
- * open and may add test cases to. The panel offers generation only for these.
+ * The projects the user could save cases generated for the issue into: the
+ * ones they can open and may add test cases and link issues in. The panel
+ * offers generation only for these.
  */
 async function usableProjects(
   user: ForgeUser,
+  integrationId: number,
+  source: ForgeSourceIssue,
   projects: GenerationProject[]
 ): Promise<GenerationProject[]> {
   const checks = await Promise.all(
     projects.map(
       async (p) =>
         (await forgeUserHasProjectAccess(user, p.id)) &&
-        (await forgeUserMayAddCases(user, p.id))
+        (await forgeUserMayGenerateCases(user, p.id, integrationId, source))
     )
   );
   return projects.filter((_, i) => checks[i]);
@@ -60,7 +64,12 @@ async function handleGET(request: NextRequest) {
       auth.integrationId,
       projectKeyFromIssueKey(issueKey)
     );
-    const projects = await usableProjects(auth.user, all);
+    const projects = await usableProjects(
+      auth.user,
+      auth.integrationId,
+      { issueId, issueKey },
+      all
+    );
 
     if (projects.length === 0) {
       return NextResponse.json(

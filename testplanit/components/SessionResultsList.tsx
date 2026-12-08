@@ -90,6 +90,7 @@ import UploadAttachments, {
 } from "./UploadAttachments";
 import { ensureTipTapJSON } from "~/utils/tiptapConversion";
 import { BASE_PATH } from "~/lib/basePath";
+import { useCanEditIssues } from "~/hooks/useIssuePermission";
 
 // Define the ExtendedSessionResults interface to match the query structure
 interface ExtendedSessionResults extends SessionResults {
@@ -284,6 +285,7 @@ export function SessionResultsList({
     permissions: restrictedFieldPermissions,
     isLoading: isLoadingPermissions,
   } = useProjectPermissions(Number(projectId), "SessionsRestrictedFields");
+  const { canEditIssues } = useCanEditIssues(Number(projectId));
   const canEditRestrictedFields =
     restrictedFieldPermissions?.canAddEdit ?? false;
 
@@ -753,10 +755,12 @@ export function SessionResultsList({
             statusId: parseInt(values.statusId),
             resultData: updatedResultData,
             elapsed: elapsedInSeconds,
-            // Set the issues relation
-            issues: {
-              set: editSelectedIssues.map((id) => ({ id })),
-            },
+            // Set the issues relation. Left out without Add/Edit on
+            // Issues: the list is read-only then, and replacing it would be
+            // refused.
+            ...(canEditIssues
+              ? { issues: { set: editSelectedIssues.map((id) => ({ id })) } }
+              : {}),
           },
         });
 
@@ -952,6 +956,7 @@ export function SessionResultsList({
     [
       resultToEdit,
       session,
+      canEditIssues,
       updateSessionResult,
       editTemplateFields,
       selectedFiles,

@@ -207,6 +207,13 @@ export interface ImportAuthor {
    * tag are then left off the case. System writers leave it unset.
    */
   mayCreateTags?: boolean;
+  /**
+   * False when the author may not add or edit issues: the cases are then
+   * created without their issue links, and no issue is created for them. A
+   * link to a requirement is kept, as it follows the permission on the case.
+   * System writers leave it unset.
+   */
+  mayEditIssues?: boolean;
 }
 
 export function convertStepToTipTap(value: any) {
@@ -309,7 +316,18 @@ export async function persistGeneratedTestCases(
         name: string;
         externalId: string | null;
       } | null = null;
-      if (data.issue) {
+      const linksIssues = author.mayEditIssues !== false;
+      if (data.issue && !linksIssues) {
+        sharedIssue = await tx.issue.findFirst({
+          where: {
+            externalId: data.issue.externalId,
+            integrationId: data.issue.integrationId,
+            isRequirement: true,
+            isDeleted: false,
+          },
+          select: { id: true, name: true, externalId: true },
+        });
+      } else if (data.issue) {
         // The ninth PROV-06 site: this transaction is opened on the hooked
         // base client (auditedTransaction), which carries side-effect hooks
         // but no policy plugin, so the field-level requirement-lock deny
@@ -344,11 +362,29 @@ export async function persistGeneratedTestCases(
           where: {
             id: data.linkIssueId,
             isDeleted: false,
+            ...(linksIssues ? {} : { isRequirement: true }),
             ...issueInProjectWhere(data.projectId),
           },
           select: { id: true, name: true, externalId: true },
         });
       }
+
+      // The issue ids the cases name that an author without the Issues
+      // permission may still link: the requirements among them.
+      const namedIssueIds = [
+        ...new Set(data.testCases.flatMap((tc) => tc.issueIds ?? [])),
+      ];
+      const linkableIssueIds =
+        linksIssues || namedIssueIds.length === 0
+          ? null
+          : new Set(
+              (
+                await tx.issue.findMany({
+                  where: { id: { in: namedIssueIds }, isRequirement: true },
+                  select: { id: true },
+                })
+              ).map((issue) => issue.id)
+            );
 
       // Upsert all unique tags upfront if autoGenerateTags is enabled
       const tagMap = new Map<string, number>();
@@ -553,7 +589,9 @@ export async function persistGeneratedTestCases(
 
           // Resolve issue connects: prefer explicit IDs, fall back to sharedIssue
           const issueConnects = testCase.issueIds?.length
-            ? testCase.issueIds.map((id) => ({ id }))
+            ? testCase.issueIds
+                .filter((id) => linkableIssueIds?.has(id) ?? true)
+                .map((id) => ({ id }))
             : sharedIssue
               ? [{ id: sharedIssue.id }]
               : [];
@@ -724,17 +762,20 @@ export async function persistGeneratedTestCases(
             },
           });
 
-          const issuesDataForVersion = testCase.versionIssues?.length
-            ? testCase.versionIssues
-            : linkedIssues.map(
-                (link: {
-                  issue: {
-                    id: number;
-                    name: string;
-                    externalId: string | null;
-                  };
-                }) => link.issue
-              );
+          // The client's list names the issues it asked for; when some were
+          // left off, the version records the links that were made.
+          const issuesDataForVersion =
+            linkableIssueIds === null && testCase.versionIssues?.length
+              ? testCase.versionIssues
+              : linkedIssues.map(
+                  (link: {
+                    issue: {
+                      id: number;
+                      name: string;
+                      externalId: string | null;
+                    };
+                  }) => link.issue
+                );
 
           const tagNamesForVersion = testCase.versionTags?.length
             ? testCase.versionTags

@@ -13,6 +13,7 @@ import {
   type StagingTemplateField,
 } from "~/lib/services/stagedCaseFromGenerated";
 import { getAuthDb } from "~/lib/zenstack";
+import { userMayEditIssues } from "~/lib/services/issueAccess";
 import { userMayCreateTags } from "~/lib/services/tagPermission";
 
 /**
@@ -134,8 +135,22 @@ export async function stageGeneratedTestCasesForUser(
   // issue is upserted through the reviewed shell writer (the same path the
   // import takes); an internal one is looked up project-scoped so a crafted
   // id cannot reach another project's issue, and left unlinked if missing.
+  // Without Add/Edit on Issues only a requirement is linked, and no issue is
+  // created.
+  const linksIssues = await userMayEditIssues(userId, data.projectId);
   let issueIds: number[] = [];
-  if (data.issue) {
+  if (data.issue && !linksIssues) {
+    const requirement = await db.issue.findFirst({
+      where: {
+        externalId: data.issue.externalId,
+        integrationId: data.issue.integrationId,
+        isRequirement: true,
+        isDeleted: false,
+      },
+      select: { id: true },
+    });
+    if (requirement) issueIds = [requirement.id];
+  } else if (data.issue) {
     const shell = await upsertLinkedIssueShell(baseDb, {
       externalId: data.issue.externalId,
       integrationId: data.issue.integrationId,
@@ -163,6 +178,7 @@ export async function stageGeneratedTestCasesForUser(
       where: {
         id: data.linkIssueId,
         isDeleted: false,
+        ...(linksIssues ? {} : { isRequirement: true }),
         ...issueInProjectWhere(data.projectId),
       },
       select: { id: true },

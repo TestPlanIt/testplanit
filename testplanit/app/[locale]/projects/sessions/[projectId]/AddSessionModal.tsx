@@ -62,6 +62,7 @@ import { z } from "zod/v4";
 import { searchConfigurations } from "~/app/actions/searchConfigurations";
 import { searchProjectMembers } from "~/app/actions/searchProjectMembers";
 import { emptyEditorContent, MAX_DURATION } from "~/app/constants";
+import { useLinkableIssueIds } from "~/hooks/useIssuePermission";
 import { useProjectPermissions } from "~/hooks/useProjectPermissions";
 import { IconName } from "~/types/globals";
 import { toHumanReadable } from "~/utils/duration";
@@ -381,7 +382,11 @@ export function AddSessionModal({
     formState: { errors },
   } = form;
 
-  const [linkedIssueIds, setLinkedIssueIds] = useState<number[]>([]);
+  const [chosenIssueIds, setLinkedIssueIds] = useState<number[]>([]);
+  // A duplicated session opens with the original's issues filled in. Without
+  // Add/Edit on Issues only the requirements among them are linked to the
+  // new session.
+  const linkedIssueIds = useLinkableIssueIds(numericProjectId, chosenIssueIds);
 
   // Initialize form once per dialog open. Uses a ref guard to prevent
   // re-runs when async data (templates, workflows) arrives after the user

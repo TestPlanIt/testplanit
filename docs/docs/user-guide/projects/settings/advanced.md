@@ -118,6 +118,8 @@ When enabled, recording a failure result requires at least one linked issue.
 
 This setting is unavailable (and shown off) when the project has no active issue integration — without one, results can't link an issue. Assign an [issue integration](integrations.md) to enable it.
 
+Linking an issue takes **Add/Edit** on the **Issues** area, so users who record failures in the project need that permission in their role.
+
 ### Result edit window
 
 Controls how long after a result is recorded it can still be edited in place or deleted. After the window closes, corrections require a new attempt. System administrators can always edit or delete. Choose one of:

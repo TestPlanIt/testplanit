@@ -3,14 +3,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
  * The Jira panel imports generated cases for the TestPlanIt user the Jira
- * account maps to. That user must be allowed to add test cases to the project,
- * and tags named on the cases are created only when that user may create tags.
+ * account maps to. That user must be allowed to add test cases to the project
+ * and to link them to the issue, and tags named on the cases are created only
+ * when that user may create tags.
  */
 
 const mocks = vi.hoisted(() => ({
   authenticateForgeWrite: vi.fn(),
   persistGeneratedTestCases: vi.fn(),
   userMayCreateTags: vi.fn(),
+  userMayEditIssues: vi.fn(),
 }));
 
 vi.mock("@/lib/services/forge-jira-auth", () => ({
@@ -39,6 +41,9 @@ vi.mock("@/lib/services/testCaseImport", () => ({
 }));
 vi.mock("~/lib/services/tagPermission", () => ({
   userMayCreateTags: mocks.userMayCreateTags,
+}));
+vi.mock("~/lib/services/issueAccess", () => ({
+  userMayEditIssues: mocks.userMayEditIssues,
 }));
 vi.mock("@/lib/auditContext", () => ({
   runWithAuditContext: (_context: unknown, fn: () => unknown) => fn(),
@@ -74,6 +79,7 @@ beforeEach(() => {
     user: { id: "user-1", name: "Ada", email: "ada@example.com" },
   });
   mocks.persistGeneratedTestCases.mockResolvedValue({ status: "success" });
+  mocks.userMayEditIssues.mockResolvedValue(true);
 });
 
 describe("POST /api/integrations/jira/import-test-cases", () => {
@@ -101,23 +107,39 @@ describe("POST /api/integrations/jira/import-test-cases", () => {
     );
   });
 
-  it("asks whether the mapped user may add test cases to the project", async () => {
+  it("tells the import whether the mapped user may link issues", async () => {
+    mocks.userMayCreateTags.mockResolvedValue(true);
+    mocks.userMayEditIssues.mockResolvedValue(false);
+
+    await call();
+
+    expect(mocks.userMayEditIssues).toHaveBeenCalledWith("user-1", 42);
+    expect(mocks.persistGeneratedTestCases).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ mayEditIssues: false })
+    );
+  });
+
+  it("asks whether the mapped user may generate cases for the issue", async () => {
     mocks.userMayCreateTags.mockResolvedValue(true);
 
     await call();
 
     expect(mocks.authenticateForgeWrite).toHaveBeenCalledWith(
       expect.anything(),
-      { projectId: 42, addsCases: true }
+      {
+        projectId: 42,
+        generatesCasesFor: { issueId: undefined, issueKey: "ABC-1" },
+      }
     );
   });
 
-  it("imports nothing for a user who may not add test cases", async () => {
+  it("imports nothing for a user who may not", async () => {
     mocks.authenticateForgeWrite.mockResolvedValue({
       ok: false,
       status: 403,
       error:
-        "You don't have permission to add test cases to the selected TestPlanIt project.",
+        "You don't have permission to add test cases and link issues in the selected TestPlanIt project.",
     });
 
     const res = await call();
@@ -125,7 +147,7 @@ describe("POST /api/integrations/jira/import-test-cases", () => {
     expect(res.status).toBe(403);
     expect(await res.json()).toEqual({
       error:
-        "You don't have permission to add test cases to the selected TestPlanIt project.",
+        "You don't have permission to add test cases and link issues in the selected TestPlanIt project.",
     });
     expect(mocks.persistGeneratedTestCases).not.toHaveBeenCalled();
   });

@@ -3,6 +3,7 @@
 import { ApplicationArea } from "~/zenstack/models";
 import { baseDb } from "~/lib/db";
 import { userHasAreaPermission } from "~/lib/services/areaPermission";
+import { userMayEditIssues } from "~/lib/services/issueAccess";
 import { userMayCreateTags } from "~/lib/services/tagPermission";
 import {
   persistGeneratedTestCases,
@@ -114,6 +115,12 @@ export async function importGeneratedTestCases(
   // Tags named on the cases are created as needed, which takes its own
   // permission; without it only existing tags are used.
   const mayCreateTags = await userMayCreateTags(session.user.id);
+  // Linking an issue to the cases, or creating one for them, takes Add/Edit
+  // on Issues; without it the cases are created unlinked.
+  const mayEditIssues = await userMayEditIssues(
+    session.user.id,
+    input.projectId
+  );
 
   // Establish the audit actor frame so trigger-based CDC records who imported.
   // The service mutates through the hooked client; injectAuditGuc reads the
@@ -130,6 +137,7 @@ export async function importGeneratedTestCases(
         userName: session.user.name || "Unknown User",
         access: session.user.access ?? null,
         mayCreateTags,
+        mayEditIssues,
       })
   );
 }

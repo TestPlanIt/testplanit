@@ -231,7 +231,7 @@ Permissions are granted per application area. The complete list of areas is:
 - **TestRunResults** - Recording and managing results for test cases within a run (works even when the run's composition is locked)
 - **TestRunResultRestrictedFields** - Recording restricted field values on test run results, and viewing sensitive parameter values on iteration results, matrix cells, matrix exports, and the issue-prefill body when linking an external issue from a failed iteration (see [Parameterized Test Cases](./projects/parameterized-test-cases.md))
 - **AutomatedExecution** - Starting, retrying, and cancelling automated executions on a CI provider. Recording the results still requires `TestRunResults` Add/Edit; starting one from the repository also requires `TestRuns` Add/Edit because it creates or extends a run
-- **FailurePatterns** - Setting the root cause, resolving or ignoring, taking notes on, linking issues to, and quarantining the test cases of [failure patterns](./failure-patterns.md). Seeing patterns needs only project access; the project's Failure Patterns settings stay with project admins and the Root Causes catalogue with system admins
+- **FailurePatterns** - Setting the root cause, resolving or ignoring, taking notes on, linking issues to (with `Issues` Add/Edit), and quarantining the test cases of [failure patterns](./failure-patterns.md). Seeing patterns needs only project access; the project's Failure Patterns settings stay with project admins and the Root Causes catalogue with system admins
 - **Sessions** - Creating and managing active test sessions
 - **SessionsRestrictedFields** - Recording restricted field values on test sessions
 - **ClosedSessions** - Deleting completed or archived test sessions
@@ -239,7 +239,7 @@ Permissions are granted per application area. The complete list of areas is:
 - **Tags** - Creating new tags
 - **SharedSteps** - Managing shared test step groups
 - **Datasets** - Creating and editing datasets and their rows: shared datasets, and the data rows of a parameterized test case
-- **Issues** - Issue tracking and management
+- **Issues** - Creating issues, and linking them to or unlinking them from test cases, test runs, results, sessions, milestones and failure patterns. See [Issues](#issues)
 - **Reporting** - Reports and analytics
 - **Project Administration** (`Settings`) - Project administration. **Add/Edit** on this area makes the role a _project admin_ role — see [Project admins](#project-admins).
 - **Alerts** - Creating [alerts](./alerts.md) in the project and editing, pausing and deleting the ones you created. Every user can follow or leave an alert on their own; managing other users' alerts and subscriptions is project-admin work
@@ -250,7 +250,7 @@ Any user with the `TestRuns` **Add/Edit** permission can **lock** a run's compos
 :::
 
 :::note Milestone sync actions require project admin
-Most milestone actions follow the `Milestones` area's **Add/Edit** permission as described above — including linking or unlinking individual issues and editing milestone fields. A few actions that reach out to the external tracker instead require [project admin](#project-admins) status, regardless of the acting user's `Milestones` permission:
+Most milestone actions follow the `Milestones` area's **Add/Edit** permission as described above, including editing milestone fields. Linking or unlinking an individual issue also needs `Issues` **Add/Edit**, unless the issue is a requirement. A few actions that reach out to the external tracker instead require [project admin](#project-admins) status, regardless of the acting user's `Milestones` permission:
 
 - **Import from Jira**
 - **Sync now**
@@ -259,6 +259,17 @@ Most milestone actions follow the `Milestones` area's **Add/Edit** permission as
 
 See [Milestone Details](./projects/milestone-details.md) and [Milestones](./projects/milestones.md) for where these actions appear.
 :::
+
+### Issues
+
+**Add/Edit** on the `Issues` area is what lets a user create an issue and link or unlink one. It applies in the project where the user holds the role, and to every place an issue can be attached: test cases, test runs, test run results and their steps, sessions, session results, milestones and failure patterns.
+
+- **Both permissions are needed.** Linking an issue to a test run takes `Issues` Add/Edit and `TestRuns` Add/Edit; the same goes for each other item and its own area.
+- **Without it the issue list is read-only.** The linked issues are shown, with no control to add or remove one, and the **Create New Issue** button is hidden. Saving the item leaves its issue links as they are.
+- **Requirements are separate.** Linking a requirement to a test case follows `TestCaseRepository` Add/Edit, and a requirement linked to a milestone or a run follows that item's permission. `Issues` Add/Edit is not needed for them.
+- **Imports and generated cases.** A CSV import, the Generate Test Cases wizard and staged cases create the test cases and leave out the issue links, with a warning on the CSV rows that named an issue. The bulk create API fails the cases that name an issue. The Jira panel saves its cases linked to the Jira issue, so its **Generate Test Cases** button is hidden.
+- **Recording a failure in a project that requires a linked issue.** A user without `Issues` Add/Edit cannot link one, so they cannot record a failed result there. Give testers `Issues` Add/Edit in such projects.
+- **The API follows the same rule.** A request that creates, links or unlinks an issue without the permission is answered with 403.
 
 ### Permission Types
 

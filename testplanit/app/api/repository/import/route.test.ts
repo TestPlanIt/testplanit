@@ -3,6 +3,22 @@ import { enhanceWithAudit } from "~/lib/audit/enhanceWithAudit";
 import { getServerSession } from "next-auth";
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+
+// Add/Edit on Issues, which is asked for before an issue is created or a
+// link to one is written. `mayEdit` is what the user is taken to have.
+const issueAccess = vi.hoisted(() => ({ mayEdit: true }));
+vi.mock("~/lib/services/issueAccess", () => ({
+  userMayEditIssues: async () => issueAccess.mayEdit,
+  userMayLinkIssues: async (
+    _userId: string,
+    _projectId: number,
+    issueIds: readonly number[]
+  ) => issueIds.length === 0 || issueAccess.mayEdit,
+  resolveIssueProjects: async () => new Set<number>(),
+}));
+beforeEach(() => {
+  issueAccess.mayEdit = true;
+});
 import { replaceImportedCaseIssueLinks } from "~/lib/services/importCaseIssueLinks";
 import { resolveImportIssueKeys } from "~/lib/services/importIssueKeyResolution";
 import { POST } from "./route";
@@ -2095,6 +2111,33 @@ describe("CSV Import API Route", () => {
       // No local Issue row answers to these names, so the resolver's answer is
       // the only thing that can place them.
       mockEnhancedDb.issue.findFirst.mockResolvedValue(null);
+    });
+
+    it("without Add/Edit on Issues, imports the case, links nothing and says so", async () => {
+      issueAccess.mayEdit = false;
+
+      const request = createRequest(
+        issuesRequest(
+          "Name,Description,Issues\nCase A,Desc,BUG-1\nCase B,Desc,"
+        )
+      );
+
+      const response = await POST(request);
+      const result = await parseSSEResponse(response);
+
+      expect(result.complete?.importedCount).toBe(2);
+      expect(result.complete?.errors).toEqual([]);
+      expect(resolveImportIssueKeys).not.toHaveBeenCalled();
+      expect(replaceImportedCaseIssueLinks).not.toHaveBeenCalled();
+      expect(result.complete?.warnings).toEqual([
+        expect.objectContaining({
+          row: 1,
+          field: "Issues",
+          caseName: "Case A",
+          error:
+            "You do not have permission to add or edit issues in this project.",
+        }),
+      ]);
     });
 
     it("imports the case and reports an unknown key as a warning, not an error", async () => {

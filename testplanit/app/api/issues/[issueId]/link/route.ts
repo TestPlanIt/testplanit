@@ -1,4 +1,9 @@
 import { getEnhancedDb } from "@/lib/auth/utils";
+import { ISSUES_NOT_PERMITTED_MESSAGE } from "~/lib/issues/issuePermission";
+import {
+  projectOfIssueLinkEntity,
+  userMayEditIssues,
+} from "~/lib/services/issueAccess";
 import { getServerSession } from "next-auth";
 import { NextRequest, NextResponse } from "next/server";
 import { authOptions } from "~/server/auth";
@@ -39,6 +44,25 @@ async function handlePOST(
         { error: "Issue not found or access denied" },
         { status: 404 }
       );
+    }
+
+    // Attaching or detaching an issue takes Add/Edit on Issues where the
+    // record lives; a requirement's links follow the record's own permission,
+    // which the writes below ask for.
+    if (!issue.isRequirement) {
+      const projectId = await projectOfIssueLinkEntity(
+        entityType,
+        parseInt(entityId)
+      );
+      if (
+        projectId !== null &&
+        !(await userMayEditIssues(session.user.id, projectId))
+      ) {
+        return NextResponse.json(
+          { error: ISSUES_NOT_PERMITTED_MESSAGE },
+          { status: 403 }
+        );
+      }
     }
 
     // Update the issue with the entity link

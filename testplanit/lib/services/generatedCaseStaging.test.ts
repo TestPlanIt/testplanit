@@ -1,5 +1,21 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+// Add/Edit on Issues, which is asked for before an issue is created or a
+// link to one is written. `mayEdit` is what the user is taken to have.
+const issueAccess = vi.hoisted(() => ({ mayEdit: true }));
+vi.mock("~/lib/services/issueAccess", () => ({
+  userMayEditIssues: async () => issueAccess.mayEdit,
+  userMayLinkIssues: async (
+    _userId: string,
+    _projectId: number,
+    issueIds: readonly number[]
+  ) => issueIds.length === 0 || issueAccess.mayEdit,
+  resolveIssueProjects: async () => new Set<number>(),
+}));
+beforeEach(() => {
+  issueAccess.mayEdit = true;
+});
+
 const mocks = vi.hoisted(() => ({
   getUserWithRole: vi.fn(),
   getAuthDb: vi.fn(),
@@ -236,6 +252,62 @@ describe("stageGeneratedTestCasesForUser", () => {
     extras = db.caseDraft.create.mock.calls[0][0].data.payload.extras;
     expect(extras.issues).toEqual([]);
     expect(mocks.upsertLinkedIssueShell).not.toHaveBeenCalled();
+  });
+
+  describe("without Add/Edit on Issues", () => {
+    const source = {
+      externalId: "10001",
+      integrationId: 4,
+      issueKey: "PROJ-1",
+      title: "Login",
+    };
+
+    beforeEach(() => {
+      issueAccess.mayEdit = false;
+    });
+
+    it("creates no issue for the source and stages the cases unlinked", async () => {
+      db.issue.findFirst.mockResolvedValueOnce(null as never);
+
+      const result = await stageGeneratedTestCasesForUser(
+        input({ issue: source }),
+        "u1"
+      );
+
+      expect(result.status).toBe("success");
+      expect(mocks.upsertLinkedIssueShell).not.toHaveBeenCalled();
+      const extras = db.caseDraft.create.mock.calls[0][0].data.payload.extras;
+      expect(extras.issues).toEqual([]);
+    });
+
+    it("still links a source that is kept as a requirement", async () => {
+      db.issue.findFirst.mockResolvedValueOnce({ id: 55 } as never);
+
+      await stageGeneratedTestCasesForUser(input({ issue: source }), "u1");
+
+      expect(db.issue.findFirst).toHaveBeenCalledWith({
+        where: {
+          externalId: "10001",
+          integrationId: 4,
+          isRequirement: true,
+          isDeleted: false,
+        },
+        select: { id: true },
+      });
+      expect(mocks.upsertLinkedIssueShell).not.toHaveBeenCalled();
+      const extras = db.caseDraft.create.mock.calls[0][0].data.payload.extras;
+      expect(extras.issues).toEqual([55]);
+    });
+
+    it("links an internal issue only when it is a requirement", async () => {
+      await stageGeneratedTestCasesForUser(input({ linkIssueId: 90 }), "u1");
+
+      expect(db.issue.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ id: 90, isRequirement: true }),
+        })
+      );
+    });
   });
 
   it("keeps staging the other cases when one write fails", async () => {

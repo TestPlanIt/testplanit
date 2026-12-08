@@ -3,13 +3,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
  * The Jira panel shows Generate Test Cases only when this endpoint names a
- * project, so it names only projects the mapped user could save cases into.
+ * project, so it names only projects the mapped user could save cases for
+ * the issue into.
  */
 
 vi.mock("@/lib/services/forge-jira-auth", () => ({
   authenticateForgeWrite: vi.fn(),
   forgeUserHasProjectAccess: vi.fn(),
-  forgeUserMayAddCases: vi.fn(),
+  forgeUserMayGenerateCases: vi.fn(),
   FORGE_CORS_HEADERS: {},
 }));
 vi.mock("@/lib/services/jira-panel-generation", () => ({
@@ -30,7 +31,7 @@ vi.mock("~/lib/db/requestRouting", () => ({
 import {
   authenticateForgeWrite,
   forgeUserHasProjectAccess,
-  forgeUserMayAddCases,
+  forgeUserMayGenerateCases,
 } from "@/lib/services/forge-jira-auth";
 import { listGenerationProjects } from "@/lib/services/jira-panel-generation";
 
@@ -58,11 +59,11 @@ beforeEach(() => {
   } as never);
   vi.mocked(listGenerationProjects).mockResolvedValue(PROJECTS as never);
   vi.mocked(forgeUserHasProjectAccess).mockResolvedValue(true);
-  vi.mocked(forgeUserMayAddCases).mockResolvedValue(true);
+  vi.mocked(forgeUserMayGenerateCases).mockResolvedValue(true);
 });
 
 describe("GET /api/integrations/jira/generate-context", () => {
-  it("lists every connected project the user may add test cases to", async () => {
+  it("lists every connected project the user may generate cases into", async () => {
     const res = await call();
     const body = await res.json();
 
@@ -70,8 +71,8 @@ describe("GET /api/integrations/jira/generate-context", () => {
     expect(body.selectedProjectId).toBe(3);
   });
 
-  it("leaves out a project the user can open but may not add test cases to", async () => {
-    vi.mocked(forgeUserMayAddCases).mockImplementation(
+  it("leaves out a project the user can open but may not generate cases into", async () => {
+    vi.mocked(forgeUserMayGenerateCases).mockImplementation(
       async (_user, projectId) => projectId !== 3
     );
 
@@ -82,8 +83,8 @@ describe("GET /api/integrations/jira/generate-context", () => {
     expect(body.selectedProjectId).toBe(4);
   });
 
-  it("does not select a requested project the user may not add test cases to", async () => {
-    vi.mocked(forgeUserMayAddCases).mockImplementation(
+  it("does not select a requested project the user may not generate cases into", async () => {
+    vi.mocked(forgeUserMayGenerateCases).mockImplementation(
       async (_user, projectId) => projectId !== 8
     );
 
@@ -93,8 +94,8 @@ describe("GET /api/integrations/jira/generate-context", () => {
     expect(body.selectedProjectId).toBe(3);
   });
 
-  it("names no project when the user may add test cases to none", async () => {
-    vi.mocked(forgeUserMayAddCases).mockResolvedValue(false);
+  it("names no project when the user may generate cases into none", async () => {
+    vi.mocked(forgeUserMayGenerateCases).mockResolvedValue(false);
 
     const res = await call();
 
@@ -106,6 +107,17 @@ describe("GET /api/integrations/jira/generate-context", () => {
     });
   });
 
+  it("asks about the issue the panel is open on", async () => {
+    await call("issueKey=ABC-1&issueId=10001");
+
+    expect(forgeUserMayGenerateCases).toHaveBeenCalledWith(
+      { id: "user-1" },
+      3,
+      3,
+      { issueId: "10001", issueKey: "ABC-1" }
+    );
+  });
+
   it("leaves out a project the user cannot open without asking about its permissions", async () => {
     vi.mocked(forgeUserHasProjectAccess).mockImplementation(
       async (_user, projectId) => projectId !== 4
@@ -115,6 +127,9 @@ describe("GET /api/integrations/jira/generate-context", () => {
     const body = await res.json();
 
     expect(body.projects.map((p: { id: number }) => p.id)).toEqual([3, 8]);
-    expect(forgeUserMayAddCases).not.toHaveBeenCalledWith(expect.anything(), 4);
+    expect(forgeUserMayGenerateCases).not.toHaveBeenCalledWith(
+      expect.anything(),
+      4
+    );
   });
 });

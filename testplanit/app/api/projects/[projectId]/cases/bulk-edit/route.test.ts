@@ -1,5 +1,21 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+
+// Add/Edit on Issues, which is asked for before an issue is created or a
+// link to one is written. `mayEdit` is what the user is taken to have.
+const issueAccess = vi.hoisted(() => ({ mayEdit: true }));
+vi.mock("~/lib/services/issueAccess", () => ({
+  userMayEditIssues: async () => issueAccess.mayEdit,
+  userMayLinkIssues: async (
+    _userId: string,
+    _projectId: number,
+    issueIds: readonly number[]
+  ) => issueIds.length === 0 || issueAccess.mayEdit,
+  resolveIssueProjects: async () => new Set<number>(),
+}));
+beforeEach(() => {
+  issueAccess.mayEdit = true;
+});
 import { POST } from "./route";
 
 // Mock dependencies
@@ -1021,6 +1037,30 @@ describe("Bulk Edit API Route", () => {
         });
       });
     });
+
+    it.each([
+      ["connect", { connect: [{ id: 10 }] }],
+      ["disconnect", { disconnect: [{ id: 10 }] }],
+    ])(
+      "refuses an issues %s without Add/Edit on Issues",
+      async (_op, issues) => {
+        issueAccess.mayEdit = false;
+
+        const [request, context] = createRequest({
+          caseIds: [1, 2],
+          updates: { issues },
+          createVersions: true,
+        });
+        const response = await POST(request, context);
+
+        expect(response.status).toBe(403);
+        expect(await response.json()).toEqual({
+          error:
+            "You do not have permission to add or edit issues in this project.",
+        });
+        expect(baseDb.$transaction).not.toHaveBeenCalled();
+      }
+    );
 
     it("handles issues disconnect correctly", async () => {
       // A disconnect becomes a deleteMany of the matching join rows scoped to

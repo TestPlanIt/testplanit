@@ -1,5 +1,21 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+
+// Add/Edit on Issues, which is asked for before an issue is created or a
+// link to one is written. `mayEdit` is what the user is taken to have.
+const issueAccess = vi.hoisted(() => ({ mayEdit: true }));
+vi.mock("~/lib/services/issueAccess", () => ({
+  userMayEditIssues: async () => issueAccess.mayEdit,
+  userMayLinkIssues: async (
+    _userId: string,
+    _projectId: number,
+    issueIds: readonly number[]
+  ) => issueIds.length === 0 || issueAccess.mayEdit,
+  resolveIssueProjects: async () => new Set<number>(),
+}));
+beforeEach(() => {
+  issueAccess.mayEdit = true;
+});
 import { POST } from "./route";
 
 vi.mock("next-auth", () => ({
@@ -1290,6 +1306,46 @@ describe("Submit Result API Route", () => {
       (baseDb.status.count as any).mockImplementation(
         async ({ where }: any) => where.id.in.length
       );
+    });
+
+    describe("without Add/Edit on Issues", () => {
+      beforeEach(() => {
+        issueAccess.mayEdit = false;
+      });
+
+      it.each([
+        ["the result", { issueIds: [8] }],
+        [
+          "a step result",
+          { stepResults: [{ stepId: 501, statusId: 2, issueIds: [8] }] },
+        ],
+      ])(
+        "refuses a result that links an issue to %s",
+        async (_label, links) => {
+          const response = await POST(
+            createRequest({ ...validBody, ...links })
+          );
+
+          expect(response.status).toBe(403);
+          expect(await response.json()).toEqual({
+            error:
+              "You do not have permission to add or edit issues in this project.",
+            code: "ISSUES_NOT_PERMITTED",
+          });
+          expect(txMocks.testRunStepResults.create).not.toHaveBeenCalled();
+        }
+      );
+
+      it("records a result that links no issue", async () => {
+        const response = await POST(
+          createRequest({
+            ...validBody,
+            stepResults: [{ stepId: 501, statusId: 2 }],
+          })
+        );
+
+        expect(response.status).toBe(200);
+      });
     });
 
     it("writes them in the result's transaction, under the new result", async () => {

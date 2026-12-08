@@ -6,6 +6,8 @@ import { withAuditContext } from "~/lib/auditContextWrappers";
 import { auditedTransaction } from "~/lib/audit/auditedTransaction";
 import { baseDb } from "~/lib/db";
 import { auditBulkUpdate } from "~/lib/services/auditLog";
+import { ISSUES_NOT_PERMITTED_MESSAGE } from "~/lib/issues/issuePermission";
+import { userMayLinkIssues } from "~/lib/services/issueAccess";
 import { userCanAddEditArea } from "~/lib/services/projectPermissions";
 import { assertReviewGatePasses } from "~/lib/services/reviewGate";
 import { createTestCaseVersionInTransaction } from "~/lib/services/testCaseVersionService";
@@ -215,6 +217,20 @@ const handlePOST = withAuditContext(
             { status: 403 }
           );
         }
+      }
+
+      // Attaching or detaching an issue takes Add/Edit on Issues as well.
+      const linkedIssueIds = [
+        ...(validatedData.updates.issues?.connect ?? []),
+        ...(validatedData.updates.issues?.disconnect ?? []),
+      ].map((issue) => issue.id);
+      if (
+        !(await userMayLinkIssues(session.user.id, projectId, linkedIssueIds))
+      ) {
+        return NextResponse.json(
+          { error: ISSUES_NOT_PERMITTED_MESSAGE },
+          { status: 403 }
+        );
       }
 
       // Verify all cases belong to this project

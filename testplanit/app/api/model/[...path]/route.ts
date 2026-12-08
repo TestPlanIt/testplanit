@@ -66,6 +66,11 @@ import {
   isEditWindowExpiredError,
 } from "~/lib/services/editWindow";
 import {
+  ISSUES_NOT_PERMITTED_MESSAGE,
+  writeMayReachIssues,
+} from "~/lib/issues/issuePermission";
+import { resolveIssueProjects } from "~/lib/services/issueAccess";
+import {
   requestHardDeletesIssue,
   TRANSACTION_ROUTE_MODEL,
 } from "~/lib/services/issueHardDeleteGuard";
@@ -429,6 +434,16 @@ function writeGateRejectionResponse(
     case "RESTRICTED_FIELD":
       return NextResponse.json(
         { error: { code: rejection.code, message: rejection.message } },
+        { status: 403 }
+      );
+    case "ISSUES_NOT_PERMITTED":
+      return NextResponse.json(
+        {
+          error: {
+            code: rejection.code,
+            message: ISSUES_NOT_PERMITTED_MESSAGE,
+          },
+        },
         { status: 403 }
       );
   }
@@ -1228,6 +1243,12 @@ async function handleRequest(
           actorAccess !== "ADMIN" &&
           writeMayReachFieldValues(params.path, deleteArgs ?? requestBody)
             ? await resolveRestrictedFieldProjects(authenticatedUserId)
+            : undefined,
+        // And the same for issues and what attaches them.
+        issueProjects:
+          actorAccess !== "ADMIN" &&
+          writeMayReachIssues(params.path, deleteArgs ?? requestBody)
+            ? await resolveIssueProjects(authenticatedUserId)
             : undefined,
       };
     }

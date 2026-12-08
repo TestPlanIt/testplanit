@@ -193,6 +193,7 @@ import {
 import { type LinkAttachmentInput } from "@/components/UploadAttachments";
 import TestRunFormControls from "./TestRunFormControls";
 import { apiFetch } from "~/lib/basePath";
+import { useCanEditIssues } from "~/hooks/useIssuePermission";
 
 // Form Values interface
 interface FormValues {
@@ -455,6 +456,7 @@ export default function TestRunPage() {
     ApplicationArea.TestCaseRepository
   );
   const canAddEditCases = caseRepoPermissions?.canAddEdit ?? false;
+  const { canEditIssues } = useCanEditIssues(numericProjectId);
 
   // Automation controls (start, retry, cancel) need results rights plus the
   // Automated Execution permission; run add/edit alone is not enough.
@@ -1387,9 +1389,15 @@ export default function TestRunPage() {
         tags: {
           set: selectedTags.map((tagId) => ({ id: tagId })),
         },
-        issues: {
-          set: selectedIssues.map((issueId) => ({ id: issueId })),
-        },
+        // Left out without Add/Edit on Issues: the list is read-only then,
+        // and replacing it would be refused.
+        ...(canEditIssues
+          ? {
+              issues: {
+                set: selectedIssues.map((issueId) => ({ id: issueId })),
+              },
+            }
+          : {}),
       };
 
       // Check if test cases have changed. A composition-locked run's case set is

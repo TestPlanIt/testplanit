@@ -21,7 +21,8 @@ export type ModelApiWriteRejection =
   | { code: "ID_CHANGE_NOT_PERMITTED" }
   | { code: "RUN_COMPLETED"; message: string }
   | { code: "SENSITIVE_VALUE_MASKED"; message: string }
-  | { code: "RESTRICTED_FIELD"; message: string };
+  | { code: "RESTRICTED_FIELD"; message: string }
+  | { code: "ISSUES_NOT_PERMITTED" };
 
 /**
  * The frame the model API route opens around its handler. While it is open,
@@ -56,6 +57,12 @@ export interface ModelApiWriteGate {
    * value.
    */
   restrictedFieldProjects?: Map<string, ReadonlySet<number>>;
+  /**
+   * The projects where the user has Add/Edit on Issues. A project that is not
+   * listed counts as no, and so does leaving this unset: the route fills it in
+   * when the request can reach an issue or an issue link.
+   */
+  issueProjects?: ReadonlySet<number>;
   /** Set by the plugin just before it aborts the write. */
   rejection?: ModelApiWriteRejection;
 }

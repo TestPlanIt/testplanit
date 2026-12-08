@@ -6,6 +6,7 @@ import {
   IssueKeyResolutionError,
   resolveIssueKeys,
 } from "~/lib/services/resolveIssueKeys";
+import { userMayEditIssues } from "~/lib/services/issueAccess";
 import { withRequestRouting } from "~/lib/db/requestRouting";
 
 /**
@@ -60,6 +61,9 @@ const handlePOST = withAuditContext(
         projectId,
         keys: data.keys,
         integrationId: data.integrationId,
+        // An issue that is not here yet is created, which takes Add/Edit on
+        // Issues; without it only the ones already here are resolved.
+        createMissing: await userMayEditIssues(auth.actor.userId, projectId),
       });
 
       // Preserve the caller's ordering, and echo duplicates back once each so

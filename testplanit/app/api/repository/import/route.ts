@@ -11,6 +11,8 @@ import { baseDb } from "~/lib/db";
 import { auditBulkCreate } from "~/lib/services/auditLog";
 import { DuplicateScanService } from "~/lib/services/duplicateScanService";
 import { replaceImportedCaseIssueLinks } from "~/lib/services/importCaseIssueLinks";
+import { ISSUES_NOT_PERMITTED_MESSAGE } from "~/lib/issues/issuePermission";
+import { userMayEditIssues } from "~/lib/services/issueAccess";
 import { resolveImportIssueKeys } from "~/lib/services/importIssueKeyResolution";
 import { getCurrentTenantId } from "~/lib/multiTenantDb";
 import { resolveCreateStateRemap } from "~/lib/services/reviewGate";
@@ -621,12 +623,25 @@ const handlePOST = withAuditContext(async (request: NextRequest) => {
         // is one call per distinct ticket rather than one per case. Advisory
         // throughout: an unresolvable cell reports itself and the case still
         // imports.
-        const importIssueKeys = await resolveImportIssueKeys(enhancedDb, {
-          projectId: body.projectId,
-          names: casesToImport.flatMap((c) =>
-            c.issues ? parseIssues(c.issues) : []
-          ),
-        });
+        //
+        // Linking an issue, or creating the local copy of a tracker issue,
+        // takes Add/Edit on Issues. Without it the column is left out: nothing
+        // is looked up, and each case that names an issue says so.
+        const issueNames = casesToImport.flatMap((c) =>
+          c.issues ? parseIssues(c.issues) : []
+        );
+        const mayEditIssues =
+          issueNames.length === 0 ||
+          (await userMayEditIssues(session.user.id, body.projectId));
+        const importIssueKeys = mayEditIssues
+          ? await resolveImportIssueKeys(enhancedDb, {
+              projectId: body.projectId,
+              names: issueNames,
+            })
+          : {
+              idsByName: new Map<string, number>(),
+              errorsByName: new Map<string, string>(),
+            };
 
         // Send initial progress
         sendProgress(0, totalCases);
@@ -1019,7 +1034,16 @@ const handlePOST = withAuditContext(async (request: NextRequest) => {
             }
 
             // Handle issues if present
-            if (caseData.issues) {
+            if (caseData.issues && !mayEditIssues) {
+              if (parseIssues(caseData.issues).length > 0) {
+                warnings.push({
+                  row: casesToImport.indexOf(caseData) + 1,
+                  field: "Issues",
+                  caseName: caseData.name || undefined,
+                  error: ISSUES_NOT_PERMITTED_MESSAGE,
+                });
+              }
+            } else if (caseData.issues) {
               const { unmatched } = await replaceImportedCaseIssueLinks(
                 enhancedDb,
                 {

@@ -77,6 +77,7 @@ import { RunPreflightChip } from "@/components/runs/RunPreflightChip";
 import { RunCardinalityHardRefuseDialog } from "@/components/runs/RunCardinalityHardRefuseDialog";
 import { RunCardinalitySoftConfirmDialog } from "@/components/runs/RunCardinalitySoftConfirmDialog";
 import type { PreflightResult } from "~/lib/types/iterationCardinality";
+import { useLinkableIssueIds } from "~/hooks/useIssuePermission";
 import { useProjectPermissions } from "~/hooks/useProjectPermissions";
 import { useRouter } from "~/lib/navigation";
 import { updateTestRunForecast } from "~/services/testRunService";
@@ -941,7 +942,11 @@ export default function AddTestRunModal({
   });
   const router = useRouter();
 
-  const [linkedIssueIds, setLinkedIssueIds] = useState<number[]>([]);
+  const [chosenIssueIds, setLinkedIssueIds] = useState<number[]>([]);
+  // The dialog can open with issues filled in, from a duplicated run or a
+  // milestone. Without Add/Edit on Issues only the requirements among them
+  // are linked to the new run.
+  const linkedIssueIds = useLinkableIssueIds(numericProjectId, chosenIssueIds);
   const [impactAccepted, setImpactAccepted] =
     useState<ImpactAcceptedInfo | null>(null);
 

@@ -18,6 +18,7 @@ import {
   type ModelApiWriteGate,
 } from "~/lib/modelApiWriteGate";
 import { createRawDbClient } from "~/lib/rawDbClient";
+import { resolveIssueProjects } from "~/lib/services/issueAccess";
 import { resolveRestrictedFieldProjects } from "~/lib/services/restrictedFieldAccess";
 import { decideReviewRequest } from "~/lib/services/reviewDecisions";
 import { getAuthDb } from "~/lib/zenstack";
@@ -165,6 +166,8 @@ async function throughModelApi(
     // As the route does: the projects where the user may fill in restricted
     // fields, asked before the write.
     restrictedFieldProjects: await resolveRestrictedFieldProjects(user.id),
+    // And the projects where they may add and edit issues.
+    issueProjects: await resolveIssueProjects(user.id),
   };
   const db = await getAuthDb(user);
   let error: unknown = null;

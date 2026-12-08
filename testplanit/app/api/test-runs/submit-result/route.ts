@@ -16,6 +16,8 @@ import {
   type RestrictedResultFieldReader,
 } from "~/lib/restrictedFieldGuard";
 import { isTiptapEmpty } from "~/lib/tiptap/isTiptapEmpty";
+import { ISSUES_NOT_PERMITTED_MESSAGE } from "~/lib/issues/issuePermission";
+import { userMayLinkIssues } from "~/lib/services/issueAccess";
 import { normalizeTiptapInput } from "~/lib/tiptap/normalizeTiptapInput";
 import { captureAuditEvent } from "~/lib/services/auditLog";
 import {
@@ -375,6 +377,23 @@ const handlePOST = withAuditContext(async (req: NextRequest) => {
           error: restrictedResultFieldMessage(refusedRestrictedField),
           code: "RESTRICTED_FIELD",
         },
+        { status: 403 }
+      );
+    }
+
+    // Linking an issue to the result or to one of its steps takes Add/Edit
+    // on Issues.
+    const linksIssues = await userMayLinkIssues(
+      user.id,
+      runCase.testRun.projectId,
+      [
+        ...(input.issueIds ?? []),
+        ...(input.stepResults ?? []).flatMap((entry) => entry.issueIds ?? []),
+      ]
+    );
+    if (!linksIssues) {
+      return NextResponse.json(
+        { error: ISSUES_NOT_PERMITTED_MESSAGE, code: "ISSUES_NOT_PERMITTED" },
         { status: 403 }
       );
     }

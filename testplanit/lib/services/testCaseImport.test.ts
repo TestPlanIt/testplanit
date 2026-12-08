@@ -237,6 +237,125 @@ describe("persistGeneratedTestCases version 1 snapshot", () => {
     return captured;
   }
 
+  describe("for an author without Add/Edit on Issues", () => {
+    const importInput = (extra: Record<string, unknown>, issueIds?: number[]) =>
+      ({
+        projectId: 1,
+        projectName: "Project",
+        repositoryId: 1,
+        folderId: 1,
+        folderName: "Folder",
+        templateId: 1,
+        templateName: "Template",
+        stateId: 1,
+        stateName: "Draft",
+        maxOrder: 0,
+        autoGenerateTags: false,
+        source: "MANUAL",
+        testCases: [
+          { id: "case-1", name: "Imported case", fieldValues: {}, issueIds },
+        ],
+        fieldMappings: [],
+        ...extra,
+      }) as any;
+    const author = { userId: "u1", userName: "User", mayEditIssues: false };
+
+    function issueTx() {
+      const tx = stubTx({}) as ReturnType<typeof stubTx> & {
+        issue: {
+          findFirst: ReturnType<typeof vi.fn>;
+          findMany: ReturnType<typeof vi.fn>;
+          upsert: ReturnType<typeof vi.fn>;
+          findUnique: ReturnType<typeof vi.fn>;
+        };
+      };
+      tx.issue = {
+        findFirst: vi.fn(async () => null),
+        findMany: vi.fn(async () => []),
+        upsert: vi.fn(),
+        findUnique: vi.fn(async () => null),
+      };
+      auditedTransactionMock.mockImplementationOnce(async (fn: any) => fn(tx));
+      return tx;
+    }
+
+    it("leaves off the issues a case names, keeping the requirements among them", async () => {
+      const tx = issueTx();
+      tx.issue.findMany.mockResolvedValue([{ id: 78 }]);
+
+      const result = await persistGeneratedTestCases(
+        importInput({}, [77, 78]),
+        author
+      );
+
+      expect(result.status).toBe("success");
+      expect(tx.issue.findMany).toHaveBeenCalledWith({
+        where: { id: { in: [77, 78] }, isRequirement: true },
+        select: { id: true },
+      });
+      expect(tx.repositoryCaseIssue.createMany).toHaveBeenCalledWith({
+        data: [{ caseId: 500, issueId: 78 }],
+        skipDuplicates: true,
+      });
+    });
+
+    it("creates no issue for the source the cases were generated from", async () => {
+      const tx = issueTx();
+
+      const result = await persistGeneratedTestCases(
+        importInput({
+          issue: {
+            externalId: "10001",
+            integrationId: 4,
+            issueKey: "PROJ-1",
+            title: "Login",
+          },
+        }),
+        author
+      );
+
+      expect(result.status).toBe("success");
+      expect(tx.issue.upsert).not.toHaveBeenCalled();
+      expect(tx.issue.findFirst).toHaveBeenCalledWith({
+        where: {
+          externalId: "10001",
+          integrationId: 4,
+          isRequirement: true,
+          isDeleted: false,
+        },
+        select: { id: true, name: true, externalId: true },
+      });
+      expect(tx.repositoryCaseIssue.createMany).not.toHaveBeenCalled();
+    });
+
+    it("still links a source that is kept as a requirement", async () => {
+      const tx = issueTx();
+      tx.issue.findFirst.mockResolvedValue({
+        id: 55,
+        name: "PROJ-1",
+        externalId: "10001",
+      });
+
+      await persistGeneratedTestCases(
+        importInput({
+          issue: {
+            externalId: "10001",
+            integrationId: 4,
+            issueKey: "PROJ-1",
+            title: "Login",
+          },
+        }),
+        author
+      );
+
+      expect(tx.issue.upsert).not.toHaveBeenCalled();
+      expect(tx.repositoryCaseIssue.createMany).toHaveBeenCalledWith({
+        data: [{ caseId: 500, issueId: 55 }],
+        skipDuplicates: true,
+      });
+    });
+  });
+
   describe("a case created from a staged case", () => {
     const STAGED_AT = new Date("2026-10-30T09:15:00Z");
 

@@ -137,6 +137,7 @@ import {
   reviveCaseDraftValues,
   type CaseDraftExtras,
 } from "~/lib/services/caseDraft";
+import { useCanEditIssues } from "~/hooks/useIssuePermission";
 import { useProjectPermissions } from "~/hooks/useProjectPermissions";
 import {
   RunAutomatedCaseButton,
@@ -448,6 +449,7 @@ export function TestCaseDetailsView({
     Number(projectId),
     ApplicationArea.TestRuns
   );
+  const { canEditIssues } = useCanEditIssues(Number(projectId));
   const { permissions: testRunResultsPermissions } = useProjectPermissions(
     Number(projectId),
     ApplicationArea.TestRunResults
@@ -1876,23 +1878,27 @@ export function TestCaseDetailsView({
         issuesArray
       );
 
-      await deleteManyRepositoryCaseIssue({
-        where: {
-          caseId: Number(caseId),
-          ...(keptIssueIds.length > 0
-            ? { issueId: { notIn: keptIssueIds } }
-            : {}),
-        },
-      });
-      const issueLinks = linkedIssueIds.map((issueId: number) => ({
-        caseId: Number(caseId),
-        issueId,
-      }));
-      if (issueLinks.length > 0) {
-        await createManyRepositoryCaseIssue({
-          data: issueLinks,
-          skipDuplicates: true,
+      // Without Add/Edit on Issues the picker is read-only, so there is no
+      // link change to write.
+      if (canEditIssues) {
+        await deleteManyRepositoryCaseIssue({
+          where: {
+            caseId: Number(caseId),
+            ...(keptIssueIds.length > 0
+              ? { issueId: { notIn: keptIssueIds } }
+              : {}),
+          },
         });
+        const issueLinks = linkedIssueIds.map((issueId: number) => ({
+          caseId: Number(caseId),
+          issueId,
+        }));
+        if (issueLinks.length > 0) {
+          await createManyRepositoryCaseIssue({
+            data: issueLinks,
+            skipDuplicates: true,
+          });
+        }
       }
 
       // Refetch to ensure we have the updated currentVersion from the database

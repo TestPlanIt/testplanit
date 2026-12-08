@@ -1,6 +1,22 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+// Add/Edit on Issues, which is asked for before an issue is created or a
+// link to one is written. `mayEdit` is what the user is taken to have.
+const issueAccess = vi.hoisted(() => ({ mayEdit: true }));
+vi.mock("~/lib/services/issueAccess", () => ({
+  userMayEditIssues: async () => issueAccess.mayEdit,
+  userMayLinkIssues: async (
+    _userId: string,
+    _projectId: number,
+    issueIds: readonly number[]
+  ) => issueIds.length === 0 || issueAccess.mayEdit,
+  resolveIssueProjects: async () => new Set<number>(),
+}));
+beforeEach(() => {
+  issueAccess.mayEdit = true;
+});
+
 import { POST } from "./route";
 
 vi.mock("next-auth", () => ({ getServerSession: vi.fn() }));
@@ -438,8 +454,20 @@ describe("Edit Result API Route — run-case status sync", () => {
     const withSteps = (project: Record<string, unknown> = {}) => ({
       ...baseExisting,
       stepResults: [
-        { id: 71, stepId: 501, sharedStepItemId: null, _count: { issues: 1 } },
-        { id: 72, stepId: 502, sharedStepItemId: 61, _count: { issues: 2 } },
+        {
+          id: 71,
+          stepId: 501,
+          sharedStepItemId: null,
+          issues: [{ id: 9 }],
+          _count: { issues: 1 },
+        },
+        {
+          id: 72,
+          stepId: 502,
+          sharedStepItemId: 61,
+          issues: [{ id: 8 }, { id: 9 }],
+          _count: { issues: 2 },
+        },
       ],
       testRunCase: {
         ...baseExisting.testRunCase,
@@ -492,6 +520,58 @@ describe("Edit Result API Route — run-case status sync", () => {
       });
     });
 
+    describe("without Add/Edit on Issues", () => {
+      beforeEach(() => {
+        issueAccess.mayEdit = false;
+      });
+
+      it.each([
+        ["links an issue to the result", { issueIds: [9] }],
+        [
+          "links another issue to a step result",
+          { stepResults: [{ id: 71, stepId: 501, issueIds: [9, 10] }] },
+        ],
+        [
+          "unlinks an issue from a step result",
+          { stepResults: [{ id: 72, stepId: 502, issueIds: [8] }] },
+        ],
+        [
+          "adds a step result with an issue",
+          { stepResults: [{ stepId: 503, statusId: 2, issueIds: [9] }] },
+        ],
+      ])("refuses an edit that %s", async (_label, change) => {
+        const res = await POST(
+          createRequest({ resultId: 468927, statusId: 3, ...change })
+        );
+
+        expect(res.status).toBe(403);
+        expect(await res.json()).toEqual({
+          error:
+            "You do not have permission to add or edit issues in this project.",
+          code: "ISSUES_NOT_PERMITTED",
+        });
+        expect(txMock.testRunResults.update).not.toHaveBeenCalled();
+        expect(txMock.testRunStepResults.update).not.toHaveBeenCalled();
+        expect(txMock.testRunStepResults.create).not.toHaveBeenCalled();
+      });
+
+      it("passes an edit that sends the issue links as they are stored", async () => {
+        const res = await POST(
+          createRequest({
+            resultId: 468927,
+            statusId: 3,
+            issueIds: [],
+            stepResults: [
+              { id: 71, stepId: 501, statusId: 3, issueIds: [9] },
+              { id: 72, stepId: 502, issueIds: [9, 8] },
+            ],
+          })
+        );
+
+        expect(res.status).toBe(200);
+      });
+    });
+
     it.each([
       ["a step result of another result", [{ id: 99, stepId: 501 }]],
       ["a second result for a step", [{ stepId: 501, statusId: 2 }]],
@@ -540,6 +620,7 @@ describe("Edit Result API Route — run-case status sync", () => {
             id: 71,
             stepId: 501,
             sharedStepItemId: null,
+            issues: [{ id: 9 }],
             _count: { issues: 1 },
           },
         ],

@@ -22,6 +22,7 @@ import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { AlertCircle, ExternalLink, Loader2, Plus, Search } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { useCanEditIssues } from "~/hooks/useIssuePermission";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { isIntegrationAuthCompleteMessage } from "~/lib/integrations/oauthPopup";
@@ -130,6 +131,8 @@ export function SearchIssuesDialog({
   trackerMilestone,
 }: SearchIssuesDialogProps) {
   const t = useTranslations();
+  // Creating an issue in the tracker takes Add/Edit on Issues.
+  const { canEditIssues } = useCanEditIssues(projectId);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedIssues, setSelectedIssues] = useState<IssueItem[]>([]);
   const [isSearching, setIsSearching] = useState(false);
@@ -625,7 +628,7 @@ export function SearchIssuesDialog({
                     : t("issues.searchIssuesDescription")}
                 </DialogDescription>
               </div>
-              {activeIntegration && !authError && (
+              {activeIntegration && !authError && canEditIssues && (
                 <Button
                   variant="outline"
                   size="sm"

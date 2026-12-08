@@ -4,6 +4,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod/v4";
 import { baseDb } from "~/lib/db";
 import { userHasAreaPermission } from "~/lib/services/areaPermission";
+import { ISSUES_NOT_PERMITTED_MESSAGE } from "~/lib/issues/issuePermission";
+import { userMayEditIssues } from "~/lib/services/issueAccess";
 import { authOptions } from "~/server/auth";
 import { withRequestRouting } from "~/lib/db/requestRouting";
 import { ApplicationArea } from "~/zenstack/models";
@@ -116,12 +118,29 @@ async function resolveLinkTargets(
 }
 
 /**
+ * Whether the tracker issue the request names is kept here as a requirement.
+ * A requirement's links follow the permission of the record alone.
+ */
+async function namesRequirement(where: {
+  externalId: string;
+  integrationId?: number;
+}): Promise<boolean> {
+  const issue = await baseDb.issue.findFirst({
+    where,
+    select: { isRequirement: true },
+  });
+  return issue?.isRequirement === true;
+}
+
+/**
  * The response that refuses the request, or null when the signed-in user may
- * change the issue links of every record it names.
+ * change the issue links of every record it names: Add/Edit where the record
+ * lives and, unless the issue is a requirement, Add/Edit on Issues.
  */
 async function refuseUnlessPermitted(
   userId: string,
-  targets: LinkTarget[] | null
+  targets: LinkTarget[] | null,
+  issueIsRequirement: boolean
 ): Promise<NextResponse | null> {
   if (!targets) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
@@ -136,6 +155,15 @@ async function refuseUnlessPermitted(
       ))
     ) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+    if (
+      !issueIsRequirement &&
+      !(await userMayEditIssues(userId, target.projectId))
+    ) {
+      return NextResponse.json(
+        { error: ISSUES_NOT_PERMITTED_MESSAGE },
+        { status: 403 }
+      );
     }
   }
   return null;
@@ -184,7 +212,11 @@ async function handlePOST(request: NextRequest) {
     // the links are add-only there.
     const refusal = await refuseUnlessPermitted(
       session.user.id,
-      await resolveLinkTargets(linkData)
+      await resolveLinkTargets(linkData),
+      await namesRequirement({
+        externalId: linkData.jiraIssueId,
+        integrationId: linkData.integrationId,
+      })
     );
     if (refusal) return refusal;
 
@@ -337,7 +369,11 @@ async function handleDELETE(request: NextRequest) {
     const unlinkData = unlinkIssueSchema.parse(body);
 
     const targets = await resolveLinkTargets(unlinkData);
-    const refusal = await refuseUnlessPermitted(session.user.id, targets);
+    const refusal = await refuseUnlessPermitted(
+      session.user.id,
+      targets,
+      await namesRequirement({ externalId: unlinkData.jiraIssueId })
+    );
     if (refusal) return refusal;
     // The issue links of a completed run, and of its results, are add-only.
     if (targets?.some((target) => target.runCompleted)) {

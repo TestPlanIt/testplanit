@@ -88,7 +88,7 @@ When a user is assigned to a project, they are also assigned a project-specific 
 - **Test Run Results**: Recording and managing results for test cases within a run.
 - **Test Run Result Restricted Fields**: Recording restricted field values on test run results (the server refuses a changed restricted value without it, in the app and through the API), and (via the role's `Read Sensitive` grant on this area) viewing sensitive parameter values on iteration results, matrix cells, matrix CSV exports, and the auto-prefilled body when linking an external issue from a failed iteration.
 - **Automated Execution**: Starting, retrying, and cancelling automated executions on a CI provider.
-- **Failure Patterns**: Setting the root cause of, resolving or ignoring, and linking issues to [failure patterns](./failure-patterns.md).
+- **Failure Patterns**: Setting the root cause of, resolving or ignoring, and linking issues to [failure patterns](./failure-patterns.md). Linking an issue also needs Add/Edit on **Issues**.
 - **Sessions**: Creating and managing active test sessions.
 - **Sessions Restricted Fields**: Recording restricted field values on session results. The server refuses a changed restricted value without it, in the app and through the API.
 - **Closed Sessions**: Deleting completed/archived test sessions.
@@ -96,7 +96,7 @@ When a user is assigned to a project, they are also assigned a project-specific 
 - **Tags**: Creating new tags. Tags are shared by every project, so a user with this in at least one project can create a tag. Putting an existing tag on a test case, run or session follows that item's own Add/Edit.
 - **Shared Steps**: Managing shared test step groups.
 - **Datasets**: Creating and editing datasets and their rows: shared datasets, and the data rows of a parameterized test case. Delete removes a shared dataset.
-- **Issues**: Issue tracking and management.
+- **Issues**: Creating issues, and linking them to or unlinking them from test cases, test runs, results, sessions, milestones and failure patterns (Add/Edit only). Linking also needs Add/Edit on the item the issue is attached to. Linking a requirement follows that item's permission alone. The server refuses these without it, in the app and through the API.
 - **Reporting**: Reports and analytics.
 - **Project Administration**: Project administration. Add/Edit on this area makes the role a [project admin](./permissions-guide.md#project-admins) role.
 - **Alerts**: Creating [alerts](./alerts.md) in the project and editing, pausing and deleting the ones you created (Add/Edit only). Anyone can follow or leave an alert themselves; project administrators manage every alert and other users' subscriptions.

@@ -2,9 +2,23 @@ import { render, screen } from "@testing-library/react";
 import React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+// Add/Edit on Issues in the project, which the issue controls ask for.
+const issuePermission = vi.hoisted(() => ({ canEdit: true }));
+vi.mock("~/hooks/useIssuePermission", () => ({
+  useCanEditIssues: () => ({
+    canEditIssues: issuePermission.canEdit,
+    isLoading: false,
+  }),
+  useLinkableIssueIds: (_projectId: unknown, issueIds: number[]) => issueIds,
+}));
+beforeEach(() => {
+  issuePermission.canEdit = true;
+});
+
 // --- Stable mock refs via vi.hoisted() to prevent infinite re-renders ---
-const { mockUseFindFirstProjects } = vi.hoisted(() => ({
+const { mockUseFindFirstProjects, mockUseFindManyIssues } = vi.hoisted(() => ({
   mockUseFindFirstProjects: vi.fn(),
+  mockUseFindManyIssues: vi.fn(),
 }));
 
 // --- Mocks ---
@@ -12,7 +26,16 @@ const { mockUseFindFirstProjects } = vi.hoisted(() => ({
 vi.mock("@zenstackhq/tanstack-query/react", () => ({
   useClientQueries: () => ({
     projects: { useFindFirst: mockUseFindFirstProjects },
+    issue: { useFindMany: mockUseFindManyIssues },
   }),
+}));
+
+vi.mock("@/components/tables/IssuesDisplay", () => ({
+  IssuesDisplay: ({ id, name }: any) => (
+    <span data-testid="issue-display" data-issue-id={id}>
+      {name}
+    </span>
+  ),
 }));
 
 vi.mock("next-intl", () => ({
@@ -368,5 +391,83 @@ describe("SimpleUnifiedIssueManager", () => {
 
     expect(screen.getByTestId("manage-external-issues")).toBeTruthy();
     expect(screen.queryByTestId("deferred-issue-manager")).toBeNull();
+  });
+});
+
+describe("without Add/Edit on Issues", () => {
+  const jiraProject = {
+    projectIntegrations: [
+      {
+        id: 7,
+        isActive: true,
+        integration: { id: 3, name: "Jira", provider: "JIRA" },
+      },
+    ],
+  };
+  const noControls = () => {
+    for (const testId of [
+      "manage-external-issues",
+      "manage-simple-url-issues",
+      "deferred-issue-manager",
+    ]) {
+      expect(screen.queryByTestId(testId)).toBeNull();
+    }
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    issuePermission.canEdit = false;
+    mockUseFindFirstProjects.mockReturnValue({
+      data: jiraProject,
+      isLoading: false,
+    });
+    mockUseFindManyIssues.mockReturnValue({
+      data: [
+        { id: 11, name: "BUG-11", integration: { id: 3, provider: "JIRA" } },
+      ],
+      isLoading: false,
+    });
+  });
+
+  it("shows the linked issues and no control to add or remove one", () => {
+    render(<UnifiedIssueManager {...defaultProps} linkedIssueIds={[11]} />);
+
+    expect(screen.getByTestId("linked-issues-read-only")).toBeTruthy();
+    expect(screen.getByTestId("issue-display").textContent).toBe("BUG-11");
+    expect(mockUseFindManyIssues).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: { in: [11] } } }),
+      { enabled: true }
+    );
+    noControls();
+  });
+
+  it("says there are none when nothing is linked, and asks for nothing", () => {
+    mockUseFindManyIssues.mockReturnValue({
+      data: undefined,
+      isLoading: false,
+    });
+
+    render(<UnifiedIssueManager {...defaultProps} linkedIssueIds={[]} />);
+
+    expect(screen.getByTestId("linked-issues-read-only").textContent).toBe(
+      "none"
+    );
+    expect(mockUseFindManyIssues).toHaveBeenCalledWith(expect.anything(), {
+      enabled: false,
+    });
+    noControls();
+  });
+
+  it("is read-only in the form variant too", () => {
+    render(
+      <SimpleUnifiedIssueManager
+        {...defaultProps}
+        projectData={jiraProject}
+        linkedIssueIds={[11]}
+      />
+    );
+
+    expect(screen.getByTestId("issue-display")).toBeTruthy();
+    noControls();
   });
 });

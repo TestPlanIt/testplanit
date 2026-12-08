@@ -1,6 +1,19 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+// Add/Edit on Issues in the project, which the issue controls ask for.
+const issuePermission = vi.hoisted(() => ({ canEdit: true }));
+vi.mock("~/hooks/useIssuePermission", () => ({
+  useCanEditIssues: () => ({
+    canEditIssues: issuePermission.canEdit,
+    isLoading: false,
+  }),
+  useLinkableIssueIds: (_projectId: unknown, issueIds: number[]) => issueIds,
+}));
+beforeEach(() => {
+  issuePermission.canEdit = true;
+});
+
 // --- Stable mock refs via vi.hoisted() ---
 const {
   mockUseFindManyIssue,
@@ -515,6 +528,27 @@ describe("SearchIssuesDialog", () => {
       name: /createNewIssue|create/i,
     });
     expect(createBtn).toBeTruthy();
+  });
+
+  it("offers no 'Create new' button to a user without Add/Edit on Issues", () => {
+    issuePermission.canEdit = false;
+    mockUseFindManyProjectIntegration.mockReturnValue({
+      data: [
+        {
+          id: 10,
+          integrationId: 5,
+          isActive: true,
+          config: {},
+          integration: { id: 5, name: "My Jira", provider: "JIRA" },
+        },
+      ],
+    });
+
+    render(<SearchIssuesDialog {...defaultProps} />);
+
+    expect(
+      screen.queryByRole("button", { name: /createNewIssue/i })
+    ).toBeNull();
   });
 
   // --- Multi-project fan-out tests ---

@@ -1,6 +1,22 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+// Add/Edit on Issues, which is asked for before an issue is created or a
+// link to one is written. `mayEdit` is what the user is taken to have.
+const issueAccess = vi.hoisted(() => ({ mayEdit: true }));
+vi.mock("~/lib/services/issueAccess", () => ({
+  userMayEditIssues: async () => issueAccess.mayEdit,
+  userMayLinkIssues: async (
+    _userId: string,
+    _projectId: number,
+    issueIds: readonly number[]
+  ) => issueIds.length === 0 || issueAccess.mayEdit,
+  resolveIssueProjects: async () => new Set<number>(),
+}));
+beforeEach(() => {
+  issueAccess.mayEdit = true;
+});
+
 // Pass-through the audit wrapper so POST keeps its (request, { params }) shape.
 vi.mock("~/lib/auditContextWrappers", () => ({
   withAuditContext: (h: any) => h,
@@ -735,6 +751,34 @@ describe("Bulk Create API Route", () => {
       const importInput = (persistGeneratedTestCases as any).mock.calls[0][0];
       expect(importInput.testCases[0].issueIds).toEqual([900]);
       expect(importInput.testCases[1].issueIds).toEqual([900, 901]);
+    });
+
+    it("without Add/Edit on Issues, fails the cases that name an issue and looks nothing up", async () => {
+      issueAccess.mayEdit = false;
+
+      const [req, ctx] = createRequest({
+        folderId: 12,
+        cases: [
+          { name: "plain" },
+          { name: "by key", issues: ["PROJ-1"] },
+          { name: "by id", issueIds: [900] },
+        ],
+      });
+      const res = await POST(req, ctx);
+      const data = await res.json();
+
+      expect(resolveIssueKeys).not.toHaveBeenCalled();
+      expect(data.importedCount).toBe(1);
+      expect(data.failedCount).toBe(2);
+      for (const name of ["by key", "by id"]) {
+        expect(data.results.find((r: any) => r.name === name)).toMatchObject({
+          status: "error",
+          error:
+            "You do not have permission to add or edit issues in this project.",
+        });
+      }
+      const importInput = (persistGeneratedTestCases as any).mock.calls[0][0];
+      expect(importInput.testCases.map((c: any) => c.name)).toEqual(["plain"]);
     });
 
     it("fails only the cases citing an unresolvable key", async () => {

@@ -109,6 +109,27 @@ describe("resolveIssueKeys", () => {
     expect(performIssueRefreshSystem).not.toHaveBeenCalled();
   });
 
+  it("reports a key that is not here yet, without fetching it, for a caller who may not add issues", async () => {
+    issueFindFirst
+      .mockResolvedValueOnce({ id: 55 })
+      .mockResolvedValueOnce(null);
+
+    const out = await resolveIssueKeys({
+      projectId: 1,
+      keys: ["PROJ-1", "PROJ-2"],
+      createMissing: false,
+    });
+
+    expect(out.get("PROJ-1")).toEqual({ key: "PROJ-1", issueId: 55 });
+    expect(out.get("PROJ-2")).toEqual({
+      key: "PROJ-2",
+      error:
+        "'PROJ-2' is not in TestPlanIt yet, and you do not have permission to add issues in this project.",
+      code: "not_permitted",
+    });
+    expect(performIssueRefreshSystem).not.toHaveBeenCalled();
+  });
+
   it("creates the row from the tracker when the key is unknown here", async () => {
     // Miss, then the post-refresh re-read finds what the upsert wrote.
     issueFindFirst

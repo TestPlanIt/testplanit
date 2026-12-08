@@ -1,5 +1,21 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+// Add/Edit on Issues, which is asked for before an issue is created or a
+// link to one is written. `mayEdit` is what the user is taken to have.
+const issueAccess = vi.hoisted(() => ({ mayEdit: true }));
+vi.mock("~/lib/services/issueAccess", () => ({
+  userMayEditIssues: async () => issueAccess.mayEdit,
+  userMayLinkIssues: async (
+    _userId: string,
+    _projectId: number,
+    issueIds: readonly number[]
+  ) => issueIds.length === 0 || issueAccess.mayEdit,
+  resolveIssueProjects: async () => new Set<number>(),
+}));
+beforeEach(() => {
+  issueAccess.mayEdit = true;
+});
+
 const mocks = vi.hoisted(() => ({
   getServerAuthSession: vi.fn(),
   userHasAreaPermission: vi.fn(),
@@ -153,7 +169,19 @@ describe("importGeneratedTestCases", () => {
       userName: "User",
       access: "USER",
       mayCreateTags: true,
+      mayEditIssues: true,
     });
+  });
+
+  it("tells the import when the caller may not add or edit issues", async () => {
+    issueAccess.mayEdit = false;
+
+    await importGeneratedTestCases(baseInput);
+
+    expect(mocks.persistGeneratedTestCases).toHaveBeenCalledWith(
+      baseInput,
+      expect.objectContaining({ mayEditIssues: false })
+    );
   });
 
   it("refuses a repository from another project", async () => {

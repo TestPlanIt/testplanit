@@ -1,6 +1,22 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+// Add/Edit on Issues, which is asked for before an issue is created or a
+// link to one is written. `mayEdit` is what the user is taken to have.
+const issueAccess = vi.hoisted(() => ({ mayEdit: true }));
+vi.mock("~/lib/services/issueAccess", () => ({
+  userMayEditIssues: async () => issueAccess.mayEdit,
+  userMayLinkIssues: async (
+    _userId: string,
+    _projectId: number,
+    issueIds: readonly number[]
+  ) => issueIds.length === 0 || issueAccess.mayEdit,
+  resolveIssueProjects: async () => new Set<number>(),
+}));
+beforeEach(() => {
+  issueAccess.mayEdit = true;
+});
+
 // Pass-through the audit wrapper so POST keeps its (request, { params }) shape.
 vi.mock("~/lib/auditContextWrappers", () => ({
   withAuditContext: (h: any) => h,
@@ -296,6 +312,19 @@ describe("Issue key resolve API Route", () => {
       await POST(req, ctx);
 
       expect((resolveIssueKeys as any).mock.calls[0][0].integrationId).toBe(9);
+    });
+
+    it.each([
+      ["creates what is missing for a user with Add/Edit on Issues", true],
+      ["only looks up what is already here for a user without it", false],
+    ])("%s", async (_label, mayEdit) => {
+      issueAccess.mayEdit = mayEdit;
+      const [req, ctx] = createRequest({ keys: ["PROJ-1"] });
+      await POST(req, ctx);
+
+      expect((resolveIssueKeys as any).mock.calls[0][0].createMissing).toBe(
+        mayEdit
+      );
     });
 
     it("omits integrationId when the caller doesn't supply one", async () => {

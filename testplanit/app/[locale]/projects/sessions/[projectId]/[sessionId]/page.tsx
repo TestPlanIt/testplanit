@@ -140,6 +140,7 @@ import {
   CompleteSessionDialog,
 } from "./CompleteSessionDialog";
 import { DeleteSessionModal } from "./DeleteSession";
+import { useCanEditIssues } from "~/hooks/useIssuePermission";
 
 // First, define the FormValues interface before the BaseFormSchema
 interface FormValues {
@@ -954,6 +955,8 @@ export default function SessionPage() {
   const { permissions, isLoading: isLoadingPermissions } =
     useProjectPermissions(numericProjectId ?? -1, ApplicationArea.Sessions);
 
+  const { canEditIssues } = useCanEditIssues(numericProjectId ?? undefined);
+
   // Fetch ClosedSessions permissions
   const {
     permissions: closedPermissions,
@@ -1625,11 +1628,17 @@ export default function SessionPage() {
               id: tagId,
             })),
           },
-          issues: {
-            set: (data.issueIds || []).map((issueId: number) => ({
-              id: issueId,
-            })),
-          },
+          // Left out without Add/Edit on Issues: the list is read-only
+          // then, and replacing it would be refused.
+          ...(canEditIssues
+            ? {
+                issues: {
+                  set: (data.issueIds || []).map((issueId: number) => ({
+                    id: issueId,
+                  })),
+                },
+              }
+            : {}),
         },
       });
 

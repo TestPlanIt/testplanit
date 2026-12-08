@@ -74,6 +74,7 @@ import { useParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Loading } from "~/components/Loading";
+import { useCanEditIssues } from "~/hooks/useIssuePermission";
 import { useProjectPermissions } from "~/hooks/useProjectPermissions";
 import { useRequireAuth } from "~/hooks/useRequireAuth";
 import { Link } from "~/lib/navigation";
@@ -165,6 +166,10 @@ export default function SignatureDetailPage() {
     ApplicationArea.FailurePatterns
   );
   const canEdit = permissions?.canAddEdit ?? false;
+  // Creating an issue for the pattern, linking one or unlinking one also
+  // takes Add/Edit on Issues.
+  const { canEditIssues } = useCanEditIssues(projectId);
+  const canLinkIssues = canEdit && canEditIssues;
   const { ref: headerRef, compact } = useContainerCompact();
 
   const queries = useClientQueries(schema);
@@ -1110,7 +1115,7 @@ export default function SignatureDetailPage() {
                               <p className="text-muted-foreground">
                                 {signature.aiSuggestedIssueTitle}
                               </p>
-                              {canEdit && (
+                              {canLinkIssues && (
                                 <SignatureIssueLinker
                                   mode="create"
                                   signatureId={signature.id}
@@ -1148,7 +1153,7 @@ export default function SignatureDetailPage() {
                   <CardHeader>
                     <CardTitle className="flex items-center justify-between gap-2 text-base">
                       <span>{t("common.fields.issues")}</span>
-                      {canEdit && (
+                      {canLinkIssues && (
                         <SignatureIssueLinker
                           signatureId={signature.id}
                           projectId={projectId}
@@ -1190,7 +1195,7 @@ export default function SignatureDetailPage() {
                             issueTypeName={issue.issueTypeName}
                             issueTypeIconUrl={issue.issueTypeIconUrl}
                           />
-                          {canEdit && (
+                          {canLinkIssues && (
                             <Button
                               variant="ghost"
                               size="icon"

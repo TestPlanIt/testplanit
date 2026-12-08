@@ -41,7 +41,7 @@ describe("RequirementReferenceSearchDialog — promotableOnly mode", () => {
     const src = readDialog();
     expect(src).toMatch(/\{activeIntegration && !promotableOnly && \(/);
     expect(src).toMatch(
-      /\{activeIntegration && !authError && !promotableOnly && \(/
+      /\{activeIntegration &&\s+!authError &&\s+!promotableOnly &&\s+canEditIssues && \(/
     );
   });
 });

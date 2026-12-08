@@ -36,7 +36,7 @@ beforeEach(() => {
 });
 
 describe("POST /api/integrations/jira/generate-token", () => {
-  it("mints a token for a user who may add test cases to the project", async () => {
+  it("mints a token for a user who may generate cases for the issue", async () => {
     mocks.authenticateForgeWrite.mockResolvedValue({
       ok: true,
       integrationId: 9,
@@ -49,7 +49,10 @@ describe("POST /api/integrations/jira/generate-token", () => {
     expect(await res.json()).toEqual({ token: "token-1" });
     expect(mocks.authenticateForgeWrite).toHaveBeenCalledWith(
       expect.anything(),
-      { projectId: 42, addsCases: true }
+      {
+        projectId: 42,
+        generatesCasesFor: { issueId: undefined, issueKey: "ABC-1" },
+      }
     );
     expect(mocks.mintForgeStreamToken).toHaveBeenCalledWith({
       userId: "user-1",
@@ -60,12 +63,12 @@ describe("POST /api/integrations/jira/generate-token", () => {
     });
   });
 
-  it("mints nothing for a user who may not add test cases", async () => {
+  it("mints nothing for a user who may not", async () => {
     mocks.authenticateForgeWrite.mockResolvedValue({
       ok: false,
       status: 403,
       error:
-        "You don't have permission to add test cases to the selected TestPlanIt project.",
+        "You don't have permission to add test cases and link issues in the selected TestPlanIt project.",
     });
 
     const res = await call();

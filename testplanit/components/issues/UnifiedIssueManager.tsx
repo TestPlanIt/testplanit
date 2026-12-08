@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import { IntegrationProvider } from "~/zenstack/models";
 import { AlertCircle, Settings } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { IssuesDisplay } from "@/components/tables/IssuesDisplay";
+import { useCanEditIssues } from "~/hooks/useIssuePermission";
 import { Link } from "~/lib/navigation";
 import { DeferredIssueManager } from "./DeferredIssueManager";
 import { ManageExternalIssues } from "./ManageExternalIssues";
@@ -46,6 +48,68 @@ interface UnifiedIssueManagerProps {
   addOnly?: boolean;
 }
 
+/**
+ * The linked issues without any control to add or remove one: what a user
+ * without Add/Edit on Issues sees where the others get the issue picker.
+ */
+function LinkedIssuesReadOnly({
+  projectId,
+  issueIds,
+}: {
+  projectId: number;
+  issueIds: number[];
+}) {
+  const t = useTranslations();
+  const { data: issues, isLoading } = useClientQueries(
+    schema
+  ).issue.useFindMany(
+    {
+      where: { id: { in: issueIds } },
+      include: { integration: true },
+      orderBy: { name: "asc" },
+    },
+    { enabled: issueIds.length > 0 }
+  );
+
+  if (issueIds.length > 0 && isLoading) {
+    return <div className="h-8 animate-pulse rounded bg-muted" />;
+  }
+  if (!issues || issues.length === 0) {
+    return (
+      <div
+        className="text-sm text-muted-foreground"
+        data-testid="linked-issues-read-only"
+      >
+        {t("common.access.none")}
+      </div>
+    );
+  }
+  return (
+    <div className="flex flex-wrap gap-2" data-testid="linked-issues-read-only">
+      {issues.map((issue) => (
+        <IssuesDisplay
+          key={issue.id}
+          id={issue.id}
+          name={issue.name}
+          externalId={issue.externalId}
+          externalUrl={issue.externalUrl}
+          title={issue.title}
+          status={issue.externalStatus}
+          projectIds={[projectId]}
+          size="small"
+          data={issue.data}
+          integrationProvider={issue.integration?.provider}
+          integrationId={
+            issue.integration?.id ?? issue.integrationId ?? undefined
+          }
+          issueTypeName={issue.issueTypeName}
+          issueTypeIconUrl={issue.issueTypeIconUrl}
+        />
+      ))}
+    </div>
+  );
+}
+
 export function UnifiedIssueManager({
   projectId,
   linkedIssueIds,
@@ -57,6 +121,8 @@ export function UnifiedIssueManager({
   addOnly = false,
 }: UnifiedIssueManagerProps) {
   const t = useTranslations();
+  const { canEditIssues, isLoading: isLoadingPermission } =
+    useCanEditIssues(projectId);
 
   // Fetch project with both old and new issue tracking config
   const { data: project, isLoading } = useClientQueries(
@@ -73,8 +139,15 @@ export function UnifiedIssueManager({
     },
   });
 
-  if (isLoading) {
+  if (isLoading || isLoadingPermission) {
     return <div className="h-20 animate-pulse rounded bg-muted" />;
+  }
+
+  // Attaching and detaching an issue takes Add/Edit on Issues.
+  if (!canEditIssues) {
+    return (
+      <LinkedIssuesReadOnly projectId={projectId} issueIds={linkedIssueIds} />
+    );
   }
 
   // Check for new integration system first
@@ -222,6 +295,17 @@ export function SimpleUnifiedIssueManager({
   addOnly = false,
 }: SimpleUnifiedIssueManagerProps) {
   const t = useTranslations();
+  const { canEditIssues, isLoading: isLoadingPermission } =
+    useCanEditIssues(projectId);
+
+  if (isLoadingPermission) {
+    return <div className="h-20 animate-pulse rounded bg-muted" />;
+  }
+  if (!canEditIssues) {
+    return (
+      <LinkedIssuesReadOnly projectId={projectId} issueIds={linkedIssueIds} />
+    );
+  }
 
   // See UnifiedIssueManager's identical branch above — MilestoneIssue is an
   // explicit join table and must never fall through to ManageExternalIssues.

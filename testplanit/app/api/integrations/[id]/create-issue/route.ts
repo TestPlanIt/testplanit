@@ -27,6 +27,8 @@ import {
 } from "~/lib/integrations/errors";
 import { upsertLinkedIssueShell } from "~/lib/services/linkedIssueUpsert";
 import { userHasProjectAccess } from "~/lib/services/projectAccess";
+import { ISSUES_NOT_PERMITTED_MESSAGE } from "~/lib/issues/issuePermission";
+import { userMayEditIssues } from "~/lib/services/issueAccess";
 import { isStorageKeyInFolder, storageKeyForSrc } from "~/lib/storageKeys";
 import type { JsonValue } from "@zenstackhq/orm";
 import { getServerSession } from "next-auth/next";
@@ -336,9 +338,9 @@ async function handlePOST(
 
     // The issue belongs to one TestPlanIt project: the one the request names,
     // the failure pattern's, and every linked item's. The user has to be able
-    // to open it, the integration has to be its active tracker, and linking an
-    // item needs Add/Edit where that item lives. All of it is checked before
-    // anything is created in the tracker.
+    // to open it and to add issues in it, the integration has to be its
+    // active tracker, and linking an item needs Add/Edit where that item
+    // lives. All of it is checked before anything is created in the tracker.
     const linked = await resolveLinkedItems(validatedData);
     if (linked === null) {
       return NextResponse.json(
@@ -368,6 +370,12 @@ async function handlePOST(
     if (!(await userHasProjectAccess(session.user, internalProjectId))) {
       return NextResponse.json(
         { error: "You do not have access to this project" },
+        { status: 403 }
+      );
+    }
+    if (!(await userMayEditIssues(session.user.id, internalProjectId))) {
+      return NextResponse.json(
+        { error: ISSUES_NOT_PERMITTED_MESSAGE },
         { status: 403 }
       );
     }

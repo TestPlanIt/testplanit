@@ -3,6 +3,19 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+// Add/Edit on Issues in the project, which the issue controls ask for.
+const issuePermission = vi.hoisted(() => ({ canEdit: true }));
+vi.mock("~/hooks/useIssuePermission", () => ({
+  useCanEditIssues: () => ({
+    canEditIssues: issuePermission.canEdit,
+    isLoading: false,
+  }),
+  useLinkableIssueIds: (_projectId: unknown, issueIds: number[]) => issueIds,
+}));
+beforeEach(() => {
+  issuePermission.canEdit = true;
+});
+
 import {
   pickerOwnedIssueIds,
   planCaseIssueLinkWrite,

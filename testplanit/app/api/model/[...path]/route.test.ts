@@ -1,5 +1,21 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+
+// Add/Edit on Issues, which is asked for before an issue is created or a
+// link to one is written. `mayEdit` is what the user is taken to have.
+const issueAccess = vi.hoisted(() => ({ mayEdit: true }));
+vi.mock("~/lib/services/issueAccess", () => ({
+  userMayEditIssues: async () => issueAccess.mayEdit,
+  userMayLinkIssues: async (
+    _userId: string,
+    _projectId: number,
+    issueIds: readonly number[]
+  ) => issueIds.length === 0 || issueAccess.mayEdit,
+  resolveIssueProjects: async () => new Set<number>(),
+}));
+beforeEach(() => {
+  issueAccess.mayEdit = true;
+});
 import {
   AUDITED_CONFIG_MODELS,
   AUDITED_RPC_ENTITY_ACCESSORS,
@@ -3226,6 +3242,19 @@ describe("model API write gate frame", () => {
       body: { where: { id: { in: [5] } }, data: { id: { decrement: 1 } } },
       answer: { error: { code: "ID_CHANGE_NOT_PERMITTED" } },
     },
+    {
+      rejection: { code: "ISSUES_NOT_PERMITTED" },
+      method: "PATCH",
+      pathSegments: ["testRuns", "update"],
+      body: { where: { id: 5 }, data: { issues: { connect: [{ id: 1 }] } } },
+      answer: {
+        error: {
+          code: "ISSUES_NOT_PERMITTED",
+          message:
+            "You do not have permission to add or edit issues in this project.",
+        },
+      },
+    },
   ];
 
   it.each(refusals)(
@@ -3256,6 +3285,22 @@ describe("model API write gate frame", () => {
       expect((baseDb as any).$transaction).not.toHaveBeenCalled();
     }
   );
+
+  it("asks where the user may edit issues only for a write that can reach one", async () => {
+    await send("PATCH", ["testRuns", "update"], {
+      body: { where: { id: 5 }, data: { issues: { connect: [{ id: 1 }] } } },
+    });
+    await send("POST", ["repositoryCaseIssue", "create"], {
+      body: { data: { caseId: 1, issueId: 2 } },
+    });
+    await send("PATCH", ["testRuns", "update"], {
+      body: { where: { id: 5 }, data: { name: "Renamed" } },
+    });
+
+    expect(framesSeen[0]?.issueProjects).toEqual(new Set());
+    expect(framesSeen[1]?.issueProjects).toEqual(new Set());
+    expect(framesSeen[2]?.issueProjects).toBeUndefined();
+  });
 
   // These two are refused by plugins that act on every write of a signed-in
   // user. They throw their own error, which the handler alone would answer

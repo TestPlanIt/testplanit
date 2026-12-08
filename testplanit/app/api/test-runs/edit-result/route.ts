@@ -31,6 +31,11 @@ import {
   type UnblockedDependant,
 } from "~/lib/services/dependencyGate";
 import { notifyUnblockedDependants } from "~/lib/services/dependencyHandoff";
+import {
+  ISSUES_NOT_PERMITTED_MESSAGE,
+  changedIssueIds,
+} from "~/lib/issues/issuePermission";
+import { userMayLinkIssues } from "~/lib/services/issueAccess";
 import { isTiptapEmpty } from "~/lib/tiptap/isTiptapEmpty";
 import { isNotFoundError } from "~/lib/utils/errors";
 import {
@@ -151,6 +156,7 @@ const handlePOST = withAuditContext(async (req: NextRequest) => {
             id: true,
             stepId: true,
             sharedStepItemId: true,
+            issues: { select: { id: true } },
             _count: { select: { issues: true } },
           },
         },
@@ -287,6 +293,35 @@ const handlePOST = withAuditContext(async (req: NextRequest) => {
           error: restrictedResultFieldMessage(refusedRestrictedField),
           code: "RESTRICTED_FIELD",
         },
+        { status: 403 }
+      );
+    }
+
+    // Attaching or detaching an issue, on the result or on one of its steps,
+    // takes Add/Edit on Issues; links the edit leaves as stored pass.
+    const stepIssues = new Map(
+      existing.stepResults.map((sr) => [
+        sr.id,
+        sr.issues.map((issue) => issue.id),
+      ])
+    );
+    const linksIssues = await userMayLinkIssues(
+      user.id,
+      existing.testRunCase.testRun.projectId,
+      [
+        ...changedIssueIds(
+          existing.issues.map((issue) => issue.id),
+          input.issueIds
+        ),
+        ...stepUpdates.flatMap((entry) =>
+          changedIssueIds(stepIssues.get(entry.id) ?? [], entry.issueIds)
+        ),
+        ...stepCreates.flatMap((entry) => entry.issueIds ?? []),
+      ]
+    );
+    if (!linksIssues) {
+      return NextResponse.json(
+        { error: ISSUES_NOT_PERMITTED_MESSAGE, code: "ISSUES_NOT_PERMITTED" },
         { status: 403 }
       );
     }

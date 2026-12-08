@@ -70,6 +70,7 @@ import {
 import { MemberIssuesOverflowPanel } from "./MemberIssuesOverflowPanel";
 import type { MemberCoverageResponse } from "~/app/api/milestones/[milestoneId]/members/coverage/route";
 import { aggregateMilestoneReadiness } from "./milestoneReadiness";
+import { useCanEditIssues } from "~/hooks/useIssuePermission";
 import { useProjectPermissions } from "~/hooks/useProjectPermissions";
 import { apiFetch } from "~/lib/basePath";
 
@@ -137,6 +138,10 @@ export function MemberIssuesTable({
     ApplicationArea.Milestones
   );
   const canAddEdit = milestonePermissions?.canAddEdit ?? false;
+  // Linking an issue to the milestone, or unlinking one, also takes Add/Edit
+  // on Issues. A requirement's link follows the milestone permission alone.
+  const { canEditIssues } = useCanEditIssues(projectId);
+  const canLinkIssues = canAddEdit && canEditIssues;
 
   // "Generate Test Cases" eligibility: the viewer can add/edit the Test Case
   // Repository AND the project is connected to an LLM. Independent of the
@@ -400,7 +405,7 @@ export function MemberIssuesTable({
         issueId={row.issueId}
         source={row.source}
         onUnlinked={handleRefresh}
-        canUnlink={canAddEdit}
+        canUnlink={canAddEdit && (canEditIssues || row.issue.isRequirement)}
         canGenerate={canGenerateCases}
         onGenerate={() =>
           setGenerateSeed({
@@ -417,7 +422,7 @@ export function MemberIssuesTable({
         }
       />
     ),
-    [milestoneId, handleRefresh, canAddEdit, canGenerateCases]
+    [milestoneId, handleRefresh, canAddEdit, canEditIssues, canGenerateCases]
   );
   // Show the Actions column when the user can unlink (milestone add/edit) OR
   // generate test cases — the two actions have independent permissions.
@@ -749,7 +754,7 @@ export function MemberIssuesTable({
                     : tGlobal("repository.cases.createTestRun")}
                 </Button>
               )}
-              {canAddEdit && (
+              {canLinkIssues && (
                 <MilestoneIssueManager
                   milestoneId={milestoneId}
                   projectId={projectId}
@@ -925,7 +930,7 @@ export function MemberIssuesTable({
                 {rows.length === 0 ? (
                   <div className="flex flex-col items-center gap-3">
                     <span>{t("empty")}</span>
-                    {canAddEdit && (
+                    {canLinkIssues && (
                       <MilestoneIssueManager
                         milestoneId={milestoneId}
                         projectId={projectId}
