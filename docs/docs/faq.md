@@ -153,7 +153,7 @@ If you're not using Elasticsearch, global search is unavailable. List filters an
 
 ### The application hangs when several tabs are open
 
-If TestPlanIt stops responding to clicks when you have more than one tab or window open, and recovers when you close the extra ones, the instance is being accessed over plain `http://`. Each tab holds long-lived connections for live updates, and over plain HTTP a browser allows only six connections to a host at a time. Once they are used up, other requests wait.
+If TestPlanIt stops responding to clicks when you have more than one tab or window open, and recovers when you close the extra ones, browsers are reaching the instance over HTTP/1.1. That is always the case over plain `http://`, and it is also the case over HTTPS when HTTP/2 is not enabled on the reverse proxy. Each tab holds long-lived connections for live updates, and over HTTP/1.1 a browser allows only six connections to a host at a time, shared across all of its tabs and windows. Once they are used up, other requests wait.
 
 Serve TestPlanIt over HTTPS behind a reverse proxy with HTTP/2 enabled (nginx, Caddy, Traefik). See [HTTPS and HTTP/2](./sse-notifications.md#https-and-http2).
 
