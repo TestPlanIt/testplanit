@@ -348,6 +348,19 @@ describe("TestRunCaseDetails", () => {
     expect(addResultBtn).not.toBeDisabled();
   });
 
+  it("keeps the result buttons disabled until the statuses have loaded", () => {
+    mockUseFindManyStatus.mockReturnValue({ data: undefined, isLoading: true });
+
+    renderWithQueryClient(<TestRunCaseDetails {...defaultProps} />);
+
+    expect(
+      screen.getByRole("button", { name: /actions\.addResult/i })
+    ).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: /actions\.passAndNext/i })
+    ).toBeDisabled();
+  });
+
   it("hides Add Result button when canAddEditResults is false", () => {
     mockUseProjectPermissions.mockReturnValue({
       permissions: { canAddEdit: false, canView: true, canDelete: false },

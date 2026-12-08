@@ -286,9 +286,10 @@ export function TestRunCaseDetails({
   // Does this case's template require a result field? Quick-pass / quick-status
   // can't capture one, so when it does we escalate to the full Add Result modal
   // (which captures the field) rather than letting submit-result reject it.
-  const { data: requiredResultFieldAssignments } = useClientQueries(
-    schema
-  ).templateResultAssignment.useFindMany(
+  const {
+    data: requiredResultFieldAssignments,
+    isLoading: isLoadingRequiredResultFields,
+  } = useClientQueries(schema).templateResultAssignment.useFindMany(
     {
       where: {
         templateId: testcase?.template?.id,
@@ -359,7 +360,9 @@ export function TestRunCaseDetails({
   });
 
   // Fetch available statuses
-  const { data: statuses } = useClientQueries(schema).status.useFindMany({
+  const { data: statuses, isLoading: isLoadingStatuses } = useClientQueries(
+    schema
+  ).status.useFindMany({
     where: {
       AND: [
         { isEnabled: true },
@@ -575,10 +578,15 @@ export function TestRunCaseDetails({
   };
 
   const isBlockedByDependency = isBlockedByDependencies(dependencyState);
+  // Recording a result needs the statuses and the answer on required result
+  // fields: a click before they load would find no passing status, or record
+  // a quick pass where the full form is called for.
   const isDisabled =
     isSubmitting ||
     isLoading ||
     isLoadingPermissions ||
+    isLoadingStatuses ||
+    isLoadingRequiredResultFields ||
     isTransitioning ||
     isCompleted ||
     isBlockedByDependency ||
