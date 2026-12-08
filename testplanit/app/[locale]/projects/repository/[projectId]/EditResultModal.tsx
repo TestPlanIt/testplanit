@@ -524,7 +524,7 @@ export function EditResultModal({
         sensitive: !!p.sensitive,
       };
     });
-  }, [resultRow, isSuperAdmin]);
+  }, [resultRow, isSuperAdmin, restrictedFieldsPermissions?.canReadSensitive]);
 
   // Find the repository case to get its template ID
   const { data: repositoryCase, isLoading: isLoadingCase } = useClientQueries(
@@ -1645,7 +1645,7 @@ export function EditResultModal({
       >
         <DialogHeader>
           <DialogTitle>{tCommon("actions.editResult")}</DialogTitle>
-          <DialogDescription>
+          <DialogDescription asChild>
             <div className="flex items-center text-sm text-muted-foreground">
               <div className="flex items-center">
                 <ListChecks className="me-1 h-4 w-4 shrink-0" />

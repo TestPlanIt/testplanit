@@ -1185,6 +1185,55 @@ describe("BulkEditModal", () => {
     }));
   });
 
+  describe("Issues permission", () => {
+    it("disables the Issues row without Add/Edit on Issues", async () => {
+      (useProjectPermissions as Mock).mockImplementation(
+        (_projectId: unknown, area: string) => ({
+          permissions: { canAddEdit: area !== "Issues", canDelete: true },
+          isLoading: false,
+          error: null,
+        })
+      );
+
+      render(
+        <BulkEditModal
+          isOpen={true}
+          onClose={vi.fn()}
+          onSaveSuccess={vi.fn()}
+          selectedCaseIds={[1, 2]}
+          projectId={1}
+        />
+      );
+
+      await waitFor(() => {
+        const spinner = document.querySelector(".animate-spin");
+        expect(spinner).not.toBeInTheDocument();
+      });
+
+      expect(document.getElementById("edit-issues")).toBeDisabled();
+      expect(document.getElementById("edit-tags")).not.toBeDisabled();
+    });
+
+    it("leaves the Issues row enabled with Add/Edit on Issues", async () => {
+      render(
+        <BulkEditModal
+          isOpen={true}
+          onClose={vi.fn()}
+          onSaveSuccess={vi.fn()}
+          selectedCaseIds={[1, 2]}
+          projectId={1}
+        />
+      );
+
+      await waitFor(() => {
+        const spinner = document.querySelector(".animate-spin");
+        expect(spinner).not.toBeInTheDocument();
+      });
+
+      expect(document.getElementById("edit-issues")).not.toBeDisabled();
+    });
+  });
+
   describe("Basic Functionality", () => {
     it("should render the modal with correct title", () => {
       render(

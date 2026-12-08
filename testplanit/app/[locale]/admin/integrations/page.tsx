@@ -353,22 +353,25 @@ function IntegrationList() {
               <Trash className="h-5 w-5 text-destructive" />
               {t("deleteIntegration")}
             </AlertDialogTitle>
-            <AlertDialogDescription className="space-y-3">
-              <p>
-                {t("delete.confirmMessage", {
-                  name: integrationToDelete?.name || tCommon("labels.unknown"),
-                })}
-              </p>
-              <div className="mt-3 space-y-2 text-sm">
-                <p className="font-medium text-foreground">
-                  {t("delete.warningTitle")}
+            <AlertDialogDescription asChild>
+              <div className="space-y-3">
+                <p>
+                  {t("delete.confirmMessage", {
+                    name:
+                      integrationToDelete?.name || tCommon("labels.unknown"),
+                  })}
                 </p>
-                <ul className="list-disc space-y-1 ps-5 text-destructive">
-                  <li>{t("delete.warning1")}</li>
-                  <li>{t("delete.warning2")}</li>
-                  <li>{t("delete.warning3")}</li>
-                  <li>{t("delete.warning4")}</li>
-                </ul>
+                <div className="mt-3 space-y-2 text-sm">
+                  <p className="font-medium text-foreground">
+                    {t("delete.warningTitle")}
+                  </p>
+                  <ul className="list-disc space-y-1 ps-5 text-destructive">
+                    <li>{t("delete.warning1")}</li>
+                    <li>{t("delete.warning2")}</li>
+                    <li>{t("delete.warning3")}</li>
+                    <li>{t("delete.warning4")}</li>
+                  </ul>
+                </div>
               </div>
             </AlertDialogDescription>
           </AlertDialogHeader>

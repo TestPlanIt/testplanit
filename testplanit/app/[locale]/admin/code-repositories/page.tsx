@@ -371,15 +371,13 @@ function CodeRepositoryList() {
               <Trash className="h-5 w-5 text-destructive" />
               {t("delete.title")}
             </AlertDialogTitle>
-            <AlertDialogDescription className="space-y-3">
-              <p>
-                {t.rich("delete.confirmMessage", {
-                  name: repoToDelete?.name ?? t("delete.fallbackName"),
-                  strong: (chunks) => (
-                    <span className="font-medium break-all">{chunks}</span>
-                  ),
-                })}
-              </p>
+            <AlertDialogDescription>
+              {t.rich("delete.confirmMessage", {
+                name: repoToDelete?.name ?? t("delete.fallbackName"),
+                strong: (chunks) => (
+                  <span className="font-medium break-all">{chunks}</span>
+                ),
+              })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

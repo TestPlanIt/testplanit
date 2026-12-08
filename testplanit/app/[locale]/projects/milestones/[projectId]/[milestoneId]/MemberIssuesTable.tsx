@@ -145,7 +145,9 @@ export function MemberIssuesTable({
 
   // "Generate Test Cases" eligibility: the viewer can add/edit the Test Case
   // Repository AND the project is connected to an LLM. Independent of the
-  // milestone add/edit permission that gates unlink.
+  // milestone add/edit permission that gates unlink. The generated cases are
+  // linked to the row's issue, so a row also needs Add/Edit on Issues unless
+  // its issue is a requirement.
   const { permissions: tcRepoPermissions } = useProjectPermissions(
     projectId,
     ApplicationArea.TestCaseRepository
@@ -406,7 +408,9 @@ export function MemberIssuesTable({
         source={row.source}
         onUnlinked={handleRefresh}
         canUnlink={canAddEdit && (canEditIssues || row.issue.isRequirement)}
-        canGenerate={canGenerateCases}
+        canGenerate={
+          canGenerateCases && (canEditIssues || row.issue.isRequirement)
+        }
         onGenerate={() =>
           setGenerateSeed({
             issueId: row.issueId,

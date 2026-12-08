@@ -866,19 +866,23 @@ export default function QuickScriptPage() {
               <AlertTriangle className="h-5 w-5 text-destructive" />
               {tRepo("disconnect")}
             </AlertDialogTitle>
-            <AlertDialogDescription className="space-y-2">
-              <p>
-                {tRepo("confirmDisconnect", {
-                  name: (existingConfig as any)?.repository?.name ?? "",
-                })}
-              </p>
-              <div>
-                <p className="font-medium">{tRepo("disconnectWarningTitle")}</p>
-                <ul className="mt-1 list-disc ps-5">
-                  <li>{tRepo("disconnectWarningCache")}</li>
-                  <li>{tRepo("disconnectWarningPatterns")}</li>
-                  <li>{t("disconnectWarning3")}</li>
-                </ul>
+            <AlertDialogDescription asChild>
+              <div className="space-y-2">
+                <p>
+                  {tRepo("confirmDisconnect", {
+                    name: (existingConfig as any)?.repository?.name ?? "",
+                  })}
+                </p>
+                <div>
+                  <p className="font-medium">
+                    {tRepo("disconnectWarningTitle")}
+                  </p>
+                  <ul className="mt-1 list-disc ps-5">
+                    <li>{tRepo("disconnectWarningCache")}</li>
+                    <li>{tRepo("disconnectWarningPatterns")}</li>
+                    <li>{t("disconnectWarning3")}</li>
+                  </ul>
+                </div>
               </div>
             </AlertDialogDescription>
           </AlertDialogHeader>

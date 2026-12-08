@@ -95,7 +95,7 @@ export function DeleteVariantModal({
                 {t("title")}
               </AlertDialogTitle>
             </AlertDialogHeader>
-            <AlertDialogDescription>
+            <AlertDialogDescription asChild>
               <div>
                 {t.rich("message", {
                   name: variant.name,

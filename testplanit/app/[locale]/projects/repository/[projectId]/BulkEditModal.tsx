@@ -63,6 +63,7 @@ import { toast } from "sonner";
 import { z } from "zod/v4";
 import { emptyEditorContent, MAX_DURATION } from "~/app/constants";
 import { isTiptapEmpty } from "~/lib/tiptap/isTiptapEmpty";
+import { useCanEditIssues } from "~/hooks/useIssuePermission";
 import { useProjectPermissions } from "~/hooks/useProjectPermissions";
 import { IconName } from "~/types/globals";
 import { extractTextFromNode } from "~/utils/extractTextFromJson";
@@ -307,6 +308,9 @@ export function BulkEditModal({
     ApplicationArea.TestCaseRepository
   );
   const canDeleteCases = repositoryPermissions?.canDelete ?? false;
+
+  // Adding or removing issue links takes Add/Edit on Issues.
+  const { canEditIssues } = useCanEditIssues(projectId);
 
   // --- Data Fetching via POST to avoid URL length limits ---
   const [casesData, setCasesData] = useState<BulkEditCase[] | undefined>(
@@ -2402,8 +2406,10 @@ export function BulkEditModal({
                           handleFieldEditToggle(fieldKey, !!checked)
                         }
                         disabled={
-                          isAnyCaseJUnit &&
-                          (fieldKey === "estimate" || fieldKey === "automated")
+                          (isAnyCaseJUnit &&
+                            (fieldKey === "estimate" ||
+                              fieldKey === "automated")) ||
+                          (fieldKey === "issues" && !canEditIssues)
                         }
                       />
                       <Label

@@ -392,18 +392,20 @@ function ApiTokensList() {
               <AlertTriangle className="h-5 w-5 text-destructive" />
               {t("revokeAllTitle")}
             </AlertDialogTitle>
-            <AlertDialogDescription className="space-y-4">
-              <p>{t("revokeAllDescription")}</p>
-              <div className="space-y-2">
-                <Label htmlFor="revoke-all-confirm">
-                  {t("revokeAllConfirm")}
-                </Label>
-                <Input
-                  id="revoke-all-confirm"
-                  value={revokeAllConfirmText}
-                  onChange={(e) => setRevokeAllConfirmText(e.target.value)}
-                  placeholder={t("revokeAllPlaceholder")}
-                />
+            <AlertDialogDescription asChild>
+              <div className="space-y-4">
+                <p>{t("revokeAllDescription")}</p>
+                <div className="space-y-2">
+                  <Label htmlFor="revoke-all-confirm">
+                    {t("revokeAllConfirm")}
+                  </Label>
+                  <Input
+                    id="revoke-all-confirm"
+                    value={revokeAllConfirmText}
+                    onChange={(e) => setRevokeAllConfirmText(e.target.value)}
+                    placeholder={t("revokeAllPlaceholder")}
+                  />
+                </div>
               </div>
             </AlertDialogDescription>
           </AlertDialogHeader>

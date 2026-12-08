@@ -280,24 +280,26 @@ export function IntegrationsList({
               <AlertTriangle className="h-5 w-5 text-destructive" />
               {t("integration.removeIntegration")}
             </AlertDialogTitle>
-            <AlertDialogDescription className="space-y-2">
-              <p>
-                {t("integration.confirmRemove", {
-                  name: currentIntegration?.integration.name || "",
-                })}
-              </p>
-              <div className="mt-3 space-y-2 text-sm">
-                <p className="font-medium">
-                  {t("integration.removeWarningTitle")}
+            <AlertDialogDescription asChild>
+              <div className="space-y-2">
+                <p>
+                  {t("integration.confirmRemove", {
+                    name: currentIntegration?.integration.name || "",
+                  })}
                 </p>
-                <ul className="list-disc space-y-1 ps-5">
-                  <li>{t("integration.removeWarning1")}</li>
-                  <li>{t("integration.removeWarning2")}</li>
-                  <li>{t("integration.removeWarning3")}</li>
-                  {hasInboundWebhook && (
-                    <li>{t("integration.removeWarning4")}</li>
-                  )}
-                </ul>
+                <div className="mt-3 space-y-2 text-sm">
+                  <p className="font-medium">
+                    {t("integration.removeWarningTitle")}
+                  </p>
+                  <ul className="list-disc space-y-1 ps-5">
+                    <li>{t("integration.removeWarning1")}</li>
+                    <li>{t("integration.removeWarning2")}</li>
+                    <li>{t("integration.removeWarning3")}</li>
+                    {hasInboundWebhook && (
+                      <li>{t("integration.removeWarning4")}</li>
+                    )}
+                  </ul>
+                </div>
               </div>
             </AlertDialogDescription>
           </AlertDialogHeader>
@@ -320,27 +322,29 @@ export function IntegrationsList({
               <AlertTriangle className="h-5 w-5 text-destructive" />
               {t("integration.switchIntegration")}
             </AlertDialogTitle>
-            <AlertDialogDescription className="space-y-2">
-              <p>
-                {tAiModels("confirmSwitch", {
-                  from: currentIntegration?.integration.name || "",
-                  to:
-                    integrations.find((i) => i.id === integrationToAssign)
-                      ?.name || "",
-                })}
-              </p>
-              <div className="mt-3 space-y-2 text-sm">
-                <p className="font-medium">
-                  {t("integration.switchWarningTitle")}
+            <AlertDialogDescription asChild>
+              <div className="space-y-2">
+                <p>
+                  {tAiModels("confirmSwitch", {
+                    from: currentIntegration?.integration.name || "",
+                    to:
+                      integrations.find((i) => i.id === integrationToAssign)
+                        ?.name || "",
+                  })}
                 </p>
-                <ul className="list-disc space-y-1 ps-5 text-destructive">
-                  <li>{t("integration.switchWarning1")}</li>
-                  <li>{t("integration.switchWarning2")}</li>
-                  <li>{t("integration.switchWarning3")}</li>
-                  {hasInboundWebhook && (
-                    <li>{t("integration.switchWarning4")}</li>
-                  )}
-                </ul>
+                <div className="mt-3 space-y-2 text-sm">
+                  <p className="font-medium">
+                    {t("integration.switchWarningTitle")}
+                  </p>
+                  <ul className="list-disc space-y-1 ps-5 text-destructive">
+                    <li>{t("integration.switchWarning1")}</li>
+                    <li>{t("integration.switchWarning2")}</li>
+                    <li>{t("integration.switchWarning3")}</li>
+                    {hasInboundWebhook && (
+                      <li>{t("integration.switchWarning4")}</li>
+                    )}
+                  </ul>
+                </div>
               </div>
             </AlertDialogDescription>
           </AlertDialogHeader>

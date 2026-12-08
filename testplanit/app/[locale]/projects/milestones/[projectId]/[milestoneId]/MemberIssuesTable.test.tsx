@@ -50,8 +50,13 @@ vi.mock("@zenstackhq/tanstack-query/react", () => ({
 }));
 
 // Drives the "project has an LLM" check behind the Generate Test Cases icon.
+let mockHasLlm = false;
 vi.mock("~/hooks/useProjectAi", () => ({
-  useProjectAi: () => ({ isLoading: false, enabled: true, model: null }),
+  useProjectAi: () => ({
+    isLoading: false,
+    enabled: true,
+    model: mockHasLlm ? { id: 1 } : null,
+  }),
 }));
 
 vi.mock("@/components/iterations/IterationStatusLegendPopover", () => ({
@@ -65,6 +70,7 @@ vi.mock("~/zenstack/models", () => ({
   ApplicationArea: {
     Milestones: "Milestones",
     TestCaseRepository: "TestCaseRepository",
+    Issues: "Issues",
   },
 }));
 
@@ -75,8 +81,12 @@ vi.mock("@/components/issues/MilestoneIssueManager", () => ({
   MilestoneIssueManager: () => (
     <div data-testid="milestone-issue-manager-stub" />
   ),
-  MemberIssueRowActions: () => (
-    <div data-testid="member-issue-row-actions-stub" />
+  MemberIssueRowActions: ({ canGenerate, canUnlink }: any) => (
+    <div
+      data-testid="member-issue-row-actions-stub"
+      data-can-generate={String(!!canGenerate)}
+      data-can-unlink={String(!!canUnlink)}
+    />
   ),
 }));
 
@@ -87,9 +97,12 @@ vi.mock("./MemberIssuesOverflowPanel", () => ({
 }));
 
 let mockCanAddEdit = true;
+let mockCanEditIssues = true;
 vi.mock("~/hooks/useProjectPermissions", () => ({
-  useProjectPermissions: () => ({
-    permissions: { canAddEdit: mockCanAddEdit },
+  useProjectPermissions: (_projectId: unknown, area: string) => ({
+    permissions: {
+      canAddEdit: area === "Issues" ? mockCanEditIssues : mockCanAddEdit,
+    },
     isProjectAdmin: false,
     isLoading: false,
   }),
@@ -242,6 +255,8 @@ function buildRow(overrides: Partial<any> = {}) {
 describe("MemberIssuesTable", () => {
   beforeEach(() => {
     mockCanAddEdit = true;
+    mockCanEditIssues = true;
+    mockHasLlm = false;
     mockFindManyMilestoneIssue.mockReset();
     mockFindFirstMilestones.mockReset();
     mockFindFirstMilestones.mockReturnValue({
@@ -497,6 +512,47 @@ describe("MemberIssuesTable", () => {
     // persisted syncStatus column (D-03) — nothing in the rendered output
     // should reference `syncStatus`.
     expect(document.body.innerHTML).not.toMatch(/syncStatus/);
+  });
+
+  describe("Generate Test Cases gating", () => {
+    const renderRow = (issueOverrides: Record<string, unknown> = {}) => {
+      const row = buildRow();
+      mockFindManyMilestoneIssue.mockReturnValue({
+        data: [{ ...row, issue: { ...row.issue, ...issueOverrides } }],
+        isLoading: false,
+        isFetching: false,
+        refetch: vi.fn(),
+      });
+      renderWithQueryClient(
+        <MemberIssuesTable milestoneId={42} projectId={7} />
+      );
+      return screen.getByTestId("member-issue-row-actions-stub");
+    };
+
+    it("offers Generate with an LLM, repository Add/Edit and Issues Add/Edit", () => {
+      mockHasLlm = true;
+      expect(renderRow()).toHaveAttribute("data-can-generate", "true");
+    });
+
+    it("does not offer Generate for an ordinary issue without Issues Add/Edit", () => {
+      mockHasLlm = true;
+      mockCanEditIssues = false;
+      const actions = renderRow();
+      expect(actions).toHaveAttribute("data-can-generate", "false");
+      expect(actions).toHaveAttribute("data-can-unlink", "false");
+    });
+
+    it("still offers Generate for a requirement without Issues Add/Edit", () => {
+      mockHasLlm = true;
+      mockCanEditIssues = false;
+      const actions = renderRow({ isRequirement: true });
+      expect(actions).toHaveAttribute("data-can-generate", "true");
+      expect(actions).toHaveAttribute("data-can-unlink", "true");
+    });
+
+    it("does not offer Generate without an LLM", () => {
+      expect(renderRow()).toHaveAttribute("data-can-generate", "false");
+    });
   });
 
   describe("Milestones canAddEdit gating", () => {
