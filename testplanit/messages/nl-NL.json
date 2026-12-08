@@ -7455,6 +7455,7 @@
     "searchPlaceholder": "Zoekproblemen...",
     "searchIssues": "Zoekproblemen",
     "searchIssuesDescription": "Zoek naar interne problemen om naar dit item te linken.",
+    "searchIssuesDescriptionSimpleUrl": "Zoek naar problemen die al zijn toegevoegd aan TestPlanIt, of voeg er een toe via de ID.",
     "searchExternalDescription": "Zoek naar {provider} problemen om naar dit item te linken.",
     "error": "Fout bij het laden van problemen",
     "errorDescription": "Problemen met laden mislukt. Probeer het opnieuw.",

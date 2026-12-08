@@ -7455,6 +7455,7 @@
     "searchPlaceholder": "検索に関する問題...",
     "searchIssues": "検索に関する問題",
     "searchIssuesDescription": "このアイテムにリンクする内部の問題を検索します。",
+    "searchIssuesDescriptionSimpleUrl": "TestPlanItに既に追加されているイシューを検索するか、IDで追加してください。",
     "searchExternalDescription": "このアイテムにリンクするには、 {provider} 件の問題を検索してください。",
     "error": "読み込みエラーの問題",
     "errorDescription": "問題を読み込めませんでした。もう一度お試しください。",

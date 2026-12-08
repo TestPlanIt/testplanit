@@ -84,9 +84,9 @@ const baseProps = {
 };
 
 function openAddDialog() {
-  // Link Issue → Create New Issue → Add dialog
+  // Link Issue → Add Issue → Add dialog
   fireEvent.click(screen.getByRole("button", { name: /linkIssue/i }));
-  fireEvent.click(screen.getByRole("button", { name: /createNewIssue/i }));
+  fireEvent.click(screen.getByRole("button", { name: /addIssue/i }));
 }
 
 describe("ManageSimpleUrlIssues", () => {

@@ -7455,6 +7455,7 @@
     "searchPlaceholder": "Problemi di ricerca...",
     "searchIssues": "Problemi di ricerca",
     "searchIssuesDescription": "Cerca problemi interni da collegare a questo elemento.",
+    "searchIssuesDescriptionSimpleUrl": "Cerca i problemi già aggiunti a TestPlanIt, oppure aggiungine uno tramite il suo ID.",
     "searchExternalDescription": "Cerca problemi {provider} da collegare a questo elemento.",
     "error": "Errore durante il caricamento dei problemi",
     "errorDescription": "Impossibile caricare i problemi. Riprova.",

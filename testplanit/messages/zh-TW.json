@@ -7455,6 +7455,7 @@
     "searchPlaceholder": "搜尋問題…",
     "searchIssues": "搜尋問題",
     "searchIssuesDescription": "尋找與此項目相關的內部問題。",
+    "searchIssuesDescriptionSimpleUrl": "搜尋已新增到 TestPlanIt 的議題，或按其 ID 新增一個。",
     "searchExternalDescription": "搜尋 {provider} 個問題以連結到此項目。",
     "error": "載入問題錯誤",
     "errorDescription": "問題載入失敗，請重試。",

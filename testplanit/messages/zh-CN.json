@@ -43,7 +43,7 @@
     "actions": {
       "edit": "编辑",
       "editTestCase": "编辑测试用例",
-      "save": "节省",
+      "save": "保存",
       "delete": "删除",
       "create": "创造",
       "submit": "提交",
@@ -72,7 +72,7 @@
       "copy": "复制",
       "copyLink": "复制链接",
       "copied": "已复制！",
-      "complete": "完全的",
+      "complete": "完成",
       "back": "后退",
       "clear": "清除",
       "expand": "扩张",
@@ -263,7 +263,7 @@
       "scope": "范围",
       "success": "成功",
       "failure": "失败",
-      "completed": "完全的",
+      "completed": "已完成",
       "elapsed": "经过时间",
       "totalElapsed": "总经过时间",
       "totalEstimate": "预计剩余时间",
@@ -1517,7 +1517,7 @@
             "title": "里程碑同步",
             "description": "从该跟踪器的基于时间的工件同步 TestPlanIt 里程碑。",
             "enableLabel": "启用里程碑同步",
-            "releasesLabel": "版本",
+            "releasesLabel": "发布",
             "sprintsLabel": "迭代",
             "kindsLabel": "要同步的类型",
             "autoTrackLabel": "自动添加新项目",
@@ -2557,7 +2557,7 @@
     },
     "browser": {
       "kindAll": "所有里程碑",
-      "kindReleases": "已同步的版本",
+      "kindReleases": "已同步的发布",
       "kindSprints": "已同步的迭代"
     },
     "statusLabels": {
@@ -2571,7 +2571,7 @@
       "delayed": "延迟",
       "pastDue": "逾期",
       "started": "开始",
-      "completed": "完全的"
+      "completed": "已完成"
     },
     "status": {
       "stop": "停止",
@@ -2624,7 +2624,7 @@
       "testRunStateLabel": "测试执行完成状态",
       "sessionStateLabel": "会话完成状态",
       "itemsRemaining": "以下项目将继续有效：",
-      "processing": "加工...",
+      "processing": "处理中……",
       "confirmAndCompleteAll": "确认并完成所有"
     },
     "notifications": {
@@ -2646,9 +2646,9 @@
       "serviceUnavailable": "服务器暂时不可用，请稍后再试。",
       "unexpectedResponse": "服务器返回了意外响应（HTTP {status}）。请重试，如果问题持续发生，请联系您的管理员。",
       "importStarted": "导入已开始",
-      "kindRelease": "版本",
+      "kindRelease": "发布",
       "kindSprint": "迭代",
-      "searchPlaceholder": "搜索版本和迭代……",
+      "searchPlaceholder": "搜索发布和迭代……",
       "emptyFiltered": "没有符合筛选条件的里程碑。",
       "partialWarning": "无法获取部分 {provider} 项目：",
       "importing": "正在从 {provider} 导入 {count, plural, other {# 个里程碑}}……",
@@ -3314,7 +3314,7 @@
       "stepsCountLabel": "{count, plural, =0 {# 步骤} =1 {# 步骤} other {# 步骤}}",
       "reviewSelectedStepsTitle": "回顾选定步骤",
       "noStepsInSelectedGroup": "所选组没有步骤。",
-      "sharedGroupSuffix": "（共同步骤）",
+      "sharedGroupSuffix": "（共享步骤）",
       "unnamedSharedGroup": "未命名的共享步骤",
       "noStepsInSelectedSharedGroup": "所选共享组没有步骤。",
       "layout": {
@@ -4803,7 +4803,7 @@
       "appConfig": "应用程序配置",
       "recordKeys": "记录键",
       "imports": "数据导入",
-      "integrations": "问题整合",
+      "integrations": "问题集成",
       "junit": "JUnit",
       "datasets": "共享数据集",
       "testCaseParameters": "测试用例参数",
@@ -6423,7 +6423,7 @@
         "repositoryCaseVersions": "存储库案例版本",
         "testRunStepResults": "测试执行步骤结果",
         "issueConfigs": "问题配置",
-        "sharedStepGroups": "共同步骤小组",
+        "sharedStepGroups": "共享步骤小组",
         "dataSets": "数据集",
         "impactAnalyses": "影响分析",
         "dataSetRows": "数据集行",
@@ -7455,6 +7455,7 @@
     "searchPlaceholder": "搜索问题……",
     "searchIssues": "搜索问题",
     "searchIssuesDescription": "查找与此项目相关的内部问题。",
+    "searchIssuesDescriptionSimpleUrl": "搜索已添加到 TestPlanIt 的问题，或按其 ID 添加一个。",
     "searchExternalDescription": "搜索 {provider} 个问题以链接到此项目。",
     "error": "加载问题错误",
     "errorDescription": "问题加载失败，请重试。",
@@ -7913,7 +7914,7 @@
       "ClosedSessions": "封闭式会话",
       "SessionResults": "会话结果",
       "Tags": "标签",
-      "SharedSteps": "共同步骤",
+      "SharedSteps": "共享步骤",
       "Issues": "问题",
       "Reporting": "报告",
       "Settings": "项目管理",
@@ -8535,7 +8536,7 @@
           "content": "右侧面板显示测试用例详情、执行结果，并提供创建新测试用例或导入现有测试用例的操作。"
         },
         "sharedSteps": {
-          "title": "共同步骤",
+          "title": "共享步骤",
           "content": "定义可重用的步骤组，以便多个测试用例可以引用它们。保持测试步骤的简洁性和一致性。"
         },
         "testRuns": {
@@ -8659,7 +8660,7 @@
         },
         "milestones": {
           "title": "里程碑",
-          "content": "根据迭代、版本发布和其他目标跟踪测试进度。将测试运行和会话与里程碑关联起来，以便跟踪进度。"
+          "content": "根据迭代、发布和其他目标跟踪测试进度。将测试运行和会话与里程碑关联起来，以便跟踪进度。"
         },
         "milestonesPage": {
           "title": "里程碑时间表",
