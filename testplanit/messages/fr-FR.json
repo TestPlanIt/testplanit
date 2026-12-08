@@ -7716,6 +7716,7 @@
     "searchPlaceholder": "Problèmes de recherche...",
     "searchIssues": "Problèmes de recherche",
     "searchIssuesDescription": "Recherchez les problèmes internes liés à cet élément.",
+    "searchIssuesDescriptionSimpleUrl": "Recherchez les problèmes déjà ajoutés à TestPlanIt, ou ajoutez-en un par son ID.",
     "searchExternalDescription": "Recherchez les problèmes {provider} à lier à cet élément.",
     "error": "Problèmes de chargement d'erreur",
     "errorDescription": "Impossible de charger les problèmes. Veuillez réessayer.",

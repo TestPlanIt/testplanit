@@ -7716,6 +7716,7 @@
     "searchPlaceholder": "Проблемы с поиском...",
     "searchIssues": "Проблемы поиска",
     "searchIssuesDescription": "Найдите внутренние проблемы, чтобы создать ссылку на этот пункт.",
+    "searchIssuesDescriptionSimpleUrl": "Поиск проблем, уже добавленных в TestPlanIt, или добавление одной по ID.",
     "searchExternalDescription": "Найдите {provider} проблемы, чтобы создать ссылку на этот пункт.",
     "error": "Проблемы с загрузкой.",
     "errorDescription": "Проблемы с загрузкой. Пожалуйста, попробуйте еще раз.",

@@ -592,7 +592,7 @@ export function RequirementReferenceSearchDialog({
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent className="sm:max-w-[700px]">
           <DialogHeader>
-            <div className="flex items-center justify-between">
+            <div className="flex items-start justify-between gap-2">
               <div className="flex-1">
                 <DialogTitle>
                   {activeIntegration && searchExternal ? (
@@ -624,7 +624,7 @@ export function RequirementReferenceSearchDialog({
                     variant="outline"
                     size="sm"
                     onClick={() => setShowCreateDialog(true)}
-                    className="mt-2"
+                    className="mt-4"
                   >
                     <Plus className="h-4 w-4" />
                     {t("issues.createNewIssue")}

@@ -377,13 +377,14 @@ export function ManageSimpleUrlIssues({
               <div>
                 <DialogTitle>{t("issues.searchIssues")}</DialogTitle>
                 <DialogDescription>
-                  {t("issues.searchIssuesDescription")}
+                  {t("issues.searchIssuesDescriptionSimpleUrl")}
                 </DialogDescription>
               </div>
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
+                className="mt-4"
                 onClick={() => {
                   setIsLinkOpen(false);
                   setSelectedExisting(null);
@@ -391,7 +392,7 @@ export function ManageSimpleUrlIssues({
                 }}
               >
                 <Plus className="h-4 w-4" />
-                {t("issues.createNewIssue")}
+                {t("issues.addIssue")}
               </Button>
             </div>
           </DialogHeader>

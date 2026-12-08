@@ -7716,6 +7716,7 @@
     "searchPlaceholder": "Search issues...",
     "searchIssues": "Search Issues",
     "searchIssuesDescription": "Search for internal issues to link to this item.",
+    "searchIssuesDescriptionSimpleUrl": "Search issues already added to TestPlanIt, or add one by its ID.",
     "searchExternalDescription": "Search for {provider} issues to link to this item.",
     "error": "Error loading issues",
     "errorDescription": "Failed to load issues. Please try again.",

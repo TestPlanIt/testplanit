@@ -7716,6 +7716,7 @@
     "searchPlaceholder": "Arama sorunları...",
     "searchIssues": "Arama Sorunları",
     "searchIssuesDescription": "Bu öğeyle bağlantılı dahili sorunları arayın.",
+    "searchIssuesDescriptionSimpleUrl": "TestPlanIt'e zaten eklenen sorunları ara veya kimliğine göre bir sorun ekle.",
     "searchExternalDescription": "Bu öğeye bağlantı vermek için {provider} sorun arayın.",
     "error": "Yükleme sorunları",
     "errorDescription": "Yükleme sorunları yaşandı. Lütfen tekrar deneyin.",

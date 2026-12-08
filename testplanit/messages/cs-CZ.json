@@ -7716,6 +7716,7 @@
     "searchPlaceholder": "Vyhledat problémy...",
     "searchIssues": "Vyhledat problémy",
     "searchIssuesDescription": "Vyhledejte interní problémy pro propojení s touto položkou.",
+    "searchIssuesDescriptionSimpleUrl": "Vyhledejte problémy již přidané do TestPlanIt, nebo přidejte jeden podle jeho ID.",
     "searchExternalDescription": "Vyhledejte problémy {provider} pro propojení s touto položkou.",
     "error": "Chyba při načítání problémů",
     "errorDescription": "Nepodařilo se načíst problémy. Zkuste to prosím znovu.",

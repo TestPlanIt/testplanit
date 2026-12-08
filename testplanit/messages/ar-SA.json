@@ -7716,6 +7716,7 @@
     "searchPlaceholder": "البحث عن المشكلات...",
     "searchIssues": "البحث عن المشكلات",
     "searchIssuesDescription": "البحث عن مشكلات داخلية لربطها بهذا العنصر.",
+    "searchIssuesDescriptionSimpleUrl": "ابحث عن المشاكل المضافة بالفعل إلى TestPlanIt، أو أضف واحدة من خلال معرّف الهوية الخاص بها.",
     "searchExternalDescription": "البحث عن مشكلات {provider} لربطها بهذا العنصر.",
     "error": "خطأ في تحميل المشكلات",
     "errorDescription": "فشل تحميل المشكلات. حاول مرة أخرى.",

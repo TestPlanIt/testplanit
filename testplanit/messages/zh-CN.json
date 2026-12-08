@@ -7716,6 +7716,7 @@
     "searchPlaceholder": "搜索问题……",
     "searchIssues": "搜索问题",
     "searchIssuesDescription": "查找与此项目相关的内部问题。",
+    "searchIssuesDescriptionSimpleUrl": "搜索已添加到 TestPlanIt 的问题，或按其 ID 添加一个。",
     "searchExternalDescription": "搜索 {provider} 个问题以链接到此项目。",
     "error": "加载问题错误",
     "errorDescription": "问题加载失败，请重试。",

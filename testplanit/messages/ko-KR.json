@@ -7716,6 +7716,7 @@
     "searchPlaceholder": "검색 문제...",
     "searchIssues": "검색 문제",
     "searchIssuesDescription": "이 항목과 관련된 내부 문제를 검색하세요.",
+    "searchIssuesDescriptionSimpleUrl": "TestPlanIt에 이미 추가된 이슈를 검색하거나 ID로 이슈를 추가합니다.",
     "searchExternalDescription": "이 항목에 연결하려면 {provider} 이슈를 검색하세요.",
     "error": "오류 로딩 문제",
     "errorDescription": "페이지를 불러오는 데 실패했습니다. 다시 시도해 주세요.",

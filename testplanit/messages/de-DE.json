@@ -7716,6 +7716,7 @@
     "searchPlaceholder": "Suchprobleme...",
     "searchIssues": "Tickets suchen",
     "searchIssuesDescription": "Suchen Sie nach internen Problemen, um einen Link zu diesem Eintrag zu erstellen.",
+    "searchIssuesDescriptionSimpleUrl": "Suchen Sie nach Problemen, die bereits zu TestPlanIt hinzugefügt wurden, oder fügen Sie eines nach seiner ID hinzu.",
     "searchExternalDescription": "Suche nach {provider} Tickets, um auf diesen Eintrag zu verlinken.",
     "error": "Fehler beim Laden",
     "errorDescription": "Probleme beim Laden. Bitte versuchen Sie es erneut.",
