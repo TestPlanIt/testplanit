@@ -17,6 +17,15 @@ vi.mock("~/lib/db", () => ({
   },
 }));
 
+// Restricted result fields: nothing is refused unless a test says so.
+const restrictedMocks = vi.hoisted(() => ({
+  findRefused: vi.fn(async (): Promise<string | null> => null),
+}));
+vi.mock("~/lib/restrictedFieldGuard", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~/lib/restrictedFieldGuard")>()),
+  findRefusedRestrictedResultField: restrictedMocks.findRefused,
+}));
+
 vi.mock("~/lib/services/editWindow", async (importOriginal) => {
   const actual =
     await importOriginal<typeof import("~/lib/services/editWindow")>();
@@ -162,6 +171,33 @@ describe("Edit Result API Route — run-case status sync", () => {
     dependencyMocks.findUnblockedDependants.mockResolvedValue([]);
     dependencyMocks.notifyUnblockedDependants.mockReset();
     dependencyMocks.notifyUnblockedDependants.mockResolvedValue(undefined);
+  });
+
+  it("refuses a restricted field the user may not change, comparing with what is stored", async () => {
+    vi.mocked(baseDb.testRunResults.findFirst).mockResolvedValue({
+      ...baseExisting,
+      resultFieldValues: [{ id: 31, fieldId: 100, value: "High" }],
+    } as never);
+    restrictedMocks.findRefused.mockResolvedValueOnce("Severity");
+
+    const res = await POST(
+      createRequest({
+        resultId: 468927,
+        statusId: 2,
+        fieldValues: [{ fieldId: 100, value: "Low" }],
+      })
+    );
+
+    expect(res.status).toBe(403);
+    expect((await res.json()).code).toBe("RESTRICTED_FIELD");
+    const params = restrictedMocks.findRefused.mock.calls[0] as unknown as [
+      { area: string; projectId: number; stored: Map<number, unknown> },
+    ];
+    expect(params[0].area).toBe("TestRunResultRestrictedFields");
+    expect(params[0].projectId).toBe(2);
+    expect([...params[0].stored]).toEqual([[100, "High"]]);
+    expect(txMock.resultFieldValues.update).not.toHaveBeenCalled();
+    expect(txMock.resultFieldValues.create).not.toHaveBeenCalled();
   });
 
   describe("dependency handoff", () => {

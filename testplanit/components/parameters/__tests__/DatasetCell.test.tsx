@@ -193,6 +193,60 @@ describe("DatasetCell — read mode", () => {
       "You don't have permission to reveal sensitive values."
     );
   });
+
+  it("shows a sensitive value in place on click when the grid is read-only and the viewer may read it", () => {
+    const onEdit = vi.fn();
+    render(
+      <DatasetCell
+        rowId={1}
+        columnId="param-4"
+        value="secret"
+        parameter={mkParam({ type: "STRING", sensitive: true })}
+        isEditing={false}
+        draftValue=""
+        viewerCanReadSensitive={true}
+        readOnly
+        onEdit={onEdit}
+        onChange={noop}
+        onCommit={noop}
+        onCancel={noop}
+        onTab={noop}
+        onMoveDown={noop}
+      />
+    );
+    const cell = screen.getByTestId("dataset-cell-sensitive-reveal");
+    expect(cell).toHaveTextContent("••••••");
+    fireEvent.click(cell);
+    expect(cell).toHaveTextContent("secret");
+    expect(onEdit).not.toHaveBeenCalled();
+    fireEvent.click(cell);
+    expect(cell).toHaveTextContent("••••••");
+  });
+
+  it("keeps a read-only grid's sensitive value masked for a viewer who may not read it", () => {
+    render(
+      <DatasetCell
+        rowId={1}
+        columnId="param-5"
+        value="[REDACTED]"
+        parameter={mkParam({ type: "STRING", sensitive: true })}
+        isEditing={false}
+        draftValue=""
+        viewerCanReadSensitive={false}
+        readOnly
+        onEdit={noop}
+        onChange={noop}
+        onCommit={noop}
+        onCancel={noop}
+        onTab={noop}
+        onMoveDown={noop}
+      />
+    );
+    expect(screen.queryByTestId("dataset-cell-sensitive-reveal")).toBeNull();
+    expect(
+      screen.getByTestId("dataset-cell-sensitive-masked")
+    ).toHaveTextContent("••••••");
+  });
 });
 
 describe("DatasetCell — edit mode", () => {

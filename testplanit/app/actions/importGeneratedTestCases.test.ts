@@ -9,6 +9,14 @@ const mocks = vi.hoisted(() => ({
   projectIntegrationFindFirst: vi.fn(),
 }));
 
+// Creating a tag takes its own permission; allowed unless a test says otherwise.
+const tagMocks = vi.hoisted(() => ({
+  mayCreate: vi.fn(async (_userId: string) => true),
+}));
+vi.mock("~/lib/services/tagPermission", () => ({
+  userMayCreateTags: tagMocks.mayCreate,
+}));
+
 vi.mock("~/server/auth", () => ({
   getServerAuthSession: mocks.getServerAuthSession,
 }));
@@ -96,6 +104,40 @@ describe("importGeneratedTestCases", () => {
     expect(mocks.persistGeneratedTestCases).not.toHaveBeenCalled();
   });
 
+  it("asks for Datasets Add/Edit only when a case comes with data rows", async () => {
+    // Without rows the Datasets permission is not looked at.
+    await importGeneratedTestCases(baseInput);
+    expect(mocks.userHasAreaPermission).not.toHaveBeenCalledWith(
+      "u1",
+      1,
+      "Datasets",
+      "canAddEdit"
+    );
+
+    const withRows = {
+      ...baseInput,
+      testCases: [
+        {
+          id: "a",
+          name: "Case",
+          parameters: [{ name: "user" }],
+          datasetRows: [{ rowIndex: 0, valuesJson: { user: "alice" } }],
+        },
+      ],
+    };
+    mocks.persistGeneratedTestCases.mockClear();
+    mocks.userHasAreaPermission.mockImplementation(
+      async (_user: string, _project: number, area: string) =>
+        area !== "Datasets"
+    );
+    const refused = await importGeneratedTestCases(withRows);
+    expect(refused.status).toBe("error");
+    expect(mocks.persistGeneratedTestCases).not.toHaveBeenCalled();
+
+    mocks.userHasAreaPermission.mockResolvedValue(true);
+    expect(await importGeneratedTestCases(withRows)).toEqual(success);
+  });
+
   it("imports for a caller with add/edit on the repository", async () => {
     const result = await importGeneratedTestCases(baseInput);
 
@@ -110,6 +152,7 @@ describe("importGeneratedTestCases", () => {
       userId: "u1",
       userName: "User",
       access: "USER",
+      mayCreateTags: true,
     });
   });
 

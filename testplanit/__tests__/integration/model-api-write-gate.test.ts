@@ -18,6 +18,7 @@ import {
   type ModelApiWriteGate,
 } from "~/lib/modelApiWriteGate";
 import { createRawDbClient } from "~/lib/rawDbClient";
+import { resolveRestrictedFieldProjects } from "~/lib/services/restrictedFieldAccess";
 import { decideReviewRequest } from "~/lib/services/reviewDecisions";
 import { getAuthDb } from "~/lib/zenstack";
 import { ApplicationArea, WorkflowScope } from "~/zenstack/models";
@@ -69,6 +70,7 @@ interface Fixture {
   oldResultId: number;
   freshResultId: number;
   sessionId: number;
+  milestoneId: number;
 }
 
 let fx: Fixture;
@@ -153,13 +155,16 @@ async function makeUser(
 async function throughModelApi(
   user: AuthUser,
   write: (db: PolicyDb) => Promise<unknown>,
-  mayCloseIn: Array<`${"TestRuns" | "Sessions"}:${number}`> = []
+  mayCloseIn: Array<`${"TestRuns" | "Sessions" | "Milestones"}:${number}`> = []
 ) {
   const gate: ModelApiWriteGate = {
     actorUserId: user.id,
     actorAccess: user.access,
     canCloseByProject: new Map(mayCloseIn.map((key) => [key, true])),
     resolvedCreateStates: new Set(),
+    // As the route does: the projects where the user may fill in restricted
+    // fields, asked before the write.
+    restrictedFieldProjects: await resolveRestrictedFieldProjects(user.id),
   };
   const db = await getAuthDb(user);
   let error: unknown = null;
@@ -366,6 +371,18 @@ describeIntegration("model API write checks hold for every write shape", () => {
       },
     });
 
+    const milestoneType = await raw.milestoneTypes.findFirstOrThrow({
+      where: { isDeleted: false },
+    });
+    const milestone = await raw.milestones.create({
+      data: {
+        projectId: project.id,
+        name: `${TAG}-milestone`,
+        milestoneTypesId: milestoneType.id,
+        createdBy: owner.id,
+      },
+    });
+
     fx = {
       editor,
       closer,
@@ -394,6 +411,7 @@ describeIntegration("model API write checks hold for every write shape", () => {
       oldResultId: oldResult.id,
       freshResultId: freshResult.id,
       sessionId: session.id,
+      milestoneId: milestone.id,
     };
   }, 120_000);
 
@@ -1374,6 +1392,91 @@ describeIntegration("model API write checks hold for every write shape", () => {
       });
     });
 
+    describe("and a milestone", () => {
+      const milestoneCompleted = async () =>
+        (
+          await raw.milestones.findUniqueOrThrow({
+            where: { id: fx.milestoneId },
+          })
+        ).isCompleted;
+
+      it("is refused without the right to close", async () => {
+        const { error, rejection } = await throughModelApi(fx.editor, (db) =>
+          db.milestones.update({
+            where: { id: fx.milestoneId },
+            data: { isCompleted: true },
+          })
+        );
+
+        expect(error).not.toBeNull();
+        expect(rejection).toEqual({
+          code: "COMPLETE_NOT_PERMITTED",
+          entityType: "MILESTONE",
+          entityIds: [fx.milestoneId],
+        });
+        expect(await milestoneCompleted()).toBe(false);
+      });
+
+      it("lets a user who cannot close save an open milestone with the flag it already has", async () => {
+        const name = `${TAG}-milestone renamed`;
+        const { error, rejection } = await throughModelApi(fx.editor, (db) =>
+          db.milestones.update({
+            where: { id: fx.milestoneId },
+            data: { name, isCompleted: false },
+          })
+        );
+
+        expect(error).toBeNull();
+        expect(rejection).toBeUndefined();
+        expect(
+          (
+            await raw.milestones.findUniqueOrThrow({
+              where: { id: fx.milestoneId },
+            })
+          ).name
+        ).toBe(name);
+      });
+
+      it("is completed and reopened with the right to close, and not reopened without it", async () => {
+        const mayClose = [`Milestones:${fx.projectId}`] as const;
+        const completed = await throughModelApi(
+          fx.closer,
+          (db) =>
+            db.milestones.update({
+              where: { id: fx.milestoneId },
+              data: { isCompleted: true },
+            }),
+          [...mayClose]
+        );
+        expect(completed.error).toBeNull();
+        expect(await milestoneCompleted()).toBe(true);
+
+        const refused = await throughModelApi(fx.editor, (db) =>
+          db.milestones.update({
+            where: { id: fx.milestoneId },
+            data: { isCompleted: false },
+          })
+        );
+        expect(refused.rejection).toMatchObject({
+          code: "COMPLETE_NOT_PERMITTED",
+          entityType: "MILESTONE",
+        });
+        expect(await milestoneCompleted()).toBe(true);
+
+        const reopened = await throughModelApi(
+          fx.closer,
+          (db) =>
+            db.milestones.update({
+              where: { id: fx.milestoneId },
+              data: { isCompleted: false },
+            }),
+          [...mayClose]
+        );
+        expect(reopened.error).toBeNull();
+        expect(await milestoneCompleted()).toBe(false);
+      });
+    });
+
     it("lets a user who cannot close save an open run with the flag it already has", async () => {
       const { error, rejection } = await throughModelApi(fx.editor, (db) =>
         db.testRuns.update({
@@ -1493,6 +1596,270 @@ describeIntegration("model API write checks hold for every write shape", () => {
         entityIds: [fx.runId],
       });
       expect(await runCompleted()).toBe(true);
+    });
+  });
+
+  describe("a restricted field's value on a session result or a session", () => {
+    const RESTRICTED = {
+      code: "RESTRICTED_FIELD",
+      message: expect.stringContaining("is restricted"),
+    };
+    let plain: AuthUser;
+    let restrictedFieldId: number;
+    let restrictedSystemName: string;
+    let openFieldId: number;
+    let restrictedCaseFieldId: number;
+    let resultId: number;
+    let statusId: number;
+    const fieldIds = { result: [] as number[], case: [] as number[] };
+
+    const valuesOf = (where: Record<string, unknown>) =>
+      raw.resultFieldValues.findMany({ where, orderBy: { id: "asc" } });
+
+    beforeAll(async () => {
+      const textType = await raw.caseFieldTypes.findFirstOrThrow({
+        where: { type: "Text String" },
+      });
+      const makeResultField = async (label: string, isRestricted: boolean) => {
+        const field = await raw.resultFields.create({
+          data: {
+            displayName: `${TAG} ${label}`,
+            systemName: `${TAG}_${label}`.replace(/[^a-z0-9_]/gi, "_"),
+            typeId: textType.id,
+            isRestricted,
+            defaultValue: isRestricted ? "low" : null,
+          },
+        });
+        fieldIds.result.push(field.id);
+        return field;
+      };
+      const restricted = await makeResultField("severity", true);
+      restrictedFieldId = restricted.id;
+      restrictedSystemName = restricted.systemName;
+      openFieldId = (await makeResultField("notes", false)).id;
+      const caseField = await raw.caseFields.create({
+        data: {
+          displayName: `${TAG} charter owner`,
+          systemName: `${TAG}_charter_owner`.replace(/[^a-z0-9_]/gi, "_"),
+          typeId: textType.id,
+          isRestricted: true,
+        },
+      });
+      fieldIds.case.push(caseField.id);
+      restrictedCaseFieldId = caseField.id;
+
+      // Everything a tester has, without the restricted-fields areas.
+      const role = await raw.roles.create({
+        data: {
+          name: `${TAG}-plain`,
+          rolePermissions: {
+            create: Object.values(ApplicationArea)
+              .filter(
+                (area) =>
+                  area !== ApplicationArea.Settings &&
+                  !area.endsWith("RestrictedFields")
+              )
+              .map((area) => ({ area, canAddEdit: true, canDelete: true })),
+          },
+        },
+      });
+      created.roles.push(role.id);
+      plain = await makeUser("plain", role.id);
+
+      statusId = (
+        await raw.status.findFirstOrThrow({ where: { isDeleted: false } })
+      ).id;
+      resultId = (
+        await raw.sessionResults.create({
+          data: {
+            sessionId: fx.sessionId,
+            statusId,
+            createdById: plain.id,
+          },
+        })
+      ).id;
+    }, 120_000);
+
+    afterAll(async () => {
+      await raw.resultFields.deleteMany({
+        where: { id: { in: fieldIds.result } },
+      });
+      await raw.caseFields.deleteMany({ where: { id: { in: fieldIds.case } } });
+    });
+
+    const refused: Array<[string, (db: PolicyDb) => Promise<unknown>]> = [
+      [
+        "a create that names the field by its system name",
+        (db) =>
+          db.resultFieldValues.create({
+            data: {
+              value: "high",
+              field: { connect: { systemName: restrictedSystemName } },
+              sessionResults: { connect: { id: resultId } },
+            },
+          }),
+      ],
+      [
+        "a new result nested under its session",
+        (db) =>
+          db.sessions.update({
+            where: { id: fx.sessionId },
+            data: {
+              sessionResults: {
+                create: {
+                  status: { connect: { id: statusId } },
+                  createdBy: { connect: { id: plain.id } },
+                  resultFieldValues: {
+                    create: [{ fieldId: restrictedFieldId, value: "high" }],
+                  },
+                },
+              },
+            },
+          }),
+      ],
+      [
+        "connectOrCreate under the result",
+        (db) =>
+          db.sessionResults.update({
+            where: { id: resultId },
+            data: {
+              resultFieldValues: {
+                connectOrCreate: {
+                  where: { id: 2147483000 },
+                  create: { fieldId: restrictedFieldId, value: "high" },
+                },
+              },
+            },
+          }),
+      ],
+      [
+        "a blank row and then its value, in one transaction",
+        (db) =>
+          db.$transaction(async (tx) => {
+            const row = await tx.resultFieldValues.create({
+              data: {
+                fieldId: restrictedFieldId,
+                sessionResultsId: resultId,
+                value: "",
+              },
+            });
+            await tx.resultFieldValues.update({
+              where: { id: row.id },
+              data: { value: "high" },
+            });
+          }),
+      ],
+      [
+        "a value written to another field and then moved onto this one",
+        (db) =>
+          db.$transaction(async (tx) => {
+            const row = await tx.resultFieldValues.create({
+              data: {
+                fieldId: openFieldId,
+                sessionResultsId: resultId,
+                value: "high",
+              },
+            });
+            await tx.resultFieldValues.update({
+              where: { id: row.id },
+              data: { fieldId: restrictedFieldId },
+            });
+          }),
+      ],
+    ];
+
+    it.each(refused)(
+      "is not set without Sessions Restricted Fields, through %s",
+      async (_label, write) => {
+        const { error, rejection } = await throughModelApi(plain, write);
+
+        expect(error).not.toBeNull();
+        expect(rejection).toEqual(RESTRICTED);
+        expect(await valuesOf({ fieldId: restrictedFieldId })).toEqual([]);
+      }
+    );
+
+    it("lets the same user send the field blank or at its default, and fill in other fields", async () => {
+      const { error, rejection } = await throughModelApi(plain, (db) =>
+        db.resultFieldValues.createMany({
+          data: [
+            {
+              fieldId: restrictedFieldId,
+              sessionResultsId: resultId,
+              value: "low",
+            },
+            { fieldId: openFieldId, sessionResultsId: resultId, value: "seen" },
+          ],
+        })
+      );
+
+      expect(error).toBeNull();
+      expect(rejection).toBeUndefined();
+      expect(
+        (await valuesOf({ sessionResultsId: resultId })).map((row) => row.value)
+      ).toEqual(["low", "seen"]);
+    });
+
+    it("lets that user keep the stored value on an edit, and not change it", async () => {
+      const [stored] = await valuesOf({ fieldId: restrictedFieldId });
+      const same = await throughModelApi(plain, (db) =>
+        db.resultFieldValues.update({
+          where: { id: stored.id },
+          data: { value: "low" },
+        })
+      );
+      expect(same.error).toBeNull();
+
+      const changed = await throughModelApi(plain, (db) =>
+        db.resultFieldValues.updateManyAndReturn({
+          where: { id: stored.id },
+          data: { value: "critical" },
+        })
+      );
+      expect(changed.rejection).toEqual(RESTRICTED);
+      expect((await valuesOf({ id: stored.id }))[0].value).toBe("low");
+    });
+
+    it("is set by a user whose role has Sessions Restricted Fields", async () => {
+      const [stored] = await valuesOf({ fieldId: restrictedFieldId });
+      const { error, rejection } = await throughModelApi(fx.editor, (db) =>
+        db.resultFieldValues.update({
+          where: { id: stored.id },
+          data: { value: "critical" },
+        })
+      );
+
+      expect(error).toBeNull();
+      expect(rejection).toBeUndefined();
+      expect((await valuesOf({ id: stored.id }))[0].value).toBe("critical");
+    });
+
+    it("holds a session's own field values to it too, deleting a set value included", async () => {
+      const create = (db: PolicyDb) =>
+        db.sessionFieldValues.create({
+          data: {
+            sessionId: fx.sessionId,
+            fieldId: restrictedCaseFieldId,
+            value: "Ada",
+          },
+        });
+      const refusedCreate = await throughModelApi(plain, create);
+      expect(refusedCreate.rejection).toEqual(RESTRICTED);
+
+      const allowed = await throughModelApi(fx.editor, create);
+      expect(allowed.error).toBeNull();
+      const [row] = await raw.sessionFieldValues.findMany({
+        where: { fieldId: restrictedCaseFieldId },
+      });
+      expect(row.value).toBe("Ada");
+
+      const refusedDelete = await throughModelApi(plain, (db) =>
+        db.sessionFieldValues.delete({ where: { id: row.id } })
+      );
+      expect(refusedDelete.rejection).toEqual(RESTRICTED);
+      expect(
+        await raw.sessionFieldValues.count({ where: { id: row.id } })
+      ).toBe(1);
     });
   });
 });

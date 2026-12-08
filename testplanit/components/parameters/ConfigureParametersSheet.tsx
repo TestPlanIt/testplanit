@@ -65,10 +65,10 @@ export function ConfigureParametersSheet({
   const [editingCell, setEditingCell] = useState(false);
   const [showImportWizard, setShowImportWizard] = useState(false);
 
-  // Dataset rows are written under the Shared Steps area. A viewer without
-  // Add/Edit there gets a read-only grid, not cells whose saves are refused.
+  // Dataset rows take the Datasets permission. A viewer without Add/Edit
+  // there gets a read-only grid, not cells whose saves are refused.
   const { permissions: datasetPermissions, isLoading: datasetPermsLoading } =
-    useProjectPermissions(projectId, ApplicationArea.SharedSteps);
+    useProjectPermissions(projectId, ApplicationArea.Datasets);
   const canEditDataset =
     datasetPermsLoading || datasetPermissions?.canAddEdit === true;
 

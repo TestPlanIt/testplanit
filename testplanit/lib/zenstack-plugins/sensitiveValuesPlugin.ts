@@ -17,6 +17,12 @@
 //   TestRunCaseIteration.valuesJson       { parameter: value }
 //   TestRunCaseDataSetSnapshot.rowsJson   [{ rowIndex, label, valuesJson }]
 //
+// Who may read: a system administrator, or a user whose role in the row's
+// project carries Read Sensitive on the area (Test Case Restricted Fields for
+// dataset rows and versions, Test Run Result Restricted Fields for a run's
+// iterations and snapshots). The project is looked up per row, so one query
+// can return clear values for one project and masked ones for another.
+//
 // Reads: sensitive values are replaced by the mask, wherever the row sits in
 // the result (top level or under any relation). Which columns are sensitive
 // is looked up by the row's id, so a query that selects one of the four
@@ -32,11 +38,10 @@ import { definePlugin } from "@zenstackhq/orm";
 import { noteModelApiWriteRejection } from "~/lib/modelApiWriteGate";
 import {
   REDACTION_SENTINEL,
-  canReadSensitiveValues,
   hasMaskedValue,
   type SensitiveValuesArea,
-  type SensitiveValuesViewer,
 } from "~/lib/services/parameterRedaction";
+import { userCanReadSensitiveInProject } from "~/lib/services/sensitiveValuesAccess";
 import { schema } from "~/zenstack/schema";
 
 type Shape = "values" | "rows";
@@ -219,6 +224,9 @@ function maskRows(rows: unknown, names: Set<string> | null): unknown {
   });
 }
 
+/** The signed-in user a policy client is bound to. */
+type Viewer = { id?: string; access?: string | null };
+
 /** The reads the lookups below make, on a client without plugins or policy. */
 interface PlainClient {
   dataSet: { findMany(args: unknown): Promise<Row[]> };
@@ -294,6 +302,184 @@ async function sensitiveByDataSet(
     byDataSet.set(dataSetId, names);
   }
   return byDataSet;
+}
+
+/** The column that ties a row of each target model to its project. */
+const PROJECT_LINK: Record<string, "dataSetId" | "testRunCaseId"> = {
+  DataSetRow: "dataSetId",
+  DataSetVersion: "dataSetId",
+  TestRunCaseIteration: "testRunCaseId",
+  TestRunCaseDataSetSnapshot: "testRunCaseId",
+};
+
+const PLAIN_ACCESSOR: Record<string, keyof PlainClient> = {
+  DataSetRow: "dataSetRow",
+  DataSetVersion: "dataSetVersion",
+  TestRunCaseIteration: "testRunCaseIteration",
+  TestRunCaseDataSetSnapshot: "testRunCaseDataSetSnapshot",
+};
+
+/** The projects of datasets and of run cases, by id. */
+async function projectsOf(
+  plain: PlainClient,
+  dataSetIds: number[],
+  runCaseIds: number[]
+): Promise<{ ofDataSet: Map<number, number>; ofRunCase: Map<number, number> }> {
+  const [dataSets, runCases] = await Promise.all([
+    dataSetIds.length > 0
+      ? plain.dataSet.findMany({
+          where: { id: { in: dataSetIds } },
+          select: { id: true, projectId: true },
+        })
+      : [],
+    runCaseIds.length > 0
+      ? plain.testRunCases.findMany({
+          where: { id: { in: runCaseIds } },
+          select: { id: true, testRun: { select: { projectId: true } } },
+        })
+      : [],
+  ]);
+  return {
+    ofDataSet: new Map(
+      dataSets.map((d) => [d.id as number, d.projectId as number])
+    ),
+    ofRunCase: new Map(
+      runCases.map((rc) => [
+        rc.id as number,
+        (rc.testRun as Row | null)?.projectId as number,
+      ])
+    ),
+  };
+}
+
+/**
+ * The project each found row belongs to. A row that carries no id, or whose
+ * parent is gone, has no entry: it is masked.
+ */
+async function projectOfEachRow(
+  found: Found[],
+  plain: PlainClient
+): Promise<Map<Row, number>> {
+  // The linking column of every row that did not come with it.
+  const linkOf = new Map<Row, number>();
+  for (const model of Object.keys(PROJECT_LINK)) {
+    const column = PROJECT_LINK[model];
+    const rows = found.filter((entry) => entry.model === model);
+    const unknown: Row[] = [];
+    for (const { row } of rows) {
+      if (typeof row[column] === "number") linkOf.set(row, row[column]);
+      else unknown.push(row);
+    }
+    const wanted = ids(unknown.map((row) => row.id));
+    if (wanted.length === 0) continue;
+    const stored = new Map<number, number>();
+    for (const row of await plain[PLAIN_ACCESSOR[model]].findMany({
+      where: { id: { in: wanted } },
+      select: { id: true, [column]: true },
+    })) {
+      if (typeof row[column] === "number") {
+        stored.set(row.id as number, row[column]);
+      }
+    }
+    for (const row of unknown) {
+      const link = stored.get(row.id as number);
+      if (link !== undefined) linkOf.set(row, link);
+    }
+  }
+
+  const linksFor = (column: string) =>
+    ids(
+      found
+        .filter((entry) => PROJECT_LINK[entry.model] === column)
+        .map((entry) => linkOf.get(entry.row))
+    );
+  const { ofDataSet, ofRunCase } = await projectsOf(
+    plain,
+    linksFor("dataSetId"),
+    linksFor("testRunCaseId")
+  );
+
+  const projectOf = new Map<Row, number>();
+  for (const { model, row } of found) {
+    const link = linkOf.get(row);
+    if (link === undefined) continue;
+    const projectId =
+      PROJECT_LINK[model] === "dataSetId"
+        ? ofDataSet.get(link)
+        : ofRunCase.get(link);
+    if (typeof projectId === "number") projectOf.set(row, projectId);
+  }
+  return projectOf;
+}
+
+/** Answers "may this viewer read sensitive values of this area here?" once per project and area. */
+function sensitiveAccess(viewer: Viewer, plain: PlainClient) {
+  const answers = new Map<string, Promise<boolean>>();
+  return (area: SensitiveValuesArea, projectId: number | undefined) => {
+    if (projectId === undefined || !viewer.id) return Promise.resolve(false);
+    const key = `${area}:${projectId}`;
+    let answer = answers.get(key);
+    if (!answer) {
+      answer = userCanReadSensitiveInProject({
+        userId: viewer.id,
+        projectId,
+        area,
+        db: plain as never,
+      });
+      answers.set(key, answer);
+    }
+    return answer;
+  };
+}
+
+/**
+ * The projects a write of a target model touches: named by the payload, or,
+ * for an update, those of the rows it reaches.
+ */
+async function projectsOfWrite(
+  model: string,
+  write: {
+    data?: unknown;
+    create?: unknown;
+    update?: unknown;
+    where?: unknown;
+  },
+  plain: PlainClient
+): Promise<Array<number | undefined>> {
+  const column = PROJECT_LINK[model];
+  const relation = column === "dataSetId" ? "dataSet" : "testRunCase";
+  const links = new Set<number>();
+  let unresolved = false;
+  for (const entry of [write.data, write.create].flatMap((payload) =>
+    Array.isArray(payload) ? payload : payload ? [payload] : []
+  )) {
+    if (!isRow(entry)) continue;
+    const connected = (entry[relation] as { connect?: { id?: unknown } })
+      ?.connect?.id;
+    const link = entry[column] ?? connected;
+    if (typeof link === "number") links.add(link);
+  }
+  if (isRow(write.where)) {
+    const rows = await plain[PLAIN_ACCESSOR[model]].findMany({
+      where: write.where,
+      select: { [column]: true },
+    });
+    for (const row of rows) {
+      if (typeof row[column] === "number") links.add(row[column]);
+      else unresolved = true;
+    }
+  }
+  const { ofDataSet, ofRunCase } = await projectsOf(
+    plain,
+    column === "dataSetId" ? [...links] : [],
+    column === "testRunCaseId" ? [...links] : []
+  );
+  const projects: Array<number | undefined> = [...links].map((link) =>
+    column === "dataSetId" ? ofDataSet.get(link) : ofRunCase.get(link)
+  );
+  // Nothing to go by: treat the write as one the viewer would be masked on.
+  if (unresolved || projects.length === 0) projects.push(undefined);
+  return projects;
 }
 
 async function maskFound(found: Found[], plain: PlainClient): Promise<void> {
@@ -469,62 +655,68 @@ export const sensitiveValuesPlugin = definePlugin(schema, {
   id: "testplanit-sensitive-values",
 
   onQuery: async ({ model, operation, args, proceed, client }) => {
-    const viewer = (client as unknown as { $auth?: SensitiveValuesViewer })
-      .$auth;
+    const viewer = (client as unknown as { $auth?: Viewer }).$auth;
     // No user: an unrestricted client, which server code reads real values
     // through. A system administrator may read every value.
     if (!viewer || viewer.access === "ADMIN") return proceed(args as never);
 
+    // The plugin client has no model accessors; a derived client shares the
+    // connection and, without plugins, neither re-enters this hook nor
+    // subjects the lookups to the reader's policy.
+    const plain = client.$unuseAll() as unknown as PlainClient;
+    const mayRead = sensitiveAccess(viewer, plain);
+
     const target = SENSITIVE_VALUE_TARGETS[model];
-    if (
-      target &&
-      WRITE_OPERATIONS.has(operation) &&
-      !canReadSensitiveValues(viewer, target.area)
-    ) {
+    if (target && WRITE_OPERATIONS.has(operation)) {
       const write = (args ?? {}) as {
         data?: unknown;
         create?: unknown;
         update?: unknown;
+        where?: unknown;
       };
       if (
         writesMask(target, write.data) ||
         writesMask(target, write.create) ||
         writesMask(target, write.update)
       ) {
-        const error = new MaskedValueWriteError();
-        noteModelApiWriteRejection({
-          code: error.code,
-          message: error.message,
-        });
-        throw error;
+        // Only a viewer who would have been shown the mask can be sending it
+        // back; one who reads the real values everywhere the write reaches
+        // may store whatever they typed.
+        const projects = await projectsOfWrite(model, write, plain);
+        const allowed = await Promise.all(
+          projects.map((projectId) => mayRead(target.area, projectId))
+        );
+        if (allowed.some((yes) => !yes)) {
+          const error = new MaskedValueWriteError();
+          noteModelApiWriteRejection({
+            code: error.code,
+            message: error.message,
+          });
+          throw error;
+        }
       }
     }
 
     if (!ROW_RESULT_OPERATIONS.has(operation)) return proceed(args as never);
 
+    // The id is needed to find each row's project and sensitive columns.
     const addedIds: string[] = [];
-    const maySeeEverything =
-      canReadSensitiveValues(viewer, "TestCaseRestrictedFields") &&
-      canReadSensitiveValues(viewer, "TestRunResultRestrictedFields");
-    const result = await proceed(
-      (maySeeEverything ? args : selectIds(model, args, "", addedIds)) as never
-    );
+    const result = await proceed(selectIds(model, args, "", addedIds) as never);
     if (result == null) return result;
 
     const found: Found[] = [];
     collectTargets(model, result, found);
-    const masked = found.filter(
-      (entry) =>
-        !canReadSensitiveValues(
-          viewer,
-          SENSITIVE_VALUE_TARGETS[entry.model].area
-        )
-    );
-    if (masked.length > 0) {
-      // The plugin client has no model accessors; a derived client shares the
-      // connection and, without plugins, neither re-enters this hook nor
-      // subjects the lookups to the reader's policy.
-      await maskFound(masked, client.$unuseAll() as unknown as PlainClient);
+    if (found.length > 0) {
+      const projectOf = await projectOfEachRow(found, plain);
+      const masked: Found[] = [];
+      for (const entry of found) {
+        const allowed = await mayRead(
+          SENSITIVE_VALUE_TARGETS[entry.model].area,
+          projectOf.get(entry.row)
+        );
+        if (!allowed) masked.push(entry);
+      }
+      if (masked.length > 0) await maskFound(masked, plain);
     }
     for (const path of addedIds) {
       dropIds(result, path.split("/").filter(Boolean));

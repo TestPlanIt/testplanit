@@ -10,6 +10,11 @@ import { auditedTransaction } from "~/lib/audit/auditedTransaction";
 import { withAuditContext } from "~/lib/auditContextWrappers";
 import { baseDb } from "~/lib/db";
 import { getCurrentTenantId } from "~/lib/multiTenantDb";
+import {
+  findRefusedRestrictedResultField,
+  restrictedResultFieldMessage,
+  type RestrictedResultFieldReader,
+} from "~/lib/restrictedFieldGuard";
 import { isTiptapEmpty } from "~/lib/tiptap/isTiptapEmpty";
 import { normalizeTiptapInput } from "~/lib/tiptap/normalizeTiptapInput";
 import { captureAuditEvent } from "~/lib/services/auditLog";
@@ -56,6 +61,7 @@ import { syncRepositoryCaseToElasticsearch } from "~/services/repositoryCaseSync
 import { isAutomatedTestRunType } from "~/utils/testResultTypes";
 import { completionStamp } from "~/utils/untestedStatus";
 import { withRequestRouting } from "~/lib/db/requestRouting";
+import { userCanReadSensitiveInProject } from "~/lib/services/sensitiveValuesAccess";
 
 const submitResultSchema = z.object({
   testRunId: z.number().int().positive(),
@@ -114,21 +120,15 @@ class IterationNotFoundError extends Error {
  * used by the iteration-matrix, iteration-values, and issue-body routes.
  * System admins always pass.
  */
-async function resolveCanReadSensitive(userId: string): Promise<boolean> {
-  const u = await baseDb.user.findUnique({
-    where: { id: userId },
-    include: { role: { include: { rolePermissions: true } } },
+async function resolveCanReadSensitive(
+  userId: string,
+  projectId: number
+): Promise<boolean> {
+  return userCanReadSensitiveInProject({
+    userId,
+    projectId,
+    area: "TestRunResultRestrictedFields",
   });
-  if (!u) return false;
-  if (u.access === "ADMIN") return true;
-  const perms = u.role?.rolePermissions ?? [];
-  return Array.isArray(perms)
-    ? perms.some(
-        (p: { area?: ApplicationArea; canReadSensitive?: boolean }) =>
-          p?.area === ApplicationArea.TestRunResultRestrictedFields &&
-          p?.canReadSensitive === true
-      )
-    : false;
 }
 
 /**
@@ -360,6 +360,25 @@ const handlePOST = withAuditContext(async (req: NextRequest) => {
       );
     }
 
+    // Restricted result fields take their own permission. The form disables
+    // those inputs; the API has to refuse them too.
+    const refusedRestrictedField = await findRefusedRestrictedResultField({
+      reader: baseDb as unknown as RestrictedResultFieldReader,
+      actor: { id: user.id, access: user.access },
+      projectId: runCase.testRun.projectId,
+      area: ApplicationArea.TestRunResultRestrictedFields,
+      submitted: input.fieldValues ?? [],
+    });
+    if (refusedRestrictedField) {
+      return NextResponse.json(
+        {
+          error: restrictedResultFieldMessage(refusedRestrictedField),
+          code: "RESTRICTED_FIELD",
+        },
+        { status: 403 }
+      );
+    }
+
     const invalidStepResults = await findInvalidNewStepResults(
       baseDb,
       runCase.repositoryCaseId,
@@ -428,7 +447,10 @@ const handlePOST = withAuditContext(async (req: NextRequest) => {
     // covering the user across all RolePermission rows. Skipped entirely on
     // the legacy (non-iteration) path to avoid an unnecessary DB hit.
     const viewerCanReadSensitive: boolean = input.iterationId
-      ? await resolveCanReadSensitive(authenticatedUserId)
+      ? await resolveCanReadSensitive(
+          authenticatedUserId,
+          runCase.testRun.projectId
+        )
       : false;
 
     // HYBRID counts as manual here: a tester recording a result on a manual

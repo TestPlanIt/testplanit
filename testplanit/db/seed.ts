@@ -55,6 +55,8 @@ const userPermissions: {
   [ApplicationArea.ClosedSessions]: { canDelete: false }, // View only closed
   [ApplicationArea.SessionResults]: { canAddEdit: true, canDelete: true }, // Add/edit/delete results
   [ApplicationArea.Tags]: { canAddEdit: true }, // Allow adding tags
+  [ApplicationArea.Issues]: { canAddEdit: true }, // Create and link issues
+  [ApplicationArea.Datasets]: { canAddEdit: true }, // Edit dataset rows of parameterized cases
   [ApplicationArea.Alerts]: { canAddEdit: true }, // Create and manage your own alerts
 };
 

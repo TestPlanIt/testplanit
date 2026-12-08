@@ -235,6 +235,7 @@ describe("DatasetTab — initial mount + structure", () => {
     expect(screen.getByTestId("dataset-paste-csv-button")).toBeInTheDocument();
     expect(screen.getByTestId("dataset-import-csv-button")).toBeInTheDocument();
     expect(screen.getByTestId("dataset-add-row-button")).toBeInTheDocument();
+    expect(screen.getByText("datasetEditingHint")).toBeInTheDocument();
   });
 
   it("shows the rows without the controls that change them to a user who may not edit the dataset", async () => {
@@ -262,10 +263,40 @@ describe("DatasetTab — initial mount + structure", () => {
     expect(screen.queryByTestId("dataset-add-row-button")).toBeNull();
     expect(screen.queryByTestId("dataset-paste-csv-button")).toBeNull();
     expect(screen.queryByTestId("dataset-import-csv-button")).toBeNull();
+    expect(screen.queryByTestId("dataset-row-select-200")).toBeNull();
+    expect(screen.queryByTestId("dataset-select-all")).toBeNull();
+    expect(screen.queryByText(/datasetEditingHint|Press Enter/)).toBeNull();
     // The reorder handle stays as a dimmed marker that cannot be grabbed.
     expect(
       screen.getByTestId("dataset-row-drag-handle-200").className
     ).not.toContain("cursor-grab");
+  });
+
+  it("does not try to create a dataset for a user who may not edit datasets", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ dataset: null, totalRows: 0 }),
+    });
+    global.fetch = fetchMock as any;
+    render(
+      wrap(
+        <DatasetTab
+          caseId={1}
+          projectId={1}
+          parameters={SAMPLE_PARAMS as any}
+          canEdit={false}
+        />
+      )
+    );
+    await waitFor(() => {
+      expect(screen.getByTestId("dataset-tab-empty")).toBeInTheDocument();
+    });
+    expect(
+      fetchMock.mock.calls.filter(([, init]) => init?.method === "POST")
+    ).toHaveLength(0);
+    expect(
+      screen.queryByText(/datasetEmptyBody|Add a row, paste CSV/)
+    ).toBeNull();
   });
 
   it("Test 6: Empty state when rows.length === 0", async () => {

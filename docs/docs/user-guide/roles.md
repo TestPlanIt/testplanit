@@ -86,15 +86,16 @@ When a user is assigned to a project, they are also assigned a project-specific 
 - **Test Runs**: Creating, Editing and Deleting active test runs.
 - **Closed Test Runs**: Deleting completed/archived test runs.
 - **Test Run Results**: Recording and managing results for test cases within a run.
-- **Test Run Result Restricted Fields**: Recording restricted field values on test run results, and (via the role's `Read Sensitive` grant on this area) viewing sensitive parameter values on iteration results, matrix cells, matrix CSV exports, and the auto-prefilled body when linking an external issue from a failed iteration.
+- **Test Run Result Restricted Fields**: Recording restricted field values on test run results (the server refuses a changed restricted value without it, in the app and through the API), and (via the role's `Read Sensitive` grant on this area) viewing sensitive parameter values on iteration results, matrix cells, matrix CSV exports, and the auto-prefilled body when linking an external issue from a failed iteration.
 - **Automated Execution**: Starting, retrying, and cancelling automated executions on a CI provider.
 - **Failure Patterns**: Setting the root cause of, resolving or ignoring, and linking issues to [failure patterns](./failure-patterns.md).
 - **Sessions**: Creating and managing active test sessions.
-- **Sessions Restricted Fields**: Recording restricted field values on test sessions.
+- **Sessions Restricted Fields**: Recording restricted field values on session results. The server refuses a changed restricted value without it, in the app and through the API.
 - **Closed Sessions**: Deleting completed/archived test sessions.
 - **Session Results**: Recording and Managing results for test cases within a session.
-- **Tags**: Creating new tags.
-- **Shared Steps**: Managing shared test step groups and the datasets of parameterized test cases, a case's own parameter rows included.
+- **Tags**: Creating new tags. Tags are shared by every project, so a user with this in at least one project can create a tag. Putting an existing tag on a test case, run or session follows that item's own Add/Edit.
+- **Shared Steps**: Managing shared test step groups.
+- **Datasets**: Creating and editing datasets and their rows: shared datasets, and the data rows of a parameterized test case. Delete removes a shared dataset.
 - **Issues**: Issue tracking and management.
 - **Reporting**: Reports and analytics.
 - **Project Administration**: Project administration. Add/Edit on this area makes the role a [project admin](./permissions-guide.md#project-admins) role.
@@ -116,9 +117,9 @@ Each role defines specific permissions (e.g., Add/Edit, Delete, Complete, Read S
 
 System administrators and project administrators can delete in every area.
 
-**Complete** needs **Add/Edit** on the same area, because completing a test run or a session is a change to it. The role editor keeps the two together: turning **Complete** on turns **Add/Edit** on, turning **Add/Edit** off turns **Complete** off, and a notice says which switch was changed for you. A role saved earlier with **Complete** and without **Add/Edit** keeps its settings, and cannot complete runs or sessions until **Add/Edit** is turned on.
+**Complete** is offered on **Test Runs**, **Sessions** and **Milestones**. It needs **Add/Edit** on the same area, because completing a test run, a session or a milestone is a change to it. The role editor keeps the two together: turning **Complete** on turns **Add/Edit** on, turning **Add/Edit** off turns **Complete** off, and a notice says which switch was changed for you. A role saved earlier with **Complete** and without **Add/Edit** keeps its settings, and cannot complete until **Add/Edit** is turned on.
 
-The `Read Sensitive` permission is only honored on the **Test Case Restricted Fields** and **Test Run Result Restricted Fields** areas, where it controls whether the role can view sensitive parameter values; the other areas ignore it. Without this grant, sensitive values render as `••••••` in dataset rows and iteration cells, and as `[REDACTED]` in the issue-prefill body and CSV exports. The grant is read from the user's **global** role: a role given on a single project, directly or through a group, does not carry it, and project administrators do not get it automatically.
+The `Read Sensitive` permission is only honored on the **Test Case Restricted Fields** and **Test Run Result Restricted Fields** areas, where it controls whether the role can view sensitive parameter values; the other areas ignore it. Without this grant, sensitive values render as `••••••` in dataset rows and iteration cells, and as `[REDACTED]` in the issue-prefill body and CSV exports. The grant follows the role that applies to the user in the project being viewed (their own setting there, then a group's, then the project default), so a user can see sensitive values in one project and not in another. Project administrators do not get it automatically.
 
 The `Approve` permission is only honored on the **Test Case Repository**, **Test Runs**, and **Sessions** areas (approval is meaningless outside the three review-relevant scopes, so the UI hides the toggle on every other area row). It gates eligibility under [Review & Approval](./review-approvals.md): only users whose effective project role grants `Approve` on the entity's area appear in the assignee picker, the `requestReview` server action rejects mismatched assignees with a typed error, and the same check runs again at decision time on the reviewer's side. System administrators (access = `ADMIN`) bypass the decision-time check so they can always unblock stalled reviews — but they still only appear as eligible assignees if their role grants `Approve` for the area.
 

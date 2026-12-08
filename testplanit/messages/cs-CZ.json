@@ -8158,6 +8158,7 @@
       "SessionResults": "Výsledky relace",
       "Tags": "Štítky",
       "SharedSteps": "Sdílené kroky",
+      "Datasets": "Datové sady",
       "Issues": "Problémy",
       "Reporting": "Vytváření sestav",
       "Settings": "Správa projektu",
@@ -8413,12 +8414,13 @@
         "canDelete": "## Smazat\nUmožňuje této roli smazat v oblasti aplikace. Nápověda na každém řádku přesně určuje, co to zahrnuje.",
         "canClose": "## Uzavřít\nUdává, zda může tato role uzavírat související oblast aplikace.",
         "canApprove": "## Schválit\nUrčuje, zda tato role může schvalovat žádosti o revizi pro související oblast aplikace. Vztahuje se pouze na Úložiště testovacích případů, testovací běhy a relace.",
-        "canReadSensitive": "## Čtení citlivých\nUdává, zda má tato role možnost zobrazit citlivé hodnoty parametrů při čtení dat s omezeným přístupem. Bez tohoto oprávnění se citlivé hodnoty v řádcích datové sady a buňkách iterace zobrazí jako ●●●●●●, v textech pro předvyplnění problémů a exportech CSV jako [REDACTED]. Vztahuje se pouze na omezená pole testovacího případu a omezená pole výsledků testovacího běhu. Čte se z globální role uživatele; role přidělená v jednom projektu ji neuděluje a správci projektů ji nedostanou automaticky."
+        "canReadSensitive": "## Čtení citlivých\nUkazuje, zda může tato role zobrazit citlivé hodnoty parametrů při čtení dat s omezeným přístupem. Bez tohoto oprávnění se citlivé hodnoty v řádcích datové sady a buňkách iterace zobrazují jako ●●●●●●, a jako [REDACTED] v tělesech pro vyplnění problémů a exportech CSV. Vztahuje se pouze na omezená pole testovacího případu a omezená pole výsledků testovacího běhu. Řídí se rolí, která se vztahuje na uživatele v zobrazeném projektu, takže uživatel může vidět citlivé hodnoty v jednom projektu a ne v jiném. Administrátoři projektů to získávají automaticky."
       },
       "areas": {
         "TestCaseRepository": "## Úložiště testovacích případů\n- **Přidat/Upravit**: vytvářet, upravovat, kopírovat a přesouvat testovací případy a složky, včetně kroků případu, hodnot polí, značek, odkazů a problémů. Také importovat nebo generovat případy a požadovat kontrolu případu.\n- **Smazat**: smazat testovací případy z úložiště.\n- **Schválit**: může být vybrán jako recenzent testovacích případů a rozhodovat o jejich žádostech o kontrolu. Správci projektů to také potřebují.",
         "TestCaseRestrictedFields": "## Omezená pole testovacího případu\n- **Přidat/Upravit**: změnit hodnotu polí případu označených jako Omezená. Bez ní jsou tato pole pouze pro čtení.\n- **Čtení citlivých**: zobrazit skutečné hodnoty citlivých parametrů v datové sadě případu; v opačném případě jsou maskované. Čte se z globální role uživatele; role přidělená v jednom projektu ji neuděluje.",
-        "SharedSteps": "## Sdílené kroky\n- **Přidat/Upravit**: vytvářet a upravovat skupiny sdílených kroků a jejich kroky a datové sady parametrizovaných testovacích případů, včetně vlastních řádků parametrů případu.\n- **Smazat**: smazat skupiny sdílených kroků, jejich kroky a sdílené datové sady.\n\nKterákoli z nich zobrazuje stránku Sdílené kroky v nabídce projektu.",
+        "SharedSteps": "## Sdílené kroky\n- **Přidání/Úprava**: vytváření a úprava skupin sdílených kroků a jejich kroků.\n- **Smazání**: smazání skupin sdílených kroků a jejich kroků.\n\nKaždá z nich zobrazuje stránku Sdílené kroky v nabídce projektu.",
+        "Datasets": "## Datové sady\n- **Přidání/Úprava**: vytváření a úprava datových sad a jejich řádků: sdílené datové sady a řádky dat parametrizovaného testovacího případu.\n- **Smazání**: smazání sdílené datové sady.",
         "Tags": "## Značky\n- **Přidat/Upravit**: vytvořit novou značku při označování položky.\n\nUmístění existujících značek na položku vyžaduje Přidat/Upravit v oblasti samotné položky. Přejmenování a odstraňování značek je pro správce systému.",
         "TestRuns": "## Testovací běhy\n- **Přidat/Upravit**: vytvářet a upravovat testovací běhy, přidávat a přiřazovat případy, uzamknout složení běhu, importovat automatizované výsledky, propojit problémy a požadovat kontrolu běhu.\n- **Smazat**: smazat testovací běhy.\n- **Dokončit**: dokončit testovací běh.\n- **Schválit**: může být vybrán jako recenzent testovacích běhů a rozhodovat o jejich žádostech o kontrolu. Správci projektů to také potřebují.\n\nTvůrce běhu může vždy upravovat a odstraňovat svůj vlastní běh.",
         "ClosedTestRuns": "## Uzavřené testovací běhy\n- **Smazat**: smazat dokončený testovací běh z jeho vlastní stránky.",
@@ -8430,7 +8432,7 @@
         "ClosedSessions": "## Uzavřené relace\n- **Smazat**: smazat dokončenou relaci z její vlastní stránky.",
         "SessionResults": "## Výsledky relací\n- **Přidat/Upravit**: přidávat a upravovat výsledky v relaci a propojovat s nimi problémy.\n- **Smazat**: smazat výsledek, zatímco je relace otevřena.\n\nAutor výsledku může vždy upravovat a odstraňovat svůj vlastní.",
         "SessionsRestrictedFields": "## Omezená pole relací\n- **Přidat/Upravit**: vyplnit pole výsledků označená jako Omezená při záznamování nebo úpravě výsledku relace.",
-        "Milestones": "## Milníky\n- **Přidat/Upravit**: vytvářet a upravovat milníky a propojovat nebo odpojovat problémy v milníku.\n- **Smazat**: smazat milník.\n\nDokončení milníku je pro správce projektů.",
+        "Milestones": "## Milníky\n- **Přidání/Úprava**: vytváření a úprava milníků a propojování nebo odpojování problémů na milníku.\n- **Smazání**: smazání milníku.\n- **Dokončení**: dokončení nebo opětovné otevření milníku. Dokončení vyžaduje také přidání/úpravu.",
         "Documentation": "## Dokumentace\n- **Přidat/Upravit**: upravit stránku Dokumentace projektu.\n\nKdokoli s přístupem k projektu ji může číst.",
         "Issues": "## Problémy\n- **Přidat/Upravit**: obnovit problém, který jste smazali ze své Koše.\n\nVytváření problému nebo jeho propojení nepoužívá tuto oblast: vyžaduje Přidat/Upravit v položce, ke které je problém připojen, jako je testovací případ, běh, relace nebo výsledek.",
         "Reporting": "## Hlášení\n- **Přidat/Upravit**: otevřít stránku Zprávy projektu, uložit nebo sdílet zmraženou zprávu, zachytit snímky trasování požadavků a vygenerovat zprávu Automation Candidates.\n- **Smazat**: smazat uložené snímky trasování a Automation Candidates. Otevře také stránku Zprávy.",

@@ -4,6 +4,7 @@ import { ApplicationArea } from "~/zenstack/models";
 const AREA_BY_MODEL: Record<string, ApplicationArea | undefined> = {
   testRuns: ApplicationArea.TestRuns,
   sessions: ApplicationArea.Sessions,
+  milestones: ApplicationArea.Milestones,
 };
 
 const CREATE_OPERATIONS = ["create", "createMany", "createManyAndReturn"];
@@ -27,7 +28,7 @@ function projectIdOf(data: any): number | null {
 }
 
 /**
- * Whether the user may close runs or sessions in the projects a model API
+ * Whether the user may close runs, sessions or milestones in the projects a model API
  * write can complete or reopen them in, keyed `${area}:${projectId}`.
  *
  * writeGatePlugin makes the decision on the rows the write really changes,

@@ -61,6 +61,8 @@ interface MilestoneFormControlsProps {
   milestoneId: string;
   /** Provider enum of the tracker a synced milestone came from. */
   provider?: string;
+  /** Whether the user may complete or reopen the milestone. */
+  canComplete: boolean;
 }
 
 export default function MilestoneFormControls({
@@ -70,6 +72,7 @@ export default function MilestoneFormControls({
   projectId,
   milestoneId,
   provider = "JIRA",
+  canComplete,
 }: MilestoneFormControlsProps) {
   const providerName = providerDisplayName(provider);
   const { control, watch, setValue } = useFormContext();
@@ -259,7 +262,7 @@ export default function MilestoneFormControls({
                     <Switch
                       checked={field.value}
                       onCheckedChange={field.onChange}
-                      disabled={!isEditMode || isSynced}
+                      disabled={!isEditMode || isSynced || !canComplete}
                     />
                   </FormControl>
                   <FormLabel>{tCommon("fields.completed")}</FormLabel>

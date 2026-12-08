@@ -24,6 +24,14 @@ vi.mock("next/navigation", () => ({
   useParams: () => ({ projectId: "7" }),
 }));
 
+const mockMilestonePermissions = vi.hoisted(() => vi.fn());
+vi.mock("~/hooks/useProjectPermissions", () => ({
+  useProjectPermissions: () => ({
+    permissions: mockMilestonePermissions(),
+    isLoading: false,
+  }),
+}));
+
 vi.mock("next-intl", () => ({
   useTranslations: () => (key: string) => key,
 }));
@@ -98,6 +106,42 @@ describe("AddMilestone — milestone type gating", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockCreateMilestone.mockResolvedValue({ id: 99 });
+    mockMilestonePermissions.mockReturnValue({
+      canAddEdit: true,
+      canDelete: true,
+      canClose: true,
+    });
+  });
+
+  it("locks the Completed switch for a user who may add milestones but not complete them", () => {
+    mockFindManyTypes.mockReturnValue({
+      data: [makeType(1)],
+      isLoading: false,
+    });
+    mockMilestonePermissions.mockReturnValue({
+      canAddEdit: true,
+      canDelete: false,
+      canClose: false,
+    });
+
+    render(<AddMilestone open={true} onClose={() => {}} />);
+
+    expect(
+      screen.getByRole("switch", { name: /common\.fields\.completed/ })
+    ).toBeDisabled();
+  });
+
+  it("leaves the Completed switch open to a user who may complete", () => {
+    mockFindManyTypes.mockReturnValue({
+      data: [makeType(1)],
+      isLoading: false,
+    });
+
+    render(<AddMilestone open={true} onClose={() => {}} />);
+
+    expect(
+      screen.getByRole("switch", { name: /common\.fields\.completed/ })
+    ).not.toBeDisabled();
   });
 
   it("keeps Save enabled when none of the project's types is the default", () => {

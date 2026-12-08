@@ -821,6 +821,7 @@ describe("resolveAdminProjectIds — the project-admin ladder", () => {
   const ADMIN_ROLE = 5;
   const PLAIN_ROLE = 6;
   const ACCESS_ROLE = 7;
+  const TAG_ROLE = 8;
 
   interface AdminCase {
     id: number;
@@ -872,6 +873,8 @@ describe("resolveAdminProjectIds — the project-admin ladder", () => {
         area: "ProjectAccessControl",
         role: { isDeleted: false },
       },
+      // Only TAG_ROLE carries Tags canAddEdit.
+      { roleId: TAG_ROLE, area: "Tags", role: { isDeleted: false } },
     ]);
   }
 
@@ -895,12 +898,12 @@ describe("resolveAdminProjectIds — the project-admin ladder", () => {
     return (await resolveProjectScopes(u)).accessControlProjectIds;
   }
 
-  it("queries the two areas' canAddEdit roles once alongside the four scope reads", async () => {
+  it("queries the three areas' canAddEdit roles once alongside the four scope reads", async () => {
     await admins(user(), [{ id: 1 }]);
     expect(mockRolePermFindMany).toHaveBeenCalledTimes(1);
     expect(mockRolePermFindMany.mock.calls[0][0]).toEqual({
       where: {
-        area: { in: ["Settings", "ProjectAccessControl"] },
+        area: { in: ["Settings", "ProjectAccessControl", "Tags"] },
         canAddEdit: true,
       },
       select: {
@@ -1075,6 +1078,8 @@ describe("resolveAdminProjectIds — the project-admin ladder", () => {
       accessibleProjectIds: [2],
       adminProjectIds: [2],
       accessControlProjectIds: [],
+      // They administer project 2, and a project administrator has Tags.
+      createsTags: true,
     });
   });
 
@@ -1087,6 +1092,162 @@ describe("resolveAdminProjectIds — the project-admin ladder", () => {
     const ctx = await buildAuthContext(user());
     expect(ctx.accessibleProjectIds).toEqual([1, 2]);
     expect(ctx.adminProjectIds).toEqual([1]);
+  });
+
+  describe("createsTags — who may create a tag", () => {
+    async function createsTags(u: UserForAuth, cases: AdminCase[]) {
+      wire(cases);
+      const { resolveProjectScopes } = await import("./authContext");
+      return (await resolveProjectScopes(u)).createsTags;
+    }
+
+    it("is true with Tags Add/Edit in one project, by any path to the role", async () => {
+      for (const project of [
+        { id: 1, userPerm: { accessType: "SPECIFIC_ROLE", roleId: TAG_ROLE } },
+        {
+          id: 1,
+          groupPerms: [{ accessType: "SPECIFIC_ROLE", roleId: TAG_ROLE }],
+        },
+        { id: 1, defaultAccessType: "SPECIFIC_ROLE", defaultRoleId: TAG_ROLE },
+      ] as AdminCase[]) {
+        expect(await createsTags(user(), [project, { id: 2 }])).toBe(true);
+      }
+      // The global role counts where the project hands it out.
+      expect(
+        await createsTags(user({ roleId: TAG_ROLE }), [
+          { id: 1, defaultAccessType: "GLOBAL_ROLE" },
+        ])
+      ).toBe(true);
+    });
+
+    it("is true for a project administrator, who has every area's Add/Edit", async () => {
+      expect(await createsTags(user(), [{ id: 1, createdBy: USER_ID }])).toBe(
+        true
+      );
+      expect(
+        await createsTags(user({ roleId: ADMIN_ROLE }), [
+          { id: 1, defaultAccessType: "GLOBAL_ROLE" },
+        ])
+      ).toBe(true);
+    });
+
+    it("is false without it anywhere, and for a global role no project hands out", async () => {
+      expect(
+        await createsTags(user(), [
+          { id: 1, defaultAccessType: "GLOBAL_ROLE" },
+          {
+            id: 2,
+            userPerm: { accessType: "SPECIFIC_ROLE", roleId: PLAIN_ROLE },
+          },
+        ])
+      ).toBe(false);
+      // TAG_ROLE globally, but the only project gives a plain role of its own.
+      expect(
+        await createsTags(user({ roleId: TAG_ROLE }), [
+          {
+            id: 1,
+            userPerm: { accessType: "SPECIFIC_ROLE", roleId: PLAIN_ROLE },
+          },
+        ])
+      ).toBe(false);
+    });
+
+    it("does not count a deleted project, a No Access row, or an account with access NONE", async () => {
+      expect(
+        await createsTags(user(), [
+          {
+            id: 1,
+            isDeleted: true,
+            userPerm: { accessType: "SPECIFIC_ROLE", roleId: TAG_ROLE },
+          },
+          {
+            id: 2,
+            defaultAccessType: "SPECIFIC_ROLE",
+            defaultRoleId: TAG_ROLE,
+            userPerm: { accessType: "NO_ACCESS" },
+          },
+        ])
+      ).toBe(false);
+      expect(
+        await createsTags(user({ access: "NONE", roleId: TAG_ROLE }), [
+          { id: 1, defaultAccessType: "GLOBAL_ROLE" },
+        ])
+      ).toBe(false);
+    });
+
+    it("is on the auth context as mayCreateTags", async () => {
+      wire([
+        { id: 1, userPerm: { accessType: "SPECIFIC_ROLE", roleId: TAG_ROLE } },
+      ]);
+      const { buildAuthContext } = await import("./authContext");
+      expect((await buildAuthContext(user())).mayCreateTags).toBe(true);
+    });
+  });
+
+  describe("resolveAreaAddEditProjectIds — every project with Add/Edit on an area", () => {
+    async function projectsWith(u: UserForAuth, cases: AdminCase[]) {
+      wire(cases);
+      const { resolveAreaAddEditProjectIds } = await import("./authContext");
+      const byArea = await resolveAreaAddEditProjectIds(u, ["Tags"] as never);
+      return [...(byArea.get("Tags" as never) ?? [])].sort();
+    }
+
+    it("lists the projects where the effective role has it, and the ones the user administers", async () => {
+      expect(
+        await projectsWith(user(), [
+          {
+            id: 1,
+            userPerm: { accessType: "SPECIFIC_ROLE", roleId: TAG_ROLE },
+          },
+          {
+            id: 2,
+            groupPerms: [{ accessType: "SPECIFIC_ROLE", roleId: TAG_ROLE }],
+          },
+          {
+            id: 3,
+            defaultAccessType: "SPECIFIC_ROLE",
+            defaultRoleId: TAG_ROLE,
+          },
+          // A project administrator has every area's Add/Edit.
+          { id: 4, createdBy: USER_ID },
+          // Open to the user, with a role that lacks it.
+          { id: 5, defaultAccessType: "GLOBAL_ROLE" },
+          {
+            id: 6,
+            userPerm: { accessType: "SPECIFIC_ROLE", roleId: PLAIN_ROLE },
+          },
+        ])
+      ).toEqual([1, 2, 3, 4]);
+    });
+
+    it("leaves out a deleted project, a No Access row and an account with access NONE", async () => {
+      const cases: AdminCase[] = [
+        {
+          id: 1,
+          isDeleted: true,
+          userPerm: { accessType: "SPECIFIC_ROLE", roleId: TAG_ROLE },
+        },
+        {
+          id: 2,
+          defaultAccessType: "SPECIFIC_ROLE",
+          defaultRoleId: TAG_ROLE,
+          userPerm: { accessType: "NO_ACCESS" },
+        },
+      ];
+      expect(await projectsWith(user(), cases)).toEqual([]);
+      expect(
+        await projectsWith(user({ access: "NONE", roleId: TAG_ROLE }), [
+          { id: 3, defaultAccessType: "GLOBAL_ROLE" },
+        ])
+      ).toEqual([]);
+    });
+
+    it("asks the role permissions for the area it was given", async () => {
+      await projectsWith(user(), [{ id: 1 }]);
+      const where = mockRolePermFindMany.mock.calls.at(-1)?.[0]?.where;
+      expect(where.area.in).toContain("Tags");
+      expect(where.canAddEdit).toBe(true);
+    });
   });
 
   describe("accessControlProjectIds — who may change a project's access", () => {

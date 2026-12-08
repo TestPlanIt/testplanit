@@ -237,7 +237,8 @@ Permissions are granted per application area. The complete list of areas is:
 - **ClosedSessions** - Deleting completed or archived test sessions
 - **SessionResults** - Recording and managing results for test cases within a session
 - **Tags** - Creating new tags
-- **SharedSteps** - Managing shared test step groups and the datasets of parameterized test cases, a case's own parameter rows included
+- **SharedSteps** - Managing shared test step groups
+- **Datasets** - Creating and editing datasets and their rows: shared datasets, and the data rows of a parameterized test case
 - **Issues** - Issue tracking and management
 - **Reporting** - Reports and analytics
 - **Project Administration** (`Settings`) - Project administration. **Add/Edit** on this area makes the role a _project admin_ role — see [Project admins](#project-admins).
@@ -265,8 +266,8 @@ For each application area, roles can have:
 
 - **canAddEdit** - Create and modify items
 - **canDelete** - Delete items
-- **canClose** - Mark items as complete/closed. On the **TestRuns** and **Sessions** areas this is enforced on the write itself, not only by hiding the button — see [Completing runs and sessions](#completing-runs-and-sessions).
-- **canReadSensitive** - View values otherwise masked as `••••••` or `[REDACTED]`. Honored by the **TestCaseRestrictedFields** and **TestRunResultRestrictedFields** areas; the other areas ignore it. Without this grant on the right area, a user sees `••••••` in dataset rows / iteration cells and `[REDACTED]` in the issue prefill body and matrix exports. The server applies the mask to everything such a user reads, the REST API included, so the values are not obtainable with their API token either. The grant is read from the user's **global** role: a role given on a single project, directly or through a group, does not carry it.
+- **canClose** - Mark items as complete/closed. On the **TestRuns**, **Sessions** and **Milestones** areas this is enforced on the write itself, not only by hiding the button — see [Completing runs and sessions](#completing-runs-and-sessions).
+- **canReadSensitive** - View values otherwise masked as `••••••` or `[REDACTED]`. Honored by the **TestCaseRestrictedFields** and **TestRunResultRestrictedFields** areas; the other areas ignore it. Without this grant on the right area, a user sees `••••••` in dataset rows / iteration cells and `[REDACTED]` in the issue prefill body and matrix exports. The server applies the mask to everything such a user reads, the REST API included, so the values are not obtainable with their API token either. The grant follows the role that applies to the user in the project being viewed, so a user can see sensitive values in one project and not in another; being a project administrator does not grant it.
 - **canApprove** - Eligible to be assigned as a reviewer and to decide review requests in the Review & Approval feature. Honored on the **TestCaseRepository**, **TestRuns**, and **Sessions** areas; the other areas ignore it.
 
 ### Completing runs and sessions
@@ -278,6 +279,7 @@ This has three consequences worth knowing:
 - **Complete goes with Add/Edit.** Completing a run or a session is a change to it, so the role also needs **canAddEdit** on the same area. The [role editor](./roles.md) turns Add/Edit on when Complete is turned on.
 - **Every route is covered.** The check applies to the write itself, so it holds for the UI, the [public API](../api-reference.md), the SDKs, and the MCP server alike. Holding **canAddEdit** on Test Runs does not let an integration complete a run through the API.
 - **Users see a clear refusal.** If a user's permissions changed while they had a page open, the **Complete** dialog reports that they do not have permission rather than appearing to do nothing.
+- **Milestones have the same switch.** A role completes or reopens a milestone with **canClose** on **Milestones**, which the role editor shows as **Complete** and pairs with Add/Edit like the other two.
 - **Completing a milestone needs its own grants.** Milestone completion optionally cascades into the milestone's test runs and sessions. Each half of that cascade requires **canClose** on **that** area — **canClose** on Milestones alone is not a side door into closing runs. If a user can close the milestone but not its runs, the milestone still completes and a message tells them which half was left open, so the runs can be closed by someone who holds the permission. (When [review gates](./review-approvals.md#milestone-completion) block a cascade, the behavior is different: the whole cascade is rolled back.)
 
 ### Managing Roles

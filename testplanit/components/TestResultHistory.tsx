@@ -785,6 +785,14 @@ const ManualResultExpandedDetails = ({
 }) => {
   const tCommon = useTranslations("common");
   const tParams = useTranslations("parameters");
+  // Read Sensitive on Test Run Result Restricted Fields, in this project.
+  const { permissions: restrictedResultPermissions } = useProjectPermissions(
+    activeProjectId,
+    "TestRunResultRestrictedFields"
+  );
+  const viewerCanReadSensitive =
+    restrictedResultPermissions?.canReadSensitive ??
+    session?.user?.access === "ADMIN";
 
   const { data: details, isLoading } = useClientQueries(
     schema
@@ -916,8 +924,7 @@ const ManualResultExpandedDetails = ({
                     string,
                     unknown
                   > | null) ?? {})[p.name];
-                  const canSee =
-                    !p.sensitive || session?.user?.access === "ADMIN";
+                  const canSee = !p.sensitive || viewerCanReadSensitive;
                   let display: string;
                   if (!canSee) {
                     display = "••••••";

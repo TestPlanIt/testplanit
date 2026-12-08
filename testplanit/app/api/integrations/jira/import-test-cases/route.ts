@@ -13,6 +13,7 @@ import {
   type ImportInput,
 } from "@/lib/services/testCaseImport";
 import { runWithAuditContext } from "@/lib/auditContext";
+import { userMayCreateTags } from "~/lib/services/tagPermission";
 import { NextRequest, NextResponse } from "next/server";
 import { withRequestRouting } from "~/lib/db/requestRouting";
 
@@ -80,7 +81,10 @@ async function handlePOST(request: NextRequest) {
     );
   }
 
-  const auth = await authenticateForgeWrite(request, { projectId });
+  const auth = await authenticateForgeWrite(request, {
+    projectId,
+    addsCases: true,
+  });
   if (!auth.ok) {
     return NextResponse.json(
       { error: auth.error },
@@ -147,6 +151,10 @@ async function handlePOST(request: NextRequest) {
       },
     };
 
+    // Tags named on the cases are created as needed, which takes its own
+    // permission; without it only existing tags are used.
+    const mayCreateTags = await userMayCreateTags(auth.user.id);
+
     const result = await runWithAuditContext(
       {
         userId: auth.user.id,
@@ -157,6 +165,7 @@ async function handlePOST(request: NextRequest) {
         persistGeneratedTestCases(input, {
           userId: auth.user.id,
           userName: auth.user.name,
+          mayCreateTags,
         })
     );
 

@@ -80,9 +80,12 @@ import {
   assertValidCaseLink,
   type CaseLinkReader,
 } from "~/lib/caseLinkCycleGuard";
+import { getModelApiWriteGate } from "~/lib/modelApiWriteGate";
 import {
   assertRestrictedFieldWrite,
+  assertRestrictedSessionResultFieldWrite,
   type RestrictedFieldReader,
+  type SessionResultFieldReader,
 } from "~/lib/restrictedFieldGuard";
 import {
   assertRunNotReopened,
@@ -639,6 +642,22 @@ export const sideEffectsPlugin = definePlugin(schema, {
           operation,
           args,
           client.$unuseAll() as unknown as FieldTypeReader
+        );
+      }
+      // Inside the model API's frame writeGatePlugin makes this decision on
+      // the rows the write changes, whatever the request looked like; this
+      // reading of the request is for a user's write made outside it.
+      if (
+        (model === "ResultFieldValues" || model === "SessionResults") &&
+        !getModelApiWriteGate()
+      ) {
+        await assertRestrictedSessionResultFieldWrite(
+          model,
+          operation,
+          args,
+          (client as unknown as { $auth?: { id?: string; access?: string } })
+            .$auth,
+          client.$unuseAll() as unknown as SessionResultFieldReader
         );
       }
     }

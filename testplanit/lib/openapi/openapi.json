@@ -184615,7 +184615,8 @@
           "Reporting",
           "Settings",
           "Alerts",
-          "ProjectAccessControl"
+          "ProjectAccessControl",
+          "Datasets"
         ]
       },
       "EnumApplicationAreaFilter": {

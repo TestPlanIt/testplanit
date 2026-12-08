@@ -180,3 +180,337 @@ export async function assertRestrictedFieldWrite(
     }
   }
 }
+
+/** The read the result-field check needs, on a client without plugins. */
+export type RestrictedResultFieldReader = {
+  resultFields: {
+    findMany(args: {
+      where: { id: { in: number[] }; isRestricted: true };
+      select: {
+        id: true;
+        displayName: true;
+        defaultValue: true;
+        type: { select: { type: true } };
+      };
+    }): Promise<
+      Array<{
+        id: number;
+        displayName: string;
+        defaultValue: string | null;
+        type: { type: string } | null;
+      }>
+    >;
+  };
+};
+
+/** The two areas whose Add/Edit lets a role fill in restricted result fields. */
+export type RestrictedResultFieldArea =
+  | typeof ApplicationArea.TestRunResultRestrictedFields
+  | typeof ApplicationArea.SessionsRestrictedFields;
+
+/** A value sent as a JSON string (the result forms stringify objects). */
+function parsedIfJson(value: unknown): unknown {
+  if (typeof value !== "string") return value;
+  const text = value.trim();
+  if (!text.startsWith("[") && !text.startsWith("{")) return value;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return value;
+  }
+}
+
+export const comparableResultValue = (fieldType: string, value: unknown) =>
+  comparable(fieldType, parsedIfJson(value));
+
+/** Nothing chosen: no value, an unticked box, an empty list. */
+export const isBlankResultValue = (fieldType: string, value: unknown) =>
+  ["", "false", "[]"].includes(comparableResultValue(fieldType, value));
+
+/**
+ * The first restricted result field among `submitted` that the user may not
+ * set, by display name, or null when the write may go ahead.
+ *
+ * The result forms send every field of the template, the restricted ones they
+ * show read-only included, so a value passes when it changes nothing: the
+ * stored value on an edit, or the field's default (or nothing) on a new
+ * result. Anything else takes Add/Edit on `area` in the project; system
+ * administrators and project administrators have it.
+ */
+export async function findRefusedRestrictedResultField(params: {
+  reader: RestrictedResultFieldReader;
+  actor: { id: string; access?: string | null };
+  projectId: number;
+  area: RestrictedResultFieldArea;
+  submitted: ReadonlyArray<{ fieldId: number; value?: unknown }>;
+  /** Values already stored for the result, by field id, on an edit. */
+  stored?: ReadonlyMap<number, unknown>;
+}): Promise<string | null> {
+  const { reader, actor, projectId, area, submitted, stored } = params;
+  if (actor.access === "ADMIN" || submitted.length === 0) return null;
+
+  const fields = await reader.resultFields.findMany({
+    where: {
+      id: { in: [...new Set(submitted.map((s) => s.fieldId))] },
+      isRestricted: true,
+    },
+    select: {
+      id: true,
+      displayName: true,
+      defaultValue: true,
+      type: { select: { type: true } },
+    },
+  });
+  if (fields.length === 0) return null;
+
+  const changed = fields.find((field) => {
+    const fieldType = field.type?.type ?? "";
+    return submitted
+      .filter((s) => s.fieldId === field.id)
+      .some((s) => {
+        if (stored?.has(field.id)) {
+          return (
+            comparableResultValue(fieldType, s.value) !==
+            comparableResultValue(fieldType, stored.get(field.id))
+          );
+        }
+        return !(
+          isBlankResultValue(fieldType, s.value) ||
+          comparableResultValue(fieldType, s.value) ===
+            comparableResultValue(fieldType, field.defaultValue)
+        );
+      });
+  });
+  if (!changed) return null;
+
+  // Loaded here for the same load-order reason as in assertRestrictedFieldWrite.
+  const { userCanAddEditArea } =
+    await import("~/lib/services/projectPermissions");
+  const allowed = await userCanAddEditArea(
+    actor.id,
+    projectId,
+    area,
+    actor.access
+  );
+  return allowed ? null : changed.displayName;
+}
+
+/** The message a refused restricted result field is reported with. */
+export const restrictedResultFieldMessage = (displayName: string) =>
+  `Result field '${displayName}' is restricted; you do not have permission to change it.`;
+
+/** The reads the session-result check needs, on a client without plugins. */
+export type SessionResultFieldReader = RestrictedResultFieldReader & {
+  resultFieldValues: {
+    findMany(args: {
+      where: Record<string, unknown>;
+      select: { fieldId: true; value: true; sessionResultsId: true };
+    }): Promise<
+      Array<{
+        fieldId: number;
+        value: unknown;
+        sessionResultsId: number | null;
+      }>
+    >;
+  };
+  sessionResults: {
+    findFirst(args: {
+      where: Record<string, unknown>;
+      select: { id: true; session: { select: { projectId: true } } };
+    }): Promise<{ id: number; session: { projectId: number } } | null>;
+  };
+  sessions: {
+    findUnique(args: {
+      where: { id: number };
+      select: { projectId: true };
+    }): Promise<{ projectId: number } | null>;
+  };
+};
+
+/** One field value a write sets on a session result. */
+type SessionFieldWrite = {
+  fieldId: number;
+  value: unknown;
+  /** The result it belongs to, when the result already exists. */
+  sessionResultsId?: number;
+  /** The session a result being created belongs to. */
+  sessionId?: number;
+  /** The value stored before the write, when the write changes a stored row. */
+  stored?: { value: unknown };
+};
+
+const asList = (value: unknown): Row[] =>
+  (Array.isArray(value) ? value : value ? [value] : []).filter(
+    (row): row is Row => typeof row === "object" && row !== null
+  );
+
+/**
+ * Refuse a change to a restricted result field of a session result from a
+ * user who lacks Add/Edit on Sessions Restricted Fields. Session results are
+ * written through the model API: field values nested under the result when it
+ * is created, and on their own when it is edited. The forms only disable the
+ * restricted inputs.
+ *
+ * Covers top-level writes to ResultFieldValues and the field values nested in
+ * a SessionResults create or update. Values of test run results are written
+ * by the result routes, which run the same check themselves.
+ */
+export async function assertRestrictedSessionResultFieldWrite(
+  model: string,
+  operation: string,
+  args: unknown,
+  actor: Actor,
+  reader: SessionResultFieldReader
+): Promise<void> {
+  if (model !== "ResultFieldValues" && model !== "SessionResults") return;
+  if (!actor?.id || actor.access === "ADMIN") return;
+  const a = (args ?? {}) as { data?: unknown; where?: unknown } & Row;
+
+  const writes: SessionFieldWrite[] = [];
+
+  const newValues = (rows: Row[], owner: Partial<SessionFieldWrite>) => {
+    for (const row of rows) {
+      const fieldId = connectedId(row, "field", "fieldId");
+      if (fieldId === undefined || !("value" in row)) continue;
+      const sessionResultsId =
+        owner.sessionResultsId ??
+        connectedId(row, "sessionResults", "sessionResultsId");
+      if (sessionResultsId === undefined && owner.sessionId === undefined) {
+        continue; // a test run result's value: not written through here
+      }
+      writes.push({ ...owner, fieldId, value: row.value, sessionResultsId });
+    }
+  };
+
+  const changedValues = async (where: unknown, data: unknown) => {
+    const patch = (data ?? {}) as Row;
+    if (!("value" in patch) || typeof where !== "object" || where === null) {
+      return;
+    }
+    const rows = await reader.resultFieldValues.findMany({
+      where: where as Record<string, unknown>,
+      select: { fieldId: true, value: true, sessionResultsId: true },
+    });
+    for (const row of rows) {
+      if (row.sessionResultsId === null) continue;
+      writes.push({
+        fieldId: row.fieldId,
+        value: patch.value,
+        sessionResultsId: row.sessionResultsId,
+        stored: { value: row.value },
+      });
+    }
+  };
+
+  if (model === "ResultFieldValues") {
+    if (operation.startsWith("create")) {
+      newValues(asList(a.data), {});
+    } else if (operation === "upsert") {
+      newValues(asList(a.create), {});
+      await changedValues(a.where, a.update);
+    } else {
+      await changedValues(a.where, a.data);
+    }
+  } else {
+    const data = (operation === "upsert" ? a.create : a.data) as Row | Row[];
+    if (operation.startsWith("create") || operation === "upsert") {
+      for (const result of asList(data)) {
+        const nested = (result.resultFieldValues ?? {}) as Row;
+        const sessionId = connectedId(result, "session", "sessionId");
+        newValues(
+          [
+            ...asList(nested.create),
+            ...asList((nested.createMany as Row | undefined)?.data),
+          ],
+          { sessionId }
+        );
+      }
+    }
+    const patch = (operation === "upsert" ? a.update : a.data) as Row;
+    const nested = (
+      operation.startsWith("create") ? undefined : patch?.resultFieldValues
+    ) as Row | undefined;
+    if (nested && typeof a.where === "object" && a.where !== null) {
+      const result = await reader.sessionResults.findFirst({
+        where: a.where as Record<string, unknown>,
+        select: { id: true, session: { select: { projectId: true } } },
+      });
+      if (result) {
+        newValues(
+          [
+            ...asList(nested.create),
+            ...asList((nested.createMany as Row | undefined)?.data),
+            ...asList(nested.upsert).map((u) => (u.create ?? {}) as Row),
+          ],
+          { sessionResultsId: result.id }
+        );
+        for (const entry of [
+          ...asList(nested.update),
+          ...asList(nested.updateMany),
+          ...asList(nested.upsert).map((u) => ({
+            where: u.where,
+            data: u.update,
+          })),
+        ]) {
+          await changedValues(
+            {
+              AND: [
+                (entry.where ?? {}) as Row,
+                { sessionResultsId: result.id },
+              ],
+            },
+            entry.data
+          );
+        }
+      }
+    }
+  }
+  if (writes.length === 0) return;
+
+  const projectOfResult = new Map<number, number | null>();
+  const projectOfSession = new Map<number, number | null>();
+  for (const write of writes) {
+    let projectId: number | null | undefined;
+    if (write.sessionResultsId !== undefined) {
+      projectId = projectOfResult.get(write.sessionResultsId);
+      if (projectId === undefined) {
+        const result = await reader.sessionResults.findFirst({
+          where: { id: write.sessionResultsId },
+          select: { id: true, session: { select: { projectId: true } } },
+        });
+        projectId = result?.session.projectId ?? null;
+        projectOfResult.set(write.sessionResultsId, projectId);
+      }
+    } else if (write.sessionId !== undefined) {
+      projectId = projectOfSession.get(write.sessionId);
+      if (projectId === undefined) {
+        const session = await reader.sessions.findUnique({
+          where: { id: write.sessionId },
+          select: { projectId: true },
+        });
+        projectId = session?.projectId ?? null;
+        projectOfSession.set(write.sessionId, projectId);
+      }
+    }
+    if (projectId == null) continue;
+
+    const refused = await findRefusedRestrictedResultField({
+      reader,
+      actor: { id: actor.id, access: actor.access },
+      projectId,
+      area: ApplicationArea.SessionsRestrictedFields,
+      submitted: [{ fieldId: write.fieldId, value: write.value }],
+      stored: write.stored
+        ? new Map([[write.fieldId, write.stored.value]])
+        : undefined,
+    });
+    if (refused) {
+      const error = new ORMError(
+        ORMErrorReason.REJECTED_BY_POLICY,
+        restrictedResultFieldMessage(refused)
+      );
+      error.model = "ResultFieldValues";
+      throw error;
+    }
+  }
+}

@@ -23,6 +23,7 @@ import { ensureTipTapJSON } from "~/utils/tiptapConversion";
 import { parseStepsCell } from "~/lib/utils/parseExportedSteps";
 import { aggregateMultiRowSteps } from "~/lib/utils/aggregateMultiRowSteps";
 import { withRequestRouting } from "~/lib/db/requestRouting";
+import { userMayCreateTags } from "~/lib/services/tagPermission";
 
 function parseTags(value: any): string[] {
   if (!value) return [];
@@ -208,6 +209,9 @@ const handlePOST = withAuditContext(async (request: NextRequest) => {
         });
 
         const enhancedDb = await enhanceWithAudit(user ?? undefined);
+        // Whether this user may create tags, asked the first time a new
+        // tag name is met.
+        let mayCreateTags: boolean | undefined;
 
         // Validate project access
         const project = await enhancedDb.projects.findFirst({
@@ -977,6 +981,13 @@ const handlePOST = withAuditContext(async (request: NextRequest) => {
                     isDeleted: false,
                   },
                 });
+
+                if (!tag) {
+                  // Creating a tag, or bringing a deleted one back, takes
+                  // Add/Edit on Tags; without it the name is left off.
+                  mayCreateTags ??= await userMayCreateTags(session.user.id);
+                  if (!mayCreateTags) continue;
+                }
 
                 if (!tag) {
                   // Check for soft-deleted tag with same name and restore it

@@ -8,6 +8,14 @@ import { resolveImportIssueKeys } from "~/lib/services/importIssueKeyResolution"
 import { POST } from "./route";
 
 // Mock dependencies
+// Creating a tag takes its own permission; allowed unless a test says otherwise.
+const tagMocks = vi.hoisted(() => ({
+  mayCreate: vi.fn(async (_userId: string) => true),
+}));
+vi.mock("~/lib/services/tagPermission", () => ({
+  userMayCreateTags: tagMocks.mayCreate,
+}));
+
 vi.mock("next-auth", () => ({
   getServerSession: vi.fn(),
 }));

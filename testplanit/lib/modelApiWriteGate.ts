@@ -14,13 +14,14 @@ export type ModelApiWriteRejection =
     }
   | {
       code: "COMPLETE_NOT_PERMITTED";
-      entityType: "RUN" | "SESSION";
+      entityType: "RUN" | "SESSION" | "MILESTONE";
       entityIds: number[];
     }
   | { code: "EDIT_WINDOW_EXPIRED" }
   | { code: "ID_CHANGE_NOT_PERMITTED" }
   | { code: "RUN_COMPLETED"; message: string }
-  | { code: "SENSITIVE_VALUE_MASKED"; message: string };
+  | { code: "SENSITIVE_VALUE_MASKED"; message: string }
+  | { code: "RESTRICTED_FIELD"; message: string };
 
 /**
  * The frame the model API route opens around its handler. While it is open,
@@ -37,8 +38,8 @@ export interface ModelApiWriteGate {
   actorUserId: string;
   actorAccess: string | null | undefined;
   /**
-   * Whether the user may close runs or sessions in a project, as
-   * `${area}:${projectId}` (area is TestRuns or Sessions). A project that is
+   * Whether the user may close runs, sessions or milestones in a project, as
+   * `${area}:${projectId}` (area is TestRuns, Sessions or Milestones). A project that is
    * not listed counts as no.
    */
   canCloseByProject: Map<string, boolean>;
@@ -47,6 +48,14 @@ export interface ModelApiWriteGate {
    * `${scope}:${projectId}:${stateId}`. The plugin skips the same lookup.
    */
   resolvedCreateStates: Set<string>;
+  /**
+   * The projects where the user has Add/Edit on a restricted-fields area, by
+   * area name (SessionsRestrictedFields, TestRunResultRestrictedFields). An
+   * area or a project that is not listed counts as no, and so does leaving
+   * this unset: the route fills it in when the request can reach a field
+   * value.
+   */
+  restrictedFieldProjects?: Map<string, ReadonlySet<number>>;
   /** Set by the plugin just before it aborts the write. */
   rejection?: ModelApiWriteRejection;
 }

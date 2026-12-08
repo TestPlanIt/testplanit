@@ -99,6 +99,19 @@ vi.mock("~/lib/services/completionAccess", () => ({
   resolveCanCloseForWrite: vi.fn(async () => new Map<string, boolean>()),
 }));
 
+vi.mock("~/lib/services/restrictedFieldAccess", async (importOriginal) => {
+  const actual =
+    await importOriginal<
+      typeof import("~/lib/services/restrictedFieldAccess")
+    >();
+  return {
+    ...actual,
+    // Which requests are asked about is the real rule; the answer is "in no
+    // project" unless a test says otherwise.
+    resolveRestrictedFieldProjects: vi.fn(async () => new Map()),
+  };
+});
+
 vi.mock("~/lib/services/dependencyGate", async (importOriginal) => {
   const actual =
     await importOriginal<typeof import("~/lib/services/dependencyGate")>();

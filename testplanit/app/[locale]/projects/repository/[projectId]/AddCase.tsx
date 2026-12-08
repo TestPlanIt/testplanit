@@ -618,6 +618,13 @@ export function AddCase({
   );
   const canEditRestricted = restrictedFieldsPermissions?.canAddEdit ?? false;
 
+  // A new case's data rows are a dataset, which takes the Datasets permission.
+  const { permissions: datasetPermissions } = useProjectPermissions(
+    numericProjectId,
+    ApplicationArea.Datasets
+  );
+  const canEditDatasets = datasetPermissions?.canAddEdit ?? false;
+
   const isSuperAdmin = session?.user?.access === "ADMIN";
   const showAddEditTagsPerm = canAddEditTags || isSuperAdmin;
   const canEditRestrictedPerm = canEditRestricted || isSuperAdmin; // NEW
@@ -1326,7 +1333,10 @@ export function AddCase({
               // array signals authored draft columns. Trimming +
               // undefined-when-empty live in `pickInlinePayload` so the
               // edge cases get unit-test coverage.
-              ...pickInlinePayload(inlineParameters, inlineDatasetRows),
+              ...pickInlinePayload(
+                inlineParameters,
+                canEditDatasets ? inlineDatasetRows : []
+              ),
             },
           ],
           fieldMappings: [],
@@ -1783,6 +1793,7 @@ export function AddCase({
                         setInlineDatasetRows(rows);
                       }}
                       testIdPrefix="addcase-inline-dataset"
+                      canEditRows={canEditDatasets}
                     />
                   </div>
                 </SheetContent>

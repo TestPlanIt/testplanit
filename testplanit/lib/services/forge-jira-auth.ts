@@ -15,7 +15,8 @@
  */
 
 import { baseDb as db } from "@/lib/db";
-import { IntegrationProvider } from "~/zenstack/models";
+import { ApplicationArea, IntegrationProvider } from "~/zenstack/models";
+import { userHasAreaPermission } from "~/lib/services/areaPermission";
 import { userHasProjectAccess } from "~/lib/services/projectAccess";
 import { createHmac, timingSafeEqual } from "crypto";
 
@@ -129,9 +130,26 @@ export async function forgeUserHasProjectAccess(
 }
 
 /**
+ * Whether `user` may add test cases to `projectId`: Add/Edit on the Test Case
+ * Repository, the permission the in-app import asks for.
+ */
+export async function forgeUserMayAddCases(
+  user: ForgeUser,
+  projectId: number
+): Promise<boolean> {
+  return userHasAreaPermission(
+    user.id,
+    projectId,
+    ApplicationArea.TestCaseRepository,
+    "canAddEdit"
+  );
+}
+
+/**
  * One-call gate for the Forge write endpoints: validate the API key, map the
- * forwarded Jira user, and (optionally) enforce project access. Returns a
- * discriminated result the route maps to a JSON response.
+ * forwarded Jira user, and (optionally) enforce project access. With
+ * `addsCases`, the user must also be allowed to add test cases to the project.
+ * Returns a discriminated result the route maps to a JSON response.
  */
 export type ForgeAuthResult =
   | { ok: true; integrationId: number; user: ForgeUser }
@@ -139,7 +157,7 @@ export type ForgeAuthResult =
 
 export async function authenticateForgeWrite(
   request: Request,
-  options?: { projectId?: number }
+  options?: { projectId?: number; addsCases?: boolean }
 ): Promise<ForgeAuthResult> {
   const integration = await authenticateForgeIntegration(
     request.headers.get("X-Forge-Api-Key")
@@ -173,6 +191,17 @@ export async function authenticateForgeWrite(
         ok: false,
         status: 403,
         error: "You don't have access to the selected TestPlanIt project.",
+      };
+    }
+    if (
+      options.addsCases &&
+      !(await forgeUserMayAddCases(user, options.projectId))
+    ) {
+      return {
+        ok: false,
+        status: 403,
+        error:
+          "You don't have permission to add test cases to the selected TestPlanIt project.",
       };
     }
   }

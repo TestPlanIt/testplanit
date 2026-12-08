@@ -42,6 +42,10 @@ type AuthCtx {
     // True when the list above is non-empty. Lets such a user read the
     // directory of active users, so they can add one to a project.
     managesProjectAccess          Boolean
+    // True when the user has Add/Edit on Tags, by their role or as a project
+    // administrator, in at least one project they can open. Tags are shared
+    // by every project, so creating one is not tied to a single project.
+    mayCreateTags                 Boolean
     // Collaborator scope for the User read policy: users sharing ≥1 of the
     // projects above, resolved alongside them in lib/authContext.ts.
     // Enumerable grants by id; default-access grants as class flags with
@@ -1731,8 +1735,16 @@ model Tags {
     @@deny('all', auth() == null)
     @@deny('all', auth().access == 'NONE')
     @@allow('all', auth().access == 'ADMIN')
-    @@allow('create,read,update', auth().access != null)
+    // Putting an existing tag on a case, run or session only writes the link,
+    // which needs the tag to be updatable, so update stays open; what a
+    // non-admin may change on the tag itself is held by the rules below.
+    @@allow('read,update', auth().access != null)
+    // Creating a tag takes Add/Edit on Tags in at least one project the user
+    // can open (tags are shared by every project).
+    @@allow('create', auth().mayCreateTags == true)
     @@deny('post-update', auth().access != 'ADMIN' && (name != before().name || (isDeleted && !before().isDeleted)))
+    // Bringing a deleted tag back is creating it again.
+    @@deny('post-update', auth().access != 'ADMIN' && auth().mayCreateTags != true && before().isDeleted && !isDeleted)
 }
 
 model Repositories {
@@ -5779,6 +5791,8 @@ enum ApplicationArea {
     Settings
     Alerts
     ProjectAccessControl
+    // Datasets and their rows, a parameterized test case's own rows included.
+    Datasets
 
 
     @@deny('all', auth() == null)
@@ -6444,7 +6458,7 @@ model DataSet {
     // per-user NO_ACCESS row, which is why the paired @@deny is gone.
     @@allow('read', projectId in auth().accessibleProjectIds)
 
-    // Create/update/delete access based on shared steps permissions
+    // Create/update/delete access based on the Datasets permission
     // Creating and editing take the area's Add/Edit permission, deleting
     // takes Delete. Moving a row to the trash is an update, so a holder of
     // either may update, and the two rules after these keep each to its
@@ -6453,123 +6467,123 @@ model DataSet {
         project.creator.id == auth().id ||
         projectId in auth().adminProjectIds ||
         project.userPermissions?[user.id == auth().id && accessType == 'SPECIFIC_ROLE' &&
-                                 role.rolePermissions?[area == 'SharedSteps' && canAddEdit]] ||
+                                 role.rolePermissions?[area == 'Datasets' && canAddEdit]] ||
         project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE' &&
-                                 auth().role.rolePermissions?[area == 'SharedSteps' && canAddEdit]] ||
+                                 auth().role.rolePermissions?[area == 'Datasets' && canAddEdit]] ||
         project.groupPermissions?[group.assignedUsers?[user.id == auth().id] && accessType == 'GLOBAL_ROLE' &&
-                                  auth().role != null && auth().role.rolePermissions?[area == 'SharedSteps' && canAddEdit]] ||
+                                  auth().role != null && auth().role.rolePermissions?[area == 'Datasets' && canAddEdit]] ||
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
         project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'SPECIFIC_ROLE' &&
-                                  role.rolePermissions?[area == 'SharedSteps' && canAddEdit]] ||
+                                  role.rolePermissions?[area == 'Datasets' && canAddEdit]] ||
     // Project default GLOBAL_ROLE - user's global role has permission
         (project.defaultAccessType == 'GLOBAL_ROLE' && auth().role != null && auth().access != 'NONE' &&
-         auth().role.rolePermissions?[area == 'SharedSteps' && canAddEdit]) ||
+         auth().role.rolePermissions?[area == 'Datasets' && canAddEdit]) ||
     // Project default SPECIFIC_ROLE - project's default role has permission
         (project.assignedUsers?[user.id == auth().id] &&
          project.defaultAccessType == 'SPECIFIC_ROLE' &&
-         project.defaultRole.rolePermissions?[area == 'SharedSteps' && canAddEdit]) ||
+         project.defaultRole.rolePermissions?[area == 'Datasets' && canAddEdit]) ||
     // Default access for all users (not just assigned)
         (project.defaultAccessType == 'SPECIFIC_ROLE' && auth().access != 'NONE' &&
-         project.defaultRole.rolePermissions?[area == 'SharedSteps' && canAddEdit])
+         project.defaultRole.rolePermissions?[area == 'Datasets' && canAddEdit])
     )
     @@allow('update',
         project.creator.id == auth().id ||
         projectId in auth().adminProjectIds ||
         project.userPermissions?[user.id == auth().id && accessType == 'SPECIFIC_ROLE' &&
-                                 role.rolePermissions?[area == 'SharedSteps' && (canAddEdit || canDelete)]] ||
+                                 role.rolePermissions?[area == 'Datasets' && (canAddEdit || canDelete)]] ||
         project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE' &&
-                                 auth().role.rolePermissions?[area == 'SharedSteps' && (canAddEdit || canDelete)]] ||
+                                 auth().role.rolePermissions?[area == 'Datasets' && (canAddEdit || canDelete)]] ||
         project.groupPermissions?[group.assignedUsers?[user.id == auth().id] && accessType == 'GLOBAL_ROLE' &&
-                                  auth().role != null && auth().role.rolePermissions?[area == 'SharedSteps' && (canAddEdit || canDelete)]] ||
+                                  auth().role != null && auth().role.rolePermissions?[area == 'Datasets' && (canAddEdit || canDelete)]] ||
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
         project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'SPECIFIC_ROLE' &&
-                                  role.rolePermissions?[area == 'SharedSteps' && (canAddEdit || canDelete)]] ||
+                                  role.rolePermissions?[area == 'Datasets' && (canAddEdit || canDelete)]] ||
     // Project default GLOBAL_ROLE - user's global role has permission
         (project.defaultAccessType == 'GLOBAL_ROLE' && auth().role != null && auth().access != 'NONE' &&
-         auth().role.rolePermissions?[area == 'SharedSteps' && (canAddEdit || canDelete)]) ||
+         auth().role.rolePermissions?[area == 'Datasets' && (canAddEdit || canDelete)]) ||
     // Project default SPECIFIC_ROLE - project's default role has permission
         (project.assignedUsers?[user.id == auth().id] &&
          project.defaultAccessType == 'SPECIFIC_ROLE' &&
-         project.defaultRole.rolePermissions?[area == 'SharedSteps' && (canAddEdit || canDelete)]) ||
+         project.defaultRole.rolePermissions?[area == 'Datasets' && (canAddEdit || canDelete)]) ||
     // Default access for all users (not just assigned)
         (project.defaultAccessType == 'SPECIFIC_ROLE' && auth().access != 'NONE' &&
-         project.defaultRole.rolePermissions?[area == 'SharedSteps' && (canAddEdit || canDelete)])
+         project.defaultRole.rolePermissions?[area == 'Datasets' && (canAddEdit || canDelete)])
     )
     @@allow('delete',
         project.creator.id == auth().id ||
         projectId in auth().adminProjectIds ||
         project.userPermissions?[user.id == auth().id && accessType == 'SPECIFIC_ROLE' &&
-                                 role.rolePermissions?[area == 'SharedSteps' && canDelete]] ||
+                                 role.rolePermissions?[area == 'Datasets' && canDelete]] ||
         project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE' &&
-                                 auth().role.rolePermissions?[area == 'SharedSteps' && canDelete]] ||
+                                 auth().role.rolePermissions?[area == 'Datasets' && canDelete]] ||
         project.groupPermissions?[group.assignedUsers?[user.id == auth().id] && accessType == 'GLOBAL_ROLE' &&
-                                  auth().role != null && auth().role.rolePermissions?[area == 'SharedSteps' && canDelete]] ||
+                                  auth().role != null && auth().role.rolePermissions?[area == 'Datasets' && canDelete]] ||
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
         project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'SPECIFIC_ROLE' &&
-                                  role.rolePermissions?[area == 'SharedSteps' && canDelete]] ||
+                                  role.rolePermissions?[area == 'Datasets' && canDelete]] ||
     // Project default GLOBAL_ROLE - user's global role has permission
         (project.defaultAccessType == 'GLOBAL_ROLE' && auth().role != null && auth().access != 'NONE' &&
-         auth().role.rolePermissions?[area == 'SharedSteps' && canDelete]) ||
+         auth().role.rolePermissions?[area == 'Datasets' && canDelete]) ||
     // Project default SPECIFIC_ROLE - project's default role has permission
         (project.assignedUsers?[user.id == auth().id] &&
          project.defaultAccessType == 'SPECIFIC_ROLE' &&
-         project.defaultRole.rolePermissions?[area == 'SharedSteps' && canDelete]) ||
+         project.defaultRole.rolePermissions?[area == 'Datasets' && canDelete]) ||
     // Default access for all users (not just assigned)
         (project.defaultAccessType == 'SPECIFIC_ROLE' && auth().access != 'NONE' &&
-         project.defaultRole.rolePermissions?[area == 'SharedSteps' && canDelete])
+         project.defaultRole.rolePermissions?[area == 'Datasets' && canDelete])
     )
     // A row may not end up in the trash without Delete...
     @@deny('post-update', auth().access != 'ADMIN' && isDeleted && !(
         project.creator.id == auth().id ||
         projectId in auth().adminProjectIds ||
         project.userPermissions?[user.id == auth().id && accessType == 'SPECIFIC_ROLE' &&
-                                 role.rolePermissions?[area == 'SharedSteps' && canDelete]] ||
+                                 role.rolePermissions?[area == 'Datasets' && canDelete]] ||
         project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE' &&
-                                 auth().role.rolePermissions?[area == 'SharedSteps' && canDelete]] ||
+                                 auth().role.rolePermissions?[area == 'Datasets' && canDelete]] ||
         project.groupPermissions?[group.assignedUsers?[user.id == auth().id] && accessType == 'GLOBAL_ROLE' &&
-                                  auth().role != null && auth().role.rolePermissions?[area == 'SharedSteps' && canDelete]] ||
+                                  auth().role != null && auth().role.rolePermissions?[area == 'Datasets' && canDelete]] ||
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
         project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'SPECIFIC_ROLE' &&
-                                  role.rolePermissions?[area == 'SharedSteps' && canDelete]] ||
+                                  role.rolePermissions?[area == 'Datasets' && canDelete]] ||
     // Project default GLOBAL_ROLE - user's global role has permission
         (project.defaultAccessType == 'GLOBAL_ROLE' && auth().role != null && auth().access != 'NONE' &&
-         auth().role.rolePermissions?[area == 'SharedSteps' && canDelete]) ||
+         auth().role.rolePermissions?[area == 'Datasets' && canDelete]) ||
     // Project default SPECIFIC_ROLE - project's default role has permission
         (project.assignedUsers?[user.id == auth().id] &&
          project.defaultAccessType == 'SPECIFIC_ROLE' &&
-         project.defaultRole.rolePermissions?[area == 'SharedSteps' && canDelete]) ||
+         project.defaultRole.rolePermissions?[area == 'Datasets' && canDelete]) ||
     // Default access for all users (not just assigned)
         (project.defaultAccessType == 'SPECIFIC_ROLE' && auth().access != 'NONE' &&
-         project.defaultRole.rolePermissions?[area == 'SharedSteps' && canDelete])
+         project.defaultRole.rolePermissions?[area == 'Datasets' && canDelete])
     ))
     // ...and may not be changed and left out of it without Add/Edit.
     @@deny('post-update', auth().access != 'ADMIN' && !isDeleted && !(
         project.creator.id == auth().id ||
         projectId in auth().adminProjectIds ||
         project.userPermissions?[user.id == auth().id && accessType == 'SPECIFIC_ROLE' &&
-                                 role.rolePermissions?[area == 'SharedSteps' && canAddEdit]] ||
+                                 role.rolePermissions?[area == 'Datasets' && canAddEdit]] ||
         project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE' &&
-                                 auth().role.rolePermissions?[area == 'SharedSteps' && canAddEdit]] ||
+                                 auth().role.rolePermissions?[area == 'Datasets' && canAddEdit]] ||
         project.groupPermissions?[group.assignedUsers?[user.id == auth().id] && accessType == 'GLOBAL_ROLE' &&
-                                  auth().role != null && auth().role.rolePermissions?[area == 'SharedSteps' && canAddEdit]] ||
+                                  auth().role != null && auth().role.rolePermissions?[area == 'Datasets' && canAddEdit]] ||
         project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
         project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
                                   accessType == 'SPECIFIC_ROLE' &&
-                                  role.rolePermissions?[area == 'SharedSteps' && canAddEdit]] ||
+                                  role.rolePermissions?[area == 'Datasets' && canAddEdit]] ||
     // Project default GLOBAL_ROLE - user's global role has permission
         (project.defaultAccessType == 'GLOBAL_ROLE' && auth().role != null && auth().access != 'NONE' &&
-         auth().role.rolePermissions?[area == 'SharedSteps' && canAddEdit]) ||
+         auth().role.rolePermissions?[area == 'Datasets' && canAddEdit]) ||
     // Project default SPECIFIC_ROLE - project's default role has permission
         (project.assignedUsers?[user.id == auth().id] &&
          project.defaultAccessType == 'SPECIFIC_ROLE' &&
-         project.defaultRole.rolePermissions?[area == 'SharedSteps' && canAddEdit]) ||
+         project.defaultRole.rolePermissions?[area == 'Datasets' && canAddEdit]) ||
     // Default access for all users (not just assigned)
         (project.defaultAccessType == 'SPECIFIC_ROLE' && auth().access != 'NONE' &&
-         project.defaultRole.rolePermissions?[area == 'SharedSteps' && canAddEdit])
+         project.defaultRole.rolePermissions?[area == 'Datasets' && canAddEdit])
     ))
 
     @@allow('all', auth().access == 'ADMIN')
@@ -6617,30 +6631,30 @@ model DataSetRow {
         dataSet.projectId in auth().accessibleProjectIds
     )
 
-    // Create/update/delete access based on shared steps permissions
+    // Create/update/delete access based on the Datasets permission
     @@allow('create,update,delete',
         dataSet.project.creator.id == auth().id ||
         dataSet.projectId in auth().adminProjectIds ||
         dataSet.project.userPermissions?[user.id == auth().id && accessType == 'SPECIFIC_ROLE' &&
-                                          role.rolePermissions?[area == 'SharedSteps' && canAddEdit]] ||
+                                          role.rolePermissions?[area == 'Datasets' && canAddEdit]] ||
         dataSet.project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE' &&
-                                 auth().role.rolePermissions?[area == 'SharedSteps' && canAddEdit]] ||
+                                 auth().role.rolePermissions?[area == 'Datasets' && canAddEdit]] ||
         dataSet.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] && accessType == 'GLOBAL_ROLE' &&
-                                  auth().role != null && auth().role.rolePermissions?[area == 'SharedSteps' && canAddEdit]] ||
+                                  auth().role != null && auth().role.rolePermissions?[area == 'Datasets' && canAddEdit]] ||
         dataSet.project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
         dataSet.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
                                           accessType == 'SPECIFIC_ROLE' &&
-                                          role.rolePermissions?[area == 'SharedSteps' && canAddEdit]] ||
+                                          role.rolePermissions?[area == 'Datasets' && canAddEdit]] ||
     // Project default GLOBAL_ROLE - user's global role has permission
         (dataSet.project.defaultAccessType == 'GLOBAL_ROLE' && auth().role != null && auth().access != 'NONE' &&
-         auth().role.rolePermissions?[area == 'SharedSteps' && canAddEdit]) ||
+         auth().role.rolePermissions?[area == 'Datasets' && canAddEdit]) ||
     // Project default SPECIFIC_ROLE - project's default role has permission
         (dataSet.project.assignedUsers?[user.id == auth().id] &&
          dataSet.project.defaultAccessType == 'SPECIFIC_ROLE' &&
-         dataSet.project.defaultRole.rolePermissions?[area == 'SharedSteps' && canAddEdit]) ||
+         dataSet.project.defaultRole.rolePermissions?[area == 'Datasets' && canAddEdit]) ||
     // Default access for all users (not just assigned)
         (dataSet.project.defaultAccessType == 'SPECIFIC_ROLE' && auth().access != 'NONE' &&
-         dataSet.project.defaultRole.rolePermissions?[area == 'SharedSteps' && canAddEdit])
+         dataSet.project.defaultRole.rolePermissions?[area == 'Datasets' && canAddEdit])
     )
 
     @@allow('all', auth().access == 'ADMIN')
@@ -6682,30 +6696,30 @@ model DataSetVersion {
         dataSet.projectId in auth().accessibleProjectIds
     )
 
-    // Create/update/delete access based on shared steps permissions (mirrors DataSet).
+    // Create/update/delete access based on the Datasets permission (mirrors DataSet).
     @@allow('create,update,delete',
         dataSet.project.creator.id == auth().id ||
         dataSet.projectId in auth().adminProjectIds ||
         dataSet.project.userPermissions?[user.id == auth().id && accessType == 'SPECIFIC_ROLE' &&
-                                          role.rolePermissions?[area == 'SharedSteps' && canAddEdit]] ||
+                                          role.rolePermissions?[area == 'Datasets' && canAddEdit]] ||
         dataSet.project.userPermissions?[user.id == auth().id && accessType == 'GLOBAL_ROLE' &&
-                                 auth().role.rolePermissions?[area == 'SharedSteps' && canAddEdit]] ||
+                                 auth().role.rolePermissions?[area == 'Datasets' && canAddEdit]] ||
         dataSet.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] && accessType == 'GLOBAL_ROLE' &&
-                                  auth().role != null && auth().role.rolePermissions?[area == 'SharedSteps' && canAddEdit]] ||
+                                  auth().role != null && auth().role.rolePermissions?[area == 'Datasets' && canAddEdit]] ||
         dataSet.project.assignedUsers?[user.id == auth().id && auth().access == 'PROJECTADMIN'] ||
         dataSet.project.groupPermissions?[group.assignedUsers?[user.id == auth().id] &&
                                           accessType == 'SPECIFIC_ROLE' &&
-                                          role.rolePermissions?[area == 'SharedSteps' && canAddEdit]] ||
+                                          role.rolePermissions?[area == 'Datasets' && canAddEdit]] ||
     // Project default GLOBAL_ROLE - user's global role has permission
         (dataSet.project.defaultAccessType == 'GLOBAL_ROLE' && auth().role != null && auth().access != 'NONE' &&
-         auth().role.rolePermissions?[area == 'SharedSteps' && canAddEdit]) ||
+         auth().role.rolePermissions?[area == 'Datasets' && canAddEdit]) ||
     // Project default SPECIFIC_ROLE - project's default role has permission
         (dataSet.project.assignedUsers?[user.id == auth().id] &&
          dataSet.project.defaultAccessType == 'SPECIFIC_ROLE' &&
-         dataSet.project.defaultRole.rolePermissions?[area == 'SharedSteps' && canAddEdit]) ||
+         dataSet.project.defaultRole.rolePermissions?[area == 'Datasets' && canAddEdit]) ||
     // Default access for all users (not just assigned)
         (dataSet.project.defaultAccessType == 'SPECIFIC_ROLE' && auth().access != 'NONE' &&
-         dataSet.project.defaultRole.rolePermissions?[area == 'SharedSteps' && canAddEdit])
+         dataSet.project.defaultRole.rolePermissions?[area == 'Datasets' && canAddEdit])
     )
 
     @@allow('all', auth().access == 'ADMIN')

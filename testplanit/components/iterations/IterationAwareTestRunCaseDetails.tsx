@@ -22,6 +22,7 @@ import { IterationSidebar } from "./IterationSidebar";
 import { IterationValuesStrip } from "./IterationValuesStrip";
 import { OverrideValuesDialog } from "./OverrideValuesDialog";
 import { useProjectPermissions } from "~/hooks/useProjectPermissions";
+import { ApplicationArea } from "~/zenstack/models";
 import type {
   IterationDTO,
   IterationMenuAction,
@@ -91,11 +92,16 @@ export function IterationAwareTestRunCaseDetails({
   const [bulkOpen, setBulkOpen] = useState(false);
   const [bulkIterationIds, setBulkIterationIds] = useState<number[]>([]);
 
-  // Conservative client-side default: only system ADMINs see sensitive
-  // plaintext in the dialog. Non-admin users get the redacted/disabled
-  // input. The server enforces the real RolePermission.canReadSensitive
-  // check at the audit boundary; this client toggle is purely UX.
+  // Whether this user may see sensitive values in the run's project: Read
+  // Sensitive on Test Run Result Restricted Fields in their role here. The
+  // server masks by the same rule; this only decides how the dialog shows
+  // what it was given.
+  const { permissions: restrictedResultPermissions } = useProjectPermissions(
+    innerProps.projectId,
+    ApplicationArea.TestRunResultRestrictedFields
+  );
   const viewerCanReadSensitive =
+    restrictedResultPermissions?.canReadSensitive ??
     (session?.user as { access?: string } | undefined)?.access === "ADMIN";
 
   // Iteration list — DO NOT include dataSetSnapshot here. The snapshot is

@@ -1,4 +1,3 @@
-import { ApplicationArea } from "~/zenstack/models";
 import { getServerSession } from "next-auth";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -7,6 +6,7 @@ import { baseDb } from "~/lib/db";
 import { buildIterationIssueBody } from "~/lib/services/iterationIssueBodyBuilder";
 import { authOptions } from "~/server/auth";
 import { withRequestRouting } from "~/lib/db/requestRouting";
+import { userCanReadSensitiveInProject } from "~/lib/services/sensitiveValuesAccess";
 
 /**
  * INT-05 — issue-body prefill endpoint.
@@ -33,29 +33,24 @@ import { withRequestRouting } from "~/lib/db/requestRouting";
  */
 
 async function resolveUserContext(
-  userId: string
+  userId: string,
+  projectId: number
 ): Promise<{ canReadSensitive: boolean; locale: string }> {
   const u = await baseDb.user.findUnique({
     where: { id: userId },
-    include: {
-      role: { include: { rolePermissions: true } },
+    select: {
       // locale lives on UserPreferences, not User (schema.zmodel:182).
       userPreferences: { select: { locale: true } },
     },
   });
   if (!u) return { canReadSensitive: false, locale: "en_US" };
-  // Iteration values surface as run results, so the gate is the existing
-  // `TestRunResultRestrictedFields` ApplicationArea's `canReadSensitive`
-  // grant — same area used by the matrix and iteration-matrix routes.
-  const canReadSensitive =
-    u.access === "ADMIN" ||
-    (Array.isArray(u.role?.rolePermissions)
-      ? u.role.rolePermissions.some(
-          (p: { area?: ApplicationArea; canReadSensitive?: boolean }) =>
-            p?.area === ApplicationArea.TestRunResultRestrictedFields &&
-            p?.canReadSensitive === true
-        )
-      : false);
+  // Iteration values surface as run results, so the gate is Read Sensitive
+  // on Test Run Result Restricted Fields, in the run's project.
+  const canReadSensitive = await userCanReadSensitiveInProject({
+    userId,
+    projectId,
+    area: "TestRunResultRestrictedFields",
+  });
   // Locale is a Prisma enum (en_US, es_ES, …). Coerce to string for the
   // server translator, which normalizes `en_US` → `en-US` internally.
   const raw = u.userPreferences?.locale;
@@ -102,14 +97,22 @@ async function handleGET(
         testRunId,
       },
     },
-    select: { id: true },
+    select: {
+      id: true,
+      testRunCase: {
+        select: { testRun: { select: { projectId: true } } },
+      },
+    },
   });
   if (!iteration) {
     return NextResponse.json({ error: "Iteration not found" }, { status: 404 });
   }
 
   const { canReadSensitive: viewerCanReadSensitive, locale } =
-    await resolveUserContext(session.user.id);
+    await resolveUserContext(
+      session.user.id,
+      iteration.testRunCase.testRun.projectId
+    );
 
   try {
     const body = await buildIterationIssueBody({

@@ -58,6 +58,10 @@ import {
 import { resolveCreateStateRemap } from "~/lib/services/reviewGate";
 import { resolveCanCloseForWrite } from "~/lib/services/completionAccess";
 import {
+  resolveRestrictedFieldProjects,
+  writeMayReachFieldValues,
+} from "~/lib/services/restrictedFieldAccess";
+import {
   assertResultEditWindowOpen,
   isEditWindowExpiredError,
 } from "~/lib/services/editWindow";
@@ -421,6 +425,11 @@ function writeGateRejectionResponse(
       return NextResponse.json(
         { error: { code: rejection.code, message: rejection.message } },
         { status: 422 }
+      );
+    case "RESTRICTED_FIELD":
+      return NextResponse.json(
+        { error: { code: rejection.code, message: rejection.message } },
+        { status: 403 }
       );
   }
 }
@@ -1213,6 +1222,13 @@ async function handleRequest(
               })
             : new Map(),
         resolvedCreateStates,
+        // Asked before the write for the same reason. A request that reaches
+        // a field value without this being set is refused by the plugin.
+        restrictedFieldProjects:
+          actorAccess !== "ADMIN" &&
+          writeMayReachFieldValues(params.path, deleteArgs ?? requestBody)
+            ? await resolveRestrictedFieldProjects(authenticatedUserId)
+            : undefined,
       };
     }
     if (bodyDecoded) {

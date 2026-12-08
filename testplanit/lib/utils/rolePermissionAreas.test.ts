@@ -19,7 +19,11 @@ describe("role permission areas", () => {
   it("ties Complete to Add/Edit on exactly the areas that have both switches", () => {
     const tied = grouped.filter(completeNeedsAddEdit);
     expect(tied.sort()).toEqual(
-      [ApplicationArea.Sessions, ApplicationArea.TestRuns].sort()
+      [
+        ApplicationArea.Milestones,
+        ApplicationArea.Sessions,
+        ApplicationArea.TestRuns,
+      ].sort()
     );
     for (const area of tied) {
       expect(permissionAppliesToArea("canClose", area)).toBe(true);

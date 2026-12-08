@@ -6,11 +6,8 @@ import { z, ZodError } from "zod/v4";
 import { getEnhancedDb } from "~/lib/auth/utils";
 import { isAccessPolicyError, isNotFoundError } from "~/lib/utils/errors";
 import { baseDb } from "~/lib/db";
-import {
-  canReadSensitiveValues,
-  withoutMaskedValues,
-  type SensitiveValuesViewer,
-} from "~/lib/services/parameterRedaction";
+import { withoutMaskedValues } from "~/lib/services/parameterRedaction";
+import { userCanReadSensitiveInProject } from "~/lib/services/sensitiveValuesAccess";
 import { isUniqueConstraintError } from "~/lib/utils/errors";
 import { authOptions } from "~/server/auth";
 import { withRequestRouting } from "~/lib/db/requestRouting";
@@ -115,10 +112,11 @@ async function handlePOST(
       );
     }
 
-    const maySeeSensitive = canReadSensitiveValues(
-      (db as unknown as { $auth?: SensitiveValuesViewer }).$auth,
-      "TestCaseRestrictedFields"
-    );
+    const maySeeSensitive = await userCanReadSensitiveInProject({
+      userId: session.user.id,
+      projectId: dataset.projectId,
+      area: "TestCaseRestrictedFields",
+    });
 
     // Compute-then-insert with retry. Aggregate + create is not atomic,
     // so two concurrent POSTs (e.g. a rapid double-click on "Add row")
@@ -243,10 +241,11 @@ async function handlePATCH(
         select: { valuesJson: true },
       });
       const current = (stored?.valuesJson ?? {}) as Record<string, unknown>;
-      const maySeeSensitive = canReadSensitiveValues(
-        (db as unknown as { $auth?: SensitiveValuesViewer }).$auth,
-        "TestCaseRestrictedFields"
-      );
+      const maySeeSensitive = await userCanReadSensitiveInProject({
+        userId: session.user.id,
+        projectId: dataset.projectId,
+        area: "TestCaseRestrictedFields",
+      });
       updateData.valuesJson = {
         ...current,
         ...(maySeeSensitive

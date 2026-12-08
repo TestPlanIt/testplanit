@@ -202,6 +202,11 @@ export interface ImportAuthor {
    * remapped to the last state before the gate.
    */
   access?: string | null;
+  /**
+   * False when the author may not create tags: names that match no existing
+   * tag are then left off the case. System writers leave it unset.
+   */
+  mayCreateTags?: boolean;
 }
 
 export function convertStepToTipTap(value: any) {
@@ -357,6 +362,16 @@ export async function persistGeneratedTestCases(
           }
         }
         for (const tagName of allTagNames) {
+          if (author.mayCreateTags === false) {
+            // Creating a tag takes Add/Edit on Tags; without it only the
+            // tags that already exist are put on the cases.
+            const existing = await tx.tags.findFirst({
+              where: { name: tagName, isDeleted: false },
+              select: { id: true },
+            });
+            if (existing) tagMap.set(tagName, existing.id);
+            continue;
+          }
           const tag = await tx.tags.upsert({
             where: { name: tagName },
             create: { name: tagName, isDeleted: false },

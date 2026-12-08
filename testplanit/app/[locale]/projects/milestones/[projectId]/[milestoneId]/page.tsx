@@ -132,7 +132,7 @@ export default function MilestoneDetailsPage() {
   const tGlobal = useTranslations();
   const tCommon = useTranslations("common");
 
-  const [isEditMode, setIsEditMode] = useState(shouldStartInEditMode);
+  const [editRequested, setIsEditMode] = useState(shouldStartInEditMode);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [wasDeleted, setWasDeleted] = useState(false);
@@ -214,6 +214,8 @@ export default function MilestoneDetailsPage() {
   const canCompleteSession = canCloseSessionPerm || isSuperAdmin;
   const canCompleteMilestonePerm =
     milestonePermissions?.canClose || isSuperAdmin;
+  // `?edit=true` asks for edit mode; only a user who may edit gets it.
+  const isEditMode = editRequested && showEditButtonPerm;
 
   // Create a simpler schema for the form
   const MilestoneFormSchema = z.object({
@@ -1442,6 +1444,7 @@ export default function MilestoneDetailsPage() {
                       )}
                       projectId={projectId}
                       milestoneId={milestoneId}
+                      canComplete={Boolean(canCompleteMilestonePerm)}
                     />
                   </div>
                 </div>

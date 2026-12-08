@@ -45,6 +45,8 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { z } from "zod/v4";
 import { emptyEditorContent } from "~/app/constants";
+import { useProjectPermissions } from "~/hooks/useProjectPermissions";
+import { ApplicationArea } from "~/zenstack/models";
 import { IconName } from "~/types/globals";
 import { isUniqueConstraintError } from "~/lib/utils/errors";
 
@@ -84,6 +86,13 @@ interface AddMilestoneProps {
 export function AddMilestone({ open, onClose }: AddMilestoneProps) {
   const { data: session } = useSession();
   const { projectId } = useParams();
+  // Creating a milestone as completed is completing it.
+  const { permissions: milestonePermissions } = useProjectPermissions(
+    Number(projectId),
+    ApplicationArea.Milestones
+  );
+  const canComplete =
+    milestonePermissions?.canClose ?? session?.user?.access === "ADMIN";
   const t = useTranslations();
 
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -495,6 +504,7 @@ export function AddMilestone({ open, onClose }: AddMilestoneProps) {
                         <Switch
                           checked={field.value}
                           onCheckedChange={field.onChange}
+                          disabled={!canComplete}
                         />
                       </FormControl>
                       <FormLabel className="flex items-center">

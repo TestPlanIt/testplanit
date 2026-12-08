@@ -44,6 +44,11 @@ import {
   rejectModelApiWrite,
   type ModelApiWriteGate,
 } from "~/lib/modelApiWriteGate";
+import {
+  comparableResultValue,
+  isBlankResultValue,
+  restrictedResultFieldMessage,
+} from "~/lib/restrictedFieldGuard";
 import type { TxClient } from "~/lib/zenstack";
 import type { ReviewEntityType } from "~/zenstack/models";
 
@@ -63,13 +68,40 @@ const STATE_CHECKED: Record<
   Sessions: { entityType: "SESSION", scope: "SESSIONS" },
 };
 
-const COMPLETION_CHECKED: Record<
-  string,
-  { entityType: "RUN" | "SESSION"; area: "TestRuns" | "Sessions" }
-> = {
+type CompletionChecked = {
+  entityType: "RUN" | "SESSION" | "MILESTONE";
+  area: "TestRuns" | "Sessions" | "Milestones";
+};
+
+const COMPLETION_CHECKED: Record<string, CompletionChecked> = {
   TestRuns: { entityType: "RUN", area: "TestRuns" },
   Sessions: { entityType: "SESSION", area: "Sessions" },
+  // Completing a milestone has its own route; this covers the completed flag
+  // written directly, which is also how a milestone is reopened.
+  Milestones: { entityType: "MILESTONE", area: "Milestones" },
 };
+
+/**
+ * The custom field values of results and sessions, with the table their
+ * fields are defined in. A restricted field's value takes its own permission
+ * to set, change or remove.
+ */
+const VALUE_CHECKED: Record<string, { fieldTable: string }> = {
+  ResultFieldValues: { fieldTable: '"ResultFields"' },
+  SessionFieldValues: { fieldTable: '"CaseFields"' },
+};
+
+/** The columns that say what a field value is and what it belongs to. */
+const VALUE_COLUMNS = [
+  "value",
+  "fieldId",
+  "sessionResultsId",
+  "testRunResultsId",
+  "sessionId",
+];
+
+const SESSION_FIELDS_AREA = "SessionsRestrictedFields";
+const RUN_RESULT_FIELDS_AREA = "TestRunResultRestrictedFields";
 
 const RESULT_MODEL = "TestRunResults";
 const STEP_RESULT_MODEL = "TestRunStepResults";
@@ -81,7 +113,8 @@ function isCheckedModel(model: string): boolean {
     model === RESULT_MODEL ||
     model === STEP_RESULT_MODEL ||
     STATE_CHECKED[model] !== undefined ||
-    COMPLETION_CHECKED[model] !== undefined
+    COMPLETION_CHECKED[model] !== undefined ||
+    VALUE_CHECKED[model] !== undefined
   );
 }
 
@@ -190,6 +223,9 @@ function updateIsChecked(
   if (COMPLETION_CHECKED[model] && columns.has("isCompleted")) return true;
   if (gate.actorAccess === ADMIN_ACCESS) return false;
   if (STATE_CHECKED[model] && columns.has("stateId")) return true;
+  if (VALUE_CHECKED[model]) {
+    return VALUE_COLUMNS.some((column) => columns.has(column));
+  }
   return model === RESULT_MODEL || model === STEP_RESULT_MODEL;
 }
 
@@ -198,6 +234,7 @@ function createIsChecked(gate: ModelApiWriteGate, model: string): boolean {
     COMPLETION_CHECKED[model] !== undefined ||
     (gate.actorAccess !== ADMIN_ACCESS &&
       (STATE_CHECKED[model] !== undefined ||
+        VALUE_CHECKED[model] !== undefined ||
         model === RESULT_MODEL ||
         model === STEP_RESULT_MODEL))
   );
@@ -208,6 +245,9 @@ const LOCKED_TABLES: Record<string, string> = {
   RepositoryCases: '"RepositoryCases"',
   TestRuns: '"TestRuns"',
   Sessions: '"Sessions"',
+  Milestones: '"Milestones"',
+  ResultFieldValues: '"ResultFieldValues"',
+  SessionFieldValues: '"SessionFieldValues"',
   [RESULT_MODEL]: '"TestRunResults"',
   [STEP_RESULT_MODEL]: '"TestRunStepResults"',
 };
@@ -296,7 +336,7 @@ async function loadReviewOffProjects(tx: Tx, projectIds: number[]) {
 
 function checkCompletion(
   gate: ModelApiWriteGate,
-  checked: { entityType: "RUN" | "SESSION"; area: "TestRuns" | "Sessions" },
+  checked: CompletionChecked,
   action: string,
   after: Row[],
   before: Map<unknown, Row>
@@ -333,6 +373,156 @@ function checkCompletion(
       entityType: checked.entityType,
       entityIds: denied,
     });
+  }
+}
+
+/** One field value before and after a write; one side is missing on a create or a delete. */
+type ValueChange = { before?: Row; after?: Row };
+
+/**
+ * Holds a restricted field's value to Add/Edit on the restricted-fields area
+ * of what the value belongs to: Sessions Restricted Fields for a session or
+ * a session result, Test Run Result Restricted Fields for a test run result.
+ *
+ * The forms send every field of the template, the restricted ones included,
+ * so a write that leaves a restricted field as it was passes: the stored
+ * value on an edit, the field's default or nothing on a new row. Setting
+ * another value, changing it, moving the row to another field or owner, and
+ * deleting a value that was set all take the permission.
+ */
+async function checkRestrictedValues(
+  gate: ModelApiWriteGate,
+  model: string,
+  changes: ValueChange[],
+  tx: Tx
+): Promise<void> {
+  const { fieldTable } = VALUE_CHECKED[model];
+  const moved = (change: ValueChange) =>
+    change.before !== undefined &&
+    change.after !== undefined &&
+    VALUE_COLUMNS.some(
+      (column) =>
+        column !== "value" &&
+        !sameValue(change.before?.[column], change.after?.[column])
+    );
+
+  const fieldIds = distinctNumbers(
+    changes.flatMap((change) => [change.before?.fieldId, change.after?.fieldId])
+  );
+  if (fieldIds.length === 0) return;
+  const fields = await tx.$queryRawUnsafe<
+    Array<{
+      id: number;
+      displayName: string;
+      defaultValue: string | null;
+      type: string | null;
+    }>
+  >(
+    `SELECT f.id, f."displayName", f."defaultValue", t.type
+       FROM ${fieldTable} f
+       LEFT JOIN "CaseFieldTypes" t ON t.id = f."typeId"
+      WHERE f."isRestricted" AND f.id = ANY($1::int[])`,
+    fieldIds
+  );
+  if (fields.length === 0) return;
+  const fieldById = new Map(fields.map((field) => [field.id, field]));
+
+  // A value that is set: neither blank nor the field's default.
+  const isSet = (row: Row | undefined) => {
+    const field = fieldById.get(Number(row?.fieldId));
+    if (!row || !field) return undefined;
+    const type = field.type ?? "";
+    const set =
+      !isBlankResultValue(type, row.value) &&
+      comparableResultValue(type, row.value) !==
+        comparableResultValue(type, field.defaultValue);
+    return set ? field : undefined;
+  };
+
+  // The rows whose owner has to allow the write, with the field refused.
+  const needed: Array<{ row: Row; displayName: string }> = [];
+  for (const change of changes) {
+    const { before, after } = change;
+    if (before && after && !moved(change)) {
+      const field = fieldById.get(Number(after.fieldId));
+      if (!field) continue;
+      const type = field.type ?? "";
+      if (
+        comparableResultValue(type, before.value) !==
+        comparableResultValue(type, after.value)
+      ) {
+        needed.push({ row: after, displayName: field.displayName });
+      }
+      continue;
+    }
+    // A new row, a deleted one, or one moved to another field or owner:
+    // what it takes away on one side and what it sets on the other.
+    for (const row of [before, after]) {
+      const field = isSet(row);
+      if (row && field) needed.push({ row, displayName: field.displayName });
+    }
+  }
+  if (needed.length === 0) return;
+
+  const idsOf = (column: string) =>
+    distinctNumbers(needed.map(({ row }) => row[column]));
+  const projectsBy = async (sql: string, ids: number[]) => {
+    if (ids.length === 0) return new Map<number, number>();
+    const rows = await tx.$queryRawUnsafe<
+      Array<{ id: number; projectId: number }>
+    >(sql, ids);
+    return new Map(rows.map((row) => [row.id, row.projectId]));
+  };
+  const projectOfSession = await projectsBy(
+    `SELECT id, "projectId" FROM "Sessions" WHERE id = ANY($1::int[])`,
+    idsOf("sessionId")
+  );
+  const projectOfSessionResult = await projectsBy(
+    `SELECT r.id, s."projectId"
+       FROM "SessionResults" r JOIN "Sessions" s ON s.id = r."sessionId"
+      WHERE r.id = ANY($1::int[])`,
+    idsOf("sessionResultsId")
+  );
+  const projectOfRunResult = await projectsBy(
+    `SELECT r.id, t."projectId"
+       FROM "TestRunResults" r JOIN "TestRuns" t ON t.id = r."testRunId"
+      WHERE r.id = ANY($1::int[])`,
+    idsOf("testRunResultsId")
+  );
+
+  const allowed = (area: string, projectId: number | undefined) =>
+    projectId !== undefined &&
+    gate.restrictedFieldProjects?.get(area)?.has(projectId) === true;
+  for (const { row, displayName } of needed) {
+    const owners: Array<[string, number | undefined]> = [];
+    const sessionId = numberOrNull(row.sessionId);
+    const sessionResultsId = numberOrNull(row.sessionResultsId);
+    const testRunResultsId = numberOrNull(row.testRunResultsId);
+    if (sessionId !== null) {
+      owners.push([SESSION_FIELDS_AREA, projectOfSession.get(sessionId)]);
+    }
+    if (sessionResultsId !== null) {
+      owners.push([
+        SESSION_FIELDS_AREA,
+        projectOfSessionResult.get(sessionResultsId),
+      ]);
+    }
+    if (testRunResultsId !== null) {
+      owners.push([
+        RUN_RESULT_FIELDS_AREA,
+        projectOfRunResult.get(testRunResultsId),
+      ]);
+    }
+    // A value that belongs to nothing known is nobody's to set here.
+    if (
+      owners.length === 0 ||
+      owners.some(([area, projectId]) => !allowed(area, projectId))
+    ) {
+      throw rejectModelApiWrite(gate, {
+        code: "RESTRICTED_FIELD",
+        message: restrictedResultFieldMessage(displayName),
+      });
+    }
   }
 }
 
@@ -753,6 +943,38 @@ export async function checkModelApiWrite(params: {
   if (model === STEP_RESULT_MODEL) {
     await checkStepResultEdits(gate, action, after, before, tx);
   }
+
+  if (VALUE_CHECKED[model]) {
+    await checkRestrictedValues(
+      gate,
+      model,
+      after.map((row) => ({
+        before: action === "update" ? before.get(row.id) : undefined,
+        after: row,
+      })),
+      tx
+    );
+  }
+}
+
+/**
+ * Deleting a restricted field's value clears it, which takes the same
+ * permission as setting it. Exported for the unit tests.
+ */
+export async function checkModelApiValueDelete(params: {
+  gate: ModelApiWriteGate;
+  model: string;
+  deleted: Row[];
+  tx: Tx;
+}): Promise<void> {
+  const { gate, model, deleted, tx } = params;
+  if (!VALUE_CHECKED[model] || gate.actorAccess === ADMIN_ACCESS) return;
+  await checkRestrictedValues(
+    gate,
+    model,
+    deleted.map((row) => ({ before: row })),
+    tx
+  );
 }
 
 export const writeGatePlugin = definePlugin(schema, {
@@ -770,6 +992,17 @@ export const writeGatePlugin = definePlugin(schema, {
         queryNode,
         loadBeforeMutationEntities,
       }) => {
+        if (action === "delete" && VALUE_CHECKED[model]) {
+          const frame = getModelApiWriteGate();
+          if (!frame || frame.actorAccess === ADMIN_ACCESS) return;
+          await checkModelApiValueDelete({
+            gate: frame,
+            model,
+            deleted: ((await loadBeforeMutationEntities()) ?? []) as Row[],
+            tx: client as unknown as Tx,
+          });
+          return;
+        }
         if (action !== "update" || !isCheckedModel(model)) return;
         const gate = getModelApiWriteGate();
         if (!gate) return;

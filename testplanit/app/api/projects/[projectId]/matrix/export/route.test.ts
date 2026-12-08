@@ -47,6 +47,15 @@ vi.mock("~/lib/matrix/matrixAggregation", async () => {
   };
 });
 
+// Whether the viewer may read sensitive values in the project is one shared
+// check; the route only passes its answer on.
+const sensitiveMocks = vi.hoisted(() => ({
+  canRead: vi.fn(async (_params: unknown) => false),
+}));
+vi.mock("~/lib/services/sensitiveValuesAccess", () => ({
+  userCanReadSensitiveInProject: sensitiveMocks.canRead,
+}));
+
 vi.mock("~/lib/db", () => ({
   baseDb: {
     user: { findUnique: (...args: unknown[]) => userFindUniqueMock(...args) },
@@ -142,6 +151,7 @@ function buildHappyAxes() {
 describe("GET /api/projects/[projectId]/matrix/export", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    sensitiveMocks.canRead.mockResolvedValue(false);
     userFindUniqueMock.mockResolvedValue({
       id: "u1",
       access: "USER",
@@ -279,20 +289,20 @@ describe("GET /api/projects/[projectId]/matrix/export", () => {
     }
   });
 
-  it("derives viewerCanReadSensitive=true for an ADMIN", async () => {
+  it("passes on the answer for the viewer's role in THIS project", async () => {
     (getServerSession as any).mockResolvedValue(mockSession);
     projectsFindFirstMock.mockResolvedValue({ id: 42 });
-    userFindUniqueMock.mockResolvedValue({
-      id: "u1",
-      access: "ADMIN",
-      role: null,
-    });
     runMatrixAggregationMock.mockResolvedValue(buildHappyAxes());
+    sensitiveMocks.canRead.mockResolvedValueOnce(true);
 
     const [req, ctx] = buildGet("42");
     await GET(req, ctx);
-    const args = runMatrixAggregationMock.mock.calls[0];
-    expect(args[3]).toBe(true);
+    expect(runMatrixAggregationMock.mock.calls[0][3]).toBe(true);
+    expect(sensitiveMocks.canRead).toHaveBeenCalledWith({
+      userId: mockSession.user.id,
+      projectId: 42,
+      area: "TestRunResultRestrictedFields",
+    });
   });
 
   it("parses repeated query params into the right filter shape", async () => {

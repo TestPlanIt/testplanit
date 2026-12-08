@@ -1,4 +1,3 @@
-import { ApplicationArea } from "~/zenstack/models";
 import { JsonNull } from "@zenstackhq/orm";
 import type { JsonValue } from "@zenstackhq/orm";
 import { getServerSession } from "next-auth";
@@ -25,6 +24,7 @@ import {
 import { authOptions } from "~/server/auth";
 import { withRequestRouting } from "~/lib/db/requestRouting";
 import { completionStamp } from "~/utils/untestedStatus";
+import { userCanReadSensitiveInProject } from "~/lib/services/sensitiveValuesAccess";
 
 /**
  * Phase 3 Wave 5 (Task 13) — Bulk-apply-status endpoint for parameterized
@@ -64,21 +64,15 @@ const bodySchema = z.object({
  * used by the iteration-matrix, iteration-values, submit-result, and
  * issue-body routes. System admins always pass.
  */
-async function resolveCanReadSensitive(userId: string): Promise<boolean> {
-  const u = await baseDb.user.findUnique({
-    where: { id: userId },
-    include: { role: { include: { rolePermissions: true } } },
+async function resolveCanReadSensitive(
+  userId: string,
+  projectId: number
+): Promise<boolean> {
+  return userCanReadSensitiveInProject({
+    userId,
+    projectId,
+    area: "TestRunResultRestrictedFields",
   });
-  if (!u) return false;
-  if (u.access === "ADMIN") return true;
-  const perms = u.role?.rolePermissions ?? [];
-  return Array.isArray(perms)
-    ? perms.some(
-        (p: { area?: ApplicationArea; canReadSensitive?: boolean }) =>
-          p?.area === ApplicationArea.TestRunResultRestrictedFields &&
-          p?.canReadSensitive === true
-      )
-    : false;
 }
 
 function parseAuditSchema(value: unknown): ParameterSchemaEntry[] {
@@ -224,7 +218,8 @@ const handlePOST = withAuditContext(
       });
       const auditSchema = parseAuditSchema(snapshot?.parametersJson);
       const viewerCanReadSensitive = await resolveCanReadSensitive(
-        session.user.id
+        session.user.id,
+        runCase.testRun.projectId
       );
 
       // Carry executedById; the user is already validated by getEnhancedDb.

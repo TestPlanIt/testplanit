@@ -1,3 +1,4 @@
+import { ORMError, ORMErrorReason } from "@zenstackhq/orm";
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -91,6 +92,29 @@ describe("POST /api/repository/cases/[caseId]/dataset", () => {
         metadata: { isShared: false, ownerCaseId: 7 },
       })
     );
+  });
+
+  it("answers 403, not 500, when the access rules refuse the create", async () => {
+    (getServerSession as any).mockResolvedValue(session);
+    mocks.repositoryCasesFindFirst.mockResolvedValue({
+      id: 7,
+      projectId: 42,
+      name: "Login",
+    });
+    mocks.dataSetFindFirst.mockResolvedValue(null);
+    mocks.dataSetCreate.mockRejectedValue(
+      new ORMError(
+        ORMErrorReason.REJECTED_BY_POLICY,
+        "operation is rejected by access policies"
+      )
+    );
+
+    const [req, ctx] = buildPost("7");
+    const res = await POST(req, ctx);
+
+    expect(res.status).toBe(403);
+    expect(await res.json()).toMatchObject({ code: "FORBIDDEN" });
+    expect(mocks.captureAuditEvent).not.toHaveBeenCalled();
   });
 
   it("does not audit (or create) when a dataset is already attached", async () => {

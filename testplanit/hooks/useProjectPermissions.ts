@@ -8,6 +8,11 @@ export type AreaPermissions = {
   canAddEdit: boolean;
   canDelete: boolean;
   canClose: boolean;
+  /**
+   * Whether the user may see sensitive values in this project. Answered only
+   * for the two Restricted Fields areas, when one of them is asked for.
+   */
+  canReadSensitive?: boolean;
 };
 
 // Type for permissions across all areas (if area is not specified)

@@ -40,6 +40,15 @@ vi.mock("~/lib/db", () => ({
   },
 }));
 
+// Restricted result fields: nothing is refused unless a test says so.
+const restrictedMocks = vi.hoisted(() => ({
+  findRefused: vi.fn(async (): Promise<string | null> => null),
+}));
+vi.mock("~/lib/restrictedFieldGuard", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~/lib/restrictedFieldGuard")>()),
+  findRefusedRestrictedResultField: restrictedMocks.findRefused,
+}));
+
 vi.mock("~/services/repositoryCaseSync", () => ({
   syncRepositoryCaseToElasticsearch: vi.fn().mockResolvedValue(true),
 }));
@@ -1220,6 +1229,32 @@ describe("Submit Result API Route", () => {
       expect(txMocks.resultFieldValues.createMany).toHaveBeenCalledWith({
         data: [{ fieldId: 100, value: "High", testRunResultsId: 999 }],
       });
+    });
+
+    it("refuses a restricted field the user may not set, before anything is written", async () => {
+      restrictedMocks.findRefused.mockResolvedValueOnce("Severity");
+
+      const response = await POST(
+        createRequest({
+          ...validBody,
+          fieldValues: [{ fieldId: 100, value: "High" }],
+        })
+      );
+
+      expect(response.status).toBe(403);
+      expect(await response.json()).toEqual({
+        error:
+          "Result field 'Severity' is restricted; you do not have permission to change it.",
+        code: "RESTRICTED_FIELD",
+      });
+      expect(restrictedMocks.findRefused).toHaveBeenCalledWith(
+        expect.objectContaining({
+          actor: { id: "user-1", access: "USER" },
+          area: "TestRunResultRestrictedFields",
+          submitted: [{ fieldId: 100, value: "High" }],
+        })
+      );
+      expect(txMocks.resultFieldValues.createMany).not.toHaveBeenCalled();
     });
 
     it("does not enforce when the template has no required fields", async () => {

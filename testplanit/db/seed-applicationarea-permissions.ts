@@ -89,6 +89,11 @@ export const getComprehensiveRolePermissions = () => {
         canDelete: true,
         canClose: true,
       },
+      [ApplicationArea.Datasets]: {
+        canAddEdit: true,
+        canDelete: true,
+        canClose: true,
+      },
       [ApplicationArea.Issues]: {
         canAddEdit: true,
         canDelete: true,
@@ -194,6 +199,11 @@ export const getComprehensiveRolePermissions = () => {
         canClose: false,
       },
       [ApplicationArea.SharedSteps]: {
+        canAddEdit: true,
+        canDelete: false,
+        canClose: false,
+      },
+      [ApplicationArea.Datasets]: {
         canAddEdit: true,
         canDelete: false,
         canClose: false,
@@ -307,6 +317,11 @@ export const getComprehensiveRolePermissions = () => {
         canDelete: false,
         canClose: false,
       },
+      [ApplicationArea.Datasets]: {
+        canAddEdit: true,
+        canDelete: false,
+        canClose: false,
+      },
       [ApplicationArea.Issues]: {
         canAddEdit: true,
         canDelete: false,
@@ -412,6 +427,11 @@ export const getComprehensiveRolePermissions = () => {
         canClose: false,
       },
       [ApplicationArea.SharedSteps]: {
+        canAddEdit: false,
+        canDelete: false,
+        canClose: false,
+      },
+      [ApplicationArea.Datasets]: {
         canAddEdit: false,
         canDelete: false,
         canClose: false,
@@ -522,6 +542,11 @@ export const getComprehensiveRolePermissions = () => {
         canClose: false,
       },
       [ApplicationArea.SharedSteps]: {
+        canAddEdit: false,
+        canDelete: false,
+        canClose: false,
+      },
+      [ApplicationArea.Datasets]: {
         canAddEdit: false,
         canDelete: false,
         canClose: false,

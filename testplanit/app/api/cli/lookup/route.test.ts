@@ -2,6 +2,14 @@ import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // Mock dependencies BEFORE importing the route handler.
+// Creating a tag takes its own permission; allowed unless a test says otherwise.
+const tagMocks = vi.hoisted(() => ({
+  mayCreate: vi.fn(async (_userId: string) => true),
+}));
+vi.mock("~/lib/services/tagPermission", () => ({
+  userMayCreateTags: tagMocks.mayCreate,
+}));
+
 vi.mock("~/server/auth", () => ({
   getServerAuthSession: vi.fn(),
 }));
@@ -175,6 +183,32 @@ describe("CLI lookup route — tags and read-only tokens", () => {
     expect(resolveTagByName).toHaveBeenCalledWith("smoke", {
       createIfMissing: true,
     });
+  });
+
+  it("refuses to create a tag for a user without Add/Edit on Tags, and still finds an existing one", async () => {
+    tokenCaller([]);
+    tagMocks.mayCreate.mockResolvedValueOnce(false);
+    (resolveTagByName as any).mockResolvedValue(null);
+
+    const refused = await POST(
+      createMockRequest({ type: "tag", name: "smoke", createIfMissing: true })
+    );
+    expect(refused.status).toBe(403);
+    expect((await refused.json()).code).toBe("PERMISSION_DENIED");
+    expect(resolveTagByName).toHaveBeenCalledWith("smoke", {
+      createIfMissing: false,
+    });
+
+    tagMocks.mayCreate.mockResolvedValueOnce(false);
+    (resolveTagByName as any).mockResolvedValue({
+      id: 3,
+      name: "smoke",
+      created: false,
+    });
+    const found = await POST(
+      createMockRequest({ type: "tag", name: "smoke", createIfMissing: true })
+    );
+    expect(found.status).toBe(200);
   });
 
   it("never creates a tag for a read-only token", async () => {

@@ -8158,6 +8158,7 @@
       "SessionResults": "Session Results",
       "Tags": "Tags",
       "SharedSteps": "Shared Steps",
+      "Datasets": "Datasets",
       "Issues": "Issues",
       "Reporting": "Reporting",
       "Settings": "Project Administration",
@@ -8413,12 +8414,13 @@
         "canDelete": "## Delete\nLets this role delete in the application area. The help on each row says exactly what that covers.",
         "canClose": "## Close\nIndicates whether this role can close the related application area.",
         "canApprove": "## Approve\nIndicates whether this role can approve review requests for the related application area. Applies only to Test Case Repository, Test Runs, and Sessions.",
-        "canReadSensitive": "## Read sensitive\nIndicates whether this role can view sensitive parameter values when reading restricted-fields data. Without this grant, sensitive values render as ●●●●●● in dataset rows and iteration cells, and as [REDACTED] in issue-prefill bodies and CSV exports. Applies only to Test Case Restricted Fields and Test Run Result Restricted Fields. It is read from the user's global role; a role given on a single project does not grant it, and project administrators do not get it automatically."
+        "canReadSensitive": "## Read sensitive\nIndicates whether this role can view sensitive parameter values when reading restricted-fields data. Without this grant, sensitive values render as ●●●●●● in dataset rows and iteration cells, and as [REDACTED] in issue-prefill bodies and CSV exports. Applies only to Test Case Restricted Fields and Test Run Result Restricted Fields. It follows the role that applies to the user in the project being viewed, so a user can see sensitive values in one project and not in another. Project administrators do not get it automatically."
       },
       "areas": {
         "TestCaseRepository": "## Test Case Repository\n- **Add/Edit**: create, edit, copy and move test cases and folders, including a case's steps, field values, tags, links and issues. Also import or generate cases and request a review of a case.\n- **Delete**: delete test cases from the repository.\n- **Approve**: can be chosen as a reviewer for test cases and decide their review requests. Project administrators need it too.",
         "TestCaseRestrictedFields": "## Test Case Restricted Fields\n- **Add/Edit**: change the value of case fields marked Restricted. Without it those fields are read-only.\n- **Read Sensitive**: see the real values of sensitive parameters in a case's dataset; otherwise they are masked. It is read from the user's global role; a role given on a single project does not grant it.",
-        "SharedSteps": "## Shared Steps\n- **Add/Edit**: create and edit shared step groups and their steps, and the datasets of parameterized test cases, a case's own parameter rows included.\n- **Delete**: delete shared step groups, their steps and shared datasets.\n\nEither one shows the Shared Steps page in the project menu.",
+        "SharedSteps": "## Shared Steps\n- **Add/Edit**: create and edit shared step groups and their steps.\n- **Delete**: delete shared step groups and their steps.\n\nEither one shows the Shared Steps page in the project menu.",
+        "Datasets": "## Datasets\n- **Add/Edit**: create and edit datasets and their rows: shared datasets, and the data rows of a parameterized test case.\n- **Delete**: delete a shared dataset.",
         "Tags": "## Tags\n- **Add/Edit**: create a new tag while tagging an item.\n\nPutting existing tags on an item needs Add/Edit on that item's own area. Renaming and deleting tags is for system administrators.",
         "TestRuns": "## Test Runs\n- **Add/Edit**: create and edit test runs, add and assign cases, lock a run's composition, import automated results, link issues, and request a review of a run.\n- **Delete**: delete test runs.\n- **Complete**: complete a test run.\n- **Approve**: can be chosen as a reviewer for test runs and decide their review requests. Project administrators need it too.\n\nA run's creator can always edit and delete their own run.",
         "ClosedTestRuns": "## Closed Test Runs\n- **Delete**: delete a completed test run from its own page.",
@@ -8430,7 +8432,7 @@
         "ClosedSessions": "## Closed Sessions\n- **Delete**: delete a completed session from its own page.",
         "SessionResults": "## Session Results\n- **Add/Edit**: add and edit results in a session and link issues to them.\n- **Delete**: delete a result while the session is open.\n\nThe author of a result can always edit and delete their own.",
         "SessionsRestrictedFields": "## Sessions Restricted Fields\n- **Add/Edit**: fill in result fields marked Restricted when recording or editing a session result.",
-        "Milestones": "## Milestones\n- **Add/Edit**: create and edit milestones, and link or unlink issues on a milestone.\n- **Delete**: delete a milestone.\n\nCompleting a milestone is for project administrators.",
+        "Milestones": "## Milestones\n- **Add/Edit**: create and edit milestones, and link or unlink issues on a milestone.\n- **Delete**: delete a milestone.\n- **Complete**: complete or reopen a milestone. Complete needs Add/Edit as well.",
         "Documentation": "## Documentation\n- **Add/Edit**: edit the project's Documentation page.\n\nEveryone with access to the project can read it.",
         "Issues": "## Issues\n- **Add/Edit**: restore an issue you deleted from your Trash.\n\nCreating an issue or linking one does not use this area: it needs Add/Edit on the item the issue is attached to, such as a test case, a run, a session or a result.",
         "Reporting": "## Reporting\n- **Add/Edit**: open the project's Reports page, save or share a frozen report, capture requirement traceability snapshots, and generate the Automation Candidates report.\n- **Delete**: delete saved traceability and Automation Candidates snapshots. It also opens the Reports page.",

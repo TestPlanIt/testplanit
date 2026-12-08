@@ -90,10 +90,10 @@ export function SharedDatasetEditor({
   const [selectedVersion, setSelectedVersion] =
     useState<SelectedVersion>("current");
   const [pendingRows, setPendingRows] = useState<DatasetTabRow[] | null>(null);
-  // Datasets are written under the Shared Steps area. A viewer without
-  // Add/Edit there gets a read-only grid and no Save, not a refused save.
+  // Datasets take the Datasets permission. A viewer without Add/Edit there
+  // gets a read-only grid and no Save, not a refused save.
   const { permissions: datasetPermissions, isLoading: datasetPermsLoading } =
-    useProjectPermissions(projectId, ApplicationArea.SharedSteps);
+    useProjectPermissions(projectId, ApplicationArea.Datasets);
   const canEditDataset =
     datasetPermsLoading || datasetPermissions?.canAddEdit === true;
   const [pendingParameters, setPendingParameters] = useState<

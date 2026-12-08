@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   authenticateForgeWrite,
   forgeUserHasProjectAccess,
+  forgeUserMayAddCases,
   FORGE_CORS_HEADERS,
   type ForgeUser,
 } from "@/lib/services/forge-jira-auth";
@@ -22,12 +23,20 @@ function projectKeyFromIssueKey(issueKey: string | null): string | null {
   return dash > 0 ? issueKey.slice(0, dash) : issueKey;
 }
 
-async function accessibleProjects(
+/**
+ * The projects the user could save generated cases into: the ones they can
+ * open and may add test cases to. The panel offers generation only for these.
+ */
+async function usableProjects(
   user: ForgeUser,
   projects: GenerationProject[]
 ): Promise<GenerationProject[]> {
   const checks = await Promise.all(
-    projects.map((p) => forgeUserHasProjectAccess(user, p.id))
+    projects.map(
+      async (p) =>
+        (await forgeUserHasProjectAccess(user, p.id)) &&
+        (await forgeUserMayAddCases(user, p.id))
+    )
   );
   return projects.filter((_, i) => checks[i]);
 }
@@ -51,7 +60,7 @@ async function handleGET(request: NextRequest) {
       auth.integrationId,
       projectKeyFromIssueKey(issueKey)
     );
-    const projects = await accessibleProjects(auth.user, all);
+    const projects = await usableProjects(auth.user, all);
 
     if (projects.length === 0) {
       return NextResponse.json(
@@ -65,8 +74,8 @@ async function handleGET(request: NextRequest) {
       );
     }
 
-    // Resolve the selected project: explicit param (if accessible) → the
-    // issue's mapped project → first accessible project.
+    // Resolve the selected project: explicit param (if usable) → the
+    // issue's mapped project → first usable project.
     const requestedId = projectIdParam ? Number(projectIdParam) : NaN;
     const selected =
       (Number.isFinite(requestedId) &&

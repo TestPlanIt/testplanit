@@ -9,9 +9,10 @@ import { withRequestRouting } from "~/lib/db/requestRouting";
 /**
  * Mint a short-lived token the panel uses to stream generation directly from
  * the browser (bypassing Forge's 25s function limit). Authenticated by the
- * forge API key + forwarded Jira user, with project access enforced. The token
- * is bound to the resolved user/integration/project/issue, so the streaming
- * endpoint needs nothing else from the browser.
+ * forge API key + forwarded Jira user, with project access and the permission
+ * to add test cases enforced, so nothing is generated that the user could not
+ * import. The token is bound to the resolved user/integration/project/issue,
+ * so the streaming endpoint needs nothing else from the browser.
  */
 async function handlePOST(request: NextRequest) {
   let body: { projectId?: number; issueKey?: string; issueId?: string };
@@ -32,7 +33,10 @@ async function handlePOST(request: NextRequest) {
     );
   }
 
-  const auth = await authenticateForgeWrite(request, { projectId });
+  const auth = await authenticateForgeWrite(request, {
+    projectId,
+    addsCases: true,
+  });
   if (!auth.ok) {
     return NextResponse.json(
       { error: auth.error },

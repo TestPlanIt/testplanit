@@ -71,6 +71,8 @@ export interface InlineDatasetEditorProps {
     rows: InlineDatasetRow[];
   }) => void;
   testIdPrefix?: string;
+  /** False leaves out the data rows; parameters stay editable. */
+  canEditRows?: boolean;
 }
 
 const TYPES: InlineParameterType[] = ["STRING", "INTEGER", "BOOLEAN", "SELECT"];
@@ -80,6 +82,7 @@ export function InlineDatasetEditor({
   rows,
   onChange,
   testIdPrefix = "inline-dataset",
+  canEditRows = true,
 }: InlineDatasetEditorProps) {
   const t = useTranslations("parameters");
   const tCommon = useTranslations("common");
@@ -316,127 +319,131 @@ export function InlineDatasetEditor({
         )}
       </section>
 
-      <section className="space-y-2">
-        <div className="flex items-center justify-between">
-          <Label className="text-sm font-medium">{t("tabDataset")}</Label>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={addRow}
-            disabled={parameters.length === 0}
-            data-testid={`${testIdPrefix}-add-row`}
-          >
-            <Plus className="me-1 h-3.5 w-3.5" />
-            {t("datasetAddRow")}
-          </Button>
-        </div>
-        {parameters.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            {t("tabDatasetDisabledTooltip")}
-          </p>
-        ) : rows.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            {t("datasetEmptyHeading")}
-          </p>
-        ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="w-[20%]">
-                  {tCommon("fields.options.label")}
-                </TableHead>
-                {parameters.map((p, i) => (
-                  <TableHead key={`${p.name}-${i}`}>{p.name || "—"}</TableHead>
-                ))}
-                <TableHead className="w-auto" />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.map((row, rowIdx) => (
-                <TableRow
-                  key={rowIdx}
-                  data-testid={`${testIdPrefix}-dataset-row-${rowIdx}`}
-                >
-                  <TableCell>
-                    <Input
-                      value={row.label ?? ""}
-                      onChange={(e) => updateRowLabel(rowIdx, e.target.value)}
-                      data-testid={`${testIdPrefix}-row-label-${rowIdx}`}
-                    />
-                  </TableCell>
-                  {parameters.map((p, colIdx) => {
-                    const raw = row.values[p.name];
-                    const cellTestId = `${testIdPrefix}-row-${rowIdx}-col-${colIdx}`;
-                    if (p.type === "BOOLEAN") {
-                      return (
-                        <TableCell key={`${p.name}-${colIdx}`}>
-                          <Switch
-                            checked={raw === true}
-                            onCheckedChange={(checked) =>
-                              updateRowValue(rowIdx, p.name, checked)
-                            }
-                            aria-label={p.name}
-                            data-testid={cellTestId}
-                          />
-                        </TableCell>
-                      );
-                    }
-                    if (p.type === "INTEGER") {
+      {canEditRows && (
+        <section className="space-y-2">
+          <div className="flex items-center justify-between">
+            <Label className="text-sm font-medium">{t("tabDataset")}</Label>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={addRow}
+              disabled={parameters.length === 0}
+              data-testid={`${testIdPrefix}-add-row`}
+            >
+              <Plus className="me-1 h-3.5 w-3.5" />
+              {t("datasetAddRow")}
+            </Button>
+          </div>
+          {parameters.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              {t("tabDatasetDisabledTooltip")}
+            </p>
+          ) : rows.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              {t("datasetEmptyHeading")}
+            </p>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="w-[20%]">
+                    {tCommon("fields.options.label")}
+                  </TableHead>
+                  {parameters.map((p, i) => (
+                    <TableHead key={`${p.name}-${i}`}>
+                      {p.name || "—"}
+                    </TableHead>
+                  ))}
+                  <TableHead className="w-auto" />
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {rows.map((row, rowIdx) => (
+                  <TableRow
+                    key={rowIdx}
+                    data-testid={`${testIdPrefix}-dataset-row-${rowIdx}`}
+                  >
+                    <TableCell>
+                      <Input
+                        value={row.label ?? ""}
+                        onChange={(e) => updateRowLabel(rowIdx, e.target.value)}
+                        data-testid={`${testIdPrefix}-row-label-${rowIdx}`}
+                      />
+                    </TableCell>
+                    {parameters.map((p, colIdx) => {
+                      const raw = row.values[p.name];
+                      const cellTestId = `${testIdPrefix}-row-${rowIdx}-col-${colIdx}`;
+                      if (p.type === "BOOLEAN") {
+                        return (
+                          <TableCell key={`${p.name}-${colIdx}`}>
+                            <Switch
+                              checked={raw === true}
+                              onCheckedChange={(checked) =>
+                                updateRowValue(rowIdx, p.name, checked)
+                              }
+                              aria-label={p.name}
+                              data-testid={cellTestId}
+                            />
+                          </TableCell>
+                        );
+                      }
+                      if (p.type === "INTEGER") {
+                        return (
+                          <TableCell key={`${p.name}-${colIdx}`}>
+                            <Input
+                              type="number"
+                              inputMode="numeric"
+                              value={raw == null ? "" : String(raw)}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                if (val === "") {
+                                  updateRowValue(rowIdx, p.name, "");
+                                } else {
+                                  const parsed = Number(val);
+                                  updateRowValue(
+                                    rowIdx,
+                                    p.name,
+                                    Number.isFinite(parsed) ? parsed : val
+                                  );
+                                }
+                              }}
+                              data-testid={cellTestId}
+                            />
+                          </TableCell>
+                        );
+                      }
                       return (
                         <TableCell key={`${p.name}-${colIdx}`}>
                           <Input
-                            type="number"
-                            inputMode="numeric"
                             value={raw == null ? "" : String(raw)}
-                            onChange={(e) => {
-                              const val = e.target.value;
-                              if (val === "") {
-                                updateRowValue(rowIdx, p.name, "");
-                              } else {
-                                const parsed = Number(val);
-                                updateRowValue(
-                                  rowIdx,
-                                  p.name,
-                                  Number.isFinite(parsed) ? parsed : val
-                                );
-                              }
-                            }}
+                            onChange={(e) =>
+                              updateRowValue(rowIdx, p.name, e.target.value)
+                            }
                             data-testid={cellTestId}
                           />
                         </TableCell>
                       );
-                    }
-                    return (
-                      <TableCell key={`${p.name}-${colIdx}`}>
-                        <Input
-                          value={raw == null ? "" : String(raw)}
-                          onChange={(e) =>
-                            updateRowValue(rowIdx, p.name, e.target.value)
-                          }
-                          data-testid={cellTestId}
-                        />
-                      </TableCell>
-                    );
-                  })}
-                  <TableCell className="text-end">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => removeRow(rowIdx)}
-                      aria-label={t("deleteAria")}
-                      data-testid={`${testIdPrefix}-remove-row-${rowIdx}`}
-                    >
-                      <Trash className="h-4 w-4" />
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        )}
-      </section>
+                    })}
+                    <TableCell className="text-end">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => removeRow(rowIdx)}
+                        aria-label={t("deleteAria")}
+                        data-testid={`${testIdPrefix}-remove-row-${rowIdx}`}
+                      >
+                        <Trash className="h-4 w-4" />
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </section>
+      )}
     </div>
   );
 }

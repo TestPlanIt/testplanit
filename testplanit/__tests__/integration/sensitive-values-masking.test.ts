@@ -22,6 +22,7 @@ import {
   type ModelApiWriteGate,
 } from "~/lib/modelApiWriteGate";
 import { createRawDbClient } from "~/lib/rawDbClient";
+import { rewriteParameterReferences } from "~/lib/services/parameterReferences";
 import { getAuthDb } from "~/lib/zenstack";
 import { ApplicationArea, WorkflowScope } from "~/zenstack/models";
 
@@ -452,6 +453,100 @@ describeIntegration("sensitive dataset values (live DB)", () => {
         ).toBe("s3cret-alice");
       }
     });
+  });
+
+  describe("the grant follows the role in the project, not the global role", () => {
+    it("masks for a globally trusted user whose role in this project lacks it, and shows a global member whose project role has it", async () => {
+      const plainRole = roleIds[0];
+      const trustedRole = roleIds[1];
+      const demotedId = await makeUser("demoted-here", trustedRole);
+      const promotedId = await makeUser("promoted-here", plainRole);
+      await raw.userProjectPermission.createMany({
+        data: [
+          {
+            userId: demotedId,
+            projectId,
+            accessType: "SPECIFIC_ROLE",
+            roleId: plainRole,
+          },
+          {
+            userId: promotedId,
+            projectId,
+            accessType: "SPECIFIC_ROLE",
+            roleId: trustedRole,
+          },
+        ],
+      });
+      const demoted = await clientFor(demotedId);
+      const promoted = await clientFor(promotedId);
+
+      const tokenSeenBy = async (reader: PolicyDb) =>
+        (
+          (
+            await reader.dataSetRow.findMany({
+              where: { dataSetId: sharedDataSetId },
+            })
+          )[0].valuesJson as Values
+        ).token;
+      const passwordSeenBy = async (reader: PolicyDb) =>
+        (
+          (
+            await reader.testRunCaseIteration.findUniqueOrThrow({
+              where: { id: iterationId },
+            })
+          ).valuesJson as Values
+        ).password;
+
+      expect(await tokenSeenBy(demoted)).toBe(MASK);
+      expect(await passwordSeenBy(demoted)).toBe(MASK);
+      expect(await tokenSeenBy(promoted)).toBe("tok-123");
+      expect(await passwordSeenBy(promoted)).toBe("s3cret-alice");
+    });
+  });
+
+  it("lets a user who may edit the case but not datasets rename a parameter, keeping every value", async () => {
+    const role = await raw.roles.create({
+      data: {
+        name: `${TAG}-no-datasets`,
+        rolePermissions: {
+          create: Object.values(ApplicationArea)
+            .filter(
+              (area) =>
+                area !== ApplicationArea.Settings &&
+                area !== ApplicationArea.Datasets
+            )
+            .map((area) => ({ area, canAddEdit: true, canDelete: true })),
+        },
+      },
+    });
+    roleIds.push(role.id);
+    const editor = await clientFor(await makeUser("no-datasets", role.id));
+    const storedValues = async () =>
+      (await raw.dataSetRow.findUniqueOrThrow({ where: { id: ownedRowId } }))
+        .valuesJson as Values;
+    const { ownerCaseId } = await raw.dataSet.findUniqueOrThrow({
+      where: { id: ownedDataSetId },
+    });
+    const before = await storedValues();
+
+    // The same user is refused a change to the row's values.
+    await expect(
+      editor.dataSetRow.update({
+        where: { id: ownedRowId },
+        data: { label: "renamed by hand" },
+      })
+    ).rejects.toThrow();
+
+    await editor.$transaction((tx) =>
+      rewriteParameterReferences(tx as never, ownerCaseId!, "username", "login")
+    );
+    const { username, ...rest } = before;
+    expect(await storedValues()).toEqual({ ...rest, login: username });
+
+    await editor.$transaction((tx) =>
+      rewriteParameterReferences(tx as never, ownerCaseId!, "login", "username")
+    );
+    expect(await storedValues()).toEqual(before);
   });
 
   it("leaves what is stored untouched by any of those reads", async () => {

@@ -15,6 +15,12 @@ export interface ProjectScopes {
   accessibleProjectIds: number[];
   adminProjectIds: number[];
   accessControlProjectIds: number[];
+  /**
+   * Whether the user may create tags: they have Add/Edit on Tags, by their
+   * role or as a project administrator, in at least one project they can
+   * open. Tags are shared by every project, so one is enough.
+   */
+  createsTags: boolean;
 }
 
 /**
@@ -147,7 +153,8 @@ function parseCachedScopes(raw: string): ProjectScopes | null {
     typeof parsed === "object" &&
     Array.isArray((parsed as ProjectScopes).accessibleProjectIds) &&
     Array.isArray((parsed as ProjectScopes).adminProjectIds) &&
-    Array.isArray((parsed as ProjectScopes).accessControlProjectIds)
+    Array.isArray((parsed as ProjectScopes).accessControlProjectIds) &&
+    typeof (parsed as ProjectScopes).createsTags === "boolean"
   ) {
     return parsed as ProjectScopes;
   }
@@ -228,6 +235,30 @@ export async function invalidateAllAccessibleProjectIds(): Promise<void> {
  * not special-cased for them.
  */
 async function computeProjectScopes(user: UserForAuth): Promise<ProjectScopes> {
+  return (await computeScopes(user, [])).scopes;
+}
+
+/**
+ * The live projects where the user has Add/Edit on each of `areas`, by their
+ * effective role or as a project administrator: the answer
+ * `userHasAreaPermission` gives per project, for every project at once. For
+ * callers that must know before a write starts and cannot ask per project
+ * while it runs. A system ADMIN has every area everywhere and is not listed.
+ */
+export async function resolveAreaAddEditProjectIds(
+  user: UserForAuth,
+  areas: ApplicationArea[]
+): Promise<Map<ApplicationArea, Set<number>>> {
+  return (await computeScopes(user, areas)).areaProjectIds;
+}
+
+async function computeScopes(
+  user: UserForAuth,
+  addEditAreas: ApplicationArea[]
+): Promise<{
+  scopes: ProjectScopes;
+  areaProjectIds: Map<ApplicationArea, Set<number>>;
+}> {
   const hasGlobalRole = user.roleId != null;
   const notNoAccess = user.access !== "NONE";
   const isSystemProjectAdmin = user.access === "PROJECTADMIN";
@@ -261,6 +292,8 @@ async function computeProjectScopes(user: UserForAuth): Promise<ProjectScopes> {
             in: [
               ApplicationArea.Settings,
               ApplicationArea.ProjectAccessControl,
+              ApplicationArea.Tags,
+              ...addEditAreas,
             ],
           },
           canAddEdit: true,
@@ -285,6 +318,26 @@ async function computeProjectScopes(user: UserForAuth): Promise<ProjectScopes> {
           r.area === ApplicationArea.ProjectAccessControl && !r.role.isDeleted
       )
       .map((r) => r.roleId)
+  );
+
+  const tagRoleIds = new Set(
+    areaRoles
+      .filter((r) => r.area === ApplicationArea.Tags && !r.role.isDeleted)
+      .map((r) => r.roleId)
+  );
+
+  const areaRoleIds = new Map(
+    addEditAreas.map((area) => [
+      area,
+      new Set(
+        areaRoles
+          .filter((r) => r.area === area && !r.role.isDeleted)
+          .map((r) => r.roleId)
+      ),
+    ])
+  );
+  const areaProjectIds = new Map(
+    addEditAreas.map((area) => [area, new Set<number>()])
   );
 
   const userPermByProject = new Map(userPerms.map((p) => [p.projectId, p]));
@@ -313,6 +366,7 @@ async function computeProjectScopes(user: UserForAuth): Promise<ProjectScopes> {
   const accessibleProjectIds: number[] = [];
   const adminProjectIds: number[] = [];
   const accessControlProjectIds: number[] = [];
+  let createsTags = false;
   for (const project of projects) {
     // The sentinel `__system__` project holds the instance-level webhooks and
     // the tenant-wide SCIM events. Only a system ADMIN reaches it, through
@@ -349,12 +403,20 @@ async function computeProjectScopes(user: UserForAuth): Promise<ProjectScopes> {
 
     if (granted) accessibleProjectIds.push(project.id);
 
-    if (
+    const administers =
       project.createdBy === user.id ||
       (isSystemProjectAdmin && assignedProjectIds.has(project.id)) ||
-      effectiveRoleIsIn(adminRoleIds, project, userPerm)
+      effectiveRoleIsIn(adminRoleIds, project, userPerm);
+    if (administers) adminProjectIds.push(project.id);
+
+    // A project administrator has every area's Add/Edit, Tags included.
+    if (
+      !createsTags &&
+      granted &&
+      !project.isDeleted &&
+      (administers || effectiveRoleIsIn(tagRoleIds, project, userPerm))
     ) {
-      adminProjectIds.push(project.id);
+      createsTags = true;
     }
 
     if (
@@ -363,9 +425,25 @@ async function computeProjectScopes(user: UserForAuth): Promise<ProjectScopes> {
     ) {
       accessControlProjectIds.push(project.id);
     }
+
+    if (granted && !project.isDeleted) {
+      for (const [area, roleIds] of areaRoleIds) {
+        if (administers || effectiveRoleIsIn(roleIds, project, userPerm)) {
+          areaProjectIds.get(area)?.add(project.id);
+        }
+      }
+    }
   }
 
-  return { accessibleProjectIds, adminProjectIds, accessControlProjectIds };
+  return {
+    scopes: {
+      accessibleProjectIds,
+      adminProjectIds,
+      accessControlProjectIds,
+      createsTags,
+    },
+    areaProjectIds,
+  };
 
   /** Whether the ladder's effective role on `project` is one of `roleIds`. */
   function effectiveRoleIsIn(
@@ -752,6 +830,7 @@ export async function buildAuthContext(user: UserForAuth) {
     adminProjectIds,
     accessControlProjectIds,
     managesProjectAccess: accessControlProjectIds.length > 0,
+    mayCreateTags: scopes.createsTags,
     collabUserIds: collab.userIds,
     collabViaOpenDefault: collab.viaOpenDefault,
     collabViaGlobalRoleDefault: collab.viaGlobalRoleDefault,

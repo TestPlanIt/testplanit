@@ -258,9 +258,13 @@ export async function rewriteParameterReferences(
     const next: JsonObject = { ...values };
     next[newName] = next[oldName];
     delete next[oldName];
-    await tx.dataSetRow.update({
-      where: { id: row.id },
-      data: { valuesJson: next },
-    });
+    // Written with raw SQL too. Renaming a parameter is a change to the test
+    // case, which the caller has already been allowed; the row keeps its
+    // values, so the right to edit datasets is not asked for.
+    await tx.$executeRaw`
+      UPDATE "DataSetRow"
+         SET "valuesJson" = ${JSON.stringify(next)}::jsonb
+       WHERE id = ${row.id}
+    `;
   }
 }

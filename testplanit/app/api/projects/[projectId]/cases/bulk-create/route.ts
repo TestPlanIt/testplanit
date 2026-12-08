@@ -9,6 +9,7 @@ import { loadTemplateData } from "~/lib/services/jira-panel-generation";
 import { DEFECT_SCOPE_WHERE } from "~/lib/services/issueRoleScope";
 import { userCanAddEditArea } from "~/lib/services/projectPermissions";
 import { resolveTagByName } from "~/lib/services/tagResolution";
+import { userMayCreateTags } from "~/lib/services/tagPermission";
 import {
   IssueKeyResolutionError,
   resolveIssueKeys,
@@ -231,8 +232,14 @@ const handlePOST = withAuditContext(
           if (typeof t === "string") allTagNames.add(t.trim());
         }
       }
+      // Creating a tag takes Add/Edit on Tags; without it a name that
+      // matches no existing tag is left off the cases.
+      const mayCreateTags =
+        allTagNames.size > 0 && (await userMayCreateTags(userId));
       for (const name of allTagNames) {
-        const tag = await resolveTagByName(name, { createIfMissing: true });
+        const tag = await resolveTagByName(name, {
+          createIfMissing: mayCreateTags,
+        });
         if (tag) tagNameToId.set(name, tag.id);
       }
 

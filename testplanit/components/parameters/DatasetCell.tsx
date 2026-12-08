@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/tooltip";
 import { AlertCircle } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { cn } from "~/utils";
 
 export type DatasetCellParameterType =
@@ -42,6 +42,11 @@ export interface DatasetCellProps {
   draftValue: unknown;
   error?: string;
   viewerCanReadSensitive: boolean;
+  /**
+   * The grid cannot be edited. A sensitive value the viewer may read is then
+   * shown in place on click, since there is no edit mode to show it in.
+   */
+  readOnly?: boolean;
   onEdit: () => void;
   onChange: (v: unknown) => void;
   onCommit: () => void;
@@ -78,6 +83,7 @@ export function DatasetCell({
   draftValue,
   error,
   viewerCanReadSensitive,
+  readOnly = false,
   onEdit,
   onChange,
   onCommit,
@@ -88,6 +94,7 @@ export function DatasetCell({
 }: DatasetCellProps) {
   const t = useTranslations("parameters");
   const committedRef = useRef(false);
+  const [isRevealed, setIsRevealed] = useState(false);
 
   useEffect(() => {
     if (isEditing) committedRef.current = false;
@@ -141,6 +148,24 @@ export function DatasetCell({
               {t("datasetSensitiveDeniedTooltip")}
             </TooltipContent>
           </Tooltip>
+        );
+      }
+      if (readOnly) {
+        return (
+          <button
+            type="button"
+            className="cursor-pointer font-mono text-muted-foreground"
+            onClick={() => setIsRevealed((shown) => !shown)}
+            aria-pressed={isRevealed}
+            title={isRevealed ? undefined : t("chipClickToReveal")}
+            data-testid="dataset-cell-sensitive-reveal"
+          >
+            {isRevealed
+              ? value === null || value === undefined
+                ? ""
+                : String(value)
+              : "••••••"}
+          </button>
         );
       }
       // Permitted user — show mask until clicked; click triggers edit

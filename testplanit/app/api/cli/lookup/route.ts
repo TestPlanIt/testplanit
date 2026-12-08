@@ -11,6 +11,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { authenticateApiToken, isReadOnly } from "~/lib/api-token-auth";
 import { userHasProjectAccess } from "~/lib/services/projectAccess";
 import { resolveTagByName } from "~/lib/services/tagResolution";
+import { userMayCreateTags } from "~/lib/services/tagPermission";
 import { getServerAuthSession } from "~/server/auth";
 import { withRequestRouting } from "~/lib/db/requestRouting";
 
@@ -197,14 +198,29 @@ async function handlePOST(request: NextRequest) {
         // Tags are global. Resolution (case-insensitive match, cleaned name,
         // restoring a deleted variant) is shared with bulk-create and matches
         // the web UI's tag manager.
+        // Creating a tag takes Add/Edit on Tags in at least one project.
+        const mayCreateTags =
+          Boolean(createIfMissing) &&
+          !readOnlyToken &&
+          (await userMayCreateTags(userId));
         const tag = await resolveTagByName(name, {
-          createIfMissing: Boolean(createIfMissing) && !readOnlyToken,
+          createIfMissing: mayCreateTags,
         });
         if (!tag && createIfMissing && readOnlyToken) {
           return NextResponse.json(
             {
               error: "Token is read-only; write operations are not permitted.",
               code: "READ_ONLY_TOKEN",
+            },
+            { status: 403 }
+          );
+        }
+        if (!tag && createIfMissing && !mayCreateTags) {
+          return NextResponse.json(
+            {
+              error:
+                "Creating a tag takes Add/Edit on Tags in at least one project.",
+              code: "PERMISSION_DENIED",
             },
             { status: 403 }
           );

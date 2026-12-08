@@ -481,7 +481,8 @@ export function EditResultModal({
       | null
       | undefined;
     if (!parametersJson || !Array.isArray(parametersJson)) return undefined;
-    const viewerCanReadSensitive = isSuperAdmin;
+    const viewerCanReadSensitive =
+      restrictedFieldsPermissions?.canReadSensitive ?? isSuperAdmin;
     const VALID_PARAM_TYPES: ParameterChipMeta["type"][] = [
       "STRING",
       "INTEGER",

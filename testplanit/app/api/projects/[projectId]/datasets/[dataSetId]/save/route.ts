@@ -7,11 +7,8 @@ import { ZodError } from "zod/v4";
 import { getEnhancedDb } from "~/lib/auth/utils";
 import { isAccessPolicyError, isNotFoundError } from "~/lib/utils/errors";
 import { baseDb } from "~/lib/db";
-import {
-  canReadSensitiveValues,
-  hasMaskedValue,
-  type SensitiveValuesViewer,
-} from "~/lib/services/parameterRedaction";
+import { hasMaskedValue } from "~/lib/services/parameterRedaction";
+import { userCanReadSensitiveInProject } from "~/lib/services/sensitiveValuesAccess";
 import {
   sharedDatasetSaveSchema,
   type SharedDatasetParameter,
@@ -94,10 +91,11 @@ async function handlePOST(
     // of sensitive values. Rows of a version carry no identity to match a
     // returned mask to the value it stands for, so a payload that still
     // holds one is refused instead of saved.
-    const maySeeSensitive = canReadSensitiveValues(
-      (db as unknown as { $auth?: SensitiveValuesViewer }).$auth,
-      "TestCaseRestrictedFields"
-    );
+    const maySeeSensitive = await userCanReadSensitiveInProject({
+      userId: session.user.id,
+      projectId,
+      area: "TestCaseRestrictedFields",
+    });
     if (
       !maySeeSensitive &&
       payload.rowsJson.some((row) => hasMaskedValue(row.valuesJson))

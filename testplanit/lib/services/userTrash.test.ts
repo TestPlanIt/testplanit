@@ -118,10 +118,11 @@ vi.mock("~/lib/services/areaPermission", () => ({
     access(userId, projectId),
   hasProjectAccess: (r: { ok: boolean }) => r.ok,
   areaPermissionsFrom: (
-    r: { ok: boolean; areas?: string[] },
+    r: { ok: boolean; areas?: string[]; deleteAreas?: string[] },
     area: string
   ) => ({
-    canAddEdit: r.ok && (r.areas ? r.areas.includes(area) : true),
+    canAddEdit: r.ok && (r.areas ? r.areas.includes(area) : !r.deleteAreas),
+    canDelete: r.ok && (r.deleteAreas ? r.deleteAreas.includes(area) : false),
   }),
 }));
 
@@ -307,6 +308,29 @@ describe("listUserTrash", () => {
     access.mockImplementation(async () => ({ ok: true, areas: ["TestRuns"] }));
     const { items } = await listUserTrash(ME, { now: NOW });
     expect(items).toEqual([]);
+  });
+
+  it("lists and restores my item for a role with Delete and no Add/Edit on that area", async () => {
+    const { listUserTrash, restoreUserTrashItem } = await import("./userTrash");
+    // Delete on the repository only: no Add/Edit anywhere.
+    access.mockImplementation(async () => ({
+      ok: true,
+      deleteAreas: ["TestCaseRepository"],
+    }));
+
+    const { items } = await listUserTrash(ME, { now: NOW });
+    expect(items.some((item) => item.id === "100")).toBe(true);
+    // Items of an area the role holds neither permission on stay hidden.
+    expect(items.some((item) => item.itemType === "TestRuns")).toBe(false);
+
+    await expect(
+      restoreUserTrashItem({
+        actor: { id: ME, isAdmin: false },
+        itemType: "RepositoryCases",
+        itemId: "100",
+        now: NOW,
+      })
+    ).resolves.toBeDefined();
   });
 
   it("is empty when the window is 0", async () => {

@@ -70,20 +70,15 @@ function makeTx(opts: FakeTxOptions = {}) {
         .filter((r) => !r.isDeleted)
         .map((r) => ({ id: r.id, valuesJson: r.valuesJson }))
     ),
-    dataSetRow: {
-      update: vi.fn(
-        async ({
-          where,
-          data,
-        }: {
-          where: { id: number };
-          data: Record<string, unknown>;
-        }) => {
-          rowUpdates.push({ id: where.id, data });
-          return { id: where.id };
-        }
-      ),
-    },
+    // The rewrite is raw SQL as well: a rename keeps every value, so it does
+    // not ask for the right to edit datasets.
+    $executeRaw: vi.fn(
+      async (_strings: TemplateStringsArray, json: string, id: number) => {
+        rowUpdates.push({ id, data: { valuesJson: JSON.parse(json) } });
+        return 1;
+      }
+    ),
+    dataSetRow: { update: vi.fn() },
   };
   const tx = txMock as unknown as TxClient & typeof txMock;
 
@@ -254,6 +249,8 @@ describe("rewriteParameterReferences", () => {
     expect(data).toHaveProperty("new", "value");
     expect(data).toHaveProperty("other", 5);
     expect(data).not.toHaveProperty("old");
+    // Not through the model: its access rule asks for Add/Edit on Datasets.
+    expect(tx.dataSetRow.update).not.toHaveBeenCalled();
   });
 
   it("does not write when oldName is not present", async () => {

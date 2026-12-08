@@ -30,6 +30,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { WorkflowType } from "~/zenstack/models";
+import { toast } from "sonner";
+import { completeNeedsAddEdit } from "~/lib/utils/rolePermissionAreas";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { scopeDisplayData } from "~/app/constants";
@@ -501,6 +503,7 @@ const DELETE_EXCLUDED_AREAS = new Set<ApplicationArea>([
 const CLOSE_ALLOWED_AREAS = new Set<ApplicationArea>([
   ApplicationArea.TestRuns,
   ApplicationArea.Sessions,
+  ApplicationArea.Milestones,
 ]);
 
 const generateSystemName = (value: string): string => {
@@ -5648,6 +5651,7 @@ function RoleMappingSection({
 }) {
   const tCommon = useTranslations("common");
   const tRolesEdit = useTranslations("admin.roles.edit");
+  const tRoleNotices = useTranslations("admin.roles.permissionNotices");
   const applicationAreas = useMemo(
     () => Object.values(ApplicationArea) as string[],
     []
@@ -5895,7 +5899,13 @@ function RoleMappingSection({
                                       {showAddEdit ? (
                                         <Checkbox
                                           checked={permission.canAddEdit}
-                                          onCheckedChange={(checked) =>
+                                          onCheckedChange={(checked) => {
+                                            // Complete needs Add/Edit on the
+                                            // same area, as in the role editor.
+                                            const dropsComplete =
+                                              checked !== true &&
+                                              completeNeedsAddEdit(areaEnum) &&
+                                              permission.canClose === true;
                                             onChange(role.id, (prev) => {
                                               const prevPermissions =
                                                 prev.permissions ?? {};
@@ -5913,11 +5923,26 @@ function RoleMappingSection({
                                                     ...existing,
                                                     canAddEdit:
                                                       checked === true,
+                                                    ...(dropsComplete
+                                                      ? { canClose: false }
+                                                      : {}),
                                                   },
                                                 },
                                               };
-                                            })
-                                          }
+                                            });
+                                            if (dropsComplete) {
+                                              toast.info(
+                                                tRoleNotices(
+                                                  "completeTurnedOff",
+                                                  {
+                                                    area: formatApplicationAreaLabel(
+                                                      area
+                                                    ),
+                                                  }
+                                                )
+                                              );
+                                            }
+                                          }}
                                           aria-label={`${formatApplicationAreaLabel(
                                             area
                                           )} ${t("rolePermissionAddEdit")}`}
@@ -5968,7 +5993,11 @@ function RoleMappingSection({
                                       {showClose ? (
                                         <Checkbox
                                           checked={permission.canClose}
-                                          onCheckedChange={(checked) =>
+                                          onCheckedChange={(checked) => {
+                                            const addsAddEdit =
+                                              checked === true &&
+                                              completeNeedsAddEdit(areaEnum) &&
+                                              permission.canAddEdit !== true;
                                             onChange(role.id, (prev) => {
                                               const prevPermissions =
                                                 prev.permissions ?? {};
@@ -5985,11 +6014,26 @@ function RoleMappingSection({
                                                   [area]: {
                                                     ...existing,
                                                     canClose: checked === true,
+                                                    ...(addsAddEdit
+                                                      ? { canAddEdit: true }
+                                                      : {}),
                                                   },
                                                 },
                                               };
-                                            })
-                                          }
+                                            });
+                                            if (addsAddEdit) {
+                                              toast.info(
+                                                tRoleNotices(
+                                                  "addEditTurnedOn",
+                                                  {
+                                                    area: formatApplicationAreaLabel(
+                                                      area
+                                                    ),
+                                                  }
+                                                )
+                                              );
+                                            }
+                                          }}
                                           aria-label={`${formatApplicationAreaLabel(
                                             area
                                           )} ${tCommon("actions.close")}`}

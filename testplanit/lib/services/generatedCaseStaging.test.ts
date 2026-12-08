@@ -7,6 +7,14 @@ const mocks = vi.hoisted(() => ({
   baseDb: { marker: "baseDb" },
 }));
 
+// Creating a tag takes its own permission; allowed unless a test says otherwise.
+const tagMocks = vi.hoisted(() => ({
+  mayCreate: vi.fn(async (_userId: string) => true),
+}));
+vi.mock("~/lib/services/tagPermission", () => ({
+  userMayCreateTags: tagMocks.mayCreate,
+}));
+
 vi.mock("~/lib/auth/utils", () => ({
   getUserWithRole: mocks.getUserWithRole,
 }));

@@ -19,6 +19,29 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("next-auth", () => ({ getServerSession: mocks.session }));
 vi.mock("~/server/auth", () => ({ authOptions: {} }));
+// The route asks one shared check whether the viewer may read sensitive
+// values in the dataset's project; here it answers from the test's viewer.
+vi.mock("~/lib/services/sensitiveValuesAccess", () => ({
+  userCanReadSensitiveInProject: vi.fn(async ({ area }: { area: string }) => {
+    const viewer = mocks.enhanced.$auth as
+      | {
+          access?: string;
+          role?: {
+            rolePermissions?: Array<{
+              area: string;
+              canReadSensitive: boolean;
+            }>;
+          };
+        }
+      | undefined;
+    return (
+      viewer?.access === "ADMIN" ||
+      (viewer?.role?.rolePermissions ?? []).some(
+        (p) => p.area === area && p.canReadSensitive
+      )
+    );
+  }),
+}));
 vi.mock("~/lib/auth/utils", () => ({
   getEnhancedDb: vi.fn(async () => mocks.enhanced),
 }));

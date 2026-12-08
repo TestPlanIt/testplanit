@@ -24,6 +24,8 @@ import {
   userHasAreaPermission,
 } from "~/lib/services/areaPermission";
 import { userCanMutateResults } from "~/lib/services/resultGuards";
+import { userMayCreateTags } from "~/lib/services/tagPermission";
+import { resolveAreaAddEditProjectIds } from "~/lib/authContext";
 import { getAuthDb } from "~/lib/zenstack";
 import { ApplicationArea, WorkflowScope } from "~/zenstack/models";
 
@@ -326,6 +328,17 @@ async function setupFixture(): Promise<Fixture> {
     canDelete: true,
     canClose: false,
   });
+  // Tags Add/Edit is what creates a tag; no other area carries it.
+  const noTags = await makeRole(
+    "no-tags",
+    ALL_AREAS.filter((area) => area !== ApplicationArea.Tags)
+  );
+  // Datasets have their own permission: every other area, Shared Steps
+  // included, does not carry it.
+  const noDatasets = await makeRole(
+    "no-datasets",
+    ALL_AREAS.filter((area) => area !== ApplicationArea.Datasets)
+  );
   // Complete with Delete and without Add/Edit.
   const closeAndDelete = await makeRole("close-and-delete", ALL_AREAS, {
     canAddEdit: false,
@@ -470,6 +483,8 @@ async function setupFixture(): Promise<Fixture> {
     ["own row, Delete on open items only", deleteOpenOnly],
     ["own row, Delete on completed items only", deleteClosedOnly],
     ["own row, Complete and Delete without Add/Edit", closeAndDelete],
+    ["own row, every area except Datasets", noDatasets],
+    ["own row, every area except Tags", noTags],
   ] as const) {
     const user = await makeUser(role.name.slice(TAG.length + 1), reader.id);
     await grantUser(user.id, closed.projectId, "SPECIFIC_ROLE", role.id);
@@ -1343,7 +1358,7 @@ const OP_CASES: OpCase[] = [
   },
   {
     label: "DataSet create",
-    area: ApplicationArea.SharedSteps,
+    area: ApplicationArea.Datasets,
     permission: ["canAddEdit"],
     run: async (db, p, _f, actor) => {
       const name = marker("ds");
@@ -1361,7 +1376,7 @@ const OP_CASES: OpCase[] = [
   },
   {
     label: "DataSetRow create",
-    area: ApplicationArea.SharedSteps,
+    area: ApplicationArea.Datasets,
     permission: ["canAddEdit"],
     run: async (db, p) => {
       const before = await raw.dataSetRow.count({
@@ -1717,14 +1732,38 @@ const OP_CASES: OpCase[] = [
     },
   },
   {
+    // Tags are shared by every project: creating one takes Add/Edit on Tags
+    // in at least one project the user can open.
     label: "Tags create",
     area: ApplicationArea.Tags,
     permission: ["canAddEdit"],
-    expected: async () => true,
+    expected: async (actor) => userMayCreateTags(actor.user.id),
     run: async (db) => {
       const name = marker("tag");
       await attempt(() => any(db).tags.create({ data: { name } }));
       return (await raw.tags.count({ where: { name } })) > 0;
+    },
+  },
+  {
+    label: "Tags restore of a deleted tag",
+    area: ApplicationArea.Tags,
+    permission: ["canAddEdit"],
+    expected: async (actor) => userMayCreateTags(actor.user.id),
+    run: async (db) => {
+      const tag = await raw.tags.create({
+        data: { name: marker("tag-d"), isDeleted: true },
+      });
+      await attempt(() =>
+        any(db).tags.update({
+          where: { id: tag.id },
+          data: { isDeleted: false },
+        })
+      );
+      const row = await raw.tags.findUnique({
+        where: { id: tag.id },
+        select: { isDeleted: true },
+      });
+      return row?.isDeleted === false;
     },
   },
   {
@@ -2003,6 +2042,32 @@ describeIntegration(
         "project default, specific role, not assigned": true,
       });
     });
+
+    it("the all-projects answer for an area agrees with the ladder, for every access path", async () => {
+      const f = fixture!;
+      const areas = [
+        ApplicationArea.SessionsRestrictedFields,
+        ApplicationArea.TestRunResultRestrictedFields,
+        ApplicationArea.Datasets,
+      ];
+      const mismatches: string[] = [];
+      for (const actor of f.actors) {
+        // A system administrator has every area everywhere and is on no list.
+        if (isAdmin(actor)) continue;
+        const projectId = f.parents[actor.project].projectId;
+        const byArea = await resolveAreaAddEditProjectIds(actor.user, areas);
+        for (const area of areas) {
+          const listed = byArea.get(area)?.has(projectId) === true;
+          const expected = await ladder(actor, area, "canAddEdit");
+          if (listed !== expected) {
+            mismatches.push(
+              `${actor.label} / ${area}: ladder ${expected}, list ${listed}`
+            );
+          }
+        }
+      }
+      expect(mismatches).toEqual([]);
+    }, 120_000);
 
     it.each(OP_CASES.map((c) => [c.label, c] as const))(
       "%s follows the ladder for every access path",

@@ -135,8 +135,12 @@ describe("RolePermissionsGrid: Complete needs Add/Edit", () => {
       canClose: true,
       canAddEdit: true,
     });
-    // Only Test Runs had Add/Edit off.
-    expect(mocks.toastInfo).toHaveBeenCalledTimes(1);
+    expect(readValues().Milestones).toMatchObject({
+      canClose: true,
+      canAddEdit: true,
+    });
+    // Test Runs and Milestones had Add/Edit off; Sessions already had it.
+    expect(mocks.toastInfo).toHaveBeenCalledTimes(2);
 
     mocks.toastInfo.mockClear();
     const addEditColumn = screen.getByRole("checkbox", {
@@ -152,6 +156,11 @@ describe("RolePermissionsGrid: Complete needs Add/Edit", () => {
       canAddEdit: false,
       canClose: false,
     });
-    expect(mocks.toastInfo).toHaveBeenCalledTimes(2);
+    expect(readValues().Milestones).toMatchObject({
+      canAddEdit: false,
+      canClose: false,
+    });
+    // One notice for each of the three areas with a Complete switch.
+    expect(mocks.toastInfo).toHaveBeenCalledTimes(3);
   });
 });

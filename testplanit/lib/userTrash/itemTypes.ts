@@ -47,7 +47,7 @@ export interface UserTrashItemType {
   itemType: string;
   modelName: string;
   delegate: string;
-  /** Permission area whose `canAddEdit` the user must still hold to restore. */
+  /** Permission area whose Add/Edit or Delete the user must still hold to restore. */
   area: ApplicationArea;
   nameField: "name" | "title";
   project: UserTrashProjectSource;
@@ -188,7 +188,7 @@ export const userTrashItemTypes: UserTrashItemType[] = [
     itemType: "DataSet",
     modelName: "DataSet",
     delegate: "dataSet",
-    area: "TestCaseRepository",
+    area: "Datasets",
     nameField: "name",
     project: { kind: "own" },
     children: [{ delegate: "dataSetRow", fk: "dataSetId" }],

@@ -25,6 +25,7 @@ enum ApplicationArea {
   SessionResults = "SessionResults",
   Tags = "Tags",
   SharedSteps = "SharedSteps",
+  Datasets = "Datasets",
   Issues = "Issues",
   Reporting = "Reporting",
   Settings = "Settings",
@@ -177,6 +178,11 @@ const mockAllAreaPermissions: AllAreaPermissions = {
     canAddEdit: true,
     canDelete: true,
     canClose: true,
+  },
+  [ApplicationArea.Datasets]: {
+    canAddEdit: true,
+    canDelete: true,
+    canClose: false,
   },
   [ApplicationArea.Issues]: {
     canAddEdit: true,

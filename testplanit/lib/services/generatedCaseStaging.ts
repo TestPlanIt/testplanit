@@ -13,6 +13,7 @@ import {
   type StagingTemplateField,
 } from "~/lib/services/stagedCaseFromGenerated";
 import { getAuthDb } from "~/lib/zenstack";
+import { userMayCreateTags } from "~/lib/services/tagPermission";
 
 /**
  * Stage generated test cases: one staged case (a saved CaseDraft) per
@@ -107,7 +108,18 @@ export async function stageGeneratedTestCasesForUser(
   // that names one points at the same row.
   const tagIdByName = new Map<string, number>();
   if (data.autoGenerateTags) {
+    // Creating a tag takes Add/Edit on Tags; without it only the tags that
+    // already exist are put on the staged cases.
+    const mayCreateTags = await userMayCreateTags(userId);
     for (const name of uniqueTagNames(data.testCases)) {
+      if (!mayCreateTags) {
+        const existing = await db.tags.findFirst({
+          where: { name, isDeleted: false },
+          select: { id: true },
+        });
+        if (existing) tagIdByName.set(name, existing.id);
+        continue;
+      }
       const tag = await db.tags.upsert({
         where: { name },
         create: { name, isDeleted: false },

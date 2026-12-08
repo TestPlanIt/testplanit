@@ -47,6 +47,8 @@ import {
   MilestonesWithTypes,
 } from "~/utils/milestoneUtils";
 import type { IconName } from "~/types/globals";
+import { useProjectPermissions } from "~/hooks/useProjectPermissions";
+import { ApplicationArea } from "~/zenstack/models";
 
 interface MilestoneItemCardProps {
   milestone: MilestonesWithTypes;
@@ -86,6 +88,11 @@ const MilestoneItemCard: React.FC<MilestoneItemCardProps> = ({
   const t = useTranslations("milestones");
   const tGlobal = useTranslations();
   const tCommon = useTranslations("common");
+  // The row menu follows the user's Milestones permissions in this project.
+  const { permissions: milestonePermissions } = useProjectPermissions(
+    projectId ?? 0,
+    ApplicationArea.Milestones
+  );
 
   if (!session || !colorMap) return null;
 
@@ -107,8 +114,13 @@ const MilestoneItemCard: React.FC<MilestoneItemCardProps> = ({
   // always fail. The tracker owns a synced milestone's lifecycle.
   const isSynced = isTrackerManaged(milestone);
 
-  const canManage =
-    session.user.access === "ADMIN" || session.user.access === "PROJECTADMIN";
+  // Without a project to resolve permissions in, only a system
+  // administrator is offered the menu.
+  const isSystemAdmin = session.user.access === "ADMIN";
+  const canAddEdit = milestonePermissions?.canAddEdit ?? isSystemAdmin;
+  const canDelete = milestonePermissions?.canDelete ?? isSystemAdmin;
+  const canClose = milestonePermissions?.canClose ?? isSystemAdmin;
+  const canManage = canAddEdit || canDelete || canClose;
 
   return (
     // Nesting offset lives on a wrapper so the row itself stays a plain
@@ -225,7 +237,8 @@ const MilestoneItemCard: React.FC<MilestoneItemCardProps> = ({
               </DropdownMenuTrigger>
               <DropdownMenuContent>
                 <DropdownMenuGroup>
-                  {!isSynced &&
+                  {canAddEdit &&
+                    !isSynced &&
                     !milestone.isStarted &&
                     !milestone.isCompleted && (
                       <DropdownMenuItem
@@ -235,7 +248,8 @@ const MilestoneItemCard: React.FC<MilestoneItemCardProps> = ({
                         {tGlobal("common.actions.start")}
                       </DropdownMenuItem>
                     )}
-                  {!isSynced &&
+                  {canAddEdit &&
+                    !isSynced &&
                     milestone.isStarted &&
                     !milestone.isCompleted && (
                       <DropdownMenuItem
@@ -245,22 +259,32 @@ const MilestoneItemCard: React.FC<MilestoneItemCardProps> = ({
                         {t("status.stop")}
                       </DropdownMenuItem>
                     )}
-                  {!isSynced && milestone.isCompleted && (
+                  {/* Reopening clears the completed flag, which takes Complete,
+                      and is a change to the milestone, which takes Add/Edit. */}
+                  {canClose &&
+                    canAddEdit &&
+                    !isSynced &&
+                    milestone.isCompleted && (
+                      <DropdownMenuItem
+                        onSelect={() => onReopenMilestone(milestone)}
+                        disabled={isParentCompleted(milestone.parentId)}
+                      >
+                        <RotateCcw className="me-2 h-5 w-5" />
+                        {t("status.reopen")}
+                      </DropdownMenuItem>
+                    )}
+                  {canAddEdit && (
                     <DropdownMenuItem
-                      onSelect={() => onReopenMilestone(milestone)}
-                      disabled={isParentCompleted(milestone.parentId)}
+                      onSelect={() => onOpenEditModal(milestone)}
                     >
-                      <RotateCcw className="me-2 h-5 w-5" />
-                      {t("status.reopen")}
+                      <div className="flex items-center">
+                        <SquarePen className="me-2 h-5 w-5" />
+                        {tCommon("actions.edit")}
+                      </div>
                     </DropdownMenuItem>
                   )}
-                  <DropdownMenuItem onSelect={() => onOpenEditModal(milestone)}>
-                    <div className="flex items-center">
-                      <SquarePen className="me-2 h-5 w-5" />
-                      {tCommon("actions.edit")}
-                    </div>
-                  </DropdownMenuItem>
-                  {!isSynced &&
+                  {canClose &&
+                    !isSynced &&
                     milestone.isStarted &&
                     !milestone.isCompleted && (
                       <DropdownMenuItem
@@ -275,15 +299,17 @@ const MilestoneItemCard: React.FC<MilestoneItemCardProps> = ({
                     id={milestone.id}
                     projectId={projectId}
                   />
-                  <DropdownMenuItem
-                    onSelect={() => onOpenDeleteModal(milestone)}
-                    className="text-destructive focus:text-destructive-text"
-                  >
-                    <div className="flex items-center">
-                      <Trash className="me-2 h-5 w-5" />
-                      {tCommon("actions.delete")}
-                    </div>
-                  </DropdownMenuItem>
+                  {canDelete && (
+                    <DropdownMenuItem
+                      onSelect={() => onOpenDeleteModal(milestone)}
+                      className="text-destructive focus:text-destructive-text"
+                    >
+                      <div className="flex items-center">
+                        <Trash className="me-2 h-5 w-5" />
+                        {tCommon("actions.delete")}
+                      </div>
+                    </DropdownMenuItem>
+                  )}
                 </DropdownMenuGroup>
               </DropdownMenuContent>
             </DropdownMenu>

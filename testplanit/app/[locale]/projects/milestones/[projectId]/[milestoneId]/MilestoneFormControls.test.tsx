@@ -124,9 +124,11 @@ import MilestoneFormControls from "./MilestoneFormControls";
 function Harness({
   milestone,
   isEditMode = true,
+  canComplete = true,
 }: {
   milestone: any;
   isEditMode?: boolean;
+  canComplete?: boolean;
 }) {
   const methods = useForm({
     defaultValues: {
@@ -152,6 +154,7 @@ function Harness({
         milestone={milestone}
         projectId="42"
         milestoneId="1"
+        canComplete={canComplete}
       />
     </FormProvider>
   );
@@ -191,6 +194,22 @@ const localMilestone = {
 describe("MilestoneFormControls", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  it("locks the Completed switch, and only that one, for a user who may not complete", () => {
+    render(
+      <Harness milestone={localMilestone} isEditMode canComplete={false} />
+    );
+
+    const [startedSwitch, completedSwitch] = screen.getAllByRole("switch");
+    expect(startedSwitch).not.toBeDisabled();
+    expect(completedSwitch).toBeDisabled();
+  });
+
+  it("leaves the Completed switch open to a user who may complete", () => {
+    render(<Harness milestone={localMilestone} isEditMode />);
+
+    expect(screen.getAllByRole("switch")[1]).not.toBeDisabled();
   });
 
   describe("synced milestone (integrationId set)", () => {

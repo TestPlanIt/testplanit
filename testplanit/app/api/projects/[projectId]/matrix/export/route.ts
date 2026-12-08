@@ -1,4 +1,3 @@
-import { ApplicationArea } from "~/zenstack/models";
 import { getServerSession } from "next-auth";
 import { NextRequest, NextResponse } from "next/server";
 import Papa from "papaparse";
@@ -15,6 +14,7 @@ import { formatRecordKey, RECORD_TYPES } from "~/lib/recordKey";
 import { matrixFiltersSchema } from "~/lib/schemas/matrixFiltersSchema";
 import { authOptions } from "~/server/auth";
 import { withRequestRouting } from "~/lib/db/requestRouting";
+import { userCanReadSensitiveInProject } from "~/lib/services/sensitiveValuesAccess";
 
 /**
  * GET /api/projects/[projectId]/matrix/export
@@ -66,21 +66,15 @@ import { withRequestRouting } from "~/lib/db/requestRouting";
  * ApplicationArea's `canReadSensitive` grant — not a new permission.
  * System admins always pass.
  */
-async function resolveCanReadSensitive(userId: string): Promise<boolean> {
-  const u = await baseDb.user.findUnique({
-    where: { id: userId },
-    include: { role: { include: { rolePermissions: true } } },
+async function resolveCanReadSensitive(
+  userId: string,
+  projectId: number
+): Promise<boolean> {
+  return userCanReadSensitiveInProject({
+    userId,
+    projectId,
+    area: "TestRunResultRestrictedFields",
   });
-  if (!u) return false;
-  if (u.access === "ADMIN") return true;
-  const perms = u.role?.rolePermissions ?? [];
-  return Array.isArray(perms)
-    ? perms.some(
-        (p: { area?: ApplicationArea; canReadSensitive?: boolean }) =>
-          p?.area === ApplicationArea.TestRunResultRestrictedFields &&
-          p?.canReadSensitive === true
-      )
-    : false;
 }
 
 async function handleGET(
@@ -134,7 +128,8 @@ async function handleGET(
     }
 
     const viewerCanReadSensitive = await resolveCanReadSensitive(
-      session.user.id
+      session.user.id,
+      projectId
     );
 
     let axes;

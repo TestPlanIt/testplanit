@@ -1,4 +1,3 @@
-import { ApplicationArea } from "~/zenstack/models";
 import type { JsonValue } from "@zenstackhq/orm";
 import { getServerSession } from "next-auth";
 import { NextRequest, NextResponse } from "next/server";
@@ -21,6 +20,7 @@ import {
 } from "~/lib/services/parameterRedaction";
 import { authOptions } from "~/server/auth";
 import { withRequestRouting } from "~/lib/db/requestRouting";
+import { userCanReadSensitiveInProject } from "~/lib/services/sensitiveValuesAccess";
 
 /**
  * Phase 3 Wave 5 (Task 12) — Iteration values override endpoint.
@@ -48,21 +48,15 @@ const bodySchema = z.object({
  * for example, `TestCaseRestrictedFields` does not also unlock iteration
  * values. System admins always pass.
  */
-async function resolveCanReadSensitive(userId: string): Promise<boolean> {
-  const u = await baseDb.user.findUnique({
-    where: { id: userId },
-    include: { role: { include: { rolePermissions: true } } },
+async function resolveCanReadSensitive(
+  userId: string,
+  projectId: number
+): Promise<boolean> {
+  return userCanReadSensitiveInProject({
+    userId,
+    projectId,
+    area: "TestRunResultRestrictedFields",
   });
-  if (!u) return false;
-  if (u.access === "ADMIN") return true;
-  const perms = u.role?.rolePermissions ?? [];
-  return Array.isArray(perms)
-    ? perms.some(
-        (p: { area?: ApplicationArea; canReadSensitive?: boolean }) =>
-          p?.area === ApplicationArea.TestRunResultRestrictedFields &&
-          p?.canReadSensitive === true
-      )
-    : false;
 }
 
 function parseSnapshotParameters(
@@ -241,7 +235,8 @@ const handlePATCH = withAuditContext(
       const beforeValues =
         (stored?.valuesJson as Record<string, unknown> | null) ?? {};
       const viewerCanReadSensitive = await resolveCanReadSensitive(
-        session.user.id
+        session.user.id,
+        iteration.testRunCase.testRun.projectId
       );
       const snapshotRows = Array.isArray(snapshot.rowsJson)
         ? (snapshot.rowsJson as Array<Record<string, unknown>>)

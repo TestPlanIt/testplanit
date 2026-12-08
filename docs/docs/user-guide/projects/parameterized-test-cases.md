@@ -247,7 +247,9 @@ Access to both surfaces:
 
 ## Permissions & Sensitive Values
 
-Sensitive parameter values are gated by the existing **Read Sensitive** flag on two role permission areas — no new permission was introduced for this feature:
+Editing a dataset takes **Add/Edit** on the **Datasets** area: a shared dataset, or the data rows of a parameterized test case. Deleting a shared dataset takes **Delete** there. Defining a case's parameters is part of editing the case and takes **Add/Edit** on the **Test Case Repository**. A user without **Datasets** Add/Edit sees the dataset read-only.
+
+Sensitive parameter values are gated by the **Read Sensitive** flag on two role permission areas, in the role that applies to the user in the project:
 
 | Surface                                                                           | Gate                                                     |
 | --------------------------------------------------------------------------------- | -------------------------------------------------------- |

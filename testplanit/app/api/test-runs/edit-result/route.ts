@@ -1,3 +1,4 @@
+import { ApplicationArea } from "~/zenstack/models";
 import { JsonNull } from "@zenstackhq/orm";
 import type { JsonValue } from "@zenstackhq/orm";
 import { getServerSession } from "next-auth";
@@ -9,6 +10,11 @@ import { updateAuditContext } from "~/lib/auditContext";
 import { auditedTransaction } from "~/lib/audit/auditedTransaction";
 import { withAuditContext } from "~/lib/auditContextWrappers";
 import { baseDb } from "~/lib/db";
+import {
+  findRefusedRestrictedResultField,
+  restrictedResultFieldMessage,
+  type RestrictedResultFieldReader,
+} from "~/lib/restrictedFieldGuard";
 import {
   assertResultEditWindowOpen,
   isEditWindowExpiredError,
@@ -137,7 +143,7 @@ const handlePOST = withAuditContext(async (req: NextRequest) => {
         // Drives the run-case status sync below: an iteration-scoped result
         // rolls up through its iteration, a null one is the legacy path.
         iterationId: true,
-        resultFieldValues: { select: { id: true, fieldId: true } },
+        resultFieldValues: { select: { id: true, fieldId: true, value: true } },
         issues: { select: { id: true } },
         stepResults: {
           where: { isDeleted: false },
@@ -260,6 +266,28 @@ const handlePOST = withAuditContext(async (req: NextRequest) => {
       return NextResponse.json(
         { error: invalidStepResults, code: "INVALID_STEP_RESULTS" },
         { status: 400 }
+      );
+    }
+
+    // Restricted result fields take their own permission; a value the edit
+    // leaves as stored passes.
+    const refusedRestrictedField = await findRefusedRestrictedResultField({
+      reader: baseDb as unknown as RestrictedResultFieldReader,
+      actor: { id: user.id, access: user.access },
+      projectId: existing.testRunCase.testRun.projectId,
+      area: ApplicationArea.TestRunResultRestrictedFields,
+      submitted: input.fieldValues ?? [],
+      stored: new Map(
+        existing.resultFieldValues.map((fv) => [fv.fieldId, fv.value])
+      ),
+    });
+    if (refusedRestrictedField) {
+      return NextResponse.json(
+        {
+          error: restrictedResultFieldMessage(refusedRestrictedField),
+          code: "RESTRICTED_FIELD",
+        },
+        { status: 403 }
       );
     }
 

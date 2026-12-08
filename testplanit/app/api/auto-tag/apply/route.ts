@@ -8,6 +8,7 @@ import { baseDb } from "~/lib/db";
 import { checkAutoTagAccess } from "~/lib/services/autoTagAccess";
 import { authOptions } from "~/server/auth";
 import { withRequestRouting } from "~/lib/db/requestRouting";
+import { userMayCreateTags } from "~/lib/services/tagPermission";
 
 const applySchema = z.object({
   suggestions: z
@@ -119,6 +120,19 @@ const handlePOST = withAuditContext(async (request: NextRequest) => {
     // without tx). A case-variant may exist soft-deleted — restore that
     // instead of creating a duplicate, mirroring the admin/CLI tag flows.
     const newTagNames = uniqueTagNames.filter((n) => !tagMap.has(n));
+    // Creating a tag takes Add/Edit on Tags in at least one project. Refused
+    // before anything is written, so the user can apply the existing tags.
+    if (newTagNames.length > 0 && !(await userMayCreateTags(session.user.id))) {
+      return NextResponse.json(
+        {
+          error:
+            "You do not have permission to create new tags. Remove the new tags and apply again.",
+          code: "TAG_CREATE_NOT_PERMITTED",
+          newTags: newTagNames,
+        },
+        { status: 403 }
+      );
+    }
     for (const name of newTagNames) {
       const deletedTag = await baseDb.tags.findFirst({
         where: { name: { equals: name, mode: "insensitive" }, isDeleted: true },

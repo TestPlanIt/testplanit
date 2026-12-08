@@ -22,9 +22,15 @@ vi.mock("~/lib/navigation", () => ({
 }));
 
 let mockIsProjectAdmin = true;
+// The user's Milestones permissions in the project; null means none resolved.
+let mockPermissions: {
+  canAddEdit: boolean;
+  canDelete: boolean;
+  canClose: boolean;
+} | null = null;
 vi.mock("~/hooks/useProjectPermissions", () => ({
   useProjectPermissions: () => ({
-    permissions: null,
+    permissions: mockPermissions,
     isProjectAdmin: mockIsProjectAdmin,
     isLoading: false,
   }),
@@ -388,7 +394,7 @@ describe("MilestoneItemCard", () => {
       expect(screen.getByTestId("dropdown-menu")).toBeDefined();
     });
 
-    it("shows dropdown menu for PROJECTADMIN user", () => {
+    it("does not open the menu for a system PROJECTADMIN without permissions in the project", () => {
       const milestone = createMilestone();
       const cbs = mockCallbacks();
       render(
@@ -400,7 +406,76 @@ describe("MilestoneItemCard", () => {
           {...cbs}
         />
       );
-      expect(screen.getByTestId("dropdown-menu")).toBeDefined();
+      expect(screen.queryByTestId("dropdown-menu")).toBeNull();
+    });
+
+    it("offers each action by the project's Milestones permissions, not by system access", () => {
+      const cbs = mockCallbacks();
+      const renderFor = (
+        permissions: NonNullable<typeof mockPermissions>,
+        overrides: Record<string, unknown>
+      ) => {
+        mockPermissions = permissions;
+        const view = render(
+          <MilestoneItemCard
+            milestone={createMilestone(overrides)}
+            session={regularSession}
+            projectId={42}
+            colorMap={mockColorMap}
+            theme="light"
+            {...cbs}
+          />
+        );
+        // The translation stub prints the last part of each key.
+        const offered = new Set(
+          ["stop", "edit", "complete", "delete", "reopen"].filter(
+            (label) => view.queryByText(label, { exact: true }) !== null
+          )
+        );
+        view.unmount();
+        mockPermissions = null;
+        return offered;
+      };
+      const started = { isStarted: true, isCompleted: false };
+
+      // Add/Edit alone: stop and edit, no complete, no delete.
+      expect(
+        renderFor(
+          { canAddEdit: true, canDelete: false, canClose: false },
+          started
+        )
+      ).toEqual(new Set(["stop", "edit"]));
+
+      // Complete with Add/Edit: complete is offered too.
+      expect(
+        renderFor(
+          { canAddEdit: true, canDelete: false, canClose: true },
+          started
+        )
+      ).toEqual(new Set(["stop", "edit", "complete"]));
+
+      // Delete alone: only delete.
+      expect(
+        renderFor(
+          { canAddEdit: false, canDelete: true, canClose: false },
+          started
+        )
+      ).toEqual(new Set(["delete"]));
+
+      // Reopening takes both Complete and Add/Edit.
+      const completed = { isStarted: true, isCompleted: true };
+      expect(
+        renderFor(
+          { canAddEdit: true, canDelete: false, canClose: false },
+          completed
+        ).has("reopen")
+      ).toBe(false);
+      expect(
+        renderFor(
+          { canAddEdit: true, canDelete: false, canClose: true },
+          completed
+        ).has("reopen")
+      ).toBe(true);
     });
 
     it("hides dropdown menu for regular USER", () => {

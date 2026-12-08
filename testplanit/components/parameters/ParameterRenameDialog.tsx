@@ -63,7 +63,7 @@ export function ParameterRenameDialog({
         }
       );
       if (!res.ok) {
-        toast.error(t("addError"));
+        toast.error(t("datasetSaveError"));
         return;
       }
       const result = await res.json();

@@ -31,7 +31,7 @@ export const ROLE_PERMISSION_GROUPS: readonly {
       ApplicationArea.TestCaseRepository,
       ApplicationArea.TestCaseRestrictedFields,
       ApplicationArea.SharedSteps,
-      ApplicationArea.Tags,
+      ApplicationArea.Datasets,
     ],
   },
   {
@@ -60,6 +60,9 @@ export const ROLE_PERMISSION_GROUPS: readonly {
       ApplicationArea.Milestones,
       ApplicationArea.Documentation,
       ApplicationArea.Issues,
+      // Tags are shared by test cases, runs and sessions, so they sit with
+      // the other project-wide areas, not under Test Cases.
+      ApplicationArea.Tags,
       ApplicationArea.Reporting,
       ApplicationArea.Alerts,
     ],
@@ -92,11 +95,13 @@ const NO_DELETE: readonly ApplicationArea[] = [
 const CLOSE: readonly ApplicationArea[] = [
   ApplicationArea.TestRuns,
   ApplicationArea.Sessions,
+  ApplicationArea.Milestones,
 ];
 
 /**
- * Whether Complete on an area takes Add/Edit on it as well. Completing a run
- * or a session is a change to it, which the server allows only with Add/Edit,
+ * Whether Complete on an area takes Add/Edit on it as well. Completing a run,
+ * a session or a milestone is a change to it, which the server allows only
+ * with Add/Edit,
  * so the role editor keeps the two switches together.
  */
 export function completeNeedsAddEdit(area: ApplicationArea): boolean {

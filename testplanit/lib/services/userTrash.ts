@@ -168,13 +168,17 @@ function accessResolver(userId: string) {
   };
 }
 
+/**
+ * Restoring your own deleted item undoes your own action, so either half of
+ * the area's permission is enough: Add/Edit, or the Delete that removed it.
+ */
 function mayRestore(
   access: EffectiveProjectAccess,
   area: ApplicationArea
 ): boolean {
-  return (
-    hasProjectAccess(access) && areaPermissionsFrom(access, area).canAddEdit
-  );
+  if (!hasProjectAccess(access)) return false;
+  const permissions = areaPermissionsFrom(access, area);
+  return permissions.canAddEdit || permissions.canDelete;
 }
 
 /**

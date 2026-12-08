@@ -1,13 +1,13 @@
-import type { DbClient } from "~/lib/zenstack";
-import { ApplicationArea } from "~/zenstack/models";
 import { getServerSession } from "next-auth";
 import { NextRequest, NextResponse } from "next/server";
 
 import { getEnhancedDb } from "~/lib/auth/utils";
 import { captureAuditEvent } from "~/lib/services/auditLog";
 import { redactValues } from "~/lib/services/parameterRedaction";
+import { isAccessPolicyError } from "~/lib/utils/errors";
 import { authOptions } from "~/server/auth";
 import { withRequestRouting } from "~/lib/db/requestRouting";
+import { userCanReadSensitiveInProject } from "~/lib/services/sensitiveValuesAccess";
 
 /**
  * Phase 2 Plan 02-02 — Dataset attach + read.
@@ -38,23 +38,14 @@ import { withRequestRouting } from "~/lib/db/requestRouting";
  * existing Restricted Fields gates used elsewhere in the app.
  */
 async function resolveCanReadSensitive(
-  db: DbClient,
-  userId: string
+  userId: string,
+  projectId: number
 ): Promise<boolean> {
-  const user = await db.user.findUnique({
-    where: { id: userId },
-    include: { role: { include: { rolePermissions: true } } },
+  return userCanReadSensitiveInProject({
+    userId,
+    projectId,
+    area: "TestCaseRestrictedFields",
   });
-  if (!user) return false;
-  if (user.access === "ADMIN") return true;
-  const perms = user.role?.rolePermissions ?? [];
-  return Array.isArray(perms)
-    ? perms.some(
-        (p: { area?: ApplicationArea; canReadSensitive?: boolean }) =>
-          p?.area === ApplicationArea.TestCaseRestrictedFields &&
-          p?.canReadSensitive === true
-      )
-    : false;
 }
 
 const DEFAULT_PAGE_SIZE = 50;
@@ -135,8 +126,8 @@ async function handleGET(
     });
 
     const viewerCanReadSensitive = await resolveCanReadSensitive(
-      db,
-      session.user.id
+      session.user.id,
+      testCase.projectId
     );
 
     const safeRows = (dataset.rows ?? []).map(
@@ -231,6 +222,16 @@ async function handlePOST(
 
     return NextResponse.json({ dataset: created });
   } catch (err) {
+    // Without Add/Edit on Datasets the access rules refuse the create.
+    if (isAccessPolicyError(err)) {
+      return NextResponse.json(
+        {
+          error: "You do not have permission to edit this dataset.",
+          code: "FORBIDDEN",
+        },
+        { status: 403 }
+      );
+    }
     console.error("[dataset POST]", err);
     return NextResponse.json({ error: "Internal error" }, { status: 500 });
   }

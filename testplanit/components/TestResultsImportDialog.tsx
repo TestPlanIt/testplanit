@@ -47,6 +47,7 @@ import { MilestoneSelect, transformMilestones } from "./forms/MilestoneSelect";
 import { ManageTags } from "./ManageTags";
 import UploadAttachments from "./UploadAttachments";
 import { apiFetch } from "~/lib/basePath";
+import { useProjectPermissions } from "~/hooks/useProjectPermissions";
 
 /**
  * Supported test result formats
@@ -93,6 +94,12 @@ export default function TestResultsImportDialog({
   const t = useTranslations("common.actions.junit.import");
   const tFormat = useTranslations("common.actions.testResults.import.format");
   const tCommon = useTranslations("common");
+  // A new tag can be created here only with Add/Edit on Tags in the project.
+  const { permissions: tagsPermissions } = useProjectPermissions(
+    projectId,
+    "Tags"
+  );
+  const canCreateTags = tagsPermissions?.canAddEdit ?? false;
 
   const setOpen = (v: boolean) => {
     if (!v) onClose();
@@ -722,7 +729,7 @@ export default function TestResultsImportDialog({
                     setSelectedTags(tags);
                     form.setValue("selectedTags", tags);
                   }}
-                  canCreateTags={true}
+                  canCreateTags={canCreateTags}
                 />
               </div>
 

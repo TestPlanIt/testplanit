@@ -145,17 +145,17 @@ If your team uses the **TestPlanIt for Jira** app, you can generate test cases f
 ### Panel prerequisites
 
 - The **TestPlanIt for Jira** app is installed and configured with your instance URL and a Forge API key — see [Issue Tracking and External Integrations](./integrations.md).
-- Your Jira account's email matches an **active TestPlanIt user** who has access to the target project. Generation and the saved cases are attributed to that user.
+- Your Jira account's email matches an **active TestPlanIt user** who has access to the target project and **Add/Edit** permission on its **Test Case Repository**. Generation and the saved cases are attributed to that user.
 - The target project has an active LLM integration.
 
-The **Generate Test Cases** button only appears when all of the above are met. If your Jira account isn't linked to a TestPlanIt user, or you don't have access to any connected project, the button is hidden.
+The **Generate Test Cases** button only appears when all of the above are met. If your Jira account isn't linked to a TestPlanIt user, or there is no connected project you can add test cases to, the button is hidden.
 
 ### Generating
 
 1. Open a Jira issue and expand the **TestPlanIt** panel.
 2. Click **Generate Test Cases** — available in the panel footer, and on the empty state when no tests are linked to the issue yet.
 3. Configure the generation:
-   - **Project** — defaults to the TestPlanIt project mapped to the issue's Jira project; switch to another connected project you have access to if needed.
+   - **Project** — defaults to the TestPlanIt project mapped to the issue's Jira project; switch to another connected project you can add test cases to if needed.
    - **Template** — the project's default template is preselected.
    - **Destination folder** — choose one of:
      - **Create a new folder** named after the Jira ticket (e.g. `PROJ-123`). This is the default when the issue has no linked test cases yet.

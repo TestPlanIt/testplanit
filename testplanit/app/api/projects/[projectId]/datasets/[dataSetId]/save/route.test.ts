@@ -28,6 +28,29 @@ const mocks = vi.hoisted(() => ({
   >,
 }));
 
+// The route asks one shared check whether the viewer may read sensitive
+// values in the dataset's project; here it answers from the test's viewer.
+vi.mock("~/lib/services/sensitiveValuesAccess", () => ({
+  userCanReadSensitiveInProject: vi.fn(async ({ area }: { area: string }) => {
+    const viewer = mocks.viewer.current as
+      | {
+          access?: string;
+          role?: {
+            rolePermissions?: Array<{
+              area: string;
+              canReadSensitive: boolean;
+            }>;
+          };
+        }
+      | undefined;
+    return (
+      viewer?.access === "ADMIN" ||
+      (viewer?.role?.rolePermissions ?? []).some(
+        (p) => p.area === area && p.canReadSensitive
+      )
+    );
+  }),
+}));
 vi.mock("~/lib/auth/utils", () => ({
   getEnhancedDb: vi.fn(async () => ({
     get $auth() {

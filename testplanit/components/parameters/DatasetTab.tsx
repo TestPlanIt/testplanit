@@ -567,6 +567,13 @@ export function DatasetTab({
         setDataset(json.dataset as DatasetRecord);
         return;
       }
+      // A dataset is created for the case on first open, which takes the
+      // right to edit datasets; without it there is nothing to show.
+      if (isReadOnly) {
+        setDataset(null);
+        setTotalRows(0);
+        return;
+      }
       // No dataset yet — idempotent attach
       const attach = await apiFetch(`/api/repository/cases/${caseId}/dataset`, {
         method: "POST",
@@ -581,7 +588,7 @@ export function DatasetTab({
     } finally {
       setIsLoadingDataset(false);
     }
-  }, [caseId, page, pageSize, isShared]);
+  }, [caseId, page, pageSize, isShared, isReadOnly]);
 
   useEffect(() => {
     void loadDataset();
@@ -1143,6 +1150,7 @@ export function DatasetTab({
           );
         },
         cell: ({ row }) => {
+          if (renderReadOnly) return null;
           const handleClick = (e: React.MouseEvent) => {
             e.stopPropagation();
             const visibleIndex = row.index;
@@ -1211,6 +1219,7 @@ export function DatasetTab({
               draftValue={isEditing ? draftValue : ""}
               error={cellErrors.get(`${row.original.id}.${LABEL_COLUMN_ID}`)}
               viewerCanReadSensitive={viewerCanReadSensitive}
+              readOnly={renderReadOnly}
               {...handlers}
             />
           );
@@ -1290,6 +1299,7 @@ export function DatasetTab({
                 draftValue={isEditing ? draftValue : ""}
                 error={cellErrors.get(`${row.original.id}.${colId}`)}
                 viewerCanReadSensitive={viewerCanReadSensitive}
+                readOnly={renderReadOnly}
                 {...handlers}
               />
             );
@@ -1380,7 +1390,9 @@ export function DatasetTab({
   // Owner-dataset mode bootstraps via API and renders nothing until the
   // backing DataSet record is loaded. Shared mode is parent-controlled
   // and renders immediately against the supplied rows.
-  if (!isShared && !dataset) return null;
+  // A user who may not edit datasets gets no dataset created on open, so
+  // none loaded is their empty state, not a tab still waiting for one.
+  if (!isShared && !dataset && (!isReadOnly || isLoadingDataset)) return null;
 
   const hasSelection = selectedRowIds.size > 0;
 
@@ -1585,9 +1597,11 @@ export function DatasetTab({
                     rowCount: String(totalRows),
                   })}
                 </span>
-                <span className="text-xs text-muted-foreground">
-                  {t("datasetEditingHint")}
-                </span>
+                {!renderReadOnly && (
+                  <span className="text-xs text-muted-foreground">
+                    {t("datasetEditingHint")}
+                  </span>
+                )}
               </div>
               {!renderReadOnly && (
                 <div className="flex gap-2">
@@ -1699,9 +1713,11 @@ export function DatasetTab({
           <h3 className="text-base font-semibold">
             {t("datasetEmptyHeading")}
           </h3>
-          <p className="text-sm text-muted-foreground">
-            {t("datasetEmptyBody")}
-          </p>
+          {!renderReadOnly && (
+            <p className="text-sm text-muted-foreground">
+              {t("datasetEmptyBody")}
+            </p>
+          )}
           {!renderReadOnly && (
             <div className="flex gap-2">
               <Button variant="default" size="sm" onClick={handleAddRow}>

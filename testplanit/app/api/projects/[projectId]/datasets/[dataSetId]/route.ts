@@ -149,13 +149,13 @@ const handleDELETE = withAuditContext(
         return NextResponse.json({ error: "Not found" }, { status: 404 });
       }
 
-      // The writes below bypass the access rules, so check Delete on Shared
-      // Steps here (the DataSet rule's area).
+      // The writes below bypass the access rules, so check Delete on Datasets
+      // here (the DataSet rule's area).
       if (
         !(await userHasAreaPermission(
           session.user.id,
           projectId,
-          ApplicationArea.SharedSteps,
+          ApplicationArea.Datasets,
           "canDelete"
         ))
       ) {

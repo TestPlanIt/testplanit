@@ -1,4 +1,3 @@
-import { ApplicationArea } from "~/zenstack/models";
 import { getServerSession } from "next-auth";
 import { isValidReportBypass } from "~/lib/internalReportBypass";
 import { NextRequest, NextResponse } from "next/server";
@@ -13,6 +12,7 @@ import { baseDb } from "~/lib/db";
 import { matrixFiltersSchema } from "~/lib/schemas/matrixFiltersSchema";
 import { authOptions } from "~/server/auth";
 import { withReplicaRoute } from "~/lib/db/replicaRoute";
+import { userCanReadSensitiveInProject } from "~/lib/services/sensitiveValuesAccess";
 
 /**
  * POST /api/report-builder/iteration-matrix
@@ -53,21 +53,15 @@ import { withReplicaRoute } from "~/lib/db/replicaRoute";
  * ApplicationArea's `canReadSensitive` grant — not a new permission.
  * System admins always pass.
  */
-async function resolveCanReadSensitive(userId: string): Promise<boolean> {
-  const u = await baseDb.user.findUnique({
-    where: { id: userId },
-    include: { role: { include: { rolePermissions: true } } },
+async function resolveCanReadSensitive(
+  userId: string,
+  projectId: number
+): Promise<boolean> {
+  return userCanReadSensitiveInProject({
+    userId,
+    projectId,
+    area: "TestRunResultRestrictedFields",
   });
-  if (!u) return false;
-  if (u.access === "ADMIN") return true;
-  const perms = u.role?.rolePermissions ?? [];
-  return Array.isArray(perms)
-    ? perms.some(
-        (p: { area?: ApplicationArea; canReadSensitive?: boolean }) =>
-          p?.area === ApplicationArea.TestRunResultRestrictedFields &&
-          p?.canReadSensitive === true
-      )
-    : false;
 }
 
 const reportBuilderMatrixBodySchema = z.object({
@@ -144,7 +138,7 @@ async function reportPost(request: NextRequest) {
 
     const viewerCanReadSensitive =
       session?.user && !isSharedReportBypass
-        ? await resolveCanReadSensitive(session.user.id)
+        ? await resolveCanReadSensitive(session.user.id, projectId)
         : false;
 
     try {
