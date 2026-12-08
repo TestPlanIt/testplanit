@@ -53,15 +53,19 @@ In the browser, both hooks (`useMilestoneLiveStream`, `useProjectMilestoneStream
 
 Serve TestPlanIt over HTTPS with HTTP/2 enabled on the proxy or load balancer that browsers connect to.
 
-Every stream is a connection that stays open for as long as the page is open. Over HTTP/1.1 a browser allows only six connections to a host at a time, shared across all of its tabs and windows. A user with several TestPlanIt tabs open can fill all six with streams; every other request then waits for a free connection, so clicking a button appears to do nothing and the application seems to hang until the extra tabs are closed.
+Every stream is a connection that stays open for as long as the page is open. Over HTTP/1.1 a browser allows only six connections to a host at a time, shared across all of its tabs and windows. Each tab holds one stream for notifications and, on pages with live updates such as a test run or a milestone, one or two more, so two or three TestPlanIt tabs can fill all six. Every other request then waits for a free connection, so clicking a button appears to do nothing and the application seems to hang until the extra tabs are closed.
 
 HTTP/2 carries all of a browser's requests and streams over one connection, so the limit no longer applies. Browsers use HTTP/2 only over TLS, which is why plain `http://` access is always subject to the six-connection limit.
+
+HTTPS on its own is not enough. If HTTP/2 is not enabled on the proxy, browsers use HTTP/1.1 over TLS and the six-connection limit applies exactly as it does over plain `http://`.
 
 - **Caddy** and **Traefik** enable HTTP/2 on HTTPS listeners by default.
 - **nginx** needs `http2 on;` in the `server` block (nginx 1.25.1 and later; on older versions, `listen 443 ssl http2;`).
 - **AWS ALB** and most managed load balancers enable HTTP/2 by default.
 
 Only the connection between the browser and the proxy needs HTTP/2. The proxy can keep talking to TestPlanIt over HTTP/1.1.
+
+To check which protocol a browser is using, open its developer tools on a TestPlanIt page, go to the Network tab, right-click a column header and enable the **Protocol** column, then reload. `h2` or `h3` means the limit does not apply. `http/1.1` means it does.
 
 ## Ingress and proxy configuration
 
