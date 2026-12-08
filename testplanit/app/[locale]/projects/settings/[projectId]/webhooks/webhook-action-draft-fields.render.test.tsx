@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import React, { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -35,6 +35,11 @@ vi.mock("@zenstackhq/tanstack-query/react", () => ({
 }));
 vi.mock("~/app/actions/searchProjectMembers", () => ({
   searchProjectMembers: (...a: unknown[]) => mockSearch(...a),
+}));
+vi.mock("@/components/ui/help-popover", () => ({
+  HelpPopover: ({ helpKey }: { helpKey: string }) => (
+    <span data-testid="help-popover" data-help-key={helpKey} />
+  ),
 }));
 vi.mock("@/components/ui/multi-async-combobox", () => ({
   MultiAsyncCombobox: (props: any) => {
@@ -373,14 +378,11 @@ describe("WebhookActionDraftFields", () => {
       ],
     ]);
     expect(scope.value).toBe("all_linked");
-    for (const key of ["updateHelp", "updateStateHelp", "updateNotifyHelp"]) {
+    for (const key of ["updateHelp", "updateStateHelp"]) {
       expect(
         screen.getByText(`projects.settings.webhooks.actions.${key}`)
       ).toBeInTheDocument();
     }
-    expect(
-      screen.queryByText("projects.settings.webhooks.actions.notifyHelp")
-    ).toBeNull();
 
     fireEvent.change(scope, { target: { value: "ai_drafted" } });
     fireEvent.change(screen.getByTestId("webhook-action-draft-state"), {
@@ -400,10 +402,31 @@ describe("WebhookActionDraftFields", () => {
     expect(
       screen.queryByText("projects.settings.webhooks.actions.updateHelp")
     ).toBeNull();
-    expect(
-      screen.getByText("projects.settings.webhooks.actions.notifyHelp")
-    ).toBeInTheDocument();
   });
+
+  it.each([
+    ["draft", "notifyHelp"],
+    ["update", "updateNotifyHelp"],
+  ] as const)(
+    "heads the %s rule's pickers with Notifications and its help in a popover",
+    (mode, key) => {
+      render(<Harness initial={emptyDraft} mode={mode} />);
+      const header = screen.getByTestId("webhook-action-draft-notifications");
+      expect(header).toHaveTextContent("common.fields.notificationMode");
+      const help = within(header).getByTestId("help-popover");
+      expect(help.getAttribute("data-help-key")).toBe(
+        `## common.fields.notificationMode\n\nprojects.settings.webhooks.actions.${key}`
+      );
+      expect(
+        screen.queryByText(`projects.settings.webhooks.actions.${key}`)
+      ).toBeNull();
+      expect(
+        header.compareDocumentPosition(
+          screen.getByTestId(`combobox-${USERS}`)
+        ) & Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy();
+    }
+  );
 
   it("shows recipients through the user and group cells and searches members and groups", async () => {
     render(

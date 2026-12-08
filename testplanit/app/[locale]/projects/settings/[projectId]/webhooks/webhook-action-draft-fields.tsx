@@ -4,6 +4,7 @@ import { TemplateNameDisplay } from "@/components/TemplateNameDisplay";
 import { WorkflowStateDisplay } from "@/components/WorkflowStateDisplay";
 import { GroupNameCell } from "@/components/tables/GroupNameCell";
 import { UserNameCell } from "@/components/tables/UserNameCell";
+import { HelpPopover } from "@/components/ui/help-popover";
 import { Label } from "@/components/ui/label";
 import { MultiAsyncCombobox } from "@/components/ui/multi-async-combobox";
 import {
@@ -386,7 +387,18 @@ export function WebhookActionDraftFields({
         <span>{tGenerate("autoGenerateTags")}</span>
       </Label>
 
-      <div className="space-y-1.5">
+      <div className="space-y-1.5 pt-1">
+        <div
+          className="flex items-center text-sm font-medium"
+          data-testid="webhook-action-draft-notifications"
+        >
+          {tFields("notificationMode")}
+          <HelpPopover
+            helpKey={`## ${tFields("notificationMode")}\n\n${
+              isUpdate ? t("updateNotifyHelp") : t("notifyHelp")
+            }`}
+          />
+        </div>
         <Label>{tFields("users")}</Label>
         <MultiAsyncCombobox<DraftRecipient>
           value={value.notifyUsers}
@@ -421,9 +433,6 @@ export function WebhookActionDraftFields({
           ariaLabel={tFields("groups")}
           hideSelectAll
         />
-        <p className="text-xs text-muted-foreground">
-          {isUpdate ? t("updateNotifyHelp") : t("notifyHelp")}
-        </p>
       </div>
     </div>
   );
