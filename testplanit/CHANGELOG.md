@@ -1,3 +1,16 @@
+## [1.3.0-beta.31](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.30...v1.3.0-beta.31) (2026-12-08)
+
+### Features
+
+* **permissions:** enforce the remaining role switches; add a Datasets permission ([7d67a80](https://github.com/TestPlanIt/testplanit/commit/7d67a801c3366858397decd5415700bce1e117e7))
+* **permissions:** require Issues Add/Edit to create, link and unlink issues ([57b8d11](https://github.com/TestPlanIt/testplanit/commit/57b8d1196d9d5638c5337321ab3c43469c630fee))
+
+### Bug Fixes
+
+* **issues:** show issue titles in Internal search results; leave out deleted issues ([23f4922](https://github.com/TestPlanIt/testplanit/commit/23f4922eb968f672a7b1c4e8c43ce9242240262c)), closes [#820](https://github.com/TestPlanIt/testplanit/issues/820)
+* **permissions:** hide the issue actions that need Issues Add/Edit; fix dialog markup warnings ([3342955](https://github.com/TestPlanIt/testplanit/commit/33429559f72a91280cd742ef39b90351d4bbd639))
+* **runs:** keep the result buttons disabled until statuses have loaded ([c5021af](https://github.com/TestPlanIt/testplanit/commit/c5021aff3cf66710a644a6666f856d331b7fb508))
+
 ## [1.3.0-beta.30](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.29...v1.3.0-beta.30) (2026-12-07)
 
 ### Bug Fixes
