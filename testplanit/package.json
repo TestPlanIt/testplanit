@@ -380,7 +380,7 @@
     "eslint-plugin-react": "^7.37.5",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-unused-imports": "^4.4.1",
-    "glob": "^14.0.4",
+    "glob": "^15.0.0",
     "lucide-react": "^1.72.0",
     "pdf-parse": "^2.4.5",
     "pm2": "^7.1.2",
