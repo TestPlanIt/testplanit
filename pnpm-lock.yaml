@@ -1114,8 +1114,8 @@ importers:
         specifier: ^19.3.1
         version: 19.3.1
       react-arborist:
-        specifier: ^4.0.1
-        version: 4.0.1(react-dnd-html5-backend@16.0.1)(react-dnd@16.0.1(@types/hoist-non-react-statics@3.3.7(@types/react@19.3.0))(@types/node@26.6.6)(@types/react@19.3.0)(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: ^5.1.0
+        version: 5.1.0(@dnd-kit/core@6.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react-colorful:
         specifier: ^5.8.1
         version: 5.8.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -14317,13 +14317,12 @@ packages:
     resolution: {integrity: sha512-y3bGgqKj3QBdxLbLkomlohkvsA8gdAiUQlSBJnBhfn+BPxg4bc62d8TcBW15wavDfgexCgccckhcZvywyQYPOw==}
     hasBin: true
 
-  react-arborist@4.0.1:
-    resolution: {integrity: sha512-rhpgQjVL6SRCOpg9cmaxn08y2Qtc1zrd+eVO4R9IvdRLF9Pz619HLr10NKV5AmC9QkGvM2dRTHglevdugQEHSw==}
+  react-arborist@5.1.0:
+    resolution: {integrity: sha512-K9nsDTD0mlIaeH9NTOwD2zeGeTVdPQj9n8vhhDYELD13gju7yORxV+xymaK8nST7fn0dAvbz2R/Q/RJubF+D2A==}
     engines: {node: '>=22.12'}
     peerDependencies:
+      '@dnd-kit/core': ^6.3.1
       react: '>= 18'
-      react-dnd: ^16
-      react-dnd-html5-backend: ^16
       react-dom: '>= 18'
 
   react-clientside-effect@1.2.8:
@@ -33778,12 +33777,12 @@ snapshots:
       minimist: 1.2.8
       strip-json-comments: 2.0.1
 
-  react-arborist@4.0.1(react-dnd-html5-backend@16.0.1)(react-dnd@16.0.1(@types/hoist-non-react-statics@3.3.7(@types/react@19.3.0))(@types/node@26.6.6)(@types/react@19.3.0)(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
+  react-arborist@5.1.0(@dnd-kit/core@6.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
     dependencies:
+      '@dnd-kit/core': 6.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@dnd-kit/utilities': 3.2.2(react@19.3.1)
       '@types/react-window': 1.8.8
       react: 19.3.1
-      react-dnd: 16.0.1(@types/hoist-non-react-statics@3.3.7(@types/react@19.3.0))(@types/node@26.6.6)(@types/react@19.3.0)(react@19.3.1)
-      react-dnd-html5-backend: 16.0.1
       react-dom: 19.3.1(react@19.3.1)
       react-window: 1.8.11(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       redux: 5.0.1
