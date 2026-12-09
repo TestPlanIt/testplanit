@@ -1,3 +1,10 @@
+## [1.2.42](https://github.com/TestPlanIt/testplanit/compare/v1.2.41...v1.2.42) (2026-12-09)
+
+### Bug Fixes
+
+* **deps:** resolve 5 open Dependabot alerts ([8f686de](https://github.com/TestPlanIt/testplanit/commit/8f686de95124cdfbb16a3ed882d010e23a8445dc))
+* **issues:** say "Add Issue" in the Simple URL link dialog ([245cbea](https://github.com/TestPlanIt/testplanit/commit/245cbea0c92c36414dc29e36f292c9cdb3aaf6a0)), closes [#831](https://github.com/TestPlanIt/testplanit/issues/831)
+
 ## [1.2.41](https://github.com/TestPlanIt/testplanit/compare/v1.2.40...v1.2.41) (2026-12-07)
 
 ### Bug Fixes
