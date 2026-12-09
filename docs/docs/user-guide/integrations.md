@@ -661,7 +661,7 @@ For projects using a Simple URL integration, the Add/Link flow is slightly diffe
 
 1. Open the test case in edit mode and click **Link Issue**
 2. A Search Issues dialog opens — use the combobox to find an existing issue (previously added under this integration)
-3. If the issue has not been added yet, click **+ Create New Issue** to open the Add Issue dialog and enter the issue ID and name manually
+3. If the issue has not been added yet, click **+ Add Issue** and enter the ID it has in your tracker and a name. This records the issue in TestPlanIt; it does not create anything in the tracker
 4. TestPlanIt constructs the external link at render time from the integration's current Base URL template (with `{issueId}` replaced). The URL is not stored on the issue, so updating the Base URL on the integration instantly updates every linked issue's link.
 
 ### Status Synchronization

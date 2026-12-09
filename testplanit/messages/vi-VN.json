@@ -7455,6 +7455,7 @@
     "searchPlaceholder": "Các vấn đề tìm kiếm...",
     "searchIssues": "Các vấn đề tìm kiếm",
     "searchIssuesDescription": "Tìm kiếm các vấn đề nội bộ có liên quan đến mục này.",
+    "searchIssuesDescriptionSimpleUrl": "Tìm kiếm các vấn đề đã được thêm vào TestPlanIt, hoặc thêm một vấn đề theo ID của nó.",
     "searchExternalDescription": "Tìm kiếm {provider} vấn đề để liên kết đến mục này.",
     "error": "Lỗi khi tải",
     "errorDescription": "Không thể tải thông tin. Vui lòng thử lại.",

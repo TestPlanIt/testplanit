@@ -6057,8 +6057,8 @@
         "areaHeader": "Área de la aplicación"
       },
       "permissionNotices": {
-        "addEditTurnedOn": "Add/Edit se activó para {area}, porque Complete lo necesita.",
-        "completeTurnedOff": "Complete se desactivó para {area}, porque necesita Add/Edit."
+        "addEditTurnedOn": "Añadir/Editar se activó para {area}, porque Complete lo necesita.",
+        "completeTurnedOff": "Complete se desactivó para {area}, porque necesita Añadir/Editar."
       },
       "delete": {
         "title": "Eliminar rol",
@@ -7455,6 +7455,7 @@
     "searchPlaceholder": "Buscar problemas...",
     "searchIssues": "Buscar problemas",
     "searchIssuesDescription": "Buscar problemas internos para enlazar a este elemento.",
+    "searchIssuesDescriptionSimpleUrl": "Busca problemas ya añadidos a TestPlanIt, o añade uno por su ID.",
     "searchExternalDescription": "Busca problemas de {provider} para vincular a este objeto.",
     "error": "Error al cargar problemas",
     "errorDescription": "Error al cargar problemas. Por favor, inténtalo de nuevo.",
