@@ -1,4 +1,5 @@
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -166,6 +167,13 @@ vi.mock("react-arborist", () => {
   };
 });
 
+const { moveCasesToFolderMock } = vi.hoisted(() => ({
+  moveCasesToFolderMock: vi.fn(),
+}));
+vi.mock("~/lib/repository/moveCasesToFolder", () => ({
+  moveCasesToFolder: moveCasesToFolderMock,
+}));
+
 // Mock react-dnd useDrop + useDragLayer
 vi.mock("react-dnd", () => ({
   useDrop: vi.fn(() => [{ isOver: false, canDrop: false }, vi.fn()]),
@@ -232,6 +240,7 @@ vi.mock("@/components/ui/tooltip", () => ({
 
 import React from "react";
 import { Tree } from "react-arborist";
+import { useDrop } from "react-dnd";
 import TreeView, { FOLDER_FILTER_MIN_COUNT, FolderChevron } from "./TreeView";
 
 beforeAll(() => {
@@ -588,6 +597,95 @@ describe("TreeView", () => {
 
     expect(screen.getByTestId("folder-tree-end")).toBeInTheDocument();
     expect(lastRenderer()).toBe(rendererBeforeDrag);
+  });
+
+  describe("dropping cases on a folder", () => {
+    const folder = (id: number, name: string) => ({
+      id,
+      name,
+      parentId: null,
+      order: id,
+      projectId: 1,
+      isDeleted: false,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      createdById: "user-1",
+    });
+
+    /** The case-drop handler of the last folder row rendered. */
+    const caseDropHandler = () => {
+      const specs = vi
+        .mocked(useDrop)
+        .mock.calls.map(([spec]) =>
+          typeof spec === "function" ? (spec as () => any)() : (spec as any)
+        )
+        .filter((spec) => spec?.accept === "TEST_CASE" && spec.drop);
+      return specs.at(-1).drop as (item: unknown, monitor: unknown) => void;
+    };
+
+    it("moves every dragged case with one request", async () => {
+      vi.mocked(useFindManyRepositoryFolders).mockReturnValue({
+        data: [folder(1, "First Folder"), folder(2, "Second Folder")],
+        isLoading: false,
+        error: null,
+        refetch: vi.fn(),
+      } as any);
+      moveCasesToFolderMock.mockResolvedValue(5000);
+      const draggedItems = Array.from({ length: 5000 }, (_, index) => ({
+        id: index + 1,
+      }));
+
+      render(<TreeView {...defaultProps} />);
+      act(() => {
+        caseDropHandler()(
+          { id: 1, folderId: 1, draggedItems },
+          { getClientOffset: () => ({ x: 10, y: 10 }) }
+        );
+      });
+      fireEvent.click(await screen.findByTestId("drop-action-move"));
+
+      await waitFor(() =>
+        expect(moveCasesToFolderMock).toHaveBeenCalledTimes(1)
+      );
+      const [projectId, caseIds, targetFolderId] =
+        moveCasesToFolderMock.mock.calls[0];
+      expect(projectId).toBe(1);
+      expect(caseIds).toEqual(draggedItems.map((item) => item.id));
+      expect(targetFolderId).toBe(2);
+    });
+
+    it("shows the working pointer until the move is done", async () => {
+      vi.mocked(useFindManyRepositoryFolders).mockReturnValue({
+        data: [folder(1, "First Folder"), folder(2, "Second Folder")],
+        isLoading: false,
+        error: null,
+        refetch: vi.fn(),
+      } as any);
+      let finishMove!: (moved: number) => void;
+      moveCasesToFolderMock.mockReturnValue(
+        new Promise<number>((resolve) => {
+          finishMove = resolve;
+        })
+      );
+      const working = () =>
+        document.documentElement.classList.contains("busy-cursor");
+
+      render(<TreeView {...defaultProps} />);
+      act(() => {
+        caseDropHandler()(
+          { id: 1, folderId: 1, draggedItems: [{ id: 1 }, { id: 2 }] },
+          { getClientOffset: () => ({ x: 10, y: 10 }) }
+        );
+      });
+      expect(working()).toBe(false);
+      fireEvent.click(await screen.findByTestId("drop-action-move"));
+
+      await waitFor(() => expect(working()).toBe(true));
+      await act(async () => {
+        finishMove(2);
+      });
+      await waitFor(() => expect(working()).toBe(false));
+    });
   });
 
   describe("virtualization", () => {

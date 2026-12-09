@@ -2,12 +2,14 @@ import type { TxClient } from "~/lib/zenstack";
 
 import { formatRecordKey, RECORD_TYPES } from "~/lib/recordKey";
 import { readRecordKeyConfig } from "~/lib/services/recordKeyConfig";
-import { computeObjectDiff } from "~/lib/webhooks/diff";
+import { computeObjectDiff, type ObjectDiff } from "~/lib/webhooks/diff";
 import { webhookEvents } from "~/lib/webhooks/events";
 import {
   formatFieldValue,
   resolveCaseScalarChanges,
+  type CaseReferenceLookups,
   type OptionFieldMeta,
+  type ResolvedChange,
 } from "~/lib/webhooks/event-emitters/caseChangeResolve";
 
 /**
@@ -68,18 +70,31 @@ async function resolveCaseDisplayKey(
   projectId: number,
   id: number
 ): Promise<string | null> {
+  return (await caseDisplayKeyFormatter(tx, projectId))(id);
+}
+
+/**
+ * The same key as `resolveCaseDisplayKey`, as a function of the case id, for
+ * a caller with many cases of one project: the config and the project are
+ * read once.
+ */
+async function caseDisplayKeyFormatter(
+  tx: TxClient,
+  projectId: number
+): Promise<(id: number) => string | null> {
   const { enabled, tokens } = await readRecordKeyConfig(tx);
-  if (!enabled) return null;
+  if (!enabled) return () => null;
   const project = await tx.projects.findUnique({
     where: { id: projectId },
     select: { key: true },
   });
-  return formatRecordKey({
-    projectKey: project?.key ?? null,
-    type: RECORD_TYPES.TEST_CASE,
-    id,
-    tokens,
-  });
+  return (id) =>
+    formatRecordKey({
+      projectKey: project?.key ?? null,
+      type: RECORD_TYPES.TEST_CASE,
+      id,
+      tokens,
+    });
 }
 
 export async function emitCaseCreated(
@@ -149,19 +164,8 @@ export async function emitCaseUpdated(
 ): Promise<void> {
   if (!oldRow) return;
 
-  const diff = computeObjectDiff(
-    oldRow as unknown as Record<string, unknown>,
-    newRow as unknown as Record<string, unknown>
-  );
-  if (diff.changedFields.length === 0) return;
-
-  // Resolve every changed column to a display-ready row: foreign keys
-  // (stateId, folderId, ...) become names, bookkeeping columns
-  // (currentVersion, order, ...) are dropped. When nothing user-meaningful
-  // changed (e.g. a bare currentVersion bump from a field-value save), the
-  // resolved set is empty and we skip the emit so destinations aren't spammed.
-  const changes = await resolveCaseScalarChanges(tx, diff);
-  if (changes.length === 0) return;
+  const change = await describeCaseUpdate(oldRow, newRow, tx);
+  if (!change) return;
 
   const displayKey = await resolveCaseDisplayKey(
     tx,
@@ -171,21 +175,107 @@ export async function emitCaseUpdated(
 
   await webhookEvents.emit(
     "case.updated",
-    {
-      id: newRow.id,
-      projectId: newRow.projectId,
-      name: newRow.name,
-      displayKey,
-      after: newRow,
-      diff,
-      changes,
-    },
+    caseUpdatedPayload(newRow, displayKey, change),
     {
       projectId: opts.projectId ?? newRow.projectId,
       tx,
       actorUserId: opts.actorUserId,
     }
   );
+}
+
+/** What changed on a case, raw and display-ready. */
+interface CaseUpdateChange {
+  diff: ObjectDiff<Record<string, unknown>>;
+  changes: ResolvedChange[];
+}
+
+/**
+ * The change a `case.updated` event reports, or `null` when the update is
+ * not worth an event: nothing changed, or nothing a reader would recognise.
+ */
+async function describeCaseUpdate(
+  oldRow: RepositoryCaseRow,
+  newRow: RepositoryCaseRow,
+  tx: TxClient,
+  lookups?: CaseReferenceLookups
+): Promise<CaseUpdateChange | null> {
+  const diff = computeObjectDiff(
+    oldRow as unknown as Record<string, unknown>,
+    newRow as unknown as Record<string, unknown>
+  );
+  if (diff.changedFields.length === 0) return null;
+
+  // Resolve every changed column to a display-ready row: foreign keys
+  // (stateId, folderId, ...) become names, bookkeeping columns
+  // (currentVersion, order, ...) are dropped. When nothing user-meaningful
+  // changed (e.g. a bare currentVersion bump from a field-value save), the
+  // resolved set is empty and we skip the emit so destinations aren't spammed.
+  const changes = await resolveCaseScalarChanges(tx, diff, lookups);
+  if (changes.length === 0) return null;
+
+  return { diff, changes };
+}
+
+function caseUpdatedPayload(
+  newRow: RepositoryCaseRow,
+  displayKey: string | null,
+  { diff, changes }: CaseUpdateChange
+) {
+  return {
+    id: newRow.id,
+    projectId: newRow.projectId,
+    name: newRow.name,
+    displayKey,
+    after: newRow,
+    diff,
+    changes,
+  };
+}
+
+/**
+ * Emit `case.updated` for many cases changed by one write, such as moving a
+ * selection to another folder. Each case gets the event `emitCaseUpdated`
+ * would have sent for it; what the cases share (the folders or states they
+ * changed between, the record key settings) is read once, and the events are
+ * written together. Resolves to the number of events written.
+ */
+export async function emitCasesUpdated(
+  rows: ReadonlyArray<{ before: RepositoryCaseRow; after: RepositoryCaseRow }>,
+  tx: TxClient,
+  opts: EmitOptions = {}
+): Promise<number> {
+  const lookups: CaseReferenceLookups = new Map();
+  const formatters = new Map<number, Promise<(id: number) => string | null>>();
+  const payloadsByProject = new Map<number, unknown[]>();
+
+  for (const { before, after } of rows) {
+    const change = await describeCaseUpdate(before, after, tx, lookups);
+    if (!change) continue;
+
+    let formatter = formatters.get(after.projectId);
+    if (!formatter) {
+      formatter = caseDisplayKeyFormatter(tx, after.projectId);
+      formatters.set(after.projectId, formatter);
+    }
+    const displayKey = (await formatter)(after.id);
+
+    const eventProjectId = opts.projectId ?? after.projectId;
+    const payloads = payloadsByProject.get(eventProjectId) ?? [];
+    payloads.push(caseUpdatedPayload(after, displayKey, change));
+    payloadsByProject.set(eventProjectId, payloads);
+  }
+
+  let written = 0;
+  for (const [projectId, payloads] of payloadsByProject) {
+    const emitted = await webhookEvents.emitMany("case.updated", payloads, {
+      projectId,
+      tx,
+      actorUserId: opts.actorUserId,
+    });
+    written += emitted.length;
+  }
+  return written;
 }
 
 /** Bare CaseFieldValues row as captured by the webhook pre/post snapshots. */

@@ -45,19 +45,52 @@ vi.mock("../lib/queueNames", () => ({
 
 // ─── Mock db ──────────────────────────────────────────────────────────────
 
-const mockTx = {
+/** A bulk insert that passes each row to the table's own `create` mock. */
+function rowByRow(table: () => { create: (args: { data: any }) => unknown }) {
+  return vi.fn(async ({ data }: { data: any[] }) => {
+    for (const row of data) await table().create({ data: row });
+    return { count: data.length };
+  });
+}
+
+const mockTx: any = {
   // Phase 13 CTX-02 — the worker stamps app.audit_context via tx.$executeRaw
   // as the first statement inside the per-case transaction; stub it so the
   // copy/move flow runs without a real connection.
   $executeRaw: vi.fn().mockResolvedValue(0),
+  // The worker writes a chunk's rows a table at a time. Each bulk write
+  // here hands its rows one by one to the table's `create` mock, so a test
+  // sets up and reads single rows whatever statement carried them.
   repositoryCases: {
     create: vi.fn(),
+    createManyAndReturn: vi.fn(async ({ data }: { data: any[] }) => {
+      const inserted: any[] = [];
+      for (const row of data) {
+        const result = await mockTx.repositoryCases.create({ data: row });
+        inserted.push({
+          name: row.name,
+          className: row.className,
+          source: row.source,
+          ...result,
+        });
+      }
+      return inserted;
+    }),
     update: vi.fn(),
     deleteMany: vi.fn(),
+    // The name lookups of a chunk: the target project's cases holding one
+    // of the names asked about. Default (set in beforeEach): none.
+    findMany: vi.fn(),
   },
-  steps: { create: vi.fn() },
-  caseFieldValues: { create: vi.fn() },
-  attachments: { create: vi.fn() },
+  steps: { create: vi.fn(), createMany: rowByRow(() => mockTx.steps) },
+  caseFieldValues: {
+    create: vi.fn(),
+    createMany: rowByRow(() => mockTx.caseFieldValues),
+  },
+  attachments: {
+    create: vi.fn(),
+    createMany: rowByRow(() => mockTx.attachments),
+  },
   // Tags/issues are now EXPLICIT join models — the worker writes to them
   // via createMany({ data: [{ caseId, tagId }] }) instead of the old
   // repositoryCases.update({ data: { tags: { connect } } }) implicit m2m.
@@ -77,8 +110,11 @@ const mockTx = {
   // Same-project relocation reparents/merges folders inside its transaction.
   repositoryFolders: { update: vi.fn(), updateMany: vi.fn() },
   repositoryCaseVersions: { create: vi.fn(), findMany: vi.fn() },
-  comment: { create: vi.fn() },
-  repositoryCaseLink: { create: vi.fn() },
+  comment: { create: vi.fn(), createMany: rowByRow(() => mockTx.comment) },
+  repositoryCaseLink: {
+    create: vi.fn(),
+    createMany: rowByRow(() => mockTx.repositoryCaseLink),
+  },
   // resolveCreateStateRemap short-circuit: feature disabled returns candidate unchanged.
   appConfig: { findUnique: vi.fn().mockResolvedValue({ value: false }) },
   projects: { findUnique: vi.fn() },
@@ -130,15 +166,23 @@ vi.mock("../lib/multiTenantDb", () => ({
 
 const mockSyncToES = vi.fn().mockResolvedValue(undefined);
 vi.mock("../services/repositoryCaseSync", () => ({
-  syncRepositoryCaseToElasticsearch: (...args: any[]) => mockSyncToES(...args),
+  syncRepositoryCasesInChunks: (...args: any[]) => mockSyncToES(...args),
 }));
 
 // ─── Mock version service ─────────────────────────────────────────────────────
 
 const mockCreateVersion = vi.fn().mockResolvedValue(undefined);
+// The worker snapshots a chunk's cases in one call; `mockCreateVersion` sees
+// it as one call per case, so a test reads which case got which version.
 vi.mock("../lib/services/testCaseVersionService", () => ({
-  createTestCaseVersionInTransaction: (...args: any[]) =>
-    mockCreateVersion(...args),
+  createTestCaseVersionsInTransaction: async (
+    tx: unknown,
+    caseIds: number[],
+    options: unknown
+  ) => {
+    for (const caseId of caseIds) await mockCreateVersion(tx, caseId, options);
+    return new Map<number, number>();
+  },
 }));
 
 // ─── Mock audit log ───────────────────────────────────────────────────────────
@@ -311,6 +355,29 @@ function makeMockJob(
   };
 }
 
+/**
+ * Seeds source cases `1..count`, answered by the ids a query asks for (as
+ * the database does), and target ids `5001, 5002, ...` in creation order.
+ */
+function seedSourceCases(count: number): number[] {
+  mockDb.repositoryCases.findMany.mockImplementation(async (args: any) =>
+    (args.where.id.in as number[]).map((id) => ({
+      ...mockSourceCase,
+      id,
+      name: `Case ${id}`,
+    }))
+  );
+  let created = 0;
+  mockTx.repositoryCases.create.mockImplementation(async () => ({
+    id: 5000 + ++created,
+  }));
+  return Array.from({ length: count }, (_, index) => index + 1);
+}
+
+/** The target ids of the first `count` cases `seedSourceCases` creates. */
+const seededTargetIds = (count: number) =>
+  Array.from({ length: count }, (_, index) => 5001 + index);
+
 // ─── Tests ────────────────────────────────────────────────────────────────────
 
 describe("CopyMoveWorker", () => {
@@ -347,6 +414,9 @@ describe("CopyMoveWorker", () => {
     // flow always creates a fresh case (it never resurrects a tombstone).
     mockTx.repositoryCases.create.mockResolvedValue({ id: 1001 });
     mockTx.repositoryCases.update.mockResolvedValue({});
+    // No case in the target project holds any of the names by default.
+    mockTx.repositoryCases.findMany.mockReset();
+    mockTx.repositoryCases.findMany.mockResolvedValue([]);
 
     // Explicit-join tag/issue writes resolve successfully by default
     mockTx.repositoryCaseTag.createMany.mockResolvedValue({ count: 1 });
@@ -580,9 +650,8 @@ describe("CopyMoveWorker", () => {
         expect.objectContaining({ version: 1 })
       );
 
-      expect(mockTx.repositoryCases.update).toHaveBeenCalledWith(
+      expect(mockTx.repositoryCases.create).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { id: 1001 },
           data: expect.objectContaining({ currentVersion: 1 }),
         })
       );
@@ -613,20 +682,21 @@ describe("CopyMoveWorker", () => {
       ];
       let nextId = 8613;
 
-      // db.repositoryCases.findFirst serves three probes:
-      //  - folderMaxOrder (where.folderId) → null
-      //  - existingCase live-conflict probe (where.isDeleted === false)
-      //  - nameIsTaken probe (no isDeleted key → live OR tombstoned both block)
-      mockDb.repositoryCases.findFirst.mockImplementation(async (args: any) => {
-        const where = args?.where ?? {};
-        if (where.folderId !== undefined) return null;
-        const match = store.find((c) => {
-          if (c.name !== where.name) return false;
-          if (where.isDeleted === false) return c.isDeleted === false;
-          return true; // nameIsTaken: any live OR tombstoned row blocks
-        });
-        return match ? { id: match.id } : null;
-      });
+      // The chunk's name lookups: every case of the target project holding
+      // one of the names asked about, live or tombstoned — a tombstone
+      // blocks a name as a live case does.
+      mockTx.repositoryCases.findMany.mockImplementation(async (args: any) =>
+        store
+          .filter((c) =>
+            args.where.OR.some((asked: any) => asked.name === c.name)
+          )
+          .map((c) => ({
+            name: c.name,
+            className: null,
+            source: null,
+            isDeleted: c.isDeleted,
+          }))
+      );
 
       mockTx.repositoryCases.create.mockImplementation(async (args: any) => {
         const row = { id: nextId++, name: args.data.name, isDeleted: false };
@@ -681,16 +751,20 @@ describe("CopyMoveWorker", () => {
       // a brand-new case under a disambiguated name, NOT reuse the tombstone's
       // id. The tombstone's stale version-1 row stays untouched, so version 1
       // is free on the new case.
-      mockDb.repositoryCases.findFirst.mockImplementation(async (args: any) => {
-        const where = args?.where ?? {};
-        if (where.folderId !== undefined) return null; // folderMaxOrder
-        // Live-conflict probe (isDeleted:false): no live duplicate exists.
-        if (where.isDeleted === false) return null;
-        // nameIsTaken probe: the original name is held by a tombstone (id
-        // 8613); the disambiguated "(copy)" name is free.
-        if (where.name === "Test Case 1") return { id: 8613 };
-        return null;
-      });
+      // The original name is held by a tombstone and by no live case; the
+      // disambiguated "(copy)" name is free.
+      mockTx.repositoryCases.findMany.mockImplementation(async (args: any) =>
+        args.where.OR.some((asked: any) => asked.name === "Test Case 1")
+          ? [
+              {
+                name: "Test Case 1",
+                className: null,
+                source: null,
+                isDeleted: true,
+              },
+            ]
+          : []
+      );
 
       const { processor } = await loadWorker();
       await processor(makeMockJob() as Job); // baseCopyJobData = copy + skip
@@ -725,7 +799,7 @@ describe("CopyMoveWorker", () => {
       const { processor } = await loadWorker();
       await processor(makeMockJob() as Job);
 
-      expect(mockSyncToES).toHaveBeenCalledWith(1001, undefined, mockDb);
+      expect(mockSyncToES).toHaveBeenCalledWith([1001], undefined, mockDb);
     });
 
     it("should NOT copy comments on copy operation", async () => {
@@ -980,7 +1054,7 @@ describe("CopyMoveWorker", () => {
     it("should soft-delete source cases only after all copies succeed", async () => {
       const twoSourceCases = [
         { ...mockSourceCase, id: 1 },
-        { ...mockSourceCase, id: 2 },
+        { ...mockSourceCase, id: 2, name: "Test Case 2" },
       ];
       mockDb.repositoryCases.findMany.mockResolvedValue(twoSourceCases);
 
@@ -1026,11 +1100,15 @@ describe("CopyMoveWorker", () => {
         conflictResolution: "skip" as const,
       };
 
-      // First findFirst = max-order pre-fetch → null.
-      // Second findFirst = collision check → unrelated case with same name.
-      mockDb.repositoryCases.findFirst
-        .mockResolvedValueOnce(null)
-        .mockResolvedValueOnce({ id: 9999 });
+      // An unrelated live case in the target project has the same name.
+      mockTx.repositoryCases.findMany.mockResolvedValue([
+        {
+          name: "Test Case 1",
+          className: null,
+          source: null,
+          isDeleted: false,
+        },
+      ]);
 
       mockDb.repositoryCaseVersions.findMany.mockResolvedValue([]);
 
@@ -1089,9 +1167,15 @@ describe("CopyMoveWorker", () => {
         caseIds: [1],
         conflictResolution: "skip" as const,
       };
-      mockDb.repositoryCases.findFirst
-        .mockResolvedValueOnce(null)
-        .mockResolvedValueOnce({ id: 9999 });
+      // An unrelated live case in the target project has the same name.
+      mockTx.repositoryCases.findMany.mockResolvedValue([
+        {
+          name: "Test Case 1",
+          className: null,
+          source: null,
+          isDeleted: false,
+        },
+      ]);
       mockDb.repositoryCaseVersions.findMany.mockResolvedValue([]);
 
       const { processor } = await loadWorker();
@@ -1387,7 +1471,7 @@ describe("CopyMoveWorker", () => {
       const { processor } = await loadWorker();
       await processor(makeMockJob({ data: relocateJobData }) as Job);
 
-      expect(mockSyncToES).toHaveBeenCalledWith(1, undefined, mockDb);
+      expect(mockSyncToES).toHaveBeenCalledWith([1], undefined, mockDb);
     });
   });
 
@@ -1562,62 +1646,72 @@ describe("CopyMoveWorker", () => {
   // ─── Rollback on failure ──────────────────────────────────────────────────
 
   describe("rollback on failure", () => {
-    it("should delete all created target cases when a case fails", async () => {
-      const twoSourceCases = [
-        { ...mockSourceCase, id: 1 },
-        { ...mockSourceCase, id: 2 },
-      ];
-      mockDb.repositoryCases.findMany.mockResolvedValue(twoSourceCases);
-
-      const jobData = {
-        ...baseCopyJobData,
-        caseIds: [1, 2],
-      };
+    it("should delete the cases of committed chunks when a later chunk fails", async () => {
+      // 201 cases are two transactions: 200 cases, then 1.
+      const caseIds = seedSourceCases(201);
 
       // First transaction succeeds, second fails
       let txCallCount = 0;
       mockDb.$transaction.mockImplementation(async (fn: Function) => {
         txCallCount++;
-        if (txCallCount === 1) {
-          mockTx.repositoryCases.create.mockResolvedValue({ id: 1001 });
-          return fn(mockTx);
-        }
-        throw new Error("Database error on second case");
+        if (txCallCount === 1) return fn(mockTx);
+        throw new Error("Database error on second chunk");
       });
 
       const { processor } = await loadWorker();
 
       await expect(
-        processor(makeMockJob({ id: "job-rollback", data: jobData }) as Job)
-      ).rejects.toThrow("Database error on second case");
+        processor(
+          makeMockJob({
+            id: "job-rollback",
+            data: { ...baseCopyJobData, caseIds },
+          }) as Job
+        )
+      ).rejects.toThrow("Database error on second chunk");
 
-      // Should rollback the first case that was successfully created
+      // The first chunk committed, so its 200 cases are deleted again.
       expect(mockDb.repositoryCases.deleteMany).toHaveBeenCalledWith({
-        where: { id: { in: [1001] } },
+        where: { id: { in: seededTargetIds(200) } },
       });
     });
 
-    it("should not soft-delete source cases on move if any case fails", async () => {
-      const twoSourceCases = [
-        { ...mockSourceCase, id: 1 },
-        { ...mockSourceCase, id: 2 },
-      ];
-      mockDb.repositoryCases.findMany.mockResolvedValue(twoSourceCases);
+    it("leaves nothing to delete when the first chunk fails", async () => {
+      seedSourceCases(3);
+      // The third case fails inside the chunk's transaction, which the
+      // database rolls back as a whole.
+      let created = 0;
+      mockTx.repositoryCases.create.mockImplementation(async () => {
+        if (++created === 3) throw new Error("Database error on third case");
+        return { id: 5000 + created };
+      });
 
-      const moveJobData = {
-        ...baseCopyJobData,
-        operation: "move" as const,
-        caseIds: [1, 2],
-      };
+      const { processor } = await loadWorker();
+
+      await expect(
+        processor(
+          makeMockJob({
+            id: "job-rollback-first",
+            data: { ...baseCopyJobData, caseIds: [1, 2, 3] },
+          }) as Job
+        )
+      ).rejects.toThrow("Database error on third case");
+
+      expect(mockDb.$transaction).toHaveBeenCalledTimes(1);
+      await expect(mockDb.$transaction.mock.results[0].value).rejects.toThrow(
+        "Database error on third case"
+      );
+      expect(mockDb.repositoryCases.deleteMany).not.toHaveBeenCalled();
+    });
+
+    it("should not soft-delete source cases on move if any chunk fails", async () => {
+      const caseIds = seedSourceCases(201);
+      mockDb.repositoryCaseVersions.findMany.mockResolvedValue([]);
 
       // Second transaction fails
       let txCallCount = 0;
       mockDb.$transaction.mockImplementation(async (fn: Function) => {
         txCallCount++;
-        if (txCallCount === 1) {
-          mockTx.repositoryCases.create.mockResolvedValue({ id: 1001 });
-          return fn(mockTx);
-        }
+        if (txCallCount === 1) return fn(mockTx);
         throw new Error("Move failure");
       });
 
@@ -1625,7 +1719,10 @@ describe("CopyMoveWorker", () => {
 
       await expect(
         processor(
-          makeMockJob({ id: "job-move-rollback", data: moveJobData }) as Job
+          makeMockJob({
+            id: "job-move-rollback",
+            data: { ...baseCopyJobData, operation: "move" as const, caseIds },
+          }) as Job
         )
       ).rejects.toThrow("Move failure");
 
@@ -1650,38 +1747,30 @@ describe("CopyMoveWorker", () => {
       expect(mockDb.$transaction).not.toHaveBeenCalled();
     });
 
-    it("should stop processing between cases when cancellation detected", async () => {
-      const twoSourceCases = [
-        { ...mockSourceCase, id: 1 },
-        { ...mockSourceCase, id: 2 },
-      ];
-      mockDb.repositoryCases.findMany.mockResolvedValue(twoSourceCases);
-
-      const jobData = {
-        ...baseCopyJobData,
-        caseIds: [1, 2],
-      };
-
-      // Pre-start: not cancelled; after case 1: not cancelled; before case 2: cancelled
-      mockRedisGet
-        .mockResolvedValueOnce(null) // pre-start check
-        .mockResolvedValueOnce(null) // between-case check before case 1
-        .mockResolvedValueOnce("1"); // between-case check before case 2
-
-      mockTx.repositoryCases.create.mockResolvedValue({ id: 1001 });
+    it("should stop between chunks when cancellation detected", async () => {
+      const caseIds = seedSourceCases(201);
+      // Cancelled once the first chunk of 200 has been written.
+      mockRedisGet.mockImplementation(async () =>
+        mockTx.repositoryCases.create.mock.calls.length >= 200 ? "1" : null
+      );
 
       const { processor } = await loadWorker();
 
       await expect(
-        processor(makeMockJob({ id: "job-cancel-2", data: jobData }) as Job)
+        processor(
+          makeMockJob({
+            id: "job-cancel-2",
+            data: { ...baseCopyJobData, caseIds },
+          }) as Job
+        )
       ).rejects.toThrow("Job cancelled by user");
 
-      // Only 1 transaction should have completed (the first case)
+      // Only the first chunk's transaction ran
       expect(mockDb.$transaction).toHaveBeenCalledTimes(1);
 
-      // Rollback should delete the first created case
+      // Rollback should delete the cases that chunk created
       expect(mockDb.repositoryCases.deleteMany).toHaveBeenCalledWith({
-        where: { id: { in: [1001] } },
+        where: { id: { in: seededTargetIds(200) } },
       });
     });
 
@@ -1733,11 +1822,172 @@ describe("CopyMoveWorker", () => {
 
   // ─── Elasticsearch sync ───────────────────────────────────────────────────
 
+  describe("a long list of cases", () => {
+    const fullRowQueries = () =>
+      mockDb.repositoryCases.findMany.mock.calls
+        .map(([args]: any[]) => args)
+        .filter((args: any) => args.include);
+
+    it("reads the cases 200 at a time and copies every one", async () => {
+      const caseIds = seedSourceCases(450);
+
+      const { processor } = await loadWorker();
+      const result = await processor(
+        makeMockJob({
+          id: "job-long",
+          data: { ...baseCopyJobData, caseIds },
+        }) as Job
+      );
+
+      expect(result.copiedCount).toBe(450);
+      // A transaction per chunk, not per case, and in it one statement per
+      // table: the cases, then each case's single step.
+      expect(mockDb.$transaction).toHaveBeenCalledTimes(3);
+      expect(
+        mockTx.repositoryCases.createManyAndReturn.mock.calls.map(
+          ([args]: any[]) => args.data.length
+        )
+      ).toEqual([200, 200, 50]);
+      expect(
+        mockTx.steps.createMany.mock.calls.map(
+          ([args]: any[]) => args.data.length
+        )
+      ).toEqual([200, 200, 50]);
+      // The names are looked up for a whole chunk at a time.
+      expect(
+        mockTx.repositoryCases.findMany.mock.calls.map(
+          ([args]: any[]) => args.where.OR.length
+        )
+      ).toEqual([200, 200, 50]);
+      // One light query names every case; the full rows come in chunks.
+      const [listQuery] = mockDb.repositoryCases.findMany.mock.calls[0];
+      expect(listQuery.where.id.in).toHaveLength(450);
+      expect(listQuery.include).toBeUndefined();
+      expect(
+        fullRowQueries().map((args: any) => args.where.id.in.length)
+      ).toEqual([200, 200, 50]);
+      // The search index hears about all of them in one call.
+      expect(mockSyncToES).toHaveBeenCalledTimes(1);
+      expect(mockSyncToES.mock.calls[0][0]).toHaveLength(450);
+    });
+
+    it("names a chunk's copies with one lookup per round of names", async () => {
+      // A copy inside one project: every case's own name is taken, and so is
+      // "(copy)" for the first ten, left by an earlier copy.
+      const caseIds = seedSourceCases(50);
+      const taken = new Set<string>([
+        ...caseIds.map((id) => `Case ${id}`),
+        ...caseIds.slice(0, 10).map((id) => `Case ${id} (copy)`),
+      ]);
+      mockTx.repositoryCases.findMany.mockImplementation(async (args: any) =>
+        (args.where.OR as Array<{ name: string }>)
+          .filter((asked) => taken.has(asked.name))
+          .map((asked) => ({
+            name: asked.name,
+            className: null,
+            source: null,
+            isDeleted: false,
+          }))
+      );
+
+      const { processor } = await loadWorker();
+      await processor(
+        makeMockJob({
+          id: "job-names",
+          data: {
+            ...baseCopyJobData,
+            caseIds,
+            conflictResolution: "rename" as const,
+          },
+        }) as Job
+      );
+
+      const createdNames = mockTx.repositoryCases.create.mock.calls.map(
+        ([args]: any[]) => args.data.name
+      );
+      expect(createdNames).toEqual(
+        caseIds.map((id) =>
+          id <= 10 ? `Case ${id} (copy 2)` : `Case ${id} (copy)`
+        )
+      );
+      // Own names, "(copy)" for all 50, "(copy 2)" for the ten still taken.
+      expect(
+        mockTx.repositoryCases.findMany.mock.calls.map(
+          ([args]: any[]) => args.where.OR.length
+        )
+      ).toEqual([50, 50, 10]);
+    });
+
+    it("does not give two cases of one job the same name", async () => {
+      // The target holds "A". Copying "A" takes "A (copy)", which is also
+      // the next source case's own name.
+      mockDb.repositoryCases.findMany.mockResolvedValue([
+        { ...mockSourceCase, id: 1, name: "A" },
+        { ...mockSourceCase, id: 2, name: "A (copy)" },
+      ]);
+      mockTx.repositoryCases.findMany.mockImplementation(async (args: any) =>
+        (args.where.OR as Array<{ name: string }>)
+          .filter((asked) => asked.name === "A")
+          .map(() => ({
+            name: "A",
+            className: null,
+            source: null,
+            isDeleted: false,
+          }))
+      );
+      mockTx.repositoryCases.create
+        .mockResolvedValueOnce({ id: 1001 })
+        .mockResolvedValueOnce({ id: 1002 });
+
+      const { processor } = await loadWorker();
+      await processor(
+        makeMockJob({
+          id: "job-claimed",
+          data: {
+            ...baseCopyJobData,
+            caseIds: [1, 2],
+            conflictResolution: "rename" as const,
+          },
+        }) as Job
+      );
+
+      expect(
+        mockTx.repositoryCases.create.mock.calls.map(
+          ([args]: any[]) => args.data.name
+        )
+      ).toEqual(["A (copy)", "A (copy) (copy)"]);
+    });
+
+    it("passes over a case deleted after the job started", async () => {
+      // Case 2 is in the list but gone by the time its rows are read.
+      mockDb.repositoryCases.findMany.mockImplementation(async (args: any) =>
+        (args.where.id.in as number[])
+          .filter((id) => !(args.include && id === 2))
+          .map((id) => ({ ...mockSourceCase, id, name: `Case ${id}` }))
+      );
+      let created = 0;
+      mockTx.repositoryCases.create.mockImplementation(async () => ({
+        id: 5000 + ++created,
+      }));
+
+      const { processor } = await loadWorker();
+      const result = await processor(
+        makeMockJob({
+          id: "job-gone",
+          data: { ...baseCopyJobData, caseIds: [1, 2, 3] },
+        }) as Job
+      );
+
+      expect(result.copiedCount).toBe(2);
+      expect(mockTx.repositoryCases.create).toHaveBeenCalledTimes(2);
+    });
+  });
+
   describe("elasticsearch sync", () => {
     it("should sync all created cases to ES after loop completes", async () => {
       const twoSourceCases = [
         { ...mockSourceCase, id: 1 },
-        { ...mockSourceCase, id: 2 },
+        { ...mockSourceCase, id: 2, name: "Test Case 2" },
       ];
       mockDb.repositoryCases.findMany.mockResolvedValue(twoSourceCases);
 
@@ -1755,10 +2005,13 @@ describe("CopyMoveWorker", () => {
       const { processor } = await loadWorker();
       await processor(makeMockJob({ id: "job-es-1", data: jobData }) as Job);
 
-      // ES sync called for both created target case IDs
-      expect(mockSyncToES).toHaveBeenCalledWith(1001, undefined, mockDb);
-      expect(mockSyncToES).toHaveBeenCalledWith(1002, undefined, mockDb);
-      expect(mockSyncToES).toHaveBeenCalledTimes(2);
+      // One sync, naming both created target case IDs
+      expect(mockSyncToES).toHaveBeenCalledTimes(1);
+      expect(mockSyncToES).toHaveBeenCalledWith(
+        [1001, 1002],
+        undefined,
+        mockDb
+      );
     });
 
     it("should not fail job if ES sync fails", async () => {
@@ -1798,6 +2051,7 @@ describe("CopyMoveWorker", () => {
     const sourceCase2 = {
       ...mockSourceCase,
       id: 2,
+      name: "Test Case 2",
       folderId: 101,
       caseTags: [],
       caseIssues: [],
@@ -2175,9 +2429,10 @@ describe("CopyMoveWorker", () => {
   // ─── Transaction rollback on link-write failure ───────────────────────────
 
   describe("transaction rollback on link-write failure (TST-03)", () => {
-    it("rolls back created cases when a subsequent link write throws", async () => {
-      // Two sources: first link write succeeds; second throws — outer catch
-      // then deletes the first successfully-committed target case.
+    it("fails the chunk's transaction when a link write throws", async () => {
+      // Two sources in one chunk: the first link write succeeds, the second
+      // throws inside the same transaction, which the database then rolls
+      // back with both cases in it.
       mockDb.repositoryCases.findMany.mockResolvedValue([
         { ...mockSourceCase, id: 1 },
         { ...mockSourceCase, id: 2, name: "Test Case 2" },
@@ -2204,14 +2459,16 @@ describe("CopyMoveWorker", () => {
             },
           }) as Job
         )
-      ).rejects.toThrow();
+      ).rejects.toThrow(/simulated unique-constraint violation/);
 
-      expect(mockDb.repositoryCases.deleteMany).toHaveBeenCalledWith({
-        where: { id: { in: [1001] } },
-      });
+      await expect(mockDb.$transaction.mock.results[0].value).rejects.toThrow(
+        /simulated unique-constraint violation/
+      );
+      // Nothing committed, so nothing to delete.
+      expect(mockDb.repositoryCases.deleteMany).not.toHaveBeenCalled();
     });
 
-    it("propagates the link-write error so the per-case transaction is rejected", async () => {
+    it("propagates the link-write error so the transaction is rejected", async () => {
       mockTx.repositoryCaseLink.create.mockRejectedValueOnce(
         new Error("simulated unique-constraint violation")
       );

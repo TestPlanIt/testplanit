@@ -3699,7 +3699,8 @@
         "updateFailed": "変更の保存中にエラーが発生しました。データを確認してもう一度お試しください。"
       },
       "success": {
-        "casesUpdated": "{count, number} ケースが正常に更新されました"
+        "casesUpdated": "{count, number} ケースが正常に更新されました",
+        "casesDeleted": "{count, plural, one {# つのケースを削除しました。} other {# つのケースを削除しました。}}"
       },
       "validationError": "検証エラー",
       "confirmDeleteCases": "{count, plural, one {# 選択したケース} other {# 選択したケース}}を削除してもよろしいですか? この操作は元に戻せません。",

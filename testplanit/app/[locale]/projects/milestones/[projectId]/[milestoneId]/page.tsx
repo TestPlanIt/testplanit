@@ -78,6 +78,7 @@ import { PanelImperativeHandle } from "react-resizable-panels";
 import { toast } from "sonner";
 import { z } from "zod/v4";
 import type { BatchTestRunSummaryResponse } from "~/app/api/test-runs/summaries/route";
+import { fetchTestRunSummaries } from "~/lib/runs/fetchTestRunSummaries";
 import { emptyEditorContent } from "~/app/constants";
 import { isTiptapEmpty } from "~/lib/tiptap/isTiptapEmpty";
 import type { IconName } from "~/types/globals";
@@ -556,32 +557,7 @@ export default function MilestoneDetailsPage() {
   const { data: batchSummaries, isLoading: isBatchSummariesLoading } =
     useQuery<BatchTestRunSummaryResponse>({
       queryKey: ["batchTestRunSummaries", testRunIds],
-      queryFn: async () => {
-        if (testRunIds.length === 0) {
-          return { summaries: {} };
-        }
-        const CHUNK_SIZE = 100;
-        const chunks: number[][] = [];
-        for (let i = 0; i < testRunIds.length; i += CHUNK_SIZE) {
-          chunks.push(testRunIds.slice(i, i + CHUNK_SIZE));
-        }
-        const responses = await Promise.all(
-          chunks.map(async (chunk) => {
-            const response = await apiFetch(
-              `/api/test-runs/summaries?testRunIds=${chunk.join(",")}`
-            );
-            if (!response.ok) {
-              throw new Error("Failed to fetch batch test run summaries");
-            }
-            return response.json() as Promise<BatchTestRunSummaryResponse>;
-          })
-        );
-        const merged: BatchTestRunSummaryResponse = { summaries: {} };
-        for (const part of responses) {
-          Object.assign(merged.summaries, part.summaries);
-        }
-        return merged;
-      },
+      queryFn: () => fetchTestRunSummaries(testRunIds),
       enabled: testRunIds.length > 0,
       staleTime: 30000, // Cache for 30 seconds
     });

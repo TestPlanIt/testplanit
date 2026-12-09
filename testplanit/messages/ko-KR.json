@@ -3699,7 +3699,8 @@
         "updateFailed": "변경 사항을 저장하는 동안 오류가 발생했습니다. 데이터를 확인하고 다시 시도해 주세요."
       },
       "success": {
-        "casesUpdated": "{count, number} 사례가 성공적으로 업데이트되었습니다."
+        "casesUpdated": "{count, number} 사례가 성공적으로 업데이트되었습니다.",
+        "casesDeleted": "{count, plural, one {# 사례가 삭제되었습니다.} other {# 사례들이 삭제되었습니다.}}"
       },
       "validationError": "유효성 검사 오류",
       "confirmDeleteCases": "{count, plural, one {# 선택된 사례} other {# 선택된 사례}}를 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.",

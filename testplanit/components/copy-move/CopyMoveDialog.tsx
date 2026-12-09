@@ -39,6 +39,7 @@ import { useTranslations } from "next-intl";
 import Image from "next/image";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useFindManyRepositoryCasesByDescendants } from "~/hooks/useRepositoryCasesByDescendants";
+import { useSelectedCaseFolders } from "~/hooks/useSelectedCaseFolders";
 import { Link } from "~/lib/navigation";
 import { cn } from "~/utils";
 import type { FolderTreeNode } from "~/workers/copyMoveWorker";
@@ -194,17 +195,13 @@ export function CopyMoveDialog({
   }, [sourceFolderId, folderCases, selectedCaseIds]);
 
   // Case-mode: look up the source folders of the selected cases so we can
-  // detect same-folder moves when sourceFolderId is not provided.
-  const { data: selectedCases = [] } = useClientQueries(
-    schema
-  ).repositoryCases.useFindMany(
-    sourceFolderId === undefined && selectedCaseIds.length > 0
-      ? {
-          where: { id: { in: selectedCaseIds }, isDeleted: false },
-          select: { id: true, folderId: true },
-        }
-      : undefined,
-    { enabled: sourceFolderId === undefined && selectedCaseIds.length > 0 }
+  // detect same-folder moves when sourceFolderId is not provided. Asked only
+  // while the dialog is open: it stays mounted next to the case table, and a
+  // selection of thousands would otherwise be looked up on every selection.
+  const selectedCases = useSelectedCaseFolders(
+    sourceProjectId,
+    selectedCaseIds,
+    open && sourceFolderId === undefined
   );
 
   // Build BFS-ordered folder tree for submit

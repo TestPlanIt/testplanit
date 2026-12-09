@@ -3699,7 +3699,8 @@
         "updateFailed": "Při ukládání změn došlo k chybě. Zkontrolujte prosím data a zkuste to znovu."
       },
       "success": {
-        "casesUpdated": "Úspěšně aktualizováno {count, number} případů"
+        "casesUpdated": "Úspěšně aktualizováno {count, number} případů",
+        "casesDeleted": "{count, plural, one {Odstraněn # případ.} few {Odstraněny # případy.} many {Odstraněno # případů.} other {Odstraněno # případů.}}"
       },
       "validationError": "Chyba validace",
       "confirmDeleteCases": "Opravdu chcete odstranit {count, plural, one {# vybraný případ} few {# vybrané případy} other {# vybraných případů}}? Tuto akci nelze vrátit zpět.",

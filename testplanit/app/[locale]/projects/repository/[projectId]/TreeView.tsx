@@ -52,11 +52,14 @@ import { useDragLayer, useDrop } from "react-dnd";
 import { toast } from "sonner";
 import { useCopyMoveJob } from "~/components/copy-move/useCopyMoveJob";
 import { isMacPlatform, useDragModifier } from "~/hooks/useDragModifier";
+import { notifyRepositoryCasesChanged } from "~/hooks/useRepositoryCasesQuery";
+import { moveCasesToFolder } from "~/lib/repository/moveCasesToFolder";
 import type { CopyDropHandler } from "@/components/dnd/CopyIntoFolderDropTarget";
 import { useDragTargetKind } from "~/hooks/useDragTargetKind";
 import { ItemTypes } from "~/types/dndTypes";
 import { DeleteFolderModal } from "./DeleteFolderModal";
 import { EditFolderModal } from "./EditFolder";
+import { withBusyCursor } from "~/utils/busyCursor";
 import { syncNodeUrlParam } from "./nodeUrlParam";
 
 interface ArboristNode {
@@ -651,8 +654,6 @@ const TreeView: React.FC<{
 
   const { mutateAsync: updateFolder } =
     useClientQueries(schema).repositoryFolders.useUpdate();
-  const { mutateAsync: updateCase } =
-    useClientQueries(schema).repositoryCases.useUpdate();
 
   const copyMoveJob = useCopyMoveJob();
   const [pendingCopyTargets, setPendingCopyTargets] = useState<
@@ -709,19 +710,20 @@ const TreeView: React.FC<{
       targetFolderId: number
     ) => {
       try {
-        const updatePromises = itemsToUpdate.map((draggedItem) =>
-          updateCase({
-            where: { id: Number(draggedItem.id) },
-            data: { folderId: targetFolderId },
-          })
+        const moved = await withBusyCursor(() =>
+          moveCasesToFolder(
+            numericProjectId,
+            itemsToUpdate.map((draggedItem) => Number(draggedItem.id)),
+            targetFolderId
+          )
         );
-        await Promise.all(updatePromises);
 
         toast.success(t("common.fields.success"), {
           description: t("common.messages.updateSuccessCount", {
-            count: itemsToUpdate.length,
+            count: moved,
           }),
         });
+        notifyRepositoryCasesChanged();
         void refetchCases();
         void refetchFolders();
         onRefetchStats?.();
@@ -732,7 +734,7 @@ const TreeView: React.FC<{
         });
       }
     },
-    [updateCase, refetchCases, refetchFolders, onRefetchStats, t]
+    [numericProjectId, refetchCases, refetchFolders, onRefetchStats, t]
   );
 
   const handleCopyDrop = useCallback(
@@ -1470,7 +1472,6 @@ const TreeView: React.FC<{
         canAddEdit,
         canDelete,
         filteredFolders,
-        updateCase,
         refetchCases,
         refetchFolders,
         onRefetchStats,

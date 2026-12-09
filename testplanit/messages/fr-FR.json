@@ -3699,7 +3699,8 @@
         "updateFailed": "Une erreur s'est produite lors de l'enregistrement des modifications. Veuillez vérifier les données et réessayer."
       },
       "success": {
-        "casesUpdated": "{count, number} cas mis à jour avec succès"
+        "casesUpdated": "{count, number} cas mis à jour avec succès",
+        "casesDeleted": "{count, plural, one {# cas supprimé.} other {# cas supprimés.}}"
       },
       "validationError": "Erreur de validation",
       "confirmDeleteCases": "Êtes-vous sûr de vouloir supprimer {count, plural, one {# cas sélectionné} other {# cas sélectionnés}}? Cette action est irréversible.",

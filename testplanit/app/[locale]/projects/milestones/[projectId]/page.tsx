@@ -176,11 +176,6 @@ const ProjectMilestones: React.FC<ProjectMilestonesProps> = ({ params }) => {
       ],
       include: {
         milestoneType: { include: { icon: true } },
-        children: {
-          include: {
-            milestoneType: true,
-          },
-        },
       },
     },
     { refetchInterval: isMilestonePolling ? 3000 : false }
@@ -200,11 +195,6 @@ const ProjectMilestones: React.FC<ProjectMilestonesProps> = ({ params }) => {
       orderBy: [{ completedAt: "desc" }],
       include: {
         milestoneType: { include: { icon: true } },
-        children: {
-          include: {
-            milestoneType: true,
-          },
-        },
       },
     },
     { refetchInterval: isMilestonePolling ? 3000 : false }
@@ -492,6 +482,15 @@ const ProjectMilestones: React.FC<ProjectMilestonesProps> = ({ params }) => {
     const showKindFilter = kindOptions.length > 1;
     const filteredIncomplete = (incompleteMilestones ?? []).filter(matchesKind);
     const filteredCompleted = (completedMilestones ?? []).filter(matchesKind);
+    // The list draws each milestone at its depth itself, from `parentId`.
+    const activeListMilestones = filteredIncomplete.map((milestone) => ({
+      ...milestone,
+      children: [],
+    }));
+    const completedListMilestones = filteredCompleted.map((milestone) => ({
+      ...milestone,
+      children: [],
+    }));
 
     return (
       <Card className="flex w-full min-w-[400px]">
@@ -629,10 +628,8 @@ const ProjectMilestones: React.FC<ProjectMilestonesProps> = ({ params }) => {
                   ) : (
                     <MilestoneDisplay
                       projectId={Number(projectId)}
-                      milestones={filteredIncomplete.map((milestone) => ({
-                        ...milestone,
-                        children: [],
-                      }))}
+                      milestones={activeListMilestones}
+                      windowed
                     />
                   )}
                 </div>
@@ -646,10 +643,8 @@ const ProjectMilestones: React.FC<ProjectMilestonesProps> = ({ params }) => {
                   ) : (
                     <MilestoneDisplay
                       projectId={Number(projectId)}
-                      milestones={filteredCompleted.map((milestone) => ({
-                        ...milestone,
-                        children: [],
-                      }))}
+                      milestones={completedListMilestones}
+                      windowed
                     />
                   )}
                 </div>

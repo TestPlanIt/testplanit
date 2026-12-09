@@ -1,4 +1,5 @@
 import {
+  useInfiniteQuery,
   useQuery,
   useQueryClient,
   type QueryClient,
@@ -416,5 +417,198 @@ export function useRepositoryCasesQuery(
     isFetching: query.isFetching,
     error: query.error,
     refetch: query.refetch,
+  };
+}
+
+/** Rows asked for per request when the table lists every match ("All"). */
+export const REPOSITORY_CASES_CHUNK_SIZE = 200;
+
+interface ChunkedParams extends Omit<
+  Params,
+  "skip" | "take" | "idsOnly" | "keepPreviousData"
+> {
+  /**
+   * The whole result's row ids in display order, when the order was resolved
+   * outside the route (the Latest Results and Dropdown-field sorts). Each
+   * batch then asks for its slice of these ids instead of a skip and take.
+   */
+  orderedIds?: number[];
+  /** Rows per request. */
+  chunkSize?: number;
+}
+
+export interface RepositoryCasesChunkedQueryResult {
+  /** Every row loaded so far, in display order. */
+  data: any[] | undefined;
+  /** Size of the whole result, loaded or not. */
+  totalCount: number;
+  isLoading: boolean;
+  isFetching: boolean;
+  /** More rows exist than `data` holds. */
+  hasMore: boolean;
+  /** The next batch is on its way. */
+  isLoadingMore: boolean;
+  loadMore: () => void;
+  error: unknown;
+}
+
+interface ChunkPage {
+  cases: any[];
+  totalCount: number;
+}
+
+/**
+ * The case list read in batches, for a table that lists every match and draws
+ * only the rows on screen. The route hydrates at most 1,000 rows per request,
+ * so a single request cannot return a longer list; this asks for the next
+ * batch as the reader nears the end of the loaded rows.
+ *
+ * Its keys start with the same root as `useRepositoryCasesQuery`, so the
+ * invalidation seam refreshes it too. A refresh re-reads every loaded batch.
+ */
+export function useRepositoryCasesChunkedQuery(
+  params: ChunkedParams
+): RepositoryCasesChunkedQueryResult {
+  const {
+    projectId,
+    testRunIds,
+    where,
+    repositoryCaseWhere,
+    orderBy,
+    selectKey,
+    select,
+    searchCaseIds,
+    searchKey,
+    orderedIds,
+    chunkSize = REPOSITORY_CASES_CHUNK_SIZE,
+    enabled = true,
+    refetchOnWindowFocus = false,
+  } = params;
+
+  const runMode = testRunIds !== undefined;
+
+  // The id list itself stays out of the key (it can hold every case in the
+  // project); a fingerprint that moves whenever the list does stands in.
+  const orderedIdsKey = useMemo(() => {
+    if (!orderedIds) return null;
+    let sum = 0;
+    for (let i = 0; i < orderedIds.length; i++) {
+      sum = (sum * 31 + orderedIds[i]) % 2147483647;
+    }
+    return `${orderedIds.length}:${sum}`;
+  }, [orderedIds]);
+
+  const query = useInfiniteQuery({
+    queryKey: [
+      ...repositoryCasesQueryKey({
+        projectId,
+        testRunIds,
+        where,
+        repositoryCaseWhere,
+        orderBy,
+        selectKey: `${selectKey ?? ""}:chunks:${chunkSize}`,
+        searchKey,
+      }),
+      orderedIdsKey,
+    ],
+    enabled,
+    initialPageParam: 0,
+    queryFn: async ({ pageParam }): Promise<ChunkPage> => {
+      const slice = orderedIds?.slice(pageParam, pageParam + chunkSize);
+      if (slice && slice.length === 0) {
+        return { cases: [], totalCount: orderedIds?.length ?? 0 };
+      }
+      const res = await apiFetch(`/api/projects/${projectId}/cases/query`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          where: serializeWhereForTransport(
+            slice
+              ? { AND: [(where as object) ?? {}, { id: { in: slice } }] }
+              : where
+          ),
+          testRunIds,
+          repositoryCaseWhere: serializeWhereForTransport(repositoryCaseWhere),
+          orderBy,
+          select,
+          skip: slice ? undefined : pageParam,
+          take: slice ? undefined : chunkSize,
+          searchCaseIds,
+        }),
+      });
+      if (!res.ok) {
+        throw new Error(
+          `Failed to query repository cases (status ${res.status})`
+        );
+      }
+      const body = (await res.json()) as {
+        cases?: any[] | null;
+        totalCount: number;
+      };
+      let cases = body.cases ?? [];
+      if (slice) {
+        // The route answers an id filter in its own order.
+        const byId = new Map(cases.map((row) => [row.id, row]));
+        cases = slice
+          .map((id) => byId.get(id))
+          .filter((row) => row !== undefined);
+      }
+      return {
+        cases,
+        totalCount: slice ? (orderedIds?.length ?? 0) : body.totalCount,
+      };
+    },
+    getNextPageParam: (lastPage, allPages, lastPageParam) => {
+      const next = lastPageParam + chunkSize;
+      if (orderedIds) return next < orderedIds.length ? next : undefined;
+      if (lastPage.cases.length < chunkSize) return undefined;
+      const loaded = allPages.reduce((sum, page) => sum + page.cases.length, 0);
+      return loaded < lastPage.totalCount ? next : undefined;
+    },
+    placeholderData: enabled ? (previousData) => previousData : undefined,
+    refetchOnWindowFocus,
+  });
+
+  const pages = query.data?.pages;
+  const data = useMemo(() => {
+    if (!pages) return undefined;
+    const rows = pages.flatMap((page) => page.cases);
+    return runMode
+      ? rows.map((row: any) =>
+          row?.repositoryCase
+            ? {
+                ...row,
+                repositoryCase: filterOrphanedFieldValues(row.repositoryCase),
+              }
+            : row
+        )
+      : rows.map(filterOrphanedFieldValues);
+  }, [pages, runMode]);
+
+  const {
+    hasNextPage,
+    isFetchingNextPage,
+    isPlaceholderData,
+    fetchNextPage,
+    isFetching,
+  } = query;
+  // A batch that failed is not asked for again on its own: the table asks
+  // for more whenever more exists, and would repeat a failing request without
+  // end. The next refresh of the list clears the error.
+  const failed = query.isError;
+  const loadMore = useCallback(() => {
+    if (!hasNextPage || isFetching || isPlaceholderData || failed) return;
+    void fetchNextPage();
+  }, [hasNextPage, isFetching, isPlaceholderData, failed, fetchNextPage]);
+
+  return {
+    data,
+    totalCount: pages?.[pages.length - 1]?.totalCount ?? 0,
+    isLoading: query.isLoading,
+    isFetching,
+    hasMore: Boolean(hasNextPage) && !isPlaceholderData && !failed,
+    isLoadingMore: isFetchingNextPage,
+    loadMore,
+    error: query.error,
   };
 }

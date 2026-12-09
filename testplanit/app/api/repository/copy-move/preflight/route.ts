@@ -16,6 +16,9 @@ import {
 import { preflightSchema, type PreflightResponse } from "../schemas";
 import { withRequestRouting } from "~/lib/db/requestRouting";
 
+/** How many source cases one collision lookup checks. */
+const COLLISION_LOOKUP_CHUNK = 1000;
+
 async function handlePOST(request: Request) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) {
@@ -249,20 +252,42 @@ async function handlePOST(request: Request) {
       source: c.source as RepositoryCaseSource,
     }));
 
-    const collisionCases = await reader.repositoryCases.findMany({
-      where: {
-        projectId: body.targetProjectId,
-        isDeleted: false,
-        OR: sourceNames.map((n) => ({
-          name: n.name,
-          // Match NULL className explicitly — omitting the filter would
-          // match any className and flag unrelated cases as collisions.
-          className: n.className === null ? { equals: null } : n.className,
-          source: n.source,
-        })),
-      },
-      select: { id: true, name: true, className: true, source: true },
-    });
+    // A group of names at a time: every name is its own OR branch with three
+    // parameters, and a statement takes 65,535 of them.
+    const collisionCases: Array<{
+      id: number;
+      name: string;
+      className: string | null;
+      source: string;
+    }> = [];
+    const seenCollisionIds = new Set<number>();
+    for (
+      let start = 0;
+      start < sourceNames.length;
+      start += COLLISION_LOOKUP_CHUNK
+    ) {
+      const found = await reader.repositoryCases.findMany({
+        where: {
+          projectId: body.targetProjectId,
+          isDeleted: false,
+          OR: sourceNames
+            .slice(start, start + COLLISION_LOOKUP_CHUNK)
+            .map((n) => ({
+              name: n.name,
+              // Match NULL className explicitly — omitting the filter would
+              // match any className and flag unrelated cases as collisions.
+              className: n.className === null ? { equals: null } : n.className,
+              source: n.source,
+            })),
+        },
+        select: { id: true, name: true, className: true, source: true },
+      });
+      for (const row of found) {
+        if (seenCollisionIds.has(row.id)) continue;
+        seenCollisionIds.add(row.id);
+        collisionCases.push(row);
+      }
+    }
 
     const collisions: PreflightResponse["collisions"] = collisionCases.map(
       (c: {

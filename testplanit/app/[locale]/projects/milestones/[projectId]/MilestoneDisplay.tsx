@@ -1,10 +1,11 @@
 import { useClientQueries } from "@zenstackhq/tanstack-query/react";
 import { schema } from "~/zenstack/schema";
 import { Loading } from "@/components/Loading";
+import { WindowVirtualizedList } from "@/components/WindowVirtualizedList";
 import { useQueryClient } from "@tanstack/react-query";
 import { useSession } from "next-auth/react";
 import { useTheme } from "next-themes";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useRouter } from "~/lib/navigation";
 import {
   createColorMap,
@@ -26,11 +27,72 @@ interface ColorMap {
 interface MilestoneDisplayProps {
   milestones: MilestonesWithTypes[];
   projectId?: number;
+  /**
+   * Mount only the cards near the viewport. For a list that scrolls with the
+   * page: each card asks for its own summary and forecast when it mounts, so
+   * a long list drawn whole sends two requests per milestone at once.
+   */
+  windowed?: boolean;
+}
+
+/** One card of the list: a milestone at its depth in the tree. */
+interface MilestoneRow {
+  milestone: MilestonesWithTypes;
+  /** Depth under its ancestors; undefined for a completed milestone, which is
+   * listed flat. */
+  level?: number;
+  /** The first completed milestone after open ones is set apart from them. */
+  startsCompleted?: boolean;
+}
+
+/** `windowed` leaves a list of this many cards or fewer fully mounted. */
+const WINDOWED_MILESTONES_MIN = 30;
+
+/**
+ * The list in display order: the open milestones as a tree read depth-first
+ * from the roots, then the completed ones. One pass builds the parent index;
+ * walking the tree by filtering the whole list at every node compared each
+ * milestone with every other.
+ */
+export function buildMilestoneRows(
+  milestones: MilestonesWithTypes[]
+): MilestoneRow[] {
+  const sorted = sortMilestones([...milestones]);
+  const openByParent = new Map<number | null, MilestonesWithTypes[]>();
+  for (const milestone of sorted) {
+    if (milestone.isCompleted) continue;
+    const parentId = milestone.parentId ?? null;
+    const siblings = openByParent.get(parentId);
+    if (siblings) siblings.push(milestone);
+    else openByParent.set(parentId, [milestone]);
+  }
+
+  const rows: MilestoneRow[] = [];
+  const visit = (parentId: number | null, level: number) => {
+    for (const milestone of openByParent.get(parentId) ?? []) {
+      rows.push({ milestone, level });
+      visit(milestone.id, level + 1);
+    }
+  };
+  visit(null, 0);
+
+  const openCount = rows.length;
+  let firstCompleted = true;
+  for (const milestone of sorted) {
+    if (!milestone.isCompleted) continue;
+    rows.push({
+      milestone,
+      startsCompleted: firstCompleted && openCount > 0,
+    });
+    firstCompleted = false;
+  }
+  return rows;
 }
 
 const MilestoneDisplay: React.FC<MilestoneDisplayProps> = ({
   milestones,
   projectId,
+  windowed = false,
 }) => {
   const { data: session } = useSession();
   const { resolvedTheme } = useTheme();
@@ -99,10 +161,17 @@ const MilestoneDisplay: React.FC<MilestoneDisplayProps> = ({
     }
   }, [colors]);
 
+  const rows = useMemo(
+    () => buildMilestoneRows(milestones ?? []),
+    [milestones]
+  );
+  const completedById = useMemo(
+    () => new Map((milestones ?? []).map((m) => [m.id, m.isCompleted])),
+    [milestones]
+  );
+
   if (isColorsLoading || !colorMap) return <Loading />;
   if (milestones?.length === 0) return null;
-
-  const sortedMilestones = sortMilestones(milestones);
 
   if (!session) return null;
 
@@ -147,78 +216,52 @@ const MilestoneDisplay: React.FC<MilestoneDisplayProps> = ({
 
   const isParentCompleted = (parentId: number | null): boolean => {
     if (!parentId) return false;
-    const parentMilestone = milestones.find((m) => m.id === parentId);
-    return parentMilestone ? parentMilestone.isCompleted : false;
+    return completedById.get(parentId) ?? false;
   };
 
-  const renderIncompleteMilestones = (
-    milestonesToRender: MilestonesWithTypes[],
-    parentId: number | null = null,
-    level: number = 0
-  ): React.ReactElement[] => {
-    return milestonesToRender
-      .filter((m) => m.parentId === parentId && !m.isCompleted)
-      .map((currentMilestone) => (
-        <React.Fragment key={currentMilestone.id}>
-          <MilestoneItemCard
-            milestone={currentMilestone}
-            projectId={projectId}
-            integrationProjects={integrationProjects}
-            theme={resolvedTheme}
-            colorMap={colorMap}
-            session={session}
-            isParentCompleted={isParentCompleted}
-            onOpenCompleteDialog={handleOpenCompleteDialog}
-            onStartMilestone={handleStartMilestone}
-            onStopMilestone={handleStopMilestone}
-            onReopenMilestone={handleReopenMilestone}
-            onOpenEditModal={openEditModal}
-            onOpenDeleteModal={openDeleteModal}
-            level={level}
-          />
-          {renderIncompleteMilestones(
-            milestonesToRender,
-            currentMilestone.id,
-            level + 1
-          )}
-        </React.Fragment>
-      ));
-  };
-
-  const renderCompletedMilestones = (
-    milestonesToRender: MilestonesWithTypes[]
-  ): React.ReactElement[] => {
-    return milestonesToRender
-      .filter((m) => m.isCompleted)
-      .map((currentMilestone) => (
-        <MilestoneItemCard
-          key={currentMilestone.id}
-          milestone={currentMilestone}
-          projectId={projectId}
-          integrationProjects={integrationProjects}
-          theme={resolvedTheme}
-          colorMap={colorMap}
-          session={session}
-          isParentCompleted={isParentCompleted}
-          onOpenCompleteDialog={handleOpenCompleteDialog}
-          onStartMilestone={handleStartMilestone}
-          onStopMilestone={handleStopMilestone}
-          onReopenMilestone={handleReopenMilestone}
-          onOpenEditModal={openEditModal}
-          onOpenDeleteModal={openDeleteModal}
-        />
-      ));
+  const renderRow = (row: MilestoneRow) => {
+    const card = (
+      <MilestoneItemCard
+        milestone={row.milestone}
+        projectId={projectId}
+        integrationProjects={integrationProjects}
+        theme={resolvedTheme}
+        colorMap={colorMap}
+        session={session}
+        isParentCompleted={isParentCompleted}
+        onOpenCompleteDialog={handleOpenCompleteDialog}
+        onStartMilestone={handleStartMilestone}
+        onStopMilestone={handleStopMilestone}
+        onReopenMilestone={handleReopenMilestone}
+        onOpenEditModal={openEditModal}
+        onOpenDeleteModal={openDeleteModal}
+        level={row.level}
+      />
+    );
+    // Padding, not a margin: a windowed row's height is measured from its
+    // box, and a margin would fall outside it.
+    return row.startsCompleted ? <div className="pt-8">{card}</div> : card;
   };
 
   return (
     <div className="flex w-full flex-col items-center">
       <div className="relative w-full">
-        <div className="flex w-full flex-col">
-          {renderIncompleteMilestones(sortedMilestones)}
-        </div>
-        <div className="mt-8 flex w-full flex-col">
-          {renderCompletedMilestones(sortedMilestones)}
-        </div>
+        {windowed && rows.length > WINDOWED_MILESTONES_MIN ? (
+          <WindowVirtualizedList
+            items={rows}
+            getKey={(row) => row.milestone.id}
+            renderItem={renderRow}
+            data-testid="milestone-list"
+          />
+        ) : (
+          <div className="flex w-full flex-col" data-testid="milestone-list">
+            {rows.map((row) => (
+              <React.Fragment key={row.milestone.id}>
+                {renderRow(row)}
+              </React.Fragment>
+            ))}
+          </div>
+        )}
       </div>
 
       {selectedMilestoneForAction && (

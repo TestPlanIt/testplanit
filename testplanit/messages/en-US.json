@@ -3699,7 +3699,8 @@
         "updateFailed": "An error occurred while saving changes. Please check the data and try again."
       },
       "success": {
-        "casesUpdated": "{count, number} cases updated successfully"
+        "casesUpdated": "{count, number} cases updated successfully",
+        "casesDeleted": "{count, plural, one {Deleted # case.} other {Deleted # cases.}}"
       },
       "validationError": "Validation Error",
       "confirmDeleteCases": "Are you sure you want to delete {count, plural, one {# selected case} other {# selected cases}}? This action cannot be undone.",

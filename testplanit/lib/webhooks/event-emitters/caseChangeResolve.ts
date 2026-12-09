@@ -137,6 +137,15 @@ function formatScalar(field: string, v: unknown): string {
   return truncate(String(v), 80);
 }
 
+type ResolvedReference = { name: string | null; color?: string | null } | null;
+
+/**
+ * The referenced records already looked up, by column and id. A caller
+ * resolving many cases in one transaction passes the same map each time, so
+ * a folder or state they share is read once.
+ */
+export type CaseReferenceLookups = Map<string, Promise<ResolvedReference>>;
+
 /**
  * Turn a top-level scalar diff (`{changedFields, before, after}`) into
  * display-ready rows, resolving every foreign-key column to a name and
@@ -148,7 +157,8 @@ export async function resolveCaseScalarChanges(
     changedFields: string[];
     before: Record<string, unknown>;
     after: Record<string, unknown>;
-  }
+  },
+  lookups?: CaseReferenceLookups
 ): Promise<ResolvedChange[]> {
   const changes: ResolvedChange[] = [];
   for (const field of diff.changedFields) {
@@ -158,13 +168,17 @@ export async function resolveCaseScalarChanges(
 
     const fk = FK_RESOLVERS[field];
     if (fk) {
+      const lookUp = (id: number | string): Promise<ResolvedReference> => {
+        const key = `${field}:${id}`;
+        const known = lookups?.get(key);
+        if (known) return known;
+        const found = fk.resolve(tx, id).catch(() => null);
+        lookups?.set(key, found);
+        return found;
+      };
       const [fromR, toR] = await Promise.all([
-        before != null
-          ? fk.resolve(tx, before as number | string).catch(() => null)
-          : null,
-        after != null
-          ? fk.resolve(tx, after as number | string).catch(() => null)
-          : null,
+        before != null ? lookUp(before as number | string) : null,
+        after != null ? lookUp(after as number | string) : null,
       ]);
       changes.push({
         label: fk.label,

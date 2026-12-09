@@ -56,7 +56,7 @@ This step involves selecting the test cases to be included in the run.
   - The standard repository view is available — the folder tree, the left panel's view selector, and the filter chips — plus a full-text search box that this dialog adds because [Advanced Search](../advanced-search.md) cannot be opened from inside it. Filters and search text applied here are not written to the page URL. See [Searching](./repository.md#searching).
   - Checkboxes appear next to each test case.
   - A drawer icon in the header shows the count of currently selected cases and allows viewing/managing the selection.
-- **Selection**: Check the box next to any test case you want to include in this run.
+- **Selection**: Check the box next to any test case you want to include in this run. The header checkbox selects the cases on the current page, and the notice beside the **Columns** control then offers to select all matches. Both add to the cases already selected in other folders.
 - **Selected Cases Drawer**: Clicking the drawer icon opens a panel showing the list of selected test cases, allowing you to review and remove items if needed.
 - **Ways to pick test cases**: a menu in the header offers up to three ways to build the selection, each adding to what is already checked rather than replacing it. Only the ones the project has turned on appear.
   - [Magic Select](../llm-magic-select.md) suggests cases from the run's name, description, documentation, and linked issues. Requires an active LLM integration.

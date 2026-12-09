@@ -196,6 +196,20 @@ vi.mock("~/hooks/useRepositoryCasesWithFilteredFields", () => ({
 
 const invalidateCaseListMock = vi.fn(() => Promise.resolve());
 
+const saveCasePositionsMock = vi.hoisted(() => vi.fn());
+vi.mock("~/lib/repository/saveCasePositions", () => ({
+  saveCasePositions: saveCasePositionsMock,
+}));
+
+// Cases invalidates the run's ZenStack queries itself after a reorder; these
+// tests render it without a QueryClientProvider.
+vi.mock("@tanstack/react-query", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tanstack/react-query")>()),
+  useQueryClient: () => ({
+    invalidateQueries: vi.fn(() => Promise.resolve()),
+  }),
+}));
+
 vi.mock("~/hooks/useRepositoryCasesQuery", () => ({
   useRepositoryCasesQuery: vi.fn(() => ({
     data: [],
@@ -206,6 +220,17 @@ vi.mock("~/hooks/useRepositoryCasesQuery", () => ({
     isFetching: false,
     error: null,
     refetch: vi.fn(),
+  })),
+  // The batched read behind page size "All". Inert unless a test turns it on.
+  useRepositoryCasesChunkedQuery: vi.fn(() => ({
+    data: undefined,
+    totalCount: 0,
+    isLoading: false,
+    isFetching: false,
+    hasMore: false,
+    isLoadingMore: false,
+    loadMore: vi.fn(),
+    error: null,
   })),
   // Returns a STABLE invalidator — Cases puts it in effect/callback dep lists.
   useRepositoryCasesInvalidation: vi.fn(() => invalidateCaseListMock),
@@ -394,7 +419,11 @@ import { DataTable } from "@/components/tables/DataTable";
 import * as NextAuth from "next-auth/react";
 import * as NextNavigation from "next/navigation";
 import { useFindManyRepositoryCasesByDescendants } from "~/hooks/useRepositoryCasesByDescendants";
-import { useRepositoryCasesQuery } from "~/hooks/useRepositoryCasesQuery";
+import {
+  useRepositoryCasesChunkedQuery,
+  useRepositoryCasesQuery,
+} from "~/hooks/useRepositoryCasesQuery";
+import { PaginationInfo } from "@/components/tables/PaginationControls";
 import { useExportData } from "~/hooks/useExportData";
 import { fetchAllCasesForExport } from "~/app/actions/exportActions";
 import { useProjectPermissions } from "~/hooks/useProjectPermissions";
@@ -1956,5 +1985,384 @@ describe("Run view filtered case ids", () => {
 
     expect(runFilteredIdsCall().enabled).toBe(false);
     expect(onRunFilteredCaseIdsChange).toHaveBeenLastCalledWith(null);
+  });
+});
+
+describe('Page size "All"', () => {
+  const loaded = [
+    { ...mockCase, id: 1 },
+    { ...mockCase, id: 2, name: "Test Case 2" },
+  ];
+
+  const listCall = () =>
+    (useRepositoryCasesQuery as any).mock.calls
+      .map(([args]: any[]) => args)
+      .filter((args: any) => args?.selectKey === "list")
+      .at(-1);
+  const chunkedCall = () =>
+    (useRepositoryCasesChunkedQuery as any).mock.calls.at(-1)[0];
+  const tableProps = () => (DataTable as any).mock.calls.at(-1)[0];
+
+  function setupAll({
+    total = 10000,
+    pageSize = "All" as number | "All",
+  } = {}) {
+    setupMocks({
+      data: loaded,
+      paginationOverrides: { pageSize, totalItems: total },
+    });
+    const loadMore = vi.fn();
+    (useRepositoryCasesChunkedQuery as any).mockReturnValue({
+      data: loaded,
+      totalCount: total,
+      isLoading: false,
+      isFetching: false,
+      hasMore: true,
+      isLoadingMore: false,
+      loadMore,
+      error: null,
+    });
+    return { loadMore };
+  }
+
+  it("reads the list in batches and draws only the rows on screen", async () => {
+    const { loadMore } = setupAll();
+
+    render(<Cases {...defaultProps} viewType="folders" folderId={1} />);
+    await screen.findByTestId("data-table");
+
+    // The single-request list is off; the batched one is on, with no paging.
+    expect(listCall().enabled).toBe(false);
+    expect(chunkedCall().enabled).toBe(true);
+    expect(chunkedCall().selectKey).toBe("list");
+    expect(tableProps().data).toHaveLength(2);
+    expect(tableProps().windowRows).toBe(true);
+    expect(tableProps().hasMore).toBe(true);
+    tableProps().onLoadMore();
+    expect(loadMore).toHaveBeenCalled();
+  });
+
+  it("says how many rows are loaded, not that every match is shown", async () => {
+    setupAll();
+
+    render(<Cases {...defaultProps} viewType="folders" folderId={1} />);
+    await screen.findByTestId("data-table");
+
+    const footer = (PaginationInfo as any).mock.calls.at(-1)[0];
+    expect(footer.startIndex).toBe(1);
+    expect(footer.endIndex).toBe(2);
+    expect(footer.totalRows).toBe(10000);
+    expect(footer.pageSize).toBe("All");
+  });
+
+  it("keeps the selection as All, not as the current total, when All is chosen", async () => {
+    const setPageSize = vi.fn();
+    setupMocks({
+      data: loaded,
+      paginationOverrides: { pageSize: 25, totalItems: 400, setPageSize },
+    });
+
+    render(<Cases {...defaultProps} viewType="folders" folderId={1} />);
+    await screen.findByTestId("data-table");
+    act(() => {
+      (PaginationInfo as any).mock.calls.at(-1)[0].handlePageSizeChange("All");
+    });
+
+    expect(setPageSize).toHaveBeenCalledWith("All");
+  });
+
+  it("reads a numbered page in one request", async () => {
+    setupAll({ pageSize: 25 });
+
+    render(<Cases {...defaultProps} viewType="folders" folderId={1} />);
+    await screen.findByTestId("data-table");
+
+    expect(listCall().enabled).toBe(true);
+    expect(listCall().take).toBe(25);
+    expect(chunkedCall().enabled).toBe(false);
+    expect(tableProps().hasMore).toBe(false);
+  });
+
+  it("treats a page size the route would not answer whole as All", async () => {
+    setupAll({ pageSize: 10000 });
+
+    render(<Cases {...defaultProps} viewType="folders" folderId={1} />);
+    await screen.findByTestId("data-table");
+
+    expect(listCall().enabled).toBe(false);
+    expect(chunkedCall().enabled).toBe(true);
+  });
+});
+
+describe("Selecting every match", () => {
+  const loaded = [
+    { ...mockCase, id: 1 },
+    { ...mockCase, id: 2, name: "Test Case 2" },
+  ];
+  const allIdsCall = () =>
+    (useRepositoryCasesQuery as any).mock.calls
+      .map(([args]: any[]) => args)
+      .filter((args: any) => args?.idsOnly === true && !args?.testRunIds)
+      .at(-1);
+
+  it("offers every match once all loaded cases are selected and more exist", async () => {
+    setupMocks({
+      data: loaded,
+      paginationOverrides: { pageSize: 25, totalItems: 10000 },
+    });
+    // The id list behind "every match": the two loaded cases and one more.
+    (useRepositoryCasesQuery as any).mockImplementation((args: any) => ({
+      data: loaded,
+      ids: args?.idsOnly ? [1, 2, 3] : undefined,
+      isLoading: false,
+      isFetching: false,
+      error: null,
+      totalCount: 10000,
+      refetch: vi.fn(),
+    }));
+    const onSelectionChange = vi.fn();
+
+    render(
+      <Cases
+        {...defaultProps}
+        viewType="folders"
+        folderId={1}
+        isSelectionMode
+        selectedTestCases={[1, 2]}
+        onSelectionChange={onSelectionChange}
+      />
+    );
+    await screen.findByTestId("data-table");
+
+    const prompt = screen.getByTestId("select-all-matches-prompt");
+    expect(prompt.textContent).toContain("runs.risk.loadedSelected");
+    // In the header's action row, so the table does not move when it shows.
+    expect(screen.getByTestId("cases-action-row").contains(prompt)).toBe(true);
+    expect(allIdsCall().enabled).toBe(false);
+    expect(onSelectionChange).not.toHaveBeenCalledWith([1, 2, 3]);
+
+    fireEvent.click(screen.getByTestId("select-all-matches"));
+
+    await waitFor(() =>
+      expect(onSelectionChange).toHaveBeenCalledWith([1, 2, 3])
+    );
+  });
+
+  it("adds every match to cases the picker already holds from elsewhere", async () => {
+    setupMocks({
+      data: loaded,
+      paginationOverrides: { pageSize: 25, totalItems: 10000 },
+    });
+    (useRepositoryCasesQuery as any).mockImplementation((args: any) => ({
+      data: loaded,
+      ids: args?.idsOnly ? [1, 2, 3] : undefined,
+      isLoading: false,
+      isFetching: false,
+      error: null,
+      totalCount: 10000,
+      refetch: vi.fn(),
+    }));
+    const onSelectionChange = vi.fn();
+
+    render(
+      <Cases
+        {...defaultProps}
+        viewType="folders"
+        folderId={1}
+        isSelectionMode
+        // 99 was chosen in another folder; it is not among this one's matches.
+        selectedTestCases={[99, 1, 2]}
+        onSelectionChange={onSelectionChange}
+      />
+    );
+    await screen.findByTestId("data-table");
+
+    fireEvent.click(screen.getByTestId("select-all-matches"));
+
+    await waitFor(() =>
+      expect(onSelectionChange).toHaveBeenCalledWith([99, 1, 2, 3])
+    );
+    expect(onSelectionChange).not.toHaveBeenCalledWith([1, 2, 3]);
+  });
+
+  it("says every match is selected when the selection arrived complete", async () => {
+    setupMocks({
+      data: loaded,
+      paginationOverrides: { pageSize: 25, totalItems: 3 },
+    });
+    (useRepositoryCasesQuery as any).mockImplementation((args: any) => ({
+      data: loaded,
+      ids: args?.idsOnly && args?.enabled ? [1, 2, 3] : undefined,
+      isLoading: false,
+      isFetching: false,
+      error: null,
+      totalCount: 3,
+      refetch: vi.fn(),
+    }));
+
+    render(
+      <Cases
+        {...defaultProps}
+        viewType="folders"
+        folderId={1}
+        isSelectionMode
+        selectedTestCases={[1, 2, 3]}
+        onSelectionChange={vi.fn()}
+      />
+    );
+    await screen.findByTestId("data-table");
+
+    await screen.findByTestId("all-matches-selected");
+    expect(screen.queryByTestId("select-all-matches-prompt")).toBeNull();
+  });
+
+  it("still offers every match when a large selection came from elsewhere", async () => {
+    setupMocks({
+      data: loaded,
+      paginationOverrides: { pageSize: 25, totalItems: 3 },
+    });
+    (useRepositoryCasesQuery as any).mockImplementation((args: any) => ({
+      data: loaded,
+      ids: args?.idsOnly && args?.enabled ? [1, 2, 3] : undefined,
+      isLoading: false,
+      isFetching: false,
+      error: null,
+      totalCount: 3,
+      refetch: vi.fn(),
+    }));
+
+    render(
+      <Cases
+        {...defaultProps}
+        viewType="folders"
+        folderId={1}
+        isSelectionMode
+        // Four selected, three matches here, but case 3 is not among them.
+        selectedTestCases={[97, 98, 1, 2]}
+        onSelectionChange={vi.fn()}
+      />
+    );
+    await screen.findByTestId("data-table");
+
+    await screen.findByTestId("select-all-matches-prompt");
+    expect(screen.queryByTestId("all-matches-selected")).toBeNull();
+  });
+
+  it("offers nothing while a loaded case is unselected", async () => {
+    setupMocks({
+      data: loaded,
+      paginationOverrides: { pageSize: 25, totalItems: 10000 },
+    });
+
+    render(
+      <Cases
+        {...defaultProps}
+        viewType="folders"
+        folderId={1}
+        isSelectionMode
+        selectedTestCases={[1]}
+        onSelectionChange={vi.fn()}
+      />
+    );
+    await screen.findByTestId("data-table");
+
+    expect(screen.queryByTestId("select-all-matches-prompt")).toBeNull();
+    expect(screen.queryByTestId("all-matches-selected")).toBeNull();
+  });
+
+  it("offers nothing when the loaded cases are every match", async () => {
+    setupMocks({
+      data: loaded,
+      paginationOverrides: { pageSize: 25, totalItems: 2 },
+    });
+
+    render(
+      <Cases
+        {...defaultProps}
+        viewType="folders"
+        folderId={1}
+        isSelectionMode
+        selectedTestCases={[1, 2]}
+        onSelectionChange={vi.fn()}
+      />
+    );
+    await screen.findByTestId("data-table");
+
+    expect(screen.queryByTestId("select-all-matches-prompt")).toBeNull();
+    expect(screen.queryByTestId("all-matches-selected")).toBeNull();
+  });
+});
+
+describe("Drag-reorder", () => {
+  const ordered = [1, 2, 3, 4].map((id) => ({
+    ...mockCase,
+    id,
+    name: `Case ${id}`,
+    order: id,
+  }));
+  const tableProps = () => (DataTable as any).mock.calls.at(-1)[0];
+
+  beforeEach(() => {
+    saveCasePositionsMock.mockReset();
+    saveCasePositionsMock.mockResolvedValue(0);
+    invalidateCaseListMock.mockClear();
+  });
+
+  it("saves every moved position in one request, not one per row", async () => {
+    setupMocks({ data: ordered });
+    render(<Cases {...defaultProps} viewType="folders" folderId={1} />);
+    await screen.findByTestId("data-table");
+
+    // The last row dropped on the first: every row's position changes.
+    await act(async () => {
+      await tableProps().onReorder(3, 0);
+    });
+
+    expect(saveCasePositionsMock).toHaveBeenCalledTimes(1);
+    const [projectId, positions, testRunId] =
+      saveCasePositionsMock.mock.calls[0];
+    expect(projectId).toBe(42);
+    expect(testRunId).toBeUndefined();
+    expect(positions).toEqual([
+      { id: 4, order: 1 },
+      { id: 1, order: 2 },
+      { id: 2, order: 3 },
+      { id: 3, order: 4 },
+    ]);
+    // The list is refreshed once the order is saved.
+    expect(invalidateCaseListMock).toHaveBeenCalled();
+  });
+
+  it("leaves out the rows whose position did not change", async () => {
+    setupMocks({ data: ordered });
+    render(<Cases {...defaultProps} viewType="folders" folderId={1} />);
+    await screen.findByTestId("data-table");
+
+    // The last row dropped on the third: the first two stay where they are.
+    await act(async () => {
+      await tableProps().onReorder(3, 2);
+    });
+
+    expect(saveCasePositionsMock.mock.calls[0][1]).toEqual([
+      { id: 4, order: 3 },
+      { id: 3, order: 4 },
+    ]);
+  });
+
+  it("refreshes the list and reports the failure when the save fails", async () => {
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
+    saveCasePositionsMock.mockRejectedValue(new Error("locked"));
+    setupMocks({ data: ordered });
+    render(<Cases {...defaultProps} viewType="folders" folderId={1} />);
+    await screen.findByTestId("data-table");
+
+    await act(async () => {
+      await tableProps().onReorder(3, 0);
+    });
+
+    expect(invalidateCaseListMock).toHaveBeenCalled();
+    consoleError.mockRestore();
   });
 });

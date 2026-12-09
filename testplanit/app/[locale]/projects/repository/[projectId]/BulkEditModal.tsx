@@ -71,6 +71,9 @@ import { isAutomatedCaseSource } from "~/utils/testResultTypes";
 import { FieldValueInput } from "./FieldValueInput";
 import FieldValueRenderer from "./[caseId]/FieldValueRenderer";
 import { apiFetch } from "~/lib/basePath";
+import { deleteCases } from "~/lib/repository/deleteCases";
+import { notifyRepositoryCasesChanged } from "~/hooks/useRepositoryCasesQuery";
+import { withBusyCursor } from "~/utils/busyCursor";
 
 // --- Type Definitions ---
 
@@ -263,6 +266,7 @@ export function BulkEditModal({
   const [, setHasSteps] = useState(false);
   const [deletePopoverOpen, setDeletePopoverOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
   const [requestReviewSheetOpen, setRequestReviewSheetOpen] = useState(false);
 
   // Search/Replace state
@@ -585,8 +589,6 @@ export function BulkEditModal({
 
   const { isPending: isUpdating } =
     useClientQueries(schema).repositoryCases.useUpdate();
-  const { mutateAsync: updateManyRepositoryCases, isPending: isDeleting } =
-    useClientQueries(schema).repositoryCases.useUpdateMany();
 
   // --- Memos and State Calculations ---
 
@@ -1819,15 +1821,14 @@ export function BulkEditModal({
    */
   const postBulkEdit = async (payload: any): Promise<void> => {
     // Call the bulk edit API
-    const response = await apiFetch(
-      `/api/projects/${projectId}/cases/bulk-edit`,
-      {
+    const response = await withBusyCursor(() =>
+      apiFetch(`/api/projects/${projectId}/cases/bulk-edit`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
         },
         body: JSON.stringify(payload),
-      }
+      })
     );
 
     if (!response.ok) {
@@ -1937,28 +1938,21 @@ export function BulkEditModal({
   // --- Delete Handler ---
   const handleBulkDelete = async () => {
     if (!selectedCaseIds.length) return;
+    setIsDeleting(true);
     try {
-      await updateManyRepositoryCases({
-        data: { isDeleted: true },
-        where: { id: { in: selectedCaseIds } },
-      });
+      await withBusyCursor(() => deleteCases(projectId, selectedCaseIds));
+      notifyRepositoryCasesChanged();
       void queryClient.invalidateQueries({ queryKey: ["folderStats"] });
-      // Use bracket notation to avoid linter error
-      const deletedMsgFn = (tBulkEdit as any)["success.casesDeleted"];
-      const deletedMsg =
-        typeof deletedMsgFn === "function"
-          ? deletedMsgFn({ count: selectedCaseIds.length })
-          : undefined;
       toast.success(
-        deletedMsg && typeof deletedMsg === "string"
-          ? deletedMsg
-          : `Deleted ${selectedCaseIds.length} cases.`
+        tBulkEdit("success.casesDeleted", { count: selectedCaseIds.length })
       );
       setDeletePopoverOpen(false);
       onSaveSuccess();
       onClose();
     } catch (err: any) {
       toast.error(err?.message || tCommon("errors.unknown"));
+    } finally {
+      setIsDeleting(false);
     }
   };
 

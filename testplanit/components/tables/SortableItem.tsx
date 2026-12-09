@@ -311,6 +311,7 @@ function SortableItem({
           transition-opacity duration-100 ease-in-out
         `}
         data-row-id={row.original.id}
+        data-row-index={index}
         data-row-selected={isSelected ? "true" : undefined}
         data-testid={`case-row-${row.original.id}`}
         data-handler-id={handlerId}

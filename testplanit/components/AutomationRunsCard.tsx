@@ -7,6 +7,7 @@ import { Loader2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useMemo, type ComponentProps } from "react";
 import type { BatchTestRunSummaryResponse } from "~/app/api/test-runs/summaries/route";
+import { fetchTestRunSummaries } from "~/lib/runs/fetchTestRunSummaries";
 import {
   ABANDONED_RUN_IDLE_MINUTES_KEY,
   resolveEffectiveIdleMinutes,
@@ -20,7 +21,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { apiFetch } from "~/lib/basePath";
 
 export type AutomationRunListItem = NonNullable<
   ComponentProps<typeof TestRunNameDisplay>["testRun"]
@@ -91,15 +91,7 @@ export function AutomationRunsCard({
 
   const { data: batchSummaries } = useQuery<BatchTestRunSummaryResponse>({
     queryKey: ["batchTestRunSummaries", runIds],
-    queryFn: async () => {
-      const response = await apiFetch(
-        `/api/test-runs/summaries?testRunIds=${runIds.join(",")}`
-      );
-      if (!response.ok) {
-        throw new Error("Failed to fetch batch test run summaries");
-      }
-      return response.json();
-    },
+    queryFn: () => fetchTestRunSummaries(runIds),
     enabled: runIds.length > 0,
     staleTime: 30000,
     refetchInterval: 30000,

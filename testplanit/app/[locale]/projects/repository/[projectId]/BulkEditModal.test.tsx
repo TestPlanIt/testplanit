@@ -9,6 +9,13 @@ import {
   vi,
 } from "vitest";
 
+// Deleting the selection goes through one route; the helper that calls it
+// is replaced here.
+const deleteCasesMock = vi.hoisted(() => vi.fn());
+vi.mock("~/lib/repository/deleteCases", () => ({
+  deleteCases: deleteCasesMock,
+}));
+
 // Mock the extractTextFromNode utility to prevent issues
 vi.mock("~/utils/extractTextFromJson", () => ({
   extractTextFromNode: vi.fn((node: any) => {
@@ -103,7 +110,6 @@ const {
   useCreateCaseFieldValues,
   useCreateSteps,
   useDeleteManySteps,
-  useUpdateManyRepositoryCases,
   useUpdateSteps,
   useCreateRepositoryCaseVersions,
   useCreateCaseFieldVersionValues,
@@ -117,7 +123,6 @@ const {
   useCreateCaseFieldValues: vi.fn(),
   useCreateSteps: vi.fn(),
   useDeleteManySteps: vi.fn(),
-  useUpdateManyRepositoryCases: vi.fn(),
   useUpdateSteps: vi.fn(),
   useCreateRepositoryCaseVersions: vi.fn(),
   useCreateCaseFieldVersionValues: vi.fn(),
@@ -127,7 +132,6 @@ vi.mock("@zenstackhq/tanstack-query/react", () => ({
     repositoryCases: {
       useFindMany: useFindManyRepositoryCases,
       useUpdate: useUpdateRepositoryCases,
-      useUpdateMany: useUpdateManyRepositoryCases,
     },
     workflows: { useFindMany: useFindManyWorkflows },
     tags: {
@@ -1010,9 +1014,6 @@ const mockUpdateCaseFieldValue = vi
 const mockCreateCaseFieldValues = vi
   .fn()
   .mockImplementation(() => Promise.resolve({ id: 1 }));
-const mockUpdateManyRepositoryCases = vi
-  .fn()
-  .mockImplementation(() => Promise.resolve({ count: 2 }));
 const mockCreateSteps = vi
   .fn()
   .mockImplementation(() => Promise.resolve({ id: 1 }));
@@ -1144,10 +1145,8 @@ describe("BulkEditModal", () => {
       isPending: false,
     });
 
-    (useUpdateManyRepositoryCases as Mock).mockReturnValue({
-      mutateAsync: mockUpdateManyRepositoryCases,
-      isPending: false,
-    });
+    deleteCasesMock.mockReset();
+    deleteCasesMock.mockResolvedValue(2);
 
     (useCreateSteps as Mock).mockReturnValue({
       mutateAsync: mockCreateSteps,
@@ -2260,12 +2259,10 @@ describe("BulkEditModal", () => {
       })[1];
       await user.click(confirmButton);
 
-      // Verify bulk delete mutation
+      // The whole selection goes in one call.
       await waitFor(() => {
-        expect(mockUpdateManyRepositoryCases).toHaveBeenCalledWith({
-          data: { isDeleted: true },
-          where: { id: { in: [1, 2] } },
-        });
+        expect(deleteCasesMock).toHaveBeenCalledTimes(1);
+        expect(deleteCasesMock).toHaveBeenCalledWith(1, [1, 2]);
         expect(mockInvalidateQueries).toHaveBeenCalledWith({
           queryKey: ["folderStats"],
         });
@@ -2273,6 +2270,78 @@ describe("BulkEditModal", () => {
         expect(onSaveSuccess).toHaveBeenCalled();
         expect(onClose).toHaveBeenCalled();
       });
+    });
+
+    it("shows the working pointer until a bulk delete is done", async () => {
+      const user = userEvent.setup();
+      let finish: (deleted: number) => void = () => {};
+      deleteCasesMock.mockReturnValue(
+        new Promise<number>((resolve) => {
+          finish = resolve;
+        })
+      );
+      const onClose = vi.fn();
+
+      render(
+        <BulkEditModal
+          isOpen={true}
+          onClose={onClose}
+          onSaveSuccess={vi.fn()}
+          selectedCaseIds={[1, 2]}
+          projectId={1}
+        />
+      );
+
+      await user.click(
+        screen.getByRole("button", { name: "[t]common.actions.delete" })
+      );
+      await user.click(
+        screen.getAllByRole("button", { name: "[t]common.actions.delete" })[1]
+      );
+
+      await waitFor(() =>
+        expect(document.documentElement).toHaveClass("busy-cursor")
+      );
+      expect(onClose).not.toHaveBeenCalled();
+
+      finish(2);
+      await waitFor(() => expect(onClose).toHaveBeenCalled());
+      expect(document.documentElement).not.toHaveClass("busy-cursor");
+    });
+
+    it("keeps the dialog open and says why when a bulk delete is refused", async () => {
+      const user = userEvent.setup();
+      deleteCasesMock.mockRejectedValue(
+        new Error("You do not have permission to delete test cases")
+      );
+      const onSaveSuccess = vi.fn();
+      const onClose = vi.fn();
+
+      render(
+        <BulkEditModal
+          isOpen={true}
+          onClose={onClose}
+          onSaveSuccess={onSaveSuccess}
+          selectedCaseIds={[1, 2]}
+          projectId={1}
+        />
+      );
+
+      await user.click(
+        screen.getByRole("button", { name: "[t]common.actions.delete" })
+      );
+      await user.click(
+        screen.getAllByRole("button", { name: "[t]common.actions.delete" })[1]
+      );
+
+      await waitFor(() =>
+        expect(toast.error).toHaveBeenCalledWith(
+          "You do not have permission to delete test cases"
+        )
+      );
+      expect(onSaveSuccess).not.toHaveBeenCalled();
+      expect(onClose).not.toHaveBeenCalled();
+      expect(document.documentElement).not.toHaveClass("busy-cursor");
     });
   });
 
@@ -2831,11 +2900,6 @@ describe("BulkEditModal", () => {
 
       (useCreateCaseFieldValues as Mock).mockReturnValue({
         mutateAsync: mockCreateCaseFieldValues,
-      });
-
-      (useUpdateManyRepositoryCases as Mock).mockReturnValue({
-        mutateAsync: mockUpdateManyRepositoryCases,
-        isPending: false,
       });
 
       (useCreateSteps as Mock).mockReturnValue({

@@ -16,6 +16,8 @@ Two operations are available:
 
 Both operations support the **current project** as a destination, making it easy to reorganize cases between folders within the same project.
 
+One operation can include up to 50,000 test cases.
+
 ## Getting Started
 
 ### Entry Points

@@ -3699,7 +3699,8 @@
         "updateFailed": "حدث خطأ أثناء حفظ التغييرات. يرجى التحقق من البيانات والمحاولة مرة أخرى."
       },
       "success": {
-        "casesUpdated": "تم تحديث {count, number} حالة بنجاح"
+        "casesUpdated": "تم تحديث {count, number} حالة بنجاح",
+        "casesDeleted": "{count, plural, one {تم حذف # حالة.} other {تم حذف # حالات.}}"
       },
       "validationError": "خطأ في التحقق من الصحة",
       "confirmDeleteCases": "هل أنت متأكد أنك تريد حذف {count, plural, one {# حالة محددة} two {حالتين محددتين} few {# حالات محددة} many {# حالة محددة} other {# حالة محددة}}؟ لا يمكن التراجع عن هذا الإجراء.",

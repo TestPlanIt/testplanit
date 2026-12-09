@@ -1,15 +1,18 @@
 import { z } from "zod/v4";
 
+/** The most cases one copy or move may name. */
+export const MAX_COPY_MOVE_CASES = 50000;
+
 export const preflightSchema = z.object({
   operation: z.enum(["copy", "move"]),
-  caseIds: z.array(z.number().int().positive()).min(1).max(500),
+  caseIds: z.array(z.number().int().positive()).min(1).max(MAX_COPY_MOVE_CASES),
   sourceProjectId: z.number().int().positive(),
   targetProjectId: z.number().int().positive(),
 });
 
 export const submitSchema = z.object({
   operation: z.enum(["copy", "move"]),
-  caseIds: z.array(z.number().int().positive()).min(1).max(500),
+  caseIds: z.array(z.number().int().positive()).min(1).max(MAX_COPY_MOVE_CASES),
   sourceProjectId: z.number().int().positive(),
   targetProjectId: z.number().int().positive(),
   targetFolderId: z.number().int().positive(),

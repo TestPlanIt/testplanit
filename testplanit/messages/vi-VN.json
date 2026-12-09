@@ -3699,7 +3699,8 @@
         "updateFailed": "Đã xảy ra lỗi khi lưu thay đổi. Vui lòng kiểm tra lại dữ liệu và thử lại."
       },
       "success": {
-        "casesUpdated": "{count, number} trường hợp đã được cập nhật thành công"
+        "casesUpdated": "{count, number} trường hợp đã được cập nhật thành công",
+        "casesDeleted": "{count, plural, one {Đã xóa # case.} other {Đã xóa # cases.}}"
       },
       "validationError": "Lỗi xác thực",
       "confirmDeleteCases": "Bạn có chắc chắn muốn xóa {count, plural, one {# trường hợp đã chọn} other {# trường hợp đã chọn}}không? Hành động này không thể hoàn tác.",

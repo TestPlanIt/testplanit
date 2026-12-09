@@ -453,6 +453,37 @@ describe("POST /api/repository/copy-move/preflight", () => {
     expect(data.collisions[0].caseId).toBe(99);
   });
 
+  it("looks for collisions 1,000 cases at a time, and reports each match once", async () => {
+    setupDefaultMocks();
+    const manySourceCases = Array.from({ length: 2500 }, (_, index) => ({
+      ...baseSourceCases[0],
+      id: index + 1,
+      name: `Case ${index + 1}`,
+    }));
+    const match = { id: 99, name: "Case 1", className: null, source: "MANUAL" };
+    mockDbRepositoryCasesFindMany
+      .mockReset()
+      .mockResolvedValueOnce(manySourceCases) // source cases
+      .mockResolvedValueOnce([match])
+      .mockResolvedValueOnce([match])
+      .mockResolvedValueOnce([]);
+
+    const { POST } = await import("./route");
+    const res = await POST(
+      makeRequest({
+        ...validBody,
+        caseIds: manySourceCases.map((c) => c.id),
+      })
+    );
+
+    expect(res.status).toBe(200);
+    const lookups = mockDbRepositoryCasesFindMany.mock.calls.slice(1);
+    expect(lookups.map(([args]: any[]) => args.where.OR.length)).toEqual([
+      1000, 1000, 500,
+    ]);
+    expect((await res.json()).collisions).toHaveLength(1);
+  });
+
   // Test 14
   it("returns empty collisions when no name conflicts", async () => {
     setupDefaultMocks();

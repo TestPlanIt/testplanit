@@ -197,6 +197,53 @@ export async function bulkIndexRepositoryCases(
 }
 
 /**
+ * Set the folder of cases that are already indexed, leaving the rest of each
+ * document as it is: what a move to another folder changes and nothing else.
+ *
+ * Resolves to the ids that have no document to update, for the caller to
+ * index in full, or to `null` when the request failed or search is off.
+ */
+export async function bulkUpdateRepositoryCaseFolder(
+  caseIds: readonly number[],
+  folder: { folderId: number; folderPath: string },
+  tenantId?: string
+): Promise<number[] | null> {
+  const client = getElasticsearchClient();
+  if (!client) return null;
+  if (caseIds.length === 0) return [];
+
+  const indexName = getRepositoryCaseIndexName(tenantId);
+
+  try {
+    const bulkResponse = await client.bulk({
+      operations: caseIds.flatMap((caseId) => [
+        { update: { _index: indexName, _id: caseId.toString() } },
+        { doc: folder },
+      ]),
+      refresh: true,
+    });
+
+    const missing: number[] = [];
+    for (const item of bulkResponse.items) {
+      const result = item.update;
+      if (!result?.error) continue;
+      if (result.status === 404) {
+        missing.push(Number(result._id));
+      } else {
+        console.error(
+          `Failed to update the folder of repository case ${result._id}:`,
+          result.error
+        );
+      }
+    }
+    return missing;
+  } catch (error) {
+    console.error("Failed to update repository case folders:", error);
+    return null;
+  }
+}
+
+/**
  * Delete a repository case from Elasticsearch
  * @param caseId - The ID of the repository case to delete
  * @param tenantId - Optional tenant ID for multi-tenant mode

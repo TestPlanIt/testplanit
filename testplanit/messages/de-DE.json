@@ -3699,7 +3699,8 @@
         "updateFailed": "Beim Speichern der Änderungen ist ein Fehler aufgetreten. Bitte überprüfen Sie die Daten und versuchen Sie es erneut."
       },
       "success": {
-        "casesUpdated": "{count, number} Fälle erfolgreich aktualisiert"
+        "casesUpdated": "{count, number} Fälle erfolgreich aktualisiert",
+        "casesDeleted": "{count, plural, one {# Fall gelöscht.} other {# Fälle gelöscht.}}"
       },
       "validationError": "Validierungsfehler",
       "confirmDeleteCases": "Möchten Sie wirklich {count, plural, one {# ausgewählten Fall} other {# ausgewählte Fälle}} löschen? Diese Aktion kann nicht rückgängig gemacht werden.",

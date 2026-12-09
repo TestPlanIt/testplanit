@@ -3699,7 +3699,8 @@
         "updateFailed": "Er is een fout opgetreden bij het opslaan van de wijzigingen. Controleer de gegevens en probeer het opnieuw."
       },
       "success": {
-        "casesUpdated": "{count, number} gevallen succesvol bijgewerkt"
+        "casesUpdated": "{count, number} gevallen succesvol bijgewerkt",
+        "casesDeleted": "{count, plural, one {# case verwijderd.} other {# cases verwijderd.}}"
       },
       "validationError": "Validatiefout",
       "confirmDeleteCases": "Weet u zeker dat u {count, plural, one {# geselecteerde case} other {# geselecteerde cases}} wilt verwijderen? Deze actie kan niet ongedaan worden gemaakt.",

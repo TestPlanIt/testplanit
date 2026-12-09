@@ -36,6 +36,11 @@
 // iterate (v2 only hooked single-row operations).
 import { definePlugin } from "@zenstackhq/orm";
 import { schema } from "~/zenstack/schema";
+import {
+  deferredRunCasesStore,
+  insertDeferredRunCases,
+  takeNestedRunCases,
+} from "~/lib/runCaseBulkCreate";
 
 import {
   normalizeRichTextWrite,
@@ -748,7 +753,18 @@ export const sideEffectsPlugin = definePlugin(schema, {
       );
     }
 
-    const result = await proceed(args as never);
+    // A run created with a nested `createMany` of its cases: the rows are
+    // taken out here and inserted in chunks by the after-create hook below,
+    // inside the same transaction (see lib/runCaseBulkCreate.ts).
+    const deferredRunCases =
+      model === "TestRuns" && operation === "create"
+        ? takeNestedRunCases(args)
+        : null;
+    const result = deferredRunCases
+      ? await deferredRunCasesStore.run(deferredRunCases, () =>
+          proceed(args as never)
+        )
+      : await proceed(args as never);
 
     if (afterRestore) {
       // Bookkeeping on rows the write just restored; never fails the write.
@@ -894,6 +910,11 @@ export const sideEffectsPlugin = definePlugin(schema, {
               const row = after[i];
               const old = before[i] ?? null;
               if (!row?.id) continue;
+              // The cases a create carried as a nested `createMany` go in
+              // first, so the events below describe the finished run.
+              if (!old && action === "create") {
+                await insertDeferredRunCases(client, row.id);
+              }
               if (row.projectId != null) {
                 if (old) {
                   await emitTestRunUpdateEvents(old, row, tx);

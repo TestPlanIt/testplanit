@@ -3699,7 +3699,8 @@
         "updateFailed": "儲存變更時發生錯誤。請檢查數據並重試。"
       },
       "success": {
-        "casesUpdated": "{count, number} 案例已成功更新"
+        "casesUpdated": "{count, number} 案例已成功更新",
+        "casesDeleted": "{count, plural, one {刪除 # 個案例。} other {刪除 # 個案例。}}"
       },
       "validationError": "驗證錯誤",
       "confirmDeleteCases": "您確定要刪除 {count, plural, one {# 已選案例} other {# 已選案例}}嗎？此操作無法撤銷。",

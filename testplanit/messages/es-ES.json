@@ -3699,7 +3699,8 @@
         "updateFailed": "Se ha producido un error al guardar los cambios. Por favor, comprueba los datos e inténtalo de nuevo."
       },
       "success": {
-        "casesUpdated": "{count, number} casos actualizados correctamente"
+        "casesUpdated": "{count, number} casos actualizados correctamente",
+        "casesDeleted": "{count, plural, one {Se eliminó # caso.} other {Se eliminaron # casos.}}"
       },
       "validationError": "Error de validación",
       "confirmDeleteCases": "¿Estás seguro de que deseas eliminar {count, plural, one {# caso seleccionado} other {# casos seleccionados}}? Esta acción no se puede deshacer.",

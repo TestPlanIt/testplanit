@@ -86,6 +86,9 @@ import { fetchSignedUrl } from "~/utils/fetchSignedUrl";
 import ProjectRepository from "../../repository/[projectId]/ProjectRepository";
 import { apiFetch } from "~/lib/basePath";
 
+/** Case ids per request when asking which selected cases a run may take. */
+const ELIGIBILITY_PROBE_CHUNK = 200;
+
 interface WorkflowOption {
   value: string;
   label: string;
@@ -616,7 +619,7 @@ const TestCasesDialog = React.memo(
       [];
     // Local pagination state for the modal (independent from parent page)
     const [modalCurrentPage, setModalCurrentPage] = useState(1);
-    const [modalPageSize, setModalPageSize] = useState<number>(10);
+    const [modalPageSize, setModalPageSize] = useState<number | "All">(10);
     const [modalTotalItems, setModalTotalItems] = useState(0);
 
     const [forecastData, setForecastData] = useState<ForecastData | null>(null);
@@ -1403,32 +1406,47 @@ export default function AddTestRunModal({
       let eligibleTestCaseIds: number[] = data.testCases;
       if (projectFlag?.excludeNotStartedFromRuns && data.testCases.length) {
         try {
-          const probe = await fetch(
-            "/api/model/repositoryCases/findMany?q=" +
-              encodeURIComponent(
-                JSON.stringify({
-                  where: {
-                    id: { in: data.testCases },
-                    projectId: Number(projectId),
-                    isDeleted: false,
-                  },
-                  select: {
-                    id: true,
-                    state: { select: { workflowType: true } },
-                  },
-                })
-              )
-          );
-          const probeJson = await probe.json();
-          const rows: Array<{
-            id: number;
-            state: { workflowType: string } | null;
-          }> = probeJson?.data ?? [];
-          const eligibleSet = new Set(
-            rows
-              .filter((r) => r.state?.workflowType !== "NOT_STARTED")
-              .map((r) => r.id)
-          );
+          // The ids ride in the URL of a GET, so a large selection is asked
+          // about in groups.
+          const eligibleSet = new Set<number>();
+          for (
+            let start = 0;
+            start < data.testCases.length;
+            start += ELIGIBILITY_PROBE_CHUNK
+          ) {
+            const probe = await fetch(
+              "/api/model/repositoryCases/findMany?q=" +
+                encodeURIComponent(
+                  JSON.stringify({
+                    where: {
+                      id: {
+                        in: data.testCases.slice(
+                          start,
+                          start + ELIGIBILITY_PROBE_CHUNK
+                        ),
+                      },
+                      projectId: Number(projectId),
+                      isDeleted: false,
+                    },
+                    select: {
+                      id: true,
+                      state: { select: { workflowType: true } },
+                    },
+                  })
+                )
+            );
+            if (!probe.ok) throw new Error(`HTTP ${probe.status}`);
+            const probeJson = await probe.json();
+            const rows: Array<{
+              id: number;
+              state: { workflowType: string } | null;
+            }> = probeJson?.data ?? [];
+            for (const row of rows) {
+              if (row.state?.workflowType !== "NOT_STARTED") {
+                eligibleSet.add(row.id);
+              }
+            }
+          }
           const filtered = data.testCases.filter((id) => eligibleSet.has(id));
           const droppedCount = data.testCases.length - filtered.length;
           if (droppedCount > 0) {
@@ -1448,19 +1466,20 @@ export default function AddTestRunModal({
         }
       }
 
+      // The cases go in as one nested `createMany`: the server inserts them
+      // in bulk inside the run's own transaction. Nested `create` entries
+      // are inserted one statement at a time, about seven seconds per
+      // thousand cases.
+      const assigneeByCaseId = new Map(
+        assignmentsToCopy.map((a) => [a.repositoryCaseId, a.userId])
+      );
       const testCasesCreateData = eligibleTestCaseIds.map(
         (repoCaseId, index) => {
-          const assignment = assignmentsToCopy.find(
-            (a) => a.repositoryCaseId === repoCaseId
-          );
-          const assignmentData = assignment?.userId
-            ? { assignedTo: { connect: { id: assignment.userId } } }
-            : {};
-
+          const assignedToId = assigneeByCaseId.get(repoCaseId);
           return {
-            repositoryCase: { connect: { id: repoCaseId } },
+            repositoryCaseId: repoCaseId,
             order: index,
-            ...assignmentData,
+            ...(assignedToId ? { assignedToId } : {}),
           };
         }
       );
@@ -1524,9 +1543,9 @@ export default function AddTestRunModal({
           issues: {
             connect: linkedIssueIds.map((issueId) => ({ id: issueId })),
           },
-          testCases: {
-            create: testCasesCreateData,
-          },
+          ...(testCasesCreateData.length > 0
+            ? { testCases: { createMany: { data: testCasesCreateData } } }
+            : {}),
           testRunType: TestRunType.REGULAR,
         };
 

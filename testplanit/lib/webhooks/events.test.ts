@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { runWithAuditContext, SYSTEM_ACTOR_ID } from "~/lib/auditContext";
 
-import { webhookEvents } from "./events";
+import { EMIT_MANY_CHUNK, webhookEvents } from "./events";
 
 /**
  * webhookEvents.emit contract.
@@ -143,5 +143,126 @@ describe("webhookEvents.emit", () => {
       webhookEvents.emit("foo", {}, { projectId: 1, tx: undefined as any })
     ).rejects.toThrow(/TxClient/);
     expect(execSpy).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * webhookEvents.emitMany contract: the rows `emit` would write one at a
+ * time, in one statement per EMIT_MANY_CHUNK payloads. The stub receives
+ * `[stringsArray, projectId, eventName, eventTimestamp, actorUserId,
+ *   outboxRowIds, eventIds, payloadJsons]`.
+ */
+describe("webhookEvents.emitMany", () => {
+  const MANY = {
+    projectId: 1,
+    eventName: 2,
+    eventTimestamp: 3,
+    actorUserId: 4,
+    outboxRowIds: 5,
+    eventIds: 6,
+    payloadJsons: 7,
+  } as const;
+
+  let execSpy: ReturnType<typeof vi.fn>;
+  let tx: { $executeRaw: typeof execSpy };
+
+  beforeEach(() => {
+    execSpy = vi.fn(async () => 1);
+    tx = { $executeRaw: execSpy };
+  });
+
+  it("writes every payload in one statement, with an id pair for each", async () => {
+    const payloads = [{ id: 1 }, { id: 2 }, { id: 3 }];
+
+    const results = await webhookEvents.emitMany("case.updated", payloads, {
+      projectId: 7,
+      tx: tx as any,
+    });
+
+    expect(execSpy).toHaveBeenCalledTimes(1);
+    const call = execSpy.mock.calls[0];
+    expect((call[0] as string[]).join("?")).toContain(
+      'INSERT INTO "WebhookOutboxEvent"'
+    );
+    expect(call[MANY.projectId]).toBe(7);
+    expect(call[MANY.eventName]).toBe("case.updated");
+    expect(call[MANY.eventTimestamp]).toBeInstanceOf(Date);
+    expect(call[MANY.actorUserId]).toBeNull();
+    expect(call[MANY.payloadJsons]).toEqual(
+      payloads.map((payload) => JSON.stringify(payload))
+    );
+
+    expect(results).toHaveLength(3);
+    expect(call[MANY.outboxRowIds]).toEqual(results.map((r) => r.outboxRowId));
+    expect(call[MANY.eventIds]).toEqual(results.map((r) => r.eventId));
+    expect(new Set(results.map((r) => r.eventId)).size).toBe(3);
+    for (const result of results) {
+      expect(result.eventId).toMatch(/^evt_[0-9a-f-]{36}$/);
+      expect(result.outboxRowId).toMatch(/^who_[0-9a-f-]{36}$/);
+    }
+  });
+
+  it("splits a long list into statements of EMIT_MANY_CHUNK rows", async () => {
+    const payloads = Array.from(
+      { length: EMIT_MANY_CHUNK * 2 + 5 },
+      (_, i) => ({
+        id: i,
+      })
+    );
+
+    const results = await webhookEvents.emitMany("case.updated", payloads, {
+      projectId: 7,
+      tx: tx as any,
+    });
+
+    expect(results).toHaveLength(payloads.length);
+    expect(
+      execSpy.mock.calls.map((call) => call[MANY.payloadJsons].length)
+    ).toEqual([EMIT_MANY_CHUNK, EMIT_MANY_CHUNK, 5]);
+  });
+
+  it("takes the actor from the audit context, like emit", async () => {
+    await runWithAuditContext({ userId: "user-9" }, () =>
+      webhookEvents.emitMany("case.updated", [{ id: 1 }], {
+        projectId: 7,
+        tx: tx as any,
+      })
+    );
+    expect(execSpy.mock.calls[0][MANY.actorUserId]).toBe("user-9");
+
+    await webhookEvents.emitMany("case.updated", [{ id: 1 }], {
+      projectId: 7,
+      tx: tx as any,
+      actorUserId: SYSTEM_ACTOR_ID,
+    });
+    expect(execSpy.mock.calls[1][MANY.actorUserId]).toBeNull();
+  });
+
+  it("writes nothing for an empty list or when webhooks are suppressed", async () => {
+    expect(
+      await webhookEvents.emitMany("case.updated", [], {
+        projectId: 7,
+        tx: tx as any,
+      })
+    ).toEqual([]);
+
+    const suppressed = await runWithAuditContext(
+      { suppressWebhooks: true },
+      () =>
+        webhookEvents.emitMany("case.updated", [{ id: 1 }], {
+          projectId: 7,
+          tx: tx as any,
+        })
+    );
+    expect(suppressed).toEqual([]);
+    expect(execSpy).not.toHaveBeenCalled();
+  });
+
+  it("requires a transaction client", async () => {
+    await expect(
+      webhookEvents.emitMany("case.updated", [{ id: 1 }], {
+        projectId: 7,
+      } as any)
+    ).rejects.toThrow("requires a TxClient");
   });
 });

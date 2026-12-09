@@ -1,4 +1,5 @@
 import { useClientQueries } from "@zenstackhq/tanstack-query/react";
+import { useQueryClient } from "@tanstack/react-query";
 import { schema } from "~/zenstack/schema";
 import { useRunsDependencyState } from "~/hooks/useRunDependencyState";
 import {
@@ -20,6 +21,14 @@ import {
 } from "@/components/cases/CaseAttentionBadge";
 import { isIssueTextNewerThanCase } from "~/lib/services/caseUpkeep/alignment";
 import { SelectedTestCasesDrawer } from "@/components/SelectedTestCasesDrawer";
+import {
+  CASE_BADGE_LOOKUP_CHUNK,
+  useCaseBadgeLookups,
+} from "./CaseBadgeLookups";
+import {
+  saveCasePositions,
+  type CasePosition,
+} from "~/lib/repository/saveCasePositions";
 import {
   ColumnMetadata,
   ColumnSelection,
@@ -105,6 +114,7 @@ import { useDragTargetKind } from "~/hooks/useDragTargetKind";
 import { useDragModifier } from "~/hooks/useDragModifier";
 import {
   useRepositoryCasesInvalidation,
+  useRepositoryCasesChunkedQuery,
   useRepositoryCasesQuery,
 } from "~/hooks/useRepositoryCasesQuery";
 import type { PostFetchFilter } from "~/hooks/useRepositoryCasesWithFilteredFields";
@@ -135,6 +145,12 @@ import { useExecutionTargetChoices } from "@/components/runs/ExecuteAutomationBu
 import { apiFetch } from "~/lib/basePath";
 
 type PageSizeOption = number | "All";
+
+/** The largest numbered page size the table offers. */
+const MAX_PAGED_PAGE_SIZE = 250;
+
+/** Skeleton rows shown while "All" loads its first batch. */
+const SKELETON_ROWS_FOR_ALL = 25;
 
 // Shared select fragments for the repository-case row shape. Both the
 // repository list query (REPOSITORY_CASE_LIST_SELECT) and the run-mode
@@ -565,8 +581,8 @@ interface CasesProps {
   overridePagination?: {
     currentPage: number;
     setCurrentPage: (page: number) => void;
-    pageSize: number;
-    setPageSize: (size: number) => void;
+    pageSize: PageSizeOption;
+    setPageSize: (size: PageSizeOption) => void;
     totalItems: number;
     setTotalItems: (total: number) => void;
   };
@@ -709,9 +725,17 @@ export default function Cases({
   const setTotalItems =
     overridePagination?.setTotalItems ?? contextPagination.setTotalItems;
 
+  // "All" lists every match: rows arrive in batches as the reader scrolls and
+  // only the ones on screen are drawn. A numeric size past the largest one
+  // offered (an old link, a hand-edited URL) cannot be a page the route would
+  // answer whole, so it is read as "All" too.
+  const isAllMode =
+    pageSize === "All" ||
+    (typeof pageSize === "number" && pageSize > MAX_PAGED_PAGE_SIZE);
+
   // Calculate derived pagination values
   const effectivePageSize =
-    typeof pageSize === "number" ? pageSize : totalItems;
+    typeof pageSize === "number" && !isAllMode ? pageSize : totalItems;
   const startIndex =
     totalItems > 0 ? (currentPage - 1) * effectivePageSize + 1 : 0;
   const endIndex = Math.min(startIndex + effectivePageSize - 1, totalItems);
@@ -736,16 +760,6 @@ export default function Cases({
   const debouncedSearchString = useDebounce(searchString, 500);
   const deferredSearchString = useDeferredValue(debouncedSearchString);
 
-  const { mutateAsync: updateRepositoryCases } = useClientQueries(
-    schema
-  ).repositoryCases.useUpdate({
-    optimisticUpdate: false,
-  });
-  const { mutateAsync: updateTestRunCases } = useClientQueries(
-    schema
-  ).testRunCases.useUpdate({
-    optimisticUpdate: false,
-  });
   const [, startTransition] = useTransition();
   const [selectedAttachmentIndex, setSelectedAttachmentIndex] = useState<
     number | null
@@ -807,6 +821,9 @@ export default function Cases({
 
   // State for shift+click select all across pages functionality
   const [fetchAllIdsForSelection, setFetchAllIdsForSelection] = useState(false);
+  // Set once the selection is large enough to hold every match of this view:
+  // the id list is then read, to say for certain whether it does.
+  const [checkEveryMatchSelected, setCheckEveryMatchSelected] = useState(false);
   const [selectAllAction, setSelectAllAction] = useState<
     "select" | "deselect" | null
   >(null);
@@ -1296,6 +1313,7 @@ export default function Cases({
   // centrally here — one seam for every mutation site, present and future.
   // It also hands back the manual invalidator the few call sites below use.
   const invalidateCaseList = useRepositoryCasesInvalidation();
+  const queryClient = useQueryClient();
 
   // Run-scoped predicate fragments (status/assignedTo). Every fragment carries
   // an OR key, so they MUST be combined in an explicit AND array — spreading
@@ -1545,6 +1563,7 @@ export default function Cases({
   const allIdsNeedRows = postFetchFilters.length > 0;
   const allIdsWanted =
     fetchAllIdsForSelection ||
+    checkEveryMatchSelected ||
     Boolean(selectedCaseIdParam && !isRunMode && !isSelectionMode);
   const postQueryAllIdsResult = useRepositoryCasesQuery(
     {
@@ -1594,7 +1613,11 @@ export default function Cases({
       if (selectAllAction === "select") {
         // Select all cases across all pages
         if (isSelectionMode && onSelectionChange) {
-          onSelectionChange(selectableAllCaseIds);
+          // The picker keeps what was chosen in other folders, so every
+          // match is added to the selection, not put in its place.
+          onSelectionChange(
+            Array.from(new Set([...selectedTestCases, ...selectableAllCaseIds]))
+          );
         } else {
           setSelectedCaseIdsForBulkEdit(selectableAllCaseIds);
         }
@@ -1606,7 +1629,8 @@ export default function Cases({
       } else if (selectAllAction === "deselect") {
         // Deselect all cases across all pages
         if (isSelectionMode && onSelectionChange) {
-          onSelectionChange([]);
+          const matches = new Set<number>(selectableAllCaseIds);
+          onSelectionChange(selectedTestCases.filter((id) => !matches.has(id)));
         } else {
           setSelectedCaseIdsForBulkEdit([]);
         }
@@ -1618,7 +1642,14 @@ export default function Cases({
       setFetchAllIdsForSelection(false);
       setSelectAllAction(null);
     }
-  }, [allCaseIdsData, selectAllAction, isSelectionMode, onSelectionChange, t]);
+  }, [
+    allCaseIdsData,
+    selectAllAction,
+    isSelectionMode,
+    onSelectionChange,
+    selectedTestCases,
+    t,
+  ]);
 
   // The id-resolved sorts run during a search too, by AND'ing the resolved
   // Elasticsearch ids into the where they resolve against. Skipping them
@@ -1649,8 +1680,8 @@ export default function Cases({
   const { pageIds: latestStatusPageIds } = useCaseIdsByLatestStatus({
     where: idSortWhere,
     direction: sortConfig?.direction ?? "asc",
-    skip: (currentPage - 1) * (pageSize === "All" ? 0 : pageSize),
-    take: pageSize === "All" ? undefined : pageSize,
+    skip: isAllMode ? 0 : (currentPage - 1) * (pageSize as number),
+    take: isAllMode ? undefined : (pageSize as number),
     enabled: Boolean(
       isLatestResultsSort &&
       !isRunMode &&
@@ -1681,8 +1712,8 @@ export default function Cases({
     where: idSortWhere,
     fieldId: fieldOptionSortFieldId ?? 0,
     direction: sortConfig?.direction ?? "asc",
-    skip: (currentPage - 1) * (pageSize === "All" ? 0 : pageSize),
-    take: pageSize === "All" ? undefined : pageSize,
+    skip: isAllMode ? 0 : (currentPage - 1) * (pageSize as number),
+    take: isAllMode ? undefined : (pageSize as number),
     enabled: Boolean(
       isFieldOptionSort &&
       !isRunMode &&
@@ -1727,8 +1758,13 @@ export default function Cases({
   // has, and the matchers would have to reach through `repositoryCase` — so a
   // text predicate there still pre-filters in SQL only.
   const clientPaginated = !isRunMode && postFetchFilters.length > 0;
-  const postQuerySkip = (currentPage - 1) * (pageSize === "All" ? 0 : pageSize);
-  const postQueryTake = pageSize === "All" ? undefined : pageSize;
+  const postQuerySkip = isAllMode
+    ? 0
+    : (currentPage - 1) * (pageSize as number);
+  const postQueryTake = isAllMode ? undefined : (pageSize as number);
+  // "All" reads the list in batches. The in-memory matchers already fetch the
+  // whole matching set in one request, so they keep the single query.
+  const chunkedList = isAllMode && !clientPaginated;
 
   // The selected folder is known to be empty and no predicate is active, so the
   // answer is "no rows" without asking (spec §7.1).
@@ -1781,7 +1817,7 @@ export default function Cases({
       take: clientPaginated || sortedPageIds ? undefined : postQueryTake,
       searchCaseIds: searchResultIds ?? undefined,
       searchKey,
-      enabled: listEnabled,
+      enabled: listEnabled && !chunkedList,
       // Run rows carry other people's live results; the repository list does
       // not change under you the same way.
       refetchOnWindowFocus: isRunMode,
@@ -1789,6 +1825,32 @@ export default function Cases({
     clientPaginated ? postFetchFilters : undefined,
     clientPaginated ? { skip: postQuerySkip, take: postQueryTake } : undefined
   );
+
+  // The same list for "All", read in batches as the reader scrolls. An
+  // id-resolved sort hands over its whole ordered id list and each batch asks
+  // for its slice of it.
+  const chunkedSortActive =
+    (isLatestResultsSort || isFieldOptionSort) && !isRunMode;
+  const chunkedQueryResult = useRepositoryCasesChunkedQuery({
+    projectId,
+    testRunIds: isRunMode ? effectiveRunIds : undefined,
+    where: isRunMode ? testRunCasesWhere : repositoryCaseWhereClause,
+    repositoryCaseWhere: isRunMode ? repositoryCaseWhereClause : undefined,
+    orderBy: isRunMode
+      ? testRunCasesOrderBy
+      : useRelevanceOrder
+        ? undefined
+        : orderBy,
+    select: isRunMode ? TEST_RUN_CASE_LIST_SELECT : REPOSITORY_CASE_LIST_SELECT,
+    selectKey: isRunMode ? "runList" : "list",
+    orderedIds: chunkedSortActive ? (sortedPageIds ?? undefined) : undefined,
+    searchCaseIds: searchResultIds ?? undefined,
+    searchKey,
+    enabled:
+      listEnabled && chunkedList && (!chunkedSortActive || !!sortedPageIds),
+    refetchOnWindowFocus: isRunMode,
+  });
+  const listResult = chunkedList ? chunkedQueryResult : postQueryResult;
 
   // One run's cases behind the active filters, across every page and in run
   // order. A multi-configuration view lists sibling runs too, and a result is
@@ -1861,9 +1923,9 @@ export default function Cases({
   // `repositoryCase`; repository mode's rows ARE the cases. Downstream consumers
   // still read the two under their historical names.
   const testRunCasesData = isRunMode
-    ? (postQueryResult.data ?? undefined)
+    ? (listResult.data ?? undefined)
     : undefined;
-  const data = isRunMode ? undefined : postQueryResult.data;
+  const data = isRunMode ? undefined : listResult.data;
   const isLoading =
     searchPending || inReviewUnresolved
       ? // Every list query is gated off while the ids resolve, so nothing is
@@ -1872,15 +1934,15 @@ export default function Cases({
         // showing them unfiltered is the corruption this state exists to
         // prevent.
         true
-      : postQueryResult.isLoading;
+      : listResult.isLoading;
   const filteredTotalCount = idResolvedSortActive
     ? postQueryCountResult.totalCount
-    : postQueryResult.totalCount;
+    : listResult.totalCount;
 
   // A failed query keeps the previous rows on screen (keepPreviousData) — the
   // toast is the only signal, because silently falling back to an unfiltered
   // list would show cases the filters exclude.
-  const postQueryError = postQueryResult.error ?? postQueryCountResult.error;
+  const postQueryError = listResult.error ?? postQueryCountResult.error;
   const reportedQueryErrorRef = useRef<unknown>(null);
   useEffect(() => {
     if (!postQueryError) {
@@ -2116,68 +2178,25 @@ export default function Cases({
     onCaseNavChange,
   ]);
 
-  const { data: pendingReviewsForVisibleCases } = useClientQueries(
-    schema
-  ).reviewRequest.useFindMany(
-    {
-      where: {
-        entityType: "CASE",
-        entityId: { in: visibleCaseIds },
-        status: "PENDING",
-        isDeleted: false,
-      },
-      select: {
-        id: true,
-        status: true,
-        entityId: true,
-        assigneeUserId: true,
-        assigneeRoleId: true,
-        assigneeUser: { select: { name: true } },
-        assigneeRole: { select: { name: true } },
-      },
-    },
-    {
-      enabled: reviewFeatureEnabled === true && visibleCaseIds.length > 0,
-    }
-  );
+  // The badge column's lookups, asked for in groups of case ids: the table
+  // can hold thousands of cases, and their ids do not fit in one GET.
+  const { data: caseBadgeData, lookups: caseBadgeLookups } =
+    useCaseBadgeLookups(visibleCaseIds, reviewFeatureEnabled === true);
+  const pendingReviewsForVisibleCases = caseBadgeData.reviews;
+  const pendingSuggestionsForVisibleCases = caseBadgeData.suggestions;
+  const unreviewedDraftIdsForVisibleCases = caseBadgeData.draftIds;
+  const checkedLinksForVisibleCases = caseBadgeData.checkedLinks;
   const pendingByCaseId = useMemo(() => {
     const map = new Map<number, PendingReviewSummary>();
-    const rows = pendingReviewsForVisibleCases as
-      Array<PendingReviewSummary & { entityId: number }> | undefined;
-    rows?.forEach((row) => {
+    pendingReviewsForVisibleCases.forEach((row) => {
       map.set(row.entityId, row);
     });
     return map;
   }, [pendingReviewsForVisibleCases]);
-  // AI-suggested changes waiting on the visible page, loaded the same way.
-  const { data: pendingSuggestionsForVisibleCases } = useClientQueries(
-    schema
-  ).caseChangeSuggestion.useFindMany(
-    {
-      where: { caseId: { in: visibleCaseIds }, status: "PENDING" },
-      select: { caseId: true, issueId: true, kind: true },
-      orderBy: { createdAt: "asc" },
-    },
-    { enabled: visibleCaseIds.length > 0 }
-  );
-  // Drafts AI wrote that still sit in a state for unreviewed AI drafts.
-  const { data: unreviewedDraftsForVisibleCases } = useClientQueries(
-    schema
-  ).repositoryCases.useFindMany(
-    {
-      where: {
-        id: { in: visibleCaseIds },
-        aiWrittenVersion: { not: null },
-        state: { isAiDraft: true },
-      },
-      select: { id: true },
-    },
-    { enabled: visibleCaseIds.length > 0 }
-  );
   const suggestionKindByCaseId = useMemo(() => {
     const map = new Map<number, CaseAttentionKind>();
-    unreviewedDraftsForVisibleCases?.forEach((row) => {
-      map.set(row.id, "DRAFT");
+    unreviewedDraftIdsForVisibleCases.forEach((caseId) => {
+      map.set(caseId, "DRAFT");
     });
     const suggested = new Set<number>();
     pendingSuggestionsForVisibleCases?.forEach((row) => {
@@ -2186,27 +2205,9 @@ export default function Cases({
       map.set(row.caseId, row.kind);
     });
     return map;
-  }, [pendingSuggestionsForVisibleCases, unreviewedDraftsForVisibleCases]);
+  }, [pendingSuggestionsForVisibleCases, unreviewedDraftIdsForVisibleCases]);
   // Links whose issue changed since the case was last checked against it
   // and that have no suggestion waiting, which already says as much.
-  const { data: checkedLinksForVisibleCases } = useClientQueries(
-    schema
-  ).repositoryCaseIssue.useFindMany(
-    {
-      where: {
-        caseId: { in: visibleCaseIds },
-        alignedAt: { not: null },
-        issue: { isDeleted: false },
-      },
-      select: {
-        caseId: true,
-        issueId: true,
-        alignedAt: true,
-        issue: { select: { contentUpdatedAt: true } },
-      },
-    },
-    { enabled: visibleCaseIds.length > 0 }
-  );
   const behindCaseIds = useMemo(() => {
     const suggested = new Set(
       (pendingSuggestionsForVisibleCases ?? []).map(
@@ -2375,12 +2376,12 @@ export default function Cases({
         ? (tc as MaybeRunModeCase).testRunCaseId
         : tc.id
     );
-    const allSelected = currentPageIds.every((id) =>
-      selectedTestCases.includes(id)
-    );
+    const selectedSet = new Set<number | undefined>(selectedTestCases);
+    const currentPageIdSet = new Set<number | undefined>(currentPageIds);
+    const allSelected = currentPageIds.every((id) => selectedSet.has(id));
 
     const newSelection = allSelected
-      ? selectedTestCases.filter((id) => !currentPageIds.includes(id))
+      ? selectedTestCases.filter((id) => !currentPageIdSet.has(id))
       : [...new Set([...selectedTestCases, ...currentPageIds])];
 
     onSelectionChange(newSelection);
@@ -2434,6 +2435,9 @@ export default function Cases({
       : selectedCaseIdsForBulkEdit;
 
     const MappedCases = cases ?? [];
+    const externalSelectionSet = new Set<number | undefined>(
+      currentExternalSelection
+    );
     MappedCases.forEach((caseItem, index) => {
       // In multi-config mode, use testRunCaseId for unique identification
       // Otherwise use repositoryCaseId (caseItem.id)
@@ -2442,7 +2446,7 @@ export default function Cases({
           ? (caseItem as MaybeRunModeCase).testRunCaseId
           : caseItem.id;
 
-      if (currentExternalSelection.includes(caseKey)) {
+      if (externalSelectionSet.has(caseKey)) {
         newRowSelectionModel[index.toString()] = true;
       }
     });
@@ -2495,8 +2499,11 @@ export default function Cases({
         );
 
         // Get IDs that were selected from *other* pages/views
+        const currentPageIdSet = new Set<number | undefined>(
+          allCaseIdsOnCurrentPage
+        );
         const selectedIdsFromOtherPages = selectedTestCases.filter(
-          (id) => !allCaseIdsOnCurrentPage.includes(id)
+          (id) => !currentPageIdSet.has(id)
         );
 
         // Combine selections from other pages with the new selections on the current page
@@ -2522,8 +2529,11 @@ export default function Cases({
         );
 
         // Get IDs that were selected from *other* pages/views
+        const currentPageIdSet = new Set<number | undefined>(
+          allCaseIdsOnCurrentPage
+        );
         const selectedIdsFromOtherPages = selectedCaseIdsForBulkEdit.filter(
-          (id) => !allCaseIdsOnCurrentPage.includes(id)
+          (id) => !currentPageIdSet.has(id)
         );
 
         // Combine selections from other pages with the new selections on the current page
@@ -2597,8 +2607,11 @@ export default function Cases({
         if (isSelectionMode && onSelectionChange) {
           // Get IDs from other pages
           const allCaseIdsOnCurrentPage = MappedCases.map(getCaseId);
+          const currentPageIdSet = new Set<number | undefined>(
+            allCaseIdsOnCurrentPage
+          );
           const selectedIdsFromOtherPages = selectedTestCases.filter(
-            (id) => !allCaseIdsOnCurrentPage.includes(id)
+            (id) => !currentPageIdSet.has(id)
           );
           const combinedSelectedIds = Array.from(
             new Set([...selectedIdsFromOtherPages, ...selectedIds])
@@ -2687,19 +2700,19 @@ export default function Cases({
             isMultiConfigMode && (tc as MaybeRunModeCase).testRunCaseId
               ? (tc as MaybeRunModeCase).testRunCaseId
               : tc.id;
-          const currentPageIds = selectableRows.map(getDeselectCaseId);
+          const currentPageIds = new Set<number | undefined>(
+            selectableRows.map(getDeselectCaseId)
+          );
 
           if (isSelectionMode && onSelectionChange) {
             // Remove current page IDs from selection
             onSelectionChange(
-              selectedTestCases.filter((id) => !currentPageIds.includes(id))
+              selectedTestCases.filter((id) => !currentPageIds.has(id))
             );
           } else {
             // For bulk edit mode, remove current page IDs from selection
             setSelectedCaseIdsForBulkEdit(
-              selectedCaseIdsForBulkEdit.filter(
-                (id) => !currentPageIds.includes(id)
-              )
+              selectedCaseIdsForBulkEdit.filter((id) => !currentPageIds.has(id))
             );
           }
         } else {
@@ -2718,9 +2731,11 @@ export default function Cases({
 
           if (isSelectionMode && onSelectionChange) {
             // Add current page IDs to existing selection
-            const currentPageIds = MappedCases.map(getSelectAllCaseId);
+            const currentPageIds = new Set<number | undefined>(
+              MappedCases.map(getSelectAllCaseId)
+            );
             const selectedIdsFromOtherPages = selectedTestCases.filter(
-              (id) => !currentPageIds.includes(id)
+              (id) => !currentPageIds.has(id)
             );
             const combinedSelectedIds = Array.from(
               new Set([...selectedIdsFromOtherPages, ...selectedIds])
@@ -2774,6 +2789,93 @@ export default function Cases({
       checkboxHandlersRef.current.handleSelectAllClickImpl(event),
     []
   );
+  // How far the selection reaches: the header checkbox selects the rows that
+  // are loaded, and a notice in the header's bottom row offers every match
+  // when more exist. Run mode has no "every match" id list, so it gets neither.
+  const selectionIdSet = useMemo(
+    () =>
+      new Set<number>(
+        isSelectionMode ? selectedTestCases : selectedCaseIdsForBulkEdit
+      ),
+    [isSelectionMode, selectedTestCases, selectedCaseIdsForBulkEdit]
+  );
+  const loadedSelectableCount = useMemo(
+    () => (cases ?? []).filter((tc) => !tc.isDeleted).length,
+    [cases]
+  );
+  const allLoadedSelected = useMemo(
+    () =>
+      loadedSelectableCount > 0 &&
+      (cases ?? []).every((tc) => tc.isDeleted || selectionIdSet.has(tc.id)),
+    [cases, loadedSelectableCount, selectionIdSet]
+  );
+  // Every match can only be selected once the selection is at least that
+  // large. Only then is the view's id list read and compared, so a selection
+  // that arrived complete (a run being edited, cases carried into a new run)
+  // is recognised too, and one from another folder is not mistaken for it.
+  const couldBeEveryMatch =
+    !isRunMode &&
+    allLoadedSelected &&
+    totalItems > loadedSelectableCount &&
+    selectionIdSet.size >= totalItems;
+  useEffect(() => {
+    setCheckEveryMatchSelected(couldBeEveryMatch);
+  }, [couldBeEveryMatch]);
+  const everyMatchIds = couldBeEveryMatch ? postQueryAllCaseIds : undefined;
+  const allMatchesSelected = useMemo(
+    () =>
+      !!everyMatchIds &&
+      everyMatchIds.length > 0 &&
+      everyMatchIds.every((id) => selectionIdSet.has(id)),
+    [everyMatchIds, selectionIdSet]
+  );
+  const everyMatchUnknown =
+    couldBeEveryMatch && !everyMatchIds && !postQueryAllIdsResult.error;
+  const selectAllMatches = useCallback(() => {
+    setFetchAllIdsForSelection(true);
+    setSelectAllAction("select");
+  }, []);
+  const allMatchesSelectedText = t("runs.risk.allMatchesSelected", {
+    total: totalItems,
+  });
+  const loadedSelectedText = t("runs.risk.loadedSelected", {
+    shown: loadedSelectableCount,
+  });
+  // Sits in the bottom row of the header, between the column picker and the
+  // action buttons. That row keeps its height, so the table stays where it is
+  // when the notice comes and goes. In a narrow pane the sentence is cut short
+  // and the link stays whole.
+  const selectionReachNotice = isRunMode ? null : allMatchesSelected ? (
+    <p
+      className="min-w-0 truncate rounded-md bg-muted px-3 py-2 text-sm"
+      title={allMatchesSelectedText}
+      data-testid="all-matches-selected"
+    >
+      {allMatchesSelectedText}
+    </p>
+  ) : everyMatchUnknown ? null : allLoadedSelected &&
+    totalItems > loadedSelectableCount ? (
+    <div
+      className="flex min-w-0 items-center gap-2 rounded-md bg-muted px-3 py-2 text-sm"
+      data-testid="select-all-matches-prompt"
+    >
+      <span className="min-w-0 truncate" title={loadedSelectedText}>
+        {loadedSelectedText}
+      </span>
+      <Button
+        type="button"
+        variant="link"
+        size="sm"
+        className="h-auto shrink-0 p-0"
+        onClick={selectAllMatches}
+        disabled={fetchAllIdsForSelection}
+        data-testid="select-all-matches"
+      >
+        {t("runs.risk.selectAllMatches", { total: totalItems })}
+      </Button>
+    </div>
+  ) : null;
+
   const selectedCaseCount = isSelectionMode
     ? selectedTestCases.length
     : selectedCaseIdsForBulkEdit.length;
@@ -3070,7 +3172,7 @@ export default function Cases({
     }
 
     const effectivePageSize =
-      typeof pageSize === "number" ? pageSize : totalItems;
+      typeof pageSize === "number" && !isAllMode ? pageSize : totalItems;
     const totalPages = Math.ceil(totalItems / effectivePageSize);
 
     if (currentPage > totalPages) {
@@ -3081,7 +3183,7 @@ export default function Cases({
 
       return () => clearTimeout(timeoutId);
     }
-  }, [totalItems, currentPage, pageSize, setCurrentPage]);
+  }, [totalItems, currentPage, pageSize, isAllMode, setCurrentPage]);
 
   // Separate effect for page reset to avoid interfering with search input
   useEffect(() => {
@@ -3093,9 +3195,7 @@ export default function Cases({
   }, [deferredSearchString, searchString, setCurrentPage]);
 
   const handlePageSizeChange = (value: string | number) => {
-    const newSize =
-      value === "All" ? totalItems : parseInt(value.toString(), 10);
-    setPageSize(newSize);
+    setPageSize(value === "All" ? "All" : parseInt(value.toString(), 10));
     setCurrentPage(1);
   };
 
@@ -3110,8 +3210,9 @@ export default function Cases({
     let reorderedCases: any[];
 
     // Check if the dragged item is part of the selection and there's a selection
+    const bulkSelectionSet = new Set(selectedCaseIdsForBulkEdit);
     const isDraggingSelectedBlock =
-      selectedCaseIdsForBulkEdit.includes(draggedItem.id) &&
+      bulkSelectionSet.has(draggedItem.id) &&
       selectedCaseIdsForBulkEdit.length > 0;
 
     // Check if selected items span multiple pages
@@ -3132,19 +3233,19 @@ export default function Cases({
       const selectedItemsGroup: any[] = [];
       // Extract selected items, maintaining their original relative order
       originalCases.forEach((item) => {
-        if (selectedCaseIdsForBulkEdit.includes(item.id)) {
+        if (bulkSelectionSet.has(item.id)) {
           selectedItemsGroup.push(item);
         }
       });
       const remainingItems = originalCases.filter(
-        (item) => !selectedCaseIdsForBulkEdit.includes(item.id)
+        (item) => !bulkSelectionSet.has(item.id)
       );
       // Determine the target insertion index in the 'remainingItems' list.
       let targetInsertionPointInRemaining = 0;
       for (let i = 0; i < hoverIndex; i++) {
         if (
           i < originalCases.length &&
-          !selectedCaseIdsForBulkEdit.includes(originalCases[i].id)
+          !bulkSelectionSet.has(originalCases[i].id)
         ) {
           targetInsertionPointInRemaining++;
         }
@@ -3170,8 +3271,10 @@ export default function Cases({
     }
 
     // Calculate new order values for the reordered cases
-    const isAllPageSize = typeof pageSize !== "number";
-    const baseOrder = isAllPageSize ? 0 : (currentPage - 1) * (pageSize || 0);
+    const isAllPageSize = isAllMode;
+    const baseOrder = isAllPageSize
+      ? 0
+      : (currentPage - 1) * ((pageSize as number) || 0);
 
     const reorderedCasesWithNewOrder = reorderedCases.map((item, index) => ({
       ...item,
@@ -3185,65 +3288,59 @@ export default function Cases({
     });
 
     // --- Backend Update Logic ---
+    // Every position that changed goes out in ONE request. Moving a row a
+    // long way moves every row it passes, and a request per row was
+    // thousands of requests for a long drag on a large list.
     try {
+      const positions: CasePosition[] = [];
       if (isRunMode) {
-        if (!testRunCasesData) {
+        if (!testRunCasesData || !runId) {
           console.error("Missing testRunCasesData for reordering in run mode");
           return;
         }
 
-        const updates = reorderedCases
-          .map((item, index) => {
-            // testRunCaseId is only present in run mode
-            const testRunCaseIdToUpdate = (item as MaybeRunModeCase)
-              .testRunCaseId;
-            if (testRunCaseIdToUpdate && item.order !== index + 1) {
-              return updateTestRunCases({
-                where: { id: testRunCaseIdToUpdate },
-                data: { order: index + 1 },
-              });
+        const runCaseByCaseId = new Map(
+          testRunCasesData.map((trc) => [trc.repositoryCaseId, trc])
+        );
+        reorderedCases.forEach((item, index) => {
+          // testRunCaseId is only present in run mode
+          const testRunCaseIdToUpdate = (item as MaybeRunModeCase)
+            .testRunCaseId;
+          if (testRunCaseIdToUpdate) {
+            if (item.order !== index + 1) {
+              positions.push({ id: testRunCaseIdToUpdate, order: index + 1 });
             }
-            const originalTrCase = testRunCasesData.find(
-              (trc) => trc.repositoryCaseId === item.id
-            );
-            if (originalTrCase && originalTrCase.order !== index + 1) {
-              return updateTestRunCases({
-                where: { id: originalTrCase.id },
-                data: { order: index + 1 },
-              });
-            }
-            return null;
-          })
-          .filter(Boolean);
-
-        if (updates.length > 0) {
-          await Promise.all(updates as Promise<any>[]);
-        }
+            return;
+          }
+          const originalTrCase = runCaseByCaseId.get(item.id);
+          if (originalTrCase && originalTrCase.order !== index + 1) {
+            positions.push({ id: originalTrCase.id, order: index + 1 });
+          }
+        });
+        await saveCasePositions(projectId, positions, runId);
       } else {
-        // Update RepositoryCases order
-        const updates = reorderedCasesWithNewOrder
-          .map((item) => {
-            if (
-              item.order !== originalCases.find((c) => c.id === item.id)?.order
-            ) {
-              return updateRepositoryCases({
-                where: { id: item.id },
-                data: { order: item.order },
-              });
-            }
-            return null;
-          })
-          .filter(Boolean);
-
-        if (updates.length > 0) {
-          await Promise.all(updates as Promise<any>[]);
+        const originalOrderById = new Map(
+          originalCases.map((c) => [c.id, c.order])
+        );
+        for (const item of reorderedCasesWithNewOrder) {
+          if (item.order !== originalOrderById.get(item.id)) {
+            positions.push({ id: item.id, order: item.order });
+          }
         }
+        await saveCasePositions(projectId, positions);
       }
 
-      // Clear optimistic state after a delay to allow smooth transition
-      setTimeout(() => {
-        setOptimisticReorder({ inProgress: false, cases: null });
-      }, 100);
+      // The route is a plain request, so nothing refreshes on its own. The
+      // optimistic order stays up until the list has the saved one.
+      if (positions.length > 0) {
+        if (isRunMode) {
+          void queryClient.invalidateQueries({
+            queryKey: ["zenstack", "TestRunCases"],
+          });
+        }
+        await refetchData();
+      }
+      setOptimisticReorder({ inProgress: false, cases: null });
 
       // Clear selection after successful reorder
       setRowSelection({});
@@ -3283,23 +3380,40 @@ export default function Cases({
 
     if (excludeNotStartedFromRuns) {
       try {
-        const params = new URLSearchParams({
-          q: JSON.stringify({
-            where: {
-              id: { in: selectedCaseIdsForBulkEdit },
-              state: { workflowType: { not: "NOT_STARTED" } },
-            },
-            select: { id: true },
-          }),
-        });
-        const resp = await apiFetch(
-          `/api/model/repositoryCases/findMany?${params.toString()}`,
-          { credentials: "include" }
-        );
-        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-        const body = await resp.json();
-        const eligibleIds: number[] = (body?.data ?? []).map(
-          (c: { id: number }) => c.id
+        // The ids ride in the URL of a GET, so a large selection is asked
+        // about in groups; the answers keep the selection's order.
+        const eligible = new Set<number>();
+        for (
+          let start = 0;
+          start < selectedCaseIdsForBulkEdit.length;
+          start += CASE_BADGE_LOOKUP_CHUNK
+        ) {
+          const params = new URLSearchParams({
+            q: JSON.stringify({
+              where: {
+                id: {
+                  in: selectedCaseIdsForBulkEdit.slice(
+                    start,
+                    start + CASE_BADGE_LOOKUP_CHUNK
+                  ),
+                },
+                state: { workflowType: { not: "NOT_STARTED" } },
+              },
+              select: { id: true },
+            }),
+          });
+          const resp = await apiFetch(
+            `/api/model/repositoryCases/findMany?${params.toString()}`,
+            { credentials: "include" }
+          );
+          if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+          const body = await resp.json();
+          for (const row of (body?.data ?? []) as Array<{ id: number }>) {
+            eligible.add(row.id);
+          }
+        }
+        const eligibleIds = selectedCaseIdsForBulkEdit.filter((id) =>
+          eligible.has(id)
         );
         const skippedCount =
           selectedCaseIdsForBulkEdit.length - eligibleIds.length;
@@ -3430,23 +3544,70 @@ export default function Cases({
   return (
     <Card className="border-0">
       <CardHeader>
-        <div ref={casesHeaderRef} className="flex flex-row items-start">
-          <div className="flex w-full min-w-[250px] grow flex-col sm:w-1/2">
-            {/* filterComponent should always be rendered if we've reached this point */}
-            {filterComponent}
-            {/* Which order the rows are in is otherwise invisible: a remembered
+        <div ref={casesHeaderRef} className="flex flex-col">
+          <div className="flex flex-row items-start">
+            <div className="flex w-full min-w-[250px] grow flex-col sm:w-1/2">
+              {/* filterComponent should always be rendered if we've reached this point */}
+              {filterComponent}
+              {/* Which order the rows are in is otherwise invisible: a remembered
                 per-project sort silently outranks relevance, so say when
                 relevance is what's on screen (spec §9). Lives here rather than
                 in the FilterBar because only this component owns the sort. */}
-            {useRelevanceOrder && (
-              <div
-                className="mt-1 text-xs text-muted-foreground italic"
-                data-testid="sorted-by-relevance"
-              >
-                {t("repository.filterBar.sortedByRelevance")}
+              {useRelevanceOrder && (
+                <div
+                  className="mt-1 text-xs text-muted-foreground italic"
+                  data-testid="sorted-by-relevance"
+                >
+                  {t("repository.filterBar.sortedByRelevance")}
+                </div>
+              )}
+            </div>
+
+            <div
+              ref={setPaginationFooterRef}
+              className="flex w-full flex-col items-end sm:w-2/3"
+            >
+              {isSelectionMode && onSelectionChange && !hideHeader && (
+                <div className="mb-4">
+                  <SelectedTestCasesDrawer
+                    selectedTestCases={selectedTestCases}
+                    onSelectionChange={onSelectionChange}
+                    projectId={projectId}
+                  />
+                </div>
+              )}
+              <div className="justify-end">
+                <PaginationInfo
+                  key="project-pagination-info"
+                  startIndex={startIndex}
+                  endIndex={
+                    isAllMode ? Math.min(cases.length, totalItems) : endIndex
+                  }
+                  totalRows={totalItems}
+                  searchString={searchString}
+                  pageSize={isAllMode ? "All" : (pageSize as number)}
+                  pageSizeOptions={pageSizeOptions}
+                  handlePageSizeChange={handlePageSizeChange}
+                  compact={paginationCompact}
+                />
               </div>
-            )}
-            <div className="mt-4">
+              <div className="-mx-4 justify-end">
+                <PaginationComponent
+                  currentPage={currentPage}
+                  totalPages={totalPages}
+                  onPageChange={setCurrentPage}
+                  compact={paginationCompact}
+                />
+              </div>
+            </div>
+          </div>
+          <div
+            className={`-mb-2 flex w-full items-center gap-3 pt-2 ${
+              isRunMode ? "" : "min-h-11"
+            }`}
+            data-testid="cases-action-row"
+          >
+            <div className="shrink-0">
               <ColumnSelection
                 key="repository-cases-column-selection"
                 storageKey={`repository-cases:${projectId}`}
@@ -3456,43 +3617,8 @@ export default function Cases({
                 onVisibilityChange={handleColumnVisibilityChange}
               />
             </div>
-          </div>
-
-          <div
-            ref={setPaginationFooterRef}
-            className="flex w-full flex-col items-end sm:w-2/3"
-          >
-            {isSelectionMode && onSelectionChange && !hideHeader && (
-              <div className="mb-4">
-                <SelectedTestCasesDrawer
-                  selectedTestCases={selectedTestCases}
-                  onSelectionChange={onSelectionChange}
-                  projectId={projectId}
-                />
-              </div>
-            )}
-            <div className="justify-end">
-              <PaginationInfo
-                key="project-pagination-info"
-                startIndex={startIndex}
-                endIndex={endIndex}
-                totalRows={totalItems}
-                searchString={searchString}
-                pageSize={typeof pageSize === "number" ? pageSize : "All"}
-                pageSizeOptions={pageSizeOptions}
-                handlePageSizeChange={handlePageSizeChange}
-                compact={paginationCompact}
-              />
-            </div>
-            <div className="-mx-4 justify-end">
-              <PaginationComponent
-                currentPage={currentPage}
-                totalPages={totalPages}
-                onPageChange={setCurrentPage}
-                compact={paginationCompact}
-              />
-            </div>
-            <div className="-mb-2 flex items-center gap-2 pt-2">
+            {selectionReachNotice}
+            <div className="ms-auto flex shrink-0 items-center gap-2">
               <ActionOverflow
                 compact={casesToolbarCompact}
                 menuLabel={t("common.actions.actionsLabel")}
@@ -3638,7 +3764,9 @@ export default function Cases({
                 columnVisibility={columnVisibility}
                 onColumnVisibilityChange={handleColumnVisibilityChange}
                 isLoading={true}
-                pageSize={typeof pageSize === "number" ? pageSize : totalItems}
+                pageSize={
+                  isAllMode ? SKELETON_ROWS_FOR_ALL : (pageSize as number)
+                }
                 storageKey={`repository-cases:${projectId}`}
               />
             );
@@ -3710,10 +3838,16 @@ export default function Cases({
                 columnVisibility={columnVisibility}
                 onColumnVisibilityChange={handleColumnVisibilityChange}
                 isLoading={false} // Explicitly false as loading is handled above
-                pageSize={typeof pageSize === "number" ? pageSize : totalItems}
+                pageSize={
+                  isAllMode ? SKELETON_ROWS_FOR_ALL : (pageSize as number)
+                }
                 rowSelection={rowSelection}
                 onRowSelectionChange={handleTableRowSelectionChange}
                 selectedItemsForDrag={selectedItemsForDrag}
+                windowRows
+                hasMore={chunkedList && chunkedQueryResult.hasMore}
+                onLoadMore={chunkedQueryResult.loadMore}
+                isLoadingMore={chunkedList && chunkedQueryResult.isLoadingMore}
               />
             </SelectedCaseCountContext.Provider>
           );
@@ -3725,6 +3859,7 @@ export default function Cases({
         {!isSelectionMode && !isRunMode && folderId && canAddEdit && (
           <AddCaseRow folderId={folderId} />
         )}
+        {caseBadgeLookups}
         {selectedAttachmentIndex !== null && (
           <AttachmentsCarousel
             attachments={selectedAttachments}

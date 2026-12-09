@@ -130,82 +130,67 @@ export async function createTestCaseVersion(
   }
 }
 
+/** What a version snapshot reads of its case. */
+const VERSION_SOURCE_INCLUDE = {
+  project: true,
+  folder: true,
+  template: true,
+  state: true,
+  creator: true,
+  caseTags: { select: { tag: { select: { name: true } } } },
+  caseIssues: {
+    select: {
+      issue: { select: { id: true, name: true, externalId: true } },
+    },
+  },
+  steps: {
+    where: { isDeleted: false },
+    orderBy: { order: "asc" },
+    select: { step: true, expectedResult: true },
+  },
+  parameters: {
+    where: { isDeleted: false },
+    orderBy: { order: "asc" },
+    select: {
+      id: true,
+      name: true,
+      description: true,
+      type: true,
+      defaultValue: true,
+      order: true,
+      required: true,
+      sensitive: true,
+      allowedValuesJson: true,
+      lookupDataSetId: true,
+    },
+  },
+  attachments: {
+    where: { isDeleted: false },
+    orderBy: { id: "asc" },
+    select: {
+      id: true,
+      testCaseId: true,
+      url: true,
+      name: true,
+      note: true,
+      isDeleted: true,
+      mimeType: true,
+      size: true,
+      createdAt: true,
+      createdById: true,
+    },
+  },
+} as const;
+
 /**
- * Direct database version creation function for use within transactions.
- * This bypasses the API endpoint and creates versions directly in the database.
- * Use this when you're already in a transaction context.
- *
- * IMPORTANT: The caller is responsible for updating RepositoryCases.currentVersion
- * BEFORE calling this function. This function creates a snapshot matching currentVersion.
- *
- * @param tx - Prisma transaction client
- * @param caseId - Test case ID
- * @param options - Version creation options
+ * The version row for a case as it stands: the one place that decides what a
+ * snapshot holds, shared by the single and the many-case writers so the two
+ * cannot drift apart.
  */
-export async function createTestCaseVersionInTransaction(
-  tx: TxClient,
-  caseId: number,
+function buildVersionData(
+  testCase: any,
   options: Omit<CreateVersionOptions, "caseId">
 ) {
-  // Fetch the current test case with all necessary relations
-  const testCase = await tx.repositoryCases.findUnique({
-    where: { id: caseId },
-    include: {
-      project: true,
-      folder: true,
-      template: true,
-      state: true,
-      creator: true,
-      caseTags: { select: { tag: { select: { name: true } } } },
-      caseIssues: {
-        select: {
-          issue: { select: { id: true, name: true, externalId: true } },
-        },
-      },
-      steps: {
-        where: { isDeleted: false },
-        orderBy: { order: "asc" },
-        select: { step: true, expectedResult: true },
-      },
-      parameters: {
-        where: { isDeleted: false },
-        orderBy: { order: "asc" },
-        select: {
-          id: true,
-          name: true,
-          description: true,
-          type: true,
-          defaultValue: true,
-          order: true,
-          required: true,
-          sensitive: true,
-          allowedValuesJson: true,
-          lookupDataSetId: true,
-        },
-      },
-      attachments: {
-        where: { isDeleted: false },
-        orderBy: { id: "asc" },
-        select: {
-          id: true,
-          testCaseId: true,
-          url: true,
-          name: true,
-          note: true,
-          isDeleted: true,
-          mimeType: true,
-          size: true,
-          createdAt: true,
-          createdById: true,
-        },
-      },
-    },
-  });
-
-  if (!testCase) {
-    throw new Error(`Test case ${caseId} not found`);
-  }
-
   // Calculate version number
   // Use the currentVersion from the test case (which should already be updated by the caller)
   // or allow explicit version override for imports
@@ -351,6 +336,91 @@ export async function createTestCaseVersionInTransaction(
     parameters: parametersJson,
   };
 
+  return versionData;
+}
+
+/** How many field values one insert statement carries. */
+const FIELD_VALUE_INSERT_CHUNK = 1000;
+
+/**
+ * Copy the current CaseFieldValues of each case onto its new version, as
+ * CaseFieldVersionValues. `versionIdByCaseId` names the version each case's
+ * values go to.
+ */
+async function copyFieldValuesToVersions(
+  tx: TxClient,
+  versionIdByCaseId: ReadonlyMap<number, number>
+): Promise<void> {
+  if (versionIdByCaseId.size === 0) return;
+  const fieldValues = await tx.caseFieldValues.findMany({
+    where: { testCaseId: { in: Array.from(versionIdByCaseId.keys()) } },
+    include: {
+      field: {
+        select: {
+          displayName: true,
+          systemName: true,
+          type: { select: { type: true } },
+        },
+      },
+    },
+  });
+  // A Steps-type field NEVER becomes a version field value. Steps live in
+  // the version's own `steps` JSON, and the version page renders them from
+  // there; a snapshot that also carried them as a field value would draw
+  // the steps twice. This mirrors the AddCase save path, which skips the
+  // Steps field when it builds `versionFieldValues`.
+  const rows = fieldValues
+    .filter(
+      (fieldValue: { field: { type: { type: string } } }) =>
+        fieldValue.field.type.type !== "Steps"
+    )
+    .map(
+      (fieldValue: {
+        testCaseId: number;
+        value: JsonValue | null;
+        field: { displayName: string | null; systemName: string };
+      }) => ({
+        versionId: versionIdByCaseId.get(fieldValue.testCaseId)!,
+        field: fieldValue.field.displayName || fieldValue.field.systemName,
+        value: fieldValue.value ?? JsonNull,
+      })
+    );
+  for (let start = 0; start < rows.length; start += FIELD_VALUE_INSERT_CHUNK) {
+    await tx.caseFieldVersionValues.createMany({
+      data: rows.slice(start, start + FIELD_VALUE_INSERT_CHUNK),
+    });
+  }
+}
+
+/**
+ * Direct database version creation function for use within transactions.
+ * This bypasses the API endpoint and creates versions directly in the database.
+ * Use this when you're already in a transaction context.
+ *
+ * IMPORTANT: The caller is responsible for updating RepositoryCases.currentVersion
+ * BEFORE calling this function. This function creates a snapshot matching currentVersion.
+ *
+ * @param tx - Prisma transaction client
+ * @param caseId - Test case ID
+ * @param options - Version creation options
+ */
+export async function createTestCaseVersionInTransaction(
+  tx: TxClient,
+  caseId: number,
+  options: Omit<CreateVersionOptions, "caseId">
+) {
+  // Fetch the current test case with all necessary relations
+  const testCase = await tx.repositoryCases.findUnique({
+    where: { id: caseId },
+    include: VERSION_SOURCE_INCLUDE,
+  });
+
+  if (!testCase) {
+    throw new Error(`Test case ${caseId} not found`);
+  }
+
+  const versionData = buildVersionData(testCase, options);
+
   // Create the version snapshot. The caller is responsible for having already
   // updated currentVersion AND for choosing a free version number before
   // calling this; we simply snapshot the current state.
@@ -370,42 +440,81 @@ export async function createTestCaseVersionInTransaction(
   });
 
   if (options.copyFieldValues) {
-    const fieldValues = await tx.caseFieldValues.findMany({
-      where: { testCaseId: caseId },
-      include: {
-        field: {
-          select: {
-            displayName: true,
-            systemName: true,
-            type: { select: { type: true } },
-          },
-        },
-      },
-    });
-    // A Steps-type field NEVER becomes a version field value. Steps live in
-    // the version's own `steps` JSON, and the version page renders them from
-    // there; a snapshot that also carried them as a field value would draw
-    // the steps twice. This mirrors the AddCase save path, which skips the
-    // Steps field when it builds `versionFieldValues`.
-    const copyable = fieldValues.filter(
-      (fieldValue: { field: { type: { type: string } } }) =>
-        fieldValue.field.type.type !== "Steps"
-    );
-    if (copyable.length > 0) {
-      await tx.caseFieldVersionValues.createMany({
-        data: copyable.map(
-          (fieldValue: {
-            value: JsonValue | null;
-            field: { displayName: string | null; systemName: string };
-          }) => ({
-            versionId: newVersion.id,
-            field: fieldValue.field.displayName || fieldValue.field.systemName,
-            value: fieldValue.value ?? JsonNull,
-          })
-        ),
-      });
-    }
+    await copyFieldValuesToVersions(tx, new Map([[caseId, newVersion.id]]));
   }
 
   return newVersion;
+}
+
+/** How many cases one pass of the many-case writer reads and snapshots. */
+const VERSION_BATCH = 200;
+
+/**
+ * `createTestCaseVersionInTransaction` for many cases at once: the same
+ * snapshot for each, written with a handful of statements per VERSION_BATCH
+ * cases instead of several per case. For a writer that has just created or
+ * changed a long list of cases in one transaction, such as a bulk copy.
+ *
+ * The options apply to every case; there are no per-case overrides, apart
+ * from `createdAtFor`, which dates each version from its case. As with the
+ * single writer, the caller has already set each case's currentVersion.
+ * Throws when a case does not exist. Resolves to the new version id of each
+ * case.
+ */
+export async function createTestCaseVersionsInTransaction(
+  tx: TxClient,
+  caseIds: readonly number[],
+  options: Omit<CreateVersionOptions, "caseId" | "overrides"> & {
+    /** The `createdAt` of a case's version, in place of `createdAt`. */
+    createdAtFor?: (testCase: { id: number; createdAt: Date }) => Date;
+  }
+): Promise<Map<number, number>> {
+  const versionIdByCaseId = new Map<number, number>();
+  const ids = Array.from(new Set(caseIds));
+  // One timestamp for the batch, where the single writer takes the time of
+  // each call.
+  const { createdAtFor, ...shared } = options;
+  const batchOptions = {
+    ...shared,
+    createdAt: options.createdAt ?? new Date(),
+  };
+
+  for (let start = 0; start < ids.length; start += VERSION_BATCH) {
+    const batchIds = ids.slice(start, start + VERSION_BATCH);
+    const testCases = await tx.repositoryCases.findMany({
+      where: { id: { in: batchIds } },
+      include: VERSION_SOURCE_INCLUDE,
+    });
+    if (testCases.length !== batchIds.length) {
+      const found = new Set(testCases.map((c: { id: number }) => c.id));
+      const missing = batchIds.filter((id) => !found.has(id));
+      throw new Error(`Test case ${missing.join(", ")} not found`);
+    }
+
+    // No catch-and-retry on a unique violation, for the reason given in the
+    // single writer: the transaction is already aborted by then.
+    const created: Array<{ id: number; repositoryCaseId: number }> =
+      await tx.repositoryCaseVersions.createManyAndReturn({
+        data: testCases.map((testCase: any) =>
+          buildVersionData(
+            testCase,
+            createdAtFor
+              ? { ...batchOptions, createdAt: createdAtFor(testCase) }
+              : batchOptions
+          )
+        ),
+        select: { id: true, repositoryCaseId: true },
+      });
+    const batchVersionIds = new Map<number, number>();
+    for (const version of created) {
+      batchVersionIds.set(version.repositoryCaseId, version.id);
+      versionIdByCaseId.set(version.repositoryCaseId, version.id);
+    }
+
+    if (options.copyFieldValues) {
+      await copyFieldValuesToVersions(tx, batchVersionIds);
+    }
+  }
+
+  return versionIdByCaseId;
 }

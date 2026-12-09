@@ -67,6 +67,9 @@ export interface EmitResult {
   outboxRowId: string;
 }
 
+/** The most outbox rows `emitMany` writes in one statement. */
+export const EMIT_MANY_CHUNK = 1000;
+
 export const webhookEvents = {
   /**
    * Write one WebhookOutboxEvent row inside the caller's transaction.
@@ -116,5 +119,60 @@ export const webhookEvents = {
       )
     `;
     return { eventId, outboxRowId };
+  },
+
+  /**
+   * Write one WebhookOutboxEvent row per payload inside the caller's
+   * transaction, for a write that changes many records at once. The rows
+   * are what `emit` would have written one at a time, with one shared
+   * timestamp, sent a statement per `EMIT_MANY_CHUNK` rows.
+   *
+   * Returns the ids in payload order, or an empty list when emission is
+   * suppressed.
+   */
+  async emitMany(
+    eventName: string,
+    payloads: readonly unknown[],
+    opts: WebhookEventEmitOptions
+  ): Promise<EmitResult[]> {
+    if (!opts || !opts.tx) {
+      throw new Error("webhookEvents.emitMany requires a TxClient");
+    }
+    const ctx = getAuditContext();
+    if (ctx?.suppressWebhooks === true || payloads.length === 0) {
+      return [];
+    }
+    const resolvedActorUserId =
+      opts.actorUserId === SYSTEM_ACTOR_ID
+        ? null
+        : opts.actorUserId !== undefined
+          ? opts.actorUserId
+          : (ctx?.userId ?? null);
+    const eventTimestamp = opts.eventTimestamp ?? new Date();
+    const results: EmitResult[] = [];
+    for (let start = 0; start < payloads.length; start += EMIT_MANY_CHUNK) {
+      const chunk = payloads.slice(start, start + EMIT_MANY_CHUNK);
+      const emitted = chunk.map(() => ({
+        eventId: `evt_${randomUUID()}`,
+        outboxRowId: `who_${randomUUID()}`,
+      }));
+      const rowIds = emitted.map((row) => row.outboxRowId);
+      const eventIds = emitted.map((row) => row.eventId);
+      const bodies = chunk.map((data) => JSON.stringify(data ?? null));
+      // The casts name each parameter's type: in an INSERT ... SELECT the
+      // target columns do not, as they do for a VALUES list.
+      await opts.tx.$executeRaw`
+        INSERT INTO "WebhookOutboxEvent"
+          ("id", "projectId", "eventName", "eventId", "eventTimestamp", "actorUserId", "payload", "createdAt")
+        SELECT
+          r."id", ${opts.projectId}::int, ${eventName}::text, r."eventId",
+          ${eventTimestamp}::timestamptz, ${resolvedActorUserId}::text,
+          r."payload"::jsonb, now()
+        FROM unnest(${rowIds}::text[], ${eventIds}::text[], ${bodies}::text[])
+          AS r("id", "eventId", "payload")
+      `;
+      results.push(...emitted);
+    }
+    return results;
   },
 };

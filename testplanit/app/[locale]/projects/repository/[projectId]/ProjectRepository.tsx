@@ -123,6 +123,7 @@ import { useReviewFeatureEnabled } from "~/hooks/useReviewFeatureEnabled";
 import {
   PaginationProvider,
   usePagination,
+  type PageSizeOption,
 } from "~/lib/contexts/PaginationContext";
 import { useFolderStats } from "~/lib/useFolderStats";
 import { AddCase } from "./AddCase";
@@ -251,8 +252,8 @@ export interface ProjectRepositoryProps {
   overridePagination?: {
     currentPage: number;
     setCurrentPage: (page: number) => void;
-    pageSize: number;
-    setPageSize: (size: number) => void;
+    pageSize: PageSizeOption;
+    setPageSize: (size: PageSizeOption) => void;
     totalItems: number;
     setTotalItems: (total: number) => void;
   };
@@ -1118,6 +1119,14 @@ const ProjectRepository: React.FC<ProjectRepositoryProps> = ({
   );
   const _testRunCases = testRunCasesWithLoading as TestRunCase[] | undefined;
 
+  // The folders that hold the run's cases. Asked for by run, not by case id:
+  // this is a GET, and a few thousand ids in its URL are refused before the
+  // request reaches the route.
+  const caseFolderRunIds = useMemo(() => {
+    if (selectedRunIds && selectedRunIds.length > 0) return selectedRunIds;
+    const runId = Number(params.runId);
+    return Number.isInteger(runId) && runId > 0 ? [runId] : [];
+  }, [selectedRunIds, params.runId]);
   const { data: caseFoldersWithLoading } = useClientQueries(
     schema
   ).repositoryCases.useFindMany(
@@ -1126,13 +1135,23 @@ const ProjectRepository: React.FC<ProjectRepositoryProps> = ({
         AND: [
           { isDeleted: false, isArchived: false },
           { projectId: numericProjectId },
-          { id: { in: selectedTestCases } },
+          caseFolderRunIds.length > 0
+            ? {
+                testRunCases: {
+                  some: {
+                    testRunId: { in: caseFolderRunIds },
+                    isDeleted: false,
+                  },
+                },
+              }
+            : { id: { in: selectedTestCases } },
           { folder: { isDeleted: false } },
         ],
       },
       select: {
         folderId: true,
       },
+      distinct: ["folderId"],
     },
     {
       enabled: isValidProjectId && isRunMode && selectedTestCases.length > 0,

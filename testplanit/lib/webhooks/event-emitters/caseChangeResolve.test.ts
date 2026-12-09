@@ -1,9 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { TxClient } from "~/lib/zenstack";
 
 import {
   formatFieldValue,
   resolveCaseScalarChanges,
+  type CaseReferenceLookups,
   type OptionFieldMeta,
 } from "./caseChangeResolve";
 
@@ -148,5 +149,48 @@ describe("formatFieldValue", () => {
   it("renders null / empty as an em dash", () => {
     expect(formatFieldValue(null, dropdown)).toBe("—");
     expect(formatFieldValue([], multiSelect)).toBe("—");
+  });
+});
+
+describe("resolveCaseScalarChanges with shared lookups", () => {
+  it("reads a referenced record once across calls that share the map", async () => {
+    const findFolder = vi.fn(async ({ where: { id } }: any) => ({
+      name: `Folder ${id}`,
+    }));
+    const countingTx = {
+      repositoryFolders: { findUnique: findFolder },
+    } as unknown as TxClient;
+    const lookups: CaseReferenceLookups = new Map();
+    const diff = {
+      changedFields: ["folderId"],
+      before: { folderId: 40 },
+      after: { folderId: 50 },
+    };
+
+    const first = await resolveCaseScalarChanges(countingTx, diff, lookups);
+    const second = await resolveCaseScalarChanges(countingTx, diff, lookups);
+
+    expect(first).toEqual([
+      { label: "Folder", from: "Folder 40", to: "Folder 50", color: null },
+    ]);
+    expect(second).toEqual(first);
+    expect(findFolder).toHaveBeenCalledTimes(2);
+  });
+
+  it("reads again on every call when no map is passed", async () => {
+    const findFolder = vi.fn(async () => ({ name: "Regression" }));
+    const countingTx = {
+      repositoryFolders: { findUnique: findFolder },
+    } as unknown as TxClient;
+    const diff = {
+      changedFields: ["folderId"],
+      before: { folderId: 40 },
+      after: { folderId: 50 },
+    };
+
+    await resolveCaseScalarChanges(countingTx, diff);
+    await resolveCaseScalarChanges(countingTx, diff);
+
+    expect(findFolder).toHaveBeenCalledTimes(4);
   });
 });

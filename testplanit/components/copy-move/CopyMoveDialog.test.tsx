@@ -78,6 +78,11 @@ vi.mock("@zenstackhq/tanstack-query/react", () => ({
   }),
 }));
 
+// The case-mode folder lookup is a POST behind its own hook.
+vi.mock("~/hooks/useSelectedCaseFolders", () => ({
+  useSelectedCaseFolders: () => [],
+}));
+
 // Folder-subtree cases are fetched via a POST hook (recursive-CTE endpoint) to
 // avoid the GET query-string 414 on deep trees; mock it to the same empty shape
 // the ZenStack repositoryCases.useFindMany mock returned for folderCases.

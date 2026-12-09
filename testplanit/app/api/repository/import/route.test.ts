@@ -1782,7 +1782,9 @@ describe("CSV Import API Route", () => {
       // And the snapshot mirrors the case's custom field values onto the
       // version, which the wizard never did.
       expect(mockEnhancedDb.caseFieldValues.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { testCaseId: expect.any(Number) } })
+        expect.objectContaining({
+          where: { testCaseId: { in: [expect.any(Number)] } },
+        })
       );
     });
 

@@ -193,6 +193,8 @@ import {
 import { type LinkAttachmentInput } from "@/components/UploadAttachments";
 import TestRunFormControls from "./TestRunFormControls";
 import { apiFetch } from "~/lib/basePath";
+import { addCasesToRun } from "~/lib/runs/addCasesToRun";
+import { notifyRepositoryCasesChanged } from "~/hooks/useRepositoryCasesQuery";
 import { useCanEditIssues } from "~/hooks/useIssuePermission";
 
 // Form Values interface
@@ -1403,25 +1405,20 @@ export default function TestRunPage() {
       // Check if test cases have changed. A composition-locked run's case set is
       // frozen — never treat cases as changed (the UI disables selection; this
       // also keeps a stray diff from hitting the DB guard trigger).
+      const selectedCaseIdSet = new Set<number>(selectedTestCaseIds);
+      const currentCaseIdSet = new Set<number>(currentTestCaseIds);
+      const removedCaseIds = currentTestCaseIds.filter(
+        (id: number) => !selectedCaseIdSet.has(id)
+      );
+      const addedCaseIds = selectedTestCaseIds.filter(
+        (id: number) => !currentCaseIdSet.has(id)
+      );
       const hasTestCasesChanged =
         !compositionLocked &&
-        (selectedTestCaseIds.length !== currentTestCaseIds.length ||
-          !selectedTestCaseIds.every((id: number) =>
-            currentTestCaseIds.includes(id)
-          ) ||
-          !currentTestCaseIds.every((id: number) =>
-            selectedTestCaseIds.includes(id)
-          ));
+        (removedCaseIds.length > 0 || addedCaseIds.length > 0);
 
       // Handle test case changes
       if (hasTestCasesChanged) {
-        const removedCaseIds = currentTestCaseIds.filter(
-          (id: number) => !selectedTestCaseIds.includes(id)
-        );
-        const addedCaseIds = selectedTestCaseIds.filter(
-          (id: number) => !currentTestCaseIds.includes(id)
-        );
-
         if (removedCaseIds.length > 0) {
           // Results first: a result past its edit window cannot be deleted,
           // nor can any result by a role without Delete for Test Run Results,
@@ -1467,36 +1464,35 @@ export default function TestRunPage() {
           },
           data: {
             ...sharedUpdateData,
-            testCases: {
-              updateMany:
-                removedCaseIds.length > 0
-                  ? {
+            ...(removedCaseIds.length > 0
+              ? {
+                  testCases: {
+                    updateMany: {
                       where: {
                         testRunId: Number(runId),
                         repositoryCaseId: { in: removedCaseIds },
                       },
                       data: { isDeleted: true },
-                    }
-                  : undefined,
-              upsert: addedCaseIds.map((id: number, index: number) => ({
-                where: {
-                  testRunId_repositoryCaseId: {
-                    testRunId: Number(runId),
-                    repositoryCaseId: id,
+                    },
                   },
-                },
-                create: {
-                  repositoryCase: { connect: { id } },
-                  order: currentTestCaseIds.length + index,
-                },
-                update: {
-                  isDeleted: false,
-                  order: currentTestCaseIds.length + index,
-                },
-              })),
-            },
+                }
+              : {}),
           },
         });
+
+        // Added cases go in through the bulk route: a nested write per case
+        // inside the run update took minutes for a few thousand cases.
+        if (addedCaseIds.length > 0) {
+          await addCasesToRun(Number(runId), addedCaseIds);
+          // The route is a plain request, so nothing invalidates on its own.
+          notifyRepositoryCasesChanged();
+          void queryClient.invalidateQueries({
+            queryKey: ["zenstack", "TestRunCases"],
+          });
+          void queryClient.invalidateQueries({
+            queryKey: ["testRunSummary", Number(runId)],
+          });
+        }
 
         await updateTestRunForecast(Number(runId));
 
@@ -1599,15 +1595,15 @@ export default function TestRunPage() {
       // Check if test cases have changed. A composition-locked run's case set is
       // frozen — never treat cases as changed (the UI disables selection; this
       // also keeps a stray diff from hitting the DB guard trigger).
+      const selectedCaseIdSet = new Set<number>(selectedTestCaseIds);
+      const currentCaseIdSet = new Set<number>(currentTestCaseIds);
+      const removedTestCaseIds = currentTestCaseIds.filter(
+        (id: number) => !selectedCaseIdSet.has(id)
+      );
       const hasTestCasesChanged =
         !compositionLocked &&
-        (selectedTestCaseIds.length !== currentTestCaseIds.length ||
-          !selectedTestCaseIds.every((id: number) =>
-            currentTestCaseIds.includes(id)
-          ) ||
-          !currentTestCaseIds.every((id: number) =>
-            selectedTestCaseIds.includes(id)
-          ));
+        (removedTestCaseIds.length > 0 ||
+          selectedTestCaseIds.some((id: number) => !currentCaseIdSet.has(id)));
 
       if (!hasTestCasesChanged) {
         // No changes to test cases, just save the test run
@@ -1615,11 +1611,6 @@ export default function TestRunPage() {
         setIsSubmitting(false); // Reset isSubmitting state after successful save
         return;
       }
-
-      // Check if we're removing any test cases
-      const removedTestCaseIds = currentTestCaseIds.filter(
-        (id: number) => !selectedTestCaseIds.includes(id)
-      );
 
       if (removedTestCaseIds.length > 0) {
         // We're removing test cases, show confirmation dialog

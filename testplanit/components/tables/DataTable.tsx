@@ -53,6 +53,7 @@ import React, {
   useRef,
   useState,
 } from "react";
+import { useViewportRowWindow } from "~/hooks/useViewportRowWindow";
 import { usePathname, useRouter } from "~/lib/navigation";
 import SortableItem from "./SortableItem";
 import { tableStyles } from "./tableStyles";
@@ -107,6 +108,16 @@ interface DraggedCaseInfoForSortableItem {
 
 /** Every body cell's inline padding (`px-2`), in px. */
 const CELL_PADDING_INLINE_PX = 8;
+
+/** `windowRows` leaves a table of this many rows or fewer fully rendered. */
+export const WINDOWED_ROWS_MIN = 50;
+
+/** Skeleton rows shown under the loaded rows while the next batch arrives. */
+const LOADING_MORE_SKELETON_ROWS = 3;
+
+/** The next batch is asked for once this few loaded rows are left below the
+ * ones near the viewport, so it usually arrives before the reader does. */
+const LOAD_MORE_AHEAD_ROWS = 60;
 
 /**
  * Props shared by both render modes of `DataTable`.
@@ -196,6 +207,20 @@ export interface PagedDataTableProps<
    * column reordering is enabled by default. Omit to keep the table stateless
    * (the default for most callers). */
   storageKey?: string;
+  /**
+   * Render only the rows near the viewport once the table holds more than
+   * `WINDOWED_ROWS_MIN` of them, with spacer rows standing in for the rest.
+   * The table stays a real `<table>` in document flow with the same rows,
+   * drag-reorder and selection; only the number of mounted rows changes. Not
+   * applied while grouping, sub-rows or detail rows are in use.
+   */
+  windowRows?: boolean;
+  /** More rows exist than `data` holds; `onLoadMore` appends the next batch.
+   * Asked for as the rendered rows come near the end of `data`. */
+  hasMore?: boolean;
+  onLoadMore?: () => void;
+  /** A batch requested through `onLoadMore` is on its way. */
+  isLoadingMore?: boolean;
   /** Enable drag-to-reorder columns. Defaults to `!!storageKey` — reordering is
    * only useful when the order is remembered. */
   enableColumnReorder?: boolean;
@@ -542,6 +567,10 @@ function PagedTable<TData extends DataRow, TValue>({
   isRowSelected,
   scrollToSelectedRow = true,
   storageKey,
+  windowRows = false,
+  hasMore = false,
+  onLoadMore,
+  isLoadingMore = false,
   enableColumnReorder = !!storageKey,
   // The explicit-direction menu is the house standard on every sortable
   // column, so it turns on as soon as a handler is wired to act on it (or the
@@ -959,6 +988,96 @@ function PagedTable<TData extends DataRow, TValue>({
 
   const groupingActive = !!(grouping && grouping.length > 0);
 
+  // --- Row windowing (`windowRows`) ----------------------------------------
+  const bodyRef = useRef<HTMLTableSectionElement>(null);
+  const modelRows = table.getRowModel().rows;
+  const windowingActive =
+    windowRows &&
+    !showSkeleton &&
+    !groupingActive &&
+    !getSubRows &&
+    !renderExpandedRow &&
+    modelRows.length > WINDOWED_ROWS_MIN;
+  const rowKeys = useMemo(() => modelRows.map((row) => row.id), [modelRows]);
+
+  // The row a drag started on stays mounted until the drag ends: the HTML5
+  // drag-and-drop backend cancels a drag whose source node leaves the DOM,
+  // which scrolling far enough during the drag would otherwise cause.
+  const [draggingRowIndex, setDraggingRowIndex] = useState<number | null>(null);
+  useEffect(() => {
+    if (draggingRowIndex === null) return;
+    const clear = () => setDraggingRowIndex(null);
+    document.addEventListener("dragend", clear, true);
+    document.addEventListener("drop", clear, true);
+    return () => {
+      document.removeEventListener("dragend", clear, true);
+      document.removeEventListener("drop", clear, true);
+    };
+  }, [draggingRowIndex]);
+  const handleBodyDragStart = useCallback((event: React.DragEvent) => {
+    const rowElement = (event.target as HTMLElement | null)?.closest?.(
+      "tr[data-row-index]"
+    ) as HTMLElement | null;
+    const index = Number(rowElement?.dataset.rowIndex);
+    if (Number.isInteger(index)) setDraggingRowIndex(index);
+  }, []);
+
+  // The highlighted row is scrolled to when the table opens on it (the run
+  // page), so it has to be mounted wherever in the list it sits.
+  const scrollTargetIndex = useMemo(() => {
+    if (!windowingActive || !scrollToSelectedRow) return -1;
+    if (!isRowSelected && selectedCaseId == null) return -1;
+    return modelRows.findIndex((row) =>
+      isRowSelected
+        ? isRowSelected(row.original)
+        : row.original.id === selectedCaseId
+    );
+  }, [
+    windowingActive,
+    scrollToSelectedRow,
+    isRowSelected,
+    selectedCaseId,
+    modelRows,
+  ]);
+  const pinnedRowIndices = useMemo(() => {
+    const pinned: number[] = [];
+    if (scrollTargetIndex >= 0) pinned.push(scrollTargetIndex);
+    if (draggingRowIndex !== null) pinned.push(draggingRowIndex);
+    return pinned;
+  }, [scrollTargetIndex, draggingRowIndex]);
+
+  const rowWindow = useViewportRowWindow({
+    enabled: windowingActive,
+    rowKeys,
+    bodyRef,
+    pinnedIndices: pinnedRowIndices,
+  });
+
+  // Ask for the next batch as the rendered rows come near the end of what is
+  // loaded. A table short enough to render whole is at its end at once.
+  const onLoadMoreRef = useRef(onLoadMore);
+  useEffect(() => {
+    onLoadMoreRef.current = onLoadMore;
+  }, [onLoadMore]);
+  useEffect(() => {
+    if (!hasMore || isLoadingMore || isLoading || showSkeleton) return;
+    // The table's rows trail the `data` prop by one render. Until they catch
+    // up, the distance to the end is the one from before the batch that just
+    // arrived, and acting on it would ask for a second batch at once.
+    if (!data || localData !== data) return;
+    if (rowWindow.rowsToEnd > LOAD_MORE_AHEAD_ROWS) return;
+    onLoadMoreRef.current?.();
+  }, [
+    hasMore,
+    isLoadingMore,
+    isLoading,
+    showSkeleton,
+    rowWindow.rowsToEnd,
+    modelRows.length,
+    localData,
+    data,
+  ]);
+
   if (!data) {
     return null;
   }
@@ -995,6 +1114,197 @@ function PagedTable<TData extends DataRow, TValue>({
   const rightPinnedWidth = table
     .getEndVisibleLeafColumns()
     .reduce((sum, column) => sum + column.getSize(), 0);
+
+  /** A spacer standing in for the rows a windowed table leaves unrendered. */
+  const renderRowGap = (key: string, height: number | undefined) =>
+    height && height > 0 ? (
+      <tr key={key} aria-hidden="true" data-row-gap="" style={{ height }}>
+        <td
+          colSpan={table.getVisibleLeafColumns().length}
+          style={{ height, padding: 0, border: 0 }}
+        />
+      </tr>
+    ) : null;
+
+  const renderBodyRow = (row: (typeof modelRows)[number], index: number) => {
+    const isSelected = isRowSelected
+      ? isRowSelected(row.original)
+      : selectedCaseId === row.original.id;
+    const depth = row.depth;
+    const isGrouped = row.getIsGrouped();
+    const isSubRow = depth > 0;
+    const rowCells = row.getVisibleCells();
+    // The chevron leads the first CONTENT cell: a table that also
+    // selects rows must not put it in the checkbox well.
+    const expanderCellIndex = expansionActive
+      ? Math.max(
+          0,
+          rowCells.findIndex((cell) => !CONTROL_COLUMN_IDS.has(cell.column.id))
+        )
+      : -1;
+    const detailRow =
+      renderExpandedRow && !isGrouped && row.getIsExpanded() ? (
+        <TableRow
+          className={`${tableStyles.rowDivider} ${tableStyles.rowSurfaceNested}`}
+          data-testid={`${rowTestIdPrefix}-${row.original.id}-detail`}
+        >
+          <TableCell
+            colSpan={rowCells.length}
+            className="p-0 align-top"
+            // A detail row IS a child row, so it starts where a
+            // sub-row's text would: past the control columns it
+            // spans, past the cell padding and the chevron slot
+            // its parent leads with, then one nesting level in.
+            style={{
+              paddingInlineStart:
+                rowCells
+                  .slice(0, Math.max(expanderCellIndex, 0))
+                  .reduce((width, cell) => width + cell.column.getSize(), 0) +
+                CELL_PADDING_INLINE_PX +
+                EXPANDER_SLOT_PX +
+                NESTING_INDENT_PX * (depth + 1),
+            }}
+          >
+            {renderExpandedRow(row.original)}
+          </TableCell>
+        </TableRow>
+      ) : null;
+
+    // Draggable rows render through SortableItem; reordering among
+    // them is gated separately so a sorted list still lets a case
+    // be dragged out to a folder.
+    if ((enableReorder || enableDrag) && !isGrouped && onReorder) {
+      const sortableRow = (
+        <SortableItem
+          key={row.id}
+          id={row.id}
+          row={row}
+          index={index}
+          // Table-ordered (reflects columnOrder + pinning + visibility)
+          // so reorderable rows stay aligned with the header, which
+          // renders in table order.
+          visibleColumns={table.getVisibleLeafColumns()}
+          canDragTestCase={true}
+          canReorder={!!enableReorder}
+          onReorder={onReorder}
+          cellPinningStyleFn={getCommonPinningStyles}
+          selectedItemsForDrag={selectedItemsForDragFinal}
+          itemType={itemType}
+          selectedRowId={selectedCaseId}
+          isSelectedOverride={isRowSelected ? isSelected : undefined}
+          scrollToSelectedRow={scrollToSelectedRow}
+        />
+      );
+      // Wrapping is decided by the PROP, not by whether this
+      // row is open: a row whose element type changes on toggle is
+      // deleted and rebuilt by React, which drops focus from the
+      // chevron the user just pressed and remounts its rotation
+      // already-rotated instead of animating.
+      if (!renderExpandedRow) return sortableRow;
+      return (
+        <Fragment key={row.id}>
+          {sortableRow}
+          {detailRow}
+        </Fragment>
+      );
+    }
+
+    const contentRow = (
+      <TableRow
+        key={row.id}
+        data-state={row.getIsSelected() ? "selected" : undefined}
+        className={`${onTestCaseClick ? "cursor-pointer" : "cursor-default"} ${tableStyles.rowDivider} ${
+          isSelected
+            ? "border-4 border-primary bg-primary/20 hover:bg-primary/30"
+            : isSubRow
+              ? tableStyles.rowSurfaceNested
+              : isGrouped
+                ? "bg-accent font-semibold"
+                : tableStyles.rowSurface
+        }`}
+        data-row-id={row.original.id}
+        data-row-index={index}
+        data-row-selected={isSelected ? "true" : undefined}
+        data-testid={`${rowTestIdPrefix}-${row.original.id}`}
+        onClick={() => {
+          if (onTestCaseClick && !isGrouped) {
+            onTestCaseClick(row.original.id);
+          }
+        }}
+      >
+        {rowCells.map((cell, cellIndex) => {
+          const { column } = cell;
+          const cellContent = resolveGroupableCellContent(
+            cell,
+            row,
+            groupingActive,
+            tActions
+          );
+          return (
+            <TableCell
+              key={String(column.id)}
+              data-column-id={String(column.id)}
+              style={getCommonPinningStyles(column)}
+              // Only a pinned cell needs its own fill, to hide the
+              // cells scrolling under it — the row's own surface, or for
+              // a selected row the opaque equivalent of its primary/20
+              // tint so the highlight covers the pinned column too.
+              // Everything else stays transparent so the row surface
+              // shows through; this path renders whenever reorder is
+              // off, e.g. while sorted.
+              className={`${tableStyles.cell} px-2 ${
+                column.getIsPinned()
+                  ? isSelected
+                    ? "bg-[color-mix(in_srgb,var(--color-primary)_36%,var(--color-background))] shadow-md"
+                    : `shadow-md ${isSubRow ? "table-row-surface-nested" : "table-row-surface"}`
+                  : isSelected
+                    ? "bg-primary/20"
+                    : ""
+              } ${
+                column.id === "expander" ||
+                (column.getIsPinned() &&
+                  !column.getIsLastColumn(
+                    column.getIsPinned() as "start" | "end"
+                  ))
+                  ? "border-e-0"
+                  : "border-e"
+              }`}
+            >
+              {/* Cells truncate to a single line by default so long
+                              raw text doesn't wrap and grow the row — the user
+                              widens the column to see more. A column opts out
+                              with `meta: { wrap: true }`. The fixed table
+                              layout gives the cell its rendered width, so the
+                              wrapper carries no width of its own — content may
+                              use all the space a stretched column actually
+                              has, not just the configured `size`. */}
+              {cellIndex === expanderCellIndex ? (
+                <span className="flex min-w-0 items-center">
+                  <RowExpanderPrefix row={row} subRowsLabel={subRowsLabel} />
+                  {(column.columnDef.meta as CustomColumnMeta)?.wrap ? (
+                    cellContent
+                  ) : (
+                    <div className="min-w-0 truncate">{cellContent}</div>
+                  )}
+                </span>
+              ) : (column.columnDef.meta as CustomColumnMeta)?.wrap ? (
+                cellContent
+              ) : (
+                <div className="truncate">{cellContent}</div>
+              )}
+            </TableCell>
+          );
+        })}
+      </TableRow>
+    );
+    if (!renderExpandedRow) return contentRow;
+    return (
+      <Fragment key={row.id}>
+        {contentRow}
+        {detailRow}
+      </Fragment>
+    );
+  };
 
   const tableElement = (
     <div
@@ -1112,213 +1422,43 @@ function PagedTable<TData extends DataRow, TValue>({
             );
           })()}
         </TableHeader>
-        <TableBody className="[&_tr:last-child]:border-0">
+        <TableBody
+          ref={bodyRef}
+          className="[&_tr:last-child]:border-0"
+          onDragStartCapture={windowingActive ? handleBodyDragStart : undefined}
+        >
           {showSkeleton
             ? skeletonRows
-            : table.getRowModel().rows.map((row, index) => {
-                const isSelected = isRowSelected
-                  ? isRowSelected(row.original)
-                  : selectedCaseId === row.original.id;
-                const depth = row.depth;
-                const isGrouped = row.getIsGrouped();
-                const isSubRow = depth > 0;
-                const rowCells = row.getVisibleCells();
-                // The chevron leads the first CONTENT cell: a table that also
-                // selects rows must not put it in the checkbox well.
-                const expanderCellIndex = expansionActive
-                  ? Math.max(
-                      0,
-                      rowCells.findIndex(
-                        (cell) => !CONTROL_COLUMN_IDS.has(cell.column.id)
-                      )
-                    )
-                  : -1;
-                const detailRow =
-                  renderExpandedRow && !isGrouped && row.getIsExpanded() ? (
-                    <TableRow
-                      className={`${tableStyles.rowDivider} ${tableStyles.rowSurfaceNested}`}
-                      data-testid={`${rowTestIdPrefix}-${row.original.id}-detail`}
-                    >
-                      <TableCell
-                        colSpan={rowCells.length}
-                        className="p-0 align-top"
-                        // A detail row IS a child row, so it starts where a
-                        // sub-row's text would: past the control columns it
-                        // spans, past the cell padding and the chevron slot
-                        // its parent leads with, then one nesting level in.
-                        style={{
-                          paddingInlineStart:
-                            rowCells
-                              .slice(0, Math.max(expanderCellIndex, 0))
-                              .reduce(
-                                (width, cell) => width + cell.column.getSize(),
-                                0
-                              ) +
-                            CELL_PADDING_INLINE_PX +
-                            EXPANDER_SLOT_PX +
-                            NESTING_INDENT_PX * (depth + 1),
-                        }}
-                      >
-                        {renderExpandedRow(row.original)}
-                      </TableCell>
-                    </TableRow>
-                  ) : null;
-
-                // Draggable rows render through SortableItem; reordering among
-                // them is gated separately so a sorted list still lets a case
-                // be dragged out to a folder.
-                if ((enableReorder || enableDrag) && !isGrouped && onReorder) {
-                  const sortableRow = (
-                    <SortableItem
-                      key={row.id}
-                      id={row.id}
-                      row={row}
-                      index={index}
-                      // Table-ordered (reflects columnOrder + pinning + visibility)
-                      // so reorderable rows stay aligned with the header, which
-                      // renders in table order.
-                      visibleColumns={table.getVisibleLeafColumns()}
-                      canDragTestCase={true}
-                      canReorder={!!enableReorder}
-                      onReorder={onReorder}
-                      cellPinningStyleFn={getCommonPinningStyles}
-                      selectedItemsForDrag={selectedItemsForDragFinal}
-                      itemType={itemType}
-                      selectedRowId={selectedCaseId}
-                      isSelectedOverride={
-                        isRowSelected ? isSelected : undefined
-                      }
-                      scrollToSelectedRow={scrollToSelectedRow}
-                    />
-                  );
-                  // Wrapping is decided by the PROP, not by whether this
-                  // row is open: a row whose element type changes on toggle is
-                  // deleted and rebuilt by React, which drops focus from the
-                  // chevron the user just pressed and remounts its rotation
-                  // already-rotated instead of animating.
-                  if (!renderExpandedRow) return sortableRow;
-                  return (
-                    <Fragment key={row.id}>
-                      {sortableRow}
-                      {detailRow}
-                    </Fragment>
-                  );
-                }
-
-                const contentRow = (
-                  <TableRow
-                    key={row.id}
-                    data-state={row.getIsSelected() ? "selected" : undefined}
-                    className={`${onTestCaseClick ? "cursor-pointer" : "cursor-default"} ${tableStyles.rowDivider} ${
-                      isSelected
-                        ? "border-4 border-primary bg-primary/20 hover:bg-primary/30"
-                        : isSubRow
-                          ? tableStyles.rowSurfaceNested
-                          : isGrouped
-                            ? "bg-accent font-semibold"
-                            : tableStyles.rowSurface
-                    }`}
-                    data-row-id={row.original.id}
-                    data-row-selected={isSelected ? "true" : undefined}
-                    data-testid={`${rowTestIdPrefix}-${row.original.id}`}
-                    onClick={() => {
-                      if (onTestCaseClick && !isGrouped) {
-                        onTestCaseClick(row.original.id);
-                      }
-                    }}
-                  >
-                    {rowCells.map((cell, cellIndex) => {
-                      const { column } = cell;
-                      const cellContent = resolveGroupableCellContent(
-                        cell,
-                        row,
-                        groupingActive,
-                        tActions
-                      );
-                      return (
-                        <TableCell
-                          key={String(column.id)}
-                          data-column-id={String(column.id)}
-                          style={getCommonPinningStyles(column)}
-                          // Only a pinned cell needs its own fill, to hide the
-                          // cells scrolling under it — the row's own surface, or for
-                          // a selected row the opaque equivalent of its primary/20
-                          // tint so the highlight covers the pinned column too.
-                          // Everything else stays transparent so the row surface
-                          // shows through; this path renders whenever reorder is
-                          // off, e.g. while sorted.
-                          className={`${tableStyles.cell} px-2 ${
-                            column.getIsPinned()
-                              ? isSelected
-                                ? "bg-[color-mix(in_srgb,var(--color-primary)_36%,var(--color-background))] shadow-md"
-                                : `shadow-md ${isSubRow ? "table-row-surface-nested" : "table-row-surface"}`
-                              : isSelected
-                                ? "bg-primary/20"
-                                : ""
-                          } ${
-                            column.id === "expander" ||
-                            (column.getIsPinned() &&
-                              !column.getIsLastColumn(
-                                column.getIsPinned() as "start" | "end"
-                              ))
-                              ? "border-e-0"
-                              : "border-e"
-                          }`}
-                        >
-                          {/* Cells truncate to a single line by default so long
-                              raw text doesn't wrap and grow the row — the user
-                              widens the column to see more. A column opts out
-                              with `meta: { wrap: true }`. The fixed table
-                              layout gives the cell its rendered width, so the
-                              wrapper carries no width of its own — content may
-                              use all the space a stretched column actually
-                              has, not just the configured `size`. */}
-                          {cellIndex === expanderCellIndex ? (
-                            <span className="flex min-w-0 items-center">
-                              <RowExpanderPrefix
-                                row={row}
-                                subRowsLabel={subRowsLabel}
-                              />
-                              {(column.columnDef.meta as CustomColumnMeta)
-                                ?.wrap ? (
-                                cellContent
-                              ) : (
-                                <div className="min-w-0 truncate">
-                                  {cellContent}
-                                </div>
-                              )}
-                            </span>
-                          ) : (column.columnDef.meta as CustomColumnMeta)
-                              ?.wrap ? (
-                            cellContent
-                          ) : (
-                            <div className="truncate">{cellContent}</div>
-                          )}
-                        </TableCell>
-                      );
-                    })}
-                  </TableRow>
-                );
-                if (!renderExpandedRow) return contentRow;
-                return (
-                  <Fragment key={row.id}>
-                    {contentRow}
-                    {detailRow}
-                  </Fragment>
-                );
-              })}
+            : rowWindow.segments.flatMap((segment, segmentIndex) => [
+                renderRowGap(
+                  `gap-before-${segment.start}`,
+                  rowWindow.gaps[segmentIndex]
+                ),
+                ...modelRows
+                  .slice(segment.start, segment.end)
+                  .map((row, offset) =>
+                    renderBodyRow(row, segment.start + offset)
+                  ),
+              ])}
           {!showSkeleton &&
-            table.getRowModel().rows.length === 0 &&
-            !isLoading && (
-              <TableRow>
-                <TableCell
-                  colSpan={visibleColumns.length}
-                  className="h-12 text-center text-muted-foreground"
-                >
-                  {emptyMessage ?? tLabels("noResults")}
-                </TableCell>
-              </TableRow>
+            renderRowGap(
+              "gap-after",
+              rowWindow.gaps[rowWindow.segments.length] ?? 0
             )}
+          {!showSkeleton &&
+            isLoadingMore &&
+            modelRows.length > 0 &&
+            skeletonRows.slice(0, LOADING_MORE_SKELETON_ROWS)}
+          {!showSkeleton && modelRows.length === 0 && !isLoading && (
+            <TableRow>
+              <TableCell
+                colSpan={visibleColumns.length}
+                className="h-12 text-center text-muted-foreground"
+              >
+                {emptyMessage ?? tLabels("noResults")}
+              </TableCell>
+            </TableRow>
+          )}
         </TableBody>
       </Table>
     </div>

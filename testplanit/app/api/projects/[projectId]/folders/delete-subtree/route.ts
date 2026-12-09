@@ -5,7 +5,10 @@ import { z } from "zod/v4";
 import { auditedTransaction } from "~/lib/audit/auditedTransaction";
 import { withAuditContext } from "~/lib/auditContextWrappers";
 import { baseDb } from "~/lib/db";
+import { getCurrentTenantId } from "~/lib/multiTenantDb";
 import { userHasAreaPermission } from "~/lib/services/areaPermission";
+import { softDeleteCases } from "~/lib/services/bulkCaseDelete";
+import { syncRepositoryCasesInChunks } from "~/services/repositoryCaseSync";
 import { ApplicationArea } from "~/zenstack/models";
 import { authOptions } from "~/server/auth";
 import { withRequestRouting } from "~/lib/db/requestRouting";
@@ -106,24 +109,21 @@ const handlePOST = withAuditContext(
       }
 
       // One atomic, actor-attributed transaction replaces the client's fan-out
-      // of one PUT per folder. Cases go through the ORM (a single bulk
-      // updateMany); folders use a single parameterized UPDATE that both
-      // soft-deletes and renames. Appending a shared timestamp frees each
-      // original name for reuse and keeps the
+      // of one PUT per folder. Cases are deleted together, with their events
+      // (see lib/services/bulkCaseDelete.ts); folders use a single
+      // parameterized UPDATE that both soft-deletes and renames. Appending a
+      // shared timestamp frees each original name for reuse and keeps the
       // (projectId, repositoryId, parentId, name, isDeleted) unique index happy
       // across repeat deletes of a same-named folder.
       const deletionTimestamp = Date.now();
-      const result = await auditedTransaction(async (tx) => {
-        const casesUpdate = await tx.repositoryCases.updateMany({
-          where: {
+      const { deletedCases, ...result } = await auditedTransaction(
+        async (tx) => {
+          const deletedCases = await softDeleteCases(tx, {
             projectId,
-            folderId: { in: folderIds },
-            isDeleted: false,
-          },
-          data: { isDeleted: true },
-        });
+            folderIds,
+          });
 
-        const foldersDeleted = await tx.$executeRaw`
+          const foldersDeleted = await tx.$executeRaw`
           UPDATE "RepositoryFolders"
           SET "isDeleted" = true,
               "name" = "name" || '_deleted_' || ${deletionTimestamp}::text
@@ -132,13 +132,32 @@ const handlePOST = withAuditContext(
             AND "isDeleted" = false
         `;
 
-        return {
-          deletedCases: casesUpdate.count ?? 0,
-          deletedFolders: Number(foldersDeleted),
-        };
-      });
+          return {
+            deletedCases,
+            deletedFolders: Number(foldersDeleted),
+          };
+        }
+      );
 
-      return NextResponse.json(result);
+      deletedCases.announceCancelledReviews();
+      if (deletedCases.caseIds.length > 0) {
+        // Not awaited: the index catches up after the answer, as it does
+        // for a single delete.
+        void syncRepositoryCasesInChunks(
+          deletedCases.caseIds,
+          getCurrentTenantId()
+        ).catch((error: unknown) => {
+          console.error(
+            "[folders/delete-subtree] search index update failed:",
+            error
+          );
+        });
+      }
+
+      return NextResponse.json({
+        deletedCases: deletedCases.caseIds.length,
+        ...result,
+      });
     } catch (error) {
       if (error instanceof z.ZodError) {
         return NextResponse.json(

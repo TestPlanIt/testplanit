@@ -19,11 +19,10 @@
  *
  * Mirrors the execution model of the other live-DB integration tests:
  * opt-in via `RUN_DB_INTEGRATION=1`; each test runs inside a rolled-back
- * `baseDb.$transaction`. We re-implement the route's per-case resolution
- * inline (calling the same `computePreflight` helper the route does) so
- * we can drive it with a transactional `tx` — this matches the codebase
- * pattern (bulk-skip / submit-result integration tests) of exercising
- * the transactional contract directly rather than HTTP-posting.
+ * `baseDb.$transaction`. The route's own read (`resolvePreflightCaseInputs`)
+ * and its `computePreflight` run on the transaction client — this matches
+ * the codebase pattern (bulk-skip / submit-result integration tests) of
+ * exercising the transactional contract directly rather than HTTP-posting.
  */
 
 import { afterAll, describe, expect, it } from "vitest";
@@ -31,8 +30,8 @@ import { afterAll, describe, expect, it } from "vitest";
 import {
   computePreflight,
   DEFAULT_CARDINALITY_THRESHOLDS,
-  type PreflightCaseInput,
 } from "~/lib/services/iterationCardinality";
+import { resolvePreflightCaseInputs } from "~/lib/services/preflightCaseInputs";
 
 const RUN_INTEGRATION = process.env.RUN_DB_INTEGRATION === "1";
 const HAS_DB_URL = Boolean(process.env.DATABASE_URL);
@@ -78,11 +77,9 @@ describeIntegration(
     }
 
     /**
-     * Mirrors the per-case resolution loop in the route handler — issue
-     * the same findMany shape, then derive PreflightCaseInput[] using the
-     * same owner-wins zeroing logic. Drives the same `computePreflight`
-     * the route calls. Keeps the test focused on the SQL + resolver
-     * contract (the bit that mocked Prisma cannot catch).
+     * What the route handler does after its auth and parsing: the same
+     * `resolvePreflightCaseInputs` read, on the transaction client, then the
+     * same `computePreflight`.
      */
     async function callPreflightInTx(
       tx: any,
@@ -90,66 +87,10 @@ describeIntegration(
       configCount: number,
       projectId: number
     ) {
-      const cases = await tx.repositoryCases.findMany({
-        where: {
-          id: { in: caseIds },
-          projectId,
-          isDeleted: false,
-        },
-        select: {
-          id: true,
-          name: true,
-          hasParameters: true,
-          ownedDataSets: {
-            where: { isDeleted: false },
-            select: {
-              _count: {
-                select: { rows: { where: { isDeleted: false } } },
-              },
-            },
-            take: 1,
-          },
-          sharedDataSetAssignment: {
-            select: {
-              sharedDataSetId: true,
-              pinnedVersionId: true,
-              pinnedVersion: { select: { rowCount: true } },
-              sharedDataSet: {
-                select: { id: true, version: true, isDeleted: true },
-              },
-            },
-          },
-        },
+      const inputs = await resolvePreflightCaseInputs(tx, {
+        caseIds,
+        projectId,
       });
-
-      const inputs: PreflightCaseInput[] = await Promise.all(
-        cases.map(async (c: any) => {
-          const ownerRowCount = c.ownedDataSets[0]?._count.rows ?? 0;
-          let assignedRowCount = 0;
-          if (ownerRowCount === 0) {
-            const a = c.sharedDataSetAssignment;
-            if (a && !a.sharedDataSet?.isDeleted) {
-              if (a.pinnedVersionId && a.pinnedVersion) {
-                assignedRowCount = a.pinnedVersion.rowCount;
-              } else if (a.sharedDataSetId) {
-                const latest = await tx.dataSetVersion.findFirst({
-                  where: { dataSetId: a.sharedDataSetId },
-                  orderBy: { version: "desc" },
-                  select: { rowCount: true },
-                });
-                assignedRowCount = latest?.rowCount ?? 0;
-              }
-            }
-          }
-          return {
-            caseId: c.id,
-            caseTitle: c.name,
-            hasParameters: c.hasParameters,
-            rowCount: ownerRowCount,
-            assignedRowCount,
-          };
-        })
-      );
 
       return computePreflight(
         inputs,
@@ -387,6 +328,37 @@ describeIntegration(
         const r = await callPreflightInTx(tx, [c.id], 1, ctx.projectId);
         expect(r.total).toBe(600);
         expect(r.classification).toBe("async");
+      });
+    });
+
+    it("several cases following the latest versions of two shared datasets each get their own dataset's count", async () => {
+      const { baseDb } = await importDeps();
+      await withRollback(baseDb, async (tx) => {
+        const ctx = await seedProject(tx);
+        const first = await createSharedDataset(tx, ctx);
+        await createVersion(tx, first.id, ctx.creatorId, 1, 9);
+        await createVersion(tx, first.id, ctx.creatorId, 2, 4);
+        const second = await createSharedDataset(tx, ctx);
+        await createVersion(tx, second.id, ctx.creatorId, 1, 7);
+        const unversioned = await createSharedDataset(tx, ctx);
+
+        const ids: number[] = [];
+        for (let i = 0; i < 6; i++) {
+          const c = await createCase(tx, ctx, {
+            hasParameters: true,
+            nameSuffix: `follow-many-${i}`,
+          });
+          ids.push(c.id);
+          const shared = i < 3 ? first : i < 5 ? second : unversioned;
+          await attachAssignment(tx, c.id, shared.id, null, ctx.creatorId);
+        }
+
+        const r = await callPreflightInTx(tx, ids, 1, ctx.projectId);
+        // Three cases on the first dataset's latest version (4 rows, not
+        // the older 9), two on the second (7 rows), one with no version.
+        expect(r.total).toBe(3 * 4 + 2 * 7);
+        const rowCounts = new Map(r.perCase.map((p) => [p.caseId, p.rowCount]));
+        expect(ids.map((id) => rowCounts.get(id))).toEqual([4, 4, 4, 7, 7, 0]);
       });
     });
 

@@ -3699,7 +3699,8 @@
         "updateFailed": "Değişiklikler kaydedilirken bir hata oluştu. Lütfen verileri kontrol edin ve tekrar deneyin."
       },
       "success": {
-        "casesUpdated": "{count, number} vakalar başarıyla güncellendi."
+        "casesUpdated": "{count, number} vakalar başarıyla güncellendi.",
+        "casesDeleted": "{count, plural, one {# durum silindi.} other {# durumlar silindi.}}"
       },
       "validationError": "Doğrulama Hatası",
       "confirmDeleteCases": "{count, plural, one {# seçili durumu} other {# seçili durumu}} silmek istediğinizden emin misiniz? Bu işlem geri alınamaz.",

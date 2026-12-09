@@ -3699,7 +3699,8 @@
         "updateFailed": "Wystąpił błąd podczas zapisywania zmian. Sprawdź dane i spróbuj ponownie."
       },
       "success": {
-        "casesUpdated": "{count, number} przypadków zaktualizowano pomyślnie"
+        "casesUpdated": "{count, number} przypadków zaktualizowano pomyślnie",
+        "casesDeleted": "{count, plural, one {Usunięto # przypadek.} few {Usunięto # przypadki.} many {Usunięto # przypadków.} other {Usunięto # przypadków.}}"
       },
       "validationError": "Błąd walidacji",
       "confirmDeleteCases": "Czy na pewno chcesz usunąć {count, plural, one {# wybrany przypadek} many {# wybranych przypadków} other {# wybrane przypadki}}? Tej czynności nie można cofnąć.",

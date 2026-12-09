@@ -1465,7 +1465,7 @@ const SelectAllCheckbox = React.memo(function SelectAllCheckbox({
     <TooltipProvider delayDuration={1000}>
       <Tooltip>
         <TooltipTrigger asChild>
-          <div className="cursor-pointer">
+          <div className="flex cursor-pointer">
             <Checkbox
               data-testid="select-all-cases-checkbox"
               checked={

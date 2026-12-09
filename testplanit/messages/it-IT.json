@@ -3699,7 +3699,8 @@
         "updateFailed": "Si è verificato un errore durante il salvataggio delle modifiche. Controlla i dati e riprova."
       },
       "success": {
-        "casesUpdated": "{count, number} casi aggiornati con successo"
+        "casesUpdated": "{count, number} casi aggiornati con successo",
+        "casesDeleted": "{count, plural, one {Eliminato # caso.} other {Eliminati # casi.}}"
       },
       "validationError": "Errore di convalida",
       "confirmDeleteCases": "Sei sicuro di voler eliminare {count, plural, one {# caso selezionato} other {# casi selezionati}}? Questa azione non può essere annullata.",
