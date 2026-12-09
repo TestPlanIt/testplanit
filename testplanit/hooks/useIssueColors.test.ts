@@ -230,6 +230,17 @@ describe("useIssueColors", () => {
       expect(style.backgroundColor).toContain("indigo");
     });
 
+    it("colours GitLab's 'opened' like 'open', and not like 'closed'", () => {
+      const { result } = renderHook(() => useIssueColors());
+
+      const opened = result.current.getStatusStyle("opened");
+      expect(opened).toEqual(result.current.getStatusStyle("open"));
+      expect(opened.backgroundColor).not.toEqual(
+        result.current.getStatusStyle("closed").backgroundColor
+      );
+      expect(result.current.getStatusStyle("reopened")).toEqual(opened);
+    });
+
     it("should return Indigo-based colors for 'todo' status", () => {
       const { result } = renderHook(() => useIssueColors());
 
@@ -362,6 +373,14 @@ describe("useIssueColors", () => {
 
       const color = result.current.getStatusDotColor("open");
       expect(color).toContain("indigo");
+    });
+
+    it("should return Indigo shade for GitLab's opened status", () => {
+      const { result } = renderHook(() => useIssueColors());
+
+      expect(result.current.getStatusDotColor("opened")).toEqual(
+        result.current.getStatusDotColor("open")
+      );
     });
 
     it("should return Green shade for in progress status", () => {

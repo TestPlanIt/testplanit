@@ -216,6 +216,8 @@ export function useIssueColors() {
 
     switch (normalizedStatus) {
       case "open":
+      case "opened":
+      case "reopened":
       case "new":
       case "todo":
       case "to do":
@@ -330,6 +332,8 @@ export function useIssueColors() {
 
     switch (normalizedStatus) {
       case "open":
+      case "opened":
+      case "reopened":
       case "new":
       case "todo":
       case "to do":

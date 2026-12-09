@@ -13,8 +13,8 @@
 import { issueInProjectWhere } from "~/lib/issues/projectMembershipWhere";
 import { useClientQueries } from "@zenstackhq/tanstack-query/react";
 import { schema } from "~/zenstack/schema";
-import { stripHtmlTags } from "~/utils/stripHtmlTags";
 import { useDebounce } from "@/components/Debounce";
+import { IssueDescription } from "./IssueDescription";
 import { IssuePriorityDisplay } from "@/components/IssuePriorityDisplay";
 import { IssueStatusDisplay } from "@/components/IssueStatusDisplay";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -890,14 +890,14 @@ export function RequirementReferenceSearchDialog({
                                   </span>
                                 </h4>
                               </div>
-                              {issue.description && (
-                                <p className="line-clamp-4 text-sm wrap-break-word text-muted-foreground">
-                                  {stripHtmlTags(issue.description).replace(
-                                    /\s+/g,
-                                    " "
-                                  )}
-                                </p>
-                              )}
+                              <IssueDescription
+                                preview
+                                description={issue.description}
+                                provider={
+                                  activeIntegration?.integration.provider
+                                }
+                                className="pointer-events-none line-clamp-4 text-sm wrap-break-word text-muted-foreground"
+                              />
                               <div className="flex flex-wrap items-center gap-2 text-xs">
                                 {issue.priority && (
                                   <IssuePriorityDisplay

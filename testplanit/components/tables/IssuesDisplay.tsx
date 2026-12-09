@@ -1,4 +1,5 @@
 import { IssueStatusDisplay } from "@/components/IssueStatusDisplay";
+import { IssueDescription } from "@/components/issues/IssueDescription";
 import { Badge } from "@/components/ui/badge";
 import { trackerLabelStyle } from "~/lib/integrations/trackerLabelStyle";
 import { isDarkTheme } from "~/utils/theme";
@@ -17,7 +18,6 @@ import {
 } from "@/components/ui/tooltip";
 import { useIssueColors } from "@/hooks/useIssueColors";
 import { useClientQueries } from "@zenstackhq/tanstack-query/react";
-import DOMPurify from "dompurify";
 import { ExternalLink, Loader2, Milestone } from "lucide-react";
 import { useTranslations } from "next-intl";
 import React, { useCallback, useEffect, useRef, useState } from "react";
@@ -284,6 +284,7 @@ export const IssuesDisplay: React.FC<IssueDisplayProps> = ({
         <IssueTypeIcon
           issueTypeName={issueTypeName}
           iconUrl={issueTypeIconUrl}
+          provider={integrationProvider}
           className={iconClassName}
         />
         <div className="min-w-0 flex-1 overflow-hidden">
@@ -372,6 +373,7 @@ export const IssuesDisplay: React.FC<IssueDisplayProps> = ({
                     <IssueTypeIcon
                       issueTypeName={details.issueType?.name}
                       iconUrl={details.issueType?.iconUrl}
+                      provider={integrationProvider}
                       className="h-4 w-4"
                     />
                     {safeHref ? (
@@ -397,27 +399,12 @@ export const IssuesDisplay: React.FC<IssueDisplayProps> = ({
                 <h4 className="font-medium">{details.summary}</h4>
 
                 {/* Description */}
-                {details.description && (
-                  <div
-                    className="line-clamp-3 text-sm text-muted-foreground [&_a]:text-primary [&_a]:underline [&_p]:mb-2 [&_p:last-child]:mb-0"
-                    dangerouslySetInnerHTML={{
-                      __html: DOMPurify.sanitize(details.description, {
-                        ALLOWED_TAGS: [
-                          "p",
-                          "br",
-                          "a",
-                          "strong",
-                          "em",
-                          "u",
-                          "ul",
-                          "ol",
-                          "li",
-                        ],
-                        ALLOWED_ATTR: ["href", "target", "rel"],
-                      }),
-                    }}
-                  />
-                )}
+                <IssueDescription
+                  preview
+                  description={details.description}
+                  provider={integrationProvider}
+                  className="line-clamp-3 text-sm text-muted-foreground"
+                />
 
                 {/* Priority and Assignee */}
                 <div className="flex items-center justify-between gap-4 text-sm">
@@ -566,6 +553,7 @@ export const IssuesDisplay: React.FC<IssueDisplayProps> = ({
                   <IssueTypeIcon
                     issueTypeName={issueTypeName}
                     iconUrl={issueTypeIconUrl}
+                    provider={integrationProvider}
                     className="h-4 w-4 shrink-0"
                   />
                   <Link
@@ -588,27 +576,12 @@ export const IssuesDisplay: React.FC<IssueDisplayProps> = ({
               )}
 
               {/* Description */}
-              {effectiveDescription && (
-                <div
-                  className="line-clamp-3 text-sm text-muted-foreground [&_a]:text-primary [&_a]:underline [&_p]:mb-2 [&_p:last-child]:mb-0"
-                  dangerouslySetInnerHTML={{
-                    __html: DOMPurify.sanitize(effectiveDescription, {
-                      ALLOWED_TAGS: [
-                        "p",
-                        "br",
-                        "a",
-                        "strong",
-                        "em",
-                        "u",
-                        "ul",
-                        "ol",
-                        "li",
-                      ],
-                      ALLOWED_ATTR: ["href", "target", "rel"],
-                    }),
-                  }}
-                />
-              )}
+              <IssueDescription
+                preview
+                description={effectiveDescription}
+                provider={integrationProvider}
+                className="line-clamp-3 text-sm text-muted-foreground"
+              />
 
               {/* Priority — only for providers that actually support it */}
               {priority &&
