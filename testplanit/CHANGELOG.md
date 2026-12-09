@@ -1,3 +1,14 @@
+## [1.3.0-beta.32](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.31...v1.3.0-beta.32) (2026-12-09)
+
+### Features
+
+* **repository:** large case lists, bulk writes and select all matches ([#829](https://github.com/TestPlanIt/testplanit/issues/829)) ([0391a44](https://github.com/TestPlanIt/testplanit/commit/0391a44e10327ca838b7757bf30e06e46687e2b2))
+* **webhook:** add HelpPopover for notification mode help text ([98a7ecc](https://github.com/TestPlanIt/testplanit/commit/98a7ecce30317ba7ab685228e7f9ed6793635bf3))
+
+### Bug Fixes
+
+* **issues:** say "Add Issue" in the Simple URL link dialog ([0b2d477](https://github.com/TestPlanIt/testplanit/commit/0b2d477bedd4576de36833d041c17e95a03f75e1)), closes [#831](https://github.com/TestPlanIt/testplanit/issues/831) [#832](https://github.com/TestPlanIt/testplanit/issues/832)
+
 ## [1.3.0-beta.31](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.30...v1.3.0-beta.31) (2026-12-08)
 
 ### Features
