@@ -104,7 +104,7 @@
       "resultDeleteError": "删除测试结果失败",
       "selectStatus": "选择状态",
       "addToTestRun": "添加到测试执行",
-      "status": "地位",
+      "status": "状态",
       "resultDetailsPlaceholder": "请输入结果详情……",
       "select": "选择",
       "selectAll": "全选",
@@ -237,7 +237,7 @@
     "filters": {
       "all": "全部",
       "allStatuses": "所有状态",
-      "allPriorities": "所有优先事项",
+      "allPriorities": "所有优先级",
       "allIssueTypes": "所有问题类型",
       "noIssueType": "无问题类型"
     },
@@ -369,7 +369,7 @@
       "testRuns": "测试执行",
       "title": "标题",
       "project": "项目",
-      "priority": "优先事项",
+      "priority": "优先级",
       "integration": "一体化",
       "lastSyncedAt": "上次同步",
       "externalKey": "外部键",
@@ -838,7 +838,7 @@
       "estimateFromCases": "估计剩余时间：{value}（来自案例中输入的估计）",
       "estimateEntered": "估计：{value}（在案例中输入）",
       "forecastFromHistory": "预测：{value}（来自过去的执行时间）",
-      "testRuns": "{count, plural, =0 {无测试执行} =1 {1 次测试执行} other {# 次测试执行}}",
+      "testRuns": "{count, plural, =0 {无测试执行} =1 {1 个测试执行} other {# 个测试执行}}",
       "sessions": "{count, plural, =0 {无会话} =1 {1 个会话} other {# 个会话}}",
       "issues": "{count, plural, =0 {无问题} =1 {1 个问题} other {# 个问题}}",
       "noOptions": "暂无选项",
@@ -870,7 +870,7 @@
     "empty": {
       "description": "无描述",
       "documentation": "无文档",
-      "childMilestones": "没有儿童里程碑",
+      "childMilestones": "无子里程碑",
       "sessions": "无会话",
       "activeSessions": "没有正在进行的会话",
       "completedSessions": "没有已完成的会话",
@@ -1093,7 +1093,7 @@
         "openInJira": "在 Jira 中打开",
         "openInExternalSystem": "打开方式 {provider}",
         "assignee": "受让人",
-        "status": "地位： ",
+        "status": "状态： ",
         "clickToOpenInNewTab": "点击在新标签页中打开",
         "url": "网址： ",
         "externalId": "外部 ID： ",
@@ -2521,7 +2521,7 @@
       "description": "此里程碑的所有更改均已记录。"
     },
     "fields": {
-      "parent": "家长里程碑",
+      "parent": "父里程碑",
       "dueDate": "到期日",
       "automaticCompletion": "截止日期自动完成",
       "notifyDaysBefore": "提前几天通知到期日",
@@ -2529,13 +2529,13 @@
       "dueDateNotifications": "到期日通知"
     },
     "labels": {
-      "childMilestones": "儿童成长里程碑"
+      "childMilestones": "子里程碑"
     },
     "placeholders": {
       "description": "请输入里程碑描述……",
       "documentation": "提交里程碑文档……",
       "selectType": "选择里程碑类型...",
-      "selectParent": "选择家长里程碑..."
+      "selectParent": "选择父里程碑……"
     },
     "noTypes": {
       "title": "暂无可用的里程碑类型",
