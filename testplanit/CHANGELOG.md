@@ -1,3 +1,9 @@
+## [1.3.0-beta.33](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.32...v1.3.0-beta.33) (2026-12-09)
+
+### Bug Fixes
+
+* **issues:** format Markdown issue descriptions and color the GitLab Opened status ([fd9f665](https://github.com/TestPlanIt/testplanit/commit/fd9f665a5f3648086b22780d9995b1d042156001)), closes [#842](https://github.com/TestPlanIt/testplanit/issues/842)
+
 ## [1.3.0-beta.32](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.31...v1.3.0-beta.32) (2026-12-09)
 
 ### Features
