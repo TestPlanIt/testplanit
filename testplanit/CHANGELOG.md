@@ -1,3 +1,9 @@
+## [1.2.43](https://github.com/TestPlanIt/testplanit/compare/v1.2.42...v1.2.43) (2026-12-09)
+
+### Bug Fixes
+
+* **issues:** format Markdown issue descriptions and color the GitLab Opened status ([3056e2d](https://github.com/TestPlanIt/testplanit/commit/3056e2d6db65130c4afa1acff908fb863b3f62ac)), closes [#835](https://github.com/TestPlanIt/testplanit/issues/835) [#836](https://github.com/TestPlanIt/testplanit/issues/836)
+
 ## [1.2.42](https://github.com/TestPlanIt/testplanit/compare/v1.2.41...v1.2.42) (2026-12-09)
 
 ### Bug Fixes
