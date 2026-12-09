@@ -24,20 +24,20 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@babel/core": "^8.1.0",
-    "@babel/preset-env": "^8.0.7",
-    "@babel/preset-react": "^8.0.1",
-    "@forge/cli": "^15.0.0",
+    "@babel/core": "^8.1.5",
+    "@babel/preset-env": "^8.1.5",
+    "@babel/preset-react": "^8.1.5",
+    "@forge/cli": "^16.0.0",
     "@tailwindcss/postcss": "^4.3.5",
     "babel-loader": "^10.1.1",
     "css-loader": "^7.1.5",
     "html-webpack-plugin": "^5.6.8",
     "mini-css-extract-plugin": "^2.10.2",
-    "postcss": "^8.5.26",
-    "postcss-loader": "^8.2.1",
+    "postcss": "^8.5.34",
+    "postcss-loader": "^8.2.2",
     "style-loader": "^4.0.0",
     "tailwindcss": "^4.3.5",
-    "webpack": "^5.110.3",
+    "webpack": "^5.113.0",
     "webpack-cli": "^7.3.1"
   }
 }
