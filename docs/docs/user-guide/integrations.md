@@ -733,6 +733,26 @@ TestPlanIt automatically converts between:
 - Dates → ISO 8601 format
 - Files → Attachments (when supported)
 
+### How Issue Descriptions Are Displayed
+
+The description of a linked issue appears in the issue's hover card, in the **Description** column of the issue lists, and in the results of the Search Issues dialog. How it is shown depends on the format the tracker stores it in:
+
+| Tracker                                     | Shown as                             |
+| ------------------------------------------- | ------------------------------------ |
+| GitHub, GitLab, Gitea/Forgejo/Gogs, ClickUp | Formatted Markdown                   |
+| Jira, Azure DevOps                          | The formatting stored by the tracker |
+| Redmine, MantisBT, Simple URL               | Plain text, with its line breaks     |
+
+For the Markdown trackers:
+
+- Headings, bold and italic text, strikethrough, bulleted and numbered lists, task lists, tables, quotes, and code blocks are shown formatted.
+- Task-list checkboxes show whether each item is ticked. They are read-only; change them in the tracker.
+- A single line break within a paragraph is kept for GitHub, Gitea/Forgejo/Gogs, and ClickUp, and joined into one line for GitLab, the same as each tracker displays it.
+- Images are shown as a link to the image, not loaded inline.
+- Links open in a new tab. A link without a full address (for example, a link relative to the repository) is shown as plain text.
+
+Hover cards and search results show the first few lines of the description. Click the **Description** cell in an issue list to read all of it. The Description column itself shows plain text.
+
 ## User Management and Permissions
 
 ### User Matching

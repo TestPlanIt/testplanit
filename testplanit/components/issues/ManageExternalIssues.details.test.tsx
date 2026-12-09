@@ -94,6 +94,48 @@ describe("ManageExternalIssues — details popover", () => {
     expect(screen.getByText("open")).toBeInTheDocument();
   });
 
+  it("shows a GitHub description's Markdown formatted, with its line breaks", async () => {
+    mockFetch.mockImplementation(async (url: string) => {
+      if (String(url).includes("/issue-details")) {
+        return {
+          ok: true,
+          json: async () => ({
+            ...githubDetails,
+            description:
+              "## Steps\n\n- [x] Upload a **large** file\n- [ ] Retry\n\nExpected: saved\nActual: crash",
+          }),
+        };
+      }
+      return { ok: true, json: async () => ({ linkedIssues: [linkedIssue] }) };
+    });
+
+    render(
+      <ManageExternalIssues
+        testCaseId={42}
+        projectId={1}
+        projectIntegrationId={11}
+        integrationId={3}
+        provider="GITHUB"
+      />
+    );
+
+    const badge = await screen.findByText("#7: Crash on upload");
+    fireEvent.mouseEnter(badge.closest(".w-full.max-w-full") ?? badge);
+
+    const heading = await screen.findByRole("heading", { name: "Steps" });
+    const description = heading.parentElement as HTMLElement;
+    expect(description.className).toContain("line-clamp-3");
+    expect(
+      Array.from(
+        description.querySelectorAll<HTMLInputElement>("input[type=checkbox]")
+      ).map((box) => box.checked)
+    ).toEqual([true, false]);
+    expect(description.querySelector("strong")?.textContent).toBe("large");
+    expect(description.querySelectorAll("br")).toHaveLength(1);
+    expect(description.textContent).not.toContain("**");
+    expect(description.textContent).not.toContain("[x]");
+  });
+
   it("asks nothing of a tracker it cannot query", async () => {
     render(
       <ManageExternalIssues

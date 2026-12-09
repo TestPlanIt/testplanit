@@ -183,6 +183,38 @@ describe("IssuesDisplay — tracker details popover", () => {
     expect(screen.queryByText(/boom/)).not.toBeInTheDocument();
   });
 
+  it("renders a GitLab description's Markdown in the hover preview", async () => {
+    render(
+      <IssuesDisplay
+        id={6}
+        name="acme/app#12"
+        externalUrl="https://gitlab.com/acme/app/-/issues/12"
+        title="Settings do not save"
+        description={
+          "## Steps to reproduce\n\n1. Open the **Settings** page.\n2. Click **Save**."
+        }
+        status="opened"
+        integrationProvider="GITLAB"
+        integrationId={7}
+        projectIds={[1]}
+        lastSyncedAt={new Date()}
+      />
+    );
+    hover("acme/app#12: Settings do not save");
+
+    const heading = await screen.findByRole("heading", {
+      name: "Steps to reproduce",
+    });
+    const preview = heading.parentElement!;
+    expect(preview.querySelectorAll("ol > li")).toHaveLength(2);
+    expect(
+      Array.from(preview.querySelectorAll("strong")).map((el) => el.textContent)
+    ).toEqual(["Settings", "Save"]);
+    expect(preview.textContent).not.toContain("**");
+    expect(preview.textContent).not.toContain("##");
+    expect(detailsCalls()).toEqual([]);
+  });
+
   it("asks nothing of a plain URL link", () => {
     render(
       <IssuesDisplay

@@ -3,14 +3,34 @@ import {
   BookOpen,
   Bug,
   CheckCircle2,
+  ClipboardCheck,
+  FileExclamationPoint,
+  FileText,
+  Goal,
   Lightbulb,
   ListTodo,
   Rocket,
   Target,
+  Ticket,
   Zap,
   type LucideIcon,
 } from "lucide-react";
 import React from "react";
+
+/**
+ * GitLab sends no icon image with an issue, so its types get the Lucide icon
+ * closest to GitLab's own work item icon. Keyed by `issue_type`.
+ */
+const GITLAB_TYPE_ICONS: Record<string, LucideIcon> = {
+  issue: FileText,
+  incident: FileExclamationPoint,
+  task: ListTodo,
+  objective: Goal,
+  key_result: ClipboardCheck,
+  ticket: Ticket,
+};
+
+const GITLAB_FALLBACK_ICON = FileText;
 
 /**
  * Maps Jira issue type names to Lucide React icons
@@ -22,7 +42,9 @@ export function getIssueTypeIcon(
   /** The glyph for "nothing better is known" — Bug suits the defect
    * surfaces this map grew up on; requirement surfaces pass
    * ClipboardCheck so a native requirement never reads as a bug. */
-  fallbackIcon: LucideIcon = Bug
+  fallbackIcon: LucideIcon = Bug,
+  /** The issue's integration provider, e.g. "GITLAB", where it is known. */
+  provider?: string | null
 ): {
   icon: LucideIcon;
   iconUrl?: string;
@@ -30,6 +52,14 @@ export function getIssueTypeIcon(
   // If we have an icon URL from Jira, return it along with a default icon
   if (iconUrl) {
     return { icon: fallbackIcon, iconUrl };
+  }
+
+  if (provider?.toUpperCase() === "GITLAB") {
+    const type = (issueTypeName ?? "")
+      .toLowerCase()
+      .trim()
+      .replace(/[\s-]+/g, "_");
+    return { icon: GITLAB_TYPE_ICONS[type] ?? GITLAB_FALLBACK_ICON };
   }
 
   // If no issue type name, return the fallback icon
@@ -106,15 +136,23 @@ export function IssueTypeIcon({
   iconUrl,
   className = "h-4 w-4",
   fallbackIcon,
+  provider,
 }: {
   issueTypeName?: string | null;
   iconUrl?: string | null;
   className?: string;
   /** See getIssueTypeIcon — requirement surfaces pass ClipboardCheck. */
   fallbackIcon?: LucideIcon;
+  /** See getIssueTypeIcon — picks the tracker's own set of type icons. */
+  provider?: string | null;
 }) {
   const [imageError, setImageError] = React.useState(false);
-  const { icon: Icon } = getIssueTypeIcon(issueTypeName, iconUrl, fallbackIcon);
+  const { icon: Icon } = getIssueTypeIcon(
+    issueTypeName,
+    iconUrl,
+    fallbackIcon,
+    provider
+  );
 
   // Reset error state when iconUrl changes
   React.useEffect(() => {

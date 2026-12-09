@@ -1,8 +1,8 @@
 "use client";
 
-import DOMPurify from "dompurify";
-import { stripHtmlTags } from "~/utils/stripHtmlTags";
 import { IssueStatusDisplay } from "@/components/IssueStatusDisplay";
+import { IssueDescription } from "@/components/issues/IssueDescription";
+import { issueDescriptionText } from "~/utils/issueDescription";
 import { IssuesDisplay } from "@/components/tables/IssuesDisplay";
 import { DataTable } from "@/components/tables/DataTable";
 import { Badge } from "@/components/ui/badge";
@@ -170,7 +170,8 @@ export function FoundInTestingIssues({
       },
       {
         id: "description",
-        accessorFn: (row) => stripHtmlTags(row.description),
+        accessorFn: (row) =>
+          issueDescriptionText(row.description, row.integration?.provider),
         header: tCommon("fields.description"),
         enableSorting: false,
         enableResizing: true,
@@ -179,12 +180,11 @@ export function FoundInTestingIssues({
         maxSize: 600,
         cell: ({ row, column }) => {
           const description = row.original.description;
-          const plainText = stripHtmlTags(description);
+          const provider = row.original.integration?.provider;
+          const plainText = issueDescriptionText(description, provider);
 
           if (!plainText)
             return <span className="text-muted-foreground">-</span>;
-
-          const hasHtml = description && /<[^>]+>/.test(description);
 
           return (
             <Popover>
@@ -202,38 +202,11 @@ export function FoundInTestingIssues({
                   <h4 className="font-semibold text-sm">
                     {tCommon("fields.description")}
                   </h4>
-                  {hasHtml ? (
-                    <div
-                      className="text-sm [&_a]:text-primary [&_a]:underline [&_p]:mb-2 [&_p:last-child]:mb-0 [&_ul]:list-disc [&_ul]:ms-4 [&_ol]:list-decimal [&_ol]:ms-4"
-                      dangerouslySetInnerHTML={{
-                        __html: DOMPurify.sanitize(description!, {
-                          ALLOWED_TAGS: [
-                            "p",
-                            "br",
-                            "a",
-                            "strong",
-                            "em",
-                            "u",
-                            "ul",
-                            "ol",
-                            "li",
-                            "h1",
-                            "h2",
-                            "h3",
-                            "h4",
-                            "h5",
-                            "h6",
-                            "blockquote",
-                            "code",
-                            "pre",
-                          ],
-                          ALLOWED_ATTR: ["href", "target", "rel"],
-                        }),
-                      }}
-                    />
-                  ) : (
-                    <p className="text-sm whitespace-pre-wrap">{plainText}</p>
-                  )}
+                  <IssueDescription
+                    description={description}
+                    provider={provider}
+                    className="text-sm"
+                  />
                 </div>
               </PopoverContent>
             </Popover>
