@@ -1,5 +1,7 @@
 import { Checkbox } from "@/components/ui/checkbox";
 import { IssueStatusDisplay } from "@/components/IssueStatusDisplay";
+import { IssueDescription } from "@/components/issues/IssueDescription";
+import { issueDescriptionText } from "~/utils/issueDescription";
 import { CasesListDisplay } from "@/components/tables/CaseListDisplay";
 import { IssuesDisplay } from "@/components/tables/IssuesDisplay";
 import { Badge } from "@/components/ui/badge";
@@ -13,8 +15,6 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import DOMPurify from "dompurify";
-import { stripHtmlTags } from "~/utils/stripHtmlTags";
 import { Activity } from "lucide-react";
 import type { ColumnDef } from "@/components/tables/tableFeatures";
 import { useTranslations } from "next-intl";
@@ -297,7 +297,11 @@ export function useMemberIssueColumns({
       {
         id: "description",
         accessorKey: "issue.description",
-        accessorFn: (row) => stripHtmlTags(row.issue?.description),
+        accessorFn: (row) =>
+          issueDescriptionText(
+            row.issue?.description,
+            row.issue?.integration?.provider
+          ),
         header: tDescription,
         enableSorting: false,
         enableResizing: true,
@@ -306,12 +310,11 @@ export function useMemberIssueColumns({
         maxSize: 600,
         cell: ({ row, column }) => {
           const description = row.original.issue?.description;
-          const plainText = stripHtmlTags(description);
+          const provider = row.original.issue?.integration?.provider;
+          const plainText = issueDescriptionText(description, provider);
 
           if (!plainText)
             return <span className="text-muted-foreground">-</span>;
-
-          const hasHtml = description && /<[^>]+>/.test(description);
 
           return (
             <Popover>
@@ -327,38 +330,11 @@ export function useMemberIssueColumns({
               <PopoverContent className="w-[500px] max-h-[400px] overflow-auto">
                 <div className="space-y-2">
                   <h4 className="font-semibold text-sm">{tDescription}</h4>
-                  {hasHtml ? (
-                    <div
-                      className="text-sm [&_a]:text-primary [&_a]:underline [&_p]:mb-2 [&_p:last-child]:mb-0 [&_ul]:list-disc [&_ul]:ms-4 [&_ol]:list-decimal [&_ol]:ms-4"
-                      dangerouslySetInnerHTML={{
-                        __html: DOMPurify.sanitize(description!, {
-                          ALLOWED_TAGS: [
-                            "p",
-                            "br",
-                            "a",
-                            "strong",
-                            "em",
-                            "u",
-                            "ul",
-                            "ol",
-                            "li",
-                            "h1",
-                            "h2",
-                            "h3",
-                            "h4",
-                            "h5",
-                            "h6",
-                            "blockquote",
-                            "code",
-                            "pre",
-                          ],
-                          ALLOWED_ATTR: ["href", "target", "rel"],
-                        }),
-                      }}
-                    />
-                  ) : (
-                    <p className="text-sm whitespace-pre-wrap">{plainText}</p>
-                  )}
+                  <IssueDescription
+                    description={description}
+                    provider={provider}
+                    className="text-sm"
+                  />
                 </div>
               </PopoverContent>
             </Popover>

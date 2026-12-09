@@ -11,13 +11,13 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { IssueStatusDisplay } from "@/components/IssueStatusDisplay";
-import DOMPurify from "dompurify";
 import { Bug, ExternalLink, Loader2, Milestone, Plus, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import type { ExternalIssueDetails } from "~/lib/integrations/issueDetails";
 import { Link } from "~/lib/navigation";
+import { IssueDescription } from "./IssueDescription";
 import { SearchIssuesDialog } from "./search-issues-dialog";
 import { apiFetch } from "~/lib/basePath";
 
@@ -266,27 +266,12 @@ function LinkedIssueBadge({
                 <h4 className="font-medium">{details.summary}</h4>
 
                 {/* Description */}
-                {details.description && (
-                  <div
-                    className="text-sm text-muted-foreground line-clamp-3 [&_a]:text-primary [&_a]:underline [&_p]:mb-2 [&_p:last-child]:mb-0"
-                    dangerouslySetInnerHTML={{
-                      __html: DOMPurify.sanitize(details.description, {
-                        ALLOWED_TAGS: [
-                          "p",
-                          "br",
-                          "a",
-                          "strong",
-                          "em",
-                          "u",
-                          "ul",
-                          "ol",
-                          "li",
-                        ],
-                        ALLOWED_ATTR: ["href", "target", "rel"],
-                      }),
-                    }}
-                  />
-                )}
+                <IssueDescription
+                  preview
+                  description={details.description}
+                  provider={provider}
+                  className="text-sm text-muted-foreground line-clamp-3"
+                />
 
                 {/* Priority and Assignee */}
                 <div className="flex items-center gap-4 text-sm">
