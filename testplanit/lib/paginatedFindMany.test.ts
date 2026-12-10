@@ -9,7 +9,7 @@ function makeModel(
       let data = [...rows];
       const idIn = args?.where?.id?.in as number[] | undefined;
       if (idIn) data = data.filter((r) => idIn.includes(r.id));
-      if (args?.orderBy?.order === "asc")
+      if (args?.orderBy?.[0]?.order === "asc")
         data.sort((a, b) => a.order - b.order || a.id - b.id);
       if (typeof args?.skip === "number") data = data.slice(args.skip);
       if (typeof args?.take === "number") data = data.slice(0, args.take);
@@ -66,7 +66,7 @@ describe("paginatedFindManyWithRelations", () => {
       select: { id: true },
       skip: 0,
       take: 5,
-      orderBy: { order: "asc" },
+      orderBy: [{ order: "asc" }, { id: "asc" }],
     });
     expect(calls[1][0].where).toMatchObject({
       projectId: 1,
@@ -74,6 +74,42 @@ describe("paginatedFindManyWithRelations", () => {
     });
     expect(calls[1][0].skip).toBeUndefined();
     expect(calls[1][0].take).toBeUndefined();
+  });
+
+  it("returns every row once across pages when rows tie on the sort", async () => {
+    // Like Postgres, this model may return tied rows in a different sequence
+    // for each query, unless the sort ends in a unique key.
+    const rows = Array.from({ length: 12 }, (_, i) => ({
+      id: i + 1,
+      order: i % 2,
+    }));
+    let query = 0;
+    const model = {
+      findMany: vi.fn(async (args: any) => {
+        const idIn = args.where?.id?.in as number[] | undefined;
+        if (idIn) return rows.filter((r) => idIn.includes(r.id));
+        const hasId = [args.orderBy].flat().some((term: any) => "id" in term);
+        const flip = !hasId && query++ % 2 === 1 ? -1 : 1;
+        return [...rows]
+          .sort((a, b) => a.order - b.order || flip * (a.id - b.id))
+          .slice(args.skip, args.skip + args.take)
+          .map((r) => ({ id: r.id }));
+      }),
+    };
+
+    const ids: number[] = [];
+    for (const skip of [0, 4, 8]) {
+      const page = await paginatedFindManyWithRelations<{ id: number }>(model, {
+        orderBy: { order: "asc" },
+        select: { id: true, order: true },
+        skip,
+        take: 4,
+      });
+      ids.push(...page.map((r) => r.id));
+    }
+
+    expect(ids).toHaveLength(12);
+    expect(new Set(ids).size).toBe(12);
   });
 
   it("short-circuits to [] without a phase-2 query when the page is empty", async () => {

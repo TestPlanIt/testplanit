@@ -4,7 +4,10 @@
 // PolicyPlugin's per-row access subqueries) for ALL rows matching `where`
 // before applying LIMIT. This splits the read: (1) page ids only, (2) hydrate
 // the heavy select for just those ids; then re-imposes phase-1 order. Returns
-// the same rows, same order, as the equivalent single findMany.
+// the same rows, same order, as the equivalent single findMany. `id` is added as
+// the last sort key, so consecutive pages never repeat or skip a tied row.
+
+import { withIdTiebreaker } from "./stableOrderBy";
 
 interface FindManyModel {
   // loose on purpose: the select is dynamic and ZenStack's overloaded findMany
@@ -30,7 +33,7 @@ export async function paginatedFindManyWithRelations<
   // sorts the ENTIRE matching set and picks the correct page window.
   const pageRows = await model.findMany({
     where,
-    orderBy,
+    orderBy: withIdTiebreaker(orderBy),
     select: { id: true },
     skip,
     take,
