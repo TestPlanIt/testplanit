@@ -6,10 +6,8 @@ import { RelativeTimeTooltip } from "@/components/RelativeTimeTooltip";
 import { ProjectIcon } from "@/components/ProjectIcon";
 import { CasesListDisplay } from "@/components/tables/CaseListDisplay";
 import { GroupListDisplay } from "@/components/tables/GroupListDisplay";
-import {
-  MilestoneListDisplay,
-  MilestonesWithTypes,
-} from "@/components/tables/MilestoneListDisplay";
+import type { MilestonesWithTypes } from "@/components/tables/MilestoneListDisplay";
+import { MilestonesCountDisplay } from "@/components/tables/MilestonesCountDisplay";
 import { MilestoneTypeListDisplay } from "@/components/tables/MilestoneTypeListDisplay";
 import { ProjectDefaultAccessDisplay } from "@/components/tables/ProjectDefaultAccessDisplay";
 import { ProjectFeaturesDisplay } from "@/components/tables/ProjectFeaturesDisplay";
@@ -224,7 +222,10 @@ export const useColumns = (
         meta: { isVisible: false },
         cell: ({ row }) => (
           <div className="text-center">
-            <MilestoneListDisplay milestones={row.original.milestones} />
+            <MilestonesCountDisplay
+              filter={{ projectId: row.original.id, isDeleted: false }}
+              count={row.original.milestones?.length ?? 0}
+            />
           </div>
         ),
       },

@@ -42,9 +42,11 @@ vi.mock("@/components/tables/GroupListDisplay", () => ({
   ),
 }));
 
-// Mock MilestoneListDisplay
+// Mock MilestonesCountDisplay
+vi.mock("@/components/tables/MilestonesCountDisplay", () => ({
+  MilestonesCountDisplay: () => <span data-testid="milestone-list-display" />,
+}));
 vi.mock("@/components/tables/MilestoneListDisplay", () => ({
-  MilestoneListDisplay: () => <span data-testid="milestone-list-display" />,
   MilestonesWithTypes: {},
 }));
 

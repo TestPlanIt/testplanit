@@ -1,24 +1,35 @@
+"use client";
+
 import { useClientQueries } from "@zenstackhq/tanstack-query/react";
 import { schema } from "~/zenstack/schema";
-import { Badge } from "@/components/ui/badge";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
-import type { ResultFields } from "~/zenstack/models";
+import { AsyncCombobox } from "@/components/ui/async-combobox";
+import { badgeVariants } from "@/components/ui/badge";
 import { SquareCheck } from "lucide-react";
-import React from "react";
+import { useLocale, useTranslations } from "next-intl";
+import React, { useCallback } from "react";
+import { cn } from "~/utils";
 
 interface ResultFieldListProps {
   resultFields: { resultFieldId: number }[];
   usePopover?: boolean;
 }
 
+type ResultFieldOption = { id: number; displayName: string };
+
+const ResultFieldName = ({ field }: { field: ResultFieldOption }) => (
+  <span className="flex min-w-0 items-center gap-2 text-sm">
+    <SquareCheck className="h-4 w-4 shrink-0" />
+    <span className="truncate">{field.displayName}</span>
+  </span>
+);
+
 export const ResultFieldListDisplay: React.FC<ResultFieldListProps> = ({
   resultFields,
   usePopover = true,
 }) => {
+  const locale = useLocale();
+  const tCommon = useTranslations("common");
+
   const { data: allResultFields } = useClientQueries(
     schema
   ).resultFields.useFindMany({
@@ -35,42 +46,70 @@ export const ResultFieldListDisplay: React.FC<ResultFieldListProps> = ({
         },
       ],
     },
+    select: { id: true, displayName: true },
   });
+
+  // Local (client-side) option source — the scoped fields are already loaded,
+  // so the popover just filters/paginates them without further round-trips.
+  const fetchResultFields = useCallback(
+    (query: string, page: number, size: number) => {
+      const trimmed = query.trim().toLowerCase();
+      const filtered = trimmed
+        ? (allResultFields ?? []).filter((field) =>
+            field.displayName.toLowerCase().includes(trimmed)
+          )
+        : (allResultFields ?? []);
+      return Promise.resolve({
+        results: filtered.slice(page * size, page * size + size),
+        total: filtered.length,
+      });
+    },
+    [allResultFields]
+  );
 
   if (!allResultFields || allResultFields.length === 0) {
     return null;
   }
 
-  const renderContent = () => (
-    <>
-      <div className="flex max-h-[calc(100vh-400px)] flex-wrap items-center overflow-auto">
-        {allResultFields.map((resultField: ResultFields) => (
-          <Badge
-            key={resultField.id}
-            className=" m-1 items-center rounded-xl border bg-primary p-1 text-primary-foreground"
-          >
-            <div className="flex items-center gap-2">
-              <div>{resultField?.displayName}</div>
-            </div>
-          </Badge>
+  if (!usePopover) {
+    return (
+      <div className="grid grid-cols-2 gap-x-6 gap-y-1.5 sm:grid-cols-3">
+        {allResultFields.map((field) => (
+          <ResultFieldName key={field.id} field={field} />
         ))}
       </div>
-    </>
-  );
-
-  if (usePopover) {
-    return (
-      <Popover>
-        <PopoverTrigger>
-          <Badge>
-            <SquareCheck className="me-1 h-4 w-4" />
-            {allResultFields.length}
-          </Badge>
-        </PopoverTrigger>
-        <PopoverContent>{renderContent()}</PopoverContent>
-      </Popover>
     );
-  } else {
-    return <div>{renderContent()}</div>;
   }
+
+  const triggerLabel = allResultFields.length.toLocaleString(locale);
+
+  return (
+    <AsyncCombobox<ResultFieldOption>
+      value={null}
+      onValueChange={() => {
+        // Read-only list; result fields have no detail page.
+      }}
+      fetchOptions={fetchResultFields}
+      renderOption={(field) => <ResultFieldName field={field} />}
+      getOptionValue={(field) => field.id}
+      placeholder={tCommon("searchResultFields")}
+      triggerLabel={triggerLabel}
+      renderTrigger={() => (
+        <button
+          type="button"
+          aria-label={tCommon("searchResultFields")}
+          className={cn(
+            badgeVariants({ variant: "default" }),
+            "gap-1 text-xs whitespace-nowrap"
+          )}
+        >
+          <SquareCheck className="h-4 w-4" />
+          <span>{triggerLabel}</span>
+        </button>
+      )}
+      dropdownClassName="p-0 min-w-[320px] max-w-[520px]"
+      pageSize={10}
+      showTotal
+    />
+  );
 };

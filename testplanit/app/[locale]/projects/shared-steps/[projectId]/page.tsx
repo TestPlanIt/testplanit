@@ -2,7 +2,7 @@
 
 import { useClientQueries } from "@zenstackhq/tanstack-query/react";
 import { schema } from "~/zenstack/schema";
-import { CaseDisplay } from "@/components/tables/CaseDisplay";
+import { CasesListDisplay } from "@/components/tables/CaseListDisplay";
 import { Filter } from "@/components/tables/Filter";
 import {
   AlertDialog,
@@ -14,7 +14,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -27,11 +26,6 @@ import { ProjectIcon } from "@/components/ProjectIcon";
 import { SectionHeader } from "@/components/ui/typography";
 import { HelpPopover } from "@/components/ui/help-popover";
 import { Input } from "@/components/ui/input";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
 import {
   ResizableHandle,
   ResizablePanel,
@@ -64,65 +58,33 @@ import { ManualSharedStepsDialog } from "./ManualSharedStepsDialog";
 
 // Component to show the number of test cases using a shared step group
 function TestCaseCount({ groupId, t }: { groupId: number; t: any }) {
-  const { data: steps, isLoading } = useClientQueries(
-    schema
-  ).repositoryCases.useFindMany({
-    where: {
-      steps: {
-        some: {
-          sharedStepGroupId: groupId,
-          isDeleted: false,
-        },
+  const usingGroup = {
+    steps: {
+      some: {
+        sharedStepGroupId: groupId,
+        isDeleted: false,
       },
-      isDeleted: false,
     },
-    select: {
-      id: true,
-      name: true,
-      source: true,
-      automated: true,
-      hasParameters: true,
-    },
-    orderBy: { createdAt: "desc" },
+  };
+  const { data: count, isLoading } = useClientQueries(
+    schema
+  ).repositoryCases.useCount({
+    where: { ...usingGroup, isDeleted: false },
   });
-  const count = steps?.length ?? 0;
-  const label = isLoading ? (
-    <LoadingSpinner className="inline-block h-3 w-3 align-middle" />
-  ) : (
-    t("testCasesUsing", { count })
-  );
+  if (isLoading) {
+    return (
+      <LoadingSpinner className="ms-1 inline-block h-3 w-3 align-middle" />
+    );
+  }
+  const total = count ?? 0;
+  const label = t("testCasesUsing", { count: total });
+  if (total === 0) {
+    return <span className="ms-1">{label}</span>;
+  }
   return (
-    <Popover>
-      <PopoverTrigger asChild>
-        <span className="ms-1 cursor-pointer underline underline-offset-2">
-          {label}
-        </span>
-      </PopoverTrigger>
-      <PopoverContent className="flex max-h-[calc(100vh-400px)] flex-wrap items-center overflow-auto lg:w-[400px]">
-        <div>
-          {steps && steps.length > 0 ? (
-            steps.map((testcase: any) => (
-              <Badge key={testcase.id} className="me-1 mb-1">
-                <CaseDisplay
-                  id={testcase.id}
-                  name={testcase.name}
-                  link={`/case/${testcase.id}`}
-                  source={testcase.source}
-                  automated={testcase.automated}
-                  hasParameters={testcase.hasParameters}
-                />
-              </Badge>
-            ))
-          ) : isLoading ? (
-            <LoadingSpinner className="inline-block h-4 w-4 align-middle" />
-          ) : (
-            <span className="text-xs text-muted-foreground">
-              {t("noTestCases")}
-            </span>
-          )}
-        </div>
-      </PopoverContent>
-    </Popover>
+    <span className="ms-1">
+      <CasesListDisplay filter={usingGroup} count={total} triggerText={label} />
+    </span>
   );
 }
 

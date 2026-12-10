@@ -1,9 +1,10 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import React from "react";
 import { describe, expect, it, vi } from "vitest";
 import { TagsListDisplay } from "./TagListDisplay";
 
-// Mock the navigation Link
+// Mock the navigation Link and router
+const pushMock = vi.fn();
 vi.mock("~/lib/navigation", () => ({
   Link: ({
     href,
@@ -18,56 +19,48 @@ vi.mock("~/lib/navigation", () => ({
       {children}
     </a>
   ),
+  useRouter: () => ({ push: pushMock }),
 }));
 
-// Mock the UI components
-vi.mock("@/components/ui/badge", () => ({
-  Badge: ({
-    children,
-    className,
-  }: {
-    children: React.ReactNode;
-    className?: string;
-  }) => (
-    <span data-testid="badge" className={className}>
-      {children}
-    </span>
-  ),
-  BadgeButton: ({
-    children,
-    className,
-  }: {
-    children: React.ReactNode;
-    className?: string;
-  }) => (
-    <span data-testid="badge" className={className}>
-      {children}
-    </span>
-  ),
+vi.mock("next-intl", () => ({
+  useLocale: () => "en-US",
+  useTranslations: (namespace: string) => (key: string) =>
+    `${namespace}.${key}`,
 }));
 
-vi.mock("@/components/ui/popover", () => ({
-  Popover: ({ children }: { children: React.ReactNode }) => (
-    <div data-testid="popover">{children}</div>
-  ),
-  PopoverTrigger: ({
-    children,
-    asChild: _asChild,
-  }: {
-    children: React.ReactNode;
-    asChild?: boolean;
-  }) => <div data-testid="popover-trigger">{children}</div>,
-  PopoverContent: ({
-    children,
-    className,
-  }: {
-    children: React.ReactNode;
-    className?: string;
-  }) => (
-    <div data-testid="popover-content" className={className}>
-      {children}
-    </div>
-  ),
+// The list popover, opened: its trigger, then one row per tag.
+vi.mock("@/components/ui/async-combobox", () => ({
+  AsyncCombobox: ({
+    fetchOptions,
+    renderOption,
+    renderTrigger,
+    getOptionValue,
+    onValueChange,
+    placeholder,
+  }: any) => {
+    const [options, setOptions] = React.useState<any[]>([]);
+    React.useEffect(() => {
+      void fetchOptions("", 0, 50).then((page: any) =>
+        setOptions(page.results)
+      );
+    }, [fetchOptions]);
+    return (
+      <div data-testid="popover">
+        <div data-testid="popover-trigger">{renderTrigger({})}</div>
+        <div data-testid="popover-content" data-placeholder={placeholder}>
+          {options.map((option) => (
+            <div
+              key={getOptionValue(option)}
+              data-testid={`tag-row-${getOptionValue(option)}`}
+              onClick={() => onValueChange(option)}
+            >
+              {renderOption(option, "")}
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  },
 }));
 
 // Mock lucide-react icons
@@ -106,80 +99,50 @@ describe("TagsListDisplay", () => {
     expect(container.firstChild).toBeNull();
   });
 
-  it("renders popover with tag count", () => {
+  it("shows the tag count and the tag icon on the trigger", () => {
     render(<TagsListDisplay tags={mockTags} projectId={projectId} />);
 
-    expect(screen.getByTestId("popover")).toBeInTheDocument();
-    expect(screen.getByText("3")).toBeInTheDocument();
-  });
-
-  it("renders tag icon in trigger", () => {
-    render(<TagsListDisplay tags={mockTags} projectId={projectId} />);
-
+    const trigger = screen.getByTestId("popover-trigger");
+    expect(trigger).toHaveTextContent("3");
     expect(screen.getByTestId("tag-list-icon")).toBeInTheDocument();
+    expect(screen.getByRole("button")).toHaveAttribute(
+      "aria-label",
+      "tags.manageTags.searchPlaceholder"
+    );
   });
 
-  it("renders all tags in popover content", () => {
+  it("lists every tag as a row with its icon", async () => {
     render(<TagsListDisplay tags={mockTags} projectId={projectId} />);
 
-    expect(screen.getByText("Bug")).toBeInTheDocument();
+    expect(await screen.findByText("Bug")).toBeInTheDocument();
     expect(screen.getByText("Feature")).toBeInTheDocument();
     expect(screen.getByText("Enhancement")).toBeInTheDocument();
+    expect(screen.getAllByTestId("tag-icon")).toHaveLength(3);
   });
 
-  it("renders correct links for each tag", () => {
-    render(<TagsListDisplay tags={mockTags} projectId={projectId} />);
-
-    const links = screen.getAllByRole("link");
-    expect(links).toHaveLength(3);
-    expect(links[0]).toHaveAttribute("href", "/projects/tags/123/1");
-    expect(links[1]).toHaveAttribute("href", "/projects/tags/123/2");
-    expect(links[2]).toHaveAttribute("href", "/projects/tags/123/3");
-  });
-
-  it("renders tag icons within each tag badge", () => {
-    render(<TagsListDisplay tags={mockTags} projectId={projectId} />);
-
-    const tagIcons = screen.getAllByTestId("tag-icon");
-    expect(tagIcons).toHaveLength(3);
-  });
-
-  it("handles single tag", () => {
-    const singleTag = [{ id: 1, name: "Single" }];
-    render(<TagsListDisplay tags={singleTag} projectId={projectId} />);
-
-    expect(screen.getByText("1")).toBeInTheDocument();
-    expect(screen.getByText("Single")).toBeInTheDocument();
-  });
-
-  it("handles tags with long names", () => {
-    const longNameTags = [
-      {
-        id: 1,
-        name: "This is a very long tag name that might need truncation",
-      },
-    ];
-    render(<TagsListDisplay tags={longNameTags} projectId={projectId} />);
-
-    expect(
-      screen.getByText(
-        "This is a very long tag name that might need truncation"
-      )
-    ).toBeInTheDocument();
-  });
-
-  it("handles different project IDs", () => {
+  it("links each row to the tag's page in the project", async () => {
     render(<TagsListDisplay tags={mockTags} projectId={999} />);
 
-    const links = screen.getAllByRole("link");
-    expect(links[0]).toHaveAttribute("href", "/projects/tags/999/1");
+    const links = await screen.findAllByRole("link");
+    expect(links.map((link) => link.getAttribute("href"))).toEqual([
+      "/projects/tags/999/1",
+      "/projects/tags/999/2",
+      "/projects/tags/999/3",
+    ]);
   });
 
-  it("renders badges with correct structure", () => {
+  it("opens the tag's page when a row is chosen", async () => {
     render(<TagsListDisplay tags={mockTags} projectId={projectId} />);
 
-    const badges = screen.getAllByTestId("badge");
-    // 1 for the trigger badge + 3 for each tag badge
-    expect(badges.length).toBeGreaterThanOrEqual(4);
+    fireEvent.click(await screen.findByTestId("tag-row-2"));
+    expect(pushMock).toHaveBeenCalledWith("/projects/tags/123/2");
+  });
+
+  it("handles a single tag with a long name", async () => {
+    const name = "This is a very long tag name that might need truncation";
+    render(<TagsListDisplay tags={[{ id: 1, name }]} projectId={projectId} />);
+
+    expect(screen.getByTestId("popover-trigger")).toHaveTextContent("1");
+    expect(await screen.findByText(name)).toBeInTheDocument();
   });
 });

@@ -1,22 +1,10 @@
-import { Badge } from "@/components/ui/badge";
+import { ConfigVariantListDisplay } from "@/components/tables/ConfigVariantListDisplay";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
 import { Switch } from "@/components/ui/switch";
 import type { ConfigCategories } from "~/zenstack/models";
 import { ColumnDef } from "@/components/tables/tableFeatures";
-import {
-  CircleCheckBig,
-  CircleSlash2,
-  Component,
-  PlusCircle,
-  SquarePen,
-  Trash,
-} from "lucide-react";
+import { PlusCircle, SquarePen, Trash } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState } from "react";
 
@@ -252,30 +240,8 @@ export const useColumns = (
             return null;
           }
           return (
-            <div className="text-center">
-              <Popover>
-                <PopoverTrigger
-                  className="cursor-default"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <Badge>
-                    <Component className="me-1 h-4 w-4" />
-                    {data.variants.length}
-                  </Badge>
-                </PopoverTrigger>
-                <PopoverContent>
-                  {data.variants.map((variant) => (
-                    <Badge key={variant.id}>
-                      {variant.isEnabled ? (
-                        <CircleCheckBig className="h-4 w-4" />
-                      ) : (
-                        <CircleSlash2 className="h-4 w-4 text-destructive" />
-                      )}
-                      <span className="ms-1">{variant.name}</span>
-                    </Badge>
-                  ))}
-                </PopoverContent>
-              </Popover>
+            <div className="text-center" onClick={(e) => e.stopPropagation()}>
+              <ConfigVariantListDisplay variants={data.variants} />
             </div>
           );
         },

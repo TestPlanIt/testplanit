@@ -1,24 +1,29 @@
+"use client";
+
 import { useClientQueries } from "@zenstackhq/tanstack-query/react";
 import { schema } from "~/zenstack/schema";
-import { Badge } from "@/components/ui/badge";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
-import type { Templates } from "~/zenstack/models";
+import { TemplateNameDisplay } from "@/components/TemplateNameDisplay";
+import { AsyncCombobox } from "@/components/ui/async-combobox";
+import { badgeVariants } from "@/components/ui/badge";
 import { LayoutTemplate } from "lucide-react";
-import React from "react";
+import { useLocale, useTranslations } from "next-intl";
+import React, { useCallback } from "react";
+import { cn } from "~/utils";
 
 interface TemplateListProps {
   templates: { templateId: number; templateName: string }[];
   usePopover?: boolean;
 }
 
+type TemplateOption = { id: number; templateName: string };
+
 export const TemplateListDisplay: React.FC<TemplateListProps> = ({
   templates,
   usePopover = true,
 }) => {
+  const locale = useLocale();
+  const tCommon = useTranslations("common");
+
   const { data: allTemplates } = useClientQueries(schema).templates.useFindMany(
     {
       orderBy: { templateName: "asc" },
@@ -32,43 +37,77 @@ export const TemplateListDisplay: React.FC<TemplateListProps> = ({
           { isDeleted: false },
         ],
       },
+      select: { id: true, templateName: true },
     }
+  );
+
+  // Local (client-side) option source — the scoped templates are already
+  // loaded, so the popover just filters/paginates them without further round-trips.
+  const fetchTemplates = useCallback(
+    (query: string, page: number, size: number) => {
+      const trimmed = query.trim().toLowerCase();
+      const filtered = trimmed
+        ? (allTemplates ?? []).filter((template) =>
+            template.templateName.toLowerCase().includes(trimmed)
+          )
+        : (allTemplates ?? []);
+      return Promise.resolve({
+        results: filtered.slice(page * size, page * size + size),
+        total: filtered.length,
+      });
+    },
+    [allTemplates]
   );
 
   if (!allTemplates || allTemplates.length === 0) {
     return null;
   }
 
-  const renderContent = () => (
-    <>
-      <div className="flex max-h-[calc(100vh-400px)] flex-wrap items-center overflow-auto">
-        {allTemplates.map((template: Templates) => (
-          <Badge
+  if (!usePopover) {
+    return (
+      <div className="grid grid-cols-2 gap-x-6 gap-y-1.5 sm:grid-cols-3">
+        {allTemplates.map((template) => (
+          <TemplateNameDisplay
             key={template.id}
-            className=" m-1 items-center rounded-xl border bg-primary p-1 text-primary-foreground"
-          >
-            <div className="flex items-center gap-2">
-              <div>{template?.templateName}</div>
-            </div>
-          </Badge>
+            name={template.templateName}
+            size="sm"
+          />
         ))}
       </div>
-    </>
-  );
-
-  if (usePopover) {
-    return (
-      <Popover>
-        <PopoverTrigger>
-          <Badge>
-            <LayoutTemplate className="me-1 h-4 w-4" />
-            {allTemplates.length}
-          </Badge>
-        </PopoverTrigger>
-        <PopoverContent>{renderContent()}</PopoverContent>
-      </Popover>
     );
-  } else {
-    return <div>{renderContent()}</div>;
   }
+
+  const triggerLabel = allTemplates.length.toLocaleString(locale);
+
+  return (
+    <AsyncCombobox<TemplateOption>
+      value={null}
+      onValueChange={() => {
+        // Read-only list; templates have no detail page.
+      }}
+      fetchOptions={fetchTemplates}
+      renderOption={(template) => (
+        <TemplateNameDisplay name={template.templateName} size="sm" />
+      )}
+      getOptionValue={(template) => template.id}
+      placeholder={tCommon("searchTemplates")}
+      triggerLabel={triggerLabel}
+      renderTrigger={() => (
+        <button
+          type="button"
+          aria-label={tCommon("searchTemplates")}
+          className={cn(
+            badgeVariants({ variant: "default" }),
+            "gap-1 text-xs whitespace-nowrap"
+          )}
+        >
+          <LayoutTemplate className="h-4 w-4" />
+          <span>{triggerLabel}</span>
+        </button>
+      )}
+      dropdownClassName="p-0 min-w-[320px] max-w-[520px]"
+      pageSize={10}
+      showTotal
+    />
+  );
 };
