@@ -1,3 +1,9 @@
+## [1.3.0-beta.37](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.36...v1.3.0-beta.37) (2026-12-10)
+
+### Features
+
+* **ai:** prompt configuration per template and per webhook action ([c04a665](https://github.com/TestPlanIt/testplanit/commit/c04a6651b3aab29eda8f19e59cb28a1eacb5454f))
+
 ## [1.3.0-beta.36](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.35...v1.3.0-beta.36) (2026-12-10)
 
 ### Bug Fixes
