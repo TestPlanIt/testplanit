@@ -1,3 +1,10 @@
+## [1.3.0-beta.34](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.33...v1.3.0-beta.34) (2026-12-10)
+
+### Features
+
+* **integrations:** limit tracker lookups to linked external projects ([#823](https://github.com/TestPlanIt/testplanit/issues/823)) ([a37c648](https://github.com/TestPlanIt/testplanit/commit/a37c64883ffdfca5c54c47d0582bad154a5d479a))
+* **webhooks:** linked issues, notes and run link in the test_run.result_added payload ([#833](https://github.com/TestPlanIt/testplanit/issues/833)) ([72088a5](https://github.com/TestPlanIt/testplanit/commit/72088a58518500d47dd06610f2e5a236d5e2eeb8))
+
 ## [1.3.0-beta.33](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.32...v1.3.0-beta.33) (2026-12-09)
 
 ### Bug Fixes
