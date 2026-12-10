@@ -1,3 +1,9 @@
+## [1.3.0-beta.36](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.35...v1.3.0-beta.36) (2026-12-10)
+
+### Bug Fixes
+
+* **issues:** answer "issues of a project" from a database view ([#845](https://github.com/TestPlanIt/testplanit/issues/845)) ([900ca70](https://github.com/TestPlanIt/testplanit/commit/900ca7088fa83b7ff49736d0d83558c93703d820))
+
 ## [1.3.0-beta.35](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.34...v1.3.0-beta.35) (2026-12-10)
 
 ### Bug Fixes
