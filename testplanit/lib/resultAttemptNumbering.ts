@@ -1,5 +1,6 @@
-/** The read the numbering needs, on a client without plugins. */
+/** The reads the numbering needs, on a client without plugins. */
 export type AttemptReader = {
+  $queryRawUnsafe(query: string, ...values: unknown[]): Promise<unknown>;
   testRunResults: {
     findMany(args: {
       where: { testRunCaseId: number; iterationId: number | null };
@@ -36,6 +37,11 @@ function iterationOf(row: Record<string, unknown>): number | null {
  * missing number, or one that an existing result (removed or not) already
  * carries, becomes the next free number; a free number the client chose is
  * kept.
+ *
+ * Each run case is locked first, until the transaction ends. Two results
+ * recorded for one run case at the same moment would otherwise both read the
+ * same attempts and take the same number; with the lock the second waits for
+ * the first to commit and then reads what it wrote.
  */
 export async function assignResultAttempts(
   model: string,
@@ -50,6 +56,20 @@ export async function assignResultAttempts(
     (row): row is Record<string, unknown> => !!row && typeof row === "object"
   );
   if (rows.length === 0) return;
+
+  const runCaseIds = [
+    ...new Set(
+      rows.map(runCaseOf).filter((id): id is number => id !== undefined)
+    ),
+  ].sort((a, b) => a - b);
+  if (runCaseIds.length > 0) {
+    // The lock an update of the run case takes, so it is not raised later,
+    // and one that leaves other rows free to reference the run case.
+    await reader.$queryRawUnsafe(
+      `SELECT "id" FROM "TestRunCases" WHERE "id" = ANY($1::int[]) ORDER BY "id" FOR NO KEY UPDATE`,
+      runCaseIds
+    );
+  }
 
   // Attempts already taken, per (run case, iteration), read once per group.
   const taken = new Map<string, Set<number>>();

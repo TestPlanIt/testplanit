@@ -11,6 +11,7 @@ const EXISTING: Record<string, number[]> = {
 
 const reader = () =>
   ({
+    $queryRawUnsafe: vi.fn(async () => []),
     testRunResults: {
       findMany: vi.fn(
         async ({
@@ -81,5 +82,69 @@ describe("assignResultAttempts", () => {
     await assignResultAttempts("TestRunStepResults", "create", args, r);
     expect(args.data).toEqual({ testRunCaseId: 50 });
     expect(r.testRunResults.findMany).not.toHaveBeenCalled();
+  });
+
+  describe("two results recorded for one run case at the same moment", () => {
+    it("locks the run case before reading the attempts already taken", async () => {
+      const r = reader();
+      const calls: string[] = [];
+      (r.$queryRawUnsafe as any).mockImplementation(async () => {
+        calls.push("lock");
+        return [];
+      });
+      const read = r.testRunResults.findMany as any;
+      const answer = read.getMockImplementation();
+      read.mockImplementation(async (args: any) => {
+        calls.push("read");
+        return answer(args);
+      });
+
+      await assignResultAttempts(
+        "TestRunResults",
+        "create",
+        { data: { testRunCaseId: 50 } },
+        r
+      );
+
+      expect(calls).toEqual(["lock", "read"]);
+      const [sql, ids] = (r.$queryRawUnsafe as any).mock.calls[0];
+      expect(sql).toContain('FROM "TestRunCases"');
+      expect(sql).toContain("FOR NO KEY UPDATE");
+      expect(ids).toEqual([50]);
+    });
+
+    it("locks every run case of a batch once, lowest id first", async () => {
+      const r = reader();
+
+      await assignResultAttempts(
+        "TestRunResults",
+        "createMany",
+        {
+          data: [
+            { testRunCaseId: 90 },
+            { testRunCase: { connect: { id: 50 } } },
+            { testRunCaseId: 90, iterationId: 7 },
+          ],
+        },
+        r
+      );
+
+      expect(r.$queryRawUnsafe).toHaveBeenCalledTimes(1);
+      expect((r.$queryRawUnsafe as any).mock.calls[0][1]).toEqual([50, 90]);
+    });
+
+    it("takes no lock when no row names a run case, or for another model", async () => {
+      const r = reader();
+
+      await assignResultAttempts("TestRunResults", "create", { data: {} }, r);
+      await assignResultAttempts(
+        "TestRunCases",
+        "create",
+        { data: { testRunCaseId: 50 } },
+        r
+      );
+
+      expect(r.$queryRawUnsafe).not.toHaveBeenCalled();
+    });
   });
 });
