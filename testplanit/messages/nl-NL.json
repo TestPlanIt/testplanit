@@ -27,6 +27,11 @@
     "selectMultiple": "Selecteer meerdere...",
     "searchUsers": "Zoeken naar gebruikers...",
     "searchGroups": "Zoeken naar groepen...",
+    "searchTemplates": "Zoeken naar sjablonen...",
+    "searchCaseFields": "Zoeken naar casevelden...",
+    "searchResultFields": "Zoeken naar resultaatvelden...",
+    "searchMilestoneTypes": "Zoeken naar mijlpaaltypen...",
+    "searchVariants": "Zoeken naar varianten...",
     "searchCases": "{count, plural, =0 {Zoek gevallen} one {Zoek # geval} other {Zoek # gevallen}}",
     "searchProjects": "{count, plural, =0 {Zoek projecten} one {Zoek # project} other {Zoek # projecten}}",
     "searchRuns": "{count, plural, =0 {Zoek testruns} one {Zoek # testrun} other {Zoek # testruns}}",
@@ -461,7 +466,9 @@
       "hasCodePins": "Heeft codepinnen",
       "noCodePins": "Geen codepinnen",
       "hasSuggestion": "Wachten",
-      "noSuggestion": "Geen"
+      "noSuggestion": "Geen",
+      "promptConfig": "Promptconfiguratie",
+      "promptConfigUnavailable": "Niet-beschikbare configuratie"
     },
     "filter": {
       "placeholder": "{item} filteren..."
@@ -1889,7 +1896,11 @@
           "notifyHelp": "Wie wordt ervan op de hoogte gesteld wanneer de concepten klaar zijn om te controleren. De voorkeursinstellingen voor meldingen van elke persoon blijven van toepassing.",
           "draftFolderNote": "Testgevallen automatisch opgesteld door de {webhook} webhook.",
           "draftFolderNoteCases": "Opgesteld door de systeemgebruiker; elk geval is gekoppeld aan het probleem waarvoor het is opgesteld.",
-          "viewFolder": "Map weergeven"
+          "viewFolder": "Map weergeven",
+          "promptConfigNone": "Gebruik de configuratie van het sjabloon of het project",
+          "promptConfigHelp": "De prompts waarmee deze regel testgevallen genereert. Als niets is geselecteerd, wordt de configuratie van het sjabloon gebruikt, vervolgens die van het project.",
+          "promptConfigUnavailableHelp": "Deze promptconfiguratie is verwijderd of gedeactiveerd. De actie gebruikt in plaats daarvan de configuratie van het sjabloon of het project.",
+          "updatePromptConfigHelp": "De prompts waarmee deze regel testgevallen controleert, ongeacht hun sjabloon. Als niets is geselecteerd, wordt de configuratie van elk sjabloon gebruikt, vervolgens die van het project."
         },
         "codeRepos": {
           "empty": "Geen repositories zijn verbonden voor Impact Analysis. <link>Verbind er eerst één</link>.",
@@ -1970,7 +1981,8 @@
           "overrideSaved": "Functie-override opgeslagen",
           "overrideCleared": "Functie-override gewist",
           "overrideError": "Het opslaan van de functie-override is mislukt."
-        }
+        },
+        "templateConfigNote": "{count, plural, one {Het sjabloon {names} heeft zijn eigen promptconfiguratie. AI-werk op de bijbehorende testgevallen gebruikt die configuratie, niet deze.} other {Deze sjablonen hebben hun eigen promptconfiguraties: {names}. AI-werk op hun testgevallen gebruikt die configuraties, niet deze.}}"
       },
       "shares": {
         "title": "Aandelen beheren",
@@ -5848,7 +5860,8 @@
           "confirmMessage": "Weet u zeker dat u <strong>{name}</strong>wilt verwijderen?",
           "warning": "Het resultaatveld wordt uit alle sjablonen verwijderd. Deze actie kan niet ongedaan worden gemaakt."
         }
-      }
+      },
+      "promptConfigNone": "Geen (gebruik de projectconfiguratie)"
     },
     "codeRepositories": {
       "title": "Codeopslagplaatsen",
@@ -7192,7 +7205,7 @@
       "delete": {
         "title": "Configuratie van prompt verwijderen",
         "confirmMessage": "Weet je zeker dat je <strong>{name}</strong>wilt verwijderen? Projecten die deze prompt gebruiken, vallen terug op de systeemstandaard.",
-        "warning": "Deze actie kan niet ongedaan worden gemaakt. Alle projecten die deze configuratie gebruiken, zullen terugkeren naar de standaard promptconfiguratie."
+        "warning": "Deze actie kan niet ongedaan worden gemaakt. Alle projecten die deze configuratie gebruiken, zullen terugkeren naar de standaardpromptconfiguratie. Sjablonen die deze gebruiken, zullen de promptconfiguratie van hun project gebruiken."
       },
       "llmColumn": "LLM",
       "mixedLlms": "{count, number} LLM's",
@@ -8455,7 +8468,8 @@
       "isDefault": "## Standaard\nIndien aangevinkt, wordt deze sjabloon automatisch geselecteerd voor nieuwe projecten of als standaard voor alle projecten als er geen projectspecifieke standaard is ingesteld. Slechts één sjabloon kan de standaard zijn voor alle projecten. Als u deze optie inschakelt, worden alle andere sjablonen die momenteel als standaard zijn ingesteld, uitgeschakeld.",
       "caseFields": "## Testcasevelden\nSelecteer en rangschik de aangepaste velden die beschikbaar zullen zijn bij het maken of bewerken van testcases met behulp van deze sjabloon.\n\n- Voeg velden toe vanuit de dropdown om ze in de sjabloon op te nemen\n- Versleep velden om de volgorde te wijzigen\n- De volgorde bepaalt hoe velden in formulieren worden weergegeven\n- Alleen ingeschakelde testcasevelden zijn beschikbaar voor selectie\n- Testcasevelden definiëren de structuur en de vastgelegde gegevens voor testcases\n- De sparkles-schakelaar bepaalt of een veld standaard geselecteerd is in de wizard Testcases genereren; gebruikers kunnen de selectie daar nog steeds wijzigen",
       "resultFields": "## Resultaatvelden\nSelecteer en rangschik de aangepaste velden die beschikbaar zullen zijn bij het toevoegen van testresultaten met behulp van deze sjabloon.\n\n- Voeg velden toe vanuit de dropdown om ze in de sjabloon op te nemen\n- Versleep de velden om de volgorde te wijzigen\n- De volgorde bepaalt hoe de velden worden weergegeven bij het invoeren van testresultaten\n- Alleen ingeschakelde resultaatvelden zijn beschikbaar voor selectie\n- Resultaatvelden leggen aanvullende gegevens vast die specifiek zijn voor de uitkomsten van de testuitvoering",
-      "projects": "## Gekoppelde projecten\nSelecteer voor welke projecten deze sjabloon beschikbaar zal zijn. Als er geen projecten zijn geselecteerd, is de sjabloon wereldwijd beschikbaar. Door een sjabloon aan specifieke projecten toe te wijzen, wordt het gebruik ervan beperkt tot alleen die projecten."
+      "projects": "## Gekoppelde projecten\nSelecteer voor welke projecten deze sjabloon beschikbaar zal zijn. Als er geen projecten zijn geselecteerd, is de sjabloon wereldwijd beschikbaar. Door een sjabloon aan specifieke projecten toe te wijzen, wordt het gebruik ervan beperkt tot alleen die projecten.",
+      "promptConfig": "## Promptconfiguratie\nDe prompts die AI gebruikt wanneer het testgevallen maakt of bijwerkt die dit sjabloon gebruiken.\n\n- De configuratie van het sjabloon heeft voorrang op die van het project.\n- Een webhookactie kan zijn eigen configuratie opgeven, die voorrang heeft op beide.\n- Als niets is geselecteerd, geldt de configuratie van het project."
     },
     "llm": {
       "name": "## Integratienaam\nEen beschrijvend label voor deze LLM-integratie.\n\n- Wordt gebruikt om deze te identificeren in lijsten en instellingen.\n- Voorbeeld: \"OpenAI GPT-4o\" of \"Interne Ollama\"",
@@ -9983,7 +9997,6 @@
   "sharedSteps": {
     "filterPlaceholder": "Gedeelde stappen filteren...",
     "noGroups": "Geen gedeelde stappen gevonden.",
-    "noTestCases": "Er zijn geen testcases die deze gedeelde stapgroep gebruiken.",
     "selectGroupPrompt": "Selecteer een gedeelde stapgroep om de stappen ervan te bekijken.",
     "deleteTitle": "Gedeelde stappengroep verwijderen?",
     "deleteDescription": "Weet u zeker dat u deze gedeelde stapgroep wilt verwijderen? De stappen worden verwijderd uit alle testcases die ze gebruiken.",

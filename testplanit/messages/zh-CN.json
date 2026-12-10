@@ -27,6 +27,11 @@
     "selectMultiple": "选择多个...",
     "searchUsers": "搜索用户...",
     "searchGroups": "搜索组……",
+    "searchTemplates": "搜索模板……",
+    "searchCaseFields": "搜索用例字段……",
+    "searchResultFields": "搜索结果字段……",
+    "searchMilestoneTypes": "搜索里程碑类型……",
+    "searchVariants": "搜索变体……",
     "searchCases": "{count, plural, =0 {搜索案例} one {搜索案例#} other {搜索案例#}}",
     "searchProjects": "{count, plural, =0 {搜索项目} one {搜索项目#} other {搜索项目#}}",
     "searchRuns": "{count, plural, =0 {搜索测试运行次数} one {搜索测试运行次#} other {搜索测试运行次#}}",
@@ -461,7 +466,9 @@
       "hasCodePins": "有代码固定",
       "noCodePins": "无代码固定",
       "hasSuggestion": "等待中",
-      "noSuggestion": "无"
+      "noSuggestion": "无",
+      "promptConfig": "提示配置",
+      "promptConfigUnavailable": "不可用的配置"
     },
     "filter": {
       "placeholder": "筛选 {item}..."
@@ -1889,7 +1896,11 @@
           "notifyHelp": "草稿准备好供审查时，通知谁。每个人的通知首选项仍然适用。",
           "draftFolderNote": "由 {webhook} webhook 自动起草的测试用例。",
           "draftFolderNoteCases": "由系统用户起草；每个案例都链接到它所起草的问题。",
-          "viewFolder": "查看文件夹"
+          "viewFolder": "查看文件夹",
+          "promptConfigNone": "使用模板的或项目的",
+          "promptConfigHelp": "此规则生成测试用例所使用的提示。如果未选择任何提示，则使用模板的配置，然后使用项目的配置。",
+          "promptConfigUnavailableHelp": "此提示配置已被删除或停用。该操作改为使用模板的或项目的配置。",
+          "updatePromptConfigHelp": "此规则检查测试用例所使用的提示，无论其模板如何。如果未选择任何提示，则使用每个模板的配置，然后使用项目的配置。"
         },
         "codeRepos": {
           "empty": "没有为影响分析连接任何存储库。请先<link>连接一个</link>。",
@@ -1970,7 +1981,8 @@
           "overrideSaved": "功能覆盖已保存",
           "overrideCleared": "功能覆盖已清除",
           "overrideError": "保存功能覆盖失败"
-        }
+        },
+        "templateConfigNote": "{count, plural, one {模板 {names} 有其自己的提示配置。对其测试用例的AI工作使用该配置，而不是这个。} other {这些模板有其自己的提示配置：{names}。对其测试用例的AI工作使用那些配置，而不是这个。}}"
       },
       "shares": {
         "title": "管理股份",
@@ -5848,7 +5860,8 @@
           "confirmMessage": "您确定要删除 <strong>{name}</strong>吗？",
           "warning": "结果字段将从所有模板中移除。此操作无法撤销。"
         }
-      }
+      },
+      "promptConfigNone": "无（使用项目的）"
     },
     "codeRepositories": {
       "title": "代码库",
@@ -7192,7 +7205,7 @@
       "delete": {
         "title": "删除提示配置",
         "confirmMessage": "您确定要删除 <strong>{name}</strong>吗？使用此提示的项目将回退到系统默认值。",
-        "warning": "此操作无法撤销。所有使用此配置的项目都将恢复为默认提示配置。"
+        "warning": "此操作无法撤销。所有使用此配置的项目将还原为默认提示配置。使用它的模板将使用其项目的提示配置。"
       },
       "llmColumn": "法学硕士",
       "mixedLlms": "{count, number} 法学硕士",
@@ -8455,7 +8468,8 @@
       "isDefault": "## 默认值\n如果选中此项，则新项目将自动选择此模板；如果未设置项目特定的默认值，则此模板将作为所有项目的默认模板。所有项目只能有一个默认模板。启用此选项将禁用当前设置为默认模板的任何其他模板。",
       "caseFields": "## 用例字段\n选择并排序使用此模板创建或编辑测试用例时可用的自定义字段。\n\n- 从下拉列表中添加字段以将其包含在模板中\n- 拖放以重新排序字段\n- 顺序决定字段在表单中的显示方式\n- 只有已启用的用例字段才可供选择\n- 用例字段定义测试用例的结构和捕获的数据\n- 闪光图标开关控制字段在生成测试用例向导中是否默认被选中；用户仍可在该向导中更改选择",
       "resultFields": "## 结果字段\n选择并排序使用此模板添加测试结果时可用的自定义字段。\n\n- 从下拉列表中添加字段以将其包含在模板中。\n- 拖放以重新排序字段。\n- 顺序决定输入测试结果时字段的显示方式。\n- 只有已启用的结果字段才可供选择。\n- 结果字段捕获特定于测试执行结果的其他数据。",
-      "projects": "## 关联项目\n选择此模板将适用于哪些项目。如果未选择任何项目，则该模板将全局可用。将模板分配给特定项目后，其使用范围将仅限于这些项目。"
+      "projects": "## 关联项目\n选择此模板将适用于哪些项目。如果未选择任何项目，则该模板将全局可用。将模板分配给特定项目后，其使用范围将仅限于这些项目。",
+      "promptConfig": "## 提示配置\n此模板创建或更新测试用例时AI使用的提示。\n\n- 模板的配置优先于项目的配置。\n- Webhook操作可以命名其自己的配置，该配置优先于两者。\n- 如果未选择任何内容，则应用项目的配置。"
     },
     "llm": {
       "name": "## 集成名称\n此 LLM 集成的描述性标签。\n\n- 用于在列表和设置中标识它。\n- 例如：“OpenAI GPT-4o”或“内部 Ollama”。",
@@ -9983,7 +9997,6 @@
   "sharedSteps": {
     "filterPlaceholder": "筛选共享步骤...",
     "noGroups": "未找到共享步骤。",
-    "noTestCases": "没有测试用例使用此共享步骤组。",
     "selectGroupPrompt": "选择共享步骤组以查看其步骤。",
     "deleteTitle": "删除共享步骤组？",
     "deleteDescription": "您确定要删除此共享步骤组吗？删除后，所有使用这些步骤的测试用例中的步骤都将被移除。",

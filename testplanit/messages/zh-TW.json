@@ -27,6 +27,11 @@
     "selectMultiple": "選擇多個...",
     "searchUsers": "搜尋用戶...",
     "searchGroups": "尋找群組……",
+    "searchTemplates": "搜尋範本……",
+    "searchCaseFields": "搜尋案例欄位……",
+    "searchResultFields": "搜尋結果欄位……",
+    "searchMilestoneTypes": "搜尋里程碑類型……",
+    "searchVariants": "搜尋變體……",
     "searchCases": "{count, plural, =0 {搜尋案例} other {搜尋 # 個案例}}",
     "searchProjects": "{count, plural, =0 {搜尋專案} other {搜尋 # 個專案}}",
     "searchRuns": "{count, plural, =0 {搜尋測試執行} other {搜尋 # 個測試執行}}",
@@ -461,7 +466,9 @@
       "hasCodePins": "具有代碼釘選",
       "noCodePins": "無代碼釘選",
       "hasSuggestion": "等待中",
-      "noSuggestion": "無"
+      "noSuggestion": "無",
+      "promptConfig": "提示詞配置",
+      "promptConfigUnavailable": "無法使用的配置"
     },
     "filter": {
       "placeholder": "篩檢 {item}..."
@@ -1889,7 +1896,11 @@
           "notifyHelp": "當草稿準備好審核時，誰會收到通知。每個人的通知偏好設定仍然適用。",
           "draftFolderNote": "由 {webhook} Webhook 自動草擬的測試案例。",
           "draftFolderNoteCases": "由系統使用者草擬；每個案例都連結到其草擬自的問題。",
-          "viewFolder": "檢視資料夾"
+          "viewFolder": "檢視資料夾",
+          "promptConfigNone": "使用範本的或專案的",
+          "promptConfigHelp": "此規則用來產生測試案例的提示詞。若未選擇任何提示詞，則使用範本的配置，然後是專案的配置。",
+          "promptConfigUnavailableHelp": "此提示詞配置已刪除或停用。該動作改為使用範本的或專案的配置。",
+          "updatePromptConfigHelp": "此規則用來檢查測試案例的提示詞，無論其範本為何。若未選擇任何提示詞，則使用各個範本的配置，然後是專案的配置。"
         },
         "codeRepos": {
           "empty": "未連接任何儲存庫以進行影響分析。<link>請先連接一個</link>。",
@@ -1970,7 +1981,8 @@
           "overrideSaved": "功能覆蓋已儲存",
           "overrideCleared": "功能覆蓋已清除",
           "overrideError": "保存功能覆蓋失敗"
-        }
+        },
+        "templateConfigNote": "{count, plural, one {範本 {names} 有其自己的提示詞配置。在其測試案例上的 AI 工作使用該配置，而不是這一個。} other {這些範本有其自己的提示詞配置：{names}。在其測試案例上的 AI 工作使用這些配置，而不是這一個。}}"
       },
       "shares": {
         "title": "管理股份",
@@ -5848,7 +5860,8 @@
           "confirmMessage": "您確定要刪除 <strong>{name}</strong> 嗎？",
           "warning": "結果欄位將從所有模板中移除。此操作無法撤銷。"
         }
-      }
+      },
+      "promptConfigNone": "無（使用專案的）"
     },
     "codeRepositories": {
       "title": "程式碼庫",
@@ -7192,7 +7205,7 @@
       "delete": {
         "title": "刪除提示配置",
         "confirmMessage": "您確定要刪除 <strong>{name}</strong>嗎？使用此提示的項目將回退到系統預設值。",
-        "warning": "此操作無法撤銷。所有使用此配置的項目都將恢復為預設提示配置。"
+        "warning": "此動作無法復原。所有使用此配置的專案將還原為預設提示詞配置。使用它的範本將使用其專案的提示詞配置。"
       },
       "llmColumn": "法學碩士",
       "mixedLlms": "{count, number} 法學碩士",
@@ -8455,7 +8468,8 @@
       "isDefault": "## 預設值\n如果選取此項，則新項目將自動選擇此範本；如果未設定項目特定的預設值，則此範本將作為所有項目的預設範本。所有項目只能有一個預設模板。啟用此選項將停用目前設定為預設範本的任何其他範本。",
       "caseFields": "## 案例欄位\n選擇並排序使用此範本建立或編輯測試案例時可用的自訂欄位。\n\n- 從下拉清單中新增欄位以將其包含在範本中\n- 拖曳以重新排序欄位\n- 順序決定欄位在表單中的顯示方式\n- 只有已啟用的案例欄位才可供選擇\n- 用例欄位定義測試用例的結構和擷取的資料\n- 閃爍圖示切換控制欄位在產生測試案例精靈中是否預設被選取；使用者仍可在該處變更選擇",
       "resultFields": "## 結果欄位\n選擇並排序使用此範本新增測試結果時可用的自訂欄位。\n\n- 從下拉清單中新增欄位以將其包含在範本中。\n- 拖曳以重新排序欄位。\n- 順序決定輸入測試結果時欄位的顯示方式。\n- 只有已啟用的結果欄位才可供選擇。\n- 結果欄位擷取特定於測試執行結果的其他資料。",
-      "projects": "## 關聯項目\n選擇此範本將適用於哪些項目。如果未選擇任何項目，則該範本將全域可用。將範本指派給特定項目後，其使用範圍將僅限於這些項目。"
+      "projects": "## 關聯項目\n選擇此範本將適用於哪些項目。如果未選擇任何項目，則該範本將全域可用。將範本指派給特定項目後，其使用範圍將僅限於這些項目。",
+      "promptConfig": "## 提示詞配置\n當 AI 建立或更新使用此範本的測試案例時所使用的提示詞。\n\n- 範本的配置優先於專案的配置。\n- Webhook 動作可以命名其自己的配置，優先於兩者。\n- 若未選擇任何配置，則適用專案的配置。"
     },
     "llm": {
       "name": "## 整合名稱\n此 LLM 整合的描述性標籤。\n\n- 用於在清單和設定中標識它。\n- 例如：「OpenAI GPT-4o」或「內部 Ollama」。",
@@ -9983,7 +9997,6 @@
   "sharedSteps": {
     "filterPlaceholder": "篩選分享步驟...",
     "noGroups": "未找到共享步驟。",
-    "noTestCases": "沒有測試案例使用此共享步驟組。",
     "selectGroupPrompt": "選擇共用步驟群組以查看其步驟。",
     "deleteTitle": "刪除共享步驟組？",
     "deleteDescription": "您確定要刪除此共用步驟組嗎？刪除後，所有使用這些步驟的測試案例中的步驟都將被移除。",

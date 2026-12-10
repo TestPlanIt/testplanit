@@ -27,6 +27,11 @@
     "selectMultiple": "Seleziona più...",
     "searchUsers": "Cerca utenti...",
     "searchGroups": "Cerca gruppi...",
+    "searchTemplates": "Cerca tra i template...",
+    "searchCaseFields": "Cerca tra i campi del caso...",
+    "searchResultFields": "Cerca tra i campi dei risultati...",
+    "searchMilestoneTypes": "Cerca tra i tipi di milestone...",
+    "searchVariants": "Cerca tra le varianti...",
     "searchCases": "{count, plural, =0 {Cerca casi} one {Cerca # caso} other {Cerca # casi}}",
     "searchProjects": "{count, plural, =0 {Cerca progetti} one {Cerca # progetto} other {Cerca # progetti}}",
     "searchRuns": "{count, plural, =0 {Cerca esecuzioni di test} one {Cerca # esecuzione di test} other {Cerca # esecuzioni di test}}",
@@ -461,7 +466,9 @@
       "hasCodePins": "Ha code pin",
       "noCodePins": "Nessun code pin",
       "hasSuggestion": "In attesa",
-      "noSuggestion": "Nessuno"
+      "noSuggestion": "Nessuno",
+      "promptConfig": "Configurazione Prompt",
+      "promptConfigUnavailable": "Configurazione non disponibile"
     },
     "filter": {
       "placeholder": "Filtro {item}..."
@@ -1889,7 +1896,11 @@
           "notifyHelp": "Chi viene informato quando le bozze sono pronte per la revisione. Le preferenze di notifica di ogni persona si applicano ancora.",
           "draftFolderNote": "Casi di test redatti automaticamente dal webhook {webhook}.",
           "draftFolderNoteCases": "Redatto dall'utente Sistema; ogni caso è collegato al problema da cui è stato redatto.",
-          "viewFolder": "Visualizza cartella"
+          "viewFolder": "Visualizza cartella",
+          "promptConfigNone": "Utilizza quello del template o del progetto",
+          "promptConfigHelp": "I prompt con cui questa regola genera i casi di test. Se nessuno è selezionato, viene utilizzata la configurazione del template, poi quella del progetto.",
+          "promptConfigUnavailableHelp": "Questa configurazione prompt è stata eliminata o disattivata. L'azione utilizza invece la configurazione del template o del progetto.",
+          "updatePromptConfigHelp": "I prompt con cui questa regola verifica i casi di test, indipendentemente dal loro template. Se nessuno è selezionato, viene utilizzata la configurazione di ogni template, poi quella del progetto."
         },
         "codeRepos": {
           "empty": "Nessun repository connesso per Impact Analysis. <link>Connettine uno</link> prima.",
@@ -1970,7 +1981,8 @@
           "overrideSaved": "Sovrascrittura della funzione salvata",
           "overrideCleared": "Funzione di override cancellata",
           "overrideError": "Impossibile salvare la sovrascrittura della funzionalità"
-        }
+        },
+        "templateConfigNote": "{count, plural, one {Il template {names} ha la sua propria configurazione prompt. Il lavoro AI sui suoi casi di test utilizza quella configurazione, non questa.} other {Questi template hanno le loro proprie configurazioni prompt: {names}. Il lavoro AI sui loro casi di test utilizza quelle configurazioni, non questa.}}"
       },
       "shares": {
         "title": "Gestisci le azioni",
@@ -5848,7 +5860,8 @@
           "confirmMessage": "Sei sicuro di voler eliminare <strong>{name}</strong>?",
           "warning": "Il campo Risultato verrà rimosso da tutti i modelli. Questa azione non può essere annullata."
         }
-      }
+      },
+      "promptConfigNone": "Nessuno (utilizza quella del progetto)"
     },
     "codeRepositories": {
       "title": "Repository di codice",
@@ -7192,7 +7205,7 @@
       "delete": {
         "title": "Elimina la configurazione del prompt",
         "confirmMessage": "Sei sicuro di voler eliminare <strong>{name}</strong>? I progetti che utilizzano questo prompt torneranno all'impostazione predefinita del sistema.",
-        "warning": "Questa azione non può essere annullata. Tutti i progetti che utilizzano questa configurazione torneranno alla configurazione predefinita del prompt."
+        "warning": "Questa azione non può essere annullata. Tutti i progetti che utilizzano questa configurazione ripristineranno la configurazione prompt predefinita. I template che la utilizzano useranno la configurazione prompt del loro progetto."
       },
       "llmColumn": "LLM",
       "mixedLlms": "{count, number} LLM",
@@ -8455,7 +8468,8 @@
       "isDefault": "## Predefinito\nSe selezionato, questo modello verrà selezionato automaticamente per i nuovi progetti o come predefinito per tutti i progetti se non è impostato alcun valore predefinito specifico per il progetto. Solo un modello può essere predefinito per tutti i progetti. Abilitando questa opzione, verranno disabilitati tutti gli altri modelli attualmente impostati come predefiniti.",
       "caseFields": "## Campi del caso\nSeleziona e ordina i campi personalizzati che saranno disponibili durante la creazione o la modifica dei casi di test utilizzando questo modello.\n\n- Aggiungi campi dal menu a tendina per includerli nel modello\n- Trascina e rilascia per riordinare i campi\n- L'ordine determina come i campi vengono visualizzati nei moduli\n- Solo i campi del caso abilitati sono disponibili per la selezione\n- I campi del caso definiscono la struttura e i dati acquisiti per i casi di test\n- L'interruttore a forma di scintille controlla se un campo inizia selezionato nella procedura guidata Genera casi di test; gli utenti possono comunque modificare la selezione lì",
       "resultFields": "## Campi dei risultati\nSeleziona e ordina i campi personalizzati che saranno disponibili quando aggiungi i risultati dei test utilizzando questo modello.\n\n- Aggiungi i campi dal menu a tendina per includerli nel modello\n- Trascina e rilascia per riordinare i campi\n- L'ordine determina come appaiono i campi quando inserisci i risultati dei test\n- Solo i campi dei risultati abilitati sono disponibili per la selezione\n- I campi dei risultati acquisiscono dati aggiuntivi specifici per gli esiti dell'esecuzione dei test",
-      "projects": "## Progetti associati\nSeleziona per quali progetti sarà disponibile questo modello. Se non viene selezionato alcun progetto, il modello sarà disponibile a livello globale. L'assegnazione di un modello a progetti specifici ne limita l'utilizzo solo a tali progetti."
+      "projects": "## Progetti associati\nSeleziona per quali progetti sarà disponibile questo modello. Se non viene selezionato alcun progetto, il modello sarà disponibile a livello globale. L'assegnazione di un modello a progetti specifici ne limita l'utilizzo solo a tali progetti.",
+      "promptConfig": "## Configurazione Prompt\nI prompt che l'AI utilizza quando crea o aggiorna i casi di test che utilizzano questo template.\n\n- La configurazione del template ha la priorità rispetto a quella del progetto.\n- Un'azione webhook può designare la sua propria configurazione, che ha la priorità rispetto a entrambe.\n- Se nessuna è selezionata, si applica la configurazione del progetto."
     },
     "llm": {
       "name": "## Nome dell'integrazione\nUn'etichetta descrittiva per questa integrazione LLM.\n\n- Utilizzato per identificarla in elenchi e impostazioni\n- Esempio: \"OpenAI GPT-4o\" o \"Ollama interno\"",
@@ -9983,7 +9997,6 @@
   "sharedSteps": {
     "filterPlaceholder": "Filtra i passaggi condivisi...",
     "noGroups": "Nessun passaggio condiviso trovato.",
-    "noTestCases": "Nessun caso di test utilizza questo gruppo di passaggi condiviso.",
     "selectGroupPrompt": "Seleziona un gruppo di passaggi condiviso per visualizzarne i passaggi.",
     "deleteTitle": "Eliminare il gruppo di passaggi condivisi?",
     "deleteDescription": "Vuoi davvero eliminare questo gruppo di passaggi condivisi? I passaggi verranno rimossi da tutti i casi di test che li utilizzano.",

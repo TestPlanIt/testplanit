@@ -27,6 +27,11 @@
     "selectMultiple": "Chọn nhiều mục...",
     "searchUsers": "Tìm kiếm người dùng...",
     "searchGroups": "Tìm kiếm nhóm...",
+    "searchTemplates": "Tìm kiếm mẫu...",
+    "searchCaseFields": "Tìm kiếm các trường trường hợp...",
+    "searchResultFields": "Tìm kiếm các trường kết quả...",
+    "searchMilestoneTypes": "Tìm kiếm các loại cột mốc...",
+    "searchVariants": "Tìm kiếm các biến thể...",
     "searchCases": "{count, plural, =0 {Tìm kiếm trường hợp} one {Tìm kiếm trường hợp #} other {Tìm kiếm trường hợp #}}",
     "searchProjects": "{count, plural, =0 {Tìm kiếm dự án} one {Tìm kiếm # dự án} other {Tìm kiếm # dự án}}",
     "searchRuns": "{count, plural, =0 {Chạy thử tìm kiếm} one {Chạy thử tìm kiếm #} other {Chạy thử tìm kiếm #}}",
@@ -461,7 +466,9 @@
       "hasCodePins": "Có Code Pin",
       "noCodePins": "Không có Code Pin",
       "hasSuggestion": "Đang chờ",
-      "noSuggestion": "Không có"
+      "noSuggestion": "Không có",
+      "promptConfig": "Cấu hình Lời nhắc",
+      "promptConfigUnavailable": "Cấu hình không khả dụng"
     },
     "filter": {
       "placeholder": "Bộ lọc {item}..."
@@ -1889,7 +1896,11 @@
           "notifyHelp": "Ai được thông báo khi các bản soạn thảo sẵn sàng để xem xét. Tùy chọn thông báo của mỗi người vẫn áp dụng.",
           "draftFolderNote": "Các trường hợp thử nghiệm được soạn thảo tự động bởi webhook {webhook}.",
           "draftFolderNoteCases": "Được soạn thảo bởi người dùng Hệ thống; mỗi trường hợp được liên kết với vấn đề mà nó được soạn thảo từ đó.",
-          "viewFolder": "Xem thư mục"
+          "viewFolder": "Xem thư mục",
+          "promptConfigNone": "Sử dụng cấu hình của mẫu hoặc dự án",
+          "promptConfigHelp": "Các lời nhắc mà quy tắc này tạo các trường hợp kiểm tra với. Nếu không chọn cái nào, cấu hình của mẫu được sử dụng, sau đó là cấu hình của dự án.",
+          "promptConfigUnavailableHelp": "Cấu hình lời nhắc này đã bị xóa hoặc bị vô hiệu hóa. Hành động sử dụng cấu hình của mẫu hoặc dự án thay thế.",
+          "updatePromptConfigHelp": "Các lời nhắc mà quy tắc này kiểm tra các trường hợp kiểm tra với, bất kể mẫu của chúng. Nếu không chọn cái nào, cấu hình của mỗi mẫu được sử dụng, sau đó là cấu hình của dự án."
         },
         "codeRepos": {
           "empty": "Không có kho lưu trữ nào được kết nối cho Phân tích ảnh hưởng. <link>Kết nối một</link> trước tiên.",
@@ -1970,7 +1981,8 @@
           "overrideSaved": "Tính năng ghi đè đã được lưu",
           "overrideCleared": "Tính năng ghi đè đã được xóa",
           "overrideError": "Không thể lưu cài đặt ghi đè tính năng."
-        }
+        },
+        "templateConfigNote": "{count, plural, one {Mẫu {names} có cấu hình lời nhắc riêng. Công việc AI trên các trường hợp kiểm tra của nó sử dụng cấu hình đó, không phải cấu hình này.} other {Các mẫu này có các cấu hình lời nhắc riêng: {names}. Công việc AI trên các trường hợp kiểm tra của chúng sử dụng các cấu hình đó, không phải cấu hình này.}}"
       },
       "shares": {
         "title": "Quản lý cổ phần",
@@ -5848,7 +5860,8 @@
           "confirmMessage": "Bạn có chắc chắn muốn xóa <strong>{name}</strong> không?",
           "warning": "Trường Kết quả sẽ bị xóa khỏi mọi Mẫu. Hành động này không thể hoàn tác."
         }
-      }
+      },
+      "promptConfigNone": "Không (sử dụng cấu hình của dự án)"
     },
     "codeRepositories": {
       "title": "Kho lưu trữ mã nguồn",
@@ -7192,7 +7205,7 @@
       "delete": {
         "title": "Xóa cấu hình nhắc nhở",
         "confirmMessage": "Bạn có chắc chắn muốn xóa <strong>{name}</strong>không? Các dự án sử dụng lời nhắc này sẽ quay lại cài đặt mặc định của hệ thống.",
-        "warning": "Thao tác này không thể hoàn tác. Tất cả các dự án sử dụng cấu hình này sẽ trở về cấu hình nhắc lệnh mặc định."
+        "warning": "Hành động này không thể được hoàn tác. Tất cả các dự án sử dụng cấu hình này sẽ quay trở lại cấu hình lời nhắc mặc định. Các mẫu sử dụng nó sẽ sử dụng cấu hình lời nhắc của dự án của chúng."
       },
       "llmColumn": "Thạc sĩ Luật",
       "mixedLlms": "{count, number} LLM",
@@ -8455,7 +8468,8 @@
       "isDefault": "## Mặc định\nNếu được chọn, mẫu này sẽ tự động được chọn cho các dự án mới hoặc làm mặc định cho tất cả các dự án nếu không có mẫu mặc định cụ thể nào được thiết lập cho dự án. Chỉ có một mẫu có thể là mặc định cho tất cả các dự án. Việc bật tùy chọn này sẽ vô hiệu hóa bất kỳ mẫu nào khác hiện đang được đặt làm mặc định.",
       "caseFields": "## Trường dữ liệu kiểm thử\nChọn và sắp xếp các trường tùy chỉnh sẽ có sẵn khi tạo hoặc chỉnh sửa trường hợp kiểm thử bằng mẫu này.\n\n- Thêm các trường từ menu thả xuống để đưa chúng vào mẫu\n- Kéo và thả để sắp xếp lại thứ tự các trường\n- Thứ tự xác định cách các trường hiển thị trong biểu mẫu\n- Chỉ các trường dữ liệu kiểm thử đã được kích hoạt mới có thể được chọn\n- Các trường dữ liệu kiểm thử xác định cấu trúc và dữ liệu được thu thập cho các trường hợp kiểm thử\n- Công cụ chuyển đổi hình ngôi sao kiểm soát việc một trường có được chọn sẵn trong trình hướng dẫn Tạo Trường hợp kiểm thử hay không; người dùng vẫn có thể thay đổi lựa chọn đó ở đó",
       "resultFields": "## Các trường kết quả\nChọn và sắp xếp các trường tùy chỉnh sẽ hiển thị khi thêm kết quả kiểm thử bằng mẫu này.\n\n- Thêm các trường từ menu thả xuống để đưa chúng vào mẫu\n- Kéo và thả để sắp xếp lại các trường\n- Thứ tự sẽ xác định cách các trường hiển thị khi nhập kết quả kiểm thử\n- Chỉ các trường kết quả được kích hoạt mới có thể được chọn\n- Các trường kết quả ghi lại dữ liệu bổ sung cụ thể cho kết quả thực thi kiểm thử",
-      "projects": "## Các Dự Án Liên Kết\nChọn các dự án mà mẫu này sẽ khả dụng. Nếu không có dự án nào được chọn, mẫu sẽ khả dụng trên toàn cầu. Việc gán mẫu cho các dự án cụ thể sẽ giới hạn việc sử dụng mẫu chỉ trong các dự án đó."
+      "projects": "## Các Dự Án Liên Kết\nChọn các dự án mà mẫu này sẽ khả dụng. Nếu không có dự án nào được chọn, mẫu sẽ khả dụng trên toàn cầu. Việc gán mẫu cho các dự án cụ thể sẽ giới hạn việc sử dụng mẫu chỉ trong các dự án đó.",
+      "promptConfig": "## Cấu hình Lời nhắc\nCác lời nhắc mà AI sử dụng khi nó tạo hoặc cập nhật các trường hợp kiểm tra sử dụng mẫu này.\n\n- Cấu hình của mẫu được sử dụng trước cấu hình của dự án.\n- Một hành động webhook có thể đặt tên cho cấu hình riêng của nó, được sử dụng trước cả hai.\n- Nếu không có lựa chọn nào, cấu hình của dự án sẽ được áp dụng."
     },
     "llm": {
       "name": "## Tên tích hợp\nNhãn mô tả cho tích hợp LLM này.\n\n- Được sử dụng để xác định nó trong danh sách và cài đặt\n- Ví dụ: \"OpenAI GPT-4o\" hoặc \"Ollama nội bộ\"",
@@ -9983,7 +9997,6 @@
   "sharedSteps": {
     "filterPlaceholder": "Lọc các bước được chia sẻ...",
     "noGroups": "Không tìm thấy bước nào được chia sẻ.",
-    "noTestCases": "Không có trường hợp kiểm thử nào sử dụng nhóm bước chung này.",
     "selectGroupPrompt": "Chọn một nhóm bước chung để xem các bước trong nhóm đó.",
     "deleteTitle": "Xóa nhóm bước dùng chung?",
     "deleteDescription": "Bạn có chắc chắn muốn xóa nhóm bước dùng chung này không? Các bước sẽ bị xóa khỏi tất cả các trường hợp kiểm thử sử dụng chúng.",

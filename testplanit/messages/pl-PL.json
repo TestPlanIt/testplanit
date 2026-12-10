@@ -27,6 +27,11 @@
     "selectMultiple": "Wybierz wiele...",
     "searchUsers": "Wyszukaj użytkowników...",
     "searchGroups": "Wyszukaj grupy...",
+    "searchTemplates": "Szukaj szablonów...",
+    "searchCaseFields": "Szukaj pól przypadku...",
+    "searchResultFields": "Szukaj pól wyniku...",
+    "searchMilestoneTypes": "Szukaj typów kamieni milowych...",
+    "searchVariants": "Szukaj wariantów...",
     "searchCases": "{count, plural, =0 {Wyszukaj przypadki} one {Wyszukaj # przypadek} few {Wyszukaj # przypadki} other {Wyszukaj # przypadków}}",
     "searchProjects": "{count, plural, =0 {Wyszukaj projekty} one {Wyszukaj # projekt} many {Wyszukaj # projektów} other {Wyszukaj # projekty}}",
     "searchRuns": "{count, plural, =0 {Wyszukaj przebiegi testowe} one {Wyszukaj # przebieg testowy} many {Wyszukaj # przebiegów testowych} other {Wyszukaj # przebiegi testowe}}",
@@ -461,7 +466,9 @@
       "hasCodePins": "Posiada Code Piny",
       "noCodePins": "Brak Code Pinów",
       "hasSuggestion": "Oczekiwanie",
-      "noSuggestion": "Brak"
+      "noSuggestion": "Brak",
+      "promptConfig": "Konfiguracja podpowiedzi",
+      "promptConfigUnavailable": "Niedostępna konfiguracja"
     },
     "filter": {
       "placeholder": "Filtr {item}..."
@@ -1889,7 +1896,11 @@
           "notifyHelp": "Kto jest powiadamiany, gdy szkice są gotowe do przeglądu. Preferencje powiadomień każdej osoby nadal mają zastosowanie.",
           "draftFolderNote": "Przypadki testowe opracowane automatycznie przez webhook {webhook}.",
           "draftFolderNoteCases": "Opracowane przez użytkownika System; każdy przypadek jest powiązany z problemem, z którego został opracowany.",
-          "viewFolder": "Wyświetl folder"
+          "viewFolder": "Wyświetl folder",
+          "promptConfigNone": "Użyj szablonu lub projektu",
+          "promptConfigHelp": "Podpowiedzi, z którymi ta reguła generuje przypadki testowe. Jeśli nic nie wybrano, używana jest konfiguracja szablonu, a następnie projektu.",
+          "promptConfigUnavailableHelp": "Ta konfiguracja podpowiedzi została usunięta lub dezaktywowana. Akcja zamiast tego używa konfiguracji szablonu lub projektu.",
+          "updatePromptConfigHelp": "Podpowiedzi, z którymi ta reguła sprawdza przypadki testowe, niezależnie od ich szablonu. Jeśli nic nie wybrano, używana jest konfiguracja każdego szablonu, a następnie projektu."
         },
         "codeRepos": {
           "empty": "Żadne repozytoria nie są podłączone do Impact Analysis. <link>Najpierw połącz jedno</link>.",
@@ -1970,7 +1981,8 @@
           "overrideSaved": "Zapisano nadpisanie funkcji",
           "overrideCleared": "Nadpisanie funkcji zostało usunięte",
           "overrideError": "Nie udało się zapisać nadpisania funkcji"
-        }
+        },
+        "templateConfigNote": "{count, plural, one {Szablon {names} ma własną konfigurację podpowiedzi. Prace AI na jego przypadkach testowych używają tej konfiguracji, a nie tej.} few {Te szablony mają własne konfiguracje podpowiedzi: {names}. Prace AI na ich przypadkach testowych używają tych konfiguracji, a nie tej.} many {Te szablony mają własne konfiguracje podpowiedzi: {names}. Prace AI na ich przypadkach testowych używają tych konfiguracji, a nie tej.} other {Te szablony mają własne konfiguracje podpowiedzi: {names}. Prace AI na ich przypadkach testowych używają tych konfiguracji, a nie tej.}}"
       },
       "shares": {
         "title": "Zarządzaj udziałami",
@@ -5848,7 +5860,8 @@
           "confirmMessage": "Czy na pewno chcesz usunąć <strong>{name}</strong>?",
           "warning": "Pole wyniku zostanie usunięte ze wszystkich szablonów. Tej czynności nie można cofnąć."
         }
-      }
+      },
+      "promptConfigNone": "Brak (użyj projektu)"
     },
     "codeRepositories": {
       "title": "Repozytoria kodu",
@@ -7192,7 +7205,7 @@
       "delete": {
         "title": "Usuń konfigurację monitu",
         "confirmMessage": "Czy na pewno chcesz usunąć <strong>{name}</strong>? Projekty korzystające z tego monitu powrócą do ustawień domyślnych systemu.",
-        "warning": "Tej czynności nie można cofnąć. Wszystkie projekty korzystające z tej konfiguracji powrócą do domyślnej konfiguracji monitu."
+        "warning": "Ta akcja nie może być cofnięta. Wszystkie projekty używające tej konfiguracji powrócą do domyślnej konfiguracji podpowiedzi. Szablony jej używające będą używać konfiguracji podpowiedzi swoich projektów."
       },
       "llmColumn": "Magister prawa",
       "mixedLlms": "{count, number} LLM-y",
@@ -8455,7 +8468,8 @@
       "isDefault": "## Domyślny\nJeśli zaznaczysz tę opcję, ten szablon będzie automatycznie wybierany dla nowych projektów lub jako domyślny dla wszystkich projektów, jeśli nie zostanie ustawiony żaden szablon domyślny dla danego projektu. Tylko jeden szablon może być domyślny we wszystkich projektach. Włączenie tej opcji wyłączy wszystkie inne szablony ustawione jako domyślne.",
       "caseFields": "## Pola przypadków\nWybierz i uporządkuj pola niestandardowe, które będą dostępne podczas tworzenia lub edytowania przypadków testowych przy użyciu tego szablonu.\n\n— Dodaj pola z listy rozwijanej, aby uwzględnić je w szablonie\n— Przeciągnij i upuść, aby zmienić kolejność pól\n— Kolejność określa sposób wyświetlania pól w formularzach\n— Dostępne są do wyboru tylko włączone pola przypadków\n— Pola przypadków definiują strukturę i dane przechwytywane dla przypadków testowych\n— Przełącznik z ikoną iskierek określa, czy pole jest domyślnie zaznaczone w kreatorze generowania przypadków testowych; użytkownicy mogą nadal zmienić ten wybór w kreatorze",
       "resultFields": "## Pola wyników\nWybierz i uporządkuj pola niestandardowe, które będą dostępne podczas dodawania wyników testów za pomocą tego szablonu.\n\n— Dodaj pola z listy rozwijanej, aby uwzględnić je w szablonie\n— Przeciągnij i upuść, aby zmienić kolejność pól\n— Kolejność określa sposób wyświetlania pól podczas wprowadzania wyników testów\n— Dostępne do wyboru są tylko włączone pola wyników\n— Pola wyników przechwytują dodatkowe dane specyficzne dla wyników wykonania testu",
-      "projects": "## Powiązane projekty\nWybierz projekty, dla których ten szablon będzie dostępny. Jeśli nie wybrano żadnych projektów, szablon będzie dostępny globalnie. Przypisanie szablonu do konkretnych projektów ogranicza jego użycie tylko do tych projektów."
+      "projects": "## Powiązane projekty\nWybierz projekty, dla których ten szablon będzie dostępny. Jeśli nie wybrano żadnych projektów, szablon będzie dostępny globalnie. Przypisanie szablonu do konkretnych projektów ogranicza jego użycie tylko do tych projektów.",
+      "promptConfig": "## Konfiguracja podpowiedzi\nPodpowiedzi, które AI wykorzystuje podczas tworzenia lub aktualizowania przypadków testowych używających tego szablonu.\n\n- Konfiguracja szablonu jest używana przed konfiguracją projektu.\n- Akcja webhook może mieć własną konfigurację, która jest używana przed obydwiema.\n- Jeśli nic nie jest wybrane, stosowana jest konfiguracja projektu."
     },
     "llm": {
       "name": "## Nazwa integracji\nOpisowa etykieta tej integracji LLM.\n\n— używana do identyfikacji na listach i w ustawieniach\n— przykład: „OpenAI GPT-4o” lub „Internal Ollama”",
@@ -9983,7 +9997,6 @@
   "sharedSteps": {
     "filterPlaceholder": "Filtruj udostępnione kroki...",
     "noGroups": "Nie znaleziono żadnych wspólnych kroków.",
-    "noTestCases": "Żaden przypadek testowy nie wykorzystuje tej współdzielonej grupy kroków.",
     "selectGroupPrompt": "Wybierz udostępnioną grupę kroków, aby wyświetlić jej kroki.",
     "deleteTitle": "Usunąć współdzieloną grupę kroków?",
     "deleteDescription": "Czy na pewno chcesz usunąć tę współdzieloną grupę kroków? Kroki zostaną usunięte ze wszystkich przypadków testowych, które z nich korzystają.",

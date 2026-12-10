@@ -27,6 +27,11 @@
     "selectMultiple": "Vybrat více...",
     "searchUsers": "Hledat uživatele...",
     "searchGroups": "Hledat skupiny...",
+    "searchTemplates": "Vyhledávání šablon...",
+    "searchCaseFields": "Vyhledávání polí případu...",
+    "searchResultFields": "Vyhledávání polí výsledku...",
+    "searchMilestoneTypes": "Vyhledávání typů milníků...",
+    "searchVariants": "Vyhledávání variant...",
     "searchCases": "{count, plural, =0 {Hledat případy} one {Hledat # případ} few {Hledat # případy} many {Hledat # případu} other {Hledat # případů}}",
     "searchProjects": "{count, plural, =0 {Hledat projekty} one {Hledat # projekt} few {Hledat # projekty} many {Hledat # projektu} other {Hledat # projektů}}",
     "searchRuns": "{count, plural, =0 {Hledat testovací běhy} one {Hledat # testovací běh} few {Hledat # testovací běhy} many {Hledat # testovacího běhu} other {Hledat # testovacích běhů}}",
@@ -461,7 +466,9 @@
       "hasCodePins": "Má kódové piny",
       "noCodePins": "Bez kódových pinů",
       "hasSuggestion": "Čekání",
-      "noSuggestion": "Žádný"
+      "noSuggestion": "Žádný",
+      "promptConfig": "Konfigurace promptu",
+      "promptConfigUnavailable": "Nedostupná konfigurace"
     },
     "filter": {
       "placeholder": "Filtrovat {item}..."
@@ -1889,7 +1896,11 @@
           "notifyHelp": "Kdo je informován, když jsou návrhy připraveny ke kontrole. Preference oznámení každé osoby se stále uplatňují.",
           "draftFolderNote": "Testovací případy automaticky navržené webhookem {webhook}.",
           "draftFolderNoteCases": "Navrženo uživatelem System; každý případ je propojen s problémem, ze kterého byl navržen.",
-          "viewFolder": "Zobrazit složku"
+          "viewFolder": "Zobrazit složku",
+          "promptConfigNone": "Použít šablonu nebo projekt",
+          "promptConfigHelp": "Prompty, které toto pravidlo používá pro generování testovacích případů. Pokud není vybrána žádná, použije se konfigurace šablony, poté konfigurace projektu.",
+          "promptConfigUnavailableHelp": "Tato konfigurace promptu byla smazána nebo deaktivována. Akce místo toho používá konfiguraci šablony nebo projektu.",
+          "updatePromptConfigHelp": "Prompty, které toto pravidlo používá pro kontrolu testovacích případů bez ohledu na jejich šablonu. Pokud není vybrána žádná, použije se konfigurace každé šablony, poté konfigurace projektu."
         },
         "codeRepos": {
           "empty": "Pro analýzu dopadu není připojeno žádné úložiště. Nejprve <link>připojte nějaký</link>.",
@@ -1970,7 +1981,8 @@
           "overrideSaved": "Přepsání funkce uloženo",
           "overrideCleared": "Přepsání funkce zrušeno",
           "overrideError": "Nepodařilo se uložit přepsání funkce"
-        }
+        },
+        "templateConfigNote": "{count, plural, one {Šablona {names} má vlastní konfiguraci promptu. Práce AI s jejími testovacími případy používá tuto konfiguraci, nikoli tuto.} few {Tyto šablony mají vlastní konfigurace promptu: {names}. Práce AI s jejich testovacími případy používá ty konfigurace, nikoli tuto.} many {Tyto šablony mají vlastní konfigurace promptu: {names}. Práce AI s jejich testovacími případy používá ty konfigurace, nikoli tuto.} other {Tyto šablony mají vlastní konfigurace promptu: {names}. Práce AI s jejich testovacími případy používá ty konfigurace, nikoli tuto.}}"
       },
       "shares": {
         "title": "Spravovat sdílení",
@@ -5848,7 +5860,8 @@
           "confirmMessage": "Opravdu chcete odstranit <strong>{name}</strong>?",
           "warning": "Pole výsledku bude odstraněno ze všech šablon. Tuto akci nelze vrátit zpět."
         }
-      }
+      },
+      "promptConfigNone": "Žádné (použít konfigurace projektu)"
     },
     "codeRepositories": {
       "title": "Úložiště kódu",
@@ -7192,7 +7205,7 @@
       "delete": {
         "title": "Odstranit konfiguraci promptu",
         "confirmMessage": "Opravdu chcete odstranit <strong>{name}</strong>? Projekty používající tento prompt se vrátí k výchozímu systémovému nastavení.",
-        "warning": "Tuto akci nelze vrátit zpět. Všechny projekty používající tuto konfiguraci se vrátí k výchozí konfiguraci promptu."
+        "warning": "Tuto akci nelze vrátit zpět. Všechny projekty používající tuto konfiguraci se vrátí na výchozí konfiguraci promptu. Šablony ji používající budou používat konfiguraci svého projektu."
       },
       "llmColumn": "LLM",
       "mixedLlms": "{count, number} LLM",
@@ -8455,7 +8468,8 @@
       "isDefault": "## Výchozí\nPokud je zaškrtnuto, bude tato šablona automaticky vybrána pro nové projekty nebo jako výchozí pro všechny projekty, pokud není nastavena specifická výchozí šablona pro daný projekt. Výchozí šablonou napříč všemi projekty může být pouze jedna. Povolením této volby se deaktivuje jakákoli jiná šablona aktuálně nastavená jako výchozí.",
       "caseFields": "## Pole případů\nVyberte a seřaďte vlastní pole, která budou dostupná při vytváření nebo úpravě testovacích případů pomocí této šablony.\n\n- Přidejte pole z rozevírací nabídky, aby byla zahrnuta do šablony\n- Přetažením myší změníte pořadí polí\n- Pořadí určuje, jak se pole zobrazují ve formulářích\n- K výběru jsou k dispozici pouze povolená pole případů\n- Pole případů definují strukturu a data zaznamenávaná pro testovací případy\n- Přepínač s hvězdičkami určuje, zda je pole na začátku vybráno v průvodci Generovat testovací případy; uživatelé zde výběr mohou stále změnit",
       "resultFields": "## Pole výsledků\nVyberte a seřaďte vlastní pole, která budou k dispozici při přidávání výsledků testů pomocí této šablony.\n\n- Přidejte pole z rozevírací nabídky, chcete-li je zahrnout do šablony\n- Přetažením změníte pořadí polí\n- Pořadí určuje, jak se pole zobrazí při zadávání výsledků testů\n- K výběru jsou k dispozici pouze povolená pole výsledků\n- Pole výsledků zaznamenávají doplňkové údaje specifické pro výsledky provedení testů",
-      "projects": "## Přidružené projekty\nVyberte, pro které projekty bude tato šablona k dispozici. Pokud nejsou vybrány žádné projekty, bude šablona k dispozici globálně. Přiřazení šablony ke konkrétním projektům omezí její použití pouze na tyto projekty."
+      "projects": "## Přidružené projekty\nVyberte, pro které projekty bude tato šablona k dispozici. Pokud nejsou vybrány žádné projekty, bude šablona k dispozici globálně. Přiřazení šablony ke konkrétním projektům omezí její použití pouze na tyto projekty.",
+      "promptConfig": "## Konfigurace promptu\nPrompty, které AI používá při vytváření nebo aktualizaci testovacích případů, které používají tuto šablonu.\n\n- Konfigurace šablony se používá před konfigurací projektu.\n- Akce webhooku může pojmenovat vlastní konfiguraci, která se používá před oběma.\n- Pokud není vybrána žádná, platí konfigurace projektu."
     },
     "llm": {
       "name": "## Název integrace\nPopisný název této integrace LLM.\n\n- Používá se k identifikaci v seznamech a nastavení\n- Příklad: „OpenAI GPT-4o“ nebo „Interní Ollama“",
@@ -9983,7 +9997,6 @@
   "sharedSteps": {
     "filterPlaceholder": "Filtrovat sdílené kroky...",
     "noGroups": "Nebyly nalezeny žádné sdílené kroky.",
-    "noTestCases": "Žádné testovací případy nepoužívají tuto skupinu sdílených kroků.",
     "selectGroupPrompt": "Vyberte skupinu sdílených kroků a zobrazte její kroky.",
     "deleteTitle": "Odstranit skupinu sdílených kroků?",
     "deleteDescription": "Opravdu chcete odstranit tuto skupinu sdílených kroků? Kroky budou odstraněny ze všech testovacích případů, které je používají.",

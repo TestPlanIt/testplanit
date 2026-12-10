@@ -27,6 +27,11 @@
     "selectMultiple": "Birden fazla seçenek seçin...",
     "searchUsers": "Kullanıcıları ara...",
     "searchGroups": "Grupları arayın...",
+    "searchTemplates": "Şablonları ara...",
+    "searchCaseFields": "Durum alanlarını ara...",
+    "searchResultFields": "Sonuç alanlarını ara...",
+    "searchMilestoneTypes": "Kilometre taşı türlerini ara...",
+    "searchVariants": "Varyantları ara...",
     "searchCases": "{count, plural, =0 {Vaka arama} one {# vaka ara} other {# vaka ara}}",
     "searchProjects": "{count, plural, =0 {Projeleri ara} one {# proje ara} other {# proje ara}}",
     "searchRuns": "{count, plural, =0 {Test çalıştırmalarını ara} one {# test çalıştırmasını ara} other {# test çalıştırmasını ara}}",
@@ -461,7 +466,9 @@
       "hasCodePins": "Kod Pinleri Var",
       "noCodePins": "Kod Pinleri Yok",
       "hasSuggestion": "Bekleniyor",
-      "noSuggestion": "Yok"
+      "noSuggestion": "Yok",
+      "promptConfig": "İstem Yapılandırması",
+      "promptConfigUnavailable": "Kullanılamayan yapılandırma"
     },
     "filter": {
       "placeholder": "Filtre {item}..."
@@ -1889,7 +1896,11 @@
           "notifyHelp": "Taslaklar incelemeye hazır olduğunda kime bildirilir. Her kişinin bildirim tercihleri hâlâ geçerlidir.",
           "draftFolderNote": "{webhook} web kancası tarafından otomatik olarak oluşturulan test senaryoları.",
           "draftFolderNoteCases": "Sistem kullanıcısı tarafından oluşturulan taslak; her vaka, oluşturulduğu soruna bağlıdır.",
-          "viewFolder": "Klasörü görüntüle"
+          "viewFolder": "Klasörü görüntüle",
+          "promptConfigNone": "Şablonun veya projenin yapılandırmasını kullanın",
+          "promptConfigHelp": "Bu kuralın test çalışmalarını oluşturduğu istemler. Hiçbir seçim yapılmazsa, şablonun yapılandırması kullanılır, ardından projenin yapılandırması kullanılır.",
+          "promptConfigUnavailableHelp": "Bu istem yapılandırması silindi veya devre dışı bırakıldı. İşlem bunun yerine şablonun veya projenin yapılandırmasını kullanır.",
+          "updatePromptConfigHelp": "Bu kuralın test çalışmalarını kontrol ettiği istemler, ne olursa olsun şablonlarından. Hiçbir seçim yapılmazsa, her şablonun yapılandırması kullanılır, ardından projenin yapılandırması kullanılır."
         },
         "codeRepos": {
           "empty": "Etki Analizi için hiçbir depo bağlı değil. Önce <link>bir tane bağlayın</link>.",
@@ -1970,7 +1981,8 @@
           "overrideSaved": "Özellik geçersiz kılma kaydedildi",
           "overrideCleared": "Özellik geçersiz kılma işlemi temizlendi",
           "overrideError": "Özellik geçersiz kılma kaydedilemedi."
-        }
+        },
+        "templateConfigNote": "{count, plural, one {Şablon {names} kendi istem yapılandırmasına sahiptir. AI çalışması test çalışmaları üzerinde bu yapılandırmayı kullanır, bunu değil.} other {Bu şablonlar kendi istem yapılandırmalarına sahiptir: {names}. AI çalışması test çalışmaları üzerinde bu yapılandırmaları kullanır, bunu değil.}}"
       },
       "shares": {
         "title": "Hisseleri Yönet",
@@ -5848,7 +5860,8 @@
           "confirmMessage": "<strong>{name}</strong> öğelerini silmek istediğinizden emin misiniz?",
           "warning": "Sonuç alanı tüm şablonlardan kaldırılacaktır. Bu işlem geri alınamaz."
         }
-      }
+      },
+      "promptConfigNone": "Yok (projenin yapılandırmasını kullanın)"
     },
     "codeRepositories": {
       "title": "Kod Depoları",
@@ -7192,7 +7205,7 @@
       "delete": {
         "title": "İstemi Yapılandırmasını Sil",
         "confirmMessage": "<strong>{name}</strong>öğelerini silmek istediğinizden emin misiniz? Bu uyarıyı kullanan projeler sistem varsayılan ayarlarına geri dönecektir.",
-        "warning": "Bu işlem geri alınamaz. Bu yapılandırmayı kullanan tüm projeler varsayılan komut istemi yapılandırmasına geri dönecektir."
+        "warning": "Bu işlem geri alınamaz. Bu yapılandırmayı kullanan tüm projeler varsayılan istem yapılandırmasına geri döner. Bunu kullanan şablonlar projesinin istem yapılandırmasını kullanır."
       },
       "llmColumn": "LLM",
       "mixedLlms": "{count, number} LLM'ler",
@@ -8455,7 +8468,8 @@
       "isDefault": "## Varsayılan\nİşaretlenirse, bu şablon yeni projeler için otomatik olarak seçilir veya projeye özgü bir varsayılan ayarlanmamışsa tüm projeler için varsayılan olarak seçilir. Tüm projelerde yalnızca bir şablon varsayılan olabilir. Bunu etkinleştirmek, şu anda varsayılan olarak ayarlanmış diğer tüm şablonları devre dışı bırakacaktır.",
       "caseFields": "## Durum Alanları\nBu şablonu kullanarak test durumları oluştururken veya düzenlerken kullanılabilir olacak özel alanları seçin ve sıralayın.\n\n- Şablona dahil etmek için açılır menüden alanlar ekleyin\n- Alanların sırasını değiştirmek için sürükleyip bırakın\n- Sıra, alanların formlarda nasıl görüneceğini belirler\n- Yalnızca etkinleştirilmiş durum alanları seçilebilir\n- Durum alanları, test durumları için yakalanan yapıyı ve verileri tanımlar\n- Işıltı düğmesi, bir alanın Test Durumları Oluştur sihirbazında başlangıçta seçili olup olmadığını kontrol eder; kullanıcılar seçimi orada yine de değiştirebilir",
       "resultFields": "## Sonuç Alanları\nBu şablonu kullanarak test sonuçları eklerken kullanılabilir olacak özel alanları seçin ve sıralayın.\n\n- Şablona dahil etmek için açılır menüden alanlar ekleyin\n- Alanların sırasını değiştirmek için sürükleyip bırakın\n- Sıra, test sonuçları girilirken alanların nasıl görüneceğini belirler\n- Yalnızca etkinleştirilmiş sonuç alanları seçilebilir\n- Sonuç alanları, test yürütme sonuçlarına özgü ek verileri yakalar",
-      "projects": "## İlişkili Projeler\nBu şablonun hangi projelerde kullanılabileceğini seçin. Hiçbir proje seçilmezse, şablon global olarak kullanılabilir. Bir şablonu belirli projelere atamak, kullanımını yalnızca bu projelerle sınırlandırır."
+      "projects": "## İlişkili Projeler\nBu şablonun hangi projelerde kullanılabileceğini seçin. Hiçbir proje seçilmezse, şablon global olarak kullanılabilir. Bir şablonu belirli projelere atamak, kullanımını yalnızca bu projelerle sınırlandırır.",
+      "promptConfig": "## İstem Yapılandırması\nAI bu şablonu kullanan test çalışmaları oluştururken veya güncelleştirirken kullandığı istemler.\n\n- Şablonun yapılandırması projenin yapılandırmasından önce kullanılır.\n- Bir webhook eylemi kendi yapılandırmasını adlandırabilir; bu, her ikisinden de önce kullanılır.\n- Hiçbir seçim yapılmazsa, projenin yapılandırması uygulanır."
     },
     "llm": {
       "name": "## Entegrasyon Adı\nBu LLM entegrasyonu için açıklayıcı bir etiket.\n\n- Listelerde ve ayarlarda tanımlamak için kullanılır\n- Örnek: \"OpenAI GPT-4o\" veya \"Dahili Ollama\"",
@@ -9983,7 +9997,6 @@
   "sharedSteps": {
     "filterPlaceholder": "Paylaşılan adımları filtrele...",
     "noGroups": "Ortak adım bulunamadı.",
-    "noTestCases": "Hiçbir test senaryosu bu paylaşılan adım grubunu kullanmaz.",
     "selectGroupPrompt": "Paylaşılan bir adım grubunu seçerek o grubun adımlarını görüntüleyebilirsiniz.",
     "deleteTitle": "Paylaşılan Adım Grubunu Sil?",
     "deleteDescription": "Bu paylaşılan adım grubunu silmek istediğinizden emin misiniz? Bu adımlar, onları kullanan tüm test senaryolarından kaldırılacaktır.",

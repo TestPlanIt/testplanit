@@ -27,6 +27,11 @@
     "selectMultiple": "Seleccionar múltiples...",
     "searchUsers": "Buscar usuarios...",
     "searchGroups": "Buscar grupos...",
+    "searchTemplates": "Buscar plantillas...",
+    "searchCaseFields": "Buscar campos de caso...",
+    "searchResultFields": "Buscar campos de resultado...",
+    "searchMilestoneTypes": "Buscar tipos de hito...",
+    "searchVariants": "Buscar variantes...",
     "searchCases": "{count, plural, =0 {Buscar casos} one {Buscar # caso} other {Buscar # casos}}",
     "searchProjects": "{count, plural, =0 {Buscar proyectos} one {Buscar # proyecto} other {Buscar # proyectos}}",
     "searchRuns": "{count, plural, =0 {Buscar ejecuciones de prueba} one {Buscar # ejecución de prueba} other {Buscar # ejecuciones de prueba}}",
@@ -461,7 +466,9 @@
       "hasCodePins": "Has Code Pins",
       "noCodePins": "No Code Pins",
       "hasSuggestion": "Esperando",
-      "noSuggestion": "Ninguno"
+      "noSuggestion": "Ninguno",
+      "promptConfig": "Configuración de Prompt",
+      "promptConfigUnavailable": "Configuración no disponible"
     },
     "filter": {
       "placeholder": "Filtrar {item}..."
@@ -1889,7 +1896,11 @@
           "notifyHelp": "Quién es notificado cuando los borradores están listos para revisar. Las preferencias de notificación de cada persona aún se aplican.",
           "draftFolderNote": "Casos de prueba elaborados automáticamente por el webhook {webhook}.",
           "draftFolderNoteCases": "Elaborado por el usuario del sistema; cada caso está vinculado al problema del que se elaboró.",
-          "viewFolder": "Ver carpeta"
+          "viewFolder": "Ver carpeta",
+          "promptConfigNone": "Usar la del template o la del proyecto",
+          "promptConfigHelp": "Los prompts con los que esta regla genera casos de prueba. Si no se elige ninguno, se utiliza la configuración del template, luego la del proyecto.",
+          "promptConfigUnavailableHelp": "Esta configuración de prompt fue eliminada o desactivada. La acción utiliza en su lugar la configuración del template o del proyecto.",
+          "updatePromptConfigHelp": "Los prompts con los que esta regla verifica casos de prueba, independientemente de su template. Si no se elige ninguno, se utiliza la configuración de cada template, luego la del proyecto."
         },
         "codeRepos": {
           "empty": "No hay repositorios conectados para Impact Analysis. <link>Conecte uno</link> primero.",
@@ -1970,7 +1981,8 @@
           "overrideSaved": "Anulación de función guardada",
           "overrideCleared": "Anulación de función borrada",
           "overrideError": "No se pudo guardar la anulación de la función."
-        }
+        },
+        "templateConfigNote": "{count, plural, one {El template {names} tiene su propia configuración de prompt. El trabajo de IA en sus casos de prueba utiliza esa configuración, no esta.} other {Estos templates tienen sus propias configuraciones de prompt: {names}. El trabajo de IA en sus casos de prueba utiliza esas configuraciones, no esta.}}"
       },
       "shares": {
         "title": "Administrar acciones",
@@ -5848,7 +5860,8 @@
           "confirmMessage": "¿Confirma que quiere borrar <strong>{name}</strong>?",
           "warning": "El campo de resultado se eliminará de cualquier plantilla. Esta acción no se puede deshacer."
         }
-      }
+      },
+      "promptConfigNone": "Ninguno (usar la del proyecto)"
     },
     "codeRepositories": {
       "title": "Repositorios de código",
@@ -7192,7 +7205,7 @@
       "delete": {
         "title": "Eliminar configuración del mensaje",
         "confirmMessage": "¿Seguro que desea eliminar <strong>{name}</strong>? Los proyectos que usen este mensaje volverán a la configuración predeterminada del sistema.",
-        "warning": "Esta acción no se puede deshacer. Todos los proyectos que utilicen esta configuración volverán a la configuración de solicitud predeterminada."
+        "warning": "Esta acción no se puede deshacer. Todos los proyectos que utilizan esta configuración volverán a la configuración de prompt predeterminada. Los templates que la utilizan usarán la configuración de prompt del proyecto."
       },
       "llmColumn": "Máster en Derecho",
       "mixedLlms": "{count, number} LLM",
@@ -8455,7 +8468,8 @@
       "isDefault": "## Predeterminado\nSi está marcado, esta plantilla se seleccionará automáticamente para nuevos proyectos o como valor predeterminado para todos los proyectos si no se establece ningún valor predeterminado específico del proyecto. Sólo una plantilla puede ser la predeterminada en todos los proyectos. Habilitar esto deshabilitará cualquier otra plantilla configurada como predeterminada.",
       "caseFields": "## Campos de caso\nSeleccione y ordene los campos personalizados que estarán disponibles al crear o editar casos de prueba con esta plantilla.\n\n- Agregue campos del menú desplegable para incluirlos en la plantilla\n- Arrastre y suelte para reordenar los campos\n- El orden determina cómo aparecen los campos en los formularios\n- Solo los campos de caso habilitados están disponibles para su selección\n- Los campos de caso definen la estructura y los datos que se capturan para los casos de prueba\n- El interruptor de destellos controla si un campo comienza seleccionado en el asistente de generación de casos de prueba; los usuarios aún pueden cambiar la selección allí",
       "resultFields": "## Campos de resultados\nSeleccione y ordene los campos personalizados que estarán disponibles al agregar resultados de pruebas con esta plantilla.\n\n- Agregue campos del menú desplegable para incluirlos en la plantilla.\n- Arrastre y suelte para reordenar los campos.\n- El orden determina cómo aparecen los campos al ingresar los resultados de las pruebas.\n- Solo los campos de resultados habilitados están disponibles para su selección.\n- Los campos de resultados capturan datos adicionales específicos de los resultados de la ejecución de las pruebas.",
-      "projects": "## Proyectos asociados\nSeleccione para qué proyectos estará disponible esta plantilla. Si no hay proyectos seleccionados, la plantilla estará disponible globalmente. Asignando una plantilla a proyectos específicos restringe su uso a sólo esos proyectos."
+      "projects": "## Proyectos asociados\nSeleccione para qué proyectos estará disponible esta plantilla. Si no hay proyectos seleccionados, la plantilla estará disponible globalmente. Asignando una plantilla a proyectos específicos restringe su uso a sólo esos proyectos.",
+      "promptConfig": "## Configuración de Prompt\nLos prompts que utiliza la IA cuando crea o actualiza casos de prueba que utilizan este template.\n\n- Se utiliza la configuración del template antes que la del proyecto.\n- Una acción de webhook puede nombrar su propia configuración, que se utiliza antes que ambas.\n- Si no se selecciona ninguna, se aplica la configuración del proyecto."
     },
     "llm": {
       "name": "## Nombre de la integración\nUna etiqueta descriptiva para esta integración LLM.\n\n- Se utiliza para identificarla en listas y configuraciones\n- Ejemplo: \"OpenAI GPT-4o\" o \"Internal Ollama\"",
@@ -9983,7 +9997,6 @@
   "sharedSteps": {
     "filterPlaceholder": "Filtrar pasos compartidos...",
     "noGroups": "No se han encontrado pasos compartidos.",
-    "noTestCases": "Ningún caso de prueba utiliza este grupo de pasos compartidos.",
     "selectGroupPrompt": "Seleccione un grupo de pasos compartidos para ver sus pasos.",
     "deleteTitle": "¿Eliminar grupo de pasos compartidos?",
     "deleteDescription": "¿Está seguro que desea eliminar este grupo de pasos compartidos? Los pasos se eliminarán de todos los casos de prueba que los usen.",

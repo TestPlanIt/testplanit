@@ -27,6 +27,11 @@
     "selectMultiple": "Sélectionnez plusieurs...",
     "searchUsers": "Recherche d'utilisateurs...",
     "searchGroups": "Rechercher des groupes...",
+    "searchTemplates": "Rechercher des modèles...",
+    "searchCaseFields": "Rechercher des champs de cas...",
+    "searchResultFields": "Rechercher des champs de résultats...",
+    "searchMilestoneTypes": "Rechercher des types de jalons...",
+    "searchVariants": "Rechercher des variantes...",
     "searchCases": "{count, plural, =0 {Rechercher des cas} one {Rechercher # cas} other {Rechercher # cas}}",
     "searchProjects": "{count, plural, =0 {Rechercher des projets} one {Rechercher # projet} other {Rechercher # projets}}",
     "searchRuns": "{count, plural, =0 {Rechercher les exécutions de test} one {Rechercher # exécution de test} other {Rechercher # exécutions de test}}",
@@ -461,7 +466,9 @@
       "hasCodePins": "Possède des épingles de code",
       "noCodePins": "Pas d'épingles de code",
       "hasSuggestion": "En attente",
-      "noSuggestion": "Aucun"
+      "noSuggestion": "Aucun",
+      "promptConfig": "Configuration des invites",
+      "promptConfigUnavailable": "Configuration indisponible"
     },
     "filter": {
       "placeholder": "Filtrer {item}..."
@@ -1889,7 +1896,11 @@
           "notifyHelp": "Qui est informé lorsque les brouillons sont prêts à être examinés. Les préférences de notification de chaque personne s'appliquent toujours.",
           "draftFolderNote": "Cas de test automatiquement rédigés par le webhook {webhook}.",
           "draftFolderNoteCases": "Rédigé par l'utilisateur Système; chaque cas est lié au problème dont il a été tiré.",
-          "viewFolder": "Voir le dossier"
+          "viewFolder": "Voir le dossier",
+          "promptConfigNone": "Utiliser celle du modèle ou du projet",
+          "promptConfigHelp": "Les invites avec lesquelles cette règle génère des cas de test. Si aucune n'est choisie, la configuration du modèle est utilisée, puis celle du projet.",
+          "promptConfigUnavailableHelp": "Cette configuration d'invite a été supprimée ou désactivée. L'action utilise la configuration du modèle ou du projet à la place.",
+          "updatePromptConfigHelp": "Les invites avec lesquelles cette règle vérifie les cas de test, quel que soit leur modèle. Si aucune n'est choisie, la configuration de chaque modèle est utilisée, puis celle du projet."
         },
         "codeRepos": {
           "empty": "Aucun dépôt n'est connecté pour l'analyse d'impact. <link>Connectez-en un</link> d'abord.",
@@ -1970,7 +1981,8 @@
           "overrideSaved": "Remplacement de fonctionnalité enregistré",
           "overrideCleared": "Remplacement de fonctionnalité effacé",
           "overrideError": "Échec de l'enregistrement de la modification de fonctionnalité"
-        }
+        },
+        "templateConfigNote": "{count, plural, one {Le modèle {names} a sa propre configuration d'invite. Le travail IA sur ses cas de test utilise cette configuration, pas celle-ci.} other {Ces modèles ont leurs propres configurations d'invite : {names}. Le travail IA sur leurs cas de test utilise ces configurations, pas celle-ci.}}"
       },
       "shares": {
         "title": "Gérer les actions",
@@ -5848,7 +5860,8 @@
           "confirmMessage": "Êtes-vous sûr de vouloir supprimer <strong>{name}</strong>?",
           "warning": "Le champ « Résultat » sera supprimé de tous les modèles. Cette action est irréversible."
         }
-      }
+      },
+      "promptConfigNone": "Aucune (utiliser celle du projet)"
     },
     "codeRepositories": {
       "title": "Dépôts de code",
@@ -7192,7 +7205,7 @@
       "delete": {
         "title": "Supprimer la configuration d'invite",
         "confirmMessage": "Êtes-vous sûr de vouloir supprimer <strong>{name}</strong>? Les projets utilisant cette invite utiliseront la valeur par défaut du système.",
-        "warning": "Cette action est irréversible. Tous les projets utilisant cette configuration reviendront à la configuration d'invite de commande par défaut."
+        "warning": "Cette action ne peut pas être annulée. Tous les projets utilisant cette configuration reviendront à la configuration d'invite par défaut. Les modèles l'utilisant utiliseront la configuration d'invite de leur projet."
       },
       "llmColumn": "LLM",
       "mixedLlms": "{count, number} LLM",
@@ -8455,7 +8468,8 @@
       "isDefault": "## Modèle par défaut\nSi cette option est cochée, ce modèle sera automatiquement sélectionné pour les nouveaux projets ou comme modèle par défaut pour tous les projets si aucun modèle par défaut spécifique à un projet n'est défini. Un seul modèle peut être défini par défaut pour tous les projets. Activer cette option désactivera tout autre modèle actuellement défini par défaut.",
       "caseFields": "## Champs de cas\nSélectionnez et organisez les champs personnalisés qui seront disponibles lors de la création ou de la modification de cas de test à l'aide de ce modèle.\n\n- Ajoutez des champs depuis la liste déroulante pour les inclure dans le modèle\n- Réorganisez les champs par glisser-déposer\n- L'ordre détermine l'affichage des champs dans les formulaires\n- Seuls les champs de cas activés sont disponibles\n- Les champs de cas définissent la structure et les données capturées pour les cas de test\n- Le bouton étincelles contrôle si un champ est sélectionné par défaut dans l'assistant de génération de cas de test ; les utilisateurs peuvent toujours modifier la sélection à cet endroit",
       "resultFields": "## Champs de résultat\nSélectionnez et organisez les champs personnalisés qui seront disponibles lors de l'ajout de résultats de test à l'aide de ce modèle.\n\n- Ajoutez des champs depuis la liste déroulante pour les inclure dans le modèle.\n- Réorganisez les champs par glisser-déposer.\n- L'ordre détermine l'affichage des champs lors de la saisie des résultats de test.\n- Seuls les champs de résultat activés sont disponibles.\n- Les champs de résultat capturent des données supplémentaires spécifiques aux résultats d'exécution des tests.",
-      "projects": "## Projets associés\nSélectionnez les projets pour lesquels ce modèle sera disponible. Si aucun projet n'est sélectionné, le modèle sera disponible pour tous les projets. L'attribution d'un modèle à des projets spécifiques limite son utilisation à ces seuls projets."
+      "projects": "## Projets associés\nSélectionnez les projets pour lesquels ce modèle sera disponible. Si aucun projet n'est sélectionné, le modèle sera disponible pour tous les projets. L'attribution d'un modèle à des projets spécifiques limite son utilisation à ces seuls projets.",
+      "promptConfig": "## Configuration des invites\nLes invites que l'IA utilise lorsqu'elle crée ou met à jour des cas de test qui utilisent ce modèle.\n\n- La configuration du modèle est utilisée avant celle du projet.\n- Une action webhook peut nommer sa propre configuration, qui est utilisée avant les deux.\n- Si aucune n'est sélectionnée, la configuration du projet s'applique."
     },
     "llm": {
       "name": "## Nom de l'intégration\nÉtiquette descriptive pour cette intégration LLM.\n\n- Utilisée pour l'identifier dans les listes et les paramètres.\n- Exemple : « OpenAI GPT-4o » ou « Ollama interne ».",
@@ -9983,7 +9997,6 @@
   "sharedSteps": {
     "filterPlaceholder": "Filtrer les étapes partagées...",
     "noGroups": "Aucune étape partagée trouvée.",
-    "noTestCases": "Aucun cas de test n'utilise ce groupe d'étapes partagé.",
     "selectGroupPrompt": "Sélectionnez un groupe d'étapes partagées pour afficher ses étapes.",
     "deleteTitle": "Supprimer le groupe d'étapes partagé ?",
     "deleteDescription": "Êtes-vous sûr de vouloir supprimer ce groupe d'étapes partagé ? Les étapes seront supprimées de tous les cas de test qui les utilisent.",
