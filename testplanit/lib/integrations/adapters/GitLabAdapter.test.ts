@@ -214,17 +214,130 @@ describe("GitLabAdapter", () => {
   });
 
   describe("getIssueTypes", () => {
-    it("should return Issue and Incident types", async () => {
+    const issueAndIncident = [
+      { id: "issue", name: "Issue" },
+      { id: "incident", name: "Incident" },
+    ];
+    const signIn = async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve({ id: 1, username: "testuser" }),
+      });
+      await adapter.authenticate({ type: "api_key", apiKey: "glpat-test" });
+    };
+    const projectOffers = (names: string[]) =>
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () =>
+          Promise.resolve({
+            data: {
+              project: {
+                workItemTypes: { nodes: names.map((name) => ({ name })) },
+              },
+            },
+          }),
+      });
+
+    it("offers Task when the project has it, in a fixed order", async () => {
+      await signIn();
+      projectOffers(["Incident", "Issue", "Task", "Ticket"]);
+
       const types = await adapter.getIssueTypes("testgroup/testrepo");
+
       expect(types).toEqual([
+        ...issueAndIncident,
+        { id: "task", name: "Task" },
+      ]);
+      const [url, init] = mockFetch.mock.calls.at(-1)!;
+      expect(url).toBe("https://gitlab.com/api/graphql");
+      expect(init.method).toBe("POST");
+      expect(JSON.parse(init.body).variables).toEqual({
+        fullPath: "testgroup/testrepo",
+      });
+    });
+
+    it("leaves Task out when the project does not list it", async () => {
+      await signIn();
+      projectOffers(["Issue", "Incident"]);
+
+      expect(await adapter.getIssueTypes("testgroup/testrepo")).toEqual(
+        issueAndIncident
+      );
+    });
+
+    it("leaves out types the Issues API does not create", async () => {
+      await signIn();
+      projectOffers(["Issue", "Epic", "Objective", "Key Result", "Ticket"]);
+
+      expect(await adapter.getIssueTypes("testgroup/testrepo")).toEqual([
         { id: "issue", name: "Issue" },
-        { id: "incident", name: "Incident" },
       ]);
     });
 
-    it("should return the same types regardless of projectId", async () => {
-      const types = await adapter.getIssueTypes("");
-      expect(types).toHaveLength(2);
+    it.each([
+      [
+        "the instance refuses the question",
+        () =>
+          mockFetch.mockResolvedValueOnce({
+            ok: false,
+            status: 404,
+            headers: { get: () => null },
+            text: () => Promise.resolve("404 Not Found"),
+          }),
+      ],
+      [
+        "the instance does not know work item types",
+        () =>
+          mockFetch.mockResolvedValueOnce({
+            ok: true,
+            json: () =>
+              Promise.resolve({
+                errors: [{ message: "Field 'workItemTypes' doesn't exist" }],
+              }),
+          }),
+      ],
+      ["the project lists no type", () => projectOffers([])],
+    ])("offers Issue and Incident when %s", async (_label, answer) => {
+      await signIn();
+      answer();
+
+      expect(await adapter.getIssueTypes("testgroup/testrepo")).toEqual(
+        issueAndIncident
+      );
+    });
+
+    it("offers Issue and Incident before sign-in, without a request", async () => {
+      const calls = mockFetch.mock.calls.length;
+
+      expect(await adapter.getIssueTypes("")).toEqual(issueAndIncident);
+      expect(mockFetch.mock.calls.length).toBe(calls);
+    });
+  });
+
+  describe("the type of an issue read from GitLab", () => {
+    beforeEach(async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve({ id: 1, username: "testuser" }),
+      });
+      await adapter.authenticate({ type: "api_key", apiKey: "glpat-test" });
+    });
+
+    it.each([
+      ["task", "Task"],
+      ["ticket", "Ticket"],
+      ["test_case", "Test Case"],
+      ["requirement", "requirement"],
+    ])("names %s as %s", async (issueType, name) => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () =>
+          Promise.resolve({ ...mockGitLabIssue, issue_type: issueType }),
+      });
+
+      const issue = await adapter.getIssue("testgroup/testrepo#1");
+
+      expect(issue.issueType).toEqual({ id: issueType, name });
     });
   });
 

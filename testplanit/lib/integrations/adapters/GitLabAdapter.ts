@@ -781,14 +781,58 @@ export class GitLabAdapter extends BaseAdapter {
     };
   }
 
+  /**
+   * The types the Issues API creates, in the order they are offered. The id
+   * is the API's `issue_type` value.
+   */
+  private static readonly CREATABLE_ISSUE_TYPES = [
+    { id: "issue", name: "Issue" },
+    { id: "incident", name: "Incident" },
+    { id: "task", name: "Task" },
+  ];
+
+  /**
+   * The issue types the project offers, of those the Issues API creates.
+   * The project is asked for its work item types, so Task shows where the
+   * instance has it. An instance that cannot answer (an older version, or a
+   * token without API scope) gets Issue and Incident, which every one has.
+   */
   async getIssueTypes(
-    _projectId: string
+    projectId: string
   ): Promise<Array<{ id: string; name: string }>> {
-    // GitLab CE/Free supports "issue" and "incident"; paid tiers add task/objective/key_result
-    return [
-      { id: "issue", name: "Issue" },
-      { id: "incident", name: "Incident" },
-    ];
+    const everywhere = GitLabAdapter.CREATABLE_ISSUE_TYPES.filter(
+      (type) => type.id !== "task"
+    );
+    try {
+      const response = await this.makeRequest<{
+        data?: {
+          project?: {
+            workItemTypes?: { nodes?: Array<{ name?: string | null }> };
+          } | null;
+        };
+      }>(`${this.baseUrl}/api/graphql`, {
+        method: "POST",
+        body: JSON.stringify({
+          query:
+            "query($fullPath: ID!) { project(fullPath: $fullPath) { workItemTypes { nodes { name } } } }",
+          variables: { fullPath: this.resolveProjectPath(projectId) },
+        }),
+      });
+      const offered = new Set(
+        (response?.data?.project?.workItemTypes?.nodes ?? []).map((node) =>
+          String(node?.name ?? "")
+            .toLowerCase()
+            .trim()
+            .replace(/[\s-]+/g, "_")
+        )
+      );
+      const types = GitLabAdapter.CREATABLE_ISSUE_TYPES.filter((type) =>
+        offered.has(type.id)
+      );
+      return types.length > 0 ? types : everywhere;
+    } catch {
+      return everywhere;
+    }
   }
 
   async getProjects(): Promise<
@@ -913,14 +957,17 @@ export class GitLabAdapter extends BaseAdapter {
   }
 
   /**
-   * GitLab CE/Free only ever sends "issue" or "incident" in `issue_type`;
-   * paid tiers (Premium/Ultimate) add task/objective/key_result, which this
-   * adapter's getIssueTypes does not enumerate. Fall back to the raw value
-   * itself as both id and name rather than mislabeling an unrecognized type.
+   * Names for the `issue_type` values GitLab sends. A value not listed here
+   * is shown as it came, rather than mislabeled.
    */
   private static readonly ISSUE_TYPE_LABELS: Record<string, string> = {
     issue: "Issue",
     incident: "Incident",
+    task: "Task",
+    ticket: "Ticket",
+    test_case: "Test Case",
+    objective: "Objective",
+    key_result: "Key Result",
   };
 
   private mapGitLabIssue(issue: any, projectPath: string): IssueData {

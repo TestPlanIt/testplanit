@@ -147,7 +147,7 @@ Connect to GitLab for issue tracking across GitLab.com and self-managed GitLab i
 **Features:**
 
 - Create GitLab issues directly from TestPlanIt
-- Support for issue types: Issue and Incident
+- Support for issue types: Issue, Incident, and Task where the GitLab project offers it
 - Labels, assignees and a milestone can be chosen on the create form
 - Files added on the create form are uploaded to the GitLab project and linked from the created issue's description
 - Search issues by text or by exact key format (e.g., `group/project#42`)
@@ -410,7 +410,7 @@ GitLab URL: https://gitlab.com (or your self-managed instance URL)
 
 - Leave GitLab URL blank to default to `https://gitlab.com`
 - For self-managed instances, enter the full base URL (e.g., `https://gitlab.yourcompany.com`)
-- The **Issue Type** field supports `Issue` and `Incident` types
+- The **Issue Type** field offers `Issue` and `Incident`, and `Task` when the GitLab project lists it as a work item type
 - Priority is not a native GitLab concept and is not shown in the Create Issue form
 - With Personal Access Token authentication, issues are always created as the account that owns the token, regardless of which TestPlanIt user created them. For per-user attribution, use OAuth 2.0 below.
 
