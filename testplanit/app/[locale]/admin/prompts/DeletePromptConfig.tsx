@@ -37,6 +37,8 @@ export function DeletePromptConfig({
     useClientQueries(schema).promptConfig.useUpdate();
   const { mutateAsync: updateManyProjects } =
     useClientQueries(schema).projects.useUpdateMany();
+  const { mutateAsync: updateManyTemplates } =
+    useClientQueries(schema).templates.useUpdateMany();
 
   const handleDelete = async () => {
     setLoading(true);
@@ -44,6 +46,11 @@ export function DeletePromptConfig({
     try {
       // Unassign any projects using this config (set to null = use system default)
       await updateManyProjects({
+        where: { promptConfigId: config.id },
+        data: { promptConfigId: null },
+      });
+      // And any templates that name it (null = the project's configuration)
+      await updateManyTemplates({
         where: { promptConfigId: config.id },
         data: { promptConfigId: null },
       });

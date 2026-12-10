@@ -235,7 +235,7 @@ export function CreateProjectWizard({
     {
       where: { isDeleted: false, isActive: true },
       orderBy: { name: "asc" },
-      select: { id: true, name: true },
+      select: { id: true, name: true, isDefault: true },
     },
     { enabled: isOpen }
   );

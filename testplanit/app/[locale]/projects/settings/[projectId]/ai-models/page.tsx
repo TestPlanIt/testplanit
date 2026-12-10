@@ -5,7 +5,6 @@ import { schema } from "~/zenstack/schema";
 import { Loading } from "@/components/Loading";
 import { SwitchSetting } from "@/components/project-settings/SettingRow";
 import { ProjectIcon } from "@/components/ProjectIcon";
-import { Badge } from "@/components/ui/badge";
 import {
   Card,
   CardContent,
@@ -20,14 +19,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
 import { PageTitle, SectionHeader } from "@/components/ui/typography";
 import { HelpPopover } from "@/components/ui/help-popover";
-import { Star } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { notFound, useParams } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -36,6 +29,8 @@ import { ApplicationArea } from "~/zenstack/models";
 import { useProjectPermissions } from "~/hooks/useProjectPermissions";
 import { useRequireAuth } from "~/hooks/useRequireAuth";
 import { FeatureOverrides } from "./feature-overrides";
+import { TemplatePromptConfigNote } from "./TemplatePromptConfigNote";
+import { PromptConfigNameDisplay } from "@/components/PromptConfigNameDisplay";
 import { ProjectAiModelSetting } from "./project-ai-model-setting";
 
 export default function ProjectAiModelsPage() {
@@ -296,23 +291,15 @@ export default function ProjectAiModelsPage() {
                   </SelectItem>
                   {promptConfigs?.map((config) => (
                     <SelectItem key={config.id} value={config.id}>
-                      {config.name}
-                      {config.isDefault && (
-                        <Tooltip>
-                          <TooltipTrigger className="ms-1" asChild>
-                            <Badge variant="secondary">
-                              <Star className="h-3 w-3 fill-current" />
-                            </Badge>
-                          </TooltipTrigger>
-                          <TooltipContent>
-                            {tCommon("defaultOption")}
-                          </TooltipContent>
-                        </Tooltip>
-                      )}
+                      <PromptConfigNameDisplay
+                        name={config.name}
+                        isDefault={config.isDefault}
+                      />
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
+              <TemplatePromptConfigNote projectId={projectId} />
             </CardContent>
           </Card>
 

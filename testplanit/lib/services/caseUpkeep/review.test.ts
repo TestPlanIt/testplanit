@@ -144,7 +144,10 @@ describe("reviewCasesAgainstIssue", () => {
     mocks.chat.mockResolvedValue(unchanged([makeCase(1)]));
     await reviewCasesAgainstIssue(db, params([makeCase(1)]));
     expect(mocks.createForWorker).toHaveBeenCalledWith(db, "t1");
-    expect(mocks.resolvePrompt).toHaveBeenCalledWith("case_upkeep", 7);
+    expect(mocks.resolvePrompt).toHaveBeenCalledWith("case_upkeep", 7, {
+      templateId: 4,
+      promptConfigId: undefined,
+    });
     expect(mocks.resolveIntegration).toHaveBeenCalledWith(
       "case_upkeep",
       7,

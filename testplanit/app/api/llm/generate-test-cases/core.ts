@@ -44,6 +44,11 @@ export interface GenerateTestCasesParams {
   /** Used for LLM usage attribution (LlmRequest.userId). */
   userId: string;
   /**
+   * A prompt configuration the caller names itself (a webhook action's). It
+   * is tried before the template's and the project's.
+   */
+  promptConfigId?: string;
+  /**
    * Tenant whose search index holds the project's cases. Workers pass the
    * job's tenant; web routes default to this instance's.
    */
@@ -86,6 +91,7 @@ export async function generateTestCasesForProject(
     includeParameters,
     issueRef,
     userId,
+    promptConfigId,
     tenantId = getCurrentTenantId(),
   } = params;
   const template = await withFieldGuidance(requestedTemplate);
@@ -96,7 +102,8 @@ export async function generateTestCasesForProject(
   const resolver = new PromptResolver(baseDb);
   const resolvedPrompt = await resolver.resolve(
     LLM_FEATURES.TEST_CASE_GENERATION,
-    projectId
+    projectId,
+    { templateId: requestedTemplate.id, promptConfigId }
   );
 
   // Resolve LLM integration via 3-tier chain

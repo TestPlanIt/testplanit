@@ -165,75 +165,82 @@ export function WebhookActionTrackerFilter({
     onChange({ ...value, ...next });
 
   return (
-    <div className="space-y-3" data-testid="webhook-action-tracker-filter">
+    <div
+      className="space-y-3 rounded-md border p-4"
+      data-testid="webhook-action-tracker-filter"
+    >
       <div className="text-sm font-medium">{tCommon("ui.search.filters")}</div>
-      <div className="space-y-1.5">
-        <Label className="flex items-center">
-          {tCommon("labels.statuses")}
-          {statusesRequired && (
-            <sup>
-              <Asterisk className="h-3 w-3 text-destructive" />
-            </sup>
-          )}
-        </Label>
-        <MultiAsyncCombobox<string>
-          value={value.statuses}
-          onValueChange={(statuses) => update({ statuses })}
-          fetchOptions={fetchStatuses}
-          renderOption={(status) => formatIssueStatus(status)}
-          getOptionValue={(status) => status}
-          getOptionLabel={(status) => formatIssueStatus(status)}
-          placeholder={tMatrix("filterStatusPlaceholder")}
-          ariaLabel={tCommon("labels.statuses")}
-          hideSelectAll
-        />
-      </div>
-      {capable && !labelMode && (
+      <div className="grid items-start gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <div className="space-y-1.5">
-          <Label>{tRequirements("issueTypesLabel")}</Label>
-          <MultiAsyncCombobox<TrackerIssueType>
-            value={value.issueTypes}
-            onValueChange={(issueTypes) => update({ issueTypes })}
-            fetchOptions={fetchIssueTypes}
-            renderOption={(type) => type.name}
-            getOptionValue={(type) => type.id}
-            getOptionLabel={(type) => type.name}
-            placeholder={tRequirements("issueTypesPlaceholder")}
-            ariaLabel={tRequirements("issueTypesLabel")}
+          <Label className="flex h-5 items-center">
+            {tCommon("labels.statuses")}
+            {statusesRequired && (
+              <sup>
+                <Asterisk className="h-3 w-3 text-destructive" />
+              </sup>
+            )}
+          </Label>
+          <MultiAsyncCombobox<string>
+            value={value.statuses}
+            onValueChange={(statuses) => update({ statuses })}
+            fetchOptions={fetchStatuses}
+            renderOption={(status) => formatIssueStatus(status)}
+            getOptionValue={(status) => status}
+            getOptionLabel={(status) => formatIssueStatus(status)}
+            placeholder={tMatrix("filterStatusPlaceholder")}
+            ariaLabel={tCommon("labels.statuses")}
             hideSelectAll
           />
         </div>
-      )}
-      <div className="space-y-1.5">
-        <Label className="inline-flex items-center">
-          {tRequirements("labelsLabel")}
-          <HelpPopover helpKey="webhookAction.labels" />
-        </Label>
-        <ValuesInput
-          values={value.labels}
-          onChange={(labels) => update({ labels })}
-          placeholder={tIssues("addLabel")}
-          ariaLabel={tRequirements("labelsLabel")}
-          testIdPrefix="webhook-action-labels"
-        />
-      </div>
-      {(requirementsAvailable || value.requirementsOnly) && (
-        <Label className="flex items-start gap-3">
-          <Switch
-            checked={value.requirementsOnly}
-            onCheckedChange={(requirementsOnly: boolean) =>
-              update({ requirementsOnly })
-            }
-            data-testid="webhook-action-requirements-only"
+        {capable && !labelMode && (
+          <div className="space-y-1.5">
+            <Label className="flex h-5 items-center">
+              {tRequirements("issueTypesLabel")}
+            </Label>
+            <MultiAsyncCombobox<TrackerIssueType>
+              value={value.issueTypes}
+              onValueChange={(issueTypes) => update({ issueTypes })}
+              fetchOptions={fetchIssueTypes}
+              renderOption={(type) => type.name}
+              getOptionValue={(type) => type.id}
+              getOptionLabel={(type) => type.name}
+              placeholder={tRequirements("issueTypesPlaceholder")}
+              ariaLabel={tRequirements("issueTypesLabel")}
+              hideSelectAll
+            />
+          </div>
+        )}
+        <div className="space-y-1.5">
+          <Label className="flex h-5 items-center">
+            {tRequirements("labelsLabel")}
+            <HelpPopover helpKey="webhookAction.labels" />
+          </Label>
+          <ValuesInput
+            values={value.labels}
+            onChange={(labels) => update({ labels })}
+            placeholder={tIssues("addLabel")}
+            ariaLabel={tRequirements("labelsLabel")}
+            testIdPrefix="webhook-action-labels"
           />
-          <span className="space-y-0.5">
-            <span className="block font-medium">{t("requirementsOnly")}</span>
-            <span className="block text-xs text-muted-foreground">
-              {t("requirementsOnlyHelp")}
+        </div>
+        {(requirementsAvailable || value.requirementsOnly) && (
+          <Label className="flex items-start gap-3">
+            <Switch
+              checked={value.requirementsOnly}
+              onCheckedChange={(requirementsOnly: boolean) =>
+                update({ requirementsOnly })
+              }
+              data-testid="webhook-action-requirements-only"
+            />
+            <span className="space-y-0.5">
+              <span className="block font-medium">{t("requirementsOnly")}</span>
+              <span className="block text-xs text-muted-foreground">
+                {t("requirementsOnlyHelp")}
+              </span>
             </span>
-          </span>
-        </Label>
-      )}
+          </Label>
+        )}
+      </div>
     </div>
   );
 }

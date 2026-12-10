@@ -461,7 +461,9 @@
       "hasCodePins": "Has Code Pins",
       "noCodePins": "No Code Pins",
       "hasSuggestion": "Waiting",
-      "noSuggestion": "None"
+      "noSuggestion": "None",
+      "promptConfig": "Prompt Configuration",
+      "promptConfigUnavailable": "Unavailable configuration"
     },
     "filter": {
       "placeholder": "Filter {item}..."
@@ -1889,7 +1891,11 @@
           "notifyHelp": "Who is told when the drafts are ready to review. Each person's notification preferences still apply.",
           "draftFolderNote": "Test cases drafted automatically by the {webhook} webhook.",
           "draftFolderNoteCases": "Drafted by the System user; each case is linked to the issue it was drafted from.",
-          "viewFolder": "View folder"
+          "viewFolder": "View folder",
+          "promptConfigNone": "Use the template's or the project's",
+          "promptConfigHelp": "The prompts this rule generates test cases with. With none chosen, the template's configuration is used, then the project's.",
+          "promptConfigUnavailableHelp": "This prompt configuration was deleted or deactivated. The action uses the template's or the project's configuration instead.",
+          "updatePromptConfigHelp": "The prompts this rule checks test cases with, whatever their template. With none chosen, each template's configuration is used, then the project's."
         },
         "codeRepos": {
           "empty": "No repositories are connected for Impact Analysis. <link>Connect one</link> first.",
@@ -1970,7 +1976,8 @@
           "overrideSaved": "Feature override saved",
           "overrideCleared": "Feature override cleared",
           "overrideError": "Failed to save feature override"
-        }
+        },
+        "templateConfigNote": "{count, plural, one {The template {names} has its own prompt configuration. AI work on its test cases uses that configuration, not this one.} other {These templates have their own prompt configurations: {names}. AI work on their test cases uses those configurations, not this one.}}"
       },
       "shares": {
         "title": "Manage Shares",
@@ -5848,7 +5855,8 @@
           "confirmMessage": "Are you sure you want to delete <strong>{name}</strong>?",
           "warning": "Result Field will be removed from any Templates. This action cannot be undone."
         }
-      }
+      },
+      "promptConfigNone": "None (use the project's)"
     },
     "codeRepositories": {
       "title": "Code Repositories",
@@ -7192,7 +7200,7 @@
       "delete": {
         "title": "Delete Prompt Configuration",
         "confirmMessage": "Are you sure you want to delete <strong>{name}</strong>? Projects using this prompt will fall back to the system default.",
-        "warning": "This action cannot be undone. All projects using this configuration will revert to the default prompt configuration."
+        "warning": "This action cannot be undone. All projects using this configuration will revert to the default prompt configuration. Templates using it will use their project's prompt configuration."
       },
       "llmColumn": "LLM",
       "mixedLlms": "{count, number} LLMs",
@@ -8455,7 +8463,8 @@
       "isDefault": "## Default\nIf checked, this template will be automatically selected for new projects or as the default for all projects if no project-specific default is set. Only one template can be the default across all projects. Enabling this will disable any other template currently set as default.",
       "caseFields": "## Case Fields\nSelect and order the custom fields that will be available when creating or editing test cases using this template.\n\n- Add fields from the dropdown to include them in the template\n- Drag and drop to reorder fields\n- The order determines how fields appear in forms\n- Only enabled case fields are available for selection\n- Case fields define the structure and data captured for test cases\n- The sparkles toggle controls whether a field starts selected in the Generate Test Cases wizard; users can still change the selection there",
       "resultFields": "## Result Fields\nSelect and order the custom fields that will be available when adding test results using this template.\n\n- Add fields from the dropdown to include them in the template\n- Drag and drop to reorder fields\n- The order determines how fields appear when entering test results\n- Only enabled result fields are available for selection\n- Result fields capture additional data specific to test execution outcomes",
-      "projects": "## Associated Projects\nSelect which projects this template will be available for. If no projects are selected, the template will be available globally. Assigning a template to specific projects restricts its use to only those projects."
+      "projects": "## Associated Projects\nSelect which projects this template will be available for. If no projects are selected, the template will be available globally. Assigning a template to specific projects restricts its use to only those projects.",
+      "promptConfig": "## Prompt Configuration\nThe prompts AI uses when it creates or updates test cases that use this template.\n\n- The template's configuration is used ahead of the project's.\n- A webhook action can name its own configuration, which is used ahead of both.\n- With none selected, the project's configuration applies."
     },
     "llm": {
       "name": "## Integration Name\nA descriptive label for this LLM integration.\n\n- Used to identify it in lists and settings\n- Example: \"OpenAI GPT-4o\" or \"Internal Ollama\"",

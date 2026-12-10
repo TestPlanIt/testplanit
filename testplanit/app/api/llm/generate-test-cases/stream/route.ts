@@ -188,7 +188,9 @@ async function handlePOST(req: NextRequest) {
         const resolver = new PromptResolver(baseDb);
         const llmFeature =
           (featureOverride as any) ?? LLM_FEATURES.TEST_CASE_GENERATION;
-        const resolvedPrompt = await resolver.resolve(llmFeature, projectId);
+        const resolvedPrompt = await resolver.resolve(llmFeature, projectId, {
+          templateId: requestedTemplate.id,
+        });
 
         const resolved = await manager.resolveIntegration(
           llmFeature,

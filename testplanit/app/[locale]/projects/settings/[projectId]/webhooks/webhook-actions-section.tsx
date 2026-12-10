@@ -31,6 +31,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { PromptConfigNameDisplay } from "@/components/PromptConfigNameDisplay";
 import { TemplateNameDisplay } from "@/components/TemplateNameDisplay";
 import { WorkflowStateDisplay } from "@/components/WorkflowStateDisplay";
 import { Badge } from "@/components/ui/badge";
@@ -221,6 +222,11 @@ export function WebhookActionsSection({
     },
   });
 
+  const { data: draftPromptConfigs } = queries.promptConfig.useFindMany({
+    where: { isActive: true, isDeleted: false },
+    select: { id: true, name: true, isDefault: true },
+  });
+
   const savedRules = (rulesData ?? []) as WebhookActionRow[];
   // Named on a Create test run rule's filter badges; only fetched when one
   // carries filters.
@@ -382,6 +388,31 @@ export function WebhookActionsSection({
           label: `${tGenerate("addNotes.quantity")}: ${tGenerate(
             `addNotes.quantityOptions.${QUANTITY_LABEL_KEYS[draft.quantity]}`
           )}`,
+        });
+      }
+      if (draft.promptConfigId !== undefined) {
+        const config = draftPromptConfigs?.find(
+          (x) => x.id === draft.promptConfigId
+        );
+        out.push({
+          label: `${tFields("promptConfig")}: ${
+            config?.name ?? tFields("promptConfigUnavailable")
+          }`,
+          node: config ? (
+            <>
+              {tFields("promptConfig")}:{" "}
+              <PromptConfigNameDisplay
+                name={config.name}
+                isDefault={config.isDefault}
+                iconClassName="h-3 w-3"
+              />
+            </>
+          ) : undefined,
+          // Only once the configurations have loaded, so a slow list never flags one.
+          problem:
+            draftPromptConfigs && !config
+              ? t("promptConfigUnavailableHelp")
+              : undefined,
         });
       }
       if (draft.notifyUserIds?.length) {

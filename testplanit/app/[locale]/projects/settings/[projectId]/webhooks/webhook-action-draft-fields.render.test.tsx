@@ -41,6 +41,21 @@ vi.mock("@/components/ui/help-popover", () => ({
     <span data-testid="help-popover" data-help-key={helpKey} />
   ),
 }));
+// The select loads the configurations itself; here it is a plain select with
+// one configuration to choose.
+vi.mock("@/components/PromptConfigSelect", () => ({
+  PromptConfigSelect: ({ value, onChange, noneLabel, ...rest }: any) => (
+    <select
+      data-testid={rest["data-testid"]}
+      aria-label={rest.ariaLabel}
+      value={value ?? ""}
+      onChange={(e) => onChange(e.target.value || null)}
+    >
+      <option value="">{noneLabel}</option>
+      <option value="cfg-1">Strict wording</option>
+    </select>
+  ),
+}));
 vi.mock("@/components/ui/multi-async-combobox", () => ({
   MultiAsyncCombobox: (props: any) => {
     comboboxes.set(props.ariaLabel, props);
@@ -116,6 +131,7 @@ const emptyDraft: DraftCasesDraft = {
   stateId: null,
   quantity: "several",
   autoGenerateTags: true,
+  promptConfigId: null,
   notifyUsers: [],
   notifyGroups: [],
   scope: "all_linked",
@@ -163,6 +179,7 @@ describe("draft fields helpers", () => {
       stateId: 9,
       quantity: "few",
       autoGenerateTags: false,
+      promptConfigId: null,
       notifyUsers: [{ id: "u1", name: "u1" }],
       notifyGroups: [{ id: 2, name: "2" }],
       scope: "all_linked",
@@ -198,6 +215,7 @@ describe("update fields helpers", () => {
       stateId: 9,
       quantity: "several",
       autoGenerateTags: true,
+      promptConfigId: null,
       notifyUsers: [{ id: "u1", name: "u1" }],
       notifyGroups: [{ id: 2, name: "2" }],
       scope: "ai_drafted",
@@ -378,11 +396,20 @@ describe("WebhookActionDraftFields", () => {
       ],
     ]);
     expect(scope.value).toBe("all_linked");
-    for (const key of ["updateHelp", "updateStateHelp"]) {
-      expect(
-        screen.getByText(`projects.settings.webhooks.actions.${key}`)
-      ).toBeInTheDocument();
-    }
+    expect(
+      screen.getByText("projects.settings.webhooks.actions.updateHelp")
+    ).toBeInTheDocument();
+    // The state's help sits in a popover on its label, not under the select.
+    expect(
+      screen.queryByText("projects.settings.webhooks.actions.updateStateHelp")
+    ).toBeNull();
+    expect(
+      screen
+        .getAllByTestId("help-popover")
+        .map((el) => el.getAttribute("data-help-key"))
+    ).toContain(
+      "## common.fields.state\n\nprojects.settings.webhooks.actions.updateStateHelp"
+    );
 
     fireEvent.change(scope, { target: { value: "ai_drafted" } });
     fireEvent.change(screen.getByTestId("webhook-action-draft-state"), {
@@ -455,6 +482,72 @@ describe("WebhookActionDraftFields", () => {
     await expect(groups.fetchOptions("de", 0, 10)).resolves.toEqual({
       results: [{ id: 3, name: "Dev" }],
       total: 1,
+    });
+  });
+
+  describe("the rule's own prompt configuration", () => {
+    const helpKeys = () =>
+      screen
+        .getAllByTestId("help-popover")
+        .map((el) => el.getAttribute("data-help-key") ?? "");
+    const saved = () =>
+      JSON.parse(screen.getByTestId("draft").textContent ?? "{}");
+
+    it("is left out of a Draft rule's options until one is chosen", () => {
+      render(<Harness initial={emptyDraft} />);
+      const select = screen.getByTestId("webhook-action-prompt-config");
+
+      expect(saved()).not.toHaveProperty("promptConfigId");
+      expect(
+        within(select).getByText(
+          "projects.settings.webhooks.actions.promptConfigNone"
+        )
+      ).toBeInTheDocument();
+
+      fireEvent.change(select, { target: { value: "cfg-1" } });
+      expect(saved().promptConfigId).toBe("cfg-1");
+
+      fireEvent.change(select, { target: { value: "" } });
+      expect(saved()).not.toHaveProperty("promptConfigId");
+    });
+
+    it("is saved on an Update rule too", () => {
+      render(<Harness initial={emptyDraft} mode="update" />);
+
+      fireEvent.change(screen.getByTestId("webhook-action-prompt-config"), {
+        target: { value: "cfg-1" },
+      });
+
+      expect(saved().promptConfigId).toBe("cfg-1");
+    });
+
+    it("explains the order for each kind of rule", () => {
+      const { unmount } = render(<Harness initial={emptyDraft} />);
+      expect(
+        helpKeys().some((key) =>
+          key.includes("projects.settings.webhooks.actions.promptConfigHelp")
+        )
+      ).toBe(true);
+      unmount();
+
+      render(<Harness initial={emptyDraft} mode="update" />);
+      expect(
+        helpKeys().some((key) =>
+          key.includes(
+            "projects.settings.webhooks.actions.updatePromptConfigHelp"
+          )
+        )
+      ).toBe(true);
+    });
+
+    it("reads a saved configuration back for both kinds of rule", () => {
+      expect(
+        draftCasesDraftFrom({ promptConfigId: "cfg-1" }).promptConfigId
+      ).toBe("cfg-1");
+      expect(
+        updateCasesDraftFrom({ promptConfigId: "cfg-1" }).promptConfigId
+      ).toBe("cfg-1");
+      expect(draftCasesDraftFrom({}).promptConfigId).toBeNull();
     });
   });
 });

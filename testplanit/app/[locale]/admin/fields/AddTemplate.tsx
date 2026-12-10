@@ -39,6 +39,7 @@ import {
 
 import { SelectScrollable } from "@/components/SelectScrollableCaseFields";
 import { HelpPopover } from "@/components/ui/help-popover";
+import { PromptConfigSelect } from "@/components/PromptConfigSelect";
 import { Switch } from "@/components/ui/switch";
 import { Asterisk } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -52,6 +53,7 @@ interface AddTemplateProps {
 export function AddTemplate({ open, onClose }: AddTemplateProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const t = useTranslations("admin.templates.add");
+  const tTemplates = useTranslations("admin.templates");
   const tCommon = useTranslations("common");
 
   const FormSchema: any = z.object({
@@ -60,6 +62,7 @@ export function AddTemplate({ open, onClose }: AddTemplateProps) {
     }),
     isDefault: z.boolean().prefault(false),
     isEnabled: z.boolean().prefault(false),
+    promptConfigId: z.string().nullable().optional(),
     projects: z.array(z.number()).optional(),
     caseFields: z.array(z.number()).optional(),
     resultFields: z.array(z.number()).optional(),
@@ -142,6 +145,7 @@ export function AddTemplate({ open, onClose }: AddTemplateProps) {
     resolver: standardSchemaResolver(FormSchema),
     defaultValues: {
       name: "",
+      promptConfigId: null,
       projects: [],
       caseFields: [],
       resultFields: [],
@@ -265,6 +269,7 @@ export function AddTemplate({ open, onClose }: AddTemplateProps) {
           templateName: data.name,
           isDefault: data.isDefault || mustBeDefault,
           isEnabled: data.isEnabled,
+          promptConfigId: data.promptConfigId ?? null,
         },
       });
 
@@ -421,6 +426,30 @@ export function AddTemplate({ open, onClose }: AddTemplateProps) {
               />
             </div>
             {mustBeDefault && <FirstDefaultNotice />}
+
+            <FormField
+              control={form.control}
+              name="promptConfigId"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel className="flex items-center">
+                    {tCommon("fields.promptConfig")}
+                    <HelpPopover helpKey="template.promptConfig" />
+                  </FormLabel>
+                  <FormControl>
+                    <PromptConfigSelect
+                      value={field.value}
+                      onChange={field.onChange}
+                      noneLabel={tTemplates("promptConfigNone")}
+                      ariaLabel={tCommon("fields.promptConfig")}
+                      className="w-full"
+                      data-testid="template-prompt-config-select"
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
 
             <FormField
               control={form.control}

@@ -32,6 +32,10 @@ import { webhookActorId } from "./actor";
 import { aiDraftState, markAiWritten } from "./aiDrafts";
 import { logWebhookAction } from "./log";
 import { readUpdateCasesOptions, type UpdateCasesOptions } from "./schemas";
+import {
+  PROMPT_CONFIG_UNAVAILABLE_DETAIL,
+  rulePromptConfig,
+} from "./ruleSummary";
 
 export interface UpdateCasesJob {
   deliveryId: string;
@@ -324,6 +328,8 @@ export async function runUpdateCases(
     template: TemplateData;
     fieldMappings: FieldMapping[];
   } | null = null;
+  // The rule's own prompt configuration, when it names one that can be used.
+  const ruleConfig = await rulePromptConfig(db, options.promptConfigId);
   let checked = 0;
 
   for (const templateId of templateIds) {
@@ -346,6 +352,7 @@ export async function runUpdateCases(
       otherIssues,
       cases,
       template: loaded.template,
+      promptConfigId: ruleConfig?.id,
     });
     if (!reviewed.ok) {
       if (reviewed.reason === "no_llm") {
@@ -517,6 +524,9 @@ export async function runUpdateCases(
   const detail = [
     `checked ${checked}: ${counts.rewritten} rewritten, ${counts.added} added, ${counts.deleted} deleted, ${counts.suggested} suggested`,
     ...problems,
+    ...(options.promptConfigId && !ruleConfig
+      ? [PROMPT_CONFIG_UNAVAILABLE_DETAIL]
+      : []),
   ].join("; ");
   if (touched === 0) {
     await log({ outcome: "no_changes", caseCount: checked, detail });

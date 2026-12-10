@@ -148,6 +148,11 @@ export const draftCasesOptionsSchema = z.object({
   stateId: z.number().int().positive().optional(),
   quantity: z.enum(DRAFT_QUANTITIES).optional(),
   autoGenerateTags: z.boolean().optional(),
+  /**
+   * The prompt configuration this rule generates with. Unset: the template's,
+   * then the project's.
+   */
+  promptConfigId: z.string().min(1).max(64).optional(),
   notifyUserIds: z.array(z.string().min(1)).max(100).optional(),
   notifyGroupIds: z.array(z.number().int().positive()).max(100).optional(),
 });
@@ -163,6 +168,11 @@ export const updateCasesOptionsSchema = z.object({
   /** The state for cases the update adds; the AI-draft state when unset. */
   stateId: z.number().int().positive().optional(),
   autoGenerateTags: z.boolean().optional(),
+  /**
+   * The prompt configuration this rule checks cases with, whatever their
+   * template. Unset: each template's, then the project's.
+   */
+  promptConfigId: z.string().min(1).max(64).optional(),
   notifyUserIds: z.array(z.string().min(1)).max(100).optional(),
   notifyGroupIds: z.array(z.number().int().positive()).max(100).optional(),
 });

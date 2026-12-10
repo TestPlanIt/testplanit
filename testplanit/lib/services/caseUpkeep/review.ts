@@ -33,6 +33,11 @@ export interface ReviewParams {
   otherIssues: { key: string; title: string }[];
   cases: UpkeepCase[];
   template: TemplateData;
+  /**
+   * A prompt configuration the rule names itself. It is tried before the
+   * template's and the project's.
+   */
+  promptConfigId?: string;
 }
 
 export type ReviewResult =
@@ -117,7 +122,8 @@ export async function reviewCasesAgainstIssue(
   const manager = LlmManager.createForWorker(db, params.tenantId);
   const prompt = await new PromptResolver(db).resolve(
     LLM_FEATURES.CASE_UPKEEP,
-    params.projectId
+    params.projectId,
+    { templateId: params.template.id, promptConfigId: params.promptConfigId }
   );
   const resolved = await manager.resolveIntegration(
     LLM_FEATURES.CASE_UPKEEP,

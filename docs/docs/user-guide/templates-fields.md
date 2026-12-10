@@ -25,6 +25,7 @@ The Templates table lists all defined templates with columns for:
 - **Case Fields:** A count or list of included Case Fields.
 - **Result Fields:** A count or list of included Result Fields.
 - **Projects:** A count or list of projects this template is assigned to (or "Default" if it's the default template).
+- **Prompt Configuration:** The [prompt configuration](prompt-configurations.md#template-assignment) AI uses for test cases of this template, when the template has its own.
 - **Enabled:** A switch indicating if the template is active. Turning it off for a template that projects use as their [default template](projects/settings/advanced.md#default-template) first lists those projects and asks you to confirm.
 - **Default:** A switch indicating if this is the default template for all projects that don't have a specific template assigned. A project can preselect a different template for its new cases and sessions under **Settings → Advanced → [Default template](projects/settings/advanced.md#default-template)**.
 - **Actions:** Buttons to edit or delete the template. (Note: The default template cannot be deleted).
@@ -35,15 +36,16 @@ The Templates table lists all defined templates with columns for:
 2. Enter a unique **Name** for the template.
 3. Use the **Enabled** switch to activate the template.
 4. Use the **Default** switch if this should be the default template. (Setting a new default will unset the previous one and apply this template to all projects). When no template is currently the default, the switch is locked on and the new template becomes the default.
-5. **Select Case Fields:** Choose available Case Fields from the dropdown and add them to the selected list. You can reorder the selected fields using drag-and-drop. The sparkles toggle on each selected field controls whether it starts selected in the Generate Test Cases wizard — turn it off for fields the AI cannot meaningfully fill in (internal IDs, tester notes, etc.). Users can still select or deselect any non-required field in the wizard. When the system has an active Jira integration, a Jira toggle also appears on each selected field: turn it on to show that field's value with the case in the TestPlanIt Jira issue panel (off by default, so no field data is exposed to Jira unless opted in).
-6. **Select Result Fields:** Similarly, choose and order the Result Fields for this template.
-7. **Assign Projects:** Use the multi-select dropdown to assign this template to specific projects. If this template is marked as **Default**, it will automatically apply to all projects, and this selection might be disabled or ignored.
-8. Click "Submit".
+5. Optionally choose a **Prompt Configuration**. AI then generates and updates test cases of this template with that [prompt configuration](prompt-configurations.md#template-assignment), ahead of the project's. Leave it on **None (use the project's)** otherwise.
+6. **Select Case Fields:** Choose available Case Fields from the dropdown and add them to the selected list. You can reorder the selected fields using drag-and-drop. The sparkles toggle on each selected field controls whether it starts selected in the Generate Test Cases wizard — turn it off for fields the AI cannot meaningfully fill in (internal IDs, tester notes, etc.). Users can still select or deselect any non-required field in the wizard. When the system has an active Jira integration, a Jira toggle also appears on each selected field: turn it on to show that field's value with the case in the TestPlanIt Jira issue panel (off by default, so no field data is exposed to Jira unless opted in).
+7. **Select Result Fields:** Similarly, choose and order the Result Fields for this template.
+8. **Assign Projects:** Use the multi-select dropdown to assign this template to specific projects. If this template is marked as **Default**, it will automatically apply to all projects, and this selection might be disabled or ignored.
+9. Click "Submit".
 
 ### Editing an Existing Template
 
 1. Click the **Edit** button for the desired template.
-2. Modify the **Name**, **Enabled** status, **Default** status, assigned **Case Fields**, **Result Fields**, and **Project assignments** as needed. If disabling the template or removing a project from it would take it away from a project that uses it as its [default template](projects/settings/advanced.md#default-template), a warning lists those projects.
+2. Modify the **Name**, **Enabled** status, **Default** status, **Prompt Configuration**, assigned **Case Fields**, **Result Fields**, and **Project assignments** as needed. If disabling the template or removing a project from it would take it away from a project that uses it as its [default template](projects/settings/advanced.md#default-template), a warning lists those projects.
 3. Click "Submit".
 
 ### Deleting a Template

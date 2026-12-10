@@ -119,9 +119,33 @@ export async function describeDraftCasesRule(rule: {
   return parts.join(" · ");
 }
 
+/** What the action log says when a rule's own configuration was not used. */
+export const PROMPT_CONFIG_UNAVAILABLE_DETAIL =
+  "The rule's prompt configuration is not available; the template's or the project's was used";
+
+/**
+ * The prompt configuration a rule names, when it can be used: one that is
+ * deleted, inactive or gone is null, and the rule then generates with the
+ * template's or the project's.
+ */
+export async function rulePromptConfig(
+  db: any,
+  promptConfigId: string | undefined
+): Promise<{ id: string; name: string } | null> {
+  if (!promptConfigId) return null;
+  const config = await db.promptConfig
+    .findFirst({
+      where: { id: promptConfigId, isActive: true, isDeleted: false },
+      select: { id: true, name: true },
+    })
+    .catch(() => null);
+  return config ?? null;
+}
+
 /**
  * The note on a folder of drafts: which webhook and rule fill it, what the
- * rule filters on, and the template and state the drafts take.
+ * rule filters on, the template and state the drafts take, and the rule's
+ * own prompt configuration when it names one.
  */
 export async function draftFolderNote(details: {
   webhook: { name: string | null; adapterType: AdapterType };
@@ -129,6 +153,7 @@ export async function draftFolderNote(details: {
   filter: WebhookActionFilter;
   templateName: string;
   stateName: string;
+  promptConfigName?: string | null;
 }): Promise<JSONContent> {
   const webhookName =
     details.webhook.name ??
@@ -169,6 +194,11 @@ export async function draftFolderNote(details: {
   lines.push(
     `${await t("common.fields.template")}: ${details.templateName} · ${await t("common.fields.state")}: ${details.stateName}`
   );
+  if (details.promptConfigName) {
+    lines.push(
+      `${await t("common.fields.promptConfig")}: ${details.promptConfigName}`
+    );
+  }
   lines.push(
     await t("projects.settings.webhooks.actions.draftFolderNoteCases")
   );

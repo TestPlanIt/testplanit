@@ -17,6 +17,7 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { useClientQueries } from "@zenstackhq/tanstack-query/react";
 import { useTranslations } from "next-intl";
+import { PromptConfigSelect } from "@/components/PromptConfigSelect";
 import { useCallback } from "react";
 import { searchProjectMembers } from "~/app/actions/searchProjectMembers";
 import {
@@ -50,6 +51,8 @@ export interface DraftCasesDraft {
   stateId: number | null;
   quantity: DraftQuantity;
   autoGenerateTags: boolean;
+  /** The rule's own prompt configuration; null for the template's or project's. */
+  promptConfigId: string | null;
   notifyUsers: DraftRecipient[];
   notifyGroups: DraftGroup[];
   /** Update test cases rules only: which linked cases are checked. */
@@ -64,6 +67,7 @@ export function draftCasesDraftFrom(saved: unknown): DraftCasesDraft {
     quantity: options.quantity ?? "several",
     // On unless switched off, as in the Generate wizard.
     autoGenerateTags: options.autoGenerateTags ?? true,
+    promptConfigId: options.promptConfigId ?? null,
     notifyUsers: (options.notifyUserIds ?? []).map((id) => ({ id, name: id })),
     notifyGroups: (options.notifyGroupIds ?? []).map((id) => ({
       id,
@@ -81,6 +85,7 @@ export function updateCasesDraftFrom(saved: unknown): DraftCasesDraft {
     stateId: options.stateId ?? null,
     // Off unless switched on: an update adds cases only now and then.
     autoGenerateTags: options.autoGenerateTags ?? false,
+    promptConfigId: options.promptConfigId ?? null,
     notifyUsers: (options.notifyUserIds ?? []).map((id) => ({ id, name: id })),
     notifyGroups: (options.notifyGroupIds ?? []).map((id) => ({
       id,
@@ -98,6 +103,7 @@ export function updateCasesOptionsFromDraft(
     ...(draft.scope === "ai_drafted" ? { scope: draft.scope } : {}),
     ...(draft.stateId ? { stateId: draft.stateId } : {}),
     autoGenerateTags: draft.autoGenerateTags,
+    ...(draft.promptConfigId ? { promptConfigId: draft.promptConfigId } : {}),
     ...(draft.notifyUsers.length
       ? { notifyUserIds: draft.notifyUsers.map((u) => u.id) }
       : {}),
@@ -116,6 +122,7 @@ export function draftCasesOptionsFromDraft(
     ...(draft.stateId ? { stateId: draft.stateId } : {}),
     quantity: draft.quantity,
     autoGenerateTags: draft.autoGenerateTags,
+    ...(draft.promptConfigId ? { promptConfigId: draft.promptConfigId } : {}),
     ...(draft.notifyUsers.length
       ? { notifyUserIds: draft.notifyUsers.map((u) => u.id) }
       : {}),
@@ -131,6 +138,8 @@ interface Props {
   onChange: (next: DraftCasesDraft) => void;
   /** "update" for an Update test cases rule. */
   mode?: "draft" | "update";
+  /** Heading of the options section. */
+  title?: string;
 }
 
 /**
@@ -145,6 +154,7 @@ export function WebhookActionDraftFields({
   value,
   onChange,
   mode = "draft",
+  title,
 }: Props) {
   const isUpdate = mode === "update";
   const t = useTranslations("projects.settings.webhooks.actions");
@@ -230,68 +240,129 @@ export function WebhookActionDraftFields({
     onChange({ ...value, ...next });
 
   return (
-    <div className="space-y-3" data-testid="webhook-action-draft-fields">
-      {isUpdate && (
-        <p className="text-xs text-muted-foreground">{t("updateHelp")}</p>
-      )}
-      <div className="grid gap-3 sm:grid-cols-2">
+    <div className="space-y-4" data-testid="webhook-action-draft-fields">
+      <div className="space-y-3 rounded-md border p-4">
+        {title && <div className="text-sm font-medium">{title}</div>}
         {isUpdate && (
-          <div className="space-y-1.5 sm:col-span-2">
-            <Label>{t("updateScope")}</Label>
-            <Select
-              value={value.scope}
-              onValueChange={(next) =>
-                update({ scope: next as UpdateCasesScope })
-              }
-            >
-              <SelectTrigger data-testid="webhook-action-update-scope">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {UPDATE_CASES_SCOPES.map((scope) => (
-                  <SelectItem key={scope} value={scope}>
-                    {t(`updateScopeOptions.${scope}`)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+          <p className="text-xs text-muted-foreground">{t("updateHelp")}</p>
         )}
-        {!isUpdate && (
+        <div className="grid items-start gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {isUpdate && (
+            <div className="space-y-1.5">
+              <Label className="flex h-5 items-center">
+                {t("updateScope")}
+              </Label>
+              <Select
+                value={value.scope}
+                onValueChange={(next) =>
+                  update({ scope: next as UpdateCasesScope })
+                }
+              >
+                <SelectTrigger data-testid="webhook-action-update-scope">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {UPDATE_CASES_SCOPES.map((scope) => (
+                    <SelectItem key={scope} value={scope}>
+                      {t(`updateScopeOptions.${scope}`)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+          {!isUpdate && (
+            <div className="space-y-1.5">
+              <Label className="flex h-5 items-center">
+                {tFields("template")}
+              </Label>
+              <Select
+                value={
+                  value.templateId ? String(value.templateId) : DEFAULT_CHOICE
+                }
+                onValueChange={(next) =>
+                  update({
+                    templateId: next === DEFAULT_CHOICE ? null : Number(next),
+                  })
+                }
+              >
+                <SelectTrigger data-testid="webhook-action-draft-template">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={DEFAULT_CHOICE}>
+                    <span className="inline-flex items-center gap-1">
+                      {tFields("default")}
+                      {defaultTemplate && (
+                        <>
+                          {" · "}
+                          <TemplateNameDisplay
+                            name={defaultTemplate.templateName}
+                            size="sm"
+                          />
+                        </>
+                      )}
+                    </span>
+                  </SelectItem>
+                  {(templates ?? []).map((template) => (
+                    <SelectItem key={template.id} value={String(template.id)}>
+                      <TemplateNameDisplay
+                        name={template.templateName}
+                        size="sm"
+                      />
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
           <div className="space-y-1.5">
-            <Label>{tFields("template")}</Label>
+            <Label className="flex h-5 items-center">
+              {tFields("state")}
+              {isUpdate && (
+                <HelpPopover
+                  helpKey={`## ${tFields("state")}\n\n${t("updateStateHelp")}`}
+                />
+              )}
+            </Label>
             <Select
-              value={
-                value.templateId ? String(value.templateId) : DEFAULT_CHOICE
-              }
+              value={value.stateId ? String(value.stateId) : DEFAULT_CHOICE}
               onValueChange={(next) =>
                 update({
-                  templateId: next === DEFAULT_CHOICE ? null : Number(next),
+                  stateId: next === DEFAULT_CHOICE ? null : Number(next),
                 })
               }
             >
-              <SelectTrigger data-testid="webhook-action-draft-template">
+              <SelectTrigger data-testid="webhook-action-draft-state">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value={DEFAULT_CHOICE}>
                   <span className="inline-flex items-center gap-1">
                     {tFields("default")}
-                    {defaultTemplate && (
+                    {defaultState && (
                       <>
                         {" · "}
-                        <TemplateNameDisplay
-                          name={defaultTemplate.templateName}
+                        <WorkflowStateDisplay
+                          state={{
+                            name: defaultState.name,
+                            icon: { name: defaultState.icon.name as never },
+                            color: { value: defaultState.color.value },
+                          }}
                           size="sm"
                         />
                       </>
                     )}
                   </span>
                 </SelectItem>
-                {(templates ?? []).map((template) => (
-                  <SelectItem key={template.id} value={String(template.id)}>
-                    <TemplateNameDisplay
-                      name={template.templateName}
+                {(states ?? []).map((state) => (
+                  <SelectItem key={state.id} value={String(state.id)}>
+                    <WorkflowStateDisplay
+                      state={{
+                        name: state.name,
+                        icon: { name: state.icon.name as never },
+                        color: { value: state.color.value },
+                      }}
                       size="sm"
                     />
                   </SelectItem>
@@ -299,95 +370,70 @@ export function WebhookActionDraftFields({
               </SelectContent>
             </Select>
           </div>
-        )}
-        <div className={isUpdate ? "space-y-1.5 sm:col-span-2" : "space-y-1.5"}>
-          <Label>{tFields("state")}</Label>
-          <Select
-            value={value.stateId ? String(value.stateId) : DEFAULT_CHOICE}
-            onValueChange={(next) =>
-              update({ stateId: next === DEFAULT_CHOICE ? null : Number(next) })
+          {!isUpdate && (
+            <div className="space-y-1.5">
+              <Label className="flex h-5 items-center">
+                {tGenerate("addNotes.quantity")}
+              </Label>
+              <Select
+                value={value.quantity}
+                onValueChange={(next) =>
+                  update({ quantity: next as DraftQuantity })
+                }
+              >
+                <SelectTrigger data-testid="webhook-action-draft-quantity">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {DRAFT_QUANTITIES.map((quantity) => (
+                    <SelectItem key={quantity} value={quantity}>
+                      {tGenerate(
+                        `addNotes.quantityOptions.${QUANTITY_LABEL_KEYS[quantity]}`
+                      )}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+          <div className="space-y-1.5">
+            <div className="flex h-5 items-center text-sm font-medium">
+              {tFields("promptConfig")}
+              <HelpPopover
+                helpKey={`## ${tFields("promptConfig")}\n\n${
+                  isUpdate ? t("updatePromptConfigHelp") : t("promptConfigHelp")
+                }`}
+              />
+            </div>
+            <PromptConfigSelect
+              value={value.promptConfigId}
+              onChange={(promptConfigId) => update({ promptConfigId })}
+              noneLabel={t("promptConfigNone")}
+              ariaLabel={tFields("promptConfig")}
+              className="w-full"
+              data-testid="webhook-action-prompt-config"
+            />
+          </div>
+          <Label
+            className={
+              isUpdate
+                ? "flex items-center gap-3 sm:col-span-2 lg:col-span-3"
+                : "flex items-center gap-3 sm:col-span-2 lg:self-end lg:pb-2.5"
             }
           >
-            <SelectTrigger data-testid="webhook-action-draft-state">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={DEFAULT_CHOICE}>
-                <span className="inline-flex items-center gap-1">
-                  {tFields("default")}
-                  {defaultState && (
-                    <>
-                      {" · "}
-                      <WorkflowStateDisplay
-                        state={{
-                          name: defaultState.name,
-                          icon: { name: defaultState.icon.name as never },
-                          color: { value: defaultState.color.value },
-                        }}
-                        size="sm"
-                      />
-                    </>
-                  )}
-                </span>
-              </SelectItem>
-              {(states ?? []).map((state) => (
-                <SelectItem key={state.id} value={String(state.id)}>
-                  <WorkflowStateDisplay
-                    state={{
-                      name: state.name,
-                      icon: { name: state.icon.name as never },
-                      color: { value: state.color.value },
-                    }}
-                    size="sm"
-                  />
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          {isUpdate && (
-            <p className="text-xs text-muted-foreground">
-              {t("updateStateHelp")}
-            </p>
-          )}
-        </div>
-        {!isUpdate && (
-          <div className="space-y-1.5 sm:col-span-2">
-            <Label>{tGenerate("addNotes.quantity")}</Label>
-            <Select
-              value={value.quantity}
-              onValueChange={(next) =>
-                update({ quantity: next as DraftQuantity })
+            <Switch
+              checked={value.autoGenerateTags}
+              onCheckedChange={(autoGenerateTags: boolean) =>
+                update({ autoGenerateTags })
               }
-            >
-              <SelectTrigger data-testid="webhook-action-draft-quantity">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {DRAFT_QUANTITIES.map((quantity) => (
-                  <SelectItem key={quantity} value={quantity}>
-                    {tGenerate(
-                      `addNotes.quantityOptions.${QUANTITY_LABEL_KEYS[quantity]}`
-                    )}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        )}
+              data-testid="webhook-action-draft-tags"
+            />
+            <span>{tGenerate("autoGenerateTags")}</span>
+          </Label>
+        </div>
       </div>
 
-      <Label className="flex items-center gap-3">
-        <Switch
-          checked={value.autoGenerateTags}
-          onCheckedChange={(autoGenerateTags: boolean) =>
-            update({ autoGenerateTags })
-          }
-          data-testid="webhook-action-draft-tags"
-        />
-        <span>{tGenerate("autoGenerateTags")}</span>
-      </Label>
-
-      <div className="space-y-1.5 pt-1">
+      <div className="space-y-3 rounded-md border p-4">
         <div
           className="flex items-center text-sm font-medium"
           data-testid="webhook-action-draft-notifications"
@@ -399,40 +445,46 @@ export function WebhookActionDraftFields({
             }`}
           />
         </div>
-        <Label>{tFields("users")}</Label>
-        <MultiAsyncCombobox<DraftRecipient>
-          value={value.notifyUsers}
-          onValueChange={(next) => update({ notifyUsers: next })}
-          fetchOptions={fetchMembers}
-          renderOption={(member) => (
-            <UserNameCell userId={member.id} hideLink />
-          )}
-          renderSelectedOption={(member) => (
-            <UserNameCell userId={member.id} hideLink />
-          )}
-          getOptionValue={(member) => member.id}
-          getOptionLabel={(member) => member.name}
-          placeholder={tPlaceholders("selectUsers")}
-          ariaLabel={tFields("users")}
-          hideSelectAll
-        />
-      </div>
-      <div className="space-y-1.5">
-        <Label>{tFields("groups")}</Label>
-        <MultiAsyncCombobox<DraftGroup>
-          value={value.notifyGroups}
-          onValueChange={(next) => update({ notifyGroups: next })}
-          fetchOptions={fetchGroups}
-          renderOption={(group) => <GroupNameCell groupId={String(group.id)} />}
-          renderSelectedOption={(group) => (
-            <GroupNameCell groupId={String(group.id)} />
-          )}
-          getOptionValue={(group) => group.id}
-          getOptionLabel={(group) => group.name}
-          placeholder={tPlaceholders("selectGroups")}
-          ariaLabel={tFields("groups")}
-          hideSelectAll
-        />
+        <div className="grid items-start gap-3 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <Label>{tFields("users")}</Label>
+            <MultiAsyncCombobox<DraftRecipient>
+              value={value.notifyUsers}
+              onValueChange={(next) => update({ notifyUsers: next })}
+              fetchOptions={fetchMembers}
+              renderOption={(member) => (
+                <UserNameCell userId={member.id} hideLink />
+              )}
+              renderSelectedOption={(member) => (
+                <UserNameCell userId={member.id} hideLink />
+              )}
+              getOptionValue={(member) => member.id}
+              getOptionLabel={(member) => member.name}
+              placeholder={tPlaceholders("selectUsers")}
+              ariaLabel={tFields("users")}
+              hideSelectAll
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label>{tFields("groups")}</Label>
+            <MultiAsyncCombobox<DraftGroup>
+              value={value.notifyGroups}
+              onValueChange={(next) => update({ notifyGroups: next })}
+              fetchOptions={fetchGroups}
+              renderOption={(group) => (
+                <GroupNameCell groupId={String(group.id)} />
+              )}
+              renderSelectedOption={(group) => (
+                <GroupNameCell groupId={String(group.id)} />
+              )}
+              getOptionValue={(group) => group.id}
+              getOptionLabel={(group) => group.name}
+              placeholder={tPlaceholders("selectGroups")}
+              ariaLabel={tFields("groups")}
+              hideSelectAll
+            />
+          </div>
+        </div>
       </div>
     </div>
   );

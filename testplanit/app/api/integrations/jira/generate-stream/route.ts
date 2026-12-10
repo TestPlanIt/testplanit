@@ -141,7 +141,8 @@ async function handlePOST(req: NextRequest) {
         const resolver = new PromptResolver(baseDb);
         const resolvedPrompt = await resolver.resolve(
           LLM_FEATURES.TEST_CASE_GENERATION,
-          projectId
+          projectId,
+          { templateId }
         );
         const resolved = await manager.resolveIntegration(
           LLM_FEATURES.TEST_CASE_GENERATION,

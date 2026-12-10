@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   webhookActorId: vi.fn(),
   describeRule: vi.fn(),
   folderNote: vi.fn(),
+  rulePromptConfig: vi.fn(),
   canOpen: vi.fn((_userId: string) => true),
 }));
 vi.mock("~/lib/services/areaPermission", () => ({
@@ -40,6 +41,8 @@ vi.mock("./actor", () => ({ webhookActorId: mocks.webhookActorId }));
 vi.mock("./ruleSummary", () => ({
   describeDraftCasesRule: mocks.describeRule,
   draftFolderNote: mocks.folderNote,
+  rulePromptConfig: mocks.rulePromptConfig,
+  PROMPT_CONFIG_UNAVAILABLE_DETAIL: "the rule's configuration was not used",
 }));
 
 import { issueInProjectWhere } from "~/lib/issues/projectMembershipWhere";
@@ -143,6 +146,7 @@ describe("runDraftCases", () => {
     vi.clearAllMocks();
     mocks.canOpen.mockImplementation(() => true);
     mocks.webhookActorId.mockResolvedValue("system-automation-user");
+    mocks.rulePromptConfig.mockResolvedValue(null);
     mocks.readiness.mockResolvedValue({
       hasRepository: true,
       hasDefaultWorkflow: true,
@@ -227,6 +231,7 @@ describe("runDraftCases", () => {
       filter: { statuses: ["Ready"], labels: ["qa"] },
       templateName: "Functional",
       stateName: "Review",
+      promptConfigName: undefined,
     });
     expect(db.repositoryFolders.update).toHaveBeenCalledWith({
       where: { id: 55 },
@@ -321,6 +326,51 @@ describe("runDraftCases", () => {
     await runDraftCases(db, job);
     expect(mocks.folderNote).not.toHaveBeenCalled();
     expect(db.repositoryFolders.update).not.toHaveBeenCalled();
+  });
+
+  describe("the rule's own prompt configuration", () => {
+    it("generates with it and names it on the drafts folder", async () => {
+      mocks.rulePromptConfig.mockResolvedValue({
+        id: "cfg-1",
+        name: "Strict wording",
+      });
+      const db = makeDb({ options: { promptConfigId: "cfg-1" } });
+
+      await runDraftCases(db, job);
+
+      expect(mocks.rulePromptConfig).toHaveBeenCalledWith(db, "cfg-1");
+      expect(mocks.generate).toHaveBeenCalledWith(
+        expect.objectContaining({ promptConfigId: "cfg-1" })
+      );
+      expect(mocks.folderNote).toHaveBeenCalledWith(
+        expect.objectContaining({ promptConfigName: "Strict wording" })
+      );
+      expect(logged(db).at(-1)).not.toHaveProperty("detail", expect.anything());
+    });
+
+    it("falls back and says so in the log when it can no longer be used", async () => {
+      mocks.rulePromptConfig.mockResolvedValue(null);
+      const db = makeDb({ options: { promptConfigId: "cfg-gone" } });
+
+      await runDraftCases(db, job);
+
+      expect(mocks.generate).toHaveBeenCalledWith(
+        expect.objectContaining({ promptConfigId: undefined })
+      );
+      expect(logged(db).at(-1)).toMatchObject({
+        outcome: "cases_drafted",
+        detail: "the rule's configuration was not used",
+      });
+    });
+
+    it("says nothing in the log for a rule that names none", async () => {
+      mocks.rulePromptConfig.mockResolvedValue(null);
+      const db = makeDb();
+
+      await runDraftCases(db, job);
+
+      expect(logged(db).at(-1)?.detail ?? null).toBeNull();
+    });
   });
 
   it("keeps the target's default state when the rule's state isn't the project's", async () => {

@@ -451,3 +451,31 @@ describe("read* helpers", () => {
     expect(readWebhookActionFilter(null)).toEqual({});
   });
 });
+
+describe("a rule's own prompt configuration", () => {
+  it.each([
+    ["DRAFT_CASES", "ISSUE_CREATED"],
+    ["UPDATE_CASES", "ISSUE_CONTENT_CHANGED"],
+  ] as const)("is kept in a %s rule's options", (action, trigger) => {
+    const parsed = parseWebhookAction("tracker", {
+      trigger,
+      action,
+      options: { promptConfigId: "cfg-1" },
+    });
+
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      expect(parsed.options).toMatchObject({ promptConfigId: "cfg-1" });
+    }
+  });
+
+  it("is refused when it is empty", () => {
+    const parsed = parseWebhookAction("tracker", {
+      trigger: "ISSUE_CREATED",
+      action: "DRAFT_CASES",
+      options: { promptConfigId: "" },
+    });
+
+    expect(parsed).toEqual({ ok: false, error: "invalid_options" });
+  });
+});

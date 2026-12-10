@@ -71,6 +71,7 @@ async function handlePOST(request: NextRequest) {
       issueRef,
       contextImages: contextImagesRequest,
       documentDoc,
+      templateId,
     } = body as {
       projectId: number;
       issue: IssueData;
@@ -96,6 +97,9 @@ async function handlePOST(request: NextRequest) {
       // Document-tab rich text (TipTap JSON). Source of truth for editor
       // image srcs; resolution only reads own storage / data URIs.
       documentDoc?: unknown;
+      // The template the cases will use. Its prompt configuration, when it
+      // has one, is the one the expand step uses too.
+      templateId?: number;
     };
 
     if (!projectId || !issue) {
@@ -128,7 +132,8 @@ async function handlePOST(request: NextRequest) {
     const resolver = new PromptResolver(baseDb);
     const resolvedPrompt = await resolver.resolve(
       LLM_FEATURES.TEST_CASE_GENERATION,
-      projectId
+      projectId,
+      { templateId: Number.isInteger(templateId) ? templateId : undefined }
     );
 
     const resolved = await manager.resolveIntegration(

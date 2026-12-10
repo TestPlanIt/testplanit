@@ -3197,6 +3197,9 @@ export function GenerateTestCasesWizard({
             issue: issueData,
             context: contextPayload,
             quantity,
+            // The template's prompt configuration, when it has one, is the
+            // one the expand step uses too.
+            ...(template?.id ? { templateId: template.id } : {}),
             // Enrich real synced issues with their comments + one-hop linked
             // issues. The document flow (issue.key = a document id) never maps to
             // a tracker issue; a seeded MANUAL milestone issue has no source

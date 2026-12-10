@@ -30,9 +30,15 @@ Each prompt configuration contains prompts for the following AI features:
 
 When an AI feature is invoked, TestPlanIt resolves which prompt to use in the following order:
 
-1. **Project-specific** — If the project has a prompt configuration assigned, that configuration's prompt is used
-2. **System default** — If no project-specific configuration exists, the system default prompt configuration is used
-3. **Hard-coded fallback** — If no database configurations exist, built-in fallback prompts are used as a safety net
+1. **Webhook action** — A **Generate Test Cases with AI** or **Update Test Cases with AI** [webhook action](./webhooks.md#issue-tracker-actions) that names its own configuration uses that configuration's prompt
+2. **Template** — If the template of the test case has a prompt configuration assigned, that configuration's prompt is used
+3. **Project-specific** — If the project has a prompt configuration assigned, that configuration's prompt is used
+4. **System default** — If none of the above applies, the system default prompt configuration is used
+5. **Hard-coded fallback** — If no database configurations exist, built-in fallback prompts are used as a safety net
+
+The lookup is made for each AI feature separately. A configuration that has no prompt for the feature is skipped, and so is one that is inactive or deleted; the next level is used.
+
+The template level applies where AI creates or updates test cases of a known template: the Generate wizard, generation from the Jira panel, the two webhook actions, and step derivation for imported automated results. Features that work without a template (Markdown import, auto-tagging, the editor assistant and code export) use the project's configuration.
 
 This resolution chain ensures AI features always work, even before any prompt configurations are created.
 
@@ -76,7 +82,7 @@ The default configuration cannot be deleted.
 
 ### Deleting a Configuration
 
-Click the delete icon to remove a configuration. Deletion is a soft delete — the configuration is marked as deleted but retained in the database. Any projects using a deleted configuration will fall back to the system default.
+Click the delete icon to remove a configuration. Deletion is a soft delete — the configuration is marked as deleted but retained in the database. Any projects using a deleted configuration will fall back to the system default, and any templates using it will fall back to the project's configuration.
 
 ## Per-Prompt LLM Assignment
 
@@ -112,6 +118,18 @@ Prompt configurations can be assigned to individual projects:
 3. Choose **Use system default** to inherit the system default, or select a specific configuration
 
 This allows different projects to use different AI behaviors — for example, a security-focused project might use prompts that emphasize security test scenarios.
+
+When one of the project's templates has a prompt configuration of its own, the section names it, because AI work on that template's test cases uses the template's configuration.
+
+## Template Assignment
+
+A prompt configuration can also be assigned to a template, so test cases of that template are generated and updated with their own prompts in every project that uses the template:
+
+1. Go to **Administration** → **Templates & Fields**
+2. Add or edit a template
+3. In **Prompt Configuration**, select the configuration, or **None (use the project's)**
+
+The Templates table shows each template's configuration in the **Prompt Configuration** column. The Prompt Configurations table lists the templates using each configuration in its **Templates** column.
 
 ## Prompt Variables
 

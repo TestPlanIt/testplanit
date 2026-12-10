@@ -57,6 +57,11 @@ vi.mock("@zenstackhq/tanstack-query/react", () => ({
     templates: {
       useFindMany: () => ({ data: [{ id: 4, templateName: "Functional" }] }),
     },
+    promptConfig: {
+      useFindMany: () => ({
+        data: [{ id: "pc-1", name: "API prompts", isDefault: false }],
+      }),
+    },
     workflows: {
       useFindMany: () => ({
         data: [
@@ -112,6 +117,11 @@ vi.mock("~/lib/navigation", () => ({
 vi.mock("@/components/TemplateNameDisplay", () => ({
   TemplateNameDisplay: ({ name }: any) => (
     <span data-testid="template-display">{name}</span>
+  ),
+}));
+vi.mock("@/components/PromptConfigNameDisplay", () => ({
+  PromptConfigNameDisplay: ({ name }: any) => (
+    <span data-testid="prompt-config-display">{name}</span>
   ),
 }));
 vi.mock("@/components/WorkflowStateDisplay", () => ({
@@ -471,6 +481,50 @@ describe("WebhookActionsSection", () => {
       );
       expect(row).toHaveTextContent("common.fields.users: 2");
       expect(row).toHaveTextContent("common.fields.groups: 1");
+    });
+
+    it("names a rule's own prompt configuration through the shared display", () => {
+      mockRules.mockReturnValue({
+        data: [
+          {
+            ...draftRule,
+            options: { ...draftRule.options, promptConfigId: "pc-1" },
+          },
+          updateRule,
+        ],
+        refetch: mockRefetch,
+      });
+      renderTracker();
+
+      const row = screen.getByTestId("webhook-action-row-trk-3");
+      expect(row).toHaveTextContent("common.fields.promptConfig:");
+      expect(
+        within(row).getByTestId("prompt-config-display")
+      ).toHaveTextContent("API prompts");
+      expect(
+        within(screen.getByTestId("webhook-action-row-trk-4")).queryByTestId(
+          "prompt-config-display"
+        )
+      ).toBeNull();
+    });
+
+    it("flags a rule whose prompt configuration can no longer be used", () => {
+      mockRules.mockReturnValue({
+        data: [
+          {
+            ...updateRule,
+            options: { ...updateRule.options, promptConfigId: "gone" },
+          },
+        ],
+        refetch: mockRefetch,
+      });
+      renderTracker();
+
+      expect(
+        screen.getByTestId("webhook-action-problem-trk-4")
+      ).toHaveTextContent(
+        "common.fields.promptConfig: common.fields.promptConfigUnavailable"
+      );
     });
 
     it("shows an update rule's trigger, action, narrowed scope, state and recipients", () => {

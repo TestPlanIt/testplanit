@@ -11,7 +11,9 @@ import type {
   PromptConfigPrompt,
 } from "~/zenstack/models";
 import { ColumnDef } from "@/components/tables/tableFeatures";
-import { Edit, MessageSquareCode, Trash } from "lucide-react";
+import { Edit, Trash } from "lucide-react";
+import { PromptConfigNameDisplay } from "@/components/PromptConfigNameDisplay";
+import { TemplateListDisplay } from "@/components/tables/TemplateListDisplay";
 import { useTranslations } from "next-intl";
 import { useMemo } from "react";
 
@@ -22,6 +24,7 @@ export interface PromptConfigPromptWithIntegration extends PromptConfigPrompt {
 export interface ExtendedPromptConfig extends PromptConfig {
   prompts?: PromptConfigPromptWithIntegration[];
   projects?: Projects[];
+  templates?: { id: number; templateName: string }[];
 }
 
 /** Wrapper component that fetches the count of projects using the default prompt config (explicitly assigned or null promptConfigId). */
@@ -67,8 +70,11 @@ export const useColumns = (
         size: 240,
         cell: ({ row }) => (
           <div className="flex items-center gap-2 bg-primary-foreground">
-            <MessageSquareCode className="h-4 w-4 text-muted-foreground" />
-            <span className="font-medium">{row.original.name}</span>
+            <PromptConfigNameDisplay
+              name={row.original.name}
+              className="font-medium"
+              iconClassName="text-muted-foreground"
+            />
             {row.original.isDefault && (
               <Badge variant="secondary" className="text-xs">
                 {tCommon("fields.default")}
@@ -152,6 +158,23 @@ export const useColumns = (
             </div>
           );
         },
+      },
+      {
+        id: "templates",
+        header: tCommon("fields.templates"),
+        enableSorting: false,
+        enableResizing: true,
+        size: 130,
+        cell: ({ row }) => (
+          <div className="text-center" data-testid="prompt-config-templates">
+            <TemplateListDisplay
+              templates={(row.original.templates ?? []).map((template) => ({
+                templateId: template.id,
+                templateName: template.templateName,
+              }))}
+            />
+          </div>
+        ),
       },
       {
         id: "isDefault",

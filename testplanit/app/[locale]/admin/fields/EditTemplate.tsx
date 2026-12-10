@@ -39,6 +39,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { HelpPopover } from "@/components/ui/help-popover";
+import { PromptConfigSelect } from "@/components/PromptConfigSelect";
 import { Switch } from "@/components/ui/switch";
 
 import { Asterisk } from "lucide-react";
@@ -55,6 +56,7 @@ function buildFormSchema(t: (key: any) => string) {
     }),
     isDefault: z.boolean().prefault(false),
     isEnabled: z.boolean().prefault(false),
+    promptConfigId: z.string().nullable().optional(),
     projects: z.array(z.number()).optional(),
     caseFields: z.array(z.number()).optional(),
     resultFields: z.array(z.number()).optional(),
@@ -173,6 +175,7 @@ export function EditTemplate({ template, open, onClose }: EditTemplateProps) {
       name: template.templateName,
       isDefault: template.isDefault,
       isEnabled: template.isEnabled,
+      promptConfigId: template.promptConfigId ?? null,
       projects: template.projects.map((p) => p.projectId),
       caseFields: template.caseFields.map((cf) => cf.caseFieldId),
       resultFields: template.resultFields.map((rf) => rf.resultFieldId),
@@ -334,6 +337,7 @@ export function EditTemplate({ template, open, onClose }: EditTemplateProps) {
           templateName: data.name,
           isDefault: data.isDefault,
           isEnabled: data.isEnabled,
+          promptConfigId: data.promptConfigId ?? null,
         },
       });
 
@@ -497,6 +501,30 @@ export function EditTemplate({ template, open, onClose }: EditTemplateProps) {
                 )}
               />
             </div>
+
+            <FormField
+              control={form.control}
+              name="promptConfigId"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel className="flex items-center">
+                    {tCommon("fields.promptConfig")}
+                    <HelpPopover helpKey="template.promptConfig" />
+                  </FormLabel>
+                  <FormControl>
+                    <PromptConfigSelect
+                      value={field.value}
+                      onChange={field.onChange}
+                      noneLabel={tGlobal("admin.templates.promptConfigNone")}
+                      ariaLabel={tCommon("fields.promptConfig")}
+                      className="w-full"
+                      data-testid="template-prompt-config-select"
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
 
             <FormField
               control={form.control}

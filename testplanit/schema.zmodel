@@ -1410,6 +1410,10 @@ model Templates {
     deletedAt          DateTime?                   @db.Timestamptz(6)
     deletedById        String?
     isDefault          Boolean
+    // The prompts AI work on a case of this template uses, ahead of the
+    // project's own configuration.
+    promptConfigId     String?
+    promptConfig       PromptConfig?               @relation(fields: [promptConfigId], references: [id])
     caseFields         TemplateCaseAssignment[]
     resultFields       TemplateResultAssignment[]
     projects           TemplateProjectAssignment[]
@@ -7853,6 +7857,9 @@ model PromptConfig {
 
     // Project assignments
     projects    Projects[]
+
+    // Templates that name this configuration as their own
+    templates   Templates[]
 
     @@index([isDefault, isActive, isDeleted])
     @@deny('all', auth() == null)

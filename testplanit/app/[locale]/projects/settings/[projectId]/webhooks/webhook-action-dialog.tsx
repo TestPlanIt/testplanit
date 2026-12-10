@@ -229,7 +229,7 @@ function WebhookActionDialogBody({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="max-h-[90vh] overflow-y-auto sm:max-w-lg"
+        className="max-h-[90vh] overflow-y-auto sm:max-w-4xl"
         data-testid="webhook-action-dialog"
       >
         <DialogHeader>
@@ -238,58 +238,60 @@ function WebhookActionDialogBody({
         </DialogHeader>
 
         <div className="space-y-4">
-          <div className="space-y-1.5">
-            <Label className="flex items-center">
-              {tReports("trigger")}
-              <sup>
-                <Asterisk className="h-3 w-3 text-destructive" />
-              </sup>
-            </Label>
-            <Select
-              value={trigger}
-              onValueChange={(next) =>
-                chooseTrigger(next as WebhookActionTrigger)
-              }
-            >
-              <SelectTrigger data-testid="webhook-action-trigger">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {triggers.map((option) => (
-                  <SelectItem key={option} value={option}>
-                    {labels.trigger(option)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <p className="text-xs text-muted-foreground">
-              {labels.triggerHelp(trigger)}
-            </p>
-          </div>
+          <div className="grid items-start gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label className="flex items-center">
+                {tReports("trigger")}
+                <sup>
+                  <Asterisk className="h-3 w-3 text-destructive" />
+                </sup>
+              </Label>
+              <Select
+                value={trigger}
+                onValueChange={(next) =>
+                  chooseTrigger(next as WebhookActionTrigger)
+                }
+              >
+                <SelectTrigger data-testid="webhook-action-trigger">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {triggers.map((option) => (
+                    <SelectItem key={option} value={option}>
+                      {labels.trigger(option)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">
+                {labels.triggerHelp(trigger)}
+              </p>
+            </div>
 
-          <div className="space-y-1.5">
-            <Label className="flex items-center">
-              {tAuditLogs("filterAction")}
-              <sup>
-                <Asterisk className="h-3 w-3 text-destructive" />
-              </sup>
-            </Label>
-            <Select
-              value={action}
-              onValueChange={(next) => setAction(next as WebhookActionType)}
-              disabled={actions.length === 1}
-            >
-              <SelectTrigger data-testid="webhook-action-type">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {actions.map((option) => (
-                  <SelectItem key={option} value={option}>
-                    {labels.action(option)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <div className="space-y-1.5">
+              <Label className="flex items-center">
+                {tAuditLogs("filterAction")}
+                <sup>
+                  <Asterisk className="h-3 w-3 text-destructive" />
+                </sup>
+              </Label>
+              <Select
+                value={action}
+                onValueChange={(next) => setAction(next as WebhookActionType)}
+                disabled={actions.length === 1}
+              >
+                <SelectTrigger data-testid="webhook-action-type">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {actions.map((option) => (
+                    <SelectItem key={option} value={option}>
+                      {labels.action(option)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
           </div>
 
           {!isRepository && (
@@ -302,29 +304,12 @@ function WebhookActionDialogBody({
             />
           )}
 
-          {action === "CREATE_RUN" && !isRepository && (
-            <Label className="flex items-start gap-3">
-              <Switch
-                checked={includeChildIssues}
-                onCheckedChange={setIncludeChildIssues}
-                data-testid="webhook-action-include-children"
-              />
-              <span className="space-y-0.5">
-                <span className="block font-medium">
-                  {t("includeChildIssues")}
-                </span>
-                <span className="block text-xs text-muted-foreground">
-                  {t("includeChildIssuesHelp")}
-                </span>
-              </span>
-            </Label>
-          )}
-
           {action === "DRAFT_CASES" && !isRepository && (
             <WebhookActionDraftFields
               projectId={projectId}
               value={draft}
               onChange={setDraft}
+              title={labels.action(action)}
             />
           )}
 
@@ -334,49 +319,72 @@ function WebhookActionDialogBody({
               value={updateDraft}
               onChange={setUpdateDraft}
               mode="update"
+              title={labels.action(action)}
             />
           )}
 
-          {action === "CREATE_RUN" && isRepository && (
-            <div className="space-y-1">
-              <Label htmlFor="webhook-action-min-score">
-                {tImpact("minScore")}
-              </Label>
-              <Input
-                id="webhook-action-min-score"
-                type="number"
-                inputMode="numeric"
-                min={0}
-                max={100}
-                step={1}
-                className="w-28"
-                data-testid="webhook-action-min-score"
-                value={minScore}
-                onChange={(e) => setMinScore(e.target.value)}
-                placeholder={tCommon("fields.default")}
+          {action === "CREATE_RUN" && (
+            <div
+              className="space-y-4 rounded-md border p-4"
+              data-testid="webhook-action-run-options"
+            >
+              <div className="text-sm font-medium">{labels.action(action)}</div>
+              {!isRepository && (
+                <Label className="flex items-start gap-3">
+                  <Switch
+                    checked={includeChildIssues}
+                    onCheckedChange={setIncludeChildIssues}
+                    data-testid="webhook-action-include-children"
+                  />
+                  <span className="space-y-0.5">
+                    <span className="block font-medium">
+                      {t("includeChildIssues")}
+                    </span>
+                    <span className="block text-xs text-muted-foreground">
+                      {t("includeChildIssuesHelp")}
+                    </span>
+                  </span>
+                </Label>
+              )}
+
+              {isRepository && (
+                <div className="space-y-1">
+                  <Label htmlFor="webhook-action-min-score">
+                    {tImpact("minScore")}
+                  </Label>
+                  <Input
+                    id="webhook-action-min-score"
+                    type="number"
+                    inputMode="numeric"
+                    min={0}
+                    max={100}
+                    step={1}
+                    className="w-28"
+                    data-testid="webhook-action-min-score"
+                    value={minScore}
+                    onChange={(e) => setMinScore(e.target.value)}
+                    placeholder={tCommon("fields.default")}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    {tCodeRepos("minScoreHelp")}
+                  </p>
+                </div>
+              )}
+
+              <WebhookActionCaseFilter
+                options={caseFilterOptions}
+                value={caseFilter}
+                onChange={setCaseFilter}
               />
-              <p className="text-xs text-muted-foreground">
-                {tCodeRepos("minScoreHelp")}
-              </p>
+
+              <WebhookAutoExecuteFields
+                projectId={projectId}
+                idPrefix={`webhook-action-${rule?.id ?? "new"}-execute`}
+                savedTargetId={savedRun.autoExecute?.targetId ?? null}
+                value={autoExecute}
+                onChange={setAutoExecute}
+              />
             </div>
-          )}
-
-          {action === "CREATE_RUN" && (
-            <WebhookActionCaseFilter
-              options={caseFilterOptions}
-              value={caseFilter}
-              onChange={setCaseFilter}
-            />
-          )}
-
-          {action === "CREATE_RUN" && (
-            <WebhookAutoExecuteFields
-              projectId={projectId}
-              idPrefix={`webhook-action-${rule?.id ?? "new"}-execute`}
-              savedTargetId={savedRun.autoExecute?.targetId ?? null}
-              value={autoExecute}
-              onChange={setAutoExecute}
-            />
           )}
         </div>
 

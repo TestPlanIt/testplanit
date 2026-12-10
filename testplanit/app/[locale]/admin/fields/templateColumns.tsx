@@ -3,6 +3,7 @@ import { ProjectListDisplay } from "@/components/tables/ProjectListDisplay";
 import { ResultFieldListDisplay } from "@/components/tables/ResultFieldListDisplay";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
+import { PromptConfigNameDisplay } from "@/components/PromptConfigNameDisplay";
 import type { Templates } from "~/zenstack/models";
 import { ColumnDef } from "@/components/tables/tableFeatures";
 import { SquarePen, Trash } from "lucide-react";
@@ -22,6 +23,8 @@ export interface ExtendedTemplates extends Templates {
     resultFieldId: number;
     name: string;
   }[];
+  /** The template's own prompt configuration, when it has one. */
+  promptConfig?: { id: string; name: string; isDefault?: boolean } | null;
 }
 
 export const useColumns = (
@@ -78,6 +81,23 @@ export const useColumns = (
           <div className="text-center">
             <ProjectListDisplay projects={row.original.projects} />
           </div>
+        ),
+      },
+      {
+        id: "promptConfig",
+        accessorFn: (row) => row.promptConfig?.name ?? "",
+        header: tCommon("fields.promptConfig"),
+        enableResizing: true,
+        size: 180,
+        cell: ({ row }) => (
+          <span data-testid="template-prompt-config-name">
+            {row.original.promptConfig ? (
+              <PromptConfigNameDisplay
+                name={row.original.promptConfig.name}
+                isDefault={row.original.promptConfig.isDefault}
+              />
+            ) : null}
+          </span>
         ),
       },
       {

@@ -634228,6 +634228,26 @@
           "isDefault": {
             "type": "boolean"
           },
+          "promptConfigId": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "promptConfig": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PromptConfig"
+              }
+            ]
+          },
           "caseFields": {
             "type": "array",
             "items": {
@@ -634302,6 +634322,19 @@
           },
           "isDefault": {
             "type": "boolean"
+          },
+          "promptConfigId": {
+            "type": "boolean"
+          },
+          "promptConfig": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/PromptConfigDefaultArgs"
+              }
+            ]
           },
           "caseFields": {
             "oneOf": [
@@ -634388,6 +634421,16 @@
       "TemplatesInclude": {
         "type": "object",
         "properties": {
+          "promptConfig": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/PromptConfigDefaultArgs"
+              }
+            ]
+          },
           "caseFields": {
             "oneOf": [
               {
@@ -634627,6 +634670,32 @@
               }
             ]
           },
+          "promptConfigId": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/StringNullableFilter"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "promptConfig": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PromptConfigNullableScalarRelationFilter"
+              },
+              {
+                "$ref": "#/components/schemas/PromptConfigWhereInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "caseFields": {
             "$ref": "#/components/schemas/TemplateCaseAssignmentListRelationFilter"
           },
@@ -634748,6 +634817,32 @@
               }
             ]
           },
+          "promptConfigId": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/StringNullableFilter"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "promptConfig": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PromptConfigNullableScalarRelationFilter"
+              },
+              {
+                "$ref": "#/components/schemas/PromptConfigWhereInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "caseFields": {
             "$ref": "#/components/schemas/TemplateCaseAssignmentListRelationFilter"
           },
@@ -634768,6 +634863,133 @@
           },
           "importMappings": {
             "$ref": "#/components/schemas/ImportMappingListRelationFilter"
+          }
+        }
+      },
+      "TemplatesScalarWhereInput": {
+        "type": "object",
+        "properties": {
+          "AND": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TemplatesScalarWhereInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/TemplatesScalarWhereInput"
+                }
+              }
+            ]
+          },
+          "OR": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TemplatesScalarWhereInput"
+            }
+          },
+          "NOT": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TemplatesScalarWhereInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/TemplatesScalarWhereInput"
+                }
+              }
+            ]
+          },
+          "id": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IntFilter"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          },
+          "templateName": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/StringFilter"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "isEnabled": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/BoolFilter"
+              },
+              {
+                "type": "boolean"
+              }
+            ]
+          },
+          "isDeleted": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/BoolFilter"
+              },
+              {
+                "type": "boolean"
+              }
+            ]
+          },
+          "deletedAt": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DateTimeNullableFilter"
+              },
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "deletedById": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/StringNullableFilter"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "isDefault": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/BoolFilter"
+              },
+              {
+                "type": "boolean"
+              }
+            ]
+          },
+          "promptConfigId": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/StringNullableFilter"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -634882,6 +635104,33 @@
                 "type": "boolean"
               }
             ]
+          },
+          "promptConfigId": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/StringNullableWithAggregatesFilter"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "TemplatesListRelationFilter": {
+        "type": "object",
+        "properties": {
+          "every": {
+            "$ref": "#/components/schemas/TemplatesWhereInput"
+          },
+          "some": {
+            "$ref": "#/components/schemas/TemplatesWhereInput"
+          },
+          "none": {
+            "$ref": "#/components/schemas/TemplatesWhereInput"
           }
         }
       },
@@ -634959,6 +635208,19 @@
           "isDefault": {
             "$ref": "#/components/schemas/SortOrder"
           },
+          "promptConfigId": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SortOrder"
+              },
+              {
+                "$ref": "#/components/schemas/SortOrderInput"
+              }
+            ]
+          },
+          "promptConfig": {
+            "$ref": "#/components/schemas/PromptConfigOrderByWithRelationInput"
+          },
           "caseFields": {
             "$ref": "#/components/schemas/TemplateCaseAssignmentOrderByRelationAggregateInput"
           },
@@ -634982,6 +635244,14 @@
           }
         }
       },
+      "TemplatesOrderByRelationAggregateInput": {
+        "type": "object",
+        "properties": {
+          "_count": {
+            "$ref": "#/components/schemas/SortOrder"
+          }
+        }
+      },
       "TemplatesScalarFieldEnum": {
         "type": "string",
         "enum": [
@@ -634991,7 +635261,8 @@
           "isDeleted",
           "deletedAt",
           "deletedById",
-          "isDefault"
+          "isDefault",
+          "promptConfigId"
         ]
       },
       "TemplatesCountAggregateInput": {
@@ -635016,6 +635287,9 @@
             "type": "boolean"
           },
           "isDefault": {
+            "type": "boolean"
+          },
+          "promptConfigId": {
             "type": "boolean"
           },
           "_all": {
@@ -635047,6 +635321,9 @@
           "isDefault": {
             "type": "integer"
           },
+          "promptConfigId": {
+            "type": "integer"
+          },
           "_all": {
             "type": "integer"
           }
@@ -635059,6 +635336,7 @@
           "deletedAt",
           "deletedById",
           "isDefault",
+          "promptConfigId",
           "_all"
         ]
       },
@@ -635084,6 +635362,9 @@
             "type": "boolean"
           },
           "isDefault": {
+            "type": "boolean"
+          },
+          "promptConfigId": {
             "type": "boolean"
           }
         }
@@ -635161,6 +635442,16 @@
                 "type": "boolean"
               }
             ]
+          },
+          "promptConfigId": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
           }
         }
       },
@@ -635186,6 +635477,9 @@
             "type": "boolean"
           },
           "isDefault": {
+            "type": "boolean"
+          },
+          "promptConfigId": {
             "type": "boolean"
           }
         }
@@ -635261,6 +635555,16 @@
               },
               {
                 "type": "boolean"
+              }
+            ]
+          },
+          "promptConfigId": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
               }
             ]
           }
@@ -635406,6 +635710,16 @@
           "isDefault": {
             "type": "boolean"
           },
+          "promptConfigId": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
           "_count": {
             "oneOf": [
               {
@@ -635500,6 +635814,9 @@
           },
           "isDefault": {
             "type": "boolean"
+          },
+          "promptConfig": {
+            "$ref": "#/components/schemas/PromptConfigCreateNestedOneWithoutTemplatesInput"
           },
           "caseFields": {
             "$ref": "#/components/schemas/TemplateCaseAssignmentCreateNestedManyWithoutTemplateInput"
@@ -635598,6 +635915,9 @@
                 "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
               }
             ]
+          },
+          "promptConfig": {
+            "$ref": "#/components/schemas/PromptConfigUpdateOneWithoutTemplatesNestedInput"
           },
           "caseFields": {
             "$ref": "#/components/schemas/TemplateCaseAssignmentUpdateManyWithoutTemplateNestedInput"
@@ -635732,6 +636052,16 @@
           },
           "isDefault": {
             "type": "boolean"
+          },
+          "promptConfigId": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
           }
         },
         "required": [
@@ -635739,6 +636069,990 @@
           "isEnabled",
           "isDefault"
         ]
+      },
+      "TemplatesCreateWithoutPromptConfigInput": {
+        "type": "object",
+        "properties": {
+          "templateName": {
+            "type": "string"
+          },
+          "isEnabled": {
+            "type": "boolean"
+          },
+          "isDeleted": {
+            "type": "boolean"
+          },
+          "deletedAt": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "format": "date-time"
+              }
+            ]
+          },
+          "deletedById": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "isDefault": {
+            "type": "boolean"
+          },
+          "caseFields": {
+            "$ref": "#/components/schemas/TemplateCaseAssignmentCreateNestedManyWithoutTemplateInput"
+          },
+          "resultFields": {
+            "$ref": "#/components/schemas/TemplateResultAssignmentCreateNestedManyWithoutTemplateInput"
+          },
+          "projects": {
+            "$ref": "#/components/schemas/TemplateProjectAssignmentCreateNestedManyWithoutTemplateInput"
+          },
+          "defaultForProjects": {
+            "$ref": "#/components/schemas/ProjectsCreateNestedManyWithoutDefaultTemplateInput"
+          },
+          "repositoryCases": {
+            "$ref": "#/components/schemas/RepositoryCasesCreateNestedManyWithoutTemplateInput"
+          },
+          "sessions": {
+            "$ref": "#/components/schemas/SessionsCreateNestedManyWithoutTemplateInput"
+          },
+          "importMappings": {
+            "$ref": "#/components/schemas/ImportMappingCreateNestedManyWithoutTemplateInput"
+          }
+        },
+        "required": [
+          "templateName",
+          "isEnabled",
+          "isDefault"
+        ]
+      },
+      "TemplatesUncheckedCreateWithoutPromptConfigInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "templateName": {
+            "type": "string"
+          },
+          "isEnabled": {
+            "type": "boolean"
+          },
+          "isDeleted": {
+            "type": "boolean"
+          },
+          "deletedAt": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "format": "date-time"
+              }
+            ]
+          },
+          "deletedById": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "isDefault": {
+            "type": "boolean"
+          },
+          "caseFields": {
+            "$ref": "#/components/schemas/TemplateCaseAssignmentUncheckedCreateNestedManyWithoutTemplateInput"
+          },
+          "resultFields": {
+            "$ref": "#/components/schemas/TemplateResultAssignmentUncheckedCreateNestedManyWithoutTemplateInput"
+          },
+          "projects": {
+            "$ref": "#/components/schemas/TemplateProjectAssignmentUncheckedCreateNestedManyWithoutTemplateInput"
+          },
+          "defaultForProjects": {
+            "$ref": "#/components/schemas/ProjectsUncheckedCreateNestedManyWithoutDefaultTemplateInput"
+          },
+          "repositoryCases": {
+            "$ref": "#/components/schemas/RepositoryCasesUncheckedCreateNestedManyWithoutTemplateInput"
+          },
+          "sessions": {
+            "$ref": "#/components/schemas/SessionsUncheckedCreateNestedManyWithoutTemplateInput"
+          },
+          "importMappings": {
+            "$ref": "#/components/schemas/ImportMappingUncheckedCreateNestedManyWithoutTemplateInput"
+          }
+        },
+        "required": [
+          "templateName",
+          "isEnabled",
+          "isDefault"
+        ]
+      },
+      "TemplatesUpdateWithoutPromptConfigInput": {
+        "type": "object",
+        "properties": {
+          "templateName": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/StringFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "isEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "isDeleted": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "deletedAt": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "$ref": "#/components/schemas/NullableDateTimeFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "deletedById": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/NullableStringFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "isDefault": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "caseFields": {
+            "$ref": "#/components/schemas/TemplateCaseAssignmentUpdateManyWithoutTemplateNestedInput"
+          },
+          "resultFields": {
+            "$ref": "#/components/schemas/TemplateResultAssignmentUpdateManyWithoutTemplateNestedInput"
+          },
+          "projects": {
+            "$ref": "#/components/schemas/TemplateProjectAssignmentUpdateManyWithoutTemplateNestedInput"
+          },
+          "defaultForProjects": {
+            "$ref": "#/components/schemas/ProjectsUpdateManyWithoutDefaultTemplateNestedInput"
+          },
+          "repositoryCases": {
+            "$ref": "#/components/schemas/RepositoryCasesUpdateManyWithoutTemplateNestedInput"
+          },
+          "sessions": {
+            "$ref": "#/components/schemas/SessionsUpdateManyWithoutTemplateNestedInput"
+          },
+          "importMappings": {
+            "$ref": "#/components/schemas/ImportMappingUpdateManyWithoutTemplateNestedInput"
+          }
+        }
+      },
+      "TemplatesUncheckedUpdateWithoutPromptConfigInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "templateName": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/StringFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "isEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "isDeleted": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "deletedAt": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "$ref": "#/components/schemas/NullableDateTimeFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "deletedById": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/NullableStringFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "isDefault": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "caseFields": {
+            "$ref": "#/components/schemas/TemplateCaseAssignmentUncheckedUpdateManyWithoutTemplateNestedInput"
+          },
+          "resultFields": {
+            "$ref": "#/components/schemas/TemplateResultAssignmentUncheckedUpdateManyWithoutTemplateNestedInput"
+          },
+          "projects": {
+            "$ref": "#/components/schemas/TemplateProjectAssignmentUncheckedUpdateManyWithoutTemplateNestedInput"
+          },
+          "defaultForProjects": {
+            "$ref": "#/components/schemas/ProjectsUncheckedUpdateManyWithoutDefaultTemplateNestedInput"
+          },
+          "repositoryCases": {
+            "$ref": "#/components/schemas/RepositoryCasesUncheckedUpdateManyWithoutTemplateNestedInput"
+          },
+          "sessions": {
+            "$ref": "#/components/schemas/SessionsUncheckedUpdateManyWithoutTemplateNestedInput"
+          },
+          "importMappings": {
+            "$ref": "#/components/schemas/ImportMappingUncheckedUpdateManyWithoutTemplateNestedInput"
+          }
+        }
+      },
+      "TemplatesCreateOrConnectWithoutPromptConfigInput": {
+        "type": "object",
+        "properties": {
+          "where": {
+            "$ref": "#/components/schemas/TemplatesWhereUniqueInput"
+          },
+          "create": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TemplatesCreateWithoutPromptConfigInput"
+              },
+              {
+                "$ref": "#/components/schemas/TemplatesUncheckedCreateWithoutPromptConfigInput"
+              }
+            ]
+          }
+        },
+        "required": [
+          "where",
+          "create"
+        ]
+      },
+      "TemplatesCreateManyPromptConfigInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "templateName": {
+            "type": "string"
+          },
+          "isEnabled": {
+            "type": "boolean"
+          },
+          "isDeleted": {
+            "type": "boolean"
+          },
+          "deletedAt": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "format": "date-time"
+              }
+            ]
+          },
+          "deletedById": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "isDefault": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "templateName",
+          "isEnabled",
+          "isDefault"
+        ]
+      },
+      "TemplatesCreateManyPromptConfigInputEnvelope": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TemplatesCreateManyPromptConfigInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/TemplatesCreateManyPromptConfigInput"
+                }
+              }
+            ]
+          },
+          "skipDuplicates": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "TemplatesCreateNestedManyWithoutPromptConfigInput": {
+        "type": "object",
+        "properties": {
+          "create": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TemplatesCreateWithoutPromptConfigInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/TemplatesCreateWithoutPromptConfigInput"
+                }
+              },
+              {
+                "$ref": "#/components/schemas/TemplatesUncheckedCreateWithoutPromptConfigInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/TemplatesUncheckedCreateWithoutPromptConfigInput"
+                }
+              }
+            ]
+          },
+          "connectOrCreate": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TemplatesCreateOrConnectWithoutPromptConfigInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/TemplatesCreateOrConnectWithoutPromptConfigInput"
+                }
+              }
+            ]
+          },
+          "createMany": {
+            "$ref": "#/components/schemas/TemplatesCreateManyPromptConfigInputEnvelope"
+          },
+          "connect": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TemplatesWhereUniqueInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/TemplatesWhereUniqueInput"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "TemplatesUncheckedCreateNestedManyWithoutPromptConfigInput": {
+        "type": "object",
+        "properties": {
+          "create": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TemplatesCreateWithoutPromptConfigInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/TemplatesCreateWithoutPromptConfigInput"
+                }
+              },
+              {
+                "$ref": "#/components/schemas/TemplatesUncheckedCreateWithoutPromptConfigInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/TemplatesUncheckedCreateWithoutPromptConfigInput"
+                }
+              }
+            ]
+          },
+          "connectOrCreate": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TemplatesCreateOrConnectWithoutPromptConfigInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/TemplatesCreateOrConnectWithoutPromptConfigInput"
+                }
+              }
+            ]
+          },
+          "createMany": {
+            "$ref": "#/components/schemas/TemplatesCreateManyPromptConfigInputEnvelope"
+          },
+          "connect": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TemplatesWhereUniqueInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/TemplatesWhereUniqueInput"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "TemplatesUpsertWithWhereUniqueWithoutPromptConfigInput": {
+        "type": "object",
+        "properties": {
+          "where": {
+            "$ref": "#/components/schemas/TemplatesWhereUniqueInput"
+          },
+          "update": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TemplatesUpdateWithoutPromptConfigInput"
+              },
+              {
+                "$ref": "#/components/schemas/TemplatesUncheckedUpdateWithoutPromptConfigInput"
+              }
+            ]
+          },
+          "create": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TemplatesCreateWithoutPromptConfigInput"
+              },
+              {
+                "$ref": "#/components/schemas/TemplatesUncheckedCreateWithoutPromptConfigInput"
+              }
+            ]
+          }
+        },
+        "required": [
+          "where",
+          "update",
+          "create"
+        ]
+      },
+      "TemplatesUpdateWithWhereUniqueWithoutPromptConfigInput": {
+        "type": "object",
+        "properties": {
+          "where": {
+            "$ref": "#/components/schemas/TemplatesWhereUniqueInput"
+          },
+          "data": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TemplatesUpdateWithoutPromptConfigInput"
+              },
+              {
+                "$ref": "#/components/schemas/TemplatesUncheckedUpdateWithoutPromptConfigInput"
+              }
+            ]
+          }
+        },
+        "required": [
+          "where",
+          "data"
+        ]
+      },
+      "TemplatesUpdateManyWithWhereWithoutPromptConfigInput": {
+        "type": "object",
+        "properties": {
+          "where": {
+            "$ref": "#/components/schemas/TemplatesScalarWhereInput"
+          },
+          "data": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TemplatesUpdateManyMutationInput"
+              },
+              {
+                "$ref": "#/components/schemas/TemplatesUncheckedUpdateManyWithoutPromptConfigInput"
+              }
+            ]
+          }
+        },
+        "required": [
+          "where",
+          "data"
+        ]
+      },
+      "TemplatesUncheckedUpdateManyWithoutPromptConfigInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "templateName": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/StringFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "isEnabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "isDeleted": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "deletedAt": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "$ref": "#/components/schemas/NullableDateTimeFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "deletedById": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/NullableStringFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "isDefault": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          }
+        }
+      },
+      "TemplatesUpdateManyWithoutPromptConfigNestedInput": {
+        "type": "object",
+        "properties": {
+          "create": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TemplatesCreateWithoutPromptConfigInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/TemplatesCreateWithoutPromptConfigInput"
+                }
+              },
+              {
+                "$ref": "#/components/schemas/TemplatesUncheckedCreateWithoutPromptConfigInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/TemplatesUncheckedCreateWithoutPromptConfigInput"
+                }
+              }
+            ]
+          },
+          "connectOrCreate": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TemplatesCreateOrConnectWithoutPromptConfigInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/TemplatesCreateOrConnectWithoutPromptConfigInput"
+                }
+              }
+            ]
+          },
+          "upsert": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TemplatesUpsertWithWhereUniqueWithoutPromptConfigInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/TemplatesUpsertWithWhereUniqueWithoutPromptConfigInput"
+                }
+              }
+            ]
+          },
+          "createMany": {
+            "$ref": "#/components/schemas/TemplatesCreateManyPromptConfigInputEnvelope"
+          },
+          "set": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TemplatesWhereUniqueInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/TemplatesWhereUniqueInput"
+                }
+              }
+            ]
+          },
+          "disconnect": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TemplatesWhereUniqueInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/TemplatesWhereUniqueInput"
+                }
+              }
+            ]
+          },
+          "delete": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TemplatesWhereUniqueInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/TemplatesWhereUniqueInput"
+                }
+              }
+            ]
+          },
+          "connect": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TemplatesWhereUniqueInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/TemplatesWhereUniqueInput"
+                }
+              }
+            ]
+          },
+          "update": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TemplatesUpdateWithWhereUniqueWithoutPromptConfigInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/TemplatesUpdateWithWhereUniqueWithoutPromptConfigInput"
+                }
+              }
+            ]
+          },
+          "updateMany": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TemplatesUpdateManyWithWhereWithoutPromptConfigInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/TemplatesUpdateManyWithWhereWithoutPromptConfigInput"
+                }
+              }
+            ]
+          },
+          "deleteMany": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TemplatesScalarWhereInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/TemplatesScalarWhereInput"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "TemplatesUncheckedUpdateManyWithoutPromptConfigNestedInput": {
+        "type": "object",
+        "properties": {
+          "create": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TemplatesCreateWithoutPromptConfigInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/TemplatesCreateWithoutPromptConfigInput"
+                }
+              },
+              {
+                "$ref": "#/components/schemas/TemplatesUncheckedCreateWithoutPromptConfigInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/TemplatesUncheckedCreateWithoutPromptConfigInput"
+                }
+              }
+            ]
+          },
+          "connectOrCreate": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TemplatesCreateOrConnectWithoutPromptConfigInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/TemplatesCreateOrConnectWithoutPromptConfigInput"
+                }
+              }
+            ]
+          },
+          "upsert": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TemplatesUpsertWithWhereUniqueWithoutPromptConfigInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/TemplatesUpsertWithWhereUniqueWithoutPromptConfigInput"
+                }
+              }
+            ]
+          },
+          "createMany": {
+            "$ref": "#/components/schemas/TemplatesCreateManyPromptConfigInputEnvelope"
+          },
+          "set": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TemplatesWhereUniqueInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/TemplatesWhereUniqueInput"
+                }
+              }
+            ]
+          },
+          "disconnect": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TemplatesWhereUniqueInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/TemplatesWhereUniqueInput"
+                }
+              }
+            ]
+          },
+          "delete": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TemplatesWhereUniqueInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/TemplatesWhereUniqueInput"
+                }
+              }
+            ]
+          },
+          "connect": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TemplatesWhereUniqueInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/TemplatesWhereUniqueInput"
+                }
+              }
+            ]
+          },
+          "update": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TemplatesUpdateWithWhereUniqueWithoutPromptConfigInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/TemplatesUpdateWithWhereUniqueWithoutPromptConfigInput"
+                }
+              }
+            ]
+          },
+          "updateMany": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TemplatesUpdateManyWithWhereWithoutPromptConfigInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/TemplatesUpdateManyWithWhereWithoutPromptConfigInput"
+                }
+              }
+            ]
+          },
+          "deleteMany": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TemplatesScalarWhereInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/TemplatesScalarWhereInput"
+                }
+              }
+            ]
+          }
+        }
       },
       "TemplatesCreateWithoutCaseFieldsInput": {
         "type": "object",
@@ -635775,6 +637089,9 @@
           },
           "isDefault": {
             "type": "boolean"
+          },
+          "promptConfig": {
+            "$ref": "#/components/schemas/PromptConfigCreateNestedOneWithoutTemplatesInput"
           },
           "resultFields": {
             "$ref": "#/components/schemas/TemplateResultAssignmentCreateNestedManyWithoutTemplateInput"
@@ -635839,6 +637156,16 @@
           },
           "isDefault": {
             "type": "boolean"
+          },
+          "promptConfigId": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
           },
           "resultFields": {
             "$ref": "#/components/schemas/TemplateResultAssignmentUncheckedCreateNestedManyWithoutTemplateInput"
@@ -635934,6 +637261,9 @@
                 "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
               }
             ]
+          },
+          "promptConfig": {
+            "$ref": "#/components/schemas/PromptConfigUpdateOneWithoutTemplatesNestedInput"
           },
           "resultFields": {
             "$ref": "#/components/schemas/TemplateResultAssignmentUpdateManyWithoutTemplateNestedInput"
@@ -636032,6 +637362,19 @@
               },
               {
                 "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "promptConfigId": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/NullableStringFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
               }
             ]
           },
@@ -636224,6 +637567,9 @@
           "isDefault": {
             "type": "boolean"
           },
+          "promptConfig": {
+            "$ref": "#/components/schemas/PromptConfigCreateNestedOneWithoutTemplatesInput"
+          },
           "caseFields": {
             "$ref": "#/components/schemas/TemplateCaseAssignmentCreateNestedManyWithoutTemplateInput"
           },
@@ -636287,6 +637633,16 @@
           },
           "isDefault": {
             "type": "boolean"
+          },
+          "promptConfigId": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
           },
           "caseFields": {
             "$ref": "#/components/schemas/TemplateCaseAssignmentUncheckedCreateNestedManyWithoutTemplateInput"
@@ -636382,6 +637738,9 @@
                 "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
               }
             ]
+          },
+          "promptConfig": {
+            "$ref": "#/components/schemas/PromptConfigUpdateOneWithoutTemplatesNestedInput"
           },
           "caseFields": {
             "$ref": "#/components/schemas/TemplateCaseAssignmentUpdateManyWithoutTemplateNestedInput"
@@ -636480,6 +637839,19 @@
               },
               {
                 "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "promptConfigId": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/NullableStringFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
               }
             ]
           },
@@ -636672,6 +638044,9 @@
           "isDefault": {
             "type": "boolean"
           },
+          "promptConfig": {
+            "$ref": "#/components/schemas/PromptConfigCreateNestedOneWithoutTemplatesInput"
+          },
           "caseFields": {
             "$ref": "#/components/schemas/TemplateCaseAssignmentCreateNestedManyWithoutTemplateInput"
           },
@@ -636735,6 +638110,16 @@
           },
           "isDefault": {
             "type": "boolean"
+          },
+          "promptConfigId": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
           },
           "caseFields": {
             "$ref": "#/components/schemas/TemplateCaseAssignmentUncheckedCreateNestedManyWithoutTemplateInput"
@@ -636830,6 +638215,9 @@
                 "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
               }
             ]
+          },
+          "promptConfig": {
+            "$ref": "#/components/schemas/PromptConfigUpdateOneWithoutTemplatesNestedInput"
           },
           "caseFields": {
             "$ref": "#/components/schemas/TemplateCaseAssignmentUpdateManyWithoutTemplateNestedInput"
@@ -636928,6 +638316,19 @@
               },
               {
                 "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "promptConfigId": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/NullableStringFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
               }
             ]
           },
@@ -637120,6 +638521,9 @@
           "isDefault": {
             "type": "boolean"
           },
+          "promptConfig": {
+            "$ref": "#/components/schemas/PromptConfigCreateNestedOneWithoutTemplatesInput"
+          },
           "caseFields": {
             "$ref": "#/components/schemas/TemplateCaseAssignmentCreateNestedManyWithoutTemplateInput"
           },
@@ -637183,6 +638587,16 @@
           },
           "isDefault": {
             "type": "boolean"
+          },
+          "promptConfigId": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
           },
           "caseFields": {
             "$ref": "#/components/schemas/TemplateCaseAssignmentUncheckedCreateNestedManyWithoutTemplateInput"
@@ -637278,6 +638692,9 @@
                 "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
               }
             ]
+          },
+          "promptConfig": {
+            "$ref": "#/components/schemas/PromptConfigUpdateOneWithoutTemplatesNestedInput"
           },
           "caseFields": {
             "$ref": "#/components/schemas/TemplateCaseAssignmentUpdateManyWithoutTemplateNestedInput"
@@ -637376,6 +638793,19 @@
               },
               {
                 "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "promptConfigId": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/NullableStringFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
               }
             ]
           },
@@ -637588,6 +639018,9 @@
           "isDefault": {
             "type": "boolean"
           },
+          "promptConfig": {
+            "$ref": "#/components/schemas/PromptConfigCreateNestedOneWithoutTemplatesInput"
+          },
           "caseFields": {
             "$ref": "#/components/schemas/TemplateCaseAssignmentCreateNestedManyWithoutTemplateInput"
           },
@@ -637651,6 +639084,16 @@
           },
           "isDefault": {
             "type": "boolean"
+          },
+          "promptConfigId": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
           },
           "caseFields": {
             "$ref": "#/components/schemas/TemplateCaseAssignmentUncheckedCreateNestedManyWithoutTemplateInput"
@@ -637746,6 +639189,9 @@
                 "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
               }
             ]
+          },
+          "promptConfig": {
+            "$ref": "#/components/schemas/PromptConfigUpdateOneWithoutTemplatesNestedInput"
           },
           "caseFields": {
             "$ref": "#/components/schemas/TemplateCaseAssignmentUpdateManyWithoutTemplateNestedInput"
@@ -637844,6 +639290,19 @@
               },
               {
                 "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "promptConfigId": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/NullableStringFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
               }
             ]
           },
@@ -638036,6 +639495,9 @@
           "isDefault": {
             "type": "boolean"
           },
+          "promptConfig": {
+            "$ref": "#/components/schemas/PromptConfigCreateNestedOneWithoutTemplatesInput"
+          },
           "caseFields": {
             "$ref": "#/components/schemas/TemplateCaseAssignmentCreateNestedManyWithoutTemplateInput"
           },
@@ -638099,6 +639561,16 @@
           },
           "isDefault": {
             "type": "boolean"
+          },
+          "promptConfigId": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
           },
           "caseFields": {
             "$ref": "#/components/schemas/TemplateCaseAssignmentUncheckedCreateNestedManyWithoutTemplateInput"
@@ -638194,6 +639666,9 @@
                 "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
               }
             ]
+          },
+          "promptConfig": {
+            "$ref": "#/components/schemas/PromptConfigUpdateOneWithoutTemplatesNestedInput"
           },
           "caseFields": {
             "$ref": "#/components/schemas/TemplateCaseAssignmentUpdateManyWithoutTemplateNestedInput"
@@ -638292,6 +639767,19 @@
               },
               {
                 "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "promptConfigId": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/NullableStringFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
               }
             ]
           },
@@ -638484,6 +639972,9 @@
           "isDefault": {
             "type": "boolean"
           },
+          "promptConfig": {
+            "$ref": "#/components/schemas/PromptConfigCreateNestedOneWithoutTemplatesInput"
+          },
           "caseFields": {
             "$ref": "#/components/schemas/TemplateCaseAssignmentCreateNestedManyWithoutTemplateInput"
           },
@@ -638547,6 +640038,16 @@
           },
           "isDefault": {
             "type": "boolean"
+          },
+          "promptConfigId": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
           },
           "caseFields": {
             "$ref": "#/components/schemas/TemplateCaseAssignmentUncheckedCreateNestedManyWithoutTemplateInput"
@@ -638642,6 +640143,9 @@
                 "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
               }
             ]
+          },
+          "promptConfig": {
+            "$ref": "#/components/schemas/PromptConfigUpdateOneWithoutTemplatesNestedInput"
           },
           "caseFields": {
             "$ref": "#/components/schemas/TemplateCaseAssignmentUpdateManyWithoutTemplateNestedInput"
@@ -638740,6 +640244,19 @@
               },
               {
                 "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "promptConfigId": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/NullableStringFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
               }
             ]
           },
@@ -1292803,6 +1294320,12 @@
             "items": {
               "$ref": "#/components/schemas/Projects"
             }
+          },
+          "templates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Templates"
+            }
           }
         },
         "required": [
@@ -1292868,6 +1294391,16 @@
               }
             ]
           },
+          "templates": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/TemplatesFindManyArgs"
+              }
+            ]
+          },
           "_count": {
             "oneOf": [
               {
@@ -1292903,6 +1294436,16 @@
               }
             ]
           },
+          "templates": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/TemplatesFindManyArgs"
+              }
+            ]
+          },
           "_count": {
             "oneOf": [
               {
@@ -1292922,6 +1294465,9 @@
             "type": "boolean"
           },
           "projects": {
+            "type": "boolean"
+          },
+          "templates": {
             "type": "boolean"
           }
         }
@@ -1293097,6 +1294643,9 @@
           },
           "projects": {
             "$ref": "#/components/schemas/ProjectsListRelationFilter"
+          },
+          "templates": {
+            "$ref": "#/components/schemas/TemplatesListRelationFilter"
           }
         }
       },
@@ -1293238,6 +1294787,9 @@
           },
           "projects": {
             "$ref": "#/components/schemas/ProjectsListRelationFilter"
+          },
+          "templates": {
+            "$ref": "#/components/schemas/TemplatesListRelationFilter"
           }
         }
       },
@@ -1293485,6 +1295037,9 @@
           },
           "projects": {
             "$ref": "#/components/schemas/ProjectsOrderByRelationAggregateInput"
+          },
+          "templates": {
+            "$ref": "#/components/schemas/TemplatesOrderByRelationAggregateInput"
           }
         }
       },
@@ -1294073,6 +1295628,9 @@
           },
           "projects": {
             "$ref": "#/components/schemas/ProjectsCreateNestedManyWithoutPromptConfigInput"
+          },
+          "templates": {
+            "$ref": "#/components/schemas/TemplatesCreateNestedManyWithoutPromptConfigInput"
           }
         },
         "required": [
@@ -1294199,6 +1295757,9 @@
           },
           "projects": {
             "$ref": "#/components/schemas/ProjectsUpdateManyWithoutPromptConfigNestedInput"
+          },
+          "templates": {
+            "$ref": "#/components/schemas/TemplatesUpdateManyWithoutPromptConfigNestedInput"
           }
         }
       },
@@ -1294440,6 +1296001,9 @@
           },
           "projects": {
             "$ref": "#/components/schemas/ProjectsCreateNestedManyWithoutPromptConfigInput"
+          },
+          "templates": {
+            "$ref": "#/components/schemas/TemplatesCreateNestedManyWithoutPromptConfigInput"
           }
         },
         "required": [
@@ -1294505,6 +1296069,9 @@
           },
           "projects": {
             "$ref": "#/components/schemas/ProjectsUncheckedCreateNestedManyWithoutPromptConfigInput"
+          },
+          "templates": {
+            "$ref": "#/components/schemas/TemplatesUncheckedCreateNestedManyWithoutPromptConfigInput"
           }
         },
         "required": [
@@ -1294628,6 +1296195,9 @@
           },
           "projects": {
             "$ref": "#/components/schemas/ProjectsUpdateManyWithoutPromptConfigNestedInput"
+          },
+          "templates": {
+            "$ref": "#/components/schemas/TemplatesUpdateManyWithoutPromptConfigNestedInput"
           }
         }
       },
@@ -1294748,6 +1296318,9 @@
           },
           "projects": {
             "$ref": "#/components/schemas/ProjectsUncheckedUpdateManyWithoutPromptConfigNestedInput"
+          },
+          "templates": {
+            "$ref": "#/components/schemas/TemplatesUncheckedUpdateManyWithoutPromptConfigNestedInput"
           }
         }
       },
@@ -1294943,6 +1296516,9 @@
           },
           "prompts": {
             "$ref": "#/components/schemas/PromptConfigPromptCreateNestedManyWithoutPromptConfigInput"
+          },
+          "templates": {
+            "$ref": "#/components/schemas/TemplatesCreateNestedManyWithoutPromptConfigInput"
           }
         },
         "required": [
@@ -1295008,6 +1296584,9 @@
           },
           "prompts": {
             "$ref": "#/components/schemas/PromptConfigPromptUncheckedCreateNestedManyWithoutPromptConfigInput"
+          },
+          "templates": {
+            "$ref": "#/components/schemas/TemplatesUncheckedCreateNestedManyWithoutPromptConfigInput"
           }
         },
         "required": [
@@ -1295131,6 +1296710,9 @@
           },
           "prompts": {
             "$ref": "#/components/schemas/PromptConfigPromptUpdateManyWithoutPromptConfigNestedInput"
+          },
+          "templates": {
+            "$ref": "#/components/schemas/TemplatesUpdateManyWithoutPromptConfigNestedInput"
           }
         }
       },
@@ -1295251,6 +1296833,9 @@
           },
           "prompts": {
             "$ref": "#/components/schemas/PromptConfigPromptUncheckedUpdateManyWithoutPromptConfigNestedInput"
+          },
+          "templates": {
+            "$ref": "#/components/schemas/TemplatesUncheckedUpdateManyWithoutPromptConfigNestedInput"
           }
         }
       },
@@ -1295402,6 +1296987,541 @@
               },
               {
                 "$ref": "#/components/schemas/PromptConfigUncheckedUpdateWithoutProjectsInput"
+              }
+            ]
+          }
+        }
+      },
+      "PromptConfigCreateWithoutTemplatesInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "isDefault": {
+            "type": "boolean"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "isDeleted": {
+            "type": "boolean"
+          },
+          "deletedAt": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "format": "date-time"
+              }
+            ]
+          },
+          "deletedById": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "prompts": {
+            "$ref": "#/components/schemas/PromptConfigPromptCreateNestedManyWithoutPromptConfigInput"
+          },
+          "projects": {
+            "$ref": "#/components/schemas/ProjectsCreateNestedManyWithoutPromptConfigInput"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "PromptConfigUncheckedCreateWithoutTemplatesInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "isDefault": {
+            "type": "boolean"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "isDeleted": {
+            "type": "boolean"
+          },
+          "deletedAt": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "format": "date-time"
+              }
+            ]
+          },
+          "deletedById": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "prompts": {
+            "$ref": "#/components/schemas/PromptConfigPromptUncheckedCreateNestedManyWithoutPromptConfigInput"
+          },
+          "projects": {
+            "$ref": "#/components/schemas/ProjectsUncheckedCreateNestedManyWithoutPromptConfigInput"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "PromptConfigUpdateWithoutTemplatesInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/StringFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "name": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/StringFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "description": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/NullableStringFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "isDefault": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "isActive": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "isDeleted": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "deletedAt": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "$ref": "#/components/schemas/NullableDateTimeFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "deletedById": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/NullableStringFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "$ref": "#/components/schemas/DateTimeFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "updatedAt": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "$ref": "#/components/schemas/DateTimeFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "prompts": {
+            "$ref": "#/components/schemas/PromptConfigPromptUpdateManyWithoutPromptConfigNestedInput"
+          },
+          "projects": {
+            "$ref": "#/components/schemas/ProjectsUpdateManyWithoutPromptConfigNestedInput"
+          }
+        }
+      },
+      "PromptConfigUncheckedUpdateWithoutTemplatesInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/StringFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "name": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/StringFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "description": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/NullableStringFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "isDefault": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "isActive": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "isDeleted": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "deletedAt": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "$ref": "#/components/schemas/NullableDateTimeFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "deletedById": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/NullableStringFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "$ref": "#/components/schemas/DateTimeFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "updatedAt": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "$ref": "#/components/schemas/DateTimeFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "prompts": {
+            "$ref": "#/components/schemas/PromptConfigPromptUncheckedUpdateManyWithoutPromptConfigNestedInput"
+          },
+          "projects": {
+            "$ref": "#/components/schemas/ProjectsUncheckedUpdateManyWithoutPromptConfigNestedInput"
+          }
+        }
+      },
+      "PromptConfigCreateOrConnectWithoutTemplatesInput": {
+        "type": "object",
+        "properties": {
+          "where": {
+            "$ref": "#/components/schemas/PromptConfigWhereUniqueInput"
+          },
+          "create": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PromptConfigCreateWithoutTemplatesInput"
+              },
+              {
+                "$ref": "#/components/schemas/PromptConfigUncheckedCreateWithoutTemplatesInput"
+              }
+            ]
+          }
+        },
+        "required": [
+          "where",
+          "create"
+        ]
+      },
+      "PromptConfigCreateNestedOneWithoutTemplatesInput": {
+        "type": "object",
+        "properties": {
+          "create": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PromptConfigCreateWithoutTemplatesInput"
+              },
+              {
+                "$ref": "#/components/schemas/PromptConfigUncheckedCreateWithoutTemplatesInput"
+              }
+            ]
+          },
+          "connectOrCreate": {
+            "$ref": "#/components/schemas/PromptConfigCreateOrConnectWithoutTemplatesInput"
+          },
+          "connect": {
+            "$ref": "#/components/schemas/PromptConfigWhereUniqueInput"
+          }
+        }
+      },
+      "PromptConfigUpsertWithoutTemplatesInput": {
+        "type": "object",
+        "properties": {
+          "update": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PromptConfigUpdateWithoutTemplatesInput"
+              },
+              {
+                "$ref": "#/components/schemas/PromptConfigUncheckedUpdateWithoutTemplatesInput"
+              }
+            ]
+          },
+          "create": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PromptConfigCreateWithoutTemplatesInput"
+              },
+              {
+                "$ref": "#/components/schemas/PromptConfigUncheckedCreateWithoutTemplatesInput"
+              }
+            ]
+          },
+          "where": {
+            "$ref": "#/components/schemas/PromptConfigWhereInput"
+          }
+        },
+        "required": [
+          "update",
+          "create"
+        ]
+      },
+      "PromptConfigUpdateToOneWithWhereWithoutTemplatesInput": {
+        "type": "object",
+        "properties": {
+          "where": {
+            "$ref": "#/components/schemas/PromptConfigWhereInput"
+          },
+          "data": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PromptConfigUpdateWithoutTemplatesInput"
+              },
+              {
+                "$ref": "#/components/schemas/PromptConfigUncheckedUpdateWithoutTemplatesInput"
+              }
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "PromptConfigUpdateOneWithoutTemplatesNestedInput": {
+        "type": "object",
+        "properties": {
+          "create": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PromptConfigCreateWithoutTemplatesInput"
+              },
+              {
+                "$ref": "#/components/schemas/PromptConfigUncheckedCreateWithoutTemplatesInput"
+              }
+            ]
+          },
+          "connectOrCreate": {
+            "$ref": "#/components/schemas/PromptConfigCreateOrConnectWithoutTemplatesInput"
+          },
+          "upsert": {
+            "$ref": "#/components/schemas/PromptConfigUpsertWithoutTemplatesInput"
+          },
+          "disconnect": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/PromptConfigWhereInput"
+              }
+            ]
+          },
+          "delete": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/PromptConfigWhereInput"
+              }
+            ]
+          },
+          "connect": {
+            "$ref": "#/components/schemas/PromptConfigWhereUniqueInput"
+          },
+          "update": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PromptConfigUpdateToOneWithWhereWithoutTemplatesInput"
+              },
+              {
+                "$ref": "#/components/schemas/PromptConfigUpdateWithoutTemplatesInput"
+              },
+              {
+                "$ref": "#/components/schemas/PromptConfigUncheckedUpdateWithoutTemplatesInput"
               }
             ]
           }

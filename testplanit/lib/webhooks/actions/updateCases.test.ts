@@ -419,6 +419,52 @@ describe("runUpdateCases: nothing to do", () => {
     expect(mocks.review).not.toHaveBeenCalled();
   });
 
+  describe("the rule's own prompt configuration", () => {
+    const withConfig = (config: { id: string; name: string } | null) => {
+      const db: any = makeDb({
+        rule: { isEnabled: true, options: { promptConfigId: "cfg-1" } },
+      });
+      db.promptConfig = { findFirst: vi.fn().mockResolvedValue(config) };
+      return db;
+    };
+
+    it("checks the cases with it, whatever their template", async () => {
+      const db = withConfig({ id: "cfg-1", name: "Strict wording" });
+
+      await runUpdateCases(db, job);
+
+      expect(db.promptConfig.findFirst).toHaveBeenCalledWith({
+        where: { id: "cfg-1", isActive: true, isDeleted: false },
+        select: { id: true, name: true },
+      });
+      expect(mocks.review.mock.calls[0][1].promptConfigId).toBe("cfg-1");
+      expect(String(logged(db).at(-1)?.detail ?? "")).not.toContain(
+        "prompt configuration is not available"
+      );
+    });
+
+    it("falls back and says so in the log when it can no longer be used", async () => {
+      const db = withConfig(null);
+
+      await runUpdateCases(db, job);
+
+      expect(mocks.review.mock.calls[0][1].promptConfigId).toBeUndefined();
+      expect(logged(db).at(-1)?.detail).toContain(
+        "The rule's prompt configuration is not available"
+      );
+    });
+
+    it("asks for no configuration when the rule names none", async () => {
+      const db: any = makeDb();
+      db.promptConfig = { findFirst: vi.fn() };
+
+      await runUpdateCases(db, job);
+
+      expect(db.promptConfig.findFirst).not.toHaveBeenCalled();
+      expect(mocks.review.mock.calls[0][1].promptConfigId).toBeUndefined();
+    });
+  });
+
   it("reads live, unarchived, manual cases of this project, every one by default", async () => {
     const db = makeDb();
     await runUpdateCases(db, job);

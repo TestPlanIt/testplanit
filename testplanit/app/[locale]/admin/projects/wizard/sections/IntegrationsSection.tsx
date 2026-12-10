@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/select";
 import { Text } from "@/components/ui/typography";
 import { useTranslations } from "next-intl";
+import { PromptConfigNameDisplay } from "@/components/PromptConfigNameDisplay";
 
 import type { IntegrationProvider } from "~/zenstack/models";
 
@@ -38,7 +39,7 @@ export interface WizardIntegration {
 interface IntegrationsSectionProps extends WizardSectionProps {
   integrations: WizardIntegration[];
   llmIntegrations: AiModelOption[];
-  promptConfigs: { id: string; name: string }[];
+  promptConfigs: { id: string; name: string; isDefault?: boolean }[];
 }
 
 export function IntegrationsSection({
@@ -176,7 +177,10 @@ export function IntegrationsSection({
               </SelectItem>
               {promptConfigs.map((config) => (
                 <SelectItem key={config.id} value={config.id}>
-                  {config.name}
+                  <PromptConfigNameDisplay
+                    name={config.name}
+                    isDefault={config.isDefault}
+                  />
                 </SelectItem>
               ))}
             </SelectContent>

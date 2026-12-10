@@ -17,7 +17,12 @@ import {
 import { webhookActorId } from "./actor";
 import { aiDraftState, markAiWritten } from "./aiDrafts";
 import { logWebhookAction } from "./log";
-import { describeDraftCasesRule, draftFolderNote } from "./ruleSummary";
+import {
+  describeDraftCasesRule,
+  draftFolderNote,
+  PROMPT_CONFIG_UNAVAILABLE_DETAIL,
+  rulePromptConfig,
+} from "./ruleSummary";
 import { readDraftCasesOptions, readWebhookActionFilter } from "./schemas";
 
 export interface DraftCasesJob {
@@ -135,6 +140,9 @@ export async function runDraftCases(
     return { outcome: "no_template" };
   }
 
+  // The rule's own prompt configuration, when it names one that can be used.
+  const ruleConfig = await rulePromptConfig(db, options.promptConfigId);
+
   const project = await db.projects.findUnique({
     where: { id: job.projectId },
     select: { createdBy: true },
@@ -188,6 +196,7 @@ export async function runDraftCases(
       filter,
       templateName: loaded.template.name,
       stateName: target.stateName,
+      promptConfigName: ruleConfig?.name,
     })
   );
 
@@ -206,6 +215,7 @@ export async function runDraftCases(
     quantity: options.quantity,
     autoGenerateTags,
     userId: actorId,
+    promptConfigId: ruleConfig?.id,
     tenantId: job.tenantId,
   });
   if (!generated.ok) {
@@ -255,6 +265,9 @@ export async function runDraftCases(
     outcome: "cases_drafted",
     caseCount: result.importedCount,
     folderId: target.folderId,
+    ...(options.promptConfigId && !ruleConfig
+      ? { detail: PROMPT_CONFIG_UNAVAILABLE_DETAIL }
+      : {}),
   });
 
   const recipients = await canOpenProject(

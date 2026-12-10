@@ -93,6 +93,7 @@ export default function TemplateComponent() {
         caseFields: true,
         resultFields: true,
         projects: { where: { project: { isDeleted: false } } },
+        promptConfig: { select: { id: true, name: true, isDefault: true } },
         defaultForProjects: {
           where: { isDeleted: false },
           select: { id: true, name: true, iconUrl: true },

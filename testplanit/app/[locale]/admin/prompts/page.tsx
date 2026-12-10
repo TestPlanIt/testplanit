@@ -73,6 +73,10 @@ function PromptConfigList() {
           },
         },
         projects: true,
+        templates: {
+          where: { isDeleted: false },
+          select: { id: true, templateName: true },
+        },
       },
       where: {
         AND: [
