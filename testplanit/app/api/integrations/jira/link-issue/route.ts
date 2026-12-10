@@ -1,3 +1,4 @@
+import { syncService } from "@/lib/integrations/services/SyncService";
 import { JiraLinkService } from "@/lib/services/jira-link-service";
 import { getServerSession } from "next-auth";
 import { NextRequest, NextResponse } from "next/server";
@@ -169,6 +170,36 @@ async function refuseUnlessPermitted(
   return null;
 }
 
+/**
+ * Fills in an issue that has just been linked for the first time. The link
+ * stores its key, title and URL only; its type, status, priority and
+ * description come with its first sync, and until then the issue shows the
+ * default type icon and is missing from the type and status filters.
+ *
+ * An issue synced before is left alone. Not awaited: the link is saved
+ * either way, and a later sync fills the row if this one fails.
+ */
+function syncNewlyLinkedIssue(
+  userId: string,
+  integrationId: number,
+  externalId: string
+): void {
+  void (async () => {
+    const integration = await baseDb.integration.findUnique({
+      where: { id: integrationId },
+      select: { provider: true },
+    });
+    // A Simple URL integration has no tracker to ask.
+    if (!integration || integration.provider === "SIMPLE_URL") return;
+    await syncService.performIssueRefresh(userId, integrationId, externalId, {
+      // Any earlier sync is fresh enough.
+      minFreshnessSeconds: Number.POSITIVE_INFINITY,
+    });
+  })().catch((error) =>
+    console.error("Failed to sync a newly linked issue:", error)
+  );
+}
+
 const linkIssueSchema = z
   .object({
     testCaseId: z.number().optional(),
@@ -285,6 +316,12 @@ async function handlePOST(request: NextRequest) {
         linkData.issueUrl
       );
     }
+
+    syncNewlyLinkedIssue(
+      session.user.id,
+      linkData.integrationId,
+      linkData.jiraIssueId
+    );
 
     // Fetch the linked issues to return the created issue with its database ID
     let linkedIssues = [];

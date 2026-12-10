@@ -23,6 +23,8 @@ const mocks = vi.hoisted(() => ({
   testRunResult: vi.fn(),
   testCase: vi.fn(),
   issue: vi.fn(),
+  integration: vi.fn(),
+  refresh: vi.fn(),
   service: {
     linkTestRunToJiraIssue: vi.fn(),
     unlinkTestRunFromJiraIssue: vi.fn(),
@@ -40,7 +42,11 @@ vi.mock("~/lib/db", () => ({
     testRunResults: { findFirst: mocks.testRunResult },
     repositoryCases: { findFirst: mocks.testCase },
     issue: { findFirst: mocks.issue },
+    integration: { findUnique: mocks.integration },
   },
+}));
+vi.mock("@/lib/integrations/services/SyncService", () => ({
+  syncService: { performIssueRefresh: mocks.refresh },
 }));
 vi.mock("~/lib/services/areaPermission", () => ({
   userHasAreaPermission: mocks.permission,
@@ -71,7 +77,58 @@ describe("/api/integrations/jira/link-issue", () => {
     });
     mocks.testCase.mockResolvedValue({ projectId: 7 });
     mocks.issue.mockResolvedValue(null);
+    mocks.integration.mockResolvedValue({ provider: "GITLAB" });
+    mocks.refresh.mockResolvedValue({ success: true });
     issueAccess.mayEdit = true;
+  });
+
+  describe("an issue linked for the first time", () => {
+    // The sync is started without being awaited.
+    const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+    it("is synced once, so its type and status show without waiting for a hover", async () => {
+      const response = await call(POST, { ...link, testRunId: 42 });
+      await settled();
+
+      expect(response.status).toBe(200);
+      expect(mocks.refresh).toHaveBeenCalledTimes(1);
+      expect(mocks.refresh).toHaveBeenCalledWith("user-1", 3, "10001", {
+        minFreshnessSeconds: Number.POSITIVE_INFINITY,
+      });
+    });
+
+    it("is not synced for a Simple URL integration, which has no tracker", async () => {
+      mocks.integration.mockResolvedValue({ provider: "SIMPLE_URL" });
+
+      const response = await call(POST, { ...link, testRunId: 42 });
+      await settled();
+
+      expect(response.status).toBe(200);
+      expect(mocks.refresh).not.toHaveBeenCalled();
+    });
+
+    it("stays linked when the sync fails", async () => {
+      mocks.refresh.mockRejectedValue(new Error("tracker down"));
+      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+
+      const response = await call(POST, { ...link, testRunId: 42 });
+      await settled();
+
+      expect(response.status).toBe(200);
+      expect(mocks.service.linkTestRunToJiraIssue).toHaveBeenCalled();
+      expect(logged).toHaveBeenCalled();
+      logged.mockRestore();
+    });
+
+    it("is not synced when the link is refused", async () => {
+      mocks.permission.mockResolvedValue(false);
+
+      const response = await call(POST, { ...link, testRunId: 42 });
+      await settled();
+
+      expect(response.status).toBe(403);
+      expect(mocks.refresh).not.toHaveBeenCalled();
+    });
   });
 
   // The service writes through the unrestricted client, so the route decides
