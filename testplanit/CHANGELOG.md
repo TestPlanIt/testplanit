@@ -1,3 +1,14 @@
+## [1.3.0-beta.35](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.34...v1.3.0-beta.35) (2026-12-10)
+
+### Bug Fixes
+
+* **dashboard:** load Your Assignments without sending every open run id ([#843](https://github.com/TestPlanIt/testplanit/issues/843)) ([ec32db8](https://github.com/TestPlanIt/testplanit/commit/ec32db8d9e305f2dcca9bcc6e51ec3960a9b5eb5))
+* **integrations:** offer GitLab Task as an issue type where the project has it ([#847](https://github.com/TestPlanIt/testplanit/issues/847)) ([dd3db62](https://github.com/TestPlanIt/testplanit/commit/dd3db62abd9a0861730eacbecf41419f62efe60d))
+* **issues:** sync an issue once when it is first linked ([cb5e864](https://github.com/TestPlanIt/testplanit/commit/cb5e864473a9655a060f7635c86df70fa80ccc00)), closes [#847](https://github.com/TestPlanIt/testplanit/issues/847)
+* **overview:** mount only the milestone cards in view on Project Overview ([#846](https://github.com/TestPlanIt/testplanit/issues/846)) ([c2cb386](https://github.com/TestPlanIt/testplanit/commit/c2cb386300fe7ff81679cb4bf1557e2d646afc22))
+* **repository:** keep paged case lists in the same order when rows tie on the sort ([4b1b28b](https://github.com/TestPlanIt/testplanit/commit/4b1b28b8a655260481f30cfbeb6473ca64382124))
+* **runs:** give results submitted at the same moment distinct attempt numbers ([#844](https://github.com/TestPlanIt/testplanit/issues/844)) ([c65ccf2](https://github.com/TestPlanIt/testplanit/commit/c65ccf282319e8dd4ad3116285190fc910ac5571))
+
 ## [1.3.0-beta.34](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.33...v1.3.0-beta.34) (2026-12-10)
 
 ### Features
