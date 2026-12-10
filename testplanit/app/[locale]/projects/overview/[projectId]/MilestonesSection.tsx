@@ -33,17 +33,7 @@ const MilestonesSection: React.FC<MilestonesSectionProps> = ({ projectId }) => {
     },
   });
 
-  const { data: milestonesCountResult, isLoading: isLoadingCount } =
-    useClientQueries(schema).milestones.useFindMany({
-      where: {
-        AND: [{ projectId }, { isCompleted: false }, { isDeleted: false }],
-      },
-      select: {
-        id: true,
-      },
-    });
-
-  if (isLoadingMilestones || isLoadingCount) {
+  if (isLoadingMilestones) {
     return (
       <div className="flex h-full flex-col rounded-lg border bg-card text-card-foreground shadow-sm">
         <div className="bg-foreground/5 px-6 py-4">
@@ -75,7 +65,7 @@ const MilestonesSection: React.FC<MilestonesSectionProps> = ({ projectId }) => {
             href={`/projects/milestones/${projectId}`}
           >
             {t("projects.overview.seeAllMilestones", {
-              count: milestonesCountResult?.length ?? 0,
+              count: milestones.length,
             })}
             <LinkIcon className="ms-1 inline h-4 w-4 shrink-0 opacity-0 transition-opacity group-hover:opacity-100" />
           </Link>
@@ -86,6 +76,7 @@ const MilestonesSection: React.FC<MilestonesSectionProps> = ({ projectId }) => {
           <MilestoneDisplay
             milestones={milestones as MilestonesWithTypes[]}
             projectId={projectId}
+            windowed
           />
         ) : (
           <Link
