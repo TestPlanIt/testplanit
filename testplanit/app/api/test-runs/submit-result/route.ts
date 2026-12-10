@@ -45,6 +45,10 @@ import { notifyUnblockedDependants } from "~/lib/services/dependencyHandoff";
 import { createTestCaseVersionInTransaction } from "~/lib/services/testCaseVersionService";
 import { emitIterationResultRecorded } from "~/lib/webhooks/event-emitters/iterationEvents";
 import {
+  emitHeldTestRunResultAdded,
+  holdTestRunResultAdded,
+} from "~/lib/webhooks/event-emitters/testRunEvents";
+import {
   isAlreadyPendingError,
   isDependencyGateError,
   isNotFoundError,
@@ -501,6 +505,9 @@ const handlePOST = withAuditContext(async (req: NextRequest) => {
 
     const txOutcome = await auditedTransaction(async (tx) => {
       let auditPayload: AuditPayload | null = null;
+      // The result's issue links and step results are written after its row;
+      // its event is emitted once they are, at the end of this transaction.
+      holdTestRunResultAdded(tx);
 
       // Dependency gate (opt-in per project). Inside the transaction and
       // before the result row exists, so a blocked case never gets a result
@@ -835,6 +842,8 @@ const handlePOST = withAuditContext(async (req: NextRequest) => {
           });
         }
       }
+
+      await emitHeldTestRunResultAdded(tx);
 
       return { createdResult, auditPayload, unblockedDependants };
     });

@@ -1,10 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { auditTxStore } from "~/lib/audit/auditTxStore";
 import {
+  emitHeldTestRunResultAdded,
   emitTestRunCreated,
   emitTestRunDuplicated,
   emitTestRunResultAdded,
   emitTestRunUpdateEvents,
+  holdTestRunResultAdded,
 } from "./testRunEvents";
 
 /**
@@ -90,6 +93,7 @@ interface TxStub {
   workflows: { findUnique: ReturnType<typeof vi.fn> };
   testRuns: { findUnique: ReturnType<typeof vi.fn> };
   testRunCases: { findUnique: ReturnType<typeof vi.fn> };
+  testRunResults: { findUnique: ReturnType<typeof vi.fn> };
   status: { findUnique: ReturnType<typeof vi.fn> };
   testRunCaseDataSetSnapshot: { findMany: ReturnType<typeof vi.fn> };
   appConfig: { findUnique: ReturnType<typeof vi.fn> };
@@ -113,6 +117,14 @@ function makeTx(overrides: Partial<TxStub> = {}): TxStub {
         repositoryCase: { id: 11, name: "Case 11" },
       })),
       ...(overrides.testRunCases ?? {}),
+    },
+    testRunResults: {
+      findUnique: vi.fn(async () => ({
+        notes: null,
+        issues: [],
+        stepResults: [],
+      })),
+      ...(overrides.testRunResults ?? {}),
     },
     status: {
       findUnique: vi.fn(async () => ({
@@ -375,6 +387,261 @@ describe("emitTestRunResultAdded", () => {
       tx as never
     );
     expect(emitMock).not.toHaveBeenCalled();
+  });
+
+  describe("issues, notes and the run link", () => {
+    const issue = (id: number, extra: Record<string, unknown> = {}) => ({
+      id,
+      name: `TP-${id}`,
+      title: `Issue ${id}`,
+      externalId: `100${id}`,
+      externalKey: `TP-${id}`,
+      externalUrl: `https://tracker.example.com/browse/TP-${id}`,
+      externalStatus: "Open",
+      issueTypeName: "Bug",
+      isRequirement: false,
+      isDeleted: false,
+      integration: { id: 3, name: "Jira", provider: "JIRA" },
+      ...extra,
+    });
+    const paragraph = (text: string) => ({
+      type: "paragraph",
+      content: [{ type: "text", text }],
+    });
+    const row = { id: 99, testRunId: 1, testRunCaseId: 50, statusId: 5 };
+    const payloadOf = async (tx: TxStub) => {
+      await emitTestRunResultAdded(row, tx as never);
+      return emitMock.mock.calls[0][1] as Record<string, any>;
+    };
+
+    it("lists the issues of the result and of its steps once each, lowest id first", async () => {
+      const tx = makeTx({
+        testRunResults: {
+          findUnique: vi.fn(async () => ({
+            notes: null,
+            issues: [issue(7), issue(4)],
+            stepResults: [{ issues: [issue(4), issue(2)] }, { issues: [] }],
+          })),
+        },
+      });
+
+      const payload = await payloadOf(tx);
+
+      expect(payload.resultIssues.map((entry: any) => entry.id)).toEqual([
+        2, 4, 7,
+      ]);
+      const { isDeleted: _isDeleted, ...sent } = issue(2);
+      expect(payload.resultIssues[0]).toEqual(sent);
+      expect(tx.testRunResults.findUnique).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 99 },
+          select: expect.objectContaining({
+            stepResults: expect.objectContaining({
+              where: { isDeleted: false },
+            }),
+          }),
+        })
+      );
+    });
+
+    it("lists the case's issues apart, with requirements marked", async () => {
+      const tx = makeTx({
+        testRunCases: {
+          findUnique: vi.fn(async () => ({
+            repositoryCase: {
+              id: 11,
+              name: "Case 11",
+              caseIssues: [
+                { issue: issue(9, { isRequirement: true }) },
+                { issue: issue(8) },
+              ],
+            },
+          })),
+        },
+      });
+
+      const payload = await payloadOf(tx);
+
+      expect(
+        payload.caseIssues.map((entry: any) => [entry.id, entry.isRequirement])
+      ).toEqual([
+        [8, false],
+        [9, true],
+      ]);
+      expect(payload.resultIssues).toEqual([]);
+    });
+
+    it("leaves out an issue deleted in TestPlanIt", async () => {
+      const tx = makeTx({
+        testRunResults: {
+          findUnique: vi.fn(async () => ({
+            notes: null,
+            issues: [issue(1, { isDeleted: true }), issue(2)],
+            stepResults: [],
+          })),
+        },
+        testRunCases: {
+          findUnique: vi.fn(async () => ({
+            repositoryCase: {
+              id: 11,
+              name: "Case 11",
+              caseIssues: [{ issue: issue(3, { isDeleted: true }) }],
+            },
+          })),
+        },
+      });
+
+      const payload = await payloadOf(tx);
+
+      expect(payload.resultIssues.map((entry: any) => entry.id)).toEqual([2]);
+      expect(payload.resultIssues[0]).not.toHaveProperty("isDeleted");
+      expect(payload.caseIssues).toEqual([]);
+    });
+
+    it("sends the notes as plain text, one line per paragraph", async () => {
+      const tx = makeTx({
+        testRunResults: {
+          findUnique: vi.fn(async () => ({
+            notes: {
+              type: "doc",
+              content: [paragraph("Login fails."), paragraph("See the log.")],
+            },
+            issues: [],
+            stepResults: [],
+          })),
+        },
+      });
+
+      const payload = await payloadOf(tx);
+
+      expect(payload.notes).toBe("Login fails.\nSee the log.");
+      expect(payload.notesTruncated).toBe(false);
+    });
+
+    it.each([
+      [
+        "a document stored as a string",
+        JSON.stringify({
+          type: "doc",
+          content: [
+            { type: "paragraph", content: [{ type: "text", text: "Old row" }] },
+          ],
+        }),
+        "Old row",
+      ],
+      ["bare text", "Typed by an API client", "Typed by an API client"],
+    ])("reads notes kept as %s", async (_label, notes, expected) => {
+      const tx = makeTx({
+        testRunResults: {
+          findUnique: vi.fn(async () => ({
+            notes,
+            issues: [],
+            stepResults: [],
+          })),
+        },
+      });
+
+      expect((await payloadOf(tx)).notes).toBe(expected);
+    });
+
+    it("sends null notes for an empty document and for a result that is gone", async () => {
+      const empty = makeTx({
+        testRunResults: {
+          findUnique: vi.fn(async () => ({
+            notes: { type: "doc", content: [{ type: "paragraph" }] },
+            issues: [],
+            stepResults: [],
+          })),
+        },
+      });
+      expect((await payloadOf(empty)).notes).toBeNull();
+
+      emitMock.mockClear();
+      const gone = makeTx({
+        testRunResults: { findUnique: vi.fn(async () => null) },
+      });
+      const payload = await payloadOf(gone);
+      expect(payload.notes).toBeNull();
+      expect(payload.resultIssues).toEqual([]);
+    });
+
+    it("cuts notes longer than 4 KB on a whole character and says so", async () => {
+      const tx = makeTx({
+        testRunResults: {
+          findUnique: vi.fn(async () => ({
+            notes: { type: "doc", content: [paragraph("é".repeat(2049))] },
+            issues: [],
+            stepResults: [],
+          })),
+        },
+      });
+
+      const payload = await payloadOf(tx);
+
+      expect(payload.notesTruncated).toBe(true);
+      expect(payload.notes).toBe("é".repeat(2048));
+    });
+
+    it("links to the run", async () => {
+      const payload = await payloadOf(makeTx());
+
+      expect(payload.runUrl).toMatch(/\/projects\/runs\/7\/1$/);
+    });
+  });
+
+  describe("held until the end of the transaction that creates the result", () => {
+    const first = { id: 99, testRunId: 1, testRunCaseId: 50, statusId: 5 };
+    const second = { id: 100, testRunId: 1, testRunCaseId: 51, statusId: 5 };
+
+    it("emits nothing when the row appears, and each held result once asked", async () => {
+      const tx = makeTx();
+      holdTestRunResultAdded(tx as never);
+
+      // The plugin's hook client is not the transaction object itself.
+      const hookClient = makeTx();
+      await auditTxStore.run(tx as never, async () => {
+        await emitTestRunResultAdded(first, hookClient as never);
+        await emitTestRunResultAdded(second, hookClient as never);
+      });
+      expect(emitMock).not.toHaveBeenCalled();
+      expect(wakeUpMock).not.toHaveBeenCalled();
+
+      await emitHeldTestRunResultAdded(tx as never);
+
+      expect(emitMock.mock.calls.map((call) => call[1].resultId)).toEqual([
+        99, 100,
+      ]);
+      expect(emitMock.mock.calls[0][2].tx).toBe(tx);
+
+      // Asked again, there is nothing left to emit.
+      emitMock.mockClear();
+      await emitHeldTestRunResultAdded(tx as never);
+      expect(emitMock).not.toHaveBeenCalled();
+    });
+
+    it("emits at once in a transaction that holds nothing, and outside any", async () => {
+      const tx = makeTx();
+      await auditTxStore.run(tx as never, () =>
+        emitTestRunResultAdded(first, tx as never)
+      );
+      await emitTestRunResultAdded(second, tx as never);
+
+      expect(emitMock.mock.calls.map((call) => call[1].resultId)).toEqual([
+        99, 100,
+      ]);
+    });
+
+    it("does not hold another transaction's results", async () => {
+      const holding = makeTx();
+      const other = makeTx();
+      holdTestRunResultAdded(holding as never);
+
+      await auditTxStore.run(other as never, () =>
+        emitTestRunResultAdded(first, other as never)
+      );
+
+      expect(emitMock).toHaveBeenCalledTimes(1);
+    });
   });
 });
 
