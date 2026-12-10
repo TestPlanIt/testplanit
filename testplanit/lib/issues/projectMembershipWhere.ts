@@ -8,32 +8,18 @@
  * arms cannot drift between the list pages, the pickers, the indexer and the
  * import paths.
  *
+ * The arms live in the database, in the `IssueProjectVisibility` view: the
+ * home project, the projects that imported the issue, and every project it is
+ * linked from (a case or milestone that is not deleted, a run, a session, or a
+ * result or step result of one). As nine OR-ed relation filters here, the
+ * database evaluated every arm for every issue row; through the view it
+ * answers from the project side.
+ *
  * Isomorphic on purpose: client components hand this straight to the ZenStack
  * hooks, so no server-only imports here.
  */
 export function issueInProjectWhere(projectId: number) {
-  return {
-    OR: [
-      { projectId },
-      { projectMemberships: { some: { projectId } } },
-      // A link to a soft-deleted case alone must not surface the issue.
-      { caseIssues: { some: { case: { projectId, isDeleted: false } } } },
-      {
-        milestoneIssues: {
-          some: { milestone: { projectId, isDeleted: false } },
-        },
-      },
-      { sessions: { some: { projectId } } },
-      { testRuns: { some: { projectId } } },
-      { sessionResults: { some: { session: { projectId } } } },
-      { testRunResults: { some: { testRun: { projectId } } } },
-      {
-        testRunStepResults: {
-          some: { testRunResult: { testRun: { projectId } } },
-        },
-      },
-    ],
-  };
+  return { projectVisibility: { some: { projectId } } };
 }
 
 /**

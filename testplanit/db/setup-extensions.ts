@@ -50,6 +50,19 @@ async function setupExtensions() {
     )
   );
   console.log("EffectiveCaseStatus view ensured.");
+
+  // IssueProjectVisibility view — which projects an issue is visible in,
+  // read through `issueInProjectWhere`. Ensured here for the same reason.
+  await db.$executeRawUnsafe(
+    readFileSync(
+      join(
+        process.cwd(),
+        "migrations/20261210180000_issue_project_visibility_view/migration.sql"
+      ),
+      "utf8"
+    )
+  );
+  console.log("IssueProjectVisibility view ensured.");
 }
 
 setupExtensions()

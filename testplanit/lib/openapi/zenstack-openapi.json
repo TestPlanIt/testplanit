@@ -323,6 +323,10 @@
       "description": "IssueProjectMembership operations"
     },
     {
+      "name": "issueProjectVisibility",
+      "description": "IssueProjectVisibility operations"
+    },
+    {
       "name": "integration",
       "description": "Integration operations"
     },
@@ -86729,6 +86733,1096 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/IssueProjectMembershipGroupByArgs"
+                }
+              }
+            }
+          },
+          {
+            "name": "meta",
+            "in": "query",
+            "description": "Superjson serialization metadata for parameter \"q\"",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        ]
+      }
+    },
+    "/api/model/issueProjectVisibility/create": {
+      "post": {
+        "operationId": "createIssueProjectVisibility",
+        "description": "Create a new IssueProjectVisibility",
+        "tags": [
+          "issueProjectVisibility"
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/IssueProjectVisibility",
+                      "description": "The Prisma response data serialized with superjson"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/_Meta",
+                      "description": "The superjson serialization metadata for the \"data\" field"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/_Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/_Error"
+                }
+              }
+            },
+            "description": "Request is forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/_Error"
+                }
+              }
+            },
+            "description": "Request is unprocessable due to validation errors"
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IssueProjectVisibilityCreateArgs"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/model/issueProjectVisibility/createMany": {
+      "post": {
+        "operationId": "createManyIssueProjectVisibility",
+        "description": "Create several IssueProjectVisibility",
+        "tags": [
+          "issueProjectVisibility"
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/BatchPayload",
+                      "description": "The Prisma response data serialized with superjson"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/_Meta",
+                      "description": "The superjson serialization metadata for the \"data\" field"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/_Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/_Error"
+                }
+              }
+            },
+            "description": "Request is forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/_Error"
+                }
+              }
+            },
+            "description": "Request is unprocessable due to validation errors"
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IssueProjectVisibilityCreateManyArgs"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/model/issueProjectVisibility/findUnique": {
+      "get": {
+        "operationId": "findUniqueIssueProjectVisibility",
+        "description": "Find one unique IssueProjectVisibility",
+        "tags": [
+          "issueProjectVisibility"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/IssueProjectVisibility",
+                      "description": "The Prisma response data serialized with superjson"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/_Meta",
+                      "description": "The superjson serialization metadata for the \"data\" field"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/_Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/_Error"
+                }
+              }
+            },
+            "description": "Request is forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/_Error"
+                }
+              }
+            },
+            "description": "Request is unprocessable due to validation errors"
+          }
+        },
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "description": "Superjson-serialized Prisma query object",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IssueProjectVisibilityFindUniqueArgs"
+                }
+              }
+            }
+          },
+          {
+            "name": "meta",
+            "in": "query",
+            "description": "Superjson serialization metadata for parameter \"q\"",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        ]
+      }
+    },
+    "/api/model/issueProjectVisibility/findFirst": {
+      "get": {
+        "operationId": "findFirstIssueProjectVisibility",
+        "description": "Find the first IssueProjectVisibility matching the given condition",
+        "tags": [
+          "issueProjectVisibility"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/IssueProjectVisibility",
+                      "description": "The Prisma response data serialized with superjson"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/_Meta",
+                      "description": "The superjson serialization metadata for the \"data\" field"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/_Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/_Error"
+                }
+              }
+            },
+            "description": "Request is forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/_Error"
+                }
+              }
+            },
+            "description": "Request is unprocessable due to validation errors"
+          }
+        },
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "description": "Superjson-serialized Prisma query object",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IssueProjectVisibilityFindFirstArgs"
+                }
+              }
+            }
+          },
+          {
+            "name": "meta",
+            "in": "query",
+            "description": "Superjson serialization metadata for parameter \"q\"",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        ]
+      }
+    },
+    "/api/model/issueProjectVisibility/findMany": {
+      "get": {
+        "operationId": "findManyIssueProjectVisibility",
+        "description": "Find a list of IssueProjectVisibility",
+        "tags": [
+          "issueProjectVisibility"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/IssueProjectVisibility"
+                      },
+                      "description": "The Prisma response data serialized with superjson"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/_Meta",
+                      "description": "The superjson serialization metadata for the \"data\" field"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/_Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/_Error"
+                }
+              }
+            },
+            "description": "Request is forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/_Error"
+                }
+              }
+            },
+            "description": "Request is unprocessable due to validation errors"
+          }
+        },
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "description": "Superjson-serialized Prisma query object",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IssueProjectVisibilityFindManyArgs"
+                }
+              }
+            }
+          },
+          {
+            "name": "meta",
+            "in": "query",
+            "description": "Superjson serialization metadata for parameter \"q\"",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        ]
+      }
+    },
+    "/api/model/issueProjectVisibility/update": {
+      "patch": {
+        "operationId": "updateIssueProjectVisibility",
+        "description": "Update a IssueProjectVisibility",
+        "tags": [
+          "issueProjectVisibility"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/IssueProjectVisibility",
+                      "description": "The Prisma response data serialized with superjson"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/_Meta",
+                      "description": "The superjson serialization metadata for the \"data\" field"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/_Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/_Error"
+                }
+              }
+            },
+            "description": "Request is forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/_Error"
+                }
+              }
+            },
+            "description": "Request is unprocessable due to validation errors"
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IssueProjectVisibilityUpdateArgs"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/model/issueProjectVisibility/updateMany": {
+      "patch": {
+        "operationId": "updateManyIssueProjectVisibility",
+        "description": "Update IssueProjectVisibilitys matching the given condition",
+        "tags": [
+          "issueProjectVisibility"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/BatchPayload",
+                      "description": "The Prisma response data serialized with superjson"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/_Meta",
+                      "description": "The superjson serialization metadata for the \"data\" field"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/_Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/_Error"
+                }
+              }
+            },
+            "description": "Request is forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/_Error"
+                }
+              }
+            },
+            "description": "Request is unprocessable due to validation errors"
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IssueProjectVisibilityUpdateManyArgs"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/model/issueProjectVisibility/upsert": {
+      "post": {
+        "operationId": "upsertIssueProjectVisibility",
+        "description": "Upsert a IssueProjectVisibility",
+        "tags": [
+          "issueProjectVisibility"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/IssueProjectVisibility",
+                      "description": "The Prisma response data serialized with superjson"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/_Meta",
+                      "description": "The superjson serialization metadata for the \"data\" field"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/_Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/_Error"
+                }
+              }
+            },
+            "description": "Request is forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/_Error"
+                }
+              }
+            },
+            "description": "Request is unprocessable due to validation errors"
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IssueProjectVisibilityUpsertArgs"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/model/issueProjectVisibility/delete": {
+      "delete": {
+        "operationId": "deleteIssueProjectVisibility",
+        "description": "Delete one unique IssueProjectVisibility",
+        "tags": [
+          "issueProjectVisibility"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/IssueProjectVisibility",
+                      "description": "The Prisma response data serialized with superjson"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/_Meta",
+                      "description": "The superjson serialization metadata for the \"data\" field"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/_Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/_Error"
+                }
+              }
+            },
+            "description": "Request is forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/_Error"
+                }
+              }
+            },
+            "description": "Request is unprocessable due to validation errors"
+          }
+        },
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "description": "Superjson-serialized Prisma query object",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IssueProjectVisibilityDeleteUniqueArgs"
+                }
+              }
+            }
+          },
+          {
+            "name": "meta",
+            "in": "query",
+            "description": "Superjson serialization metadata for parameter \"q\"",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        ]
+      }
+    },
+    "/api/model/issueProjectVisibility/deleteMany": {
+      "delete": {
+        "operationId": "deleteManyIssueProjectVisibility",
+        "description": "Delete IssueProjectVisibilitys matching the given condition",
+        "tags": [
+          "issueProjectVisibility"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/BatchPayload",
+                      "description": "The Prisma response data serialized with superjson"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/_Meta",
+                      "description": "The superjson serialization metadata for the \"data\" field"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/_Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/_Error"
+                }
+              }
+            },
+            "description": "Request is forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/_Error"
+                }
+              }
+            },
+            "description": "Request is unprocessable due to validation errors"
+          }
+        },
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "description": "Superjson-serialized Prisma query object",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IssueProjectVisibilityDeleteManyArgs"
+                }
+              }
+            }
+          },
+          {
+            "name": "meta",
+            "in": "query",
+            "description": "Superjson serialization metadata for parameter \"q\"",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        ]
+      }
+    },
+    "/api/model/issueProjectVisibility/count": {
+      "get": {
+        "operationId": "countIssueProjectVisibility",
+        "description": "Find a list of IssueProjectVisibility",
+        "tags": [
+          "issueProjectVisibility"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "oneOf": [
+                        {
+                          "type": "integer"
+                        },
+                        {
+                          "$ref": "#/components/schemas/IssueProjectVisibilityCountAggregateOutputType"
+                        }
+                      ],
+                      "description": "The Prisma response data serialized with superjson"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/_Meta",
+                      "description": "The superjson serialization metadata for the \"data\" field"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/_Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/_Error"
+                }
+              }
+            },
+            "description": "Request is forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/_Error"
+                }
+              }
+            },
+            "description": "Request is unprocessable due to validation errors"
+          }
+        },
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "description": "Superjson-serialized Prisma query object",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IssueProjectVisibilityCountArgs"
+                }
+              }
+            }
+          },
+          {
+            "name": "meta",
+            "in": "query",
+            "description": "Superjson serialization metadata for parameter \"q\"",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        ]
+      }
+    },
+    "/api/model/issueProjectVisibility/aggregate": {
+      "get": {
+        "operationId": "aggregateIssueProjectVisibility",
+        "description": "Aggregate IssueProjectVisibilitys",
+        "tags": [
+          "issueProjectVisibility"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AggregateIssueProjectVisibility",
+                      "description": "The Prisma response data serialized with superjson"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/_Meta",
+                      "description": "The superjson serialization metadata for the \"data\" field"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/_Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/_Error"
+                }
+              }
+            },
+            "description": "Request is forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/_Error"
+                }
+              }
+            },
+            "description": "Request is unprocessable due to validation errors"
+          }
+        },
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "description": "Superjson-serialized Prisma query object",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IssueProjectVisibilityAggregateArgs"
+                }
+              }
+            }
+          },
+          {
+            "name": "meta",
+            "in": "query",
+            "description": "Superjson serialization metadata for parameter \"q\"",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        ]
+      }
+    },
+    "/api/model/issueProjectVisibility/groupBy": {
+      "get": {
+        "operationId": "groupByIssueProjectVisibility",
+        "description": "Group IssueProjectVisibilitys by fields",
+        "tags": [
+          "issueProjectVisibility"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/IssueProjectVisibilityGroupByOutputType"
+                      },
+                      "description": "The Prisma response data serialized with superjson"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/_Meta",
+                      "description": "The superjson serialization metadata for the \"data\" field"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/_Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/_Error"
+                }
+              }
+            },
+            "description": "Request is forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/_Error"
+                }
+              }
+            },
+            "description": "Request is unprocessable due to validation errors"
+          }
+        },
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "description": "Superjson-serialized Prisma query object",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IssueProjectVisibilityGroupByArgs"
                 }
               }
             }
@@ -975923,6 +977017,12 @@
               "$ref": "#/components/schemas/IssueProjectMembership"
             }
           },
+          "projectVisibility": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IssueProjectVisibility"
+            }
+          },
           "parentId": {
             "oneOf": [
               {
@@ -976236,6 +977336,16 @@
               }
             ]
           },
+          "projectVisibility": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/IssueProjectVisibilityFindManyArgs"
+              }
+            ]
+          },
           "parentId": {
             "type": "boolean"
           },
@@ -976456,6 +977566,16 @@
               }
             ]
           },
+          "projectVisibility": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/IssueProjectVisibilityFindManyArgs"
+              }
+            ]
+          },
           "parent": {
             "oneOf": [
               {
@@ -976538,6 +977658,9 @@
             "type": "boolean"
           },
           "projectMemberships": {
+            "type": "boolean"
+          },
+          "projectVisibility": {
             "type": "boolean"
           },
           "children": {
@@ -976970,6 +978093,9 @@
           },
           "projectMemberships": {
             "$ref": "#/components/schemas/IssueProjectMembershipListRelationFilter"
+          },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityListRelationFilter"
           },
           "parentId": {
             "oneOf": [
@@ -977451,6 +978577,9 @@
           },
           "projectMemberships": {
             "$ref": "#/components/schemas/IssueProjectMembershipListRelationFilter"
+          },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityListRelationFilter"
           },
           "parentId": {
             "oneOf": [
@@ -978648,6 +979777,9 @@
           },
           "projectMemberships": {
             "$ref": "#/components/schemas/IssueProjectMembershipOrderByRelationAggregateInput"
+          },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityOrderByRelationAggregateInput"
           },
           "parentId": {
             "oneOf": [
@@ -980525,6 +981657,9 @@
           "projectMemberships": {
             "$ref": "#/components/schemas/IssueProjectMembershipCreateNestedManyWithoutIssueInput"
           },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityCreateNestedManyWithoutIssueInput"
+          },
           "parent": {
             "$ref": "#/components/schemas/IssueCreateNestedOneWithoutChildrenInput"
           },
@@ -980901,6 +982036,9 @@
           },
           "projectMemberships": {
             "$ref": "#/components/schemas/IssueProjectMembershipUpdateManyWithoutIssueNestedInput"
+          },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityUpdateManyWithoutIssueNestedInput"
           },
           "parent": {
             "$ref": "#/components/schemas/IssueUpdateOneWithoutChildrenNestedInput"
@@ -981756,6 +982894,9 @@
           "projectMemberships": {
             "$ref": "#/components/schemas/IssueProjectMembershipCreateNestedManyWithoutIssueInput"
           },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityCreateNestedManyWithoutIssueInput"
+          },
           "parent": {
             "$ref": "#/components/schemas/IssueCreateNestedOneWithoutChildrenInput"
           },
@@ -982062,6 +983203,9 @@
           },
           "projectMemberships": {
             "$ref": "#/components/schemas/IssueProjectMembershipUncheckedCreateNestedManyWithoutIssueInput"
+          },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityUncheckedCreateNestedManyWithoutIssueInput"
           },
           "children": {
             "$ref": "#/components/schemas/IssueUncheckedCreateNestedManyWithoutParentInput"
@@ -982432,6 +983576,9 @@
           },
           "projectMemberships": {
             "$ref": "#/components/schemas/IssueProjectMembershipUpdateManyWithoutIssueNestedInput"
+          },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityUpdateManyWithoutIssueNestedInput"
           },
           "parent": {
             "$ref": "#/components/schemas/IssueUpdateOneWithoutChildrenNestedInput"
@@ -982844,6 +983991,9 @@
           },
           "projectMemberships": {
             "$ref": "#/components/schemas/IssueProjectMembershipUncheckedUpdateManyWithoutIssueNestedInput"
+          },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityUncheckedUpdateManyWithoutIssueNestedInput"
           },
           "children": {
             "$ref": "#/components/schemas/IssueUncheckedUpdateManyWithoutParentNestedInput"
@@ -984270,6 +985420,9 @@
           "projectMemberships": {
             "$ref": "#/components/schemas/IssueProjectMembershipCreateNestedManyWithoutIssueInput"
           },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityCreateNestedManyWithoutIssueInput"
+          },
           "parent": {
             "$ref": "#/components/schemas/IssueCreateNestedOneWithoutChildrenInput"
           },
@@ -984577,6 +985730,9 @@
           },
           "projectMemberships": {
             "$ref": "#/components/schemas/IssueProjectMembershipUncheckedCreateNestedManyWithoutIssueInput"
+          },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityUncheckedCreateNestedManyWithoutIssueInput"
           },
           "children": {
             "$ref": "#/components/schemas/IssueUncheckedCreateNestedManyWithoutParentInput"
@@ -984948,6 +986104,9 @@
           },
           "projectMemberships": {
             "$ref": "#/components/schemas/IssueProjectMembershipUpdateManyWithoutIssueNestedInput"
+          },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityUpdateManyWithoutIssueNestedInput"
           },
           "parent": {
             "$ref": "#/components/schemas/IssueUpdateOneWithoutChildrenNestedInput"
@@ -985368,6 +986527,9 @@
           "projectMemberships": {
             "$ref": "#/components/schemas/IssueProjectMembershipUncheckedUpdateManyWithoutIssueNestedInput"
           },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityUncheckedUpdateManyWithoutIssueNestedInput"
+          },
           "children": {
             "$ref": "#/components/schemas/IssueUncheckedUpdateManyWithoutParentNestedInput"
           },
@@ -985774,6 +986936,9 @@
           "projectMemberships": {
             "$ref": "#/components/schemas/IssueProjectMembershipCreateNestedManyWithoutIssueInput"
           },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityCreateNestedManyWithoutIssueInput"
+          },
           "parent": {
             "$ref": "#/components/schemas/IssueCreateNestedOneWithoutChildrenInput"
           },
@@ -986081,6 +987246,9 @@
           },
           "projectMemberships": {
             "$ref": "#/components/schemas/IssueProjectMembershipUncheckedCreateNestedManyWithoutIssueInput"
+          },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityUncheckedCreateNestedManyWithoutIssueInput"
           },
           "children": {
             "$ref": "#/components/schemas/IssueUncheckedCreateNestedManyWithoutParentInput"
@@ -986452,6 +987620,9 @@
           },
           "projectMemberships": {
             "$ref": "#/components/schemas/IssueProjectMembershipUpdateManyWithoutIssueNestedInput"
+          },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityUpdateManyWithoutIssueNestedInput"
           },
           "parent": {
             "$ref": "#/components/schemas/IssueUpdateOneWithoutChildrenNestedInput"
@@ -986872,6 +988043,9 @@
           "projectMemberships": {
             "$ref": "#/components/schemas/IssueProjectMembershipUncheckedUpdateManyWithoutIssueNestedInput"
           },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityUncheckedUpdateManyWithoutIssueNestedInput"
+          },
           "children": {
             "$ref": "#/components/schemas/IssueUncheckedUpdateManyWithoutParentNestedInput"
           },
@@ -987278,6 +988452,9 @@
           "projectMemberships": {
             "$ref": "#/components/schemas/IssueProjectMembershipCreateNestedManyWithoutIssueInput"
           },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityCreateNestedManyWithoutIssueInput"
+          },
           "parent": {
             "$ref": "#/components/schemas/IssueCreateNestedOneWithoutChildrenInput"
           },
@@ -987585,6 +988762,9 @@
           },
           "projectMemberships": {
             "$ref": "#/components/schemas/IssueProjectMembershipUncheckedCreateNestedManyWithoutIssueInput"
+          },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityUncheckedCreateNestedManyWithoutIssueInput"
           },
           "children": {
             "$ref": "#/components/schemas/IssueUncheckedCreateNestedManyWithoutParentInput"
@@ -987956,6 +989136,9 @@
           },
           "projectMemberships": {
             "$ref": "#/components/schemas/IssueProjectMembershipUpdateManyWithoutIssueNestedInput"
+          },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityUpdateManyWithoutIssueNestedInput"
           },
           "parent": {
             "$ref": "#/components/schemas/IssueUpdateOneWithoutChildrenNestedInput"
@@ -988376,6 +989559,9 @@
           "projectMemberships": {
             "$ref": "#/components/schemas/IssueProjectMembershipUncheckedUpdateManyWithoutIssueNestedInput"
           },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityUncheckedUpdateManyWithoutIssueNestedInput"
+          },
           "children": {
             "$ref": "#/components/schemas/IssueUncheckedUpdateManyWithoutParentNestedInput"
           },
@@ -988782,6 +989968,9 @@
           "projectMemberships": {
             "$ref": "#/components/schemas/IssueProjectMembershipCreateNestedManyWithoutIssueInput"
           },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityCreateNestedManyWithoutIssueInput"
+          },
           "parent": {
             "$ref": "#/components/schemas/IssueCreateNestedOneWithoutChildrenInput"
           },
@@ -989089,6 +990278,9 @@
           },
           "projectMemberships": {
             "$ref": "#/components/schemas/IssueProjectMembershipUncheckedCreateNestedManyWithoutIssueInput"
+          },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityUncheckedCreateNestedManyWithoutIssueInput"
           },
           "children": {
             "$ref": "#/components/schemas/IssueUncheckedCreateNestedManyWithoutParentInput"
@@ -989460,6 +990652,9 @@
           },
           "projectMemberships": {
             "$ref": "#/components/schemas/IssueProjectMembershipUpdateManyWithoutIssueNestedInput"
+          },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityUpdateManyWithoutIssueNestedInput"
           },
           "parent": {
             "$ref": "#/components/schemas/IssueUpdateOneWithoutChildrenNestedInput"
@@ -989880,6 +991075,9 @@
           "projectMemberships": {
             "$ref": "#/components/schemas/IssueProjectMembershipUncheckedUpdateManyWithoutIssueNestedInput"
           },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityUncheckedUpdateManyWithoutIssueNestedInput"
+          },
           "children": {
             "$ref": "#/components/schemas/IssueUncheckedUpdateManyWithoutParentNestedInput"
           },
@@ -990286,6 +991484,9 @@
           "projectMemberships": {
             "$ref": "#/components/schemas/IssueProjectMembershipCreateNestedManyWithoutIssueInput"
           },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityCreateNestedManyWithoutIssueInput"
+          },
           "parent": {
             "$ref": "#/components/schemas/IssueCreateNestedOneWithoutChildrenInput"
           },
@@ -990593,6 +991794,9 @@
           },
           "projectMemberships": {
             "$ref": "#/components/schemas/IssueProjectMembershipUncheckedCreateNestedManyWithoutIssueInput"
+          },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityUncheckedCreateNestedManyWithoutIssueInput"
           },
           "children": {
             "$ref": "#/components/schemas/IssueUncheckedCreateNestedManyWithoutParentInput"
@@ -990964,6 +992168,9 @@
           },
           "projectMemberships": {
             "$ref": "#/components/schemas/IssueProjectMembershipUpdateManyWithoutIssueNestedInput"
+          },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityUpdateManyWithoutIssueNestedInput"
           },
           "parent": {
             "$ref": "#/components/schemas/IssueUpdateOneWithoutChildrenNestedInput"
@@ -991384,6 +992591,9 @@
           "projectMemberships": {
             "$ref": "#/components/schemas/IssueProjectMembershipUncheckedUpdateManyWithoutIssueNestedInput"
           },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityUncheckedUpdateManyWithoutIssueNestedInput"
+          },
           "children": {
             "$ref": "#/components/schemas/IssueUncheckedUpdateManyWithoutParentNestedInput"
           },
@@ -991790,6 +993000,9 @@
           "projectMemberships": {
             "$ref": "#/components/schemas/IssueProjectMembershipCreateNestedManyWithoutIssueInput"
           },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityCreateNestedManyWithoutIssueInput"
+          },
           "parent": {
             "$ref": "#/components/schemas/IssueCreateNestedOneWithoutChildrenInput"
           },
@@ -992097,6 +993310,9 @@
           },
           "projectMemberships": {
             "$ref": "#/components/schemas/IssueProjectMembershipUncheckedCreateNestedManyWithoutIssueInput"
+          },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityUncheckedCreateNestedManyWithoutIssueInput"
           },
           "children": {
             "$ref": "#/components/schemas/IssueUncheckedCreateNestedManyWithoutParentInput"
@@ -992468,6 +993684,9 @@
           },
           "projectMemberships": {
             "$ref": "#/components/schemas/IssueProjectMembershipUpdateManyWithoutIssueNestedInput"
+          },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityUpdateManyWithoutIssueNestedInput"
           },
           "parent": {
             "$ref": "#/components/schemas/IssueUpdateOneWithoutChildrenNestedInput"
@@ -992887,6 +994106,9 @@
           },
           "projectMemberships": {
             "$ref": "#/components/schemas/IssueProjectMembershipUncheckedUpdateManyWithoutIssueNestedInput"
+          },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityUncheckedUpdateManyWithoutIssueNestedInput"
           },
           "children": {
             "$ref": "#/components/schemas/IssueUncheckedUpdateManyWithoutParentNestedInput"
@@ -994028,6 +995250,9 @@
           "projectMemberships": {
             "$ref": "#/components/schemas/IssueProjectMembershipCreateNestedManyWithoutIssueInput"
           },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityCreateNestedManyWithoutIssueInput"
+          },
           "parent": {
             "$ref": "#/components/schemas/IssueCreateNestedOneWithoutChildrenInput"
           },
@@ -994335,6 +995560,9 @@
           },
           "projectMemberships": {
             "$ref": "#/components/schemas/IssueProjectMembershipUncheckedCreateNestedManyWithoutIssueInput"
+          },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityUncheckedCreateNestedManyWithoutIssueInput"
           },
           "children": {
             "$ref": "#/components/schemas/IssueUncheckedCreateNestedManyWithoutParentInput"
@@ -994706,6 +995934,9 @@
           },
           "projectMemberships": {
             "$ref": "#/components/schemas/IssueProjectMembershipUpdateManyWithoutIssueNestedInput"
+          },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityUpdateManyWithoutIssueNestedInput"
           },
           "parent": {
             "$ref": "#/components/schemas/IssueUpdateOneWithoutChildrenNestedInput"
@@ -995125,6 +996356,9 @@
           },
           "projectMemberships": {
             "$ref": "#/components/schemas/IssueProjectMembershipUncheckedUpdateManyWithoutIssueNestedInput"
+          },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityUncheckedUpdateManyWithoutIssueNestedInput"
           },
           "children": {
             "$ref": "#/components/schemas/IssueUncheckedUpdateManyWithoutParentNestedInput"
@@ -996266,6 +997500,9 @@
           "projectMemberships": {
             "$ref": "#/components/schemas/IssueProjectMembershipCreateNestedManyWithoutIssueInput"
           },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityCreateNestedManyWithoutIssueInput"
+          },
           "parent": {
             "$ref": "#/components/schemas/IssueCreateNestedOneWithoutChildrenInput"
           },
@@ -996573,6 +997810,9 @@
           },
           "projectMemberships": {
             "$ref": "#/components/schemas/IssueProjectMembershipUncheckedCreateNestedManyWithoutIssueInput"
+          },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityUncheckedCreateNestedManyWithoutIssueInput"
           },
           "children": {
             "$ref": "#/components/schemas/IssueUncheckedCreateNestedManyWithoutParentInput"
@@ -996944,6 +998184,9 @@
           },
           "projectMemberships": {
             "$ref": "#/components/schemas/IssueProjectMembershipUpdateManyWithoutIssueNestedInput"
+          },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityUpdateManyWithoutIssueNestedInput"
           },
           "parent": {
             "$ref": "#/components/schemas/IssueUpdateOneWithoutChildrenNestedInput"
@@ -997363,6 +998606,9 @@
           },
           "projectMemberships": {
             "$ref": "#/components/schemas/IssueProjectMembershipUncheckedUpdateManyWithoutIssueNestedInput"
+          },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityUncheckedUpdateManyWithoutIssueNestedInput"
           },
           "children": {
             "$ref": "#/components/schemas/IssueUncheckedUpdateManyWithoutParentNestedInput"
@@ -998504,6 +999750,9 @@
           "projectMemberships": {
             "$ref": "#/components/schemas/IssueProjectMembershipCreateNestedManyWithoutIssueInput"
           },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityCreateNestedManyWithoutIssueInput"
+          },
           "parent": {
             "$ref": "#/components/schemas/IssueCreateNestedOneWithoutChildrenInput"
           },
@@ -998811,6 +1000060,9 @@
           },
           "projectMemberships": {
             "$ref": "#/components/schemas/IssueProjectMembershipUncheckedCreateNestedManyWithoutIssueInput"
+          },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityUncheckedCreateNestedManyWithoutIssueInput"
           },
           "children": {
             "$ref": "#/components/schemas/IssueUncheckedCreateNestedManyWithoutParentInput"
@@ -999182,6 +1000434,9 @@
           },
           "projectMemberships": {
             "$ref": "#/components/schemas/IssueProjectMembershipUpdateManyWithoutIssueNestedInput"
+          },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityUpdateManyWithoutIssueNestedInput"
           },
           "parent": {
             "$ref": "#/components/schemas/IssueUpdateOneWithoutChildrenNestedInput"
@@ -999601,6 +1000856,9 @@
           },
           "projectMemberships": {
             "$ref": "#/components/schemas/IssueProjectMembershipUncheckedUpdateManyWithoutIssueNestedInput"
+          },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityUncheckedUpdateManyWithoutIssueNestedInput"
           },
           "children": {
             "$ref": "#/components/schemas/IssueUncheckedUpdateManyWithoutParentNestedInput"
@@ -1000742,6 +1002000,9 @@
           "projectMemberships": {
             "$ref": "#/components/schemas/IssueProjectMembershipCreateNestedManyWithoutIssueInput"
           },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityCreateNestedManyWithoutIssueInput"
+          },
           "parent": {
             "$ref": "#/components/schemas/IssueCreateNestedOneWithoutChildrenInput"
           },
@@ -1001049,6 +1002310,9 @@
           },
           "projectMemberships": {
             "$ref": "#/components/schemas/IssueProjectMembershipUncheckedCreateNestedManyWithoutIssueInput"
+          },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityUncheckedCreateNestedManyWithoutIssueInput"
           },
           "children": {
             "$ref": "#/components/schemas/IssueUncheckedCreateNestedManyWithoutParentInput"
@@ -1001420,6 +1002684,9 @@
           },
           "projectMemberships": {
             "$ref": "#/components/schemas/IssueProjectMembershipUpdateManyWithoutIssueNestedInput"
+          },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityUpdateManyWithoutIssueNestedInput"
           },
           "parent": {
             "$ref": "#/components/schemas/IssueUpdateOneWithoutChildrenNestedInput"
@@ -1001839,6 +1003106,9 @@
           },
           "projectMemberships": {
             "$ref": "#/components/schemas/IssueProjectMembershipUncheckedUpdateManyWithoutIssueNestedInput"
+          },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityUncheckedUpdateManyWithoutIssueNestedInput"
           },
           "children": {
             "$ref": "#/components/schemas/IssueUncheckedUpdateManyWithoutParentNestedInput"
@@ -1002980,6 +1004250,9 @@
           "projectMemberships": {
             "$ref": "#/components/schemas/IssueProjectMembershipCreateNestedManyWithoutIssueInput"
           },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityCreateNestedManyWithoutIssueInput"
+          },
           "parent": {
             "$ref": "#/components/schemas/IssueCreateNestedOneWithoutChildrenInput"
           },
@@ -1003280,6 +1004553,9 @@
           },
           "projectMemberships": {
             "$ref": "#/components/schemas/IssueProjectMembershipUncheckedCreateNestedManyWithoutIssueInput"
+          },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityUncheckedCreateNestedManyWithoutIssueInput"
           },
           "children": {
             "$ref": "#/components/schemas/IssueUncheckedCreateNestedManyWithoutParentInput"
@@ -1003651,6 +1004927,9 @@
           },
           "projectMemberships": {
             "$ref": "#/components/schemas/IssueProjectMembershipUpdateManyWithoutIssueNestedInput"
+          },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityUpdateManyWithoutIssueNestedInput"
           },
           "parent": {
             "$ref": "#/components/schemas/IssueUpdateOneWithoutChildrenNestedInput"
@@ -1004060,6 +1005339,9 @@
           },
           "projectMemberships": {
             "$ref": "#/components/schemas/IssueProjectMembershipUncheckedUpdateManyWithoutIssueNestedInput"
+          },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityUncheckedUpdateManyWithoutIssueNestedInput"
           },
           "children": {
             "$ref": "#/components/schemas/IssueUncheckedUpdateManyWithoutParentNestedInput"
@@ -1005477,6 +1006759,9 @@
           "projectMemberships": {
             "$ref": "#/components/schemas/IssueProjectMembershipCreateNestedManyWithoutIssueInput"
           },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityCreateNestedManyWithoutIssueInput"
+          },
           "parent": {
             "$ref": "#/components/schemas/IssueCreateNestedOneWithoutChildrenInput"
           },
@@ -1005777,6 +1007062,9 @@
           },
           "projectMemberships": {
             "$ref": "#/components/schemas/IssueProjectMembershipUncheckedCreateNestedManyWithoutIssueInput"
+          },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityUncheckedCreateNestedManyWithoutIssueInput"
           },
           "children": {
             "$ref": "#/components/schemas/IssueUncheckedCreateNestedManyWithoutParentInput"
@@ -1006148,6 +1007436,9 @@
           },
           "projectMemberships": {
             "$ref": "#/components/schemas/IssueProjectMembershipUpdateManyWithoutIssueNestedInput"
+          },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityUpdateManyWithoutIssueNestedInput"
           },
           "parent": {
             "$ref": "#/components/schemas/IssueUpdateOneWithoutChildrenNestedInput"
@@ -1006557,6 +1007848,9 @@
           },
           "projectMemberships": {
             "$ref": "#/components/schemas/IssueProjectMembershipUncheckedUpdateManyWithoutIssueNestedInput"
+          },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityUncheckedUpdateManyWithoutIssueNestedInput"
           },
           "children": {
             "$ref": "#/components/schemas/IssueUncheckedUpdateManyWithoutParentNestedInput"
@@ -1007974,6 +1009268,9 @@
           "projectMemberships": {
             "$ref": "#/components/schemas/IssueProjectMembershipCreateNestedManyWithoutIssueInput"
           },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityCreateNestedManyWithoutIssueInput"
+          },
           "parent": {
             "$ref": "#/components/schemas/IssueCreateNestedOneWithoutChildrenInput"
           },
@@ -1008281,6 +1009578,9 @@
           },
           "projectMemberships": {
             "$ref": "#/components/schemas/IssueProjectMembershipUncheckedCreateNestedManyWithoutIssueInput"
+          },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityUncheckedCreateNestedManyWithoutIssueInput"
           },
           "children": {
             "$ref": "#/components/schemas/IssueUncheckedCreateNestedManyWithoutParentInput"
@@ -1008652,6 +1009952,9 @@
           },
           "projectMemberships": {
             "$ref": "#/components/schemas/IssueProjectMembershipUpdateManyWithoutIssueNestedInput"
+          },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityUpdateManyWithoutIssueNestedInput"
           },
           "parent": {
             "$ref": "#/components/schemas/IssueUpdateOneWithoutChildrenNestedInput"
@@ -1009072,6 +1010375,9 @@
           "projectMemberships": {
             "$ref": "#/components/schemas/IssueProjectMembershipUncheckedUpdateManyWithoutIssueNestedInput"
           },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityUncheckedUpdateManyWithoutIssueNestedInput"
+          },
           "children": {
             "$ref": "#/components/schemas/IssueUncheckedUpdateManyWithoutParentNestedInput"
           },
@@ -1009478,6 +1010784,9 @@
           "projectMemberships": {
             "$ref": "#/components/schemas/IssueProjectMembershipCreateNestedManyWithoutIssueInput"
           },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityCreateNestedManyWithoutIssueInput"
+          },
           "parent": {
             "$ref": "#/components/schemas/IssueCreateNestedOneWithoutChildrenInput"
           },
@@ -1009785,6 +1011094,9 @@
           },
           "projectMemberships": {
             "$ref": "#/components/schemas/IssueProjectMembershipUncheckedCreateNestedManyWithoutIssueInput"
+          },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityUncheckedCreateNestedManyWithoutIssueInput"
           },
           "children": {
             "$ref": "#/components/schemas/IssueUncheckedCreateNestedManyWithoutParentInput"
@@ -1010156,6 +1011468,9 @@
           },
           "projectMemberships": {
             "$ref": "#/components/schemas/IssueProjectMembershipUpdateManyWithoutIssueNestedInput"
+          },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityUpdateManyWithoutIssueNestedInput"
           },
           "parent": {
             "$ref": "#/components/schemas/IssueUpdateOneWithoutChildrenNestedInput"
@@ -1010576,6 +1011891,9 @@
           "projectMemberships": {
             "$ref": "#/components/schemas/IssueProjectMembershipUncheckedUpdateManyWithoutIssueNestedInput"
           },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityUncheckedUpdateManyWithoutIssueNestedInput"
+          },
           "children": {
             "$ref": "#/components/schemas/IssueUncheckedUpdateManyWithoutParentNestedInput"
           },
@@ -1010982,6 +1012300,9 @@
           "failureSignatures": {
             "$ref": "#/components/schemas/FailureSignatureIssueCreateNestedManyWithoutIssueInput"
           },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityCreateNestedManyWithoutIssueInput"
+          },
           "parent": {
             "$ref": "#/components/schemas/IssueCreateNestedOneWithoutChildrenInput"
           },
@@ -1011289,6 +1012610,9 @@
           },
           "failureSignatures": {
             "$ref": "#/components/schemas/FailureSignatureIssueUncheckedCreateNestedManyWithoutIssueInput"
+          },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityUncheckedCreateNestedManyWithoutIssueInput"
           },
           "children": {
             "$ref": "#/components/schemas/IssueUncheckedCreateNestedManyWithoutParentInput"
@@ -1011660,6 +1012984,9 @@
           },
           "failureSignatures": {
             "$ref": "#/components/schemas/FailureSignatureIssueUpdateManyWithoutIssueNestedInput"
+          },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityUpdateManyWithoutIssueNestedInput"
           },
           "parent": {
             "$ref": "#/components/schemas/IssueUpdateOneWithoutChildrenNestedInput"
@@ -1012080,6 +1013407,9 @@
           "failureSignatures": {
             "$ref": "#/components/schemas/FailureSignatureIssueUncheckedUpdateManyWithoutIssueNestedInput"
           },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityUncheckedUpdateManyWithoutIssueNestedInput"
+          },
           "children": {
             "$ref": "#/components/schemas/IssueUncheckedUpdateManyWithoutParentNestedInput"
           },
@@ -1012216,6 +1013546,1522 @@
               },
               {
                 "$ref": "#/components/schemas/IssueUncheckedUpdateWithoutProjectMembershipsInput"
+              }
+            ]
+          }
+        }
+      },
+      "IssueCreateWithoutProjectVisibilityInput": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "status": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "priority": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "externalId": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "externalKey": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "externalUrl": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "externalStatus": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "externalPriority": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "externalData": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/NullableJsonNullValueInput"
+              },
+              {}
+            ]
+          },
+          "issueTypeId": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "issueTypeName": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "issueTypeIconUrl": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "lastSyncedAt": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "format": "date-time"
+              }
+            ]
+          },
+          "contentUpdatedAt": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "format": "date-time"
+              }
+            ]
+          },
+          "data": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/NullableJsonNullValueInput"
+              },
+              {}
+            ]
+          },
+          "note": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/NullableJsonNullValueInput"
+              },
+              {}
+            ]
+          },
+          "isDeleted": {
+            "type": "boolean"
+          },
+          "deletedAt": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "format": "date-time"
+              }
+            ]
+          },
+          "deletedById": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "requirementDetachedAt": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "format": "date-time"
+              }
+            ]
+          },
+          "isRequirement": {
+            "type": "boolean"
+          },
+          "requirementOverride": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RequirementOverride"
+              }
+            ]
+          },
+          "currentVersion": {
+            "type": "integer"
+          },
+          "createdBy": {
+            "$ref": "#/components/schemas/UserCreateNestedOneWithoutCreatedIssuesInput"
+          },
+          "caseIssues": {
+            "$ref": "#/components/schemas/RepositoryCaseIssueCreateNestedManyWithoutIssueInput"
+          },
+          "caseChangeSuggestions": {
+            "$ref": "#/components/schemas/CaseChangeSuggestionCreateNestedManyWithoutIssueInput"
+          },
+          "outgoingReferences": {
+            "$ref": "#/components/schemas/RequirementIssueReferenceCreateNestedManyWithoutRequirementInput"
+          },
+          "incomingReferences": {
+            "$ref": "#/components/schemas/RequirementIssueReferenceCreateNestedManyWithoutReferencedIssueInput"
+          },
+          "versions": {
+            "$ref": "#/components/schemas/IssueVersionsCreateNestedManyWithoutIssueInput"
+          },
+          "sessions": {
+            "$ref": "#/components/schemas/SessionsCreateNestedManyWithoutIssuesInput"
+          },
+          "sessionResults": {
+            "$ref": "#/components/schemas/SessionResultsCreateNestedManyWithoutIssuesInput"
+          },
+          "testRuns": {
+            "$ref": "#/components/schemas/TestRunsCreateNestedManyWithoutIssuesInput"
+          },
+          "testRunResults": {
+            "$ref": "#/components/schemas/TestRunResultsCreateNestedManyWithoutIssuesInput"
+          },
+          "testRunStepResults": {
+            "$ref": "#/components/schemas/TestRunStepResultsCreateNestedManyWithoutIssuesInput"
+          },
+          "project": {
+            "$ref": "#/components/schemas/ProjectsCreateNestedOneWithoutIssuesInput"
+          },
+          "integration": {
+            "$ref": "#/components/schemas/IntegrationCreateNestedOneWithoutIssuesInput"
+          },
+          "milestoneIssues": {
+            "$ref": "#/components/schemas/MilestoneIssueCreateNestedManyWithoutIssueInput"
+          },
+          "failureSignatures": {
+            "$ref": "#/components/schemas/FailureSignatureIssueCreateNestedManyWithoutIssueInput"
+          },
+          "projectMemberships": {
+            "$ref": "#/components/schemas/IssueProjectMembershipCreateNestedManyWithoutIssueInput"
+          },
+          "parent": {
+            "$ref": "#/components/schemas/IssueCreateNestedOneWithoutChildrenInput"
+          },
+          "children": {
+            "$ref": "#/components/schemas/IssueCreateNestedManyWithoutParentInput"
+          },
+          "attachments": {
+            "$ref": "#/components/schemas/AttachmentsCreateNestedManyWithoutIssueInput"
+          }
+        },
+        "required": [
+          "name",
+          "title",
+          "createdBy"
+        ]
+      },
+      "IssueUncheckedCreateWithoutProjectVisibilityInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "status": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "priority": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "externalId": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "externalKey": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "externalUrl": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "externalStatus": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "externalPriority": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "externalData": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/NullableJsonNullValueInput"
+              },
+              {}
+            ]
+          },
+          "issueTypeId": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "issueTypeName": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "issueTypeIconUrl": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "lastSyncedAt": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "format": "date-time"
+              }
+            ]
+          },
+          "contentUpdatedAt": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "format": "date-time"
+              }
+            ]
+          },
+          "data": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/NullableJsonNullValueInput"
+              },
+              {}
+            ]
+          },
+          "note": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/NullableJsonNullValueInput"
+              },
+              {}
+            ]
+          },
+          "isDeleted": {
+            "type": "boolean"
+          },
+          "deletedAt": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "format": "date-time"
+              }
+            ]
+          },
+          "deletedById": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdById": {
+            "type": "string"
+          },
+          "projectId": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          },
+          "integrationId": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          },
+          "parentId": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          },
+          "requirementDetachedAt": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "format": "date-time"
+              }
+            ]
+          },
+          "isRequirement": {
+            "type": "boolean"
+          },
+          "requirementOverride": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RequirementOverride"
+              }
+            ]
+          },
+          "currentVersion": {
+            "type": "integer"
+          },
+          "caseIssues": {
+            "$ref": "#/components/schemas/RepositoryCaseIssueUncheckedCreateNestedManyWithoutIssueInput"
+          },
+          "caseChangeSuggestions": {
+            "$ref": "#/components/schemas/CaseChangeSuggestionUncheckedCreateNestedManyWithoutIssueInput"
+          },
+          "outgoingReferences": {
+            "$ref": "#/components/schemas/RequirementIssueReferenceUncheckedCreateNestedManyWithoutRequirementInput"
+          },
+          "incomingReferences": {
+            "$ref": "#/components/schemas/RequirementIssueReferenceUncheckedCreateNestedManyWithoutReferencedIssueInput"
+          },
+          "versions": {
+            "$ref": "#/components/schemas/IssueVersionsUncheckedCreateNestedManyWithoutIssueInput"
+          },
+          "sessions": {
+            "$ref": "#/components/schemas/SessionsUncheckedCreateNestedManyWithoutIssuesInput"
+          },
+          "sessionResults": {
+            "$ref": "#/components/schemas/SessionResultsUncheckedCreateNestedManyWithoutIssuesInput"
+          },
+          "testRuns": {
+            "$ref": "#/components/schemas/TestRunsUncheckedCreateNestedManyWithoutIssuesInput"
+          },
+          "testRunResults": {
+            "$ref": "#/components/schemas/TestRunResultsUncheckedCreateNestedManyWithoutIssuesInput"
+          },
+          "testRunStepResults": {
+            "$ref": "#/components/schemas/TestRunStepResultsUncheckedCreateNestedManyWithoutIssuesInput"
+          },
+          "milestoneIssues": {
+            "$ref": "#/components/schemas/MilestoneIssueUncheckedCreateNestedManyWithoutIssueInput"
+          },
+          "failureSignatures": {
+            "$ref": "#/components/schemas/FailureSignatureIssueUncheckedCreateNestedManyWithoutIssueInput"
+          },
+          "projectMemberships": {
+            "$ref": "#/components/schemas/IssueProjectMembershipUncheckedCreateNestedManyWithoutIssueInput"
+          },
+          "children": {
+            "$ref": "#/components/schemas/IssueUncheckedCreateNestedManyWithoutParentInput"
+          },
+          "attachments": {
+            "$ref": "#/components/schemas/AttachmentsUncheckedCreateNestedManyWithoutIssueInput"
+          }
+        },
+        "required": [
+          "name",
+          "title",
+          "createdById"
+        ]
+      },
+      "IssueUpdateWithoutProjectVisibilityInput": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/StringFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "title": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/StringFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "description": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/NullableStringFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/NullableStringFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "priority": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/NullableStringFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "externalId": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/NullableStringFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "externalKey": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/NullableStringFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "externalUrl": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/NullableStringFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "externalStatus": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/NullableStringFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "externalPriority": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/NullableStringFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "externalData": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/NullableJsonNullValueInput"
+              },
+              {}
+            ]
+          },
+          "issueTypeId": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/NullableStringFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "issueTypeName": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/NullableStringFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "issueTypeIconUrl": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/NullableStringFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lastSyncedAt": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "$ref": "#/components/schemas/NullableDateTimeFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "contentUpdatedAt": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "$ref": "#/components/schemas/NullableDateTimeFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "data": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/NullableJsonNullValueInput"
+              },
+              {}
+            ]
+          },
+          "note": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/NullableJsonNullValueInput"
+              },
+              {}
+            ]
+          },
+          "isDeleted": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "deletedAt": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "$ref": "#/components/schemas/NullableDateTimeFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "deletedById": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/NullableStringFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "$ref": "#/components/schemas/DateTimeFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "requirementDetachedAt": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "$ref": "#/components/schemas/NullableDateTimeFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "isRequirement": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "requirementOverride": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RequirementOverride"
+              },
+              {
+                "$ref": "#/components/schemas/NullableEnumRequirementOverrideFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "currentVersion": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "createdBy": {
+            "$ref": "#/components/schemas/UserUpdateOneRequiredWithoutCreatedIssuesNestedInput"
+          },
+          "caseIssues": {
+            "$ref": "#/components/schemas/RepositoryCaseIssueUpdateManyWithoutIssueNestedInput"
+          },
+          "caseChangeSuggestions": {
+            "$ref": "#/components/schemas/CaseChangeSuggestionUpdateManyWithoutIssueNestedInput"
+          },
+          "outgoingReferences": {
+            "$ref": "#/components/schemas/RequirementIssueReferenceUpdateManyWithoutRequirementNestedInput"
+          },
+          "incomingReferences": {
+            "$ref": "#/components/schemas/RequirementIssueReferenceUpdateManyWithoutReferencedIssueNestedInput"
+          },
+          "versions": {
+            "$ref": "#/components/schemas/IssueVersionsUpdateManyWithoutIssueNestedInput"
+          },
+          "sessions": {
+            "$ref": "#/components/schemas/SessionsUpdateManyWithoutIssuesNestedInput"
+          },
+          "sessionResults": {
+            "$ref": "#/components/schemas/SessionResultsUpdateManyWithoutIssuesNestedInput"
+          },
+          "testRuns": {
+            "$ref": "#/components/schemas/TestRunsUpdateManyWithoutIssuesNestedInput"
+          },
+          "testRunResults": {
+            "$ref": "#/components/schemas/TestRunResultsUpdateManyWithoutIssuesNestedInput"
+          },
+          "testRunStepResults": {
+            "$ref": "#/components/schemas/TestRunStepResultsUpdateManyWithoutIssuesNestedInput"
+          },
+          "project": {
+            "$ref": "#/components/schemas/ProjectsUpdateOneWithoutIssuesNestedInput"
+          },
+          "integration": {
+            "$ref": "#/components/schemas/IntegrationUpdateOneWithoutIssuesNestedInput"
+          },
+          "milestoneIssues": {
+            "$ref": "#/components/schemas/MilestoneIssueUpdateManyWithoutIssueNestedInput"
+          },
+          "failureSignatures": {
+            "$ref": "#/components/schemas/FailureSignatureIssueUpdateManyWithoutIssueNestedInput"
+          },
+          "projectMemberships": {
+            "$ref": "#/components/schemas/IssueProjectMembershipUpdateManyWithoutIssueNestedInput"
+          },
+          "parent": {
+            "$ref": "#/components/schemas/IssueUpdateOneWithoutChildrenNestedInput"
+          },
+          "children": {
+            "$ref": "#/components/schemas/IssueUpdateManyWithoutParentNestedInput"
+          },
+          "attachments": {
+            "$ref": "#/components/schemas/AttachmentsUpdateManyWithoutIssueNestedInput"
+          }
+        }
+      },
+      "IssueUncheckedUpdateWithoutProjectVisibilityInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "name": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/StringFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "title": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/StringFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "description": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/NullableStringFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/NullableStringFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "priority": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/NullableStringFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "externalId": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/NullableStringFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "externalKey": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/NullableStringFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "externalUrl": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/NullableStringFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "externalStatus": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/NullableStringFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "externalPriority": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/NullableStringFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "externalData": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/NullableJsonNullValueInput"
+              },
+              {}
+            ]
+          },
+          "issueTypeId": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/NullableStringFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "issueTypeName": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/NullableStringFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "issueTypeIconUrl": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/NullableStringFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lastSyncedAt": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "$ref": "#/components/schemas/NullableDateTimeFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "contentUpdatedAt": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "$ref": "#/components/schemas/NullableDateTimeFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "data": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/NullableJsonNullValueInput"
+              },
+              {}
+            ]
+          },
+          "note": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/NullableJsonNullValueInput"
+              },
+              {}
+            ]
+          },
+          "isDeleted": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "deletedAt": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "$ref": "#/components/schemas/NullableDateTimeFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "deletedById": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/NullableStringFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "$ref": "#/components/schemas/DateTimeFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "createdById": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/StringFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "projectId": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/NullableIntFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "integrationId": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/NullableIntFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "parentId": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/NullableIntFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "requirementDetachedAt": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "$ref": "#/components/schemas/NullableDateTimeFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "isRequirement": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/BoolFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "requirementOverride": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RequirementOverride"
+              },
+              {
+                "$ref": "#/components/schemas/NullableEnumRequirementOverrideFieldUpdateOperationsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "currentVersion": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "caseIssues": {
+            "$ref": "#/components/schemas/RepositoryCaseIssueUncheckedUpdateManyWithoutIssueNestedInput"
+          },
+          "caseChangeSuggestions": {
+            "$ref": "#/components/schemas/CaseChangeSuggestionUncheckedUpdateManyWithoutIssueNestedInput"
+          },
+          "outgoingReferences": {
+            "$ref": "#/components/schemas/RequirementIssueReferenceUncheckedUpdateManyWithoutRequirementNestedInput"
+          },
+          "incomingReferences": {
+            "$ref": "#/components/schemas/RequirementIssueReferenceUncheckedUpdateManyWithoutReferencedIssueNestedInput"
+          },
+          "versions": {
+            "$ref": "#/components/schemas/IssueVersionsUncheckedUpdateManyWithoutIssueNestedInput"
+          },
+          "sessions": {
+            "$ref": "#/components/schemas/SessionsUncheckedUpdateManyWithoutIssuesNestedInput"
+          },
+          "sessionResults": {
+            "$ref": "#/components/schemas/SessionResultsUncheckedUpdateManyWithoutIssuesNestedInput"
+          },
+          "testRuns": {
+            "$ref": "#/components/schemas/TestRunsUncheckedUpdateManyWithoutIssuesNestedInput"
+          },
+          "testRunResults": {
+            "$ref": "#/components/schemas/TestRunResultsUncheckedUpdateManyWithoutIssuesNestedInput"
+          },
+          "testRunStepResults": {
+            "$ref": "#/components/schemas/TestRunStepResultsUncheckedUpdateManyWithoutIssuesNestedInput"
+          },
+          "milestoneIssues": {
+            "$ref": "#/components/schemas/MilestoneIssueUncheckedUpdateManyWithoutIssueNestedInput"
+          },
+          "failureSignatures": {
+            "$ref": "#/components/schemas/FailureSignatureIssueUncheckedUpdateManyWithoutIssueNestedInput"
+          },
+          "projectMemberships": {
+            "$ref": "#/components/schemas/IssueProjectMembershipUncheckedUpdateManyWithoutIssueNestedInput"
+          },
+          "children": {
+            "$ref": "#/components/schemas/IssueUncheckedUpdateManyWithoutParentNestedInput"
+          },
+          "attachments": {
+            "$ref": "#/components/schemas/AttachmentsUncheckedUpdateManyWithoutIssueNestedInput"
+          }
+        }
+      },
+      "IssueCreateOrConnectWithoutProjectVisibilityInput": {
+        "type": "object",
+        "properties": {
+          "where": {
+            "$ref": "#/components/schemas/IssueWhereUniqueInput"
+          },
+          "create": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IssueCreateWithoutProjectVisibilityInput"
+              },
+              {
+                "$ref": "#/components/schemas/IssueUncheckedCreateWithoutProjectVisibilityInput"
+              }
+            ]
+          }
+        },
+        "required": [
+          "where",
+          "create"
+        ]
+      },
+      "IssueCreateNestedOneWithoutProjectVisibilityInput": {
+        "type": "object",
+        "properties": {
+          "create": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IssueCreateWithoutProjectVisibilityInput"
+              },
+              {
+                "$ref": "#/components/schemas/IssueUncheckedCreateWithoutProjectVisibilityInput"
+              }
+            ]
+          },
+          "connectOrCreate": {
+            "$ref": "#/components/schemas/IssueCreateOrConnectWithoutProjectVisibilityInput"
+          },
+          "connect": {
+            "$ref": "#/components/schemas/IssueWhereUniqueInput"
+          }
+        }
+      },
+      "IssueUpsertWithoutProjectVisibilityInput": {
+        "type": "object",
+        "properties": {
+          "update": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IssueUpdateWithoutProjectVisibilityInput"
+              },
+              {
+                "$ref": "#/components/schemas/IssueUncheckedUpdateWithoutProjectVisibilityInput"
+              }
+            ]
+          },
+          "create": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IssueCreateWithoutProjectVisibilityInput"
+              },
+              {
+                "$ref": "#/components/schemas/IssueUncheckedCreateWithoutProjectVisibilityInput"
+              }
+            ]
+          },
+          "where": {
+            "$ref": "#/components/schemas/IssueWhereInput"
+          }
+        },
+        "required": [
+          "update",
+          "create"
+        ]
+      },
+      "IssueUpdateToOneWithWhereWithoutProjectVisibilityInput": {
+        "type": "object",
+        "properties": {
+          "where": {
+            "$ref": "#/components/schemas/IssueWhereInput"
+          },
+          "data": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IssueUpdateWithoutProjectVisibilityInput"
+              },
+              {
+                "$ref": "#/components/schemas/IssueUncheckedUpdateWithoutProjectVisibilityInput"
+              }
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "IssueUpdateOneRequiredWithoutProjectVisibilityNestedInput": {
+        "type": "object",
+        "properties": {
+          "create": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IssueCreateWithoutProjectVisibilityInput"
+              },
+              {
+                "$ref": "#/components/schemas/IssueUncheckedCreateWithoutProjectVisibilityInput"
+              }
+            ]
+          },
+          "connectOrCreate": {
+            "$ref": "#/components/schemas/IssueCreateOrConnectWithoutProjectVisibilityInput"
+          },
+          "upsert": {
+            "$ref": "#/components/schemas/IssueUpsertWithoutProjectVisibilityInput"
+          },
+          "connect": {
+            "$ref": "#/components/schemas/IssueWhereUniqueInput"
+          },
+          "update": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IssueUpdateToOneWithWhereWithoutProjectVisibilityInput"
+              },
+              {
+                "$ref": "#/components/schemas/IssueUpdateWithoutProjectVisibilityInput"
+              },
+              {
+                "$ref": "#/components/schemas/IssueUncheckedUpdateWithoutProjectVisibilityInput"
               }
             ]
           }
@@ -1012488,6 +1015334,9 @@
           },
           "projectMemberships": {
             "$ref": "#/components/schemas/IssueProjectMembershipCreateNestedManyWithoutIssueInput"
+          },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityCreateNestedManyWithoutIssueInput"
           },
           "children": {
             "$ref": "#/components/schemas/IssueCreateNestedManyWithoutParentInput"
@@ -1012786,6 +1015635,9 @@
           },
           "projectMemberships": {
             "$ref": "#/components/schemas/IssueProjectMembershipUncheckedCreateNestedManyWithoutIssueInput"
+          },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityUncheckedCreateNestedManyWithoutIssueInput"
           },
           "children": {
             "$ref": "#/components/schemas/IssueUncheckedCreateNestedManyWithoutParentInput"
@@ -1013160,6 +1016012,9 @@
           },
           "projectMemberships": {
             "$ref": "#/components/schemas/IssueProjectMembershipUpdateManyWithoutIssueNestedInput"
+          },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityUpdateManyWithoutIssueNestedInput"
           },
           "children": {
             "$ref": "#/components/schemas/IssueUpdateManyWithoutParentNestedInput"
@@ -1013566,6 +1016421,9 @@
           },
           "projectMemberships": {
             "$ref": "#/components/schemas/IssueProjectMembershipUncheckedUpdateManyWithoutIssueNestedInput"
+          },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityUncheckedUpdateManyWithoutIssueNestedInput"
           },
           "children": {
             "$ref": "#/components/schemas/IssueUncheckedUpdateManyWithoutParentNestedInput"
@@ -1014986,6 +1017844,9 @@
           "projectMemberships": {
             "$ref": "#/components/schemas/IssueProjectMembershipCreateNestedManyWithoutIssueInput"
           },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityCreateNestedManyWithoutIssueInput"
+          },
           "parent": {
             "$ref": "#/components/schemas/IssueCreateNestedOneWithoutChildrenInput"
           },
@@ -1015293,6 +1018154,9 @@
           },
           "projectMemberships": {
             "$ref": "#/components/schemas/IssueProjectMembershipUncheckedCreateNestedManyWithoutIssueInput"
+          },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityUncheckedCreateNestedManyWithoutIssueInput"
           },
           "attachments": {
             "$ref": "#/components/schemas/AttachmentsUncheckedCreateNestedManyWithoutIssueInput"
@@ -1015664,6 +1018528,9 @@
           },
           "projectMemberships": {
             "$ref": "#/components/schemas/IssueProjectMembershipUpdateManyWithoutIssueNestedInput"
+          },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityUpdateManyWithoutIssueNestedInput"
           },
           "parent": {
             "$ref": "#/components/schemas/IssueUpdateOneWithoutChildrenNestedInput"
@@ -1016083,6 +1018950,9 @@
           },
           "projectMemberships": {
             "$ref": "#/components/schemas/IssueProjectMembershipUncheckedUpdateManyWithoutIssueNestedInput"
+          },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityUncheckedUpdateManyWithoutIssueNestedInput"
           },
           "attachments": {
             "$ref": "#/components/schemas/AttachmentsUncheckedUpdateManyWithoutIssueNestedInput"
@@ -1016510,6 +1019380,9 @@
           "projectMemberships": {
             "$ref": "#/components/schemas/IssueProjectMembershipCreateNestedManyWithoutIssueInput"
           },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityCreateNestedManyWithoutIssueInput"
+          },
           "parent": {
             "$ref": "#/components/schemas/IssueCreateNestedOneWithoutChildrenInput"
           },
@@ -1016817,6 +1019690,9 @@
           },
           "projectMemberships": {
             "$ref": "#/components/schemas/IssueProjectMembershipUncheckedCreateNestedManyWithoutIssueInput"
+          },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityUncheckedCreateNestedManyWithoutIssueInput"
           },
           "children": {
             "$ref": "#/components/schemas/IssueUncheckedCreateNestedManyWithoutParentInput"
@@ -1017188,6 +1020064,9 @@
           },
           "projectMemberships": {
             "$ref": "#/components/schemas/IssueProjectMembershipUpdateManyWithoutIssueNestedInput"
+          },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityUpdateManyWithoutIssueNestedInput"
           },
           "parent": {
             "$ref": "#/components/schemas/IssueUpdateOneWithoutChildrenNestedInput"
@@ -1017607,6 +1020486,9 @@
           },
           "projectMemberships": {
             "$ref": "#/components/schemas/IssueProjectMembershipUncheckedUpdateManyWithoutIssueNestedInput"
+          },
+          "projectVisibility": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityUncheckedUpdateManyWithoutIssueNestedInput"
           },
           "children": {
             "$ref": "#/components/schemas/IssueUncheckedUpdateManyWithoutParentNestedInput"
@@ -1020592,6 +1023474,1668 @@
           },
           "_avg": {
             "$ref": "#/components/schemas/IssueProjectMembershipAvgAggregateInput"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/_Meta"
+          }
+        }
+      },
+      "IssueProjectVisibility": {
+        "type": "object",
+        "properties": {
+          "issueId": {
+            "type": "integer"
+          },
+          "issue": {
+            "$ref": "#/components/schemas/Issue"
+          },
+          "projectId": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "issueId",
+          "issue",
+          "projectId"
+        ]
+      },
+      "IssueProjectVisibilitySelect": {
+        "type": "object",
+        "properties": {
+          "issueId": {
+            "type": "boolean"
+          },
+          "issue": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/IssueDefaultArgs"
+              }
+            ]
+          },
+          "projectId": {
+            "type": "boolean"
+          }
+        }
+      },
+      "IssueProjectVisibilityInclude": {
+        "type": "object",
+        "properties": {
+          "issue": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/IssueDefaultArgs"
+              }
+            ]
+          }
+        }
+      },
+      "IssueProjectVisibilityWhereInput": {
+        "type": "object",
+        "properties": {
+          "AND": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IssueProjectVisibilityWhereInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/IssueProjectVisibilityWhereInput"
+                }
+              }
+            ]
+          },
+          "OR": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IssueProjectVisibilityWhereInput"
+            }
+          },
+          "NOT": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IssueProjectVisibilityWhereInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/IssueProjectVisibilityWhereInput"
+                }
+              }
+            ]
+          },
+          "issueId": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IntFilter"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          },
+          "issue": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IssueScalarRelationFilter"
+              },
+              {
+                "$ref": "#/components/schemas/IssueWhereInput"
+              }
+            ]
+          },
+          "projectId": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IntFilter"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          }
+        }
+      },
+      "IssueProjectVisibilityWhereUniqueInput": {
+        "type": "object",
+        "properties": {
+          "issueId_projectId": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityIssueIdProjectIdCompoundUniqueInput"
+          },
+          "AND": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IssueProjectVisibilityWhereInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/IssueProjectVisibilityWhereInput"
+                }
+              }
+            ]
+          },
+          "OR": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IssueProjectVisibilityWhereInput"
+            }
+          },
+          "NOT": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IssueProjectVisibilityWhereInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/IssueProjectVisibilityWhereInput"
+                }
+              }
+            ]
+          },
+          "issueId": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IntFilter"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          },
+          "issue": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IssueScalarRelationFilter"
+              },
+              {
+                "$ref": "#/components/schemas/IssueWhereInput"
+              }
+            ]
+          },
+          "projectId": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IntFilter"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          }
+        }
+      },
+      "IssueProjectVisibilityIssueIdProjectIdCompoundUniqueInput": {
+        "type": "object",
+        "properties": {
+          "issueId": {
+            "type": "integer"
+          },
+          "projectId": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "issueId",
+          "projectId"
+        ]
+      },
+      "IssueProjectVisibilityScalarWhereInput": {
+        "type": "object",
+        "properties": {
+          "AND": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IssueProjectVisibilityScalarWhereInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/IssueProjectVisibilityScalarWhereInput"
+                }
+              }
+            ]
+          },
+          "OR": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IssueProjectVisibilityScalarWhereInput"
+            }
+          },
+          "NOT": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IssueProjectVisibilityScalarWhereInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/IssueProjectVisibilityScalarWhereInput"
+                }
+              }
+            ]
+          },
+          "issueId": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IntFilter"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          },
+          "projectId": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IntFilter"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          }
+        }
+      },
+      "IssueProjectVisibilityScalarWhereWithAggregatesInput": {
+        "type": "object",
+        "properties": {
+          "AND": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IssueProjectVisibilityScalarWhereWithAggregatesInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/IssueProjectVisibilityScalarWhereWithAggregatesInput"
+                }
+              }
+            ]
+          },
+          "OR": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IssueProjectVisibilityScalarWhereWithAggregatesInput"
+            }
+          },
+          "NOT": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IssueProjectVisibilityScalarWhereWithAggregatesInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/IssueProjectVisibilityScalarWhereWithAggregatesInput"
+                }
+              }
+            ]
+          },
+          "issueId": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IntWithAggregatesFilter"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          },
+          "projectId": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IntWithAggregatesFilter"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          }
+        }
+      },
+      "IssueProjectVisibilityListRelationFilter": {
+        "type": "object",
+        "properties": {
+          "every": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityWhereInput"
+          },
+          "some": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityWhereInput"
+          },
+          "none": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityWhereInput"
+          }
+        }
+      },
+      "IssueProjectVisibilityOrderByWithRelationInput": {
+        "type": "object",
+        "properties": {
+          "issueId": {
+            "$ref": "#/components/schemas/SortOrder"
+          },
+          "issue": {
+            "$ref": "#/components/schemas/IssueOrderByWithRelationInput"
+          },
+          "projectId": {
+            "$ref": "#/components/schemas/SortOrder"
+          }
+        }
+      },
+      "IssueProjectVisibilityOrderByRelationAggregateInput": {
+        "type": "object",
+        "properties": {
+          "_count": {
+            "$ref": "#/components/schemas/SortOrder"
+          }
+        }
+      },
+      "IssueProjectVisibilityScalarFieldEnum": {
+        "type": "string",
+        "enum": [
+          "issueId",
+          "projectId"
+        ]
+      },
+      "IssueProjectVisibilityCountAggregateInput": {
+        "type": "object",
+        "properties": {
+          "issueId": {
+            "type": "boolean"
+          },
+          "projectId": {
+            "type": "boolean"
+          },
+          "_all": {
+            "type": "boolean"
+          }
+        }
+      },
+      "IssueProjectVisibilityCountAggregateOutputType": {
+        "type": "object",
+        "properties": {
+          "issueId": {
+            "type": "integer"
+          },
+          "projectId": {
+            "type": "integer"
+          },
+          "_all": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "issueId",
+          "projectId",
+          "_all"
+        ]
+      },
+      "IssueProjectVisibilityMinAggregateInput": {
+        "type": "object",
+        "properties": {
+          "issueId": {
+            "type": "boolean"
+          },
+          "projectId": {
+            "type": "boolean"
+          }
+        }
+      },
+      "IssueProjectVisibilityMinAggregateOutputType": {
+        "type": "object",
+        "properties": {
+          "issueId": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          },
+          "projectId": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          }
+        }
+      },
+      "IssueProjectVisibilityMaxAggregateInput": {
+        "type": "object",
+        "properties": {
+          "issueId": {
+            "type": "boolean"
+          },
+          "projectId": {
+            "type": "boolean"
+          }
+        }
+      },
+      "IssueProjectVisibilityMaxAggregateOutputType": {
+        "type": "object",
+        "properties": {
+          "issueId": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          },
+          "projectId": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          }
+        }
+      },
+      "IssueProjectVisibilitySumAggregateInput": {
+        "type": "object",
+        "properties": {
+          "issueId": {
+            "type": "boolean"
+          },
+          "projectId": {
+            "type": "boolean"
+          }
+        }
+      },
+      "IssueProjectVisibilityAvgAggregateInput": {
+        "type": "object",
+        "properties": {
+          "issueId": {
+            "type": "boolean"
+          },
+          "projectId": {
+            "type": "boolean"
+          }
+        }
+      },
+      "IssueProjectVisibilitySumAggregateOutputType": {
+        "type": "object",
+        "properties": {
+          "issueId": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          },
+          "projectId": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          }
+        }
+      },
+      "IssueProjectVisibilityAvgAggregateOutputType": {
+        "type": "object",
+        "properties": {
+          "issueId": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "number"
+              }
+            ]
+          },
+          "projectId": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "number"
+              }
+            ]
+          }
+        }
+      },
+      "AggregateIssueProjectVisibility": {
+        "type": "object",
+        "properties": {
+          "_count": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/IssueProjectVisibilityCountAggregateOutputType"
+              }
+            ]
+          },
+          "_avg": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/IssueProjectVisibilityAvgAggregateOutputType"
+              }
+            ]
+          },
+          "_sum": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/IssueProjectVisibilitySumAggregateOutputType"
+              }
+            ]
+          },
+          "_min": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/IssueProjectVisibilityMinAggregateOutputType"
+              }
+            ]
+          },
+          "_max": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/IssueProjectVisibilityMaxAggregateOutputType"
+              }
+            ]
+          }
+        }
+      },
+      "IssueProjectVisibilityGroupByOutputType": {
+        "type": "object",
+        "properties": {
+          "issueId": {
+            "type": "integer"
+          },
+          "projectId": {
+            "type": "integer"
+          },
+          "_count": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/IssueProjectVisibilityCountAggregateOutputType"
+              }
+            ]
+          },
+          "_avg": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/IssueProjectVisibilityAvgAggregateOutputType"
+              }
+            ]
+          },
+          "_sum": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/IssueProjectVisibilitySumAggregateOutputType"
+              }
+            ]
+          },
+          "_min": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/IssueProjectVisibilityMinAggregateOutputType"
+              }
+            ]
+          },
+          "_max": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/IssueProjectVisibilityMaxAggregateOutputType"
+              }
+            ]
+          }
+        },
+        "required": [
+          "issueId",
+          "projectId"
+        ]
+      },
+      "IssueProjectVisibilityCreateInput": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "integer"
+          },
+          "issue": {
+            "$ref": "#/components/schemas/IssueCreateNestedOneWithoutProjectVisibilityInput"
+          }
+        },
+        "required": [
+          "projectId",
+          "issue"
+        ]
+      },
+      "IssueProjectVisibilityUpdateInput": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          },
+          "issue": {
+            "$ref": "#/components/schemas/IssueUpdateOneRequiredWithoutProjectVisibilityNestedInput"
+          }
+        }
+      },
+      "IssueProjectVisibilityUpdateManyMutationInput": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          }
+        }
+      },
+      "IssueProjectVisibilityCreateManyInput": {
+        "type": "object",
+        "properties": {
+          "issueId": {
+            "type": "integer"
+          },
+          "projectId": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "issueId",
+          "projectId"
+        ]
+      },
+      "IssueProjectVisibilityCreateWithoutIssueInput": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "projectId"
+        ]
+      },
+      "IssueProjectVisibilityUncheckedCreateWithoutIssueInput": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "projectId"
+        ]
+      },
+      "IssueProjectVisibilityUpdateWithoutIssueInput": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          }
+        }
+      },
+      "IssueProjectVisibilityUncheckedUpdateWithoutIssueInput": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          }
+        }
+      },
+      "IssueProjectVisibilityCreateOrConnectWithoutIssueInput": {
+        "type": "object",
+        "properties": {
+          "where": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityWhereUniqueInput"
+          },
+          "create": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IssueProjectVisibilityCreateWithoutIssueInput"
+              },
+              {
+                "$ref": "#/components/schemas/IssueProjectVisibilityUncheckedCreateWithoutIssueInput"
+              }
+            ]
+          }
+        },
+        "required": [
+          "where",
+          "create"
+        ]
+      },
+      "IssueProjectVisibilityCreateManyIssueInput": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "projectId"
+        ]
+      },
+      "IssueProjectVisibilityCreateManyIssueInputEnvelope": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IssueProjectVisibilityCreateManyIssueInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/IssueProjectVisibilityCreateManyIssueInput"
+                }
+              }
+            ]
+          },
+          "skipDuplicates": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "IssueProjectVisibilityCreateNestedManyWithoutIssueInput": {
+        "type": "object",
+        "properties": {
+          "create": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IssueProjectVisibilityCreateWithoutIssueInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/IssueProjectVisibilityCreateWithoutIssueInput"
+                }
+              },
+              {
+                "$ref": "#/components/schemas/IssueProjectVisibilityUncheckedCreateWithoutIssueInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/IssueProjectVisibilityUncheckedCreateWithoutIssueInput"
+                }
+              }
+            ]
+          },
+          "connectOrCreate": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IssueProjectVisibilityCreateOrConnectWithoutIssueInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/IssueProjectVisibilityCreateOrConnectWithoutIssueInput"
+                }
+              }
+            ]
+          },
+          "createMany": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityCreateManyIssueInputEnvelope"
+          },
+          "connect": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IssueProjectVisibilityWhereUniqueInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/IssueProjectVisibilityWhereUniqueInput"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "IssueProjectVisibilityUncheckedCreateNestedManyWithoutIssueInput": {
+        "type": "object",
+        "properties": {
+          "create": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IssueProjectVisibilityCreateWithoutIssueInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/IssueProjectVisibilityCreateWithoutIssueInput"
+                }
+              },
+              {
+                "$ref": "#/components/schemas/IssueProjectVisibilityUncheckedCreateWithoutIssueInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/IssueProjectVisibilityUncheckedCreateWithoutIssueInput"
+                }
+              }
+            ]
+          },
+          "connectOrCreate": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IssueProjectVisibilityCreateOrConnectWithoutIssueInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/IssueProjectVisibilityCreateOrConnectWithoutIssueInput"
+                }
+              }
+            ]
+          },
+          "createMany": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityCreateManyIssueInputEnvelope"
+          },
+          "connect": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IssueProjectVisibilityWhereUniqueInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/IssueProjectVisibilityWhereUniqueInput"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "IssueProjectVisibilityUpsertWithWhereUniqueWithoutIssueInput": {
+        "type": "object",
+        "properties": {
+          "where": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityWhereUniqueInput"
+          },
+          "update": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IssueProjectVisibilityUpdateWithoutIssueInput"
+              },
+              {
+                "$ref": "#/components/schemas/IssueProjectVisibilityUncheckedUpdateWithoutIssueInput"
+              }
+            ]
+          },
+          "create": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IssueProjectVisibilityCreateWithoutIssueInput"
+              },
+              {
+                "$ref": "#/components/schemas/IssueProjectVisibilityUncheckedCreateWithoutIssueInput"
+              }
+            ]
+          }
+        },
+        "required": [
+          "where",
+          "update",
+          "create"
+        ]
+      },
+      "IssueProjectVisibilityUpdateWithWhereUniqueWithoutIssueInput": {
+        "type": "object",
+        "properties": {
+          "where": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityWhereUniqueInput"
+          },
+          "data": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IssueProjectVisibilityUpdateWithoutIssueInput"
+              },
+              {
+                "$ref": "#/components/schemas/IssueProjectVisibilityUncheckedUpdateWithoutIssueInput"
+              }
+            ]
+          }
+        },
+        "required": [
+          "where",
+          "data"
+        ]
+      },
+      "IssueProjectVisibilityUpdateManyWithWhereWithoutIssueInput": {
+        "type": "object",
+        "properties": {
+          "where": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityScalarWhereInput"
+          },
+          "data": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IssueProjectVisibilityUpdateManyMutationInput"
+              },
+              {
+                "$ref": "#/components/schemas/IssueProjectVisibilityUncheckedUpdateManyWithoutIssueInput"
+              }
+            ]
+          }
+        },
+        "required": [
+          "where",
+          "data"
+        ]
+      },
+      "IssueProjectVisibilityUncheckedUpdateManyWithoutIssueInput": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/IntFieldUpdateOperationsInput"
+              }
+            ]
+          }
+        }
+      },
+      "IssueProjectVisibilityUpdateManyWithoutIssueNestedInput": {
+        "type": "object",
+        "properties": {
+          "create": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IssueProjectVisibilityCreateWithoutIssueInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/IssueProjectVisibilityCreateWithoutIssueInput"
+                }
+              },
+              {
+                "$ref": "#/components/schemas/IssueProjectVisibilityUncheckedCreateWithoutIssueInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/IssueProjectVisibilityUncheckedCreateWithoutIssueInput"
+                }
+              }
+            ]
+          },
+          "connectOrCreate": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IssueProjectVisibilityCreateOrConnectWithoutIssueInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/IssueProjectVisibilityCreateOrConnectWithoutIssueInput"
+                }
+              }
+            ]
+          },
+          "upsert": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IssueProjectVisibilityUpsertWithWhereUniqueWithoutIssueInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/IssueProjectVisibilityUpsertWithWhereUniqueWithoutIssueInput"
+                }
+              }
+            ]
+          },
+          "createMany": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityCreateManyIssueInputEnvelope"
+          },
+          "set": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IssueProjectVisibilityWhereUniqueInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/IssueProjectVisibilityWhereUniqueInput"
+                }
+              }
+            ]
+          },
+          "disconnect": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IssueProjectVisibilityWhereUniqueInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/IssueProjectVisibilityWhereUniqueInput"
+                }
+              }
+            ]
+          },
+          "delete": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IssueProjectVisibilityWhereUniqueInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/IssueProjectVisibilityWhereUniqueInput"
+                }
+              }
+            ]
+          },
+          "connect": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IssueProjectVisibilityWhereUniqueInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/IssueProjectVisibilityWhereUniqueInput"
+                }
+              }
+            ]
+          },
+          "update": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IssueProjectVisibilityUpdateWithWhereUniqueWithoutIssueInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/IssueProjectVisibilityUpdateWithWhereUniqueWithoutIssueInput"
+                }
+              }
+            ]
+          },
+          "updateMany": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IssueProjectVisibilityUpdateManyWithWhereWithoutIssueInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/IssueProjectVisibilityUpdateManyWithWhereWithoutIssueInput"
+                }
+              }
+            ]
+          },
+          "deleteMany": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IssueProjectVisibilityScalarWhereInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/IssueProjectVisibilityScalarWhereInput"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "IssueProjectVisibilityUncheckedUpdateManyWithoutIssueNestedInput": {
+        "type": "object",
+        "properties": {
+          "create": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IssueProjectVisibilityCreateWithoutIssueInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/IssueProjectVisibilityCreateWithoutIssueInput"
+                }
+              },
+              {
+                "$ref": "#/components/schemas/IssueProjectVisibilityUncheckedCreateWithoutIssueInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/IssueProjectVisibilityUncheckedCreateWithoutIssueInput"
+                }
+              }
+            ]
+          },
+          "connectOrCreate": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IssueProjectVisibilityCreateOrConnectWithoutIssueInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/IssueProjectVisibilityCreateOrConnectWithoutIssueInput"
+                }
+              }
+            ]
+          },
+          "upsert": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IssueProjectVisibilityUpsertWithWhereUniqueWithoutIssueInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/IssueProjectVisibilityUpsertWithWhereUniqueWithoutIssueInput"
+                }
+              }
+            ]
+          },
+          "createMany": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityCreateManyIssueInputEnvelope"
+          },
+          "set": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IssueProjectVisibilityWhereUniqueInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/IssueProjectVisibilityWhereUniqueInput"
+                }
+              }
+            ]
+          },
+          "disconnect": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IssueProjectVisibilityWhereUniqueInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/IssueProjectVisibilityWhereUniqueInput"
+                }
+              }
+            ]
+          },
+          "delete": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IssueProjectVisibilityWhereUniqueInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/IssueProjectVisibilityWhereUniqueInput"
+                }
+              }
+            ]
+          },
+          "connect": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IssueProjectVisibilityWhereUniqueInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/IssueProjectVisibilityWhereUniqueInput"
+                }
+              }
+            ]
+          },
+          "update": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IssueProjectVisibilityUpdateWithWhereUniqueWithoutIssueInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/IssueProjectVisibilityUpdateWithWhereUniqueWithoutIssueInput"
+                }
+              }
+            ]
+          },
+          "updateMany": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IssueProjectVisibilityUpdateManyWithWhereWithoutIssueInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/IssueProjectVisibilityUpdateManyWithWhereWithoutIssueInput"
+                }
+              }
+            ]
+          },
+          "deleteMany": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IssueProjectVisibilityScalarWhereInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/IssueProjectVisibilityScalarWhereInput"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "IssueProjectVisibilityFindManyArgs": {
+        "type": "object",
+        "properties": {
+          "select": {
+            "$ref": "#/components/schemas/IssueProjectVisibilitySelect"
+          },
+          "include": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityInclude"
+          },
+          "where": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityWhereInput"
+          },
+          "orderBy": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IssueProjectVisibilityOrderByWithRelationInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/IssueProjectVisibilityOrderByWithRelationInput"
+                }
+              }
+            ]
+          },
+          "cursor": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityWhereUniqueInput"
+          },
+          "take": {
+            "type": "integer"
+          },
+          "skip": {
+            "type": "integer"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/_Meta"
+          }
+        }
+      },
+      "IssueProjectVisibilityFindUniqueArgs": {
+        "type": "object",
+        "required": [
+          "where"
+        ],
+        "properties": {
+          "select": {
+            "$ref": "#/components/schemas/IssueProjectVisibilitySelect"
+          },
+          "include": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityInclude"
+          },
+          "where": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityWhereUniqueInput"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/_Meta"
+          }
+        }
+      },
+      "IssueProjectVisibilityFindFirstArgs": {
+        "type": "object",
+        "properties": {
+          "select": {
+            "$ref": "#/components/schemas/IssueProjectVisibilitySelect"
+          },
+          "include": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityInclude"
+          },
+          "where": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityWhereInput"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/_Meta"
+          }
+        }
+      },
+      "IssueProjectVisibilityCreateArgs": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "select": {
+            "$ref": "#/components/schemas/IssueProjectVisibilitySelect"
+          },
+          "include": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityInclude"
+          },
+          "data": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityCreateInput"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/_Meta"
+          }
+        }
+      },
+      "IssueProjectVisibilityCreateManyArgs": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IssueProjectVisibilityCreateManyInput"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/IssueProjectVisibilityCreateManyInput"
+                }
+              }
+            ]
+          },
+          "skipDuplicates": {
+            "type": "boolean",
+            "description": "Do not insert records with unique fields or ID fields that already exist."
+          },
+          "meta": {
+            "$ref": "#/components/schemas/_Meta"
+          }
+        }
+      },
+      "IssueProjectVisibilityUpdateArgs": {
+        "type": "object",
+        "required": [
+          "where",
+          "data"
+        ],
+        "properties": {
+          "select": {
+            "$ref": "#/components/schemas/IssueProjectVisibilitySelect"
+          },
+          "include": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityInclude"
+          },
+          "where": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityWhereUniqueInput"
+          },
+          "data": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityUpdateInput"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/_Meta"
+          }
+        }
+      },
+      "IssueProjectVisibilityUpdateManyArgs": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "where": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityWhereInput"
+          },
+          "data": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityUpdateManyMutationInput"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/_Meta"
+          }
+        }
+      },
+      "IssueProjectVisibilityUpsertArgs": {
+        "type": "object",
+        "required": [
+          "create",
+          "update",
+          "where"
+        ],
+        "properties": {
+          "select": {
+            "$ref": "#/components/schemas/IssueProjectVisibilitySelect"
+          },
+          "include": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityInclude"
+          },
+          "where": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityWhereUniqueInput"
+          },
+          "create": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityCreateInput"
+          },
+          "update": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityUpdateInput"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/_Meta"
+          }
+        }
+      },
+      "IssueProjectVisibilityDeleteUniqueArgs": {
+        "type": "object",
+        "required": [
+          "where"
+        ],
+        "properties": {
+          "select": {
+            "$ref": "#/components/schemas/IssueProjectVisibilitySelect"
+          },
+          "include": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityInclude"
+          },
+          "where": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityWhereUniqueInput"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/_Meta"
+          }
+        }
+      },
+      "IssueProjectVisibilityDeleteManyArgs": {
+        "type": "object",
+        "properties": {
+          "where": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityWhereInput"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/_Meta"
+          }
+        }
+      },
+      "IssueProjectVisibilityCountArgs": {
+        "type": "object",
+        "properties": {
+          "select": {
+            "$ref": "#/components/schemas/IssueProjectVisibilitySelect"
+          },
+          "where": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityWhereInput"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/_Meta"
+          }
+        }
+      },
+      "IssueProjectVisibilityAggregateArgs": {
+        "type": "object",
+        "properties": {
+          "where": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityWhereInput"
+          },
+          "orderBy": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityOrderByWithRelationInput"
+          },
+          "cursor": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityWhereUniqueInput"
+          },
+          "take": {
+            "type": "integer"
+          },
+          "skip": {
+            "type": "integer"
+          },
+          "_count": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/IssueProjectVisibilityCountAggregateInput"
+              }
+            ]
+          },
+          "_min": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityMinAggregateInput"
+          },
+          "_max": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityMaxAggregateInput"
+          },
+          "_sum": {
+            "$ref": "#/components/schemas/IssueProjectVisibilitySumAggregateInput"
+          },
+          "_avg": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityAvgAggregateInput"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/_Meta"
+          }
+        }
+      },
+      "IssueProjectVisibilityGroupByArgs": {
+        "type": "object",
+        "properties": {
+          "where": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityWhereInput"
+          },
+          "orderBy": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityOrderByWithRelationInput"
+          },
+          "by": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityScalarFieldEnum"
+          },
+          "having": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityScalarWhereWithAggregatesInput"
+          },
+          "take": {
+            "type": "integer"
+          },
+          "skip": {
+            "type": "integer"
+          },
+          "_count": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/IssueProjectVisibilityCountAggregateInput"
+              }
+            ]
+          },
+          "_min": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityMinAggregateInput"
+          },
+          "_max": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityMaxAggregateInput"
+          },
+          "_sum": {
+            "$ref": "#/components/schemas/IssueProjectVisibilitySumAggregateInput"
+          },
+          "_avg": {
+            "$ref": "#/components/schemas/IssueProjectVisibilityAvgAggregateInput"
           },
           "meta": {
             "$ref": "#/components/schemas/_Meta"

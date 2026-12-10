@@ -5006,6 +5006,7 @@ model Issue {
     milestoneIssues       MilestoneIssue[]
     failureSignatures     FailureSignatureIssue[]
     projectMemberships    IssueProjectMembership[]
+    projectVisibility     IssueProjectVisibility[]
     parentId              Int?                        @deny('update', (isRequirement == true && integrationId != null && requirementDetachedAt == null) || (auth().access != 'ADMIN' && !(projectId != null && projectId in auth().accessibleProjectIds)))
     parent                Issue?                      @relation("IssueParent", fields: [parentId], references: [id], onDelete: Cascade)
     children              Issue[]                     @relation("IssueParent")
@@ -5077,6 +5078,26 @@ model IssueProjectMembership {
     @@allow('read', projectId in auth().accessibleProjectIds)
     @@allow('create', projectId in auth().accessibleProjectIds)
     @@allow('all', auth().access == 'ADMIN')
+}
+
+// Every project an issue is visible in: its home project, the projects that
+// imported it, and the projects it is linked from (a case, a milestone, a
+// test run, a session, or a result or step result of one). A database view,
+// created by its migration and by db/setup-extensions.ts. Readers go through
+// `issueInProjectWhere` (lib/issues/projectMembershipWhere.ts).
+view IssueProjectVisibility {
+    issueId   Int
+    issue     Issue @relation(fields: [issueId], references: [id])
+    projectId Int
+
+    // The view lists each pair once (UNION), and the client needs a unique key
+    // to read through the relation.
+    @@unique([issueId, projectId])
+
+    @@deny('all', auth() == null)
+    @@deny('all', auth().access == 'NONE')
+    @@allow('read', projectId in auth().accessibleProjectIds)
+    @@allow('read', auth().access == 'ADMIN')
 }
 
 enum RequirementOverride {
