@@ -299,10 +299,10 @@ ClickUp integrations are OAuth-only — ClickUp has no personal API token mode i
 3. Copy the app's **Client ID** and **Client Secret**.
 4. In TestPlanIt, add a ClickUp integration and enter the **Client ID** and **Client Secret**, plus:
 
-```text
-ClickUp Team (Workspace) ID: Required — the number after app.clickup.com/ in any ClickUp URL
-Default ClickUp List ID: Optional — the List tasks are created in when a project has no linked List
-```
+   ```text
+   ClickUp Team (Workspace) ID: Required — the number after app.clickup.com/ in any ClickUp URL
+   Default ClickUp List ID: Optional — the List tasks are created in when a project has no linked List
+   ```
 
 5. Finish the shared steps in [Completing the OAuth setup](#completing-the-oauth-setup-all-providers). The **external project** you link to a TestPlanIt project is a ClickUp **List**; the picker shows every List in the workspace as `Space / Folder / List`.
 
@@ -498,9 +498,9 @@ The Atlassian 3LO OAuth flow used here routes through the `api.atlassian.com` ga
 
    | Console permission    | Tab                 | Scopes                                                        | Needed for                                                     |
    | --------------------- | ------------------- | ------------------------------------------------------------- | -------------------------------------------------------------- |
-   | **Jira API**          | **Classic scopes**  | `read:jira-work`, `write:jira-work`, `read:jira-user`          | Issues, search, comments, and Fix Version (release) milestones |
-   | **Jira API**          | **Granular scopes** | `read:project:jira`                                            | Board discovery for sprint import                              |
-   | **Jira Software API** | **Granular scopes** | `read:board-scope:jira-software`, `read:sprint:jira-software`  | Sprint (iteration) milestones and sprint webhook routing       |
+   | **Jira API**          | **Classic scopes**  | `read:jira-work`, `write:jira-work`, `read:jira-user`         | Issues, search, comments, and Fix Version (release) milestones |
+   | **Jira API**          | **Granular scopes** | `read:project:jira`                                           | Board discovery for sprint import                              |
+   | **Jira Software API** | **Granular scopes** | `read:board-scope:jira-software`, `read:sprint:jira-software` | Sprint (iteration) milestones and sprint webhook routing       |
 
    Note that `read:project:jira` sits on the **Jira API** permission alongside the classic scopes, not with the Jira Software ones — mixing classic and granular scopes on the same permission is expected here. TestPlanIt also requests `offline_access` during authorization so it can refresh tokens; you don't add that one in the console.
 
