@@ -531,8 +531,10 @@ export function UserDashboard() {
     };
   }, [scheduledWorkItems]);
 
-  // --- 2. Fetch Open Test Runs (include project) ---
-  const { data: allOpenRuns, isLoading: isLoadingRuns } = useClientQueries(
+  // --- 2. Fetch the open runs the user has cases assigned in ---
+  // Both queries name the user, never a list of run ids: an instance can
+  // have more open runs than a request URL can carry ids for.
+  const { data: assignedOpenRuns, isLoading: isLoadingRuns } = useClientQueries(
     schema
   ).testRuns.useFindMany(
     {
@@ -542,6 +544,7 @@ export function UserDashboard() {
         project: {
           isDeleted: false,
         },
+        testCases: { some: { assignedToId: userId, isDeleted: false } },
       },
       include: {
         project: true, // Include the full project object
@@ -551,19 +554,18 @@ export function UserDashboard() {
     { enabled: !!userId }
   );
 
-  const allOpenRunIds = useMemo(
-    () => allOpenRuns?.map((run) => run.id) || [],
-    [allOpenRuns]
-  );
-
-  // --- 3. Fetch Test Cases assigned to the user for those Runs ---
+  // --- 3. Fetch the cases assigned to the user in open runs ---
   const { data: userTestCasesForRuns, isLoading: isLoadingTestCases } =
     useClientQueries(schema).testRunCases.useFindMany(
       {
         where: {
-          testRunId: { in: allOpenRunIds },
           assignedToId: userId, // Correct field from schema
           isDeleted: false,
+          testRun: {
+            isDeleted: false,
+            isCompleted: false,
+            project: { isDeleted: false },
+          },
         },
         include: {
           results: {
@@ -575,12 +577,13 @@ export function UserDashboard() {
           testRun: { select: { id: true } }, // Link back to run ID
         },
       },
-      { enabled: !!userId && allOpenRunIds.length > 0 }
+      { enabled: !!userId }
     );
 
   // --- 4. Filter Runs based on Fetched Cases ---
   const runsRequiringAttention = useMemo(() => {
-    if (!allOpenRuns || !userTestCasesForRuns || !untestedStatus) return [];
+    if (!assignedOpenRuns || !userTestCasesForRuns || !untestedStatus)
+      return [];
 
     // Create a Set of run IDs that have cases needing attention for quick lookup
     const runsWithCasesNeedingAttention = new Set<number>();
@@ -591,11 +594,11 @@ export function UserDashboard() {
       }
     });
 
-    // Filter the original list of open runs
-    return (allOpenRuns as RunWithProject[]).filter((run) =>
+    // Keep the runs that still have one of those cases
+    return (assignedOpenRuns as RunWithProject[]).filter((run) =>
       runsWithCasesNeedingAttention.has(run.id)
     );
-  }, [allOpenRuns, userTestCasesForRuns, untestedStatus]);
+  }, [assignedOpenRuns, userTestCasesForRuns, untestedStatus]);
 
   // --- New: Derive untested assigned test run cases from the user object ---
   const _untestedAssignedTestRunCases = useMemo(() => {
