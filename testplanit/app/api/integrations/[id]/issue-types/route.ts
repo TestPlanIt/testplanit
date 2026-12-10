@@ -6,6 +6,11 @@ import {
 } from "~/lib/integrations/errors";
 import { getServerSession } from "next-auth/next";
 import { NextRequest, NextResponse } from "next/server";
+import {
+  EXTERNAL_PROJECT_NOT_LINKED_MESSAGE,
+  reachableExternalProject,
+} from "~/lib/integrations/externalProjectScope";
+import { externalProjectScope } from "~/lib/services/projectAccess";
 import { authOptions } from "~/server/auth";
 import { withRequestRouting } from "~/lib/db/requestRouting";
 
@@ -39,6 +44,19 @@ async function handleGET(
       );
     }
 
+    // The lookup runs on the integration's connection, so the caller has to
+    // be someone who can open a project that uses it.
+    const scope = await externalProjectScope(
+      session.user,
+      parseInt(integrationId)
+    );
+    if (!scope) {
+      return NextResponse.json(
+        { error: "Integration not found or inactive" },
+        { status: 404 }
+      );
+    }
+
     provider = integration.provider;
 
     // For OAuth2 integrations, check user auth
@@ -60,27 +78,23 @@ async function handleGET(
       }
     }
 
-    // Get projectKey from query params or from saved config
+    // The external project the request names, or the one an older project
+    // configuration names.
     const { searchParams } = new URL(request.url);
-    let projectKey = searchParams.get("projectKey");
+    let projectKey = searchParams.get("projectKey") || scope.defaultRef;
 
-    // If projectKey not provided in query, try to get it from saved config
-    if (!projectKey) {
-      const projectIntegration = await baseDb.projectIntegration.findFirst({
-        where: {
-          integrationId: parseInt(integrationId),
-          isActive: true,
-        },
-      });
-
-      if (projectIntegration) {
-        const config = projectIntegration.config as Record<string, any> | null;
-        projectKey =
-          config?.externalProjectKey ||
-          config?.externalProjectId ||
-          config?.projectPath ||
-          null;
+    // On the integration's own credentials only a linked external project's
+    // issue types are read. A tracker with one list for every project is
+    // asked without a project.
+    if (projectKey && integration.authType !== "OAUTH2") {
+      const linkedProject = reachableExternalProject(scope, projectKey);
+      if (linkedProject === null) {
+        return NextResponse.json(
+          { error: EXTERNAL_PROJECT_NOT_LINKED_MESSAGE },
+          { status: 403 }
+        );
       }
+      projectKey = linkedProject;
     }
 
     // Initialize adapter through IntegrationManager

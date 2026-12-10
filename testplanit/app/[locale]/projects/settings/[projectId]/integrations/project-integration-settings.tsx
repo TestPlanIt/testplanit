@@ -242,7 +242,7 @@ export function ProjectIntegrationSettings({
 
     try {
       const response = await apiFetch(
-        `/api/integrations/${integration.id}/projects`
+        `/api/integrations/${integration.id}/projects?projectId=${projectIntegration.projectId}`
       );
 
       // 401 means the stored authorization must be renewed. Any other failure
@@ -267,7 +267,7 @@ export function ProjectIntegrationSettings({
     } finally {
       setIsLoadingProjects(false);
     }
-  }, [integration.id, t]);
+  }, [integration.id, projectIntegration.projectId, t]);
 
   const checkAuthAndLoadProjects = useCallback(async () => {
     // Check if user has auth for this integration

@@ -1567,6 +1567,7 @@ export class OpenProjectAdapter extends BaseAdapter {
     const author = linkOf(links, "author");
     const authorId = hrefId(author?.href);
     const parentId = hrefId(linkOf(links, "parent")?.href);
+    const projectId = hrefId(linkOf(links, "project")?.href);
     const version =
       linksOf(links, "targetVersions")[0] ?? linksOf(links, "version")[0];
     const versionId = hrefId(version?.href);
@@ -1606,6 +1607,7 @@ export class OpenProjectAdapter extends BaseAdapter {
       parent: parentId
         ? { id: parentId, ...(semantic ? {} : { key: `#${parentId}` }) }
         : undefined,
+      project: projectId ? { id: projectId } : undefined,
       createdAt: wp.createdAt ? new Date(wp.createdAt) : new Date(),
       updatedAt: wp.updatedAt ? new Date(wp.updatedAt) : new Date(),
       url: `${this.baseUrl}/work_packages/${wp.id}`,

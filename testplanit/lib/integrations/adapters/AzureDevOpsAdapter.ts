@@ -1099,6 +1099,10 @@ export class AzureDevOpsAdapter extends BaseAdapter {
         ? fields["System.Tags"].split(";").map((tag: string) => tag.trim())
         : [],
       customFields: this.extractCustomFields(fields),
+      project:
+        typeof fields["System.TeamProject"] === "string"
+          ? { key: fields["System.TeamProject"] }
+          : undefined,
       createdAt: new Date(fields["System.CreatedDate"]),
       updatedAt: new Date(fields["System.ChangedDate"]),
       url: workItem._links?.html?.href || workItem.url,

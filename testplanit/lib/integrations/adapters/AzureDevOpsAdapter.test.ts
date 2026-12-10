@@ -541,6 +541,7 @@ describe("AzureDevOpsAdapter", () => {
 
       expect(result.id).toBe("123");
       expect(result.key).toBe("123");
+      expect(result.project).toEqual({ key: "TestProject" });
       expect(result.title).toBe("Test Work Item");
       expect(result.description).toBe("Test description");
       expect(result.status).toBe("Active");

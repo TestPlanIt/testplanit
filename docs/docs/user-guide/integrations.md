@@ -685,6 +685,18 @@ The same external project can be linked from more than one TestPlanIt project. A
 - **Per-project default issue type** (Jira and GitHub): Each linked project can have its own default issue type. Set it using the inline **Default Issue Type** selector on each project row. For GitHub the choices are the issue types of the repository's owner, and the create form starts on the chosen one.
 - **Remove a project**: Click the trash icon, then confirm. Removing a project stops syncing issues from it but does not delete previously synced issues. Removed projects can be re-added later.
 
+**What the linked projects limit:**
+
+With an integration that connects through an API key, a personal access token, or a GitHub App, every user works through the integration's one tracker account. For those integrations the linked external projects decide what a user can reach:
+
+- Searching issues, and reading issue types, fields, statuses, sprints, and assignable users, works only for an external project linked to a TestPlanIt project the user can open. A request for any other external project is refused.
+- A search has to name a linked external project. A project with no linked external project cannot search the tracker.
+- A new issue can only be created in an external project that the TestPlanIt project links.
+- An issue's live details and its related issues are read from the tracker only when TestPlanIt already holds the issue, or when the issue belongs to a linked external project. An issue that TestPlanIt holds stays visible to every project, as described above.
+- The list under **Add Projects**, which shows every external project the tracker account can see, is available to system administrators and to users who can change the project's integration settings.
+
+System administrators are not limited to the linked projects. With an OAuth integration each user works through their own tracker account, and the tracker decides what that user can reach.
+
 ### One Integration per Project
 
 A project has one active issue integration at a time. Assigning a different integration deactivates the previous one. To reach several of a tracker's projects, link multiple external projects through the one integration (see above).

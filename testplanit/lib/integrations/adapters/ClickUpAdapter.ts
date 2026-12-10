@@ -1162,6 +1162,10 @@ export class ClickUpAdapter extends BaseAdapter {
       customFields,
       parent: task.parent ? { id: String(task.parent) } : undefined,
       // ClickUp timestamps are epoch-millisecond strings, not ISO-8601.
+      project:
+        task.list?.id != null
+          ? { id: String(task.list.id), key: String(task.list.id) }
+          : undefined,
       createdAt: new Date(Number(task.date_created)),
       updatedAt: new Date(Number(task.date_updated)),
       url: task.url,

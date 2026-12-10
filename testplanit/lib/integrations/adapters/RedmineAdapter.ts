@@ -71,6 +71,7 @@ interface RedmineVersion {
 
 interface RedmineIssue {
   id: number;
+  project?: RedmineNamed;
   subject?: string;
   description?: string;
   status?: RedmineNamed;
@@ -929,6 +930,10 @@ export class RedmineAdapter extends BaseAdapter {
       // Redmine has no labels; its nearest equivalent is the issue category.
       labels: issue.category ? [issue.category.name] : [],
       customFields,
+      project:
+        issue.project?.id != null
+          ? { id: String(issue.project.id) }
+          : undefined,
       createdAt: issue.created_on ? new Date(issue.created_on) : new Date(),
       updatedAt: issue.updated_on ? new Date(issue.updated_on) : new Date(),
       url: `${this.baseUrl}/issues/${issue.id}`,

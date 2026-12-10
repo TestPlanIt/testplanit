@@ -10,7 +10,11 @@ import {
 } from "~/lib/integrations/errors";
 import { getServerSession } from "next-auth";
 import { NextRequest } from "next/server";
-import { userCanUseIntegration } from "~/lib/services/projectAccess";
+import {
+  EXTERNAL_PROJECT_NOT_LINKED_MESSAGE,
+  reachableExternalProject,
+} from "~/lib/integrations/externalProjectScope";
+import { externalProjectScope } from "~/lib/services/projectAccess";
 import { authOptions } from "~/server/auth";
 import { withRequestRouting } from "~/lib/db/requestRouting";
 import { usesIntegrationCredentials } from "~/lib/integrations/authTypes";
@@ -27,7 +31,7 @@ async function handleGET(
 
   const searchParams = request.nextUrl.searchParams;
   const query = searchParams.get("q");
-  const projectId = searchParams.get("projectId");
+  let projectId = searchParams.get("projectId");
 
   if (!query) {
     return Response.json(
@@ -72,7 +76,8 @@ async function handleGET(
 
     // The lookup runs on the integration's connection, so the caller has to
     // be someone who can open a project that uses it.
-    if (!(await userCanUseIntegration(session.user, integrationId))) {
+    const scope = await externalProjectScope(session.user, integrationId);
+    if (!scope) {
       return Response.json({ error: "Integration not found" }, { status: 404 });
     }
 
@@ -122,6 +127,29 @@ async function handleGET(
           { status: 401 }
         );
       }
+    }
+
+    // On the integration's own credentials a search reaches only the linked
+    // external projects, so it has to name one of them. A user's own
+    // authorization is limited by the tracker itself.
+    if (usesStoredCredentials && !scope.unrestricted) {
+      if (!projectId) {
+        return Response.json(
+          {
+            error:
+              "An external project is required for this search. Link one in the project's integration settings.",
+          },
+          { status: 400 }
+        );
+      }
+      const linkedProject = reachableExternalProject(scope, projectId);
+      if (linkedProject === null) {
+        return Response.json(
+          { error: EXTERNAL_PROJECT_NOT_LINKED_MESSAGE },
+          { status: 403 }
+        );
+      }
+      projectId = linkedProject;
     }
 
     // Search issues using the adapter. OAuth searches run on the caller's own

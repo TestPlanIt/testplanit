@@ -166,6 +166,7 @@ describe("RedmineAdapter", () => {
         okJson({
           issue: {
             id: 42,
+            project: { id: 5, name: "Mobile" },
             subject: "Login fails",
             description: "Steps to reproduce",
             status: { id: 2, name: "In Progress" },
@@ -189,6 +190,7 @@ describe("RedmineAdapter", () => {
       expect(issue).toMatchObject({
         id: "42",
         key: "#42",
+        project: { id: "5" },
         title: "Login fails",
         status: "In Progress",
         priority: "High",

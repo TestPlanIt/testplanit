@@ -1,5 +1,13 @@
 import { getUserWithRole } from "~/lib/auth/utils";
 import { baseDb } from "~/lib/db";
+import {
+  configuredExternalProject,
+  configuredLinks,
+  type ExternalProjectScope,
+  type LinkedExternalProject,
+  reachableExternalProject,
+  scopeOfLinkedProjects,
+} from "~/lib/integrations/externalProjectScope";
 import { getAuthDb } from "~/lib/zenstack";
 
 /**
@@ -55,53 +63,134 @@ export async function readableIssueIds(
   return issues.map((issue) => issue.id);
 }
 
+const EVERY_EXTERNAL_PROJECT: ExternalProjectScope = {
+  unrestricted: true,
+  refs: new Set(),
+  defaultRef: null,
+};
+
+type AuthDb = Awaited<ReturnType<typeof getAuthDb>>;
+
+/** The scope of a user who is not a system admin, by the access rules. */
+async function linkedExternalProjects(
+  authDb: AuthDb,
+  integrationId: number
+): Promise<ExternalProjectScope | null> {
+  const projectIntegrations = await authDb.projectIntegration.findMany({
+    where: { integrationId, isActive: true, project: { isDeleted: false } },
+    orderBy: { createdAt: "asc" },
+    select: {
+      config: true,
+      integrationProjects: {
+        where: { isActive: true },
+        select: { externalProjectId: true, externalProjectKey: true },
+      },
+    },
+  });
+  if (projectIntegrations.length === 0) return null;
+
+  const links: LinkedExternalProject[] = [];
+  let defaultRef: string | null = null;
+  for (const projectIntegration of projectIntegrations) {
+    defaultRef ??=
+      configuredExternalProject(projectIntegration.config)[0] ?? null;
+    links.push(...configuredLinks(projectIntegration.config));
+    for (const linked of projectIntegration.integrationProjects) {
+      links.push({
+        id: linked.externalProjectId,
+        key: linked.externalProjectKey,
+      });
+    }
+  }
+  return scopeOfLinkedProjects(links, defaultRef);
+}
+
 /**
- * Whether the user may read from a tracker over an integration's connection:
- * search its issues, list its users, sprints or fields. Those reads run on
+ * The external projects a user may look up over an integration's connection,
+ * or null when they may not use the integration at all. Lookups run on
  * credentials that are not the user's own, so they are for people who can
- * open a project that uses the integration. A system admin may use any.
+ * open a project that uses the integration, and they reach only the external
+ * projects those projects link. A system admin may use any.
  */
-export async function userCanUseIntegration(
+export async function externalProjectScope(
   user: { id: string },
   integrationId: number
-): Promise<boolean> {
+): Promise<ExternalProjectScope | null> {
   const fullUser = await getUserWithRole(user.id);
-  if (!fullUser || fullUser.access === "NONE") return false;
-  if (fullUser.access === "ADMIN") return true;
+  if (!fullUser || fullUser.access === "NONE") return null;
 
-  const authDb = await getAuthDb(fullUser);
-  return opensProjectUsingIntegration(authDb, integrationId);
-}
+  if (fullUser.access === "ADMIN") {
+    const projectIntegration = await baseDb.projectIntegration.findFirst({
+      where: { integrationId, isActive: true },
+      select: { config: true },
+    });
+    return {
+      ...EVERY_EXTERNAL_PROJECT,
+      defaultRef:
+        configuredExternalProject(projectIntegration?.config)[0] ?? null,
+    };
+  }
 
-async function opensProjectUsingIntegration(
-  authDb: Awaited<ReturnType<typeof getAuthDb>>,
-  integrationId: number
-): Promise<boolean> {
-  const project = await authDb.projects.findFirst({
-    where: {
-      isDeleted: false,
-      projectIntegrations: { some: { integrationId, isActive: true } },
-    },
-    select: { id: true },
-  });
-  return project !== null;
+  return linkedExternalProjects(await getAuthDb(fullUser), integrationId);
 }
 
 /**
- * Whether the user may read one issue live from its tracker, which is done
- * with the integration's stored credentials. Yes for an issue TestPlanIt
- * already holds and the Issue access rules let them read, and for anyone who
- * can open a project that uses the integration: they could find the same
- * issue there by searching. A system admin reads any.
+ * The external project a request names, by the names to ask the tracker for,
+ * when a TestPlanIt project links it through an integration: an active link,
+ * or the one its older configuration names. A request may name the external
+ * project by key and by id; null unless every name it gives is a linked one.
+ * A repository named without its owner comes back as the linked `owner/name`.
  */
-export async function userCanReadTrackerIssue(
+export async function linkedExternalProjectNames(
+  projectId: number,
+  integrationId: number,
+  externalProjects: string[]
+): Promise<string[] | null> {
+  const projectIntegration = await baseDb.projectIntegration.findFirst({
+    where: { projectId, integrationId, isActive: true },
+    select: {
+      config: true,
+      integrationProjects: {
+        where: { isActive: true },
+        select: { externalProjectId: true, externalProjectKey: true },
+      },
+    },
+  });
+  if (!projectIntegration || externalProjects.length === 0) return null;
+
+  const scope = scopeOfLinkedProjects([
+    ...configuredLinks(projectIntegration.config),
+    ...projectIntegration.integrationProjects.map((linked) => ({
+      id: linked.externalProjectId,
+      key: linked.externalProjectKey,
+    })),
+  ]);
+  const names: string[] = [];
+  for (const externalProject of externalProjects) {
+    const name = reachableExternalProject(scope, externalProject);
+    if (name === null) return null;
+    names.push(name);
+  }
+  return names;
+}
+
+/**
+ * How far a user may read one issue live from its tracker, which is done
+ * with the integration's stored credentials, or null when not at all.
+ * Unrestricted for an issue TestPlanIt already holds and the Issue access
+ * rules let them read, and for a system admin. Anyone else who can open a
+ * project that uses the integration reads the issue only when it belongs to
+ * an external project their projects link, which the caller checks on the
+ * issue the tracker returns.
+ */
+export async function trackerIssueReadScope(
   user: { id: string },
   integrationId: number,
   issueKey: string
-): Promise<boolean> {
+): Promise<ExternalProjectScope | null> {
   const fullUser = await getUserWithRole(user.id);
-  if (!fullUser || fullUser.access === "NONE") return false;
-  if (fullUser.access === "ADMIN") return true;
+  if (!fullUser || fullUser.access === "NONE") return null;
+  if (fullUser.access === "ADMIN") return EVERY_EXTERNAL_PROJECT;
 
   // Not filtered on `isDeleted`: an issue that was unlinked and linked again
   // keeps the flag while it is shown on the record it is linked to.
@@ -117,7 +206,7 @@ export async function userCanReadTrackerIssue(
     },
     select: { id: true },
   });
-  if (stored) return true;
+  if (stored) return EVERY_EXTERNAL_PROJECT;
 
-  return opensProjectUsingIntegration(authDb, integrationId);
+  return linkedExternalProjects(authDb, integrationId);
 }

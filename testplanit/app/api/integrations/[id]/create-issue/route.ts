@@ -26,7 +26,11 @@ import {
   trackerRefusalMessage,
 } from "~/lib/integrations/errors";
 import { upsertLinkedIssueShell } from "~/lib/services/linkedIssueUpsert";
-import { userHasProjectAccess } from "~/lib/services/projectAccess";
+import { EXTERNAL_PROJECT_NOT_LINKED_MESSAGE } from "~/lib/integrations/externalProjectScope";
+import {
+  linkedExternalProjectNames,
+  userHasProjectAccess,
+} from "~/lib/services/projectAccess";
 import { ISSUES_NOT_PERMITTED_MESSAGE } from "~/lib/issues/issuePermission";
 import { userMayEditIssues } from "~/lib/services/issueAccess";
 import { isStorageKeyInFolder, storageKeyForSrc } from "~/lib/storageKeys";
@@ -393,6 +397,32 @@ async function handlePOST(
         { status: 400 }
       );
     }
+    // On the integration's own credentials an issue goes only to an external
+    // project this project links, and a repository named without its owner
+    // is the linked one. A user's own authorization is limited by the
+    // tracker itself.
+    let externalProjectId = validatedData.externalProjectId;
+    if (!userIntegrationAuth && session.user.access !== "ADMIN") {
+      const linkedNames = await linkedExternalProjectNames(
+        internalProjectId,
+        parseInt(integrationId),
+        [validatedData.projectId, validatedData.externalProjectId].filter(
+          (ref): ref is string => !!ref
+        )
+      );
+      if (!linkedNames) {
+        return NextResponse.json(
+          { error: EXTERNAL_PROJECT_NOT_LINKED_MESSAGE },
+          { status: 403 }
+        );
+      }
+      if (!externalProjectId && validatedData.projectId) {
+        externalProjectId =
+          linkedNames[0] === validatedData.projectId
+            ? undefined
+            : linkedNames[0];
+      }
+    }
     for (const area of new Set(linked.map((item) => item.area))) {
       if (
         !(await userHasAreaPermission(
@@ -577,7 +607,7 @@ async function handlePOST(
       title: validatedData.title,
       description: validatedData.description,
       projectId: validatedData.projectId,
-      externalProjectId: validatedData.externalProjectId,
+      externalProjectId,
       issueType: validatedData.issueType,
       priority: validatedData.priority,
       assigneeId: validatedData.assigneeId,

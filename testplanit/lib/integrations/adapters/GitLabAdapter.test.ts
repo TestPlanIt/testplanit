@@ -312,6 +312,10 @@ describe("GitLabAdapter", () => {
         expect.any(Object)
       );
       expect(result.key).toBe("testgroup/testrepo#42");
+      expect(result.project).toEqual({
+        id: "testgroup/testrepo",
+        key: "testgroup/testrepo",
+      });
     });
 
     it("should map issueType from issue_type field", async () => {

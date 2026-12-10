@@ -6,7 +6,11 @@ import {
 } from "~/lib/integrations/errors";
 import { getServerSession } from "next-auth/next";
 import { NextRequest, NextResponse } from "next/server";
-import { userCanUseIntegration } from "~/lib/services/projectAccess";
+import {
+  EXTERNAL_PROJECT_NOT_LINKED_MESSAGE,
+  reachableExternalProject,
+} from "~/lib/integrations/externalProjectScope";
+import { externalProjectScope } from "~/lib/services/projectAccess";
 import { authOptions } from "~/server/auth";
 import { withRequestRouting } from "~/lib/db/requestRouting";
 
@@ -25,7 +29,7 @@ async function handleGET(
     const { id } = await params;
     const integrationId = parseInt(id);
     const query = request.nextUrl.searchParams.get("query") || "";
-    const projectKey =
+    let projectKey =
       request.nextUrl.searchParams.get("projectKey") || undefined;
     const startAt = parseInt(
       request.nextUrl.searchParams.get("startAt") || "0"
@@ -50,7 +54,8 @@ async function handleGET(
 
     // The lookup runs on the integration's connection, so the caller has to
     // be someone who can open a project that uses it.
-    if (!(await userCanUseIntegration(session.user, integrationId))) {
+    const scope = await externalProjectScope(session.user, integrationId);
+    if (!scope) {
       return NextResponse.json(
         { error: "Integration not found" },
         { status: 404 }
@@ -71,6 +76,19 @@ async function handleGET(
         adapterUserId = session.user.id;
         authUrl = oauthReauthorizeUrl(provider, integrationId);
       }
+    }
+
+    // A search that is not on the caller's own authorization reaches only
+    // the users of a linked external project.
+    if (projectKey && !adapterUserId) {
+      const linkedProject = reachableExternalProject(scope, projectKey);
+      if (linkedProject === null) {
+        return NextResponse.json(
+          { error: EXTERNAL_PROJECT_NOT_LINKED_MESSAGE },
+          { status: 403 }
+        );
+      }
+      projectKey = linkedProject;
     }
 
     // Initialize adapter through IntegrationManager

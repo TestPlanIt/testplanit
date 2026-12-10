@@ -14,6 +14,10 @@ vi.mock("@/lib/auth/utils", () => ({
   getEnhancedDb: vi.fn(),
 }));
 
+vi.mock("~/lib/services/projectAccess", () => ({
+  trackerIssueReadScope: vi.fn(),
+}));
+
 vi.mock("@/lib/integrations/IntegrationManager", () => ({
   IntegrationManager: {
     getInstance: vi.fn(),
@@ -23,6 +27,7 @@ vi.mock("@/lib/integrations/IntegrationManager", () => ({
 import { IntegrationManager } from "@/lib/integrations/IntegrationManager";
 import { getEnhancedDb } from "@/lib/auth/utils";
 import { getServerSession } from "next-auth";
+import { trackerIssueReadScope } from "~/lib/services/projectAccess";
 
 import { GET } from "./route";
 
@@ -46,6 +51,11 @@ const mockGetAdapter = vi.fn();
 beforeEach(() => {
   vi.clearAllMocks();
   (getEnhancedDb as any).mockResolvedValue(mockDb);
+  (trackerIssueReadScope as any).mockResolvedValue({
+    unrestricted: true,
+    refs: new Set<string>(),
+    defaultRef: null,
+  });
   (IntegrationManager.getInstance as any).mockReturnValue({
     getAdapter: mockGetAdapter,
   });
@@ -257,5 +267,95 @@ describe("GET /api/integrations/linked-issues", () => {
     expect(warnSpy).toHaveBeenCalledTimes(1);
 
     warnSpy.mockRestore();
+  });
+
+  describe("whose links a member may read", () => {
+    const links = [
+      { id: "200", key: "PROJ-2", linkType: "blocks", direction: "outward" },
+    ];
+    const getIssue = vi.fn();
+    const getLinkedIssues = vi.fn();
+
+    beforeEach(() => {
+      (getServerSession as any).mockResolvedValue(mockSession);
+      mockDb.projectIntegration.findFirst.mockResolvedValue({
+        id: "pi-cuid",
+        projectId: 42,
+        integrationId: 7,
+        isActive: true,
+      });
+      getLinkedIssues.mockResolvedValue(links);
+      mockGetAdapter.mockResolvedValue({ getIssue, getLinkedIssues });
+    });
+
+    it("reads them without fetching the issue when TestPlanIt holds it and the user may read it", async () => {
+      const response = await GET(buildRequest("projectId=42&issueKey=PROJ-1"));
+
+      expect(response.status).toBe(200);
+      expect(trackerIssueReadScope).toHaveBeenCalledWith(
+        mockSession.user,
+        7,
+        "PROJ-1"
+      );
+      expect(getIssue).not.toHaveBeenCalled();
+      expect(await response.json()).toEqual({ refs: links });
+    });
+
+    it("answers 404 and asks the tracker nothing for a user who may not use the integration", async () => {
+      (trackerIssueReadScope as any).mockResolvedValue(null);
+
+      const response = await GET(buildRequest("projectId=42&issueKey=PROJ-1"));
+
+      expect(response.status).toBe(404);
+      expect(getIssue).not.toHaveBeenCalled();
+      expect(getLinkedIssues).not.toHaveBeenCalled();
+    });
+
+    describe("for an issue TestPlanIt does not hold yet", () => {
+      beforeEach(() => {
+        (trackerIssueReadScope as any).mockResolvedValue({
+          unrestricted: false,
+          refs: new Set(["PROJ", "10001"]),
+          defaultRef: null,
+        });
+      });
+
+      it("reads them when the issue belongs to a linked external project", async () => {
+        getIssue.mockResolvedValue({ key: "PROJ-1", project: { key: "PROJ" } });
+
+        const response = await GET(
+          buildRequest("projectId=42&issueKey=PROJ-1")
+        );
+
+        expect(response.status).toBe(200);
+        expect(getIssue).toHaveBeenCalledWith("PROJ-1");
+        expect(await response.json()).toEqual({ refs: links });
+      });
+
+      it("answers 404 without reading the links when it belongs to another external project", async () => {
+        getIssue.mockResolvedValue({
+          key: "SECRET-1",
+          project: { id: "10002", key: "SECRET" },
+        });
+
+        const response = await GET(
+          buildRequest("projectId=42&issueKey=SECRET-1")
+        );
+
+        expect(response.status).toBe(404);
+        expect(getLinkedIssues).not.toHaveBeenCalled();
+      });
+
+      it("answers 404 without reading the links when the issue cannot be read", async () => {
+        getIssue.mockRejectedValue(new Error("Jira API error (404)"));
+
+        const response = await GET(
+          buildRequest("projectId=42&issueKey=PROJ-999")
+        );
+
+        expect(response.status).toBe(404);
+        expect(getLinkedIssues).not.toHaveBeenCalled();
+      });
+    });
   });
 });

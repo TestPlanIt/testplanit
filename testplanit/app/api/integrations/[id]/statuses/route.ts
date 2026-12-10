@@ -7,6 +7,11 @@ import {
 import { FIXED_TRACKER_STATUSES } from "@/lib/integrations/fixedTrackerStatuses";
 import { getServerSession } from "next-auth/next";
 import { NextRequest, NextResponse } from "next/server";
+import {
+  EXTERNAL_PROJECT_NOT_LINKED_MESSAGE,
+  reachableExternalProject,
+} from "~/lib/integrations/externalProjectScope";
+import { externalProjectScope } from "~/lib/services/projectAccess";
 import { authOptions } from "~/server/auth";
 import { withRequestRouting } from "~/lib/db/requestRouting";
 
@@ -47,6 +52,16 @@ async function handleGET(
       );
     }
 
+    // The lookup runs on the integration's connection, so the caller has to
+    // be someone who can open a project that uses it.
+    const scope = await externalProjectScope(session.user, integrationId);
+    if (!scope) {
+      return NextResponse.json(
+        { error: "Integration not found or inactive" },
+        { status: 404 }
+      );
+    }
+
     // Fixed states need no tracker call, so no credentials either.
     const fixed = FIXED_TRACKER_STATUSES[integration.provider];
     if (fixed) {
@@ -72,6 +87,21 @@ async function handleGET(
       }
     }
 
+    // On the integration's own credentials only a linked external project's
+    // statuses are read. Without a project the tracker's own list is.
+    let projectKey =
+      new URL(request.url).searchParams.get("projectKey") || undefined;
+    if (projectKey && integration.authType !== "OAUTH2") {
+      const linkedProject = reachableExternalProject(scope, projectKey);
+      if (linkedProject === null) {
+        return NextResponse.json(
+          { error: EXTERNAL_PROJECT_NOT_LINKED_MESSAGE },
+          { status: 403 }
+        );
+      }
+      projectKey = linkedProject;
+    }
+
     const adapter = await IntegrationManager.getInstance().getAdapter(
       String(integrationId),
       undefined,
@@ -87,8 +117,6 @@ async function handleGET(
       return NextResponse.json({ statuses: [] });
     }
 
-    const projectKey =
-      new URL(request.url).searchParams.get("projectKey") || undefined;
     const statuses = await adapter.getStatuses(projectKey);
     return NextResponse.json({ statuses });
   } catch (error) {

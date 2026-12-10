@@ -596,6 +596,7 @@ describe("GitHubAdapter", () => {
           _github_owner: "testowner",
           _github_repo: "testrepo",
         },
+        project: { id: "testowner/testrepo" },
         createdAt: new Date("2024-01-15T10:00:00Z"),
         updatedAt: new Date("2024-01-15T12:00:00Z"),
         url: "https://github.com/testowner/testrepo/issues/42",
@@ -872,6 +873,21 @@ describe("GitHubAdapter", () => {
       );
       expect(result.id).toBe("42");
       expect(result.title).toBe("Test Issue");
+    });
+
+    it("names the repository the issue belongs to by its full name only", async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () =>
+          Promise.resolve({
+            ...mockGitHubIssue,
+            repository_url: "https://api.github.com/repos/otherowner/testrepo",
+          }),
+      });
+
+      const result = await adapter.getIssue("otherowner/testrepo#42");
+
+      expect(result.project).toEqual({ id: "otherowner/testrepo" });
     });
 
     it.each([

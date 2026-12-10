@@ -10,14 +10,13 @@ vi.mock("~/server/auth", () => ({
 }));
 
 vi.mock("~/lib/services/projectAccess", () => ({
-  userCanUseIntegration: vi.fn(),
+  externalProjectScope: vi.fn(),
 }));
 
 vi.mock("@/lib/db", () => ({
   baseDb: {
     integration: { findUnique: vi.fn() },
     userIntegrationAuth: { findFirst: vi.fn() },
-    projectIntegration: { findFirst: vi.fn() },
   },
 }));
 
@@ -30,10 +29,24 @@ vi.mock("@/lib/integrations/IntegrationManager", () => ({
 import { IntegrationManager } from "@/lib/integrations/IntegrationManager";
 import { baseDb } from "@/lib/db";
 import { getServerSession } from "next-auth/next";
-import { userCanUseIntegration } from "~/lib/services/projectAccess";
+import { externalProjectScope } from "~/lib/services/projectAccess";
+
+// A system admin's scope: every external project.
+const anyExternalProject = {
+  unrestricted: true,
+  refs: new Set<string>(),
+  defaultRef: null as string | null,
+};
 import { RefreshTokenRevokedError } from "~/lib/integrations/errors";
 
 import { GET } from "./route";
+
+// A project member's scope: the external projects their projects link.
+const linkedOnly = (defaultRef: string | null = null) => ({
+  unrestricted: false,
+  refs: new Set(["PROJ", "10001"]),
+  defaultRef,
+});
 
 const metadata = {
   labels: [{ id: "bug", name: "bug", color: "d73a4a" }],
@@ -54,7 +67,7 @@ describe("GET /api/integrations/[id]/create-metadata", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(userCanUseIntegration).mockResolvedValue(true);
+    vi.mocked(externalProjectScope).mockResolvedValue(anyExternalProject);
     vi.mocked(getServerSession).mockResolvedValue({
       user: { id: "user-1" },
     } as any);
@@ -69,12 +82,12 @@ describe("GET /api/integrations/[id]/create-metadata", () => {
   });
 
   it("answers 404 to a caller who can open no project that uses the integration", async () => {
-    vi.mocked(userCanUseIntegration).mockResolvedValue(false);
+    vi.mocked(externalProjectScope).mockResolvedValue(null);
 
     const response = await call("7", "?projectKey=PROJ");
 
     expect(response.status).toBe(404);
-    expect(vi.mocked(userCanUseIntegration).mock.calls[0][1]).toBe(7);
+    expect(vi.mocked(externalProjectScope).mock.calls[0][1]).toBe(7);
     expect(getAdapter).not.toHaveBeenCalled();
   });
 
@@ -121,9 +134,10 @@ describe("GET /api/integrations/[id]/create-metadata", () => {
   });
 
   it("falls back to the project's saved key when none is given", async () => {
-    vi.mocked(baseDb.projectIntegration.findFirst).mockResolvedValue({
-      config: { externalProjectKey: "saved/repo" },
-    } as any);
+    vi.mocked(externalProjectScope).mockResolvedValue({
+      ...anyExternalProject,
+      defaultRef: "saved/repo",
+    });
     const getCreateIssueMetadata = vi.fn().mockResolvedValue(metadata);
     getAdapter.mockResolvedValue({ getCreateIssueMetadata });
 
@@ -186,5 +200,48 @@ describe("GET /api/integrations/[id]/create-metadata", () => {
     expect(data.authUrl).toBe(
       "/api/integrations/oauth/github/auth?integrationId=7&returnUrl=%2Fintegrations%2Fauth-complete"
     );
+  });
+
+  describe("external projects a member may ask about", () => {
+    const getCreateIssueMetadata = vi.fn();
+
+    beforeEach(() => {
+      vi.mocked(externalProjectScope).mockResolvedValue(linkedOnly());
+      getCreateIssueMetadata.mockResolvedValue(metadata);
+      getAdapter.mockResolvedValue({ getCreateIssueMetadata });
+    });
+
+    it("reads the create options of a linked external project", async () => {
+      const response = await call("7", "?projectKey=PROJ");
+
+      expect(response.status).toBe(200);
+      expect(getCreateIssueMetadata).toHaveBeenCalledWith("PROJ");
+    });
+
+    it("refuses an external project no project of theirs links, before any tracker call", async () => {
+      const response = await call("7", "?projectKey=other%2Frepo");
+
+      expect(response.status).toBe(403);
+      await expect(response.json()).resolves.toEqual({
+        error: "This external project is not linked to a project you can open.",
+      });
+      expect(getAdapter).not.toHaveBeenCalled();
+    });
+
+    it("leaves a lookup on the user's own authorization to the tracker", async () => {
+      vi.mocked(baseDb.integration.findUnique).mockResolvedValue({
+        id: 7,
+        provider: "GITHUB",
+        authType: "OAUTH2",
+      } as any);
+      vi.mocked(baseDb.userIntegrationAuth.findFirst).mockResolvedValue({
+        id: "auth-1",
+      } as any);
+
+      const response = await call("7", "?projectKey=other%2Frepo");
+
+      expect(response.status).toBe(200);
+      expect(getCreateIssueMetadata).toHaveBeenCalledWith("other/repo");
+    });
   });
 });

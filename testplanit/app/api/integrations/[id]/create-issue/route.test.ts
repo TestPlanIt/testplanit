@@ -95,6 +95,7 @@ vi.mock("~/lib/services/areaPermission", () => ({
 }));
 
 vi.mock("~/lib/services/projectAccess", () => ({
+  linkedExternalProjectNames: vi.fn(),
   userHasProjectAccess: vi.fn(),
 }));
 
@@ -110,7 +111,10 @@ import {
   isProjectAdminFor,
   userHasAreaPermission,
 } from "~/lib/services/areaPermission";
-import { userHasProjectAccess } from "~/lib/services/projectAccess";
+import {
+  linkedExternalProjectNames,
+  userHasProjectAccess,
+} from "~/lib/services/projectAccess";
 import { getServerSession } from "next-auth/next";
 import {
   integrationErrorFromStatus,
@@ -159,6 +163,10 @@ describe("POST /api/integrations/[id]/create-issue", () => {
     });
     mockAdapter.searchUsers.mockResolvedValue([]);
     (userHasProjectAccess as any).mockResolvedValue(true);
+    (linkedExternalProjectNames as any).mockImplementation(
+      async (_projectId: number, _integrationId: number, names: string[]) =>
+        names
+    );
     (userHasAreaPermission as any).mockResolvedValue(true);
     (baseDb.projectIntegration.findFirst as any).mockResolvedValue({ id: 5 });
   });
@@ -1023,6 +1031,97 @@ describe("POST /api/integrations/[id]/create-issue", () => {
       expect(mockAdapter.createIssue).not.toHaveBeenCalled();
       expect(baseDb.issue.upsert).not.toHaveBeenCalled();
     };
+
+    it("refuses an external project the project does not link, before anything is created", async () => {
+      (linkedExternalProjectNames as any).mockResolvedValue(null);
+      const response = await POST(
+        createRequest({
+          title: "T",
+          projectId: "repo",
+          externalProjectId: "other/repo",
+        }),
+        params
+      );
+      expect(response.status).toBe(403);
+      await expect(response.json()).resolves.toEqual({
+        error: "This external project is not linked to a project you can open.",
+      });
+      expect(linkedExternalProjectNames).toHaveBeenCalledWith(100, 1, [
+        "repo",
+        "other/repo",
+      ]);
+      expectNothingCreated();
+    });
+
+    it("creates in the linked repository when the request names it without its owner", async () => {
+      (linkedExternalProjectNames as any).mockResolvedValue(["acme/repo"]);
+      const response = await POST(
+        createRequest({ title: "T", projectId: "repo" }),
+        params
+      );
+      expect(response.status).toBe(200);
+      expect(mockAdapter.createIssue).toHaveBeenCalledWith(
+        expect.objectContaining({
+          projectId: "repo",
+          externalProjectId: "acme/repo",
+        })
+      );
+    });
+
+    it("keeps the external project id the request gives", async () => {
+      (linkedExternalProjectNames as any).mockResolvedValue([
+        "acme/repo",
+        "partner/repo",
+      ]);
+      const response = await POST(
+        createRequest({
+          title: "T",
+          projectId: "repo",
+          externalProjectId: "partner/repo",
+        }),
+        params
+      );
+      expect(response.status).toBe(200);
+      expect(mockAdapter.createIssue).toHaveBeenCalledWith(
+        expect.objectContaining({ externalProjectId: "partner/repo" })
+      );
+    });
+
+    it("does not hold a system admin to the linked external projects", async () => {
+      (getServerSession as any).mockResolvedValue({
+        user: { ...mockSession.user, access: "ADMIN" },
+      });
+      (linkedExternalProjectNames as any).mockResolvedValue(null);
+      const response = await POST(
+        createRequest({ title: "T", projectId: "OTHER" }),
+        params
+      );
+      expect(response.status).toBe(200);
+      expect(linkedExternalProjectNames).not.toHaveBeenCalled();
+    });
+
+    it("leaves an issue created on the user's own authorization to the tracker", async () => {
+      (baseDb.userIntegrationAuth.findFirst as any).mockResolvedValue({
+        id: 10,
+        userId: "user-1",
+        integrationId: 1,
+        isActive: true,
+        accessToken: "oauth-token",
+        integration: {
+          id: 1,
+          provider: "JIRA",
+          authType: "OAUTH2",
+          status: "ACTIVE",
+        },
+      });
+      (linkedExternalProjectNames as any).mockResolvedValue(null);
+      const response = await POST(
+        createRequest({ title: "T", projectId: "OTHER" }),
+        params
+      );
+      expect(response.status).toBe(200);
+      expect(linkedExternalProjectNames).not.toHaveBeenCalled();
+    });
 
     it("asks for the TestPlanIt project when nothing names one", async () => {
       const response = await POST(

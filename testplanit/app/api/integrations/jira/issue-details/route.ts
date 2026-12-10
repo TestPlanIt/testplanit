@@ -1,7 +1,8 @@
 import { IntegrationManager } from "@/lib/integrations/IntegrationManager";
 import { getServerSession } from "next-auth";
 import { NextRequest, NextResponse } from "next/server";
-import { userCanReadTrackerIssue } from "~/lib/services/projectAccess";
+import { scopeReachesIssue } from "~/lib/integrations/externalProjectScope";
+import { trackerIssueReadScope } from "~/lib/services/projectAccess";
 import { authOptions } from "~/server/auth";
 import { withRequestRouting } from "~/lib/db/requestRouting";
 
@@ -27,14 +28,10 @@ async function handleGET(request: NextRequest) {
     // The issue is read with the integration's own credentials, so the
     // caller has to be someone who may see it.
     const integrationIdNumber = Number(integrationId);
-    if (
-      !Number.isInteger(integrationIdNumber) ||
-      !(await userCanReadTrackerIssue(
-        session.user,
-        integrationIdNumber,
-        issueKey
-      ))
-    ) {
+    const scope = Number.isInteger(integrationIdNumber)
+      ? await trackerIssueReadScope(session.user, integrationIdNumber, issueKey)
+      : null;
+    if (!scope) {
       return NextResponse.json({ error: "Issue not found" }, { status: 404 });
     }
 
@@ -49,8 +46,15 @@ async function handleGET(request: NextRequest) {
       );
     }
 
-    // Use the adapter's getIssue method
-    const issueData = await adapter.getIssue(issueKey);
+    // An issue TestPlanIt does not hold yet is shown only when it belongs to
+    // an external project the caller's projects link. A tracker error gets
+    // the same answer there, so the two cannot be told apart.
+    const issueData = scope.unrestricted
+      ? await adapter.getIssue(issueKey)
+      : await adapter.getIssue(issueKey).catch(() => null);
+    if (!issueData || !scopeReachesIssue(scope, issueData)) {
+      return NextResponse.json({ error: "Issue not found" }, { status: 404 });
+    }
 
     // Transform to match the expected format for the UI
     // The adapter's getIssue method already fetches all the needed data

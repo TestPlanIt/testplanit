@@ -963,6 +963,7 @@ export class GitLabAdapter extends BaseAdapter {
         _gitlab_project: projectPath,
         _gitlab_iid: iid,
       },
+      project: { id: projectPath, key: projectPath },
       createdAt: new Date(issue.created_at),
       updatedAt: new Date(issue.updated_at),
       url: issue.web_url,

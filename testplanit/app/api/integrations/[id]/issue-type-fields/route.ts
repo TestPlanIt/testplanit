@@ -6,7 +6,11 @@ import {
 } from "~/lib/integrations/errors";
 import { getServerSession } from "next-auth/next";
 import { NextRequest, NextResponse } from "next/server";
-import { userCanUseIntegration } from "~/lib/services/projectAccess";
+import {
+  EXTERNAL_PROJECT_NOT_LINKED_MESSAGE,
+  reachableExternalProject,
+} from "~/lib/integrations/externalProjectScope";
+import { externalProjectScope } from "~/lib/services/projectAccess";
 import { authOptions } from "~/server/auth";
 import { withRequestRouting } from "~/lib/db/requestRouting";
 
@@ -53,7 +57,11 @@ async function handleGET(
 
     // The lookup runs on the integration's connection, so the caller has to
     // be someone who can open a project that uses it.
-    if (!(await userCanUseIntegration(session.user, parseInt(integrationId)))) {
+    const scope = await externalProjectScope(
+      session.user,
+      parseInt(integrationId)
+    );
+    if (!scope) {
       return NextResponse.json(
         { error: "Integration not found or inactive" },
         { status: 404 }
@@ -81,35 +89,28 @@ async function handleGET(
       }
     }
 
-    // Get projectKey from query params or from saved config
-    let projectKey = searchParams.get("projectKey");
-
-    // If projectKey not provided in query, try to get it from saved config
-    if (!projectKey) {
-      const projectIntegration = await baseDb.projectIntegration.findFirst({
-        where: {
-          integrationId: parseInt(integrationId),
-          isActive: true,
-        },
-      });
-
-      if (!projectIntegration) {
-        return NextResponse.json(
-          { error: "No active project integration found" },
-          { status: 404 }
-        );
-      }
-
-      const config = projectIntegration.config as Record<string, any> | null;
-      projectKey =
-        config?.externalProjectKey || config?.externalProjectId || null;
-    }
+    // The external project the request names, or the one an older project
+    // configuration names.
+    let projectKey = searchParams.get("projectKey") || scope.defaultRef;
 
     if (!projectKey) {
       return NextResponse.json(
         { error: "No external project configured" },
         { status: 400 }
       );
+    }
+
+    // On the integration's own credentials only a linked external project's
+    // fields are read.
+    if (integration.authType !== "OAUTH2") {
+      const linkedProject = reachableExternalProject(scope, projectKey);
+      if (linkedProject === null) {
+        return NextResponse.json(
+          { error: EXTERNAL_PROJECT_NOT_LINKED_MESSAGE },
+          { status: 403 }
+        );
+      }
+      projectKey = linkedProject;
     }
 
     // Initialize adapter through IntegrationManager

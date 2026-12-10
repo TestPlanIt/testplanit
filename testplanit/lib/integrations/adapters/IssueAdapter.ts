@@ -176,6 +176,13 @@ export interface IssueData {
    * guard, surfaced here for the membership-import path (D-14).
    */
   parent?: { id: string; key?: string };
+  /**
+   * The tracker project the issue belongs to, by the id and key the
+   * project list gives it. A value is set only when it names one project on
+   * the tracker: a repository's short name, which several owners can share,
+   * is left out.
+   */
+  project?: { id?: string; key?: string };
   createdAt: Date;
   updatedAt: Date;
   url?: string;

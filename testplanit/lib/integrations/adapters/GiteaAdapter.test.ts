@@ -266,6 +266,7 @@ describe("GiteaAdapter", () => {
         expect.any(Object)
       );
       expect(result.key).toBe("testowner/testrepo#7");
+      expect(result.project).toEqual({ id: "testowner/testrepo" });
     });
 
     it("should map key as owner/repo#number", async () => {

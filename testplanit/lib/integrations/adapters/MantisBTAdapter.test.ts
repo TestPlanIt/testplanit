@@ -166,6 +166,7 @@ describe("MantisBTAdapter", () => {
           issues: [
             {
               id: 42,
+              project: { id: 3, name: "Mobile" },
               summary: "Login fails",
               description: "Steps to reproduce",
               status: { id: 50, name: "assigned" },
@@ -190,6 +191,7 @@ describe("MantisBTAdapter", () => {
       expect(issue).toMatchObject({
         id: "42",
         key: "#42",
+        project: { id: "3", key: "3" },
         title: "Login fails",
         status: "assigned",
         priority: "high",

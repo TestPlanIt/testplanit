@@ -1077,6 +1077,10 @@ export class MantisBTAdapter extends BaseAdapter {
       // Mantis tags are the nearest equivalent to labels.
       labels: (issue.tags ?? []).map((t) => t.name),
       customFields,
+      project:
+        issue.project?.id != null
+          ? { id: String(issue.project.id), key: String(issue.project.id) }
+          : undefined,
       createdAt: issue.created_at ? new Date(issue.created_at) : new Date(),
       updatedAt: issue.updated_at ? new Date(issue.updated_at) : new Date(),
       url: `${this.baseUrl}/view.php?id=${issue.id}`,

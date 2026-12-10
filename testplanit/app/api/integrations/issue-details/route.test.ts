@@ -22,7 +22,7 @@ vi.mock("@/lib/integrations/IntegrationManager", () => ({
 }));
 
 vi.mock("~/lib/services/projectAccess", () => ({
-  userCanReadTrackerIssue: vi.fn(),
+  trackerIssueReadScope: vi.fn(),
 }));
 
 vi.mock("@/lib/integrations/services/SyncService", () => ({
@@ -35,9 +35,22 @@ import { baseDb } from "@/lib/db";
 import { IntegrationManager } from "@/lib/integrations/IntegrationManager";
 import { syncService } from "@/lib/integrations/services/SyncService";
 import { getServerSession } from "next-auth/next";
-import { userCanReadTrackerIssue } from "~/lib/services/projectAccess";
+import { trackerIssueReadScope } from "~/lib/services/projectAccess";
 
 import { GET } from "./route";
+
+// The scope of a system admin, and of anyone reading an issue TestPlanIt holds.
+const everyExternalProject = {
+  unrestricted: true,
+  refs: new Set<string>(),
+  defaultRef: null,
+};
+// The scope of a project member reading an issue TestPlanIt does not hold.
+const linkedOnly = {
+  unrestricted: false,
+  refs: new Set(["acme/app", "app", "PROJ"]),
+  defaultRef: null,
+};
 
 const createRequest = (query: Record<string, string>): NextRequest => {
   const url = new URL("http://localhost/api/integrations/issue-details");
@@ -77,7 +90,7 @@ describe("GET /api/integrations/issue-details", () => {
     vi.clearAllMocks();
     vi.spyOn(console, "error").mockImplementation(() => {});
     (getServerSession as any).mockResolvedValue({ user: { id: "user-1" } });
-    (userCanReadTrackerIssue as any).mockResolvedValue(true);
+    (trackerIssueReadScope as any).mockResolvedValue(everyExternalProject);
     getIssue = vi.fn().mockResolvedValue(githubIssue);
     (IntegrationManager.getInstance as any).mockReturnValue({
       getAdapter: vi.fn().mockResolvedValue({ getIssue }),
@@ -105,7 +118,7 @@ describe("GET /api/integrations/issue-details", () => {
   });
 
   it("answers 404 and asks the tracker nothing for an issue the user may not read", async () => {
-    (userCanReadTrackerIssue as any).mockResolvedValue(false);
+    (trackerIssueReadScope as any).mockResolvedValue(null);
 
     const response = await GET(
       createRequest({ issueKey: "SECRET-1", integrationId: "3" })
@@ -113,7 +126,7 @@ describe("GET /api/integrations/issue-details", () => {
 
     expect(response.status).toBe(404);
     expect(await response.json()).toEqual({ error: "Issue not found" });
-    expect(userCanReadTrackerIssue).toHaveBeenCalledWith(
+    expect(trackerIssueReadScope).toHaveBeenCalledWith(
       { id: "user-1" },
       3,
       "SECRET-1"
@@ -194,5 +207,60 @@ describe("GET /api/integrations/issue-details", () => {
     );
 
     expect(response.status).toBe(401);
+  });
+
+  describe("an issue TestPlanIt does not hold yet", () => {
+    beforeEach(() => {
+      (trackerIssueReadScope as any).mockResolvedValue(linkedOnly);
+    });
+
+    it("is shown when it belongs to an external project the caller's projects link", async () => {
+      getIssue.mockResolvedValue({
+        ...githubIssue,
+        project: { id: "acme/app" },
+      });
+
+      const response = await GET(
+        createRequest({ issueKey: "acme/app#7", integrationId: "3" })
+      );
+
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({ key: "#7" });
+    });
+
+    it("answers 404 when it belongs to another external project", async () => {
+      getIssue.mockResolvedValue({
+        ...githubIssue,
+        project: { id: "acme/backend" },
+      });
+
+      const response = await GET(
+        createRequest({ issueKey: "acme/backend#7", integrationId: "3" })
+      );
+
+      expect(response.status).toBe(404);
+      expect(await response.json()).toEqual({ error: "Issue not found" });
+    });
+
+    it("answers 404 when the tracker does not say which project it belongs to", async () => {
+      getIssue.mockResolvedValue(githubIssue);
+
+      const response = await GET(
+        createRequest({ issueKey: "acme/app#7", integrationId: "3" })
+      );
+
+      expect(response.status).toBe(404);
+    });
+
+    it("answers a tracker error the same way, so a missing issue and an unlinked one look alike", async () => {
+      getIssue.mockRejectedValue(new Error("HTTP 404: Not Found"));
+
+      const response = await GET(
+        createRequest({ issueKey: "acme/backend#999", integrationId: "3" })
+      );
+
+      expect(response.status).toBe(404);
+      expect(await response.json()).toEqual({ error: "Issue not found" });
+    });
   });
 });

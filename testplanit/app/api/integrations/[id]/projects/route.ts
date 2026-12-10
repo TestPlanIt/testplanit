@@ -7,9 +7,18 @@ import {
   responseStatusForIntegrationError,
   toIntegrationError,
 } from "~/lib/integrations/errors";
+import { authorizeProjectAdminForProject } from "~/lib/integrations/importAuthorization";
 import { authOptions } from "~/server/auth";
 import { withRequestRouting } from "~/lib/db/requestRouting";
 
+/**
+ * GET /api/integrations/[id]/projects?projectId=
+ *
+ * Every external project the integration's connection reaches, for choosing
+ * which ones a TestPlanIt project links. For system admins, and for the
+ * users who manage the integration settings of `projectId`, a project that
+ * uses this integration.
+ */
 async function handleGET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -28,6 +37,27 @@ async function handleGET(
     const db = await getEnhancedDb(session);
     const { id } = await params;
     const integrationId = parseInt(id);
+
+    if (session.user.access !== "ADMIN") {
+      const projectIdParam = request.nextUrl.searchParams.get("projectId");
+      if (!projectIdParam || !/^[1-9]\d*$/.test(projectIdParam)) {
+        return NextResponse.json(
+          { error: "projectId is required" },
+          { status: 400 }
+        );
+      }
+      const projectId = parseInt(projectIdParam, 10);
+      const auth = await authorizeProjectAdminForProject(session, projectId);
+      const projectIntegration = auth.ok
+        ? await db.projectIntegration.findFirst({
+            where: { projectId, integrationId, isActive: true },
+            select: { id: true },
+          })
+        : null;
+      if (!projectIntegration) {
+        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      }
+    }
 
     // Get the integration
     const integration = await db.integration.findFirst({

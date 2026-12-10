@@ -11,7 +11,7 @@ vi.mock("~/server/auth", () => ({
 }));
 
 vi.mock("~/lib/services/projectAccess", () => ({
-  userCanUseIntegration: vi.fn(),
+  externalProjectScope: vi.fn(),
 }));
 
 vi.mock("@/lib/auth/utils", () => ({
@@ -38,7 +38,14 @@ vi.mock("@/lib/integrations/IntegrationManager", () => ({
 import { IntegrationManager } from "@/lib/integrations/IntegrationManager";
 import { getEnhancedDb } from "@/lib/auth/utils";
 import { getServerSession } from "next-auth";
-import { userCanUseIntegration } from "~/lib/services/projectAccess";
+import { externalProjectScope } from "~/lib/services/projectAccess";
+
+// A system admin's scope: every external project.
+const anyExternalProject = {
+  unrestricted: true,
+  refs: new Set<string>(),
+  defaultRef: null as string | null,
+};
 import { RefreshTokenRevokedError } from "~/lib/integrations/errors";
 
 import { GET } from "./route";
@@ -70,7 +77,7 @@ const mockDb = {
 describe("GET /api/integrations/[id]/search", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    (userCanUseIntegration as any).mockResolvedValue(true);
+    (externalProjectScope as any).mockResolvedValue(anyExternalProject);
     (getEnhancedDb as any).mockResolvedValue(mockDb);
     (IntegrationManager.getInstance as any).mockReturnValue({
       getAdapter: vi.fn().mockResolvedValue(mockAdapter),
@@ -94,12 +101,12 @@ describe("GET /api/integrations/[id]/search", () => {
         credentials: { apiToken: "x" },
         userIntegrationAuths: [],
       });
-      (userCanUseIntegration as any).mockResolvedValue(false);
+      (externalProjectScope as any).mockResolvedValue(null);
 
       const response = await GET(createRequest("test"), params);
 
       expect(response.status).toBe(404);
-      expect(userCanUseIntegration).toHaveBeenCalledWith(mockSession.user, 1);
+      expect(externalProjectScope).toHaveBeenCalledWith(mockSession.user, 1);
       expect(mockAdapter.searchIssues).not.toHaveBeenCalled();
     });
 
@@ -484,6 +491,97 @@ describe("GET /api/integrations/[id]/search", () => {
       expect(data.requiresAuth).toBeUndefined();
       expect(data.kind).toBe("auth");
       expect(data.error).toMatch(/API token/);
+    });
+  });
+
+  describe("External projects a member may search", () => {
+    const linkedOnly = {
+      unrestricted: false,
+      refs: new Set(["MOB", "10001"]),
+      defaultRef: null,
+    };
+    const useIntegration = (authType: string, userIntegrationAuths: any[]) =>
+      mockDb.integration.findUnique.mockResolvedValue({
+        id: 1,
+        provider: "JIRA",
+        authType,
+        credentials: { apiToken: "x" },
+        userIntegrationAuths,
+      });
+
+    beforeEach(() => {
+      (getServerSession as any).mockResolvedValue(mockSession);
+      (externalProjectScope as any).mockResolvedValue(linkedOnly);
+      useIntegration("API_KEY", []);
+    });
+
+    it.each(["MOB", "10001"])(
+      "searches a linked external project named as %s",
+      async (projectId) => {
+        const response = await GET(createRequest("login", projectId), params);
+
+        expect(response.status).toBe(200);
+        expect(mockAdapter.searchIssues).toHaveBeenCalledWith({
+          query: "login",
+          maxResults: 20,
+          projectId,
+        });
+      }
+    );
+
+    it("searches the linked repository when it is named without its owner", async () => {
+      (externalProjectScope as any).mockResolvedValue({
+        unrestricted: false,
+        refs: new Set(["partner/sdk", "sdk"]),
+        defaultRef: null,
+        qualified: new Map([["sdk", "partner/sdk"]]),
+      });
+
+      const response = await GET(createRequest("login", "sdk"), params);
+
+      expect(response.status).toBe(200);
+      expect(mockAdapter.searchIssues).toHaveBeenCalledWith({
+        query: "login",
+        maxResults: 20,
+        projectId: "partner/sdk",
+      });
+    });
+
+    it("refuses an external project no project of theirs links, before any tracker call", async () => {
+      const response = await GET(createRequest("login", "BACKEND"), params);
+
+      expect(response.status).toBe(403);
+      await expect(response.json()).resolves.toEqual({
+        error: "This external project is not linked to a project you can open.",
+      });
+      expect(mockAdapter.searchIssues).not.toHaveBeenCalled();
+    });
+
+    it("refuses a search that names no external project", async () => {
+      const response = await GET(createRequest("login"), params);
+
+      expect(response.status).toBe(400);
+      expect(mockAdapter.searchIssues).not.toHaveBeenCalled();
+    });
+
+    it("does not hold a system admin to the linked external projects", async () => {
+      (externalProjectScope as any).mockResolvedValue(anyExternalProject);
+
+      expect(
+        (await GET(createRequest("login", "BACKEND"), params)).status
+      ).toBe(200);
+      expect((await GET(createRequest("login"), params)).status).toBe(200);
+      expect(mockAdapter.searchIssues).toHaveBeenCalledTimes(2);
+    });
+
+    it("leaves a search on the user's own authorization to the tracker", async () => {
+      useIntegration("OAUTH2", [{ accessToken: "own-token" }]);
+
+      expect(
+        (await GET(createRequest("login", "BACKEND"), params)).status
+      ).toBe(200);
+      expect((await GET(createRequest("login"), params)).status).toBe(200);
+      expect(mockAdapter.searchIssues).toHaveBeenCalledTimes(2);
     });
   });
 });

@@ -1042,6 +1042,7 @@ export class GiteaAdapter extends BaseAdapter {
       },
       // Gitea's API sends `created_at`/`updated_at`; the bare names are kept
       // as a fallback for older payload shapes already stored in fixtures.
+      project: { id: `${owner}/${repo}` },
       createdAt: new Date(issue.created_at ?? issue.created),
       updatedAt: new Date(issue.updated_at ?? issue.updated),
       url: issue.html_url,

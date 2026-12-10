@@ -648,6 +648,7 @@ describe("OpenProjectAdapter", () => {
       expect(issue).toMatchObject({
         id: "38",
         key: "#38",
+        project: { id: "2" },
         labels: [],
         createdAt: new Date("2026-11-30T03:14:35.383Z"),
         updatedAt: new Date("2026-11-30T03:14:36.362Z"),

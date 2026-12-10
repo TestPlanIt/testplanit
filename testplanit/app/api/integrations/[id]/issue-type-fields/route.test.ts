@@ -10,14 +10,13 @@ vi.mock("~/server/auth", () => ({
 }));
 
 vi.mock("~/lib/services/projectAccess", () => ({
-  userCanUseIntegration: vi.fn(),
+  externalProjectScope: vi.fn(),
 }));
 
 vi.mock("@/lib/db", () => ({
   baseDb: {
     integration: { findUnique: vi.fn() },
     userIntegrationAuth: { findFirst: vi.fn() },
-    projectIntegration: { findFirst: vi.fn() },
   },
 }));
 
@@ -30,10 +29,24 @@ vi.mock("@/lib/integrations/IntegrationManager", () => ({
 import { IntegrationManager } from "@/lib/integrations/IntegrationManager";
 import { baseDb } from "@/lib/db";
 import { getServerSession } from "next-auth/next";
-import { userCanUseIntegration } from "~/lib/services/projectAccess";
+import { externalProjectScope } from "~/lib/services/projectAccess";
+
+// A system admin's scope: every external project.
+const anyExternalProject = {
+  unrestricted: true,
+  refs: new Set<string>(),
+  defaultRef: null as string | null,
+};
 import { RefreshTokenRevokedError } from "~/lib/integrations/errors";
 
 import { GET } from "./route";
+
+// A project member's scope: the external projects their projects link.
+const linkedOnly = (defaultRef: string | null = null) => ({
+  unrestricted: false,
+  refs: new Set(["PROJ", "10001"]),
+  defaultRef,
+});
 
 function call(id: string, query = "?projectKey=PROJ&issueTypeId=10001") {
   const request = new NextRequest(
@@ -57,7 +70,7 @@ describe("GET /api/integrations/[id]/issue-type-fields", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(userCanUseIntegration).mockResolvedValue(true);
+    vi.mocked(externalProjectScope).mockResolvedValue(anyExternalProject);
     vi.spyOn(console, "error").mockImplementation(() => {});
     vi.mocked(getServerSession).mockResolvedValue({
       user: { id: "user-1" },
@@ -71,12 +84,12 @@ describe("GET /api/integrations/[id]/issue-type-fields", () => {
   });
 
   it("answers 404 to a caller who can open no project that uses the integration", async () => {
-    vi.mocked(userCanUseIntegration).mockResolvedValue(false);
+    vi.mocked(externalProjectScope).mockResolvedValue(null);
 
     const response = await call("7");
 
     expect(response.status).toBe(404);
-    expect(vi.mocked(userCanUseIntegration).mock.calls[0][1]).toBe(7);
+    expect(vi.mocked(externalProjectScope).mock.calls[0][1]).toBe(7);
     expect(getAdapter).not.toHaveBeenCalled();
   });
 
@@ -135,5 +148,56 @@ describe("GET /api/integrations/[id]/issue-type-fields", () => {
     expect(data.authUrl).toBe(
       "/api/integrations/oauth/jira/auth?integrationId=7&returnUrl=%2Fintegrations%2Fauth-complete"
     );
+  });
+
+  describe("external projects a member may ask about", () => {
+    beforeEach(() => {
+      vi.mocked(externalProjectScope).mockResolvedValue(linkedOnly());
+    });
+
+    it("reads the fields of a linked external project", async () => {
+      const response = await call("7");
+
+      expect(response.status).toBe(200);
+      expect(getIssueTypeFields).toHaveBeenCalledWith("PROJ", "10001");
+    });
+
+    it("refuses an external project no project of theirs links, before any tracker call", async () => {
+      const response = await call("7", "?projectKey=OTHER&issueTypeId=10001");
+
+      expect(response.status).toBe(403);
+      await expect(response.json()).resolves.toEqual({
+        error: "This external project is not linked to a project you can open.",
+      });
+      expect(getAdapter).not.toHaveBeenCalled();
+    });
+
+    it("leaves a lookup on the user's own authorization to the tracker", async () => {
+      useIntegration("OAUTH2");
+      vi.mocked(baseDb.userIntegrationAuth.findFirst).mockResolvedValue({
+        id: "auth-1",
+      } as any);
+
+      const response = await call("7", "?projectKey=OTHER&issueTypeId=10001");
+
+      expect(response.status).toBe(200);
+      expect(getIssueTypeFields).toHaveBeenCalledWith("OTHER", "10001");
+    });
+
+    it("falls back to the external project an older configuration of their projects names", async () => {
+      vi.mocked(externalProjectScope).mockResolvedValue(linkedOnly("10001"));
+
+      const response = await call("7", "?issueTypeId=10001");
+
+      expect(response.status).toBe(200);
+      expect(getIssueTypeFields).toHaveBeenCalledWith("10001", "10001");
+    });
+
+    it("answers 400 when the request names no external project and nothing is configured", async () => {
+      const response = await call("7", "?issueTypeId=10001");
+
+      expect(response.status).toBe(400);
+      expect(getAdapter).not.toHaveBeenCalled();
+    });
   });
 });

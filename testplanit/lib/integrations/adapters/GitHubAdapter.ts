@@ -2310,6 +2310,7 @@ export class GitHubAdapter extends BaseAdapter {
         _github_owner: owner,
         _github_repo: repo,
       },
+      project: owner && repo ? { id: `${owner}/${repo}` } : undefined,
       createdAt: new Date(githubIssue.created_at),
       updatedAt: new Date(githubIssue.updated_at),
       url: githubIssue.html_url,
