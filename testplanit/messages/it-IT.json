@@ -2747,7 +2747,8 @@
     },
     "messages": {
       "createSuccess": "Sessione creata con successo",
-      "createSuccessMultiple": "{count, number} Sessioni create con successo"
+      "createSuccessMultiple": "{count, number} Sessioni create con successo",
+      "restrictedValuesNotCopied": "{count, plural, one {Un valore di campo limitato non è stato copiato. Il tuo ruolo necessita dell'accesso Aggiungi/Modifica su Campi limitati delle sessioni per impostarlo.} other {# valori di campo limitato non sono stati copiati. Il tuo ruolo necessita dell'accesso Aggiungi/Modifica su Campi limitati delle sessioni per impostarli.}}"
     },
     "duplicateDialog": {
       "title": "Sessione duplicata",

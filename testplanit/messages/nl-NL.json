@@ -2747,7 +2747,8 @@
     },
     "messages": {
       "createSuccess": "Sessie succesvol aangemaakt",
-      "createSuccessMultiple": "{count, number} Sessies succesvol aangemaakt"
+      "createSuccessMultiple": "{count, number} Sessies succesvol aangemaakt",
+      "restrictedValuesNotCopied": "{count, plural, one {Één beperkt veldwaarde is niet gekopieerd. Uw rol benodigt Toevoegen/Bewerken voor Sessiebeperkingsvelden om het in te stellen.} other {# beperkingsveldwaarden zijn niet gekopieerd. Uw rol benodigt Toevoegen/Bewerken voor Sessiebeperkingsvelden om ze in te stellen.}}"
     },
     "duplicateDialog": {
       "title": "Dubbele sessie",

@@ -2747,7 +2747,8 @@
     },
     "messages": {
       "createSuccess": "Sesja utworzona pomyślnie",
-      "createSuccessMultiple": "{count, number} Sesje zostały pomyślnie utworzone"
+      "createSuccessMultiple": "{count, number} Sesje zostały pomyślnie utworzone",
+      "restrictedValuesNotCopied": "{count, plural, one {Jedna wartość pola ograniczonego nie została skopiowana. Twoja rola wymaga uprawnienia Dodaj/Edytuj do pól ograniczonych sesji, aby ją ustawić.} few {# wartości pól ograniczonych nie zostały skopiowane. Twoja rola wymaga uprawnienia Dodaj/Edytuj do pól ograniczonych sesji, aby je ustawić.} many {# wartości pól ograniczonych nie zostały skopiowane. Twoja rola wymaga uprawnienia Dodaj/Edytuj do pól ograniczonych sesji, aby je ustawić.} other {# wartości pól ograniczonych nie zostały skopiowane. Twoja rola wymaga uprawnienia Dodaj/Edytuj do pól ograniczonych sesji, aby je ustawić.}}"
     },
     "duplicateDialog": {
       "title": "Duplikat sesji",

@@ -2747,7 +2747,8 @@
     },
     "messages": {
       "createSuccess": "Oturum başarıyla oluşturuldu.",
-      "createSuccessMultiple": "{count, number} Oturumlar başarıyla oluşturuldu"
+      "createSuccessMultiple": "{count, number} Oturumlar başarıyla oluşturuldu",
+      "restrictedValuesNotCopied": "{count, plural, one {Bir kısıtlanmış alan değeri kopyalanmadı. Rolünüzün Oturumlar Kısıtlanmış Alanlarında Ekle/Düzenle iznine sahip olması gerekiyor.} other {# kısıtlanmış alan değeri kopyalanmadı. Rolünüzün Oturumlar Kısıtlanmış Alanlarında Ekle/Düzenle iznine sahip olması gerekiyor.}}"
     },
     "duplicateDialog": {
       "title": "Yinelenen Oturum",

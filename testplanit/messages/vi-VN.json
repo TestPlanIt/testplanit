@@ -2747,7 +2747,8 @@
     },
     "messages": {
       "createSuccess": "Phiên được tạo thành công",
-      "createSuccessMultiple": "{count, number} Phiên đã được tạo thành công"
+      "createSuccessMultiple": "{count, number} Phiên đã được tạo thành công",
+      "restrictedValuesNotCopied": "{count, plural, one {Một giá trị trường hạn chế không được sao chép. Vai trò của bạn cần quyền Thêm/Chỉnh sửa trên Các Trường Hạn chế của Phiên để đặt nó.} other {# giá trị trường hạn chế không được sao chép. Vai trò của bạn cần quyền Thêm/Chỉnh sửa trên Các Trường Hạn chế của Phiên để đặt chúng.}}"
     },
     "duplicateDialog": {
       "title": "Phiên trùng lặp",

@@ -2747,7 +2747,8 @@
     },
     "messages": {
       "createSuccess": "Sitzung erfolgreich erstellt",
-      "createSuccessMultiple": "{count, number} Sitzungen erfolgreich erstellt"
+      "createSuccessMultiple": "{count, number} Sitzungen erfolgreich erstellt",
+      "restrictedValuesNotCopied": "{count, plural, one {Ein Wert in einem eingeschränkten Feld wurde nicht kopiert. Ihre Rolle benötigt Hinzufügen/Bearbeiten für eingeschränkte Felder von Sessions, um ihn festzulegen.} other {# Werte in eingeschränkten Feldern wurden nicht kopiert. Ihre Rolle benötigt Hinzufügen/Bearbeiten für eingeschränkte Felder von Sessions, um sie festzulegen.}}"
     },
     "duplicateDialog": {
       "title": "Doppelte Sitzung",

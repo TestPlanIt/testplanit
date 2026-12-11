@@ -69,7 +69,7 @@ import { toHumanReadable } from "~/utils/duration";
 import { fetchSignedUrl } from "~/utils/fetchSignedUrl";
 import { isUniqueConstraintError } from "~/lib/utils/errors";
 import { resolveDefaultTemplate } from "~/lib/defaultTemplate";
-import { apiFetch } from "~/lib/basePath";
+import { copySessionFieldValues } from "./copySessionFieldValues";
 
 interface ConfigurationOption {
   id: number;
@@ -659,6 +659,7 @@ export function AddSessionModal({
         .filter(Boolean);
 
       const createdSessions: any[] = [];
+      const restrictedFieldsNotCopied = new Set<number>();
 
       for (const configId of configsToCreate) {
         const newSession = await createSessions({
@@ -792,23 +793,11 @@ export function AddSessionModal({
 
         // Copy custom field values from duplication preset
         if (duplicationPreset?.originalFieldValues?.length) {
-          for (const fv of duplicationPreset.originalFieldValues) {
-            try {
-              await apiFetch(`/api/model/sessionFieldValues`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                  data: {
-                    session: { connect: { id: newSession.id } },
-                    field: { connect: { id: fv.fieldId } },
-                    value: fv.value,
-                  },
-                }),
-              });
-            } catch {
-              // Non-critical: continue if field value copy fails
-            }
-          }
+          const refused = await copySessionFieldValues(
+            newSession.id,
+            duplicationPreset.originalFieldValues
+          );
+          refused.forEach((fieldId) => restrictedFieldsNotCopied.add(fieldId));
         }
 
         createdSessions.push(newSession);
@@ -825,6 +814,13 @@ export function AddSessionModal({
         );
       } else {
         toast.success(t("sessions.messages.createSuccess"));
+      }
+      if (restrictedFieldsNotCopied.size > 0) {
+        toast.warning(
+          t("sessions.messages.restrictedValuesNotCopied", {
+            count: restrictedFieldsNotCopied.size,
+          })
+        );
       }
       if (typeof window !== "undefined") {
         // Fire event for the first created session (scroll into view)

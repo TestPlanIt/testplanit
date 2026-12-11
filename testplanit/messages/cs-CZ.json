@@ -2747,7 +2747,8 @@
     },
     "messages": {
       "createSuccess": "Relace byla úspěšně vytvořena",
-      "createSuccessMultiple": "Úspěšně vytvořeno {count, number} relací"
+      "createSuccessMultiple": "Úspěšně vytvořeno {count, number} relací",
+      "restrictedValuesNotCopied": "{count, plural, one {Jedna hodnota omezeného pole nebyla zkopírována. Vaše role potřebuje oprávnění Přidání/Úprava v Omezeným polím relací, aby ji byla možné nastavit.} few {# hodnoty omezených polí nebyly zkopírovány. Vaše role potřebuje oprávnění Přidání/Úprava v Omezeným polím relací, aby je byla možné nastavit.} many {# hodnot omezených polí nebylo zkopírováno. Vaše role potřebuje oprávnění Přidání/Úprava v Omezeným polím relací, aby je byla možné nastavit.} other {# hodnot omezených polí nebylo zkopírováno. Vaše role potřebuje oprávnění Přidání/Úprava v Omezeným polím relací, aby je byla možné nastavit.}}"
     },
     "duplicateDialog": {
       "title": "Duplikovat relaci",

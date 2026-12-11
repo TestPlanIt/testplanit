@@ -2747,7 +2747,8 @@
     },
     "messages": {
       "createSuccess": "セッションが正常に作成されました",
-      "createSuccessMultiple": "{count, number} セッションが正常に作成されました"
+      "createSuccessMultiple": "{count, number} セッションが正常に作成されました",
+      "restrictedValuesNotCopied": "{count, plural, one {制限付きフィールド値1つはコピーされませんでした。このセッションの制限付きフィールドを設定するには、ロールに「追加/編集」権限が必要です。} other {# 個の制限付きフィールド値はコピーされませんでした。セッションの制限付きフィールドを設定するには、ロールに「追加/編集」権限が必要です。}}"
     },
     "duplicateDialog": {
       "title": "セッションの重複",

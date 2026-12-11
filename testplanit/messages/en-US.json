@@ -2747,7 +2747,8 @@
     },
     "messages": {
       "createSuccess": "Session created successfully",
-      "createSuccessMultiple": "{count, number} Sessions created successfully"
+      "createSuccessMultiple": "{count, number} Sessions created successfully",
+      "restrictedValuesNotCopied": "{count, plural, one {One restricted field value was not copied. Your role needs Add/Edit on Sessions Restricted Fields to set it.} other {# restricted field values were not copied. Your role needs Add/Edit on Sessions Restricted Fields to set them.}}"
     },
     "duplicateDialog": {
       "title": "Duplicate Session",

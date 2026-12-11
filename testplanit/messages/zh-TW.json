@@ -2747,7 +2747,8 @@
     },
     "messages": {
       "createSuccess": "會話創建成功",
-      "createSuccessMultiple": "{count, number} 會話創建成功"
+      "createSuccessMultiple": "{count, number} 會話創建成功",
+      "restrictedValuesNotCopied": "{count, plural, one {一個受限制的欄位值未被複製。您的角色需要在工作階段受限制欄位上具有新增/編輯權限才能設定它。} other {# 個受限制的欄位值未被複製。您的角色需要在工作階段受限制欄位上具有新增/編輯權限才能設定它們。}}"
     },
     "duplicateDialog": {
       "title": "重複會話",

@@ -2747,7 +2747,8 @@
     },
     "messages": {
       "createSuccess": "세션이 성공적으로 생성되었습니다.",
-      "createSuccessMultiple": "{count, number} 세션이 성공적으로 생성되었습니다"
+      "createSuccessMultiple": "{count, number} 세션이 성공적으로 생성되었습니다",
+      "restrictedValuesNotCopied": "{count, plural, one {하나의 제한된 필드 값이 복사되지 않았습니다. 세션 제한된 필드에 대한 추가/편집 권한이 필요합니다.} other {# 개의 제한된 필드 값이 복사되지 않았습니다. 세션 제한된 필드에 대한 추가/편집 권한이 필요합니다.}}"
     },
     "duplicateDialog": {
       "title": "중복 세션",
