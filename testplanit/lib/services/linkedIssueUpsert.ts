@@ -20,6 +20,7 @@
  * one outside the reviewed allowlist.
  */
 
+import { parseRepositoryIssueId } from "~/lib/integrations/repositoryIssueId";
 import { issueInProjectWhere } from "~/lib/issues/projectMembershipWhere";
 import { isUniqueConstraintError } from "~/lib/utils/errors";
 import type { TxClient } from "~/lib/zenstack";
@@ -119,6 +120,9 @@ export async function reconnectUnlinkedIssue(
   ) {
     refs.push(externalKey);
   }
+  // A record written before ids carried the repository holds the bare number.
+  const qualified = parseRepositoryIssueId(externalId);
+  if (qualified) refs.push(qualified.number, `#${qualified.number}`);
 
   // A record that is not in the Trash wins over one that is; reconnecting a
   // deleted one leaves the caller's upsert to treat it as it would have

@@ -1,4 +1,5 @@
 import { timingSafeEqual } from "node:crypto";
+import { repositoryIssueId } from "~/lib/integrations/repositoryIssueId";
 import type { AdapterType } from "~/zenstack/models";
 import type {
   ParsedWebhookPayload,
@@ -165,7 +166,7 @@ export const gitlabAdapter: WebhookAdapter = {
     return {
       externalKey: `${namespace}#${iid}`,
       externalSystem: "GITLAB" satisfies AdapterType,
-      externalId: String(iid),
+      externalId: repositoryIssueId(namespace, iid),
     };
   },
 

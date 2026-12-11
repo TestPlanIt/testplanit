@@ -1,6 +1,7 @@
 import { issueInProjectWhere } from "~/lib/issues/projectMembershipWhere";
 import { baseDb } from "~/lib/db";
 import { ISSUE_TRACKING_PROVIDERS } from "~/lib/integrations/issueTrackerProviders";
+import { canonicalRepositoryIssueId } from "~/lib/integrations/repositoryIssueId";
 import { syncService } from "~/lib/integrations/services/SyncService";
 
 /**
@@ -143,13 +144,20 @@ async function findLocalIssue(
   projectId: number,
   key: string
 ): Promise<number | null> {
+  const qualifiedId = canonicalRepositoryIssueId(key);
   const row = await baseDb.issue.findFirst({
     where: {
       integrationId,
       isDeleted: false,
       AND: [
         issueInProjectWhere(projectId),
-        { OR: [{ externalKey: key }, { externalId: key }] },
+        {
+          OR: [
+            { externalKey: key },
+            { externalId: key },
+            ...(qualifiedId ? [{ externalId: qualifiedId }] : []),
+          ],
+        },
       ],
     },
     select: { id: true },

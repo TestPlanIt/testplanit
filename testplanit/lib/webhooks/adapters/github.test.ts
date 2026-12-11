@@ -273,7 +273,7 @@ describe("githubAdapter — extractLinkedIssueRef", () => {
     expect(ref).toEqual({
       externalKey: "octocat/Hello-World#42",
       externalSystem: "GITHUB",
-      externalId: "42",
+      externalId: "octocat/hello-world#42",
     });
   });
 
@@ -356,7 +356,7 @@ describe("githubAdapter — extractExternalStatus", () => {
     expect(githubAdapter.extractLinkedIssueRef(commentPayload)).toEqual({
       externalKey: "octocat/Hello-World#42",
       externalSystem: "GITHUB",
-      externalId: "42",
+      externalId: "octocat/hello-world#42",
     });
   });
 
@@ -438,7 +438,7 @@ describe("githubAdapter — extractExternalStatus", () => {
     expect(linkedRef).toEqual({
       externalKey: "octocat/Hello-World#42",
       externalSystem: "GITHUB",
-      externalId: "42",
+      externalId: "octocat/hello-world#42",
     });
 
     const status = githubAdapter.extractExternalStatus(

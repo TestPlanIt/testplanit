@@ -575,7 +575,7 @@ describe("GitHubAdapter", () => {
       );
 
       expect(result).toEqual({
-        id: "42",
+        id: "testowner/testrepo#42",
         key: "#42",
         title: "Test Issue",
         description: "This is a test issue description",
@@ -774,6 +774,20 @@ describe("GitHubAdapter", () => {
       );
     });
 
+    it("updates the issue in the repository its id names", async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve(mockGitHubIssue),
+      });
+
+      await adapter.updateIssue("other/docs#7", { title: "Updated Title" });
+
+      expect(mockFetch).toHaveBeenLastCalledWith(
+        "https://api.github.com/repos/other/docs/issues/7",
+        expect.objectContaining({ method: "PATCH" })
+      );
+    });
+
     it("should update issue status to closed", async () => {
       mockFetch.mockResolvedValueOnce({
         ok: true,
@@ -871,8 +885,43 @@ describe("GitHubAdapter", () => {
         "https://api.github.com/repos/testowner/testrepo/issues/42",
         expect.any(Object)
       );
-      expect(result.id).toBe("42");
+      expect(result.id).toBe("testowner/testrepo#42");
       expect(result.title).toBe("Test Issue");
+    });
+
+    it("ids an issue by the repository GitHub reports, in lower case", async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () =>
+          Promise.resolve({
+            ...mockGitHubIssue,
+            number: 7,
+            repository_url: "https://api.github.com/repos/Other/Docs",
+          }),
+      });
+
+      const result = await adapter.getIssue("OTHER/DOCS#7");
+
+      expect(result.id).toBe("other/docs#7");
+      expect(result.key).toBe("#7");
+      expect(result.project).toEqual({ id: "Other/Docs" });
+    });
+
+    it("reads the repository from the issue URL on a GitHub Enterprise host", async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () =>
+          Promise.resolve({
+            ...mockGitHubIssue,
+            number: 7,
+            repository_url: undefined,
+            html_url: "https://github.example.com/Other/Docs/issues/7",
+          }),
+      });
+
+      const result = await adapter.getIssue("42");
+
+      expect(result.id).toBe("other/docs#7");
     });
 
     it("names the repository the issue belongs to by its full name only", async () => {
@@ -2091,6 +2140,20 @@ describe("GitHubAdapter", () => {
       );
     });
 
+    it("comments on the issue in the repository its id names", async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve({ id: 123 }),
+      });
+
+      await adapter.linkToTestCase("other/docs#7", "TC-001");
+
+      expect(mockFetch).toHaveBeenLastCalledWith(
+        "https://api.github.com/repos/other/docs/issues/7/comments",
+        expect.objectContaining({ method: "POST" })
+      );
+    });
+
     it("should include metadata in comment when provided", async () => {
       mockFetch.mockResolvedValueOnce({
         ok: true,
@@ -2124,7 +2187,7 @@ describe("GitHubAdapter", () => {
 
       const result = await adapter.syncIssue("42");
 
-      expect(result.id).toBe("42");
+      expect(result.id).toBe("testowner/testrepo#42");
       expect(result.title).toBe("Test Issue");
       expect(result.status).toBe("open");
     });
@@ -2148,7 +2211,7 @@ describe("GitHubAdapter", () => {
       const result = await adapter.getIssue("42");
 
       expect(result).toMatchObject({
-        id: "42",
+        id: "testowner/testrepo#42",
         key: "#42",
         title: "Test Issue",
         description: "This is a test issue description",
@@ -2966,7 +3029,7 @@ describe("GitHubAdapter", () => {
       expect(page.hasMore).toBe(false);
       expect(page.nextPageToken).toBeUndefined();
       expect(page.issues[0]).toMatchObject({
-        id: "7",
+        id: "testowner/testrepo#7",
         key: "#7",
         title: "Issue 7",
         description: "Body",
@@ -3001,7 +3064,7 @@ describe("GitHubAdapter", () => {
         "_github_repo",
       ]);
       expect(page.issues[1]).toMatchObject({
-        id: "10",
+        id: "testowner/testrepo#10",
         status: "duplicate",
         priority: undefined,
         assignee: undefined,

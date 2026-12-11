@@ -246,7 +246,7 @@ Each event name follows a `subject.verb` convention. The reserved verbs are `cre
 - `notes` — the notes entered with the result, as plain text; text over 4 KB is cut and `notesTruncated` is `true`
 - `runUrl` — a link to the run
 
-Each issue entry has `id`, `name`, `title`, `externalId`, `externalKey`, `externalUrl`, `externalStatus`, `issueTypeName`, `isRequirement` and `integration` (`id`, `name`, `provider`). Issues linked to the run itself are in the `issues` list of the `test_run.completed` payload. The event is sent when a result is recorded; linking an issue to the result afterwards does not send another event. Automated (JUnit) results do not send this event.
+Each issue entry has `id`, `name`, `title`, `externalId`, `externalKey`, `externalUrl`, `externalStatus`, `issueTypeName`, `isRequirement` and `integration` (`id`, `name`, `provider`). For GitHub, GitLab and Gitea issues, `externalId` is the repository path in lower case followed by the issue number (`acme/app#7`). Issues linked to the run itself are in the `issues` list of the `test_run.completed` payload. The event is sent when a result is recorded; linking an issue to the result afterwards does not send another event. Automated (JUnit) results do not send this event.
 
 Toggling a checkbox saves immediately; a brief check-mark flashes next to the event name to confirm the change reached the server.
 

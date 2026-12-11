@@ -23,6 +23,7 @@ import { useTranslations } from "next-intl";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useIssueUpdateStream } from "~/hooks/useIssueUpdateStream";
 import type { ExternalIssueDetails } from "~/lib/integrations/issueDetails";
+import { canonicalRepositoryIssueId } from "~/lib/integrations/repositoryIssueId";
 import { PROVIDERS_WITH_ISSUE_DETAILS } from "~/lib/integrations/trackerIssueFields";
 import { Link } from "~/lib/navigation";
 import { schema } from "~/zenstack/schema";
@@ -89,7 +90,7 @@ function pruneStaleSyncAttempts(now: number): void {
 export const IssuesDisplay: React.FC<IssueDisplayProps> = ({
   id,
   name,
-  externalId: _externalId,
+  externalId,
   externalUrl,
   title,
   description,
@@ -208,8 +209,13 @@ export const IssuesDisplay: React.FC<IssueDisplayProps> = ({
       setIsLoading(true);
       setError(null);
 
+      // A GitHub name ("#12") repeats across repositories; its id does not.
+      const issueKey =
+        externalId && canonicalRepositoryIssueId(externalId)
+          ? externalId
+          : name;
       apiFetch(
-        `/api/integrations/issue-details?issueKey=${encodeURIComponent(name)}&integrationId=${integrationId}`
+        `/api/integrations/issue-details?issueKey=${encodeURIComponent(issueKey)}&integrationId=${integrationId}`
       )
         .then(async (res) => {
           if (!res.ok) {
@@ -247,6 +253,7 @@ export const IssuesDisplay: React.FC<IssueDisplayProps> = ({
     hasTrackerDetails,
     integrationId,
     name,
+    externalId,
     details,
     id,
   ]);

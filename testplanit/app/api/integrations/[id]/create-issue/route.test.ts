@@ -761,6 +761,43 @@ describe("POST /api/integrations/[id]/create-issue", () => {
       });
     });
 
+    it("stores an issue of a tracker that numbers per repository under the adapter's id, not its key", async () => {
+      (baseDb.integration.findUnique as any).mockResolvedValue({
+        id: 1,
+        authType: "API_KEY",
+        status: "ACTIVE",
+        provider: "GITHUB",
+      });
+      mockAdapter.createIssue.mockResolvedValue({
+        id: "acme/app#7",
+        key: "#7",
+        title: "Scoped",
+        status: "open",
+        url: "https://github.com/acme/app/issues/7",
+      });
+
+      const response = await POST(
+        createRequest({
+          title: "Scoped",
+          projectId: "PROJ",
+          testCaseId: "42",
+        }),
+        params
+      );
+      expect(response.status).toBe(200);
+
+      const upsertArg = (baseDb.issue.upsert as any).mock.calls[0][0];
+      expect(upsertArg.where).toEqual({
+        externalId_integrationId: {
+          externalId: "acme/app#7",
+          integrationId: 1,
+        },
+      });
+      expect(upsertArg.create.externalId).toBe("acme/app#7");
+      expect(upsertArg.create.externalKey).toBe("#7");
+      expect(upsertArg.create.name).toBe("#7");
+    });
+
     it("persists tracker columns (key in name, externalKey/Url/Status, issue type) so it renders like a synced issue", async () => {
       mockAdapter.createIssue.mockResolvedValue({
         id: "ext-123",

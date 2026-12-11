@@ -243,10 +243,16 @@ describe("SyncService — synced parentId and requirement classification", () =>
     const { rawDb } = await import("@/lib/rawDb");
     const db = rawDb as any;
 
-    // First findFirst call = updateExistingIssue's own existing-row lookup;
-    // second = the parent-resolution lookup inside resolveSyncedParentId.
+    // First findFirst call = updateExistingIssue loading the row it was
+    // given; second = the parent-resolution lookup inside
+    // resolveSyncedParentId.
     mockIssueFindFirst
-      .mockResolvedValueOnce({ id: 42, projectId: 7, data: {} })
+      .mockResolvedValueOnce({
+        id: 42,
+        projectId: 7,
+        externalId: "ext-1",
+        data: {},
+      })
       .mockResolvedValueOnce({ id: 900, projectId: 7 });
 
     await (service as any).updateExistingIssue(
@@ -255,8 +261,13 @@ describe("SyncService — synced parentId and requirement classification", () =>
       makeIssueData({
         id: "ext-1",
         parent: { id: "10050", key: "DEMO-1" },
-      })
+      }),
+      42
     );
+    expect(mockIssueFindFirst.mock.calls[0][0].where).toEqual({
+      id: 42,
+      integrationId: 1,
+    });
 
     expect(mockIssueUpdate).toHaveBeenCalledTimes(1);
     expect(mockIssueUpdate.mock.calls[0][0].data.parentId).toBe(900);
@@ -265,7 +276,12 @@ describe("SyncService — synced parentId and requirement classification", () =>
     // must not fall back to any other source and leaves parentId untouched.
     vi.clearAllMocks();
     mockIssueFindFirst
-      .mockResolvedValueOnce({ id: 43, projectId: null, data: {} })
+      .mockResolvedValueOnce({
+        id: 43,
+        projectId: null,
+        externalId: "ext-2",
+        data: {},
+      })
       .mockResolvedValueOnce({ id: 901, projectId: 7 });
 
     await (service as any).updateExistingIssue(
@@ -274,7 +290,8 @@ describe("SyncService — synced parentId and requirement classification", () =>
       makeIssueData({
         id: "ext-2",
         parent: { id: "10051", key: "DEMO-3" },
-      })
+      }),
+      43
     );
 
     expect(mockIssueUpdate.mock.calls[0][0].data.parentId).toBeUndefined();
@@ -289,6 +306,7 @@ describe("SyncService — synced parentId and requirement classification", () =>
     mockIssueFindFirst.mockResolvedValueOnce({
       id: 44,
       projectId: 7,
+      externalId: "ext-detached",
       data: {},
       isRequirement: true,
       requirementDetachedAt: new Date("2026-08-01T00:00:00Z"),
@@ -297,7 +315,8 @@ describe("SyncService — synced parentId and requirement classification", () =>
     await (service as any).updateExistingIssue(
       db,
       1,
-      makeIssueData({ id: "ext-detached", priority: "High", status: "closed" })
+      makeIssueData({ id: "ext-detached", priority: "High", status: "closed" }),
+      44
     );
 
     expect(mockIssueUpdate).toHaveBeenCalledTimes(1);
@@ -522,7 +541,8 @@ describe("SyncService — synced parentId and requirement classification", () =>
     await (service as any).updateExistingIssue(
       db,
       1,
-      makeIssueData({ id: "ext-pinned-on-2", issueType: { id: "10002" } })
+      makeIssueData({ id: "ext-pinned-on-2", issueType: { id: "10002" } }),
+      557
     );
 
     expect(mockIssueUpdate).toHaveBeenCalledTimes(1);

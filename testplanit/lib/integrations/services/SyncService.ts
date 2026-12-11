@@ -21,6 +21,10 @@ import { AuthenticationService } from "../AuthenticationService";
 import { usesIntegrationCredentials } from "../authTypes";
 import { integrationManager } from "../IntegrationManager";
 import {
+  canonicalRepositoryIssueId,
+  hasRepositoryScopedIssueIds,
+} from "../repositoryIssueId";
+import {
   effectiveRequirementTypeIds,
   matchesRequirementDesignation,
   readRequirementTypeConfig,
@@ -560,13 +564,52 @@ function unlinkedIssueRefs(issue: {
   if (
     typeof data._github_owner === "string" &&
     typeof data._github_repo === "string" &&
-    issue.externalId
+    issue.externalId &&
+    /^\d+$/.test(issue.externalId)
   ) {
     add(`${data._github_owner}/${data._github_repo}#${issue.externalId}`);
   }
   add(issue.externalId);
   add(issue.externalKey);
   return refs;
+}
+
+/**
+ * The stored row a fetched issue belongs to. Trackers that number issues per
+ * repository match on the qualified id alone: their keys ("#12") repeat
+ * across the repositories of one integration. `requestedRef` finds a row
+ * still stored under the path it was asked for by, after its repository was
+ * renamed or the issue was moved.
+ */
+async function findSyncedIssue(
+  db: DbClient,
+  provider: string,
+  integrationId: number,
+  issueData: IssueData,
+  requestedRef?: string
+) {
+  if (!hasRepositoryScopedIssueIds(provider)) {
+    return db.issue.findFirst({
+      where: {
+        integrationId,
+        OR: [
+          { externalId: issueData.id },
+          { externalId: issueData.key },
+          { externalKey: issueData.key },
+          { externalKey: issueData.id },
+        ],
+      },
+    });
+  }
+  const stored = await db.issue.findFirst({
+    where: { integrationId, externalId: issueData.id },
+  });
+  if (stored) return stored;
+  const requested = canonicalRepositoryIssueId(requestedRef);
+  if (!requested || requested === issueData.id) return null;
+  return db.issue.findFirst({
+    where: { integrationId, externalId: requested },
+  });
 }
 
 export class SyncService {
@@ -1040,7 +1083,12 @@ export class SyncService {
 
                   const issueData = await adapter.syncIssue(issueIdentifier);
                   await issueCache.set(integrationId, issueData.id, issueData);
-                  await this.updateExistingIssue(db, integrationId, issueData);
+                  await this.updateExistingIssue(
+                    db,
+                    integrationId,
+                    issueData,
+                    localIssue.id
+                  );
                   projectSynced++;
                 } catch (error: any) {
                   errors.push(
@@ -1160,7 +1208,12 @@ export class SyncService {
               await issueCache.set(integrationId, issueData.id, issueData);
 
               // Update local database
-              await this.updateExistingIssue(db, integrationId, issueData);
+              await this.updateExistingIssue(
+                db,
+                integrationId,
+                issueData,
+                localIssue.id
+              );
               syncedCount++;
             } catch (error: any) {
               errors.push(
@@ -2106,26 +2159,20 @@ export class SyncService {
     const issueData = await adapter.syncIssue(issueIdForSync);
     await issueCache.set(integrationId, issueData.id, issueData);
 
-    // Find existing local issue. The lookup OR-set covers historical
-    // mismatches between externalId / externalKey storage conventions —
-    // matches `updateExistingIssue`'s behaviour exactly.
-    const existingIssue = await db.issue.findFirst({
-      where: {
-        integrationId,
-        OR: [
-          { externalId: issueData.id },
-          { externalId: issueData.key },
-          { externalKey: issueData.key },
-          { externalKey: issueData.id },
-        ],
-      },
-    });
+    const existingIssue = await findSyncedIssue(
+      db,
+      integration.provider,
+      integrationId,
+      issueData,
+      issueIdForSync
+    );
 
     if (existingIssue) {
       const issue = await this.updateExistingIssue(
         db,
         integrationId,
-        issueData
+        issueData,
+        existingIssue.id
       );
       // The row exists because some project imported it first. A second
       // project's import still has to attach the issue to that project,
@@ -2231,10 +2278,15 @@ export class SyncService {
     // Fall back to the legacy lookup path: find a stored Issue and harvest
     // owner/repo from its externalData or externalUrl. Used by manual sync
     // when the caller has only the bare issue number/key.
+    const issueNumber = externalIssueId.replace(/^#/, "");
     const storedIssue = await db.issue.findFirst({
       where: {
         integrationId,
-        OR: [{ externalId: externalIssueId }, { externalKey: externalIssueId }],
+        OR: [
+          { externalId: externalIssueId },
+          { externalKey: externalIssueId },
+          { externalKey: `#${issueNumber}` },
+        ],
       },
     });
 
@@ -2251,7 +2303,7 @@ export class SyncService {
 
     if ((!owner || !repo) && storedIssue?.externalUrl) {
       const urlMatch = storedIssue.externalUrl.match(
-        /github\.com\/([^/]+)\/([^/]+)\/issues/
+        /^https?:\/\/[^/]+\/([^/]+)\/([^/]+)\/(?:issues|pull)\/\d+/
       );
       if (urlMatch) {
         owner = urlMatch[1];
@@ -2266,7 +2318,6 @@ export class SyncService {
       );
     }
 
-    const issueNumber = externalIssueId.replace(/^#/, "");
     return `${owner}/${repo}#${issueNumber}`;
   }
 
@@ -2388,7 +2439,12 @@ export class SyncService {
           // issue, or another writer reconnected it meanwhile.
           if (reconnectedId == null) continue;
           await issueCache.set(integrationId, issueData.id, issueData);
-          await this.updateExistingIssue(db, integrationId, issueData);
+          await this.updateExistingIssue(
+            db,
+            integrationId,
+            issueData,
+            reconnectedId
+          );
           await syncIssueToElasticsearch(reconnectedId, db).catch(
             (error: any) => {
               console.error(
@@ -2638,46 +2694,28 @@ export class SyncService {
   private async updateExistingIssue(
     db: DbClient,
     integrationId: number,
-    issueData: IssueData
+    issueData: IssueData,
+    existingIssueId: number
   ): Promise<IssueRefreshOutcome> {
-    // Try to find the issue by externalId or externalKey
-    // This handles cases where the database might store either the ID or key
     const existingIssue = await db.issue.findFirst({
-      where: {
-        integrationId,
-        OR: [
-          { externalId: issueData.id },
-          { externalId: issueData.key },
-          { externalKey: issueData.key },
-          { externalKey: issueData.id },
-        ],
-      },
+      where: { id: existingIssueId, integrationId },
     });
 
     if (!existingIssue) {
-      // Debug: Let's see if there are any issues with this key at all
-      const _anyIssueWithKey = await db.issue.findFirst({
-        where: {
-          OR: [
-            { externalId: issueData.id },
-            { externalId: issueData.key },
-            { externalKey: issueData.key },
-            { externalKey: issueData.id },
-            { name: issueData.key },
-          ],
-        },
-        select: {
-          id: true,
-          integrationId: true,
-          externalId: true,
-          externalKey: true,
-          name: true,
-        },
-      });
-
       throw new Error(
         `Issue ${issueData.key || issueData.id} not found in local database. Issues must be created through the UI before they can be synced.`
       );
+    }
+
+    // A second row of this integration can already hold the fetched id (a
+    // duplicate of the same tracker issue). This row then keeps its own id.
+    let externalIdTaken = false;
+    if (existingIssue.externalId !== issueData.id) {
+      const holder = await db.issue.findFirst({
+        where: { integrationId, externalId: issueData.id },
+        select: { id: true },
+      });
+      externalIdTaken = holder != null && holder.id !== existingIssue.id;
     }
 
     // Merge so manual-link writers (jira-link-service writes jiraKey/jiraId/
@@ -2745,6 +2783,7 @@ export class SyncService {
     // released to local ownership the poll keeps only the mirror columns
     // fresh, never the five locally-owned ones.
     const updateData: Record<string, unknown> = { ...issuePayload };
+    if (externalIdTaken) delete updateData.externalId;
     if (isDetachedRequirement(existingIssue)) {
       for (const field of LOCKED_ISSUE_FIELDS) {
         delete updateData[field];

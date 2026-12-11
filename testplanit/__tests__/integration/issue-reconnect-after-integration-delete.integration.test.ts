@@ -55,7 +55,7 @@ function trackerIssue(
   overrides: Record<string, unknown> = {}
 ) {
   return {
-    id: String(number),
+    id: `${STAMP}/${repo}#${number}`,
     key: `${STAMP}/${repo}#${number}`,
     title: `${STAMP} ${repo} ${number} from the tracker`,
     description: "tracker description",
@@ -246,9 +246,33 @@ describeIntegration(
         expect.objectContaining({
           id: original.id,
           integrationId: second,
-          externalId: "12",
+          externalId: `${STAMP}/app#12`,
           title: "as the tracker has it now",
           projectId: projectAId,
+        }),
+      ]);
+    });
+
+    it("reconnects a record stored under the bare number, and only for its own repository", async () => {
+      const issue = trackerIssue("app", 14);
+      const leftover = await createLeftover({ ...issue, id: "14" }, null);
+
+      const integration = await createIntegration("bare-number");
+      const other = await importIssue(
+        integration,
+        projectAId,
+        trackerIssue("docs", 14)
+      );
+      const again = await importIssue(integration, projectAId, issue);
+
+      expect(other.created).toBe(true);
+      expect(other.id).not.toBe(leftover.id);
+      expect(again).toMatchObject({ id: leftover.id, created: false });
+      expect(await recordsFor(issueUrl("app", 14))).toEqual([
+        expect.objectContaining({
+          id: leftover.id,
+          integrationId: integration,
+          externalId: `${STAMP}/app#14`,
         }),
       ]);
     });

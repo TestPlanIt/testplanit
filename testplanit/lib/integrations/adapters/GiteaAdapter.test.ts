@@ -269,6 +269,27 @@ describe("GiteaAdapter", () => {
       expect(result.project).toEqual({ id: "testowner/testrepo" });
     });
 
+    it("ids and keys an issue by the path Gitea reports, whatever case it was asked in", async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () =>
+          Promise.resolve({
+            ...mockGiteaIssue,
+            repository: { full_name: "TestOwner/TestRepo" },
+          }),
+      });
+
+      const result = await adapter.getIssue("testowner/testrepo#7");
+
+      expect(result.id).toBe("testowner/testrepo#7");
+      expect(result.key).toBe("TestOwner/TestRepo#7");
+      expect(result.project).toEqual({ id: "TestOwner/TestRepo" });
+      expect(result.customFields).toMatchObject({
+        _gitea_owner: "TestOwner",
+        _gitea_repo: "TestRepo",
+      });
+    });
+
     it("should map key as owner/repo#number", async () => {
       mockFetch.mockResolvedValueOnce({
         ok: true,
@@ -277,7 +298,7 @@ describe("GiteaAdapter", () => {
 
       const result = await adapter.getIssue("testowner/testrepo#7");
       expect(result.key).toBe("testowner/testrepo#7");
-      expect(result.id).toBe("7");
+      expect(result.id).toBe("testowner/testrepo#7");
     });
 
     it("maps label names and their colours", async () => {
@@ -1445,7 +1466,7 @@ describe("GiteaAdapter", () => {
       expect(result.issues.map((issue) => issue.key)).toEqual([
         "testowner/testrepo#1",
       ]);
-      expect(result.issues[0].id).toBe("1");
+      expect(result.issues[0].id).toBe("testowner/testrepo#1");
       expect(result.hasMore).toBe(false);
       expect(result.nextPageToken).toBeUndefined();
       expect(calls).toContain(
@@ -1494,7 +1515,9 @@ describe("GiteaAdapter", () => {
       );
 
       expect(first).toEqual({ issues: [], hasMore: true, nextPageToken: "2" });
-      expect(second.issues.map((issue) => issue.id)).toEqual(["3"]);
+      expect(second.issues.map((issue) => issue.id)).toEqual([
+        "testowner/testrepo#3",
+      ]);
       expect(second.hasMore).toBe(false);
       expect(calls.filter((call) => call.includes("/issues?"))).toEqual([
         "GET /api/v1/repos/testowner/testrepo/issues?type=issues&state=all&milestones=Sprint+12&limit=2&page=1",

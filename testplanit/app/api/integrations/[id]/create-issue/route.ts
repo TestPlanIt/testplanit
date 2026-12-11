@@ -27,6 +27,7 @@ import {
 } from "~/lib/integrations/errors";
 import { upsertLinkedIssueShell } from "~/lib/services/linkedIssueUpsert";
 import { EXTERNAL_PROJECT_NOT_LINKED_MESSAGE } from "~/lib/integrations/externalProjectScope";
+import { hasRepositoryScopedIssueIds } from "~/lib/integrations/repositoryIssueId";
 import {
   linkedExternalProjectNames,
   userHasProjectAccess,
@@ -746,13 +747,17 @@ async function handlePOST(
         } as JsonValue,
       };
 
+      const externalId = hasRepositoryScopedIssueIds(provider)
+        ? createdIssue.id
+        : createdIssue.key || createdIssue.id;
+
       // Use upsert to handle cases where the issue already exists
       const issue = await upsertLinkedIssueShell(baseDb, {
-        externalId: createdIssue.key || createdIssue.id,
+        externalId,
         integrationId: parseInt(integrationId),
         create: {
           ...trackerFields,
-          externalId: createdIssue.key || createdIssue.id,
+          externalId,
           integrationId: parseInt(integrationId),
           // Use the internal TestPlanIt project ID (from request or derived from linked entities)
           projectId: internalProjectId,

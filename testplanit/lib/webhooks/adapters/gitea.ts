@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { repositoryIssueId } from "~/lib/integrations/repositoryIssueId";
 import type { AdapterType } from "~/zenstack/models";
 import type {
   ParsedWebhookPayload,
@@ -120,7 +121,7 @@ export const giteaAdapter: WebhookAdapter = {
     return {
       externalKey: `${repo}#${num}`,
       externalSystem: "GITEA" satisfies AdapterType,
-      externalId: String(num),
+      externalId: repositoryIssueId(repo, num),
     };
   },
 

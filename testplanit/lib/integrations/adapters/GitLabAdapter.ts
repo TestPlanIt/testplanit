@@ -19,6 +19,11 @@ import {
   LinkedIssueRef,
   UpdateIssueData,
 } from "./IssueAdapter";
+import {
+  canonicalRepositoryIssueId,
+  parseRepositoryIssueId,
+  repositoryIssueId,
+} from "../repositoryIssueId";
 import { trackerFetch } from "../trackerFetch";
 
 const MAX_ATTACHMENT_DOWNLOAD_BYTES = 10 * 1024 * 1024;
@@ -588,7 +593,9 @@ export class GitLabAdapter extends BaseAdapter {
       return links
         .filter((link) => link?.iid != null)
         .map((link) => ({
-          id: String(link.iid),
+          id:
+            canonicalRepositoryIssueId(link.references?.full) ??
+            repositoryIssueId(projectPath, link.iid),
           key: link.references?.full ?? `${projectPath}#${link.iid}`,
           linkType: link.link_type ?? "relates_to",
           direction: link.link_type === "is_blocked_by" ? "inward" : "outward",
@@ -1064,8 +1071,12 @@ export class GitLabAdapter extends BaseAdapter {
     key_result: "Key Result",
   };
 
-  private mapGitLabIssue(issue: any, projectPath: string): IssueData {
+  private mapGitLabIssue(issue: any, requestedPath: string): IssueData {
     const iid = issue.iid;
+    // GitLab's own spelling of the path; the caller's may differ in case.
+    const projectPath =
+      parseRepositoryIssueId(issue.references?.full)?.repository ??
+      requestedPath;
     const key = `${projectPath}#${iid}`;
     // getIssueTypes returns the literal "issue"/"incident" strings as both
     // id and name — issueType.id must match those exactly for classification
@@ -1075,7 +1086,7 @@ export class GitLabAdapter extends BaseAdapter {
         ? issue.issue_type
         : "issue";
     return {
-      id: String(iid),
+      id: repositoryIssueId(projectPath, iid),
       key,
       title: issue.title ?? "",
       description: issue.description ?? undefined,

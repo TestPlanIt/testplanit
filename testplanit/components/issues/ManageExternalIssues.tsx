@@ -16,6 +16,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import type { ExternalIssueDetails } from "~/lib/integrations/issueDetails";
+import { canonicalRepositoryIssueId } from "~/lib/integrations/repositoryIssueId";
 import { Link } from "~/lib/navigation";
 import { IssueDescription } from "./IssueDescription";
 import { SearchIssuesDialog } from "./search-issues-dialog";
@@ -127,8 +128,12 @@ function LinkedIssueBadge({
       setIsLoading(true);
       setError(null);
 
+      const issueKey =
+        issue.externalId && canonicalRepositoryIssueId(issue.externalId)
+          ? issue.externalId
+          : issue.key;
       apiFetch(
-        `/api/integrations/issue-details?issueKey=${encodeURIComponent(issue.key)}&integrationId=${integrationId}`
+        `/api/integrations/issue-details?issueKey=${encodeURIComponent(issueKey)}&integrationId=${integrationId}`
       )
         .then(async (res) => {
           if (!res.ok) {
@@ -145,7 +150,14 @@ function LinkedIssueBadge({
           setIsLoading(false);
         });
     }
-  }, [isOpen, hasTrackerDetails, integrationId, issue.key, details]);
+  }, [
+    isOpen,
+    hasTrackerDetails,
+    integrationId,
+    issue.key,
+    issue.externalId,
+    details,
+  ]);
 
   const displayText =
     issue.summary && issue.summary !== issue.key

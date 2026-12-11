@@ -197,8 +197,8 @@ describe("SyncService — multi-project sync (65-03)", () => {
     // updateExistingIssue needs issue.findFirst for each — mock it
     const mockFindFirst = vi
       .fn()
-      .mockResolvedValueOnce({ id: "local-1" })
-      .mockResolvedValueOnce({ id: "local-2" });
+      .mockResolvedValueOnce({ id: "local-1", externalId: "1" })
+      .mockResolvedValueOnce({ id: "local-2", externalId: "2" });
     const mockIssueUpdate = vi.fn().mockResolvedValue({});
     vi.mocked(mockGetAdapter).mockResolvedValue({
       syncIssue: mockSyncIssue,

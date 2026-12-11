@@ -238,6 +238,20 @@ describe("resolveIssueKeys", () => {
     );
   });
 
+  it("also matches a repository-qualified key on the stored id, whatever case it was typed in", async () => {
+    issueFindFirst.mockResolvedValue({ id: 12 });
+
+    await resolveIssueKeys({ projectId: 1, keys: ["Acme/App#7"] });
+
+    expect(issueFindFirst.mock.calls[0][0].where.AND[1]).toEqual({
+      OR: [
+        { externalKey: "Acme/App#7" },
+        { externalId: "Acme/App#7" },
+        { externalId: "acme/app#7" },
+      ],
+    });
+  });
+
   it("reports a moved ticket when the refresh matched a row under another key", async () => {
     issueFindFirst.mockResolvedValue(null);
 

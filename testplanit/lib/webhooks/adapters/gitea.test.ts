@@ -193,7 +193,7 @@ describe("giteaAdapter — extractLinkedIssueRef and extractExternalStatus", () 
     expect(giteaAdapter.extractLinkedIssueRef(CANONICAL_PAYLOAD)).toEqual({
       externalKey: "acme/app#42",
       externalSystem: "GITEA",
-      externalId: "42",
+      externalId: "acme/app#42",
     });
   });
 

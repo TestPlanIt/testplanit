@@ -24,6 +24,7 @@ import {
   NO_ISSUE_TYPE,
   UpdateIssueData,
 } from "./IssueAdapter";
+import { repositoryIssueId } from "../repositoryIssueId";
 import { trackerFetch } from "../trackerFetch";
 
 /**
@@ -954,8 +955,9 @@ export class GitHubAdapter extends BaseAdapter {
       updatePayload.milestone = parseMilestoneNumber(data.milestone);
     }
 
+    const { owner, repo, issueNumber } = this.parseIssueRef(issueId);
     const response = await this.makeRequest<any>(
-      this.buildUrl(`/repos/{owner}/{repo}/issues/${issueId}`),
+      `${this.baseUrl}/repos/${owner}/${repo}/issues/${issueNumber}`,
       {
         method: "PATCH",
         body: JSON.stringify(updatePayload),
@@ -1263,8 +1265,9 @@ export class GitHubAdapter extends BaseAdapter {
   }
 
   protected async addComment(issueId: string, comment: string): Promise<void> {
+    const { owner, repo, issueNumber } = this.parseIssueRef(issueId);
     await this.makeRequest(
-      this.buildUrl(`/repos/{owner}/{repo}/issues/${issueId}/comments`),
+      `${this.baseUrl}/repos/${owner}/${repo}/issues/${issueNumber}/comments`,
       {
         method: "POST",
         body: JSON.stringify({ body: comment }),
@@ -2146,13 +2149,12 @@ export class GitHubAdapter extends BaseAdapter {
       (typeof linked.repository_url === "string" &&
         linked.repository_url.match(/\/repos\/([^/]+\/[^/]+)$/)?.[1]) ||
       repository;
-    const id = `${linkedRepository}#${linked.number}`;
     return {
-      id,
+      id: repositoryIssueId(linkedRepository, linked.number),
       key:
         linkedRepository.toLowerCase() === repository.toLowerCase()
           ? `#${linked.number}`
-          : id,
+          : `${linkedRepository}#${linked.number}`,
       linkType,
       direction,
     };
@@ -2233,7 +2235,7 @@ export class GitHubAdapter extends BaseAdapter {
     } else if (githubIssue.html_url) {
       // Format: https://github.com/owner/repo/issues/123
       const match = githubIssue.html_url.match(
-        /github\.com\/([^/]+)\/([^/]+)\/issues/
+        /^https?:\/\/[^/]+\/([^/]+)\/([^/]+)\/(?:issues|pull)\/\d+/
       );
       if (match) {
         owner = match[1];
@@ -2242,7 +2244,10 @@ export class GitHubAdapter extends BaseAdapter {
     }
 
     return {
-      id: githubIssue.number.toString(),
+      id:
+        owner && repo
+          ? repositoryIssueId(`${owner}/${repo}`, githubIssue.number)
+          : githubIssue.number.toString(),
       key: `#${githubIssue.number}`,
       title: githubIssue.title,
       description: githubIssue.body,

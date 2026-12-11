@@ -242,3 +242,18 @@ describe("gitlabAdapter.extractExternalStatus", () => {
     ).toBeNull();
   });
 });
+
+describe("gitlabAdapter.extractLinkedIssueRef", () => {
+  it("identifies the issue by its project path and number, the id in lower case", () => {
+    const issue = parsed("Issue Hook", {
+      ...issueUpdate({ title: { previous: "a", current: "b" } }),
+      project: { path_with_namespace: "TestPlanIt/Sample-App" },
+    });
+
+    expect(gitlabAdapter.extractLinkedIssueRef(issue)).toEqual({
+      externalKey: "TestPlanIt/Sample-App#5",
+      externalSystem: "GITLAB",
+      externalId: "testplanit/sample-app#5",
+    });
+  });
+});

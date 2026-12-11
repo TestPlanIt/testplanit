@@ -790,6 +790,13 @@ When creating issues from TestPlanIt:
 5. Use the **filter chips** below the search bar to narrow results to a specific project
 6. Select and link the issue
 
+### Issues From Several Repositories
+
+One GitHub, GitLab or Gitea integration can serve several repositories, and each repository numbers its issues from 1. TestPlanIt keeps an issue per repository, so issue 7 of `acme/app` and issue 7 of `acme/docs` are two records, each with its own links, status and sync.
+
+- GitLab and Gitea issues are named with their repository (`acme/app#7`). GitHub issues are named by number alone (`#7`); the issue's link leads to the repository it belongs to.
+- When a repository is renamed or moved, its issues follow it the next time each one syncs, as long as the tracker still answers under the old path. An issue that is imported under the new path before it has synced is created as a new record.
+
 ### Simple URL Integrations
 
 For projects using a Simple URL integration, the Add/Link flow is slightly different since there is no external API to search:

@@ -19,6 +19,7 @@ import {
   LinkedIssueRef,
   UpdateIssueData,
 } from "./IssueAdapter";
+import { repositoryIssueId } from "../repositoryIssueId";
 import { trackerFetch } from "../trackerFetch";
 
 const MAX_ATTACHMENT_DOWNLOAD_BYTES = 10 * 1024 * 1024;
@@ -452,8 +453,13 @@ export class GiteaAdapter extends BaseAdapter {
       }
       for (const linked of result.value) {
         if (linked?.number == null) continue;
-        const key = `${linked.repository?.full_name ?? `${owner}/${repo}`}#${linked.number}`;
-        refs.push({ id: key, key, linkType, direction });
+        const repository = linked.repository?.full_name ?? `${owner}/${repo}`;
+        refs.push({
+          id: repositoryIssueId(repository, linked.number),
+          key: `${repository}#${linked.number}`,
+          linkType,
+          direction,
+        });
       }
     };
     collect(dependencies, "depends on", "outward");
@@ -1011,11 +1017,21 @@ export class GiteaAdapter extends BaseAdapter {
     return "open";
   }
 
-  private mapGiteaIssue(issue: any, owner: string, repo: string): IssueData {
+  private mapGiteaIssue(
+    issue: any,
+    requestedOwner: string,
+    requestedRepo: string
+  ): IssueData {
     const number = issue.number;
+    // Gitea's own spelling of the path; the caller's may differ in case.
+    const [owner, repo] =
+      typeof issue.repository?.full_name === "string" &&
+      issue.repository.full_name.split("/").length === 2
+        ? issue.repository.full_name.split("/")
+        : [requestedOwner, requestedRepo];
     const key = `${owner}/${repo}#${number}`;
     return {
-      id: String(number),
+      id: repositoryIssueId(`${owner}/${repo}`, number),
       key,
       title: issue.title ?? "",
       description: issue.body ?? undefined,

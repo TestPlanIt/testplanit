@@ -223,6 +223,28 @@ describe("reconnectUnlinkedIssue", () => {
     });
   });
 
+  it("also looks for a record stored under the bare number of a repository-qualified id", async () => {
+    const db = makeReconnectDb({ id: 41 });
+
+    const id = await reconnectUnlinkedIssue(db, {
+      integrationId: 9,
+      externalId: "group/app#12",
+      externalKey: "Group/App#12",
+      externalUrl: URL_12,
+    });
+
+    expect(id).toBe(41);
+    const refs = ["group/app#12", "Group/App#12", "12", "#12"];
+    expect(db.issue.findFirst.mock.calls[0][0].where.OR).toEqual([
+      { externalId: { in: refs } },
+      { externalKey: { in: refs } },
+    ]);
+    expect(db.issue.updateMany).toHaveBeenCalledWith({
+      where: { id: 41, integrationId: null },
+      data: { integrationId: 9, externalId: "group/app#12" },
+    });
+  });
+
   it("keeps the search inside a project when one is given", async () => {
     const db = makeReconnectDb(null);
 

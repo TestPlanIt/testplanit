@@ -534,6 +534,28 @@ describe("GitLabAdapter", () => {
       });
     });
 
+    it("ids and keys an issue by the path GitLab reports, whatever case it was asked in", async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () =>
+          Promise.resolve({
+            ...mockGitLabIssue,
+            iid: 42,
+            references: { full: "TestGroup/TestRepo#42" },
+          }),
+      });
+
+      const result = await adapter.getIssue("testgroup/testrepo#42");
+
+      expect(result.id).toBe("testgroup/testrepo#42");
+      expect(result.key).toBe("TestGroup/TestRepo#42");
+      expect(result.project).toEqual({
+        id: "TestGroup/TestRepo",
+        key: "TestGroup/TestRepo",
+      });
+      expect(result.customFields?._gitlab_project).toBe("TestGroup/TestRepo");
+    });
+
     it("should map issueType from issue_type field", async () => {
       mockFetch.mockResolvedValueOnce({
         ok: true,
@@ -742,7 +764,10 @@ describe("GitLabAdapter", () => {
       expect(mockFetch.mock.calls[1][0]).toContain("issue_type=issue");
       expect(mockFetch.mock.calls[2][0]).toContain("issue_type=incident");
       // Concatenated in selection order, not re-sorted.
-      expect(result.issues.map((i) => i.id)).toEqual(["1", "2"]);
+      expect(result.issues.map((i) => i.id)).toEqual([
+        "testgroup/testrepo#1",
+        "testgroup/testrepo#2",
+      ]);
     });
 
     it("reports hasMore true when ANY selected type's page reported more", async () => {
@@ -1114,19 +1139,19 @@ describe("GitLabAdapter", () => {
       );
       expect(result).toEqual([
         {
-          id: "2",
+          id: "testgroup/testrepo#2",
           key: "testgroup/testrepo#2",
           linkType: "relates_to",
           direction: "outward",
         },
         {
-          id: "9",
+          id: "othergroup/other#9",
           key: "othergroup/other#9",
           linkType: "blocks",
           direction: "outward",
         },
         {
-          id: "4",
+          id: "testgroup/testrepo#4",
           key: "testgroup/testrepo#4",
           linkType: "is_blocked_by",
           direction: "inward",
@@ -1480,8 +1505,8 @@ describe("GitLabAdapter", () => {
         "https://gitlab.com/api/v4/projects/testgroup%2Ftestrepo/issues?milestone=Group+2027-Q1&state=all&scope=all&per_page=2&page=2"
       );
       expect(result.issues.map((issue) => [issue.id, issue.status])).toEqual([
-        ["4", "closed"],
-        ["2", "opened"],
+        ["testgroup/testrepo#4", "closed"],
+        ["testgroup/testrepo#2", "opened"],
       ]);
       expect(result.hasMore).toBe(true);
       expect(result.nextPageToken).toBe("3");
