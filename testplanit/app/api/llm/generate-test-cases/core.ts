@@ -20,6 +20,7 @@ import {
   buildSystemPrompt,
   buildUserPrompt,
   fetchExistingCasesContext,
+  optionFieldsOf,
   parseAndValidateTestCases,
   type GeneratedTestCase,
   type GenerationContext,
@@ -190,7 +191,9 @@ export async function generateTestCasesForProject(
               tenantId,
             },
           },
-          contextTokenBudget
+          contextTokenBudget,
+          "full",
+          { optionFields: optionFieldsOf(template) }
         )
       : [];
 

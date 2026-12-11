@@ -11,6 +11,8 @@ import {
   buildExpandSystemPrompt,
   buildExpandUserPrompt,
   fetchExistingCasesContext,
+  optionFieldsOf,
+  sanitizeExpandBatch,
   parseAndValidateTestCases,
   type GenerationContext,
   type IssueData,
@@ -68,6 +70,8 @@ async function handlePOST(req: NextRequest) {
     template: requestedTemplate,
     context,
     outline,
+    batch: requestedBatch,
+    batchIndex,
     autoGenerateTags,
     includeParameters,
     contextImagesId,
@@ -77,6 +81,11 @@ async function handlePOST(req: NextRequest) {
     template: TemplateData;
     context: GenerationContext;
     outline: TestCaseOutline;
+    // Every outline of this generation and the position of the one to
+    // write, so guidance that compares cases can be followed. Optional:
+    // without them the prompt names only the one case.
+    batch?: unknown;
+    batchIndex?: unknown;
     autoGenerateTags?: boolean;
     includeParameters?: boolean;
     // Server-side stash id from the outline response's enrichment envelope.
@@ -92,6 +101,7 @@ async function handlePOST(req: NextRequest) {
     );
   }
   const template = await withFieldGuidance(requestedTemplate);
+  const batch = sanitizeExpandBatch(requestedBatch, batchIndex);
 
   // Server-side admin gate on `includeParameters`. The wizard hides the
   // toggle for non-admins; a crafted request body must still be rejected
@@ -212,13 +222,17 @@ async function handlePOST(req: NextRequest) {
           },
           EXPAND_EXEMPLAR_TOKEN_BUDGET,
           "full",
-          { maxCases: EXPAND_EXEMPLAR_MAX_CASES }
+          {
+            maxCases: EXPAND_EXEMPLAR_MAX_CASES,
+            optionFields: optionFieldsOf(template),
+          }
         );
         const userPrompt = buildExpandUserPrompt(
           issue,
           outline,
           { ...context, existingTestCases: exemplars },
-          userPromptBase
+          userPromptBase,
+          batch
         );
 
         let maxTokens = resolvedPrompt.maxOutputTokens ?? 4096;

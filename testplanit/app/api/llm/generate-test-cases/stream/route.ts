@@ -24,6 +24,7 @@ import {
   buildSystemPrompt,
   buildUserPrompt,
   fetchExistingCasesContext,
+  optionFieldsOf,
   fetchLinkedIssuesContext,
   type GenerationContext,
   type IssueCaseLinkRef,
@@ -399,7 +400,9 @@ async function handlePOST(req: NextRequest) {
                     tenantId: getCurrentTenantId(),
                   },
                 },
-                caseContextBudget
+                caseContextBudget,
+                "full",
+                { optionFields: optionFieldsOf(template) }
               )
             : [];
 

@@ -271,6 +271,8 @@ The AI considers:
 - **Existing Test Cases**: Avoids duplication of current test scenarios in the folder
 - **Cases Already Linked to the Source Issue**: Test cases anywhere in the repository that are already linked to the issue you are generating from are included first, ahead of folder cases, so regenerating for an issue extends its coverage instead of repeating it. This applies to any connected issue source — and does not depend on a folder, so it is the context that carries surfaces where no folder is involved, such as the milestone issue list or the Jira panel. A case that is both linked to the issue and in the folder is only sent once.
 - **Related Test Cases Elsewhere in the Project**: When Elasticsearch is configured, test cases from other folders whose names and content resemble the source issue are included after the folder's own cases, as examples of the project's naming, step granularity, and expected-result style. Cases on the selected template rank first. Without Elasticsearch, the newest cases on the selected template stand in. This fills the gap when the destination folder is new or empty, which is common for the Jira panel's "Generated from Jira" folder and for folders that webhook actions draft into. In the two-phase flow (outline, then expand), a few of these cases are also shown in full while each test case's steps are written.
+- **Dropdown and Multi-Select Values of Example Cases**: Wherever existing cases are shown in full, each one lists the options it has in the selected template's Dropdown and Multi-Select fields (for example `Priority: Medium`), so the AI sees how the project sets those fields as well as how it writes steps. A value that is no longer one of the field's options is left out.
+- **The Other Cases in the Same Generation**: In the two-phase flow, each test case is written by its own request. That request lists the titles and summaries of every case being generated and says which one it is writing, so a field's guidance can compare cases ("the main path highest, edge cases lower").
 - **Project Domain**: Understands your application type and testing needs
 - **Template Structure**: Adapts content to fit your specific template fields
 - **Source Issue Comments**: The full comment thread on the selected issue is included alongside its title and description.
@@ -302,6 +304,8 @@ Use it to say what a field means and how to choose a value. For example, on a Ri
 - Guidance shapes what the AI writes. It does not change the field's type or its allowed options: a dropdown still receives one of its configured options.
 - The built-in **Priority** and **Description** fields come with guidance. Edit or clear it like any other.
 - A field without guidance is filled from its name, type and options alone.
+- The issue's priority is sent with the issue. An issue without one is sent as `PRIORITY: not set`, so guidance can say what to do in that case.
+- When the AI returns a value that matches none of a Dropdown's options, the field gets its default option. A Dropdown without a default option is left empty for you to set in review.
 
 ### Intelligent Tagging
 

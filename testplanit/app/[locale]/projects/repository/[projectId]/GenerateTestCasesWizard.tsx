@@ -1569,6 +1569,7 @@ export function GenerateTestCasesWizard({
     autoGenerateTags: boolean;
     includeParameters: boolean;
     contextImagesId?: string;
+    batch: { title: string; summary: string }[];
   } | null>(null);
   const [urlStreamingPageInfo, setUrlStreamingPageInfo] = useState<{
     current: number;
@@ -3328,6 +3329,13 @@ export function GenerateTestCasesWizard({
         autoGenerateTags,
         includeParameters,
         contextImagesId,
+        // Kept with the payload, not read from state: the first expand
+        // calls start before the outline state has updated, and a retry
+        // must see the same list.
+        batch: outlines.map((o: { title: string; summary: string }) => ({
+          title: o.title,
+          summary: o.summary,
+        })),
       };
       await Promise.all(
         outlines.map((outline: { title: string; summary: string }, i: number) =>
@@ -3640,6 +3648,8 @@ export function GenerateTestCasesWizard({
           template: payload.template,
           context: payload.context,
           outline,
+          batch: payload.batch,
+          batchIndex: i,
           autoGenerateTags: payload.autoGenerateTags,
           includeParameters: payload.includeParameters,
           ...(payload.contextImagesId

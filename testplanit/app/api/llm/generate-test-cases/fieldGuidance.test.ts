@@ -6,10 +6,19 @@ import { withFieldGuidance } from "./fieldGuidance";
 import type { TemplateData } from "./shared";
 
 function reader(
-  rows: Array<{ id: number; generationGuidance: string | null }>
+  rows: Array<{ id: number; generationGuidance: string | null }>,
+  defaults: Array<{ caseFieldId: number; fieldOption: { name: string } }> = []
 ) {
   const findMany = vi.fn().mockResolvedValue(rows);
-  return { db: { caseFields: { findMany } }, findMany };
+  const findDefaults = vi.fn().mockResolvedValue(defaults);
+  return {
+    db: {
+      caseFields: { findMany },
+      caseFieldAssignment: { findMany: findDefaults },
+    },
+    findMany,
+    findDefaults,
+  };
 }
 
 const template: TemplateData = {
@@ -74,6 +83,59 @@ describe("withFieldGuidance", () => {
     const { db } = reader([{ id: 10, generationGuidance: "Two sentences." }]);
     await withFieldGuidance(template, db);
     expect(template.fields[0]).not.toHaveProperty("guidance");
+  });
+
+  it("attaches the default option saved on a field", async () => {
+    const { db, findDefaults } = reader(
+      [],
+      [{ caseFieldId: 12, fieldOption: { name: "Low" } }]
+    );
+
+    const result = await withFieldGuidance(template, db);
+
+    expect(result.fields[1].defaultOption).toBe("Low");
+    expect(result.fields[0]).not.toHaveProperty("defaultOption");
+    // Only fields that carry options are looked up, and only live options.
+    expect(findDefaults).toHaveBeenCalledWith({
+      where: {
+        caseFieldId: { in: [12] },
+        fieldOption: { isDefault: true, isEnabled: true, isDeleted: false },
+      },
+      select: { caseFieldId: true, fieldOption: { select: { name: true } } },
+    });
+  });
+
+  it("discards a default option sent by the caller", async () => {
+    const sent: TemplateData = {
+      ...template,
+      fields: template.fields.map((f) => ({ ...f, defaultOption: "High" })),
+    };
+    const { db } = reader([]);
+
+    const result = await withFieldGuidance(sent, db);
+
+    expect(result.fields[0]).not.toHaveProperty("defaultOption");
+    expect(result.fields[1]).not.toHaveProperty("defaultOption");
+  });
+
+  it("leaves out a default that is not among the options the template carries", async () => {
+    const { db } = reader(
+      [],
+      [{ caseFieldId: 12, fieldOption: { name: "Medium" } }]
+    );
+
+    const result = await withFieldGuidance(template, db);
+
+    expect(result.fields[1]).not.toHaveProperty("defaultOption");
+  });
+
+  it("does not look for defaults when no field carries options", async () => {
+    const { db, findDefaults } = reader([]);
+    const textOnly = { ...template, fields: [template.fields[0]] };
+
+    await withFieldGuidance(textOnly, db);
+
+    expect(findDefaults).not.toHaveBeenCalled();
   });
 
   it("skips the lookup when the template has no fields", async () => {
