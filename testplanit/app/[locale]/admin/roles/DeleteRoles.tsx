@@ -37,9 +37,10 @@ export function DeleteRole({ role, open, onClose }: DeleteRoleProps) {
   const { mutateAsync: updateManyUser } =
     useClientQueries(schema).user.useUpdateMany();
 
-  const { data: defaultRole } = useClientQueries(schema).roles.useFindFirst({
-    where: { isDefault: true, isDeleted: false },
-  });
+  const { data: defaultRole, isLoading: isDefaultRoleLoading } =
+    useClientQueries(schema).roles.useFindFirst({
+      where: { isDefault: true, isDeleted: false },
+    });
 
   const form = useForm();
   const {
@@ -110,7 +111,7 @@ export function DeleteRole({ role, open, onClose }: DeleteRoleProps) {
                 {tCommon("cancel")}
               </AlertDialogCancel>
               <AlertDialogAction
-                disabled={isSubmitting}
+                disabled={isSubmitting || isDefaultRoleLoading}
                 onClick={onSubmit}
                 className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               >
