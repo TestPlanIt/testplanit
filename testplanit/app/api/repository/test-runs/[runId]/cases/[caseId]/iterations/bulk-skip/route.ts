@@ -10,6 +10,10 @@ import { auditedTransaction } from "~/lib/audit/auditedTransaction";
 import { withAuditContext } from "~/lib/auditContextWrappers";
 import { baseDb } from "~/lib/db";
 import {
+  sensitiveNamesByRunCase,
+  withSensitiveNames,
+} from "~/lib/services/sensitiveColumns";
+import {
   computeWorstOfStatus,
   type RollupStatus,
 } from "~/lib/services/iterationRollup";
@@ -24,7 +28,6 @@ import {
 import { authOptions } from "~/server/auth";
 import { withRequestRouting } from "~/lib/db/requestRouting";
 import { completionStamp } from "~/utils/untestedStatus";
-import { userCanReadSensitiveInProject } from "~/lib/services/sensitiveValuesAccess";
 
 /**
  * Phase 3 Wave 5 (Task 13) — Bulk-apply-status endpoint for parameterized
@@ -55,25 +58,6 @@ const bodySchema = z.object({
   statusId: z.number().int().positive(),
   reason: z.string().max(500).optional(),
 });
-
-/**
- * Resolves whether the authenticated user can see sensitive parameter
- * values on the bulk-skip audit payloads. Iteration values surface as run
- * results, so the gate is the `TestRunResultRestrictedFields`
- * ApplicationArea's `canReadSensitive` grant — matching the gates already
- * used by the iteration-matrix, iteration-values, submit-result, and
- * issue-body routes. System admins always pass.
- */
-async function resolveCanReadSensitive(
-  userId: string,
-  projectId: number
-): Promise<boolean> {
-  return userCanReadSensitiveInProject({
-    userId,
-    projectId,
-    area: "TestRunResultRestrictedFields",
-  });
-}
 
 function parseAuditSchema(value: unknown): ParameterSchemaEntry[] {
   if (!Array.isArray(value)) return [];
@@ -210,16 +194,18 @@ const handlePOST = withAuditContext(
       }
       const appliedStatusId = chosenStatus.id;
 
-      // Pull the snapshot's parameter schema once so audit metadata can be
-      // redacted against the viewer's permission.
+      // Pull the snapshot's parameter schema once so the audit metadata can
+      // mask the sensitive values.
       const snapshot = await db.testRunCaseDataSetSnapshot.findFirst({
         where: { testRunCaseId: caseId, isDeleted: false },
         select: { parametersJson: true },
       });
-      const auditSchema = parseAuditSchema(snapshot?.parametersJson);
-      const viewerCanReadSensitive = await resolveCanReadSensitive(
-        session.user.id,
-        runCase.testRun.projectId
+      const sensitive = (
+        await sensitiveNamesByRunCase(baseDb as never, [caseId])
+      ).get(caseId);
+      const auditSchema = withSensitiveNames(
+        parseAuditSchema(snapshot?.parametersJson),
+        sensitive ?? new Set()
       );
 
       // Carry executedById; the user is already validated by getEnhancedDb.
@@ -286,10 +272,12 @@ const handlePOST = withAuditContext(
           auditPayloads.push({
             iterationId: iter.id,
             rowIndex: iter.rowIndex,
+            // Masked whoever skipped: the entry is read later by people
+            // without the grant.
             redactedValues: redactValues(
               (iter.valuesJson as Record<string, unknown>) ?? {},
               auditSchema,
-              viewerCanReadSensitive
+              false
             ),
           });
         }

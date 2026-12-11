@@ -12,6 +12,10 @@ import {
   type ParameterSchemaEntry,
 } from "~/lib/services/parameterRedaction";
 import { buildIterationDeepLink } from "~/lib/services/iterationDeepLink";
+import {
+  sensitiveNamesByRunCase,
+  withSensitiveNames,
+} from "~/lib/services/sensitiveColumns";
 import { getAppUrl } from "~/lib/appUrl";
 
 // ── Type shapes ───────────────────────────────────────────────────────
@@ -208,8 +212,14 @@ export async function buildIterationIssueBody(
   );
 
   // 4. Redact values per the viewer permission (D-13).
+  const sensitive = trc
+    ? (await sensitiveNamesByRunCase(client as never, [trc.id])).get(trc.id)
+    : undefined;
   const paramSchema = parseParameterSchema(
-    trc?.dataSetSnapshot?.parametersJson
+    withSensitiveNames(
+      trc?.dataSetSnapshot?.parametersJson,
+      sensitive ?? new Set()
+    )
   );
   const rawValues = (iteration.valuesJson ?? {}) as Record<string, unknown>;
   const displayValues = redactValues(

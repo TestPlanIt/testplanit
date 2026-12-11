@@ -42,6 +42,7 @@
  */
 import type { DbClient } from "~/lib/zenstack";
 import { SYSTEM_ACTOR_ID } from "~/lib/auditContextConstants";
+import { withoutNeverAuditedColumns } from "~/lib/audit/neverAuditedColumns";
 import {
   ROLLUP_MAP,
   resolveTwoHop,
@@ -1064,7 +1065,11 @@ export async function pollDataChangeLogsOnce(
 
         for (const { row, entityType, entityId } of kept) {
           const changes = row.changed_cols
-            ? await humanize(cache, row.table, row.changed_cols)
+            ? await humanize(
+                cache,
+                row.table,
+                withoutNeverAuditedColumns(row.table, row.changed_cols)
+              )
             : {};
           const action = deriveAction(row);
           // The trigger injects the rollup FK (unchanged, old === new) on value-only child UPDATEs

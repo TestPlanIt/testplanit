@@ -1,4 +1,7 @@
-import type { JsonValue } from "@zenstackhq/orm";
+import {
+  sensitiveNamesByRunCase,
+  withSensitiveNames,
+} from "~/lib/services/sensitiveColumns";
 import type { TxClient } from "~/lib/zenstack";
 
 import { formatRecordKey, RECORD_TYPES } from "~/lib/recordKey";
@@ -7,10 +10,7 @@ import {
   getPerCaseIterationCounts,
   getTestRunSummary,
 } from "~/lib/services/testRunSummary";
-import {
-  redactValues,
-  type ParameterSchemaEntry,
-} from "~/lib/services/parameterRedaction";
+import { redactValues } from "~/lib/services/parameterRedaction";
 import { publishTestRunWakeUp } from "~/lib/live/publish";
 import { webhookEvents } from "~/lib/webhooks/events";
 import { completeExecutionsForRun } from "~/lib/execution/service";
@@ -86,32 +86,6 @@ function capValueBytes(
       }
     }
     out[k] = v;
-  }
-  return out;
-}
-
-/**
- * Coerce a Prisma `Json` parametersJson column into the narrow
- * ParameterSchemaEntry[] redaction shape.
- */
-function parseParameterSchema(
-  value: JsonValue | null | undefined
-): ParameterSchemaEntry[] {
-  if (!Array.isArray(value)) return [];
-  const out: ParameterSchemaEntry[] = [];
-  for (const entry of value) {
-    if (
-      entry &&
-      typeof entry === "object" &&
-      !Array.isArray(entry) &&
-      typeof (entry as Record<string, unknown>).name === "string"
-    ) {
-      const e = entry as Record<string, unknown>;
-      out.push({
-        name: String(e.name),
-        sensitive: e.sensitive === true,
-      });
-    }
   }
   return out;
 }
@@ -369,8 +343,17 @@ async function assemblePerCaseRedactedIterations(
       },
     },
   });
+  // What is sensitive for each run case now, not only when the run was
+  // created: a parameter flagged later is masked too.
+  const sensitive = await sensitiveNamesByRunCase(
+    tx as never,
+    snapshots.map((snap) => snap.testRunCaseId)
+  );
   return snapshots.map((snap) => {
-    const schema = parseParameterSchema(snap.parametersJson);
+    const schema = withSensitiveNames(
+      snap.parametersJson,
+      sensitive.get(snap.testRunCaseId) ?? new Set()
+    );
     return {
       testRunCaseId: snap.testRunCaseId,
       iterations: snap.iterations.map((iter) => {

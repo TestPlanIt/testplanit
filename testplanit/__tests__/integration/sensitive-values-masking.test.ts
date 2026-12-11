@@ -424,6 +424,310 @@ describeIntegration("sensitive dataset values (live DB)", () => {
     });
   });
 
+  describe("values cannot be found out by filtering, sorting or grouping on them", () => {
+    const startsWith = {
+      valuesJson: { path: "$.password", string_starts_with: "s3cret" },
+    };
+
+    it("refuses a filter on a dataset row's values", async () => {
+      await expect(
+        member.dataSetRow.count({ where: { id: ownedRowId, ...startsWith } })
+      ).rejects.toThrow(/sensitive|values/i);
+    });
+
+    it("refuses the same filter reached through a relation", async () => {
+      await expect(
+        member.dataSet.count({
+          where: { id: ownedDataSetId, rows: { some: startsWith } },
+        })
+      ).rejects.toThrow(/sensitive|values/i);
+    });
+
+    it("refuses a filter on a run's iteration values", async () => {
+      await expect(
+        member.testRunCaseIteration.findMany({
+          where: { id: iterationId, ...startsWith },
+          select: { id: true },
+        })
+      ).rejects.toThrow(/sensitive|values/i);
+    });
+
+    it("refuses sorting and grouping by the values", async () => {
+      await expect(
+        member.dataSetRow.findMany({
+          where: { dataSetId: ownedDataSetId },
+          orderBy: { valuesJson: "asc" },
+          select: { id: true },
+        })
+      ).rejects.toThrow(/sensitive|values/i);
+      await expect(
+        (member.dataSetRow as any).groupBy({
+          by: ["valuesJson"],
+          where: { dataSetId: ownedDataSetId },
+        })
+      ).rejects.toThrow(/sensitive|values/i);
+    });
+
+    it("allows the filter to a user who may read sensitive values where the query reaches", async () => {
+      expect(
+        await trusted.testRunCaseIteration.count({
+          where: { id: iterationId, ...startsWith },
+        })
+      ).toBe(1);
+      expect(
+        await trusted.testRunCaseIteration.count({
+          where: {
+            id: iterationId,
+            valuesJson: { path: "$.password", string_starts_with: "nope" },
+          },
+        })
+      ).toBe(0);
+    });
+
+    it("refuses that user a filter that reaches projects where they lack it", async () => {
+      // Nested under another model, the query can reach every project the
+      // user can open. A second project gives everyone the plain role.
+      const elsewhere = await raw.projects.create({
+        data: {
+          name: `${TAG}-elsewhere`,
+          createdBy: userIds[0],
+          defaultAccessType: "SPECIFIC_ROLE",
+          defaultRoleId: roleIds[0],
+        },
+      });
+      try {
+        const reader = await clientFor(userIds[1]);
+        await expect(
+          reader.dataSet.count({ where: { rows: { some: startsWith } } })
+        ).rejects.toThrow(/sensitive|values/i);
+      } finally {
+        await raw.projects.deleteMany({ where: { id: elsewhere.id } });
+      }
+    });
+
+    it("still lets a member filter on the other columns", async () => {
+      expect(
+        await member.dataSetRow.count({
+          where: { dataSetId: ownedDataSetId, label: "alice" },
+        })
+      ).toBe(1);
+    });
+  });
+
+  describe("a sensitive parameter's default value", () => {
+    const passwordParameter = () =>
+      raw.testCaseParameter.findFirstOrThrow({
+        where: { testCase: { projectId }, name: "password" },
+      });
+
+    it("is masked for a member without the grant, and shown with it", async () => {
+      const { id } = await passwordParameter();
+      await raw.testCaseParameter.update({
+        where: { id },
+        data: { defaultValue: "dflt-s3cret" },
+      });
+
+      expect(
+        (await member.testCaseParameter.findUniqueOrThrow({ where: { id } }))
+          .defaultValue
+      ).toBe(MASK);
+      // Selected alone, without the id or the flag.
+      expect(
+        await member.testCaseParameter.findMany({
+          where: { id },
+          select: { defaultValue: true },
+        })
+      ).toEqual([{ defaultValue: MASK }]);
+      expect(
+        (await trusted.testCaseParameter.findUniqueOrThrow({ where: { id } }))
+          .defaultValue
+      ).toBe("dflt-s3cret");
+    });
+
+    it("is not masked on a parameter that is not sensitive", async () => {
+      const username = await raw.testCaseParameter.findFirstOrThrow({
+        where: { testCase: { projectId }, name: "username" },
+      });
+      await raw.testCaseParameter.update({
+        where: { id: username.id },
+        data: { defaultValue: "guest" },
+      });
+
+      expect(
+        (
+          await member.testCaseParameter.findUniqueOrThrow({
+            where: { id: username.id },
+          })
+        ).defaultValue
+      ).toBe("guest");
+    });
+
+    it("keeps the stored default when the mask is sent back", async () => {
+      const { id } = await passwordParameter();
+
+      await member.testCaseParameter.update({
+        where: { id },
+        data: { description: "edited", defaultValue: MASK },
+      });
+
+      const stored = await raw.testCaseParameter.findUniqueOrThrow({
+        where: { id },
+      });
+      expect(stored.description).toBe("edited");
+      expect(stored.defaultValue).toBe("dflt-s3cret");
+    });
+
+    it("cannot be found out with a filter", async () => {
+      await expect(
+        member.testCaseParameter.count({
+          where: { defaultValue: { string_starts_with: "dflt" } },
+        })
+      ).rejects.toThrow(/sensitive|values/i);
+    });
+  });
+
+  describe("a flag set later, or on the dataset only", () => {
+    it("masks a parameter flagged after the run was created, in the run's snapshot and iterations", async () => {
+      const username = await raw.testCaseParameter.findFirstOrThrow({
+        where: { testCase: { projectId }, name: "username" },
+      });
+      await raw.testCaseParameter.update({
+        where: { id: username.id },
+        data: { sensitive: true },
+      });
+      try {
+        const iteration = await member.testRunCaseIteration.findUniqueOrThrow({
+          where: { id: iterationId },
+        });
+        expect(iteration.valuesJson).toEqual({
+          username: MASK,
+          password: MASK,
+        });
+        const snapshot =
+          await member.testRunCaseDataSetSnapshot.findUniqueOrThrow({
+            where: { id: snapshotId },
+          });
+        expect(
+          (snapshot.rowsJson as Array<{ valuesJson: unknown }>)[0].valuesJson
+        ).toEqual({ username: MASK, password: MASK });
+      } finally {
+        await raw.testCaseParameter.update({
+          where: { id: username.id },
+          data: { sensitive: false },
+        });
+      }
+    });
+
+    it("masks a column flagged in a later version in the earlier versions too", async () => {
+      const later = await raw.dataSetVersion.create({
+        data: {
+          dataSetId: sharedDataSetId,
+          version: 2,
+          parametersJson: [
+            { name: "account", type: "STRING", order: 0, sensitive: true },
+            { name: "token", type: "STRING", order: 1, sensitive: true },
+          ],
+          rowsJson: [],
+          rowCount: 0,
+          createdById: userIds[0],
+        },
+      });
+      try {
+        const first = await member.dataSetVersion.findUniqueOrThrow({
+          where: { id: sharedVersionId },
+        });
+        expect(
+          (first.rowsJson as Array<{ valuesJson: unknown }>)[0].valuesJson
+        ).toEqual({ account: MASK, token: MASK });
+      } finally {
+        await raw.dataSetVersion.delete({ where: { id: later.id } });
+      }
+    });
+
+    it("masks a shared dataset's sensitive column in a run, under the parameter it is mapped to", async () => {
+      const first = await raw.repositoryCases.findFirstOrThrow({
+        where: { projectId },
+      });
+      const mappedCase = await raw.repositoryCases.create({
+        data: {
+          projectId,
+          repositoryId: first.repositoryId,
+          folderId: first.folderId,
+          templateId: first.templateId,
+          stateId: first.stateId,
+          name: `${TAG}-mapped-case`,
+          creatorId: userIds[0],
+        },
+      });
+      // The case does not flag "secret"; only the dataset flags "token".
+      await raw.testCaseParameter.createMany({
+        data: [
+          { testCaseId: mappedCase.id, name: "user", type: "STRING", order: 0 },
+          {
+            testCaseId: mappedCase.id,
+            name: "secret",
+            type: "STRING",
+            order: 1,
+          },
+        ],
+      });
+      await raw.caseSharedDataSetAssignment.create({
+        data: {
+          caseId: mappedCase.id,
+          sharedDataSetId,
+          mappingJson: { account: "user", token: "secret" },
+          createdById: userIds[0],
+        },
+      });
+      const run = await raw.testRuns.findFirstOrThrow({ where: { projectId } });
+      const runCase = await raw.testRunCases.create({
+        data: { testRunId: run.id, repositoryCaseId: mappedCase.id, order: 1 },
+      });
+      const snapshot = await raw.testRunCaseDataSetSnapshot.create({
+        data: {
+          testRunCaseId: runCase.id,
+          sourceDataSetId: sharedDataSetId,
+          sourceDataSetName: "shared",
+          parametersJson: [
+            { name: "user", type: "STRING", sensitive: false },
+            { name: "secret", type: "STRING", sensitive: false },
+          ],
+          rowsJson: [
+            {
+              rowIndex: 0,
+              label: "svc",
+              valuesJson: { user: "svc-1", secret: "tok-123" },
+            },
+          ],
+        },
+      });
+      const iteration = await raw.testRunCaseIteration.create({
+        data: {
+          testRunCaseId: runCase.id,
+          rowIndex: 0,
+          label: "svc",
+          valuesJson: { user: "svc-1", secret: "tok-123" },
+          dataSetSnapshotId: snapshot.id,
+        },
+      });
+
+      expect(
+        (
+          await member.testRunCaseIteration.findUniqueOrThrow({
+            where: { id: iteration.id },
+          })
+        ).valuesJson
+      ).toEqual({ user: "svc-1", secret: MASK });
+      expect(
+        (
+          await trusted.testRunCaseIteration.findUniqueOrThrow({
+            where: { id: iteration.id },
+          })
+        ).valuesJson
+      ).toEqual({ user: "svc-1", secret: "tok-123" });
+    });
+  });
+
   describe("a member with the grant, and an administrator", () => {
     it("read the stored values", async () => {
       for (const reader of [trusted, admin]) {

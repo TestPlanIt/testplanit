@@ -1,6 +1,13 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+// The run-case lookup reads tables these fake clients do not have; the
+// snapshot's own flags are what these tests exercise.
+vi.mock("~/lib/services/sensitiveColumns", async (original) => ({
+  ...(await original<typeof import("~/lib/services/sensitiveColumns")>()),
+  sensitiveNamesByRunCase: vi.fn(async () => new Map()),
+}));
+
 // Add/Edit on Issues, which is asked for before an issue is created or a
 // link to one is written. `mayEdit` is what the user is taken to have.
 const issueAccess = vi.hoisted(() => ({ mayEdit: true }));

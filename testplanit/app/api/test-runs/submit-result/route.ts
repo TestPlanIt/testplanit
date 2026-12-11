@@ -9,6 +9,10 @@ import { updateAuditContext } from "~/lib/auditContext";
 import { auditedTransaction } from "~/lib/audit/auditedTransaction";
 import { withAuditContext } from "~/lib/auditContextWrappers";
 import { baseDb } from "~/lib/db";
+import {
+  sensitiveNamesByRunCase,
+  withSensitiveNames,
+} from "~/lib/services/sensitiveColumns";
 import { getCurrentTenantId } from "~/lib/multiTenantDb";
 import {
   findRefusedRestrictedResultField,
@@ -26,10 +30,7 @@ import {
   userCanMutateResults,
   isOutcomeFlip,
 } from "~/lib/services/resultGuards";
-import {
-  redactValues,
-  type ParameterSchemaEntry,
-} from "~/lib/services/parameterRedaction";
+import { redactValues } from "~/lib/services/parameterRedaction";
 import {
   computeWorstOfStatus,
   type RollupStatus,
@@ -67,7 +68,6 @@ import { syncRepositoryCaseToElasticsearch } from "~/services/repositoryCaseSync
 import { isAutomatedTestRunType } from "~/utils/testResultTypes";
 import { completionStamp } from "~/utils/untestedStatus";
 import { withRequestRouting } from "~/lib/db/requestRouting";
-import { userCanReadSensitiveInProject } from "~/lib/services/sensitiveValuesAccess";
 
 const submitResultSchema = z.object({
   testRunId: z.number().int().positive(),
@@ -116,55 +116,6 @@ class IterationNotFoundError extends Error {
     super(message);
     this.name = "IterationNotFoundError";
   }
-}
-
-/**
- * Resolves whether the authenticated user can see sensitive parameter
- * values on iteration audit payloads. Iteration values surface as run
- * results, so the gate is the `TestRunResultRestrictedFields`
- * ApplicationArea's `canReadSensitive` grant — matching the gates already
- * used by the iteration-matrix, iteration-values, and issue-body routes.
- * System admins always pass.
- */
-async function resolveCanReadSensitive(
-  userId: string,
-  projectId: number
-): Promise<boolean> {
-  return userCanReadSensitiveInProject({
-    userId,
-    projectId,
-    area: "TestRunResultRestrictedFields",
-  });
-}
-
-/**
- * Coerces the snapshot's `parametersJson` into the narrow
- * ParameterSchemaEntry[] shape consumed by `redactValues`. The snapshot
- * column is `Json` so we accept a few defensive shapes:
- *   - array of `{ name, sensitive }` (the materializer's normal output)
- *   - any non-array / null → empty schema (redactor passes values through
- *     unchanged when no entries are sensitive)
- */
-function parseParameterSchema(
-  value: JsonValue | null | undefined
-): ParameterSchemaEntry[] {
-  if (!Array.isArray(value)) return [];
-  const out: ParameterSchemaEntry[] = [];
-  for (const entry of value) {
-    if (
-      entry &&
-      typeof entry === "object" &&
-      !Array.isArray(entry) &&
-      typeof (entry as Record<string, unknown>).name === "string"
-    ) {
-      const e = entry as Record<string, unknown>;
-      out.push({
-        name: String(e.name),
-        sensitive: e.sensitive === true,
-      });
-    }
-  }
-  return out;
 }
 
 const handlePOST = withAuditContext(async (req: NextRequest) => {
@@ -463,19 +414,6 @@ const handlePOST = withAuditContext(async (req: NextRequest) => {
         ? {}
         : (input.evidence as JsonValue);
 
-    // Resolve `canReadSensitive` once per request — used at the audit
-    // boundary to redact iteration parameter values for viewers who lack the
-    // permission. Mirrors the `resolveCanReadSensitive` helper in
-    // `app/api/repository/cases/[caseId]/dataset/route.ts`: a single boolean
-    // covering the user across all RolePermission rows. Skipped entirely on
-    // the legacy (non-iteration) path to avoid an unnecessary DB hit.
-    const viewerCanReadSensitive: boolean = input.iterationId
-      ? await resolveCanReadSensitive(
-          authenticatedUserId,
-          runCase.testRun.projectId
-        )
-      : false;
-
     // HYBRID counts as manual here: a tester recording a result on a manual
     // case in a hybrid run must not flip that case to automated.
     const isAutomatedRun = isAutomatedTestRunType(runCase.testRun.testRunType);
@@ -679,26 +617,25 @@ const handlePOST = withAuditContext(async (req: NextRequest) => {
           where: { testRunCaseId: input.testRunCaseId },
           select: { parametersJson: true },
         });
-        const paramSchema = parseParameterSchema(snapshot?.parametersJson);
+        const sensitive = (
+          await sensitiveNamesByRunCase(tx as never, [input.testRunCaseId])
+        ).get(input.testRunCaseId);
+        const paramSchema = withSensitiveNames(
+          snapshot?.parametersJson,
+          sensitive ?? new Set()
+        );
         const iterValues = (iter.valuesJson ?? {}) as Record<string, unknown>;
         auditPayload = {
           iterationId: input.iterationId,
           rowIndex: iter.rowIndex,
-          redactedValues: redactValues(
-            iterValues,
-            paramSchema,
-            viewerCanReadSensitive
-          ),
+          // Masked whoever submitted: the entry is read later by people
+          // without the grant.
+          redactedValues: redactValues(iterValues, paramSchema, false),
           statusId: input.statusId,
           projectId: runCase.testRun.projectId,
         };
 
-        // INT-04 / D-13 — separately compute the webhook redaction with
-        // `viewerCanReadSensitive=false`. NEVER reuse `auditPayload.redactedValues`:
-        // the audit uses the SUBMITTING user's permission (potentially `true`)
-        // and reusing it would leak sensitive cleartext to webhook
-        // subscribers. The two redactions are computed independently from
-        // the same `iterValues + paramSchema` inputs.
+        // Webhook subscribers get the same masked values as the audit entry.
         const webhookRedactedValues = redactValues(
           iterValues,
           paramSchema,

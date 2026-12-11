@@ -229,10 +229,6 @@ describeIntegration("submit-result iteration branch (live DB)", () => {
       statusId: number;
       executedById: string;
       projectId: number;
-      // When true, the submitter has RESULTS.READ_SENSITIVE — drives the
-      // audit redaction's `viewerCanReadSensitive` flag. The webhook
-      // redaction is ALWAYS false regardless (D-13).
-      viewerCanReadSensitive?: boolean;
       // When true, the helper calls emitIterationResultRecorded inside
       // the same tx (mirrors the route's wiring). Default true so the
       // pre-existing tests' outbox-row presence is preserved.
@@ -243,7 +239,6 @@ describeIntegration("submit-result iteration branch (live DB)", () => {
     auditRedactedValues: Record<string, unknown> | null;
     webhookRedactedValues: Record<string, unknown> | null;
   }> {
-    const viewerCanReadSensitive = args.viewerCanReadSensitive === true;
     const emitWebhook = args.emitWebhook !== false;
 
     const createdResult = await tx.testRunResults.create({
@@ -359,11 +354,7 @@ describeIntegration("submit-result iteration branch (live DB)", () => {
       string,
       unknown
     >;
-    auditRedactedValues = redactValues(
-      iterValues,
-      paramSchema,
-      viewerCanReadSensitive
-    );
+    auditRedactedValues = redactValues(iterValues, paramSchema, false);
     webhookRedactedValues = redactValues(iterValues, paramSchema, false);
 
     if (emitWebhook) {
@@ -945,7 +936,7 @@ describeIntegration("submit-result iteration branch (live DB)", () => {
     });
   });
 
-  it("INT-04 D-13: webhookRedactedValues uses viewerCanReadSensitive=false even when submitter has READ_SENSITIVE — audit and webhook redactions diverge for sensitive params", async () => {
+  it("masks sensitive values in the audit entry and in the webhook payload, whoever submits", async () => {
     const { baseDb, materializeIterations } = await importDeps();
     await withRollback(baseDb, async (tx) => {
       const fx = await seedFixture(tx);
@@ -963,7 +954,7 @@ describeIntegration("submit-result iteration branch (live DB)", () => {
         password: "p1",
       });
 
-      // Submitter has READ_SENSITIVE — drives audit redaction's flag true.
+      // The submitter's own grant makes no difference to what is stored.
       const { auditRedactedValues, webhookRedactedValues } =
         await submitOneIterationResult(tx, {
           testRunId: fx.testRunId,
@@ -972,25 +963,18 @@ describeIntegration("submit-result iteration branch (live DB)", () => {
           statusId: passed.id,
           executedById: fx.creatorId,
           projectId: fx.projectId,
-          viewerCanReadSensitive: true,
           emitWebhook: true,
         });
 
-      // (a) Audit retains cleartext (viewer has the permission).
+      // The audit entry is read later by people without the grant.
       expect(auditRedactedValues).toMatchObject({
         username: "alice",
-        password: "p1",
+        password: "[REDACTED]",
       });
-      // (b) Webhook redacts sensitive param regardless of viewer permission.
       expect(webhookRedactedValues).toMatchObject({
         username: "alice",
         password: "[REDACTED]",
       });
-      // (c) The two structures differ for the sensitive key — proves
-      //     the redactions are computed independently.
-      expect(webhookRedactedValues!.password).not.toBe(
-        auditRedactedValues!.password
-      );
 
       // The outbox row stores the webhook (NOT audit) redaction.
       const outboxRows = await tx.webhookOutboxEvent.findMany({

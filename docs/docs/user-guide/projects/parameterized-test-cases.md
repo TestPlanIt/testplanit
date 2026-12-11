@@ -258,6 +258,15 @@ Sensitive parameter values are gated by the **Read Sensitive** flag on two role 
 
 Without the relevant grant, sensitive values render as `••••••` in the UI and `[REDACTED]` in the issue body and CSV exports. System admins bypass both gates. For the broader role permission model see the [Roles guide](../roles.md) and [Permissions overview](../permissions-guide.md).
 
+The same gates cover these places:
+
+- **Default values.** The default value of a sensitive parameter is masked like a dataset value, for a viewer without `Test Case Restricted Fields` → `canReadSensitive`. Saving the parameter with the mask in place keeps the stored default.
+- **Flags set after a run was created.** A value is masked in a run when its parameter is flagged sensitive now, even if it was not when the run was created.
+- **Shared datasets.** A column flagged sensitive in a shared dataset is masked in every run that uses it, under the parameter the column is mapped to, whether or not that parameter is flagged on the test case. Flagging a column also masks it in the dataset's earlier versions.
+- **Reserving rows.** Leasing a row through the [test data reservation API](../../test-data-reservation.md) returns the row's real values, so a dataset with sensitive columns can only be leased by a caller with `Test Case Restricted Fields` → `canReadSensitive` in the project.
+- **Audit log.** Audit entries never hold the values an iteration ran with or a parameter's default value as row changes. The entries written when a result is recorded on an iteration, iterations are skipped, or an iteration's values are changed hold the values with the sensitive ones masked, whoever made the change.
+- **API queries.** A query through the API that filters, sorts or groups on stored dataset values, iteration values or parameter default values is refused (`SENSITIVE_VALUE_FILTER`) unless the caller may read sensitive values in every project the query can reach.
+
 ### What "sensitive" actually means
 
 Marking a parameter sensitive masks its value in the UI and redacts it in exports + issue bodies. It is **not** an encryption-at-rest guarantee, and a determined user with access to the browser's DOM inspector or the underlying database can still read the value. The tradeoff is intentional: cleartext in memory keeps the testing UX simple (editing, copy-paste, comparison) while masking covers the everyday over-the-shoulder and "share my screen in a meeting" cases. Treat the flag as a UX-level signal, not a secrets manager. For real secrets — production credentials, API keys, payment card data — fetch from a secrets store at test execution time rather than embedding them in dataset rows.

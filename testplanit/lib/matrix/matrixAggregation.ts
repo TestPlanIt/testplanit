@@ -20,6 +20,10 @@
 
 import { type RawBuilder, sql } from "kysely";
 
+import {
+  sensitiveNamesByRunCase,
+  withSensitiveNames,
+} from "~/lib/services/sensitiveColumns";
 import type { DbClient, TxClient } from "~/lib/zenstack";
 
 import {
@@ -79,6 +83,7 @@ interface ConfigRow {
 
 interface SnapshotRow {
   case_id: number;
+  run_case_id: number;
   rows_json: unknown;
   parameters_json: unknown;
   created_at: Date;
@@ -271,6 +276,7 @@ async function fetchParamRowsByCaseId(
   const result = await sql<SnapshotRow>`
     SELECT
       trc."repositoryCaseId" AS case_id,
+      trc.id AS run_case_id,
       trcs."rowsJson" AS rows_json,
       trcs."parametersJson" AS parameters_json,
       tr."createdAt" AS created_at
@@ -286,12 +292,28 @@ async function fetchParamRowsByCaseId(
   `.execute(db.$qb);
   const rows = result.rows;
 
-  const out = new Map<number, ParamRowAxisItem[]>();
+  // First row per case == most recent run.
+  const newest = new Map<number, SnapshotRow>();
   for (const row of rows) {
     const caseId = Number(row.case_id);
-    if (out.has(caseId)) continue; // first row per case == most recent run
+    if (!newest.has(caseId)) newest.set(caseId, row);
+  }
+  // What is sensitive for each of those run cases now: a parameter flagged
+  // after the run was created is masked too.
+  const sensitive = viewerCanReadSensitive
+    ? new Map<number, Set<string>>()
+    : await sensitiveNamesByRunCase(
+        db as never,
+        [...newest.values()].map((row) => Number(row.run_case_id))
+      );
+
+  const out = new Map<number, ParamRowAxisItem[]>();
+  for (const [caseId, row] of newest) {
     const rawRows = (row.rows_json ?? []) as SnapshotRowShape[];
-    const parameters = (row.parameters_json ?? []) as ParameterSchemaEntry[];
+    const parameters: ParameterSchemaEntry[] = withSensitiveNames(
+      row.parameters_json,
+      sensitive.get(Number(row.run_case_id)) ?? new Set()
+    );
     if (rawRows.length === 0) {
       // Snapshot exists but has no rows -> non-parameterized case;
       // buildAxes will synthesize the (no parameters) sub-row when the

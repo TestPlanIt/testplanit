@@ -167,6 +167,25 @@ async function handlePOST(
 
     const rowSchema = buildRowSchemaFromParameters(enrichedParams);
 
+    // A cell that is not one of a lookup dataset's values is reported
+    // without the list of values: the validator's own message names every
+    // allowed value, and those are rows the caller may not be able to read.
+    const lookupBacked = new Set(
+      enrichedParams
+        .filter((p) => Array.isArray(p.lookupAllowedValues))
+        .map((p) => p.name)
+    );
+    const reportable = (issues: readonly { path: PropertyKey[] }[]) =>
+      issues.map((issue) =>
+        lookupBacked.has(String(issue.path[0]))
+          ? {
+              code: "invalid_value",
+              path: issue.path,
+              message: "Not one of the lookup dataset's values",
+            }
+          : issue
+      );
+
     // Validate every row BEFORE the transaction.
     const errors: { rowIndex: number; issues: unknown[] }[] = [];
     const validatedRows: Record<string, unknown>[] = [];
@@ -179,7 +198,7 @@ async function handlePOST(
       }
       const result = rowSchema.safeParse(mapped);
       if (!result.success) {
-        errors.push({ rowIndex: idx, issues: result.error.issues });
+        errors.push({ rowIndex: idx, issues: reportable(result.error.issues) });
       } else {
         validatedRows.push(result.data as Record<string, unknown>);
       }

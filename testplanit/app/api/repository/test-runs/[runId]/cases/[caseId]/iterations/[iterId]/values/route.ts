@@ -9,6 +9,10 @@ import { auditedTransaction } from "~/lib/audit/auditedTransaction";
 import { withAuditContext } from "~/lib/auditContextWrappers";
 import { baseDb } from "~/lib/db";
 import {
+  sensitiveNamesByRunCase,
+  withSensitiveNames,
+} from "~/lib/services/sensitiveColumns";
+import {
   buildIterationOverrideSchema,
   type OverrideParameterSchemaEntry,
 } from "~/lib/schemas/iterationOverrideSchema";
@@ -266,7 +270,15 @@ const handlePATCH = withAuditContext(
       });
 
       // Post-commit audit emission. Best-effort — never block the response.
-      const auditSchema = toAuditSchema(paramSchema);
+      // Sensitive values are masked in the audit entry whoever made the
+      // change: the entry is read later by people without the grant.
+      const sensitive = (
+        await sensitiveNamesByRunCase(baseDb as never, [caseId])
+      ).get(caseId);
+      const auditSchema = withSensitiveNames(
+        toAuditSchema(paramSchema),
+        sensitive ?? new Set()
+      );
       captureAuditEvent({
         action: "ITERATION_VALUES_OVERRIDDEN",
         entityType: "TestRunCaseIteration",
@@ -275,12 +287,8 @@ const handlePATCH = withAuditContext(
         userId: session.user.id,
         metadata: {
           rowIndex: iteration.rowIndex,
-          before: redactValues(
-            snapshotRow,
-            auditSchema,
-            viewerCanReadSensitive
-          ),
-          after: redactValues(afterValues, auditSchema, viewerCanReadSensitive),
+          before: redactValues(snapshotRow, auditSchema, false),
+          after: redactValues(afterValues, auditSchema, false),
           testRunCaseId: caseId,
           testRunId: runId,
         },

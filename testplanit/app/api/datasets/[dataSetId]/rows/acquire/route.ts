@@ -13,6 +13,8 @@ import {
   mintLeaseToken,
   resolveLeaseApiUser,
 } from "~/lib/services/datasetLease";
+import { sensitiveColumnsByDataSet } from "~/lib/services/sensitiveColumns";
+import { userCanReadSensitiveInProject } from "~/lib/services/sensitiveValuesAccess";
 import { emitDatasetRowAcquired } from "~/lib/webhooks/event-emitters/datasetLeaseEvents";
 import { withRequestRouting } from "~/lib/db/requestRouting";
 
@@ -23,13 +25,17 @@ import { withRequestRouting } from "~/lib/db/requestRouting";
  * (pool) so parallel CI jobs never provision the same external fixture. The
  * caller authenticates with a browser session OR a Bearer API token (the
  * orchestration path). Authorization = the dataset is readable through the
- * caller's policy client (== project member). The claim itself runs as raw
+ * caller's policy client (== project member). A lease hands out the row's
+ * real values, so a dataset with sensitive columns is leased only to a caller
+ * who may read sensitive values in its project (Read Sensitive on Test Case
+ * Restricted Fields, or a system administrator). The claim itself runs as raw
  * SQL on the base client (`FOR UPDATE SKIP LOCKED`) inside a transaction so
  * the `dataset.row.acquired` outbox row commits atomically with it.
  *
  * Responses:
  *   200 { acquired: true, row: {...incl valuesJson}, leaseToken, leaseExpiresAt }
  *   200 { acquired: false, row: null }   — pool exhausted (CI polls/backs off)
+ *   403 — the dataset has sensitive columns the caller may not read
  *   404 — dataset missing/deleted/not a member
  */
 
@@ -88,6 +94,30 @@ const handlePOST = withAuditContext(
         return NextResponse.json(
           { error: "Dataset not found" },
           { status: 404 }
+        );
+      }
+
+      // Checked before a row is claimed: a refused caller takes nothing
+      // from the pool.
+      const sensitiveColumns = (
+        await sensitiveColumnsByDataSet(baseDb as never, [dataSetId])
+      ).get(dataSetId);
+      if (
+        sensitiveColumns &&
+        sensitiveColumns.size > 0 &&
+        !(await userCanReadSensitiveInProject({
+          userId: auth.user.userId,
+          projectId: dataset.projectId,
+          area: "TestCaseRestrictedFields",
+        }))
+      ) {
+        return NextResponse.json(
+          {
+            error:
+              "This dataset has sensitive columns. Leasing a row needs the Read Sensitive permission on Test Case Restricted Fields in its project.",
+            code: "SENSITIVE_VALUES_NOT_PERMITTED",
+          },
+          { status: 403 }
         );
       }
 

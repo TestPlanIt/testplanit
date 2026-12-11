@@ -82,6 +82,10 @@ import {
   type ModelApiWriteRejection,
 } from "~/lib/modelApiWriteGate";
 import {
+  SENSITIVE_VALUE_FILTER_CODE,
+  SENSITIVE_VALUE_FILTER_MESSAGE,
+} from "~/lib/services/parameterRedaction";
+import {
   emitCaseCreated,
   emitCaseDeleted,
   emitCaseFieldValueChanged,
@@ -1309,6 +1313,21 @@ async function handleRequest(
 
     // Clone the response to add headers (NextResponse is immutable)
     const responseBody = await response.clone().text();
+
+    // A query that filtered, sorted or grouped on stored dataset values was
+    // refused by the masking plugin: answer with its code, on a status the
+    // ingress leaves alone.
+    if (!response.ok && responseBody.includes(SENSITIVE_VALUE_FILTER_MESSAGE)) {
+      return NextResponse.json(
+        {
+          error: {
+            code: SENSITIVE_VALUE_FILTER_CODE,
+            message: SENSITIVE_VALUE_FILTER_MESSAGE,
+          },
+        },
+        { status: 422 }
+      );
+    }
 
     // Remap certain HTTP status codes to prevent nginx ingress from intercepting
     // API error responses. The ingress controller's `custom-http-errors` setting

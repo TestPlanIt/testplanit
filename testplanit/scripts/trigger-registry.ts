@@ -100,7 +100,12 @@ export const TRIGGER_REGISTRY: TriggerConfig[] = [
     table: "Steps",
     denylist: ["createdAt", "updatedAt", "step", "expectedResult"],
   }, // step/expectedResult are TipTap
-  { table: "TestCaseParameter", denylist: ["createdAt", "updatedAt"] },
+  // A sensitive parameter's default value is a value like any other in its
+  // dataset, and a trigger cannot tell which parameters are sensitive.
+  {
+    table: "TestCaseParameter",
+    denylist: ["createdAt", "updatedAt", "defaultValue"],
+  },
 
   // Cases <-> Tags/Issue explicit join tables (composite (caseId,X) PK → pkCol 'caseId')
   { table: "RepositoryCaseTag", pkCol: "caseId", denylist: [] },
@@ -163,7 +168,13 @@ export const TRIGGER_REGISTRY: TriggerConfig[] = [
   },
   { table: "TestRunResults", denylist: ["createdAt", "updatedAt"] },
   { table: "TestRunStepResults", denylist: ["createdAt", "updatedAt"] },
-  { table: "TestRunCaseIteration", denylist: ["createdAt", "updatedAt"] },
+  // The values an iteration ran with can be sensitive, and a trigger cannot
+  // tell which are: none are copied. A change of values is audited by the
+  // route that makes it, with the sensitive ones masked.
+  {
+    table: "TestRunCaseIteration",
+    denylist: ["createdAt", "updatedAt", "valuesJson"],
+  },
   // Shared 3-way value table: a result field value belongs to a test-run result, a session result,
   // OR a case. Capture all three owner FKs (+ fieldId) so correlation can roll it up to the right
   // owner even on a value-only update. (The rollup FK testRunResultsId is added from ROLLUP_MAP.)

@@ -1,6 +1,11 @@
 import type { JsonValue } from "@zenstackhq/orm";
 import type { TxClient } from "~/lib/zenstack";
 
+import {
+  parameterNamesOfColumns,
+  sensitiveColumnsByDataSet,
+  sensitiveNames,
+} from "~/lib/services/sensitiveColumns";
 import { applyMapping } from "~/lib/utils/datasetMapping";
 
 // Re-export the pure mapping helpers for ergonomic server-side usage. The
@@ -258,6 +263,9 @@ export async function materializeForOneCase(
   };
 
   let resolvedSource: ResolvedSource | null = null;
+  // Parameters that take their values from a sensitive column of a shared
+  // dataset: sensitive in the run whatever the test case's own flag says.
+  let sensitiveFromSource: string[] = [];
 
   if (ownerDataset) {
     resolvedSource = {
@@ -295,12 +303,12 @@ export async function materializeForOneCase(
       const targetVersion = assignment.pinnedVersionId
         ? await tx.dataSetVersion.findUnique({
             where: { id: assignment.pinnedVersionId },
-            select: { id: true, rowsJson: true },
+            select: { id: true, rowsJson: true, parametersJson: true },
           })
         : await tx.dataSetVersion.findFirst({
             where: { dataSetId: assignment.sharedDataSetId },
             orderBy: { version: "desc" },
-            select: { id: true, rowsJson: true },
+            select: { id: true, rowsJson: true, parametersJson: true },
           });
 
       if (targetVersion) {
@@ -308,6 +316,17 @@ export async function materializeForOneCase(
           string,
           string
         >;
+        sensitiveFromSource = parameterNamesOfColumns(
+          new Set([
+            ...((
+              await sensitiveColumnsByDataSet(tx as never, [
+                assignment.sharedDataSetId,
+              ])
+            ).get(assignment.sharedDataSetId) ?? []),
+            ...sensitiveNames(targetVersion.parametersJson),
+          ]),
+          mapping
+        );
         const versionRows = (targetVersion.rowsJson ?? []) as Array<unknown>;
         const mappedRows: ResolvedSourceRow[] = versionRows.map((row, idx) => {
           // DataSetVersion.rowsJson can store either the augmented snapshot
@@ -359,7 +378,11 @@ export async function materializeForOneCase(
       sourceDataSetId: resolvedSource?.id ?? null,
       sourceDataSetName: resolvedSource?.name ?? "(no dataset)",
       sourceVersionId: resolvedSource?.pinnedVersionId ?? null,
-      parametersJson: parameters as unknown as JsonValue,
+      parametersJson: parameters.map((parameter) =>
+        sensitiveFromSource.includes(parameter.name)
+          ? { ...parameter, sensitive: true }
+          : parameter
+      ) as unknown as JsonValue,
       rowsJson: snapshotRows as unknown as JsonValue,
     },
     select: { id: true },
