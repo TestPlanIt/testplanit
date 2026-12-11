@@ -249,6 +249,54 @@ const processor = async (job: Job<MultiTenantSyncJobData>) =>
           throw error;
         }
 
+      case "reconnect-unlinked-issues":
+        try {
+          if (!jobData.projectId) {
+            throw new Error("Project ID is required to reconnect issues");
+          }
+
+          const result = await syncService.performUnlinkedIssueReconnect(
+            jobData.integrationId,
+            Number(jobData.projectId),
+            job,
+            serviceOptions
+          );
+
+          captureAuditEvent({
+            action: "BULK_UPDATE",
+            entityType: "Issue",
+            entityId: `reconnect-${jobData.integrationId}-${Date.now()}`,
+            entityName: `Issue Reconnect`,
+            userId: jobData.userId,
+            projectId: Number(jobData.projectId),
+            tenantId: jobData.tenantId,
+            metadata: {
+              source: "sync-worker:reconnect",
+              integrationId: jobData.integrationId,
+              checkedCount: result.checked,
+              reconnectedCount: result.reconnected,
+              skippedCount: result.skipped,
+              errorCount: result.errors.length,
+              jobId: job.id,
+            },
+          }).catch(() => {});
+
+          if (result.errors.length > 0) {
+            console.warn(
+              `Reconnect completed with ${result.errors.length} errors:`,
+              result.errors
+            );
+          }
+
+          console.log(
+            `Reconnected ${result.reconnected} of ${result.checked} unlinked issues checked`
+          );
+          return result;
+        } catch (error) {
+          console.error("Failed to reconnect unlinked issues:", error);
+          throw error;
+        }
+
       case "sync-milestones":
         try {
           if (!jobData.projectId) {

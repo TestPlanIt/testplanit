@@ -1530,6 +1530,7 @@
           }
         },
         "integrationAssigned": "Integracja przypisana pomyślnie",
+        "integrationAssignedReconnecting": "{count, plural, one {Jedno zagadnienie bez integracji jest sprawdzane względem tego śledzika i zostanie ponownie połączone, jeśli będzie zgodne.} few {# zagadnienia bez integracji są sprawdzane względem tego śledzika i zostaną ponownie połączone tam, gdzie będą zgodne.} many {# zagadnień bez integracji jest sprawdzanych względem tego śledzika i zostaną ponownie połączone tam, gdzie będą zgodne.} other {# zagadnień bez integracji są sprawdzane względem tego śledzika i zostaną ponownie połączone tam, gdzie będą zgodne.}}",
         "integrationAssignError": "Nie udało się przypisać integracji problemu do projektu",
         "integrationRemoved": "Integracja została pomyślnie usunięta",
         "integrationRemoveError": "Nie udało się usunąć integracji problemu z projektu",
@@ -6853,8 +6854,8 @@
         "warningTitle": "Ta akcja spowoduje:",
         "warning1": "Trwale usuń konfigurację integracji problemu i poświadczenia",
         "warning2": "Odłącz wszystkie tokeny uwierzytelniania użytkownika na potrzeby tej integracji problemu",
-        "warning3": "Zachowaj wszystkie powiązane problemy w bazie danych (problemy staną się niepowiązane)",
-        "warning4": "Wymagaj najpierw usunięcia integracji problemu ze wszystkich projektów"
+        "warning3": "Zachowaj jego zagadnienia i zsynchronizowane kamienie milowe oraz ich linki do przypadków testowych, przebiegów i wyników, ale pozostaw je bez integracji. Ponownie łączą się, gdy ten sam śledzik zostanie połączony ponownie za pomocą nowej integracji.",
+        "warning4": "Usuń go z każdego projektu, który go używa, wraz z ustawieniami każdego projektu dla niego. Te ustawienia nie są przywracane, gdy śledzik zostanie połączony ponownie."
       },
       "deleteSuccess": "Usunięto integrację problemu",
       "deleteSuccessDescription": "Integracja problemu została pomyślnie usunięta",

@@ -1,24 +1,28 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { mockGetServerSession, mockUserHasAreaPermission, db } = vi.hoisted(
-  () => ({
-    mockGetServerSession: vi.fn(),
-    mockUserHasAreaPermission: vi.fn(),
-    db: {
-      projects: { findUnique: vi.fn(), findFirst: vi.fn() },
-      integration: { findFirst: vi.fn() },
-      projectIntegration: {
-        findFirst: vi.fn(),
-        findMany: vi.fn(),
-        updateMany: vi.fn(),
-        update: vi.fn(),
-        create: vi.fn(),
-      },
-      webhookConfig: { deleteMany: vi.fn() },
+const {
+  mockGetServerSession,
+  mockUserHasAreaPermission,
+  mockQueueUnlinkedIssueReconnect,
+  db,
+} = vi.hoisted(() => ({
+  mockGetServerSession: vi.fn(),
+  mockUserHasAreaPermission: vi.fn(),
+  mockQueueUnlinkedIssueReconnect: vi.fn(),
+  db: {
+    projects: { findUnique: vi.fn(), findFirst: vi.fn() },
+    integration: { findFirst: vi.fn() },
+    projectIntegration: {
+      findFirst: vi.fn(),
+      findMany: vi.fn(),
+      updateMany: vi.fn(),
+      update: vi.fn(),
+      create: vi.fn(),
     },
-  })
-);
+    webhookConfig: { deleteMany: vi.fn() },
+  },
+}));
 
 vi.mock("next-auth", () => ({
   getServerSession: (...args: any[]) => mockGetServerSession(...args),
@@ -30,6 +34,12 @@ vi.mock("~/lib/auditContextWrappers", () => ({
 vi.mock("~/lib/db", () => ({ baseDb: db }));
 vi.mock("~/lib/services/areaPermission", () => ({
   userHasAreaPermission: (...args: any[]) => mockUserHasAreaPermission(...args),
+}));
+vi.mock("~/lib/integrations/services/SyncService", () => ({
+  syncService: {
+    queueUnlinkedIssueReconnect: (...args: any[]) =>
+      mockQueueUnlinkedIssueReconnect(...args),
+  },
 }));
 
 import { POST } from "./route";
@@ -57,6 +67,10 @@ describe("POST /api/projects/[projectId]/integrations", () => {
     db.projectIntegration.updateMany.mockResolvedValue({ count: 0 });
     db.projectIntegration.create.mockResolvedValue({ id: "pi-1" });
     db.webhookConfig.deleteMany.mockResolvedValue({ count: 0 });
+    mockQueueUnlinkedIssueReconnect.mockResolvedValue({
+      jobId: null,
+      unlinkedIssueCount: 0,
+    });
   });
 
   it("returns 401 without a session", async () => {
@@ -91,5 +105,33 @@ describe("POST /api/projects/[projectId]/integrations", () => {
     const res = await POST(makeRequest({ integrationId: 8 }), params);
     expect(res.status).toBe(403);
     expect(db.projectIntegration.create).not.toHaveBeenCalled();
+  });
+  it("queues a check of the project's unlinked issues and reports how many", async () => {
+    mockQueueUnlinkedIssueReconnect.mockResolvedValue({
+      jobId: "job-1",
+      unlinkedIssueCount: 12,
+    });
+
+    const res = await POST(makeRequest({ integrationId: 8 }), params);
+
+    expect(res.status).toBe(200);
+    expect((await res.json()).unlinkedIssueCount).toBe(12);
+    expect(mockQueueUnlinkedIssueReconnect).toHaveBeenCalledWith(
+      "user-1",
+      8,
+      3,
+      { dbClient: db }
+    );
+  });
+
+  it("still assigns the tracker when the check cannot be queued", async () => {
+    mockQueueUnlinkedIssueReconnect.mockRejectedValue(new Error("no queue"));
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const res = await POST(makeRequest({ integrationId: 8 }), params);
+
+    expect(res.status).toBe(200);
+    expect((await res.json()).unlinkedIssueCount).toBe(0);
+    logged.mockRestore();
   });
 });

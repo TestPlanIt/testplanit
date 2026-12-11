@@ -1530,6 +1530,7 @@
           }
         },
         "integrationAssigned": "Intégration attribuée avec succès",
+        "integrationAssignedReconnecting": "{count, plural, one {Un problème restant sans intégration est en cours de vérification par rapport à ce suivi et sera reconnecté s'il correspond.} other {# problèmes restants sans intégration sont en cours de vérification par rapport à ce suivi et seront reconnectés là où ils correspondent.}}",
         "integrationAssignError": "Échec de l'attribution de l'intégration du problème au projet",
         "integrationRemoved": "Intégration supprimée avec succès",
         "integrationRemoveError": "Impossible de supprimer l'intégration du problème du projet",
@@ -6853,8 +6854,8 @@
         "warningTitle": "Cette action aura pour effet de :",
         "warning1": "Supprimer définitivement la configuration et les identifiants d'intégration du problème",
         "warning2": "Déconnectez tous les jetons d'authentification utilisateur pour cette intégration.",
-        "warning3": "Conserver tous les problèmes liés dans la base de données (les problèmes sont déconnectés)",
-        "warning4": "Il faut d'abord supprimer l'intégration du problème de tous les projets."
+        "warning3": "Conservez ses problèmes et jalons synchronisés, avec leurs liens vers les cas de test, les exécutions et les résultats, mais laissez-les sans intégration. Ils se reconnectent lorsque le même suivi est connecté à nouveau via une nouvelle intégration.",
+        "warning4": "Supprimez-le de chaque projet qui l'utilise, ainsi que les paramètres de chaque projet pour celui-ci. Ces paramètres ne sont pas restaurés lorsque le suivi est connecté à nouveau."
       },
       "deleteSuccess": "Problème d'intégration supprimé",
       "deleteSuccessDescription": "Le problème d'intégration a été résolu avec succès.",

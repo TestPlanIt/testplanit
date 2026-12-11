@@ -20,6 +20,8 @@
  * one outside the reviewed allowlist.
  */
 
+import { issueInProjectWhere } from "~/lib/issues/projectMembershipWhere";
+import { isUniqueConstraintError } from "~/lib/utils/errors";
 import type { TxClient } from "~/lib/zenstack";
 
 type IssueUpsertArgs = Parameters<TxClient["issue"]["upsert"]>[0];
@@ -68,6 +70,125 @@ export function isDetachedRequirement(row: LockableRow): boolean {
   return row.isRequirement === true && row.requirementDetachedAt != null;
 }
 
+interface ReconnectUnlinkedIssueArgs {
+  integrationId: number;
+  /** The id this integration files the issue under: the upsert key. */
+  externalId: string;
+  externalKey?: unknown;
+  externalUrl?: unknown;
+  /** Only consider records this project can see. */
+  projectId?: number;
+}
+
+/**
+ * Deleting an integration leaves its issues in place with no integration,
+ * still holding their external id, key and URL, and still linked to cases,
+ * runs and results. When an integration is added again for the same tracker
+ * it has a new id, so the `[externalId, integrationId]` key no longer finds
+ * those records and every writer would create a second one for the same
+ * tracker issue.
+ *
+ * Call this when that key finds nothing. It looks for a record with no
+ * integration whose URL is exactly `externalUrl` and whose id or key is one
+ * of the two given, and attaches it to `integrationId` under `externalId`,
+ * so the caller's upsert lands on it. The URL is what tells trackers and
+ * repositories apart: several providers number issues per repository, and
+ * the id column has held the key for some writers.
+ *
+ * Returns the id of the reconnected record, or null when there was none or
+ * another writer got there first.
+ */
+export async function reconnectUnlinkedIssue(
+  db: TxClient,
+  args: ReconnectUnlinkedIssueArgs
+): Promise<number | null> {
+  const { integrationId, externalId, externalKey, externalUrl, projectId } =
+    args;
+  if (typeof externalUrl !== "string" || externalUrl === "") return null;
+  if (
+    typeof db.issue?.findFirst !== "function" ||
+    typeof db.issue?.updateMany !== "function"
+  ) {
+    return null;
+  }
+  const refs = [externalId];
+  if (
+    typeof externalKey === "string" &&
+    externalKey !== "" &&
+    externalKey !== externalId
+  ) {
+    refs.push(externalKey);
+  }
+
+  // A record that is not in the Trash wins over one that is; reconnecting a
+  // deleted one leaves the caller's upsert to treat it as it would have
+  // before the integration was deleted.
+  const candidate = await db.issue.findFirst({
+    where: {
+      integrationId: null,
+      externalUrl,
+      OR: [{ externalId: { in: refs } }, { externalKey: { in: refs } }],
+      ...(projectId != null ? issueInProjectWhere(projectId) : {}),
+    },
+    orderBy: [{ isDeleted: "asc" }, { id: "asc" }],
+    select: { id: true },
+  });
+  if (!candidate) return null;
+
+  try {
+    const { count } = await db.issue.updateMany({
+      where: { id: candidate.id, integrationId: null },
+      data: { integrationId, externalId },
+    });
+    return count > 0 ? candidate.id : null;
+  } catch (error) {
+    if (isUniqueConstraintError(error)) return null;
+    throw error;
+  }
+}
+
+/**
+ * The reconnect arguments carried by an `issue.upsert` request to the model
+ * API, which is how the issue pickers in the browser write: keyed on
+ * `externalId_integrationId`, with the URL and the project in `create`.
+ * Null for anything else. The project is required so the caller can check
+ * the actor may write issues there and keep the search inside it.
+ */
+export function issueUpsertReconnectArgs(
+  model: string,
+  operation: string,
+  body: unknown
+): (ReconnectUnlinkedIssueArgs & { projectId: number }) | null {
+  if (model !== "issue" || operation !== "upsert") return null;
+  const args = asRecord(body);
+  const key = asRecord(asRecord(args?.where)?.externalId_integrationId);
+  const create = asRecord(args?.create);
+  if (!key || !create) return null;
+  const projectId =
+    create.projectId ?? asRecord(asRecord(create.project)?.connect)?.id;
+  if (
+    typeof key.externalId !== "string" ||
+    typeof key.integrationId !== "number" ||
+    typeof projectId !== "number" ||
+    typeof create.externalUrl !== "string"
+  ) {
+    return null;
+  }
+  return {
+    integrationId: key.integrationId,
+    externalId: key.externalId,
+    externalKey: create.externalKey,
+    externalUrl: create.externalUrl,
+    projectId,
+  };
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
 interface UpsertLinkedIssueShellArgs {
   externalId: string;
   integrationId: number;
@@ -88,7 +209,7 @@ export async function upsertLinkedIssueShell(
   // `MilestoneSyncService._upsertMilestoneShell`: some db clients/mocks
   // (and any injected transaction client) expose `issue.upsert` but omit
   // `findUnique` — absence reads as "not found" rather than throwing.
-  const existing =
+  const findExisting = async () =>
     typeof db.issue?.findUnique === "function"
       ? await db.issue.findUnique({
           where,
@@ -100,6 +221,16 @@ export async function upsertLinkedIssueShell(
           },
         })
       : null;
+  let existing = await findExisting();
+  if (!existing) {
+    const reconnectedId = await reconnectUnlinkedIssue(db, {
+      integrationId,
+      externalId,
+      externalKey: create.externalKey,
+      externalUrl: create.externalUrl,
+    });
+    if (reconnectedId != null) existing = await findExisting();
+  }
 
   // Only the update branch is ever stripped — a fresh create has no prior
   // state to protect, and the caller's create payload is the row's own

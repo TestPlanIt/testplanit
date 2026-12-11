@@ -1530,6 +1530,7 @@
           }
         },
         "integrationAssigned": "Integration assigned successfully",
+        "integrationAssignedReconnecting": "{count, plural, one {One issue left without an integration is being checked against this tracker and will be reconnected if it matches.} other {# issues left without an integration are being checked against this tracker and will be reconnected where they match.}}",
         "integrationAssignError": "Failed to assign issue integration to project",
         "integrationRemoved": "Integration removed successfully",
         "integrationRemoveError": "Failed to remove issue integration from project",
@@ -6853,8 +6854,8 @@
         "warningTitle": "This action will:",
         "warning1": "Permanently remove the issue integration configuration and credentials",
         "warning2": "Disconnect all user authentication tokens for this issue integration",
-        "warning3": "Preserve all linked issues in the database (issues become unlinked)",
-        "warning4": "Require removing the issue integration from all projects first"
+        "warning3": "Keep its issues and synced milestones, with their links to test cases, runs and results, but leave them without an integration. They reconnect when the same tracker is connected again through a new integration.",
+        "warning4": "Remove it from every project that uses it, along with each project's settings for it. These settings are not restored when the tracker is connected again."
       },
       "deleteSuccess": "Issue Integration Deleted",
       "deleteSuccessDescription": "The issue integration has been removed successfully",

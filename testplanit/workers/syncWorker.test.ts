@@ -5,12 +5,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mockPerformSync = vi.fn();
 const mockPerformIssueRefresh = vi.fn();
 const mockPerformProjectImport = vi.fn();
+const mockPerformUnlinkedIssueReconnect = vi.fn();
 
 vi.mock("../lib/integrations/services/SyncService", () => ({
   syncService: {
     performSync: (...args: any[]) => mockPerformSync(...args),
     performIssueRefresh: (...args: any[]) => mockPerformIssueRefresh(...args),
     performProjectImport: (...args: any[]) => mockPerformProjectImport(...args),
+    performUnlinkedIssueReconnect: (...args: any[]) =>
+      mockPerformUnlinkedIssueReconnect(...args),
   },
   SyncJobData: {},
 }));
@@ -310,6 +313,64 @@ describe("SyncWorker", () => {
           }),
         })
       );
+    });
+  });
+
+  describe("reconnect-unlinked-issues job", () => {
+    const dbClient = {};
+
+    beforeEach(() => {
+      mockGetDbClientForJob.mockReturnValue(dbClient);
+    });
+
+    function reconnectJob(data: Record<string, unknown>) {
+      return {
+        id: "job-9",
+        name: "reconnect-unlinked-issues",
+        data: { userId: "user-1", integrationId: 5, action: "sync", ...data },
+        updateProgress: vi.fn(),
+      } as unknown as Job;
+    }
+
+    it("checks the project's unlinked issues against the integration and audits the outcome", async () => {
+      const outcome = { checked: 6, reconnected: 4, skipped: 1, errors: [] };
+      mockPerformUnlinkedIssueReconnect.mockResolvedValue(outcome);
+      const { processor } = await import("./syncWorker");
+      const job = reconnectJob({ projectId: "42" });
+
+      expect(await processor(job)).toEqual(outcome);
+
+      expect(mockPerformUnlinkedIssueReconnect).toHaveBeenCalledWith(
+        5,
+        42,
+        job,
+        { dbClient }
+      );
+      expect(mockCaptureAuditEvent).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: "BULK_UPDATE",
+          entityType: "Issue",
+          userId: "user-1",
+          projectId: 42,
+          metadata: expect.objectContaining({
+            source: "sync-worker:reconnect",
+            integrationId: 5,
+            checkedCount: 6,
+            reconnectedCount: 4,
+            skippedCount: 1,
+            errorCount: 0,
+          }),
+        })
+      );
+    });
+
+    it("refuses a job that names no project", async () => {
+      const { processor } = await import("./syncWorker");
+
+      await expect(processor(reconnectJob({}))).rejects.toThrow(
+        "Project ID is required to reconnect issues"
+      );
+      expect(mockPerformUnlinkedIssueReconnect).not.toHaveBeenCalled();
     });
   });
 

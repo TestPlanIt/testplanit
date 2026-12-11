@@ -1530,6 +1530,7 @@
           }
         },
         "integrationAssigned": "Integratie succesvol toegewezen",
+        "integrationAssignedReconnecting": "{count, plural, one {Eén issue zonder integratie wordt gecontroleerd tegen deze tracker en wordt opnieuw verbonden als deze overeenkomt.} other {# issues zonder integratie worden gecontroleerd tegen deze tracker en worden opnieuw verbonden waar zij overeenkomen.}}",
         "integrationAssignError": "Het is niet gelukt om de probleemintegratie aan het project toe te wijzen",
         "integrationRemoved": "Integratie succesvol verwijderd",
         "integrationRemoveError": "Het is niet gelukt om de probleemintegratie uit het project te verwijderen",
@@ -6853,8 +6854,8 @@
         "warningTitle": "Deze actie zal:",
         "warning1": "Verwijder permanent de configuratie en referenties van de probleemintegratie",
         "warning2": "Koppel alle gebruikersauthenticatietokens los voor deze probleemintegratie",
-        "warning3": "Behoud alle gekoppelde problemen in de database (problemen worden ontkoppeld)",
-        "warning4": "Vereist dat eerst de probleemintegratie uit alle projecten wordt verwijderd"
+        "warning3": "Houd de issues en gesynchroniseerde mijlpalen met hun koppelingen naar testcases, uitvoeringen en resultaten, maar laat ze zonder integratie. Ze verbinden opnieuw wanneer dezelfde tracker weer wordt verbonden via een nieuwe integratie.",
+        "warning4": "Verwijder het uit elk project dat het gebruikt, samen met de instellingen van elk project daarvoor. Deze instellingen worden niet hersteld wanneer de tracker opnieuw wordt verbonden."
       },
       "deleteSuccess": "Integratieprobleem verwijderd",
       "deleteSuccessDescription": "De probleemintegratie is succesvol verwijderd",

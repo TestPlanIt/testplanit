@@ -1530,6 +1530,7 @@
           }
         },
         "integrationAssigned": "整合任務已成功分配",
+        "integrationAssignedReconnecting": "{count, plural, one {一個未整合的議題正在針對此追蹤器進行檢查，如果符合將被重新連接。} other {# 個未整合的議題正在針對此追蹤器進行檢查，將在符合處重新連接。}}",
         "integrationAssignError": "未能將問題整合分配給項目",
         "integrationRemoved": "整合已成功移除",
         "integrationRemoveError": "未能從專案中移除問題集成",
@@ -6853,8 +6854,8 @@
         "warningTitle": "此操作將：",
         "warning1": "永久刪除問題整合配置和憑證",
         "warning2": "斷開此問題整合的所有使用者身份驗證令牌",
-        "warning3": "保留資料庫中所有已連結的問題（問題將取消連結）。",
-        "warning4": "首先需要從所有專案中移除該問題整合。"
+        "warning3": "保留其議題和已同步的里程碑及其與測試案例、執行和結果的連結，但使其沒有整合。當通過新的整合再次連接相同的追蹤器時，它們會重新連接。",
+        "warning4": "從使用它的每個專案中移除它，以及每個專案的相關設定。當再次連接追蹤器時，這些設定不會被還原。"
       },
       "deleteSuccess": "問題整合已刪除",
       "deleteSuccessDescription": "問題整合已成功移除。",

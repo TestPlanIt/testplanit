@@ -1530,6 +1530,7 @@
           }
         },
         "integrationAssigned": "Quá trình tích hợp được thực hiện thành công.",
+        "integrationAssignedReconnecting": "{count, plural, one {Một vấn đề không có tích hợp đang được kiểm tra với trình theo dõi này và sẽ được kết nối lại nếu nó khớp.} other {# vấn đề không có tích hợp đang được kiểm tra với trình theo dõi này và sẽ được kết nối lại nơi chúng khớp.}}",
         "integrationAssignError": "Không thể gán việc tích hợp vấn đề cho dự án.",
         "integrationRemoved": "Quá trình tích hợp đã được gỡ bỏ thành công.",
         "integrationRemoveError": "Không thể xóa sự cố tích hợp khỏi dự án.",
@@ -6853,8 +6854,8 @@
         "warningTitle": "Hành động này sẽ:",
         "warning1": "Xóa vĩnh viễn cấu hình tích hợp sự cố và thông tin đăng nhập",
         "warning2": "Ngắt kết nối tất cả các mã thông báo xác thực người dùng cho việc tích hợp sự cố này.",
-        "warning3": "Giữ nguyên tất cả các vấn đề được liên kết trong cơ sở dữ liệu (các vấn đề sẽ bị hủy liên kết).",
-        "warning4": "Trước tiên, cần loại bỏ sự cố tích hợp khỏi tất cả các dự án."
+        "warning3": "Giữ các vấn đề của nó và mốc tiến độ được đồng bộ hóa, kèm theo các liên kết của chúng đến các trường hợp kiểm tra, lần chạy và kết quả, nhưng để chúng mà không có tích hợp. Chúng kết nối lại khi cùng một trình theo dõi được kết nối lại thông qua một tích hợp mới.",
+        "warning4": "Xóa nó khỏi mọi dự án sử dụng nó, cùng với các cài đặt của từng dự án cho nó. Các cài đặt này không được khôi phục khi trình theo dõi được kết nối lại."
       },
       "deleteSuccess": "Sự cố tích hợp đã bị xóa",
       "deleteSuccessDescription": "Sự cố tích hợp đã được khắc phục thành công.",

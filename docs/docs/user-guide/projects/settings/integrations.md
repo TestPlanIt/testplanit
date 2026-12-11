@@ -34,6 +34,8 @@ The **Available Issue Integrations** card shows a card per integration. The acti
 - **Assign** — activate an integration for this project. If one is already active, you'll confirm the switch first.
 - **Remove** — deactivate the active integration.
 
+If the project has issues left without an integration because their integration was deleted, assigning an integration for the same tracker reconnects them. See [Connecting the Same Tracker Again](../../integrations.md#connecting-the-same-tracker-again).
+
 :::warning
 **Switching to a different provider, removing the integration, or removing its last linked project removes the project's inbound webhook.** An inbound webhook is locked to one provider's payload format, so it can't survive a provider change. The confirmation dialog adds a warning bullet whenever an inbound webhook exists. Switching between two integrations of the *same* provider does **not** affect webhooks. See [Webhooks](../../webhooks.md).
 :::

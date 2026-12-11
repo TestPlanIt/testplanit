@@ -1530,6 +1530,7 @@
           }
         },
         "integrationAssigned": "Entegrasyon başarıyla atandı.",
+        "integrationAssignedReconnecting": "{count, plural, one {Entegrasyonu olmayan bir sorun bu izleyiciye karşı kontrol ediliyor ve eşleşirse yeniden bağlanacaktır.} other {Entegrasyonu olmayan # sorun bu izleyiciye karşı kontrol ediliyor ve eşleşirse yeniden bağlanacaktır.}}",
         "integrationAssignError": "Sorun entegrasyonu projeye atanamadı.",
         "integrationRemoved": "Entegrasyon başarıyla kaldırıldı.",
         "integrationRemoveError": "Projeden sorun entegrasyonunu kaldırma işlemi başarısız oldu.",
@@ -6853,8 +6854,8 @@
         "warningTitle": "Bu işlem şunları sağlayacaktır:",
         "warning1": "Sorunlu entegrasyon yapılandırmasını ve kimlik bilgilerini kalıcı olarak kaldırın.",
         "warning2": "Bu sorun entegrasyonu için tüm kullanıcı kimlik doğrulama belirteçlerinin bağlantısını kesin.",
-        "warning3": "Veritabanındaki tüm bağlantılı sorunları koruyun (sorunlar bağlantısız hale gelir).",
-        "warning4": "Öncelikle tüm projelerden entegrasyon sorununu kaldırmak gerekiyor."
+        "warning3": "Sorunlarını ve senkronize edilen kilometre taşlarını, test çalışmaları, çalıştırmalar ve sonuçlarına olan bağlantılarıyla birlikte tutun, ancak bunları bir entegrasyonsuz bırakın. Aynı izleyici yeni bir entegrasyon aracılığıyla tekrar bağlandığında yeniden bağlanırlar.",
+        "warning4": "Bunu kullanan her projeden, her projenin ayarlarıyla birlikte kaldırın. Bu ayarlar, izleyici tekrar bağlandığında geri yüklenmez."
       },
       "deleteSuccess": "Sorun Entegrasyonu Silindi",
       "deleteSuccessDescription": "Entegrasyon sorunu başarıyla giderildi.",

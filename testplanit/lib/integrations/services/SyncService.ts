@@ -4,6 +4,7 @@ import {
   ensureIssueProjectMembership,
   isDetachedRequirement,
   LOCKED_ISSUE_FIELDS,
+  reconnectUnlinkedIssue,
 } from "~/lib/services/linkedIssueUpsert";
 import type { DbClient } from "~/lib/zenstack";
 import { Job, JobsOptions } from "bullmq";
@@ -498,6 +499,76 @@ function resolveImportProjectRef(
   }
 }
 
+export interface UnlinkedIssueReconnectResult {
+  /** Issues the tracker was asked for. */
+  checked: number;
+  reconnected: number;
+  /** Issues left alone: no usable URL, or on a host that never matched. */
+  skipped: number;
+  errors: string[];
+}
+
+/** Misses allowed on one host before its first match. */
+export const UNLINKED_HOST_MISS_LIMIT = 5;
+
+/**
+ * A project's issues that came from a tracker and have no integration now:
+ * a tracker URL, and an id or key to ask the tracker for. Issues in the
+ * Trash are left out: reconnecting is for records in use.
+ */
+function unlinkedIssueWhere(projectId: number) {
+  return {
+    integrationId: null,
+    isDeleted: false,
+    externalUrl: { not: null },
+    OR: [{ externalId: { not: null } }, { externalKey: { not: null } }],
+    ...issueInProjectWhere(projectId),
+  };
+}
+
+function urlHost(url: string | null): string | null {
+  if (!url) return null;
+  try {
+    return new URL(url).host;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * What to ask the tracker for, most specific first. Providers that number
+ * issues per repository need the repository in the reference: GitLab and
+ * Gitea keep it in the key (`group/project#12`), GitHub in the stored
+ * custom fields.
+ */
+function unlinkedIssueRefs(issue: {
+  externalId: string | null;
+  externalKey: string | null;
+  externalData: unknown;
+}): string[] {
+  const refs: string[] = [];
+  const add = (ref: string | null | undefined) => {
+    if (ref && !refs.includes(ref)) refs.push(ref);
+  };
+  if (issue.externalKey && /^[^#]+\/[^#]+#\d+$/.test(issue.externalKey)) {
+    add(issue.externalKey);
+  }
+  const data =
+    issue.externalData && typeof issue.externalData === "object"
+      ? (issue.externalData as Record<string, unknown>)
+      : {};
+  if (
+    typeof data._github_owner === "string" &&
+    typeof data._github_repo === "string" &&
+    issue.externalId
+  ) {
+    add(`${data._github_owner}/${data._github_repo}#${issue.externalId}`);
+  }
+  add(issue.externalId);
+  add(issue.externalKey);
+  return refs;
+}
+
 export class SyncService {
   /**
    * Queue a sync job for an integration
@@ -612,6 +683,64 @@ export class SyncService {
       }
     );
     return job.id || null;
+  }
+
+  /**
+   * The issues a project has that carry a tracker URL but no integration:
+   * what deleting an integration leaves behind.
+   */
+  async countUnlinkedIssues(
+    projectId: number,
+    serviceOptions: SyncServiceOptions = {}
+  ): Promise<number> {
+    const db = serviceOptions.dbClient || defaultDb;
+    return db.issue.count({ where: unlinkedIssueWhere(projectId) });
+  }
+
+  /**
+   * Queue a check of a project's unlinked issues against an integration it
+   * was just connected to. Returns how many issues the queued job will
+   * check, so the caller can tell the user: 0 when the project has none or
+   * the job could not be queued.
+   */
+  async queueUnlinkedIssueReconnect(
+    userId: string,
+    integrationId: number,
+    projectId: number,
+    serviceOptions: SyncServiceOptions = {}
+  ): Promise<{ jobId: string | null; unlinkedIssueCount: number }> {
+    const unlinkedIssueCount = await this.countUnlinkedIssues(
+      projectId,
+      serviceOptions
+    );
+    if (unlinkedIssueCount === 0) return { jobId: null, unlinkedIssueCount };
+
+    const syncQueue = getSyncQueue();
+    if (!syncQueue) {
+      console.error("Sync queue not initialized");
+      return { jobId: null, unlinkedIssueCount: 0 };
+    }
+
+    const jobData: SyncJobData = {
+      userId,
+      integrationId,
+      projectId: String(projectId),
+      action: "sync",
+      tenantId: getCurrentTenantId(),
+    };
+
+    const job = await enqueueWithAuditContext(
+      syncQueue,
+      "reconnect-unlinked-issues",
+      jobData,
+      {
+        // A retry would ask the tracker for every remaining issue again.
+        attempts: 1,
+        removeOnComplete: true,
+        removeOnFail: false,
+      }
+    );
+    return { jobId: job.id || null, unlinkedIssueCount };
   }
 
   /**
@@ -2142,6 +2271,151 @@ export class SyncService {
   }
 
   /**
+   * Reconnect a project's unlinked issues to an integration (worker side of
+   * `queueUnlinkedIssueReconnect`).
+   *
+   * Each unlinked issue is asked for by the id or key it was stored under,
+   * and reconnected only when the tracker answers with the very URL the
+   * record holds. That holds for every provider without knowing how any of
+   * them builds a URL, and a wrong tracker can only ever miss.
+   *
+   * Issues are taken host by host. A host that misses
+   * `UNLINKED_HOST_MISS_LIMIT` times before its first match is not this
+   * tracker (or not readable with these credentials) and the rest of it is
+   * left alone, so a project full of issues from some other tracker costs a
+   * handful of requests, not one each.
+   */
+  async performUnlinkedIssueReconnect(
+    integrationId: number,
+    projectId: number,
+    job?: Job,
+    serviceOptions: SyncServiceOptions = {}
+  ): Promise<UnlinkedIssueReconnectResult> {
+    const db = serviceOptions.dbClient || defaultDb;
+    const result: UnlinkedIssueReconnectResult = {
+      checked: 0,
+      reconnected: 0,
+      skipped: 0,
+      errors: [],
+    };
+
+    const integration = await db.integration.findFirst({
+      where: { id: integrationId, isDeleted: false },
+      select: { id: true },
+    });
+    if (!integration) throw new Error("Integration not found");
+
+    const adapter = await integrationManager.getAdapter(
+      String(integrationId),
+      db
+    );
+    if (!adapter?.getCapabilities().syncIssue) return result;
+
+    const candidates = await db.issue.findMany({
+      where: unlinkedIssueWhere(projectId),
+      select: {
+        id: true,
+        externalId: true,
+        externalKey: true,
+        externalUrl: true,
+        externalData: true,
+      },
+      orderBy: { id: "asc" },
+    });
+
+    const byHost = new Map<string, typeof candidates>();
+    for (const candidate of candidates) {
+      const host = urlHost(candidate.externalUrl);
+      if (!host) {
+        result.skipped++;
+        continue;
+      }
+      const group = byHost.get(host);
+      if (group) group.push(candidate);
+      else byHost.set(host, [candidate]);
+    }
+
+    let visited = result.skipped;
+    for (const group of byHost.values()) {
+      let matches = 0;
+      let misses = 0;
+      for (let i = 0; i < group.length; i++) {
+        if (matches === 0 && misses >= UNLINKED_HOST_MISS_LIMIT) {
+          result.skipped += group.length - i;
+          visited += group.length - i;
+          break;
+        }
+        const candidate = group[i];
+        visited++;
+        result.checked++;
+        if (job) {
+          await job.updateProgress({
+            current: visited,
+            total: candidates.length,
+            percentage: Math.round((visited / candidates.length) * 100),
+            message: `Checking unlinked issue ${visited} of ${candidates.length}`,
+          });
+        }
+
+        let issueData: IssueData | null = null;
+        for (const ref of unlinkedIssueRefs(candidate)) {
+          try {
+            const fetched = await adapter.syncIssue(ref);
+            if (fetched.url === candidate.externalUrl) {
+              issueData = fetched;
+              break;
+            }
+          } catch {
+            // Not found, not readable, or not a reference this tracker
+            // understands: all the same answer here.
+          }
+        }
+        if (!issueData) {
+          misses++;
+          continue;
+        }
+        matches++;
+
+        try {
+          const reconnectedId = await reconnectUnlinkedIssue(db, {
+            integrationId,
+            externalId: issueData.id,
+            externalKey: issueData.key,
+            externalUrl: issueData.url,
+            projectId,
+          });
+          // Null when the integration already has its own record of this
+          // issue, or another writer reconnected it meanwhile.
+          if (reconnectedId == null) continue;
+          await issueCache.set(integrationId, issueData.id, issueData);
+          await this.updateExistingIssue(db, integrationId, issueData);
+          await syncIssueToElasticsearch(reconnectedId, db).catch(
+            (error: any) => {
+              console.error(
+                `Failed to sync reconnected issue ${reconnectedId} to Elasticsearch:`,
+                error
+              );
+            }
+          );
+          await publishIssueUpdate({
+            projectId,
+            issueId: reconnectedId,
+            event: "issue-updated",
+            tenantId: currentTenantScope(),
+          });
+          result.reconnected++;
+        } catch (error: any) {
+          result.errors.push(
+            `Failed to reconnect issue ${candidate.externalKey || candidate.externalId || candidate.id}: ${error.message}`
+          );
+        }
+      }
+    }
+
+    return result;
+  }
+
+  /**
    * Insert a fresh Issue row from upstream data — used by inbound webhook
    * handlers that opt into auto-create when the linked issue doesn't yet
    * exist locally. Mirrors `updateExistingIssue`'s field mapping so a
@@ -2188,7 +2462,7 @@ export class SyncService {
     // 18-04) need to distinguish "newly imported" from "already tracked"
     // for their summary counts. Guarded for db clients/mocks that don't
     // expose findUnique on this model — absence reads as "not found".
-    const existing =
+    const findExisting = async () =>
       typeof db.issue?.findUnique === "function"
         ? await db.issue.findUnique({
             where: {
@@ -2206,6 +2480,18 @@ export class SyncService {
             },
           })
         : null;
+    let existing = await findExisting();
+    // The same tracker issue may already be here from an integration that
+    // was since deleted: reconnect that record instead of adding a second.
+    if (!existing) {
+      const reconnectedId = await reconnectUnlinkedIssue(db, {
+        integrationId,
+        externalId: issueData.id,
+        externalKey: issueData.key,
+        externalUrl: issueData.url,
+      });
+      if (reconnectedId != null) existing = await findExisting();
+    }
 
     // The dedup key (externalId, integrationId) carries no projectId: one
     // row per tracker ticket is shared by every project that imports it.

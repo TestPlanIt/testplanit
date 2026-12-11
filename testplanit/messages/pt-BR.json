@@ -1530,6 +1530,7 @@
           }
         },
         "integrationAssigned": "Integração atribuída com sucesso",
+        "integrationAssignedReconnecting": "{count, plural, one {Uma questão deixada sem uma integração está sendo verificada contra este rastreador e será reconectada se corresponder.} other {# questões deixadas sem uma integração estão sendo verificadas contra este rastreador e serão reconectadas onde corresponderem.}}",
         "integrationAssignError": "Falha ao atribuir a integração de problemas ao projeto",
         "integrationRemoved": "Integração removida com sucesso",
         "integrationRemoveError": "Falha ao remover a integração de problemas do projeto",
@@ -6853,8 +6854,8 @@
         "warningTitle": "Esta ação irá:",
         "warning1": "Remover permanentemente a configuração e as credenciais de integração do problema.",
         "warning2": "Desconecte todos os tokens de autenticação do usuário para esta integração de problema.",
-        "warning3": "Preservar todos os problemas vinculados no banco de dados (os problemas serão desvinculados).",
-        "warning4": "Primeiro, é necessário remover a integração do problema de todos os projetos."
+        "warning3": "Mantenha seus problemas e marcos sincronizados, com seus links para casos de teste, execuções e resultados, mas deixe-os sem uma integração. Eles se reconectam quando o mesmo rastreador é conectado novamente através de uma nova integração.",
+        "warning4": "Remova-o de todos os projetos que o utilizam, juntamente com as configurações de cada projeto para ele. Essas configurações não são restauradas quando o rastreador é conectado novamente."
       },
       "deleteSuccess": "Integração de problemas excluída",
       "deleteSuccessDescription": "A integração do problema foi removida com sucesso.",

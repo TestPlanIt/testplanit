@@ -137,12 +137,22 @@ describe("Issue raw-write containment (PROV-06, structural)", () => {
     // unlink paths share writes only `isDeleted` — that cleanup is a bulk
     // write rather than a single-row one precisely so its defect-role scope
     // predicate is re-evaluated by the database inside the write itself.
+    //
+    // lib/services/linkedIssueUpsert.ts is exempt for reconnectUnlinkedIssue,
+    // which writes only `integrationId` and `externalId`, never a locked
+    // column. It attaches a record left without an integration to the one
+    // now importing the same tracker issue, and is a bulk write so that its
+    // `integrationId: null` predicate is re-evaluated inside the write: a
+    // record another writer already reconnected is left alone.
     expect(updateManyFiles).toEqual(
-      new Set(["lib/services/jira-link-service.ts"])
+      new Set([
+        "lib/services/jira-link-service.ts",
+        "lib/services/linkedIssueUpsert.ts",
+      ])
     );
     // Hit count, not just file set: a new bulk write inside an
     // already-exempt file must still land in front of a reviewer.
-    expect(updateManyHits.length).toBe(2);
+    expect(updateManyHits.length).toBe(3);
   });
 
   it("jira-link-service routes every issue upsert through the shared shell", () => {

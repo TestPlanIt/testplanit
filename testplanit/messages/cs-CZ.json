@@ -1530,6 +1530,7 @@
           }
         },
         "integrationAssigned": "Integrace byla úspěšně přiřazena",
+        "integrationAssignedReconnecting": "{count, plural, one {Jedna úloha zbývající bez integrace je kontrolována proti tomuto sledovacímu systému a bude znovu připojena, pokud se shoduje.} few {# úlohy zbývající bez integrace jsou kontrolovány proti tomuto sledovacímu systému a budou znovu připojeny tam, kde se shodují.} many {# úlohy zbývající bez integrace jsou kontrolovány proti tomuto sledovacímu systému a budou znovu připojeny tam, kde se shodují.} other {# úloh zbývajících bez integrace je kontrolováno proti tomuto sledovacímu systému a budou znovu připojeny tam, kde se shodují.}}",
         "integrationAssignError": "Nepodařilo se přiřadit integraci problémů k projektu",
         "integrationRemoved": "Integrace byla úspěšně odebrána",
         "integrationRemoveError": "Nepodařilo se odebrat integraci problémů z projektu",
@@ -6853,8 +6854,8 @@
         "warningTitle": "Tato akce provede:",
         "warning1": "Trvale odstraní konfiguraci a přihlašovací údaje integrace problémů",
         "warning2": "Odpojí všechny ověřovací tokeny uživatelů pro tuto integraci problémů",
-        "warning3": "Zachová všechny propojené problémy v databázi (problémy budou odpojeny)",
-        "warning4": "Nejprve vyžaduje odstranění integrace problémů ze všech projektů"
+        "warning3": "Ponechejte její úlohy a synchronizované milníky s jejich vazbami na testovací případy, spuštění a výsledky, ale nechejte je bez integrace. Budou znovu připojeny, když je stejný sledovací systém znovu připojen prostřednictvím nové integrace.",
+        "warning4": "Odeberte jej ze všech projektů, které jej používají, spolu s nastavením každého projektu. Tato nastavení se obnoví, když je sledovací systém znovu připojen."
       },
       "deleteSuccess": "Integrace úkolů smazána",
       "deleteSuccessDescription": "Integrace problémů byla úspěšně odstraněna",

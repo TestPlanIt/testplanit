@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod/v4";
 import { withAuditContext } from "~/lib/auditContextWrappers";
 import { baseDb } from "~/lib/db";
+import { syncService } from "~/lib/integrations/services/SyncService";
 import { userHasAreaPermission } from "~/lib/services/areaPermission";
 import { userHasProjectAccess } from "~/lib/services/projectAccess";
 import { authOptions } from "~/server/auth";
@@ -201,7 +202,20 @@ const handlePOST = withAuditContext(
         });
       }
 
-      return NextResponse.json({ projectIntegration });
+      // The assignment stands whether or not the check can be queued.
+      let unlinkedIssueCount = 0;
+      try {
+        ({ unlinkedIssueCount } = await syncService.queueUnlinkedIssueReconnect(
+          session.user.id,
+          validatedData.integrationId,
+          projectId,
+          { dbClient: baseDb }
+        ));
+      } catch (error) {
+        console.error("Failed to queue the unlinked issue check:", error);
+      }
+
+      return NextResponse.json({ projectIntegration, unlinkedIssueCount });
     } catch (error) {
       if (error instanceof z.ZodError) {
         return NextResponse.json(

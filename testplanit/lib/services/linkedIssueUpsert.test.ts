@@ -12,7 +12,9 @@ import type { TxClient } from "~/lib/zenstack";
 import { describe, expect, it, vi } from "vitest";
 
 import {
+  issueUpsertReconnectArgs,
   LOCKED_ISSUE_FIELDS,
+  reconnectUnlinkedIssue,
   upsertLinkedIssueShell,
 } from "./linkedIssueUpsert";
 
@@ -174,5 +176,261 @@ describe("upsertLinkedIssueShell (PROV-06 reviewed raw-write shell)", () => {
 
     const upsertArgs = db.issue.upsert.mock.calls[0][0];
     expect(upsertArgs.create).toEqual(create);
+  });
+});
+
+function makeReconnectDb(candidate: unknown, updateCount = 1) {
+  const mock = {
+    issue: {
+      findFirst: vi.fn().mockResolvedValue(candidate),
+      updateMany: vi.fn().mockResolvedValue({ count: updateCount }),
+    },
+  };
+  return mock as unknown as TxClient & typeof mock;
+}
+
+const URL_12 = "https://gitlab.example.com/group/app/-/issues/12";
+
+describe("reconnectUnlinkedIssue", () => {
+  it("attaches the record with no integration that holds the same URL and id", async () => {
+    const db = makeReconnectDb({ id: 40 });
+
+    const id = await reconnectUnlinkedIssue(db, {
+      integrationId: 9,
+      externalId: "12",
+      externalKey: "group/app#12",
+      externalUrl: URL_12,
+    });
+
+    expect(id).toBe(40);
+    expect(db.issue.findFirst).toHaveBeenCalledWith({
+      where: {
+        integrationId: null,
+        externalUrl: URL_12,
+        OR: [
+          { externalId: { in: ["12", "group/app#12"] } },
+          { externalKey: { in: ["12", "group/app#12"] } },
+        ],
+      },
+      orderBy: [{ isDeleted: "asc" }, { id: "asc" }],
+      select: { id: true },
+    });
+    // Only while it still has no integration, and under the id the caller's
+    // upsert is keyed on.
+    expect(db.issue.updateMany).toHaveBeenCalledWith({
+      where: { id: 40, integrationId: null },
+      data: { integrationId: 9, externalId: "12" },
+    });
+  });
+
+  it("keeps the search inside a project when one is given", async () => {
+    const db = makeReconnectDb(null);
+
+    await reconnectUnlinkedIssue(db, {
+      integrationId: 9,
+      externalId: "12",
+      externalUrl: URL_12,
+      projectId: 3,
+    });
+
+    const where = db.issue.findFirst.mock.calls[0][0].where;
+    expect(where.projectVisibility).toEqual({ some: { projectId: 3 } });
+  });
+
+  it("does nothing without a URL to recognize the issue by", async () => {
+    const db = makeReconnectDb({ id: 40 });
+
+    for (const externalUrl of [undefined, null, "", 12]) {
+      expect(
+        await reconnectUnlinkedIssue(db, {
+          integrationId: 9,
+          externalId: "12",
+          externalUrl,
+        })
+      ).toBeNull();
+    }
+    expect(db.issue.findFirst).not.toHaveBeenCalled();
+    expect(db.issue.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("returns null when no record matches", async () => {
+    const db = makeReconnectDb(null);
+
+    expect(
+      await reconnectUnlinkedIssue(db, {
+        integrationId: 9,
+        externalId: "12",
+        externalUrl: URL_12,
+      })
+    ).toBeNull();
+    expect(db.issue.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("returns null when another writer reconnected the record first", async () => {
+    const db = makeReconnectDb({ id: 40 }, 0);
+
+    expect(
+      await reconnectUnlinkedIssue(db, {
+        integrationId: 9,
+        externalId: "12",
+        externalUrl: URL_12,
+      })
+    ).toBeNull();
+  });
+
+  it("returns null when the integration already has its own record of the issue", async () => {
+    const db = makeReconnectDb({ id: 40 });
+    db.issue.updateMany.mockRejectedValue(
+      new Error(
+        'duplicate key value violates unique constraint "Issue_externalId_integrationId_key"'
+      )
+    );
+
+    expect(
+      await reconnectUnlinkedIssue(db, {
+        integrationId: 9,
+        externalId: "12",
+        externalUrl: URL_12,
+      })
+    ).toBeNull();
+  });
+
+  it("lets any other write error through", async () => {
+    const db = makeReconnectDb({ id: 40 });
+    db.issue.updateMany.mockRejectedValue(new Error("connection lost"));
+
+    await expect(
+      reconnectUnlinkedIssue(db, {
+        integrationId: 9,
+        externalId: "12",
+        externalUrl: URL_12,
+      })
+    ).rejects.toThrow("connection lost");
+  });
+});
+
+describe("upsertLinkedIssueShell reconnecting an unlinked record", () => {
+  it("reconnects before the upsert and treats the record as existing", async () => {
+    const reconnected = {
+      id: 40,
+      isRequirement: true,
+      integrationId: 9,
+      requirementDetachedAt: null,
+    };
+    const mock = {
+      issue: {
+        findUnique: vi
+          .fn()
+          .mockResolvedValueOnce(null)
+          .mockResolvedValueOnce(reconnected),
+        findFirst: vi.fn().mockResolvedValue({ id: 40 }),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+        upsert: vi.fn().mockResolvedValue({ id: 40 }),
+      },
+    };
+    const db = mock as unknown as TxClient & typeof mock;
+
+    await upsertLinkedIssueShell(db, {
+      externalId: "12",
+      integrationId: 9,
+      create: { externalKey: "group/app#12", externalUrl: URL_12 },
+      update: { title: "stale local copy", externalUrl: URL_12 },
+    });
+
+    expect(db.issue.updateMany).toHaveBeenCalledWith({
+      where: { id: 40, integrationId: null },
+      data: { integrationId: 9, externalId: "12" },
+    });
+    // The reconnected record is a synced requirement again, so the lock
+    // applies to this very write.
+    const upsertArgs = db.issue.upsert.mock.calls[0][0];
+    expect(upsertArgs.update).toEqual({ externalUrl: URL_12 });
+  });
+
+  it("does not look for a record to reconnect when the key already finds one", async () => {
+    const mock = {
+      issue: {
+        findUnique: vi.fn().mockResolvedValue({
+          id: 1,
+          isRequirement: false,
+          integrationId: 9,
+          requirementDetachedAt: null,
+        }),
+        findFirst: vi.fn(),
+        updateMany: vi.fn(),
+        upsert: vi.fn().mockResolvedValue({ id: 1 }),
+      },
+    };
+    const db = mock as unknown as TxClient & typeof mock;
+
+    await upsertLinkedIssueShell(db, {
+      externalId: "12",
+      integrationId: 9,
+      create: { externalUrl: URL_12 },
+      update: {},
+    });
+
+    expect(db.issue.findFirst).not.toHaveBeenCalled();
+    expect(db.issue.updateMany).not.toHaveBeenCalled();
+  });
+});
+
+describe("issueUpsertReconnectArgs", () => {
+  const body = {
+    where: { externalId_integrationId: { externalId: "12", integrationId: 9 } },
+    create: {
+      externalId: "12",
+      externalKey: "group/app#12",
+      externalUrl: URL_12,
+      project: { connect: { id: 3 } },
+    },
+    update: {},
+  };
+
+  it("reads the key, URL and project of an issue upsert", () => {
+    expect(issueUpsertReconnectArgs("issue", "upsert", body)).toEqual({
+      integrationId: 9,
+      externalId: "12",
+      externalKey: "group/app#12",
+      externalUrl: URL_12,
+      projectId: 3,
+    });
+  });
+
+  it("reads a scalar projectId as well as a relation connect", () => {
+    const scalar = {
+      ...body,
+      create: { externalUrl: URL_12, projectId: 4 },
+    };
+    expect(issueUpsertReconnectArgs("issue", "upsert", scalar)?.projectId).toBe(
+      4
+    );
+  });
+
+  it("is null for any other model, operation or key", () => {
+    expect(issueUpsertReconnectArgs("milestones", "upsert", body)).toBeNull();
+    expect(issueUpsertReconnectArgs("issue", "update", body)).toBeNull();
+    expect(
+      issueUpsertReconnectArgs("issue", "upsert", {
+        ...body,
+        where: { id: 5 },
+      })
+    ).toBeNull();
+    expect(issueUpsertReconnectArgs("issue", "upsert", null)).toBeNull();
+  });
+
+  it("is null without a project or a URL", () => {
+    expect(
+      issueUpsertReconnectArgs("issue", "upsert", {
+        ...body,
+        create: { externalUrl: URL_12 },
+      })
+    ).toBeNull();
+    expect(
+      issueUpsertReconnectArgs("issue", "upsert", {
+        ...body,
+        create: { project: { connect: { id: 3 } } },
+      })
+    ).toBeNull();
   });
 });

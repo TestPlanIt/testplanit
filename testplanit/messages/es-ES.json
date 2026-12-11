@@ -1530,6 +1530,7 @@
           }
         },
         "integrationAssigned": "Integración asignada correctamente",
+        "integrationAssignedReconnecting": "{count, plural, one {Un problema sin integración se está verificando con este rastreador y se reconectará si coincide.} other {# problemas sin integración se están verificando con este rastreador y se reconectarán donde coincidan.}}",
         "integrationAssignError": "No se pudo asignar la integración de la incidencia al proyecto",
         "integrationRemoved": "Integración eliminada correctamente",
         "integrationRemoveError": "Error al eliminar la integración del problema del proyecto",
@@ -6853,8 +6854,8 @@
         "warningTitle": "Esta acción será:",
         "warning1": "Eliminar permanentemente la configuración de integración de incidencias y credenciales",
         "warning2": "Desconectar todos los tokens de autenticación de usuario para esta integración de problemas",
-        "warning3": "Conservar todos los problemas vinculados en la base de datos (los problemas se desvinculan)",
-        "warning4": "Requiere eliminar la integración del problema de todos los proyectos primero"
+        "warning3": "Mantener sus problemas e hitos sincronizados, con sus enlaces a casos de prueba, ejecuciones y resultados, pero dejarlos sin integración. Se reconectan cuando el mismo rastreador se conecta nuevamente a través de una nueva integración.",
+        "warning4": "Removerlo de cada proyecto que lo utiliza, junto con la configuración de cada proyecto para el mismo. Estas configuraciones no se restauran cuando el rastreador se conecta nuevamente."
       },
       "deleteSuccess": "Problema de integración eliminado",
       "deleteSuccessDescription": "La integración de la incidencia se ha eliminado correctamente",

@@ -462,6 +462,15 @@ const EXEMPT_EXTERNAL_KEY_LOOKUP_FILES = [
   // that select nothing for display; narrowing to defects would re-fetch a
   // requirement row the integration already has and then refuse it.
   "lib/services/repoCacheRefreshService.ts",
+  // reconnectUnlinkedIssue: before a writer adds a record for a tracker
+  // issue, finds the one a deleted integration left behind, matched on the
+  // exact tracker URL plus the id or key, among rows with no integration.
+  // It selects only the id, to attach that row to the integration doing the
+  // write. Deliberately kind-agnostic: the URL names a specific ticket, and
+  // a requirement left behind is reconnected the same way a defect is, so
+  // narrowing to either kind would create the duplicate this read exists to
+  // prevent.
+  "lib/services/linkedIssueUpsert.ts",
 ];
 
 // EXEMPT — ingestion and import must see every row kind, or importing (or

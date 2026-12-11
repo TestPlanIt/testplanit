@@ -3,6 +3,7 @@
 import { runWithAuditContext } from "~/lib/auditContext";
 import { auditedTransaction } from "~/lib/audit/auditedTransaction";
 import { baseDb } from "~/lib/db";
+import { syncService } from "~/lib/integrations/services/SyncService";
 import { isProjectAdminFor } from "~/lib/services/areaPermission";
 import { getServerAuthSession } from "~/server/auth";
 
@@ -234,6 +235,11 @@ export async function switchProjectIntegration(input: {
   error?: string;
   inboundWebhookDeletedCount: number;
   providerChanged: boolean;
+  /**
+   * Issues in the project left without an integration by an earlier delete,
+   * now being checked against this one in the background.
+   */
+  unlinkedIssueCount?: number;
 }> {
   const { projectId, integrationId } = input;
 
@@ -275,7 +281,7 @@ export async function switchProjectIntegration(input: {
       };
     }
 
-    return await auditedTransaction(async (tx) => {
+    const switched = await auditedTransaction(async (tx) => {
       const priorActive = await tx.projectIntegration.findFirst({
         where: { projectId, isActive: true },
         include: { integration: { select: { provider: true } } },
@@ -320,5 +326,19 @@ export async function switchProjectIntegration(input: {
         providerChanged,
       };
     });
+
+    // The assignment stands whether or not the check can be queued.
+    let unlinkedIssueCount = 0;
+    try {
+      ({ unlinkedIssueCount } = await syncService.queueUnlinkedIssueReconnect(
+        session.user.id,
+        integrationId,
+        projectId,
+        { dbClient: baseDb }
+      ));
+    } catch (error) {
+      console.error("Failed to queue the unlinked issue check:", error);
+    }
+    return { ...switched, unlinkedIssueCount };
   }); // end runWithAuditContext
 }

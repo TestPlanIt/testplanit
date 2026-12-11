@@ -71,6 +71,10 @@ import {
 } from "~/lib/issues/issuePermission";
 import { resolveIssueProjects } from "~/lib/services/issueAccess";
 import {
+  issueUpsertReconnectArgs,
+  reconnectUnlinkedIssue,
+} from "~/lib/services/linkedIssueUpsert";
+import {
   requestHardDeletesIssue,
   TRANSACTION_ROUTE_MODEL,
 } from "~/lib/services/issueHardDeleteGuard";
@@ -1255,6 +1259,25 @@ async function handleRequest(
             ? await resolveIssueProjects(authenticatedUserId)
             : undefined,
       };
+    }
+    // An issue picked in the browser is written by an upsert keyed on its
+    // integration. When that issue is already here from an integration that
+    // was since deleted, reconnect the record first so the upsert lands on it
+    // instead of adding a second. Only for a project the actor may write
+    // issues in, and only among the records that project can see.
+    if (writeGate && parsedPath) {
+      const reconnect = issueUpsertReconnectArgs(
+        parsedPath.model,
+        parsedPath.operation,
+        requestBody
+      );
+      if (
+        reconnect &&
+        (writeGate.actorAccess === "ADMIN" ||
+          writeGate.issueProjects?.has(reconnect.projectId))
+      ) {
+        await reconnectUnlinkedIssue(baseDb, reconnect);
+      }
     }
     if (bodyDecoded) {
       modifiedReq = new NextRequest(req.url, {

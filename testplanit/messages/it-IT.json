@@ -1530,6 +1530,7 @@
           }
         },
         "integrationAssigned": "Integrazione assegnata con successo",
+        "integrationAssignedReconnecting": "{count, plural, one {Un problema rimasto senza un'integrazione è in corso di verifica rispetto a questo tracker e sarà riconnesso se corrisponde.} other {# problemi rimasti senza un'integrazione sono in corso di verifica rispetto a questo tracker e saranno riconnessi dove corrispondono.}}",
         "integrationAssignError": "Impossibile assegnare l'integrazione del problema al progetto",
         "integrationRemoved": "Integrazione rimossa con successo",
         "integrationRemoveError": "Impossibile rimuovere l'integrazione del problema dal progetto",
@@ -6853,8 +6854,8 @@
         "warningTitle": "Questa azione:",
         "warning1": "Rimuovere definitivamente la configurazione e le credenziali di integrazione del problema",
         "warning2": "Disconnetti tutti i token di autenticazione utente per questa integrazione del problema",
-        "warning3": "Conserva tutti i problemi collegati nel database (i problemi diventano non collegati)",
-        "warning4": "Richiedere prima la rimozione dell'integrazione del problema da tutti i progetti"
+        "warning3": "Mantieni i suoi problemi e le milestone sincronizzate, con i loro collegamenti ai casi di test, alle esecuzioni e ai risultati, ma lasciali senza un'integrazione. Si riconnettono quando lo stesso tracker è connesso di nuovo tramite una nuova integrazione.",
+        "warning4": "Rimuovilo da ogni progetto che lo utilizza, insieme alle impostazioni di ogni progetto per esso. Queste impostazioni non vengono ripristinate quando il tracker è connesso di nuovo."
       },
       "deleteSuccess": "Problema di integrazione eliminato",
       "deleteSuccessDescription": "L'integrazione del problema è stata rimossa correttamente",

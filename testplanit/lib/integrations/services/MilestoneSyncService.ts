@@ -2,6 +2,7 @@ import { rawDb as defaultDb } from "@/lib/rawDb";
 import { SYSTEM_ACTOR_ID } from "~/lib/auditContext";
 import { publishMilestoneWakeUp } from "~/lib/live/publish";
 import { captureAuditEvent } from "~/lib/services/auditLog";
+import { isUniqueConstraintError } from "~/lib/utils/errors";
 import { syncMilestoneToElasticsearch } from "~/services/milestoneSearch";
 import type { DbClient, TxClient } from "~/lib/zenstack";
 import valkeyConnection from "../../valkey";
@@ -346,6 +347,54 @@ export class MilestoneSyncService {
   }
 
   /**
+   * Deleting an integration leaves the milestones it synced in place with
+   * no integration. When the same release or iteration is imported again
+   * through another integration, attach that milestone to it so the shell
+   * upsert lands on it instead of adding a second.
+   *
+   * The same artifact means the same project, external id and kind, and the
+   * same URL. A tracker that gives its milestones no URL is matched on the
+   * name instead.
+   */
+  private async _reconnectUnlinkedMilestone(
+    db: DbClient,
+    integrationId: number,
+    projectId: number,
+    ext: ExternalMilestone
+  ): Promise<boolean> {
+    if (
+      typeof db.milestones?.findFirst !== "function" ||
+      typeof db.milestones?.updateMany !== "function"
+    ) {
+      return false;
+    }
+    const candidate = await db.milestones.findFirst({
+      where: {
+        projectId,
+        integrationId: null,
+        externalId: ext.id,
+        externalKind: ext.kind,
+        ...(ext.url
+          ? { externalUrl: ext.url }
+          : { externalUrl: null, name: ext.name }),
+      },
+      orderBy: [{ isDeleted: "asc" }, { id: "asc" }],
+      select: { id: true },
+    });
+    if (!candidate) return false;
+    try {
+      const { count } = await db.milestones.updateMany({
+        where: { id: candidate.id, integrationId: null },
+        data: { integrationId },
+      });
+      return count > 0;
+    } catch (error) {
+      if (isUniqueConstraintError(error)) return false;
+      throw error;
+    }
+  }
+
+  /**
    * Idempotent shell upsert on `[externalId, integrationId, projectId]` —
    * the ONLY write path through the new `@deny('update', integrationId !=
    * null)` locks (raw db, per Shared Patterns "Raw-db write path bypassing
@@ -370,7 +419,7 @@ export class MilestoneSyncService {
     // `SyncService.upsertIssueFromExternal`'s `db.issue?.findUnique` guard):
     // some db clients/mocks expose `milestones.findFirst`/`upsert` but omit
     // `findUnique` — absence reads as "not found" rather than throwing.
-    const existing =
+    const findExisting = async () =>
       typeof db.milestones?.findUnique === "function"
         ? await db.milestones.findUnique({
             where: {
@@ -383,6 +432,18 @@ export class MilestoneSyncService {
             select: { id: true },
           })
         : null;
+    let existing = await findExisting();
+    if (
+      !existing &&
+      (await this._reconnectUnlinkedMilestone(
+        db,
+        integrationId,
+        projectId,
+        ext
+      ))
+    ) {
+      existing = await findExisting();
+    }
 
     const row = await db.milestones.upsert({
       where: {
@@ -1143,17 +1204,7 @@ export class MilestoneSyncService {
 
       for (const ext of targets) {
         try {
-          const existing = await db.milestones.findUnique({
-            where: {
-              externalId_integrationId_projectId: {
-                externalId: ext.id,
-                integrationId,
-                projectId,
-              },
-            },
-            select: { id: true },
-          });
-          const { id: milestoneId } = await this._upsertMilestoneShell(
+          const { id: milestoneId, created } = await this._upsertMilestoneShell(
             db,
             integrationId,
             projectId,
@@ -1161,10 +1212,10 @@ export class MilestoneSyncService {
             createdById,
             ext
           );
-          if (existing) {
-            updated++;
-          } else {
+          if (created) {
             imported++;
+          } else {
+            updated++;
           }
 
           // First-time (and every subsequent) import links members

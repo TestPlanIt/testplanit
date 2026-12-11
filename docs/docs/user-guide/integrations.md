@@ -637,17 +637,32 @@ Creating the OAuth app and entering the Client ID/Secret is only half the setup.
 
 ### Deleting Integrations
 
-**Warning**: Deleting an integration will:
+To delete an integration, click **Delete** next to it in **Administration → Issue Integrations** and confirm.
 
-- Remove it from all projects
-- Unlink all associated issues
-- Delete user authorization tokens
+:::warning
+Deleting an integration cannot be undone. It:
 
-To delete:
+- Removes the integration's configuration, credentials and every user's authorization token.
+- Removes the integration from every project that uses it, along with each project's settings for it: the linked external projects and the milestone sync, requirement sync and result comment settings.
+- Keeps the issues and milestones that came from it, with their links to test cases, runs, sessions and results, but leaves them without an integration. They stop syncing, and synced requirements and milestones become editable.
+:::
 
-1. Ensure no active projects are using the integration
-2. Click **Delete** and confirm
-3. Linked issues remain in the database but become unlinked
+### Connecting the Same Tracker Again
+
+When you add a new integration for a tracker whose integration was deleted, TestPlanIt reconnects the issues and milestones that were left behind instead of creating duplicates. Reconnected records keep their links to test cases, runs, sessions and results, and sync again.
+
+- **When the integration is assigned to a project**, a background job asks the tracker for each issue in the project that has a tracker link but no integration. An issue is reconnected when the tracker returns it under the same URL. The confirmation message shows how many issues are being checked.
+- **When an issue is imported or linked through the integration**, an existing record of the same tracker issue that has no integration is reconnected and updated. No second record is created.
+- **When a release or iteration is imported or tracked again**, the project's existing milestone for it is reconnected.
+
+Limitations:
+
+- **Project settings are not restored.** Link the external projects again and set up milestone sync, requirement sync and result comments again in **Project Settings → Issue Integrations**.
+- **Tracker values replace local edits.** A reconnected requirement or milestone follows the tracker again. Its title, description, status, priority and parent (for a milestone: name, dates and state) are overwritten with the tracker's values, including edits made while it had no integration. A requirement that was [detached](projects/requirements.md#provenance-manual-synced-and-detached) keeps its local content.
+- **An issue is recognized by its tracker URL.** If the URL changed after the integration was deleted (the tracker project or repository was renamed or moved, or the tracker has a new address), the issue is not recognized and importing it creates a new record.
+- **The background check only reconnects issues the integration can read.** An issue the new credentials cannot read stays without an integration until it is imported or linked again.
+- **Existing duplicates are not merged.** If the new integration already has its own record of a tracker issue, the older record stays without an integration.
+- **Simple URL integrations are not reconnected.** Their issues store an ID only, with no tracker URL to recognize them by.
 
 ### Re-syncing Linked Issues
 

@@ -116,7 +116,17 @@ export function IntegrationsList({
       // invalidation under the `["zenstack"]` prefix refreshes all
       // related ZenStack-generated queries in one shot.
       await queryClient.invalidateQueries({ queryKey: ["zenstack"] });
-      toast.success(t("integrationAssigned"));
+      const unlinkedIssueCount = result.unlinkedIssueCount ?? 0;
+      toast.success(
+        t("integrationAssigned"),
+        unlinkedIssueCount > 0
+          ? {
+              description: t("integrationAssignedReconnecting", {
+                count: unlinkedIssueCount,
+              }),
+            }
+          : undefined
+      );
       router.refresh();
     } catch (error) {
       console.error("Failed to assign integration:", error);

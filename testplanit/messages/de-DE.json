@@ -1530,6 +1530,7 @@
           }
         },
         "integrationAssigned": "Integration erfolgreich zugewiesen",
+        "integrationAssignedReconnecting": "{count, plural, one {Ein Problem ohne Integration wird gegen diesen Tracker überprüft und wird erneut verbunden, wenn es passt.} other {# Probleme ohne Integration werden gegen diesen Tracker überprüft und werden erneut verbunden, wenn sie passen.}}",
         "integrationAssignError": "Fehler beim Zuordnen der Ticket-Integration zum Projekt",
         "integrationRemoved": "Integration erfolgreich entfernt",
         "integrationRemoveError": "Die Ticket-Integration konnte nicht aus dem Projekt entfernt werden.",
@@ -6853,8 +6854,8 @@
         "warningTitle": "Diese Maßnahme wird Folgendes bewirken:",
         "warning1": "Die Problemintegrationskonfiguration und die Anmeldeinformationen werden dauerhaft entfernt.",
         "warning2": "Trennen Sie alle Benutzerauthentifizierungstoken für diese Problemintegration.",
-        "warning3": "Alle verknüpften Vorgänge in der Datenbank beibehalten (Vorgänge werden entkoppelt)",
-        "warning4": "Zuerst muss die Problemintegration aus allen Projekten entfernt werden."
+        "warning3": "Behalten Sie ihre Probleme und synchronisierten Meilensteine mit ihren Links zu Testfällen, Läufen und Ergebnissen, aber lassen Sie sie ohne Integration. Sie werden erneut verbunden, wenn derselbe Tracker später durch eine neue Integration verbunden wird.",
+        "warning4": "Entfernen Sie ihn aus jedem Projekt, das ihn verwendet, zusammen mit den Einstellungen jedes Projekts dafür. Diese Einstellungen werden nicht wiederhergestellt, wenn der Tracker erneut verbunden wird."
       },
       "deleteSuccess": "Problemintegration gelöscht",
       "deleteSuccessDescription": "Die Ticket-Integration wurde erfolgreich entfernt.",

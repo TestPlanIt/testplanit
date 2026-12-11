@@ -8,6 +8,7 @@ const {
   mockIsProjectAdminFor,
   mockTx,
   mockAuditedTransaction,
+  mockQueueUnlinkedIssueReconnect,
 } = vi.hoisted(() => {
   const mockTx = {
     integrationProject: {
@@ -34,6 +35,9 @@ const {
     mockAuditedTransaction: vi.fn(async (fn: (tx: typeof mockTx) => any) =>
       fn(mockTx)
     ),
+    mockQueueUnlinkedIssueReconnect: vi
+      .fn()
+      .mockResolvedValue({ jobId: null, unlinkedIssueCount: 0 }),
   };
 });
 
@@ -55,6 +59,9 @@ vi.mock("~/lib/db", () => ({
 }));
 vi.mock("~/lib/services/areaPermission", () => ({
   isProjectAdminFor: mockIsProjectAdminFor,
+}));
+vi.mock("~/lib/integrations/services/SyncService", () => ({
+  syncService: { queueUnlinkedIssueReconnect: mockQueueUnlinkedIssueReconnect },
 }));
 
 import {
@@ -205,6 +212,53 @@ describe("project integration actions — who may manage them", () => {
 
     expect(mockIsProjectAdminFor).toHaveBeenCalledWith("member", 12);
     expect(mockTx.projectIntegration.delete).not.toHaveBeenCalled();
+  });
+
+  it("queues a check of the project's unlinked issues after assigning, and reports how many", async () => {
+    mockGetServerAuthSession.mockResolvedValue({
+      user: { id: "admin", access: "ADMIN" },
+    });
+    mockQueueUnlinkedIssueReconnect.mockResolvedValueOnce({
+      jobId: "job-1",
+      unlinkedIssueCount: 5,
+    });
+
+    const result = await switchProjectIntegration({
+      projectId: 9,
+      integrationId: 3,
+    });
+
+    expect(result).toMatchObject({ success: true, unlinkedIssueCount: 5 });
+    expect(mockQueueUnlinkedIssueReconnect).toHaveBeenCalledWith(
+      "admin",
+      3,
+      9,
+      expect.objectContaining({ dbClient: expect.anything() })
+    );
+  });
+
+  it("still assigns the integration when the check cannot be queued", async () => {
+    mockGetServerAuthSession.mockResolvedValue({
+      user: { id: "admin", access: "ADMIN" },
+    });
+    mockQueueUnlinkedIssueReconnect.mockRejectedValueOnce(
+      new Error("no queue")
+    );
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const result = await switchProjectIntegration({
+      projectId: 9,
+      integrationId: 3,
+    });
+
+    expect(result).toMatchObject({ success: true, unlinkedIssueCount: 0 });
+    logged.mockRestore();
+  });
+
+  it("queues nothing when the assignment is refused", async () => {
+    await switchProjectIntegration({ projectId: 9, integrationId: 3 });
+
+    expect(mockQueueUnlinkedIssueReconnect).not.toHaveBeenCalled();
   });
 
   it("refuses a project id that is not a number", async () => {
