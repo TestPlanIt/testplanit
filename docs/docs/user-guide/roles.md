@@ -90,7 +90,7 @@ When a user is assigned to a project, they are also assigned a project-specific 
 - **Automated Execution**: Starting, retrying, and cancelling automated executions on a CI provider.
 - **Failure Patterns**: Setting the root cause of, resolving or ignoring, and linking issues to [failure patterns](./failure-patterns.md). Linking an issue also needs Add/Edit on **Issues**.
 - **Sessions**: Creating and managing active test sessions.
-- **Sessions Restricted Fields**: Recording restricted field values on session results. The server refuses a changed restricted value without it, in the app and through the API.
+- **Sessions Restricted Fields**: Recording restricted field values on sessions and session results. The server refuses a changed restricted value without it, in the app and through the API.
 - **Closed Sessions**: Deleting completed/archived test sessions.
 - **Session Results**: Recording and Managing results for test cases within a session.
 - **Tags**: Creating new tags. Tags are shared by every project, so a user with this in at least one project can create a tag. Putting an existing tag on a test case, run or session follows that item's own Add/Edit.
