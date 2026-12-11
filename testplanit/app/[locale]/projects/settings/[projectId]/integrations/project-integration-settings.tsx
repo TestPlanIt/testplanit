@@ -52,6 +52,7 @@ import { removeIntegrationProjectMapping } from "~/app/actions/project-integrati
 import { ImportIssuesDialog } from "./import-issues-dialog";
 import { MilestoneSyncSettings } from "./milestone-sync-settings";
 import { readRequirementTypeConfig } from "~/lib/integrations/requirementTypeConfig";
+import { LABEL_MODE_PROVIDERS } from "@/components/integrations/useTrackerIssueTypes";
 import { RequirementsConfigSettings } from "./requirements-config-settings";
 import { ResultCommentsSettings } from "./result-comments-settings";
 import { apiFetch, withBasePath } from "~/lib/basePath";
@@ -151,6 +152,7 @@ export function ProjectIntegrationSettings({
     target: { id: string; name: string; key: string };
     initialIssueTypeIds?: string[];
     initialIssueTypeNames?: Record<string, string>;
+    initialIssueTypeColors?: Record<string, string>;
   } | null>(null);
 
   // The stop-confirmation dialog targets one mapping (IntegrationProject) id
@@ -720,6 +722,8 @@ export function ProjectIntegrationSettings({
                                     savedRequirementConfig.issueTypeIds,
                                   initialIssueTypeNames:
                                     savedRequirementConfig.issueTypeNames,
+                                  initialIssueTypeColors:
+                                    savedRequirementConfig.issueTypeColors,
                                   target: {
                                     id: ip.id,
                                     name: ip.externalProjectName,
@@ -993,6 +997,11 @@ export function ProjectIntegrationSettings({
           }}
           initialIssueTypeIds={importRequest?.initialIssueTypeIds}
           initialIssueTypeNames={importRequest?.initialIssueTypeNames}
+          initialIssueTypeColors={importRequest?.initialIssueTypeColors}
+          labelMode={
+            LABEL_MODE_PROVIDERS.has(integration.provider) ||
+            savedRequirementConfig.mode === "label"
+          }
         />
 
         <AlertDialog

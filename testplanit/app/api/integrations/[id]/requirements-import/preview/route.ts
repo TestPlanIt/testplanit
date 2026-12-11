@@ -119,7 +119,7 @@ async function handlePOST(
     const preview = await syncService.previewProjectImport(
       integrationId,
       integrationProjectId,
-      { issueTypeIds },
+      { issueTypeIds, designationMode: cfg.mode },
       { dbClient: db }
     );
 

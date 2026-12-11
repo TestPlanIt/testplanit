@@ -151,6 +151,7 @@ const processor = async (job: Job<MultiTenantSyncJobData>) =>
             updatedWithinDays?: number;
             cap?: number;
             issueTypeIds?: string[];
+            designationMode?: "type" | "label";
             pagedToCompletion?: boolean;
           };
           if (!importData.integrationProjectId) {
@@ -166,6 +167,7 @@ const processor = async (job: Job<MultiTenantSyncJobData>) =>
               updatedWithinDays: importData.updatedWithinDays,
               cap: importData.cap,
               issueTypeIds: importData.issueTypeIds,
+              designationMode: importData.designationMode,
               pagedToCompletion: importData.pagedToCompletion,
             },
             job, // Pass job for progress reporting

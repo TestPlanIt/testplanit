@@ -46,6 +46,37 @@ describe("GitLabAdapter", () => {
       .mockResolvedValue({});
   });
 
+  describe("getProjectLabels", () => {
+    beforeEach(async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve({ id: 1 }),
+      });
+      await adapter.authenticate({ type: "api_key", apiKey: "glpat-test" });
+    });
+
+    it("lists the project's labels by name", async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () =>
+          Promise.resolve([
+            { id: 1, name: "requirement", color: "#00b140" },
+            { id: 2, name: "bug", color: "#d9534f" },
+          ]),
+      });
+
+      const labels = await adapter.getProjectLabels("testgroup/testrepo");
+
+      expect(labels).toEqual([
+        { id: "requirement", name: "requirement", color: "#00b140" },
+        { id: "bug", name: "bug", color: "#d9534f" },
+      ]);
+      expect(mockFetch.mock.calls[1][0]).toContain(
+        "/api/v4/projects/testgroup%2Ftestrepo/labels"
+      );
+    });
+  });
+
   describe("label colours", () => {
     const ok = (body: unknown) => ({
       ok: true,
@@ -740,6 +771,77 @@ describe("GitLabAdapter", () => {
       expect(mockFetch.mock.calls).toHaveLength(2);
       const url = mockFetch.mock.calls[1][0];
       expect(url).toContain("issue_type=incident");
+    });
+
+    it("asks once per label for issues carrying any of several labels", async () => {
+      mockFetch
+        .mockResolvedValueOnce({
+          ok: true,
+          json: () => Promise.resolve([{ ...mockGitLabIssue, iid: 1 }]),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          json: () => Promise.resolve([{ ...mockGitLabIssue, iid: 2 }]),
+        });
+
+      const result = await adapter.searchIssues({
+        anyOfLabels: ["requirement", "feature request"],
+      });
+
+      // beforeEach's authenticate() = calls[0]; one call per label follows.
+      expect(mockFetch.mock.calls).toHaveLength(3);
+      const first = new URL(mockFetch.mock.calls[1][0]);
+      const second = new URL(mockFetch.mock.calls[2][0]);
+      expect(first.searchParams.get("labels")).toBe("requirement");
+      expect(second.searchParams.get("labels")).toBe("feature request");
+      expect(first.searchParams.has("issue_type")).toBe(false);
+      expect(result.issues.map((i) => i.id)).toEqual([
+        "testgroup/testrepo#1",
+        "testgroup/testrepo#2",
+      ]);
+    });
+
+    it("pages each label on its own", async () => {
+      const fullPage = Array.from({ length: 2 }, (_, index) => ({
+        ...mockGitLabIssue,
+        iid: index + 1,
+      }));
+      mockFetch
+        // First call: "requirement" has a full page, "feature" a short one.
+        .mockResolvedValueOnce({
+          ok: true,
+          json: () => Promise.resolve(fullPage),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          json: () => Promise.resolve([{ ...mockGitLabIssue, iid: 9 }]),
+        })
+        // Second call: only "requirement" is asked again, for page 2.
+        .mockResolvedValueOnce({
+          ok: true,
+          json: () => Promise.resolve([]),
+        });
+
+      const first = await adapter.searchIssues({
+        anyOfLabels: ["requirement", "feature"],
+        limit: 2,
+      });
+      expect(first.hasMore).toBe(true);
+      expect(JSON.parse(first.nextPageToken!)).toEqual({
+        "label:requirement": 2,
+      });
+
+      const second = await adapter.searchIssues({
+        anyOfLabels: ["requirement", "feature"],
+        limit: 2,
+        pageToken: first.nextPageToken,
+      });
+
+      expect(mockFetch.mock.calls).toHaveLength(4);
+      const lastUrl = new URL(mockFetch.mock.calls[3][0]);
+      expect(lastUrl.searchParams.get("labels")).toBe("requirement");
+      expect(lastUrl.searchParams.get("page")).toBe("2");
+      expect(second.hasMore).toBe(false);
     });
 
     it("fans out sequentially, one request per selected type, concatenated in selection order", async () => {

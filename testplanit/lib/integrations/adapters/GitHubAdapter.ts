@@ -1389,10 +1389,10 @@ export class GitHubAdapter extends BaseAdapter {
    */
   async getIssueTypes(
     projectKey: string
-  ): Promise<Array<{ id: string; name: string }>> {
+  ): Promise<Array<{ id: string; name: string; color?: string }>> {
     const { owner, repo } = await this.resolveRepository(projectKey);
 
-    const labels: Array<{ id: string; name: string }> = [];
+    const labels: Array<{ id: string; name: string; color?: string }> = [];
     for (let page = 1; page <= 3; page++) {
       const pageLabels = await this.makeRequest<any[]>(
         `${this.baseUrl}/repos/${owner}/${repo}/labels?per_page=100&page=${page}`
@@ -1401,6 +1401,9 @@ export class GitHubAdapter extends BaseAdapter {
         ...pageLabels.map((label: any) => ({
           id: label.name,
           name: label.name,
+          ...(typeof label.color === "string" && label.color
+            ? { color: label.color }
+            : {}),
         }))
       );
       if (pageLabels.length < 100) {

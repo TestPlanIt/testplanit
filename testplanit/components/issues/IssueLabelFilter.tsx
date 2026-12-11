@@ -9,6 +9,10 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useTranslations } from "next-intl";
+import {
+  TrackerLabelBadge,
+  useTrackerLabelStyle,
+} from "@/components/issues/TrackerLabelBadge";
 import { useMemo } from "react";
 import type { AsyncOptionsFetcher } from "~/hooks/useAsyncComboboxOptions";
 import type { IssueLabelMatch } from "~/lib/issues/issueLabels";
@@ -24,6 +28,7 @@ import { cn } from "~/utils";
  */
 export function IssueLabelFilter({
   labels,
+  colors,
   selected,
   onChange,
   match,
@@ -32,6 +37,8 @@ export function IssueLabelFilter({
   testIdPrefix = "issues",
 }: {
   labels: string[];
+  /** Hex colour per label name, as the tracker gives it. */
+  colors?: Record<string, string>;
   selected: string[];
   onChange: (next: string[]) => void;
   match: IssueLabelMatch;
@@ -41,6 +48,7 @@ export function IssueLabelFilter({
   testIdPrefix?: string;
 }) {
   const t = useTranslations("common");
+  const labelStyle = useTrackerLabelStyle();
 
   const fetchOptions = useMemo<AsyncOptionsFetcher<string>>(
     () => async (query, page, pageSize) => {
@@ -95,9 +103,10 @@ export function IssueLabelFilter({
         getOptionValue={(label) => label}
         getOptionLabel={(label) => label}
         renderOption={(label) => (
-          <span className="min-w-0 flex-1 truncate">{label}</span>
+          <TrackerLabelBadge name={label} color={colors?.[label]} />
         )}
         renderSelectedOption={(label) => label}
+        getSelectedOptionStyle={(label) => labelStyle(colors?.[label])}
         placeholder={t("filters.allLabels")}
         ariaLabel={t("fields.labels")}
         className={cn(

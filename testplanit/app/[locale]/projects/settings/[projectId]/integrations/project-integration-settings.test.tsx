@@ -59,6 +59,10 @@ vi.mock("@tanstack/react-query", () => ({
   useQueryClient: () => ({ invalidateQueries: vi.fn() }),
 }));
 
+vi.mock("~/hooks/useProjectIssueLabels", () => ({
+  useProjectIssueLabels: () => ({ labels: [], colors: {}, settled: true }),
+}));
+
 vi.mock("~/lib/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn() }),
 }));

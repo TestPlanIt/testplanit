@@ -154,6 +154,39 @@ describe("GET /api/integrations/[id]/issue-types", () => {
     });
   });
 
+  describe("labels for a project that classifies requirements by label", () => {
+    const labels = [{ id: "requirement", name: "requirement" }];
+
+    it("returns the tracker project's labels in place of its issue types", async () => {
+      const getProjectLabels = vi.fn().mockResolvedValue(labels);
+      const getIssueTypes = vi.fn();
+      getAdapter.mockResolvedValue({ getIssueTypes, getProjectLabels });
+
+      const response = await call("7", "?projectKey=PROJ&vocabulary=labels");
+
+      expect(response.status).toBe(200);
+      await expect(response.json()).resolves.toEqual({ issueTypes: labels });
+      expect(getProjectLabels).toHaveBeenCalledWith("PROJ");
+      expect(getIssueTypes).not.toHaveBeenCalled();
+    });
+
+    it("returns none for a tracker that cannot list labels this way", async () => {
+      const response = await call("7", "?projectKey=PROJ&vocabulary=labels");
+
+      expect(response.status).toBe(200);
+      await expect(response.json()).resolves.toEqual({ issueTypes: [] });
+    });
+
+    it("refuses an unlinked external project's labels as it does its types", async () => {
+      vi.mocked(externalProjectScope).mockResolvedValue(linkedOnly());
+
+      const response = await call("7", "?projectKey=OTHER&vocabulary=labels");
+
+      expect(response.status).toBe(403);
+      expect(getAdapter).not.toHaveBeenCalled();
+    });
+  });
+
   it("answers 404 to a caller who can open no project that uses the integration", async () => {
     vi.mocked(externalProjectScope).mockResolvedValue(null);
 

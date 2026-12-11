@@ -112,6 +112,16 @@ async function handleGET(
       );
     }
 
+    // A project that classifies requirements by label asks for the tracker
+    // project's labels through the same contract.
+    if (searchParams.get("vocabulary") === "labels") {
+      if (!adapter.getProjectLabels || !projectKey) {
+        return NextResponse.json({ issueTypes: [] });
+      }
+      const labels = await adapter.getProjectLabels(projectKey);
+      return NextResponse.json({ issueTypes: labels });
+    }
+
     // Some integrations don't have issue types - return empty array
     if (!adapter.getIssueTypes) {
       return NextResponse.json({ issueTypes: [] });

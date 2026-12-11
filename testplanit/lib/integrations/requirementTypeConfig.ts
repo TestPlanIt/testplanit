@@ -15,12 +15,32 @@
  * never disagree.
  */
 
+/**
+ * What the entries of `issueTypeIds` are matched against. "type" is the
+ * tracker's issue type; "label" is the issue's label names.
+ */
+export type RequirementDesignationMode = "type" | "label";
+
+/**
+ * Trackers that model issue types and let a project choose labels instead.
+ * GitLab's types (Issue, Incident, Task) do not tell a requirement from a
+ * bug, so its projects classify by label. GitHub and Gitea have no types and
+ * always classify by label; they are not listed here.
+ */
+export const LABEL_MODE_OPTIONAL_PROVIDERS = new Set(["GITLAB"]);
+
 export interface RequirementTypeConfig {
   enabled: boolean;
+  /** Absent means "type", which for a tracker without issue types still
+   *  matches on labels (see `matchesRequirementDesignation`). */
+  mode?: RequirementDesignationMode;
   issueTypeIds: string[];
   /** display-only, id -> tracker display name; lets the settings card
    *  render saved selections without a tracker round trip */
   issueTypeNames?: Record<string, string>;
+  /** display-only, id -> the tracker's colour for a label, as it was when
+   *  the selection was saved */
+  issueTypeColors?: Record<string, string>;
 }
 
 export const MAX_REQUIREMENT_TYPE_IDS = 200;
@@ -98,9 +118,16 @@ export function readRequirementTypeConfig(
     enabled: requirements.enabled === true,
     issueTypeIds: coerceIssueTypeIds(requirements.issueTypeIds),
   };
+  if (requirements.mode === "label") {
+    result.mode = "label";
+  }
   const issueTypeNames = coerceIssueTypeNames(requirements.issueTypeNames);
   if (issueTypeNames) {
     result.issueTypeNames = issueTypeNames;
+  }
+  const issueTypeColors = coerceIssueTypeNames(requirements.issueTypeColors);
+  if (issueTypeColors) {
+    result.issueTypeColors = issueTypeColors;
   }
   return result;
 }
@@ -142,15 +169,24 @@ export interface RequirementDesignationInput {
  * asymmetry is the whole contract — keep it in exactly this one
  * function (the sync writer, the import filter and the recompute all
  * express it), or the three will drift.
+ *
+ * A project that chose label mode (`mode === "label"`, offered for the
+ * trackers in `LABEL_MODE_OPTIONAL_PROVIDERS`) matches on labels alone,
+ * whatever the issue's type.
  */
 export function matchesRequirementDesignation(
   effectiveTypeIds: string[],
-  issue: RequirementDesignationInput
+  issue: RequirementDesignationInput,
+  mode?: RequirementDesignationMode
 ): boolean {
   if (effectiveTypeIds.length === 0) {
     return false;
   }
-  if (issue.issueTypeId != null && issue.issueTypeId !== "") {
+  if (
+    mode !== "label" &&
+    issue.issueTypeId != null &&
+    issue.issueTypeId !== ""
+  ) {
     return effectiveTypeIds.includes(issue.issueTypeId);
   }
   const labels = issue.labels ?? [];

@@ -721,3 +721,109 @@ describe("SyncService — previewProjectImport type-scoped windowless probe (#50
     expect(result.hasMore).toBe(false);
   });
 });
+
+describe("SyncService — import for a project that classifies by label", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockIpFindUnique.mockResolvedValue(makeMapping());
+    mockIpUpdate.mockResolvedValue({});
+    mockIntegrationFindUnique.mockResolvedValue({ provider: "GITLAB" });
+    mockProjectsFindUnique.mockResolvedValue({ createdBy: "creator-1" });
+    mockIssueUpsert.mockResolvedValue({ id: 101 });
+  });
+
+  it("asks the tracker for any of the labels, not for issue types", async () => {
+    const { SyncService } = await import("./SyncService");
+    const service = new SyncService();
+
+    const adapter = makeSearchAdapter(makeFullPages(2));
+    mockGetAdapter.mockResolvedValue(adapter);
+
+    await service.performProjectImport(1, "ip-1", {
+      pagedToCompletion: true,
+      issueTypeIds: ["requirement", "feature"],
+      designationMode: "label",
+    });
+
+    adapter.searchIssues.mock.calls.forEach((call: any[]) => {
+      expect(call[0].anyOfLabels).toEqual(["requirement", "feature"]);
+      expect(call[0].issueTypeIds).toBeUndefined();
+    });
+  });
+
+  it("imports a typed issue that carries a selected label and skips one that does not", async () => {
+    const { SyncService } = await import("./SyncService");
+    const service = new SyncService();
+
+    const adapter = makeSearchAdapter([
+      {
+        issues: [
+          makeExtIssue({
+            id: "req-1",
+            issueType: { id: "issue", name: "Issue" },
+            labels: ["requirement"],
+          }),
+          makeExtIssue({
+            id: "bug-1",
+            issueType: { id: "issue", name: "Issue" },
+            labels: ["bug"],
+          }),
+        ],
+        total: 2,
+        hasMore: false,
+      },
+    ]);
+    mockGetAdapter.mockResolvedValue(adapter);
+
+    const result = await service.performProjectImport(1, "ip-1", {
+      pagedToCompletion: true,
+      issueTypeIds: ["requirement"],
+      designationMode: "label",
+    });
+
+    expect(result.imported).toBe(1);
+    expect(result.skipped).toBe(1);
+    expect(mockIssueUpsert.mock.calls[0][0].where).toEqual({
+      externalId_integrationId: { externalId: "req-1", integrationId: 1 },
+    });
+  });
+
+  it("previews from a sampled page, never from a count by issue type", async () => {
+    const { SyncService } = await import("./SyncService");
+    const service = new SyncService();
+
+    const searchIssues = vi.fn().mockResolvedValue({
+      issues: [
+        makeExtIssue({
+          id: "req-1",
+          issueType: { id: "issue", name: "Issue" },
+          labels: ["requirement"],
+        }),
+        makeExtIssue({
+          id: "bug-1",
+          issueType: { id: "issue", name: "Issue" },
+          labels: ["bug"],
+        }),
+      ],
+      total: 2,
+      hasMore: false,
+    });
+    const countIssues = vi.fn();
+    mockGetAdapter.mockResolvedValue({
+      searchIssues,
+      countIssues,
+      getCapabilities: vi.fn().mockReturnValue({ searchIssues: true }),
+    });
+
+    const result = await service.previewProjectImport(1, "ip-1", {
+      issueTypeIds: ["requirement"],
+      designationMode: "label",
+    });
+
+    expect(countIssues).not.toHaveBeenCalled();
+    expect(searchIssues).toHaveBeenCalledWith(
+      expect.objectContaining({ anyOfLabels: ["requirement"] })
+    );
+    expect(result.matched).toBe(1);
+  });
+});

@@ -881,14 +881,25 @@ export class GiteaAdapter extends BaseAdapter {
    */
   async getIssueTypes(
     projectKey: string
-  ): Promise<Array<{ id: string; name: string }>> {
+  ): Promise<Array<{ id: string; name: string; color?: string }>> {
     const { owner, repo } = this.resolveRepo(projectKey);
 
-    const names = new Set<string>();
+    // Name -> colour; a repository label wins over an organization label of
+    // the same name, as it is read first.
+    const names = new Map<string, string | undefined>();
     const collect = (pageLabels: any[]) => {
       for (const label of pageLabels) {
-        if (typeof label?.name === "string" && label.name !== "") {
-          names.add(label.name);
+        if (
+          typeof label?.name === "string" &&
+          label.name !== "" &&
+          !names.has(label.name)
+        ) {
+          names.set(
+            label.name,
+            typeof label.color === "string" && label.color
+              ? label.color
+              : undefined
+          );
         }
       }
     };
@@ -917,7 +928,11 @@ export class GiteaAdapter extends BaseAdapter {
       // User-owned repo (or org labels unreadable) — repo labels suffice.
     }
 
-    return Array.from(names, (name) => ({ id: name, name }));
+    return Array.from(names, ([name, color]) => ({
+      id: name,
+      name,
+      ...(color ? { color } : {}),
+    }));
   }
 
   async searchUsers(query: string): Promise<

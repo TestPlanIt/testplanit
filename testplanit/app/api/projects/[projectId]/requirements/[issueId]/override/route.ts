@@ -155,11 +155,11 @@ const handlePOST = withAuditContext(
             (label): label is string => typeof label === "string"
           )
         : [];
+      const config = readRequirementTypeConfig(mapping?.config ?? null);
       const configMatch = matchesRequirementDesignation(
-        effectiveRequirementTypeIds(
-          readRequirementTypeConfig(mapping?.config ?? null)
-        ),
-        { issueTypeId: existing.issueTypeId, labels }
+        effectiveRequirementTypeIds(config),
+        { issueTypeId: existing.issueTypeId, labels },
+        config.mode
       );
       const nextIsRequirement = resolveEffectiveRequirementFlag(
         override,

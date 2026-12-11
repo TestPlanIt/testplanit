@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // --- Stable mock refs via vi.hoisted() ---
@@ -72,6 +78,8 @@ vi.mock("@/components/ui/multi-async-combobox", () => ({
     disabled,
     onValueChange,
     fetchOptions,
+    renderOption,
+    getSelectedOptionStyle,
   }: any) => (
     <div data-testid="multi-async-combobox">
       <span>{placeholder}</span>
@@ -84,10 +92,20 @@ vi.mock("@/components/ui/multi-async-combobox", () => ({
         Fetch options
       </button>
       {value.map((v: any) => (
-        <span key={v.id} data-testid="selected-type">
+        <span
+          key={v.id}
+          data-testid="selected-type"
+          style={getSelectedOptionStyle?.(v)}
+        >
           {v.name}
         </span>
       ))}
+      <div data-testid="mock-rendered-option">
+        {renderOption?.(
+          { id: "bug", name: "bug", ids: ["bug"], color: "#d9534f" },
+          ""
+        )}
+      </div>
       <button
         type="button"
         data-testid="mock-add-type"
@@ -110,6 +128,37 @@ vi.mock("@/components/ui/multi-async-combobox", () => ({
         Remove first
       </button>
     </div>
+  ),
+}));
+
+// The colours last synced on the project's issues, which the card falls back
+// to for a label it has no colour for.
+vi.mock("~/hooks/useProjectIssueLabels", () => ({
+  useProjectIssueLabels: () => ({
+    labels: [],
+    colors: { requirement: "#00b140" },
+    settled: true,
+  }),
+}));
+
+// A native select stands in for the Radix one, so a test can change the
+// "Classify by" choice.
+vi.mock("@/components/ui/select", () => ({
+  Select: ({ value, onValueChange, disabled, children }: any) => (
+    <select
+      data-testid="mock-mode-select"
+      value={value}
+      disabled={disabled}
+      onChange={(event) => onValueChange?.(event.target.value)}
+    >
+      {children}
+    </select>
+  ),
+  SelectTrigger: () => null,
+  SelectValue: () => null,
+  SelectContent: ({ children }: any) => <>{children}</>,
+  SelectItem: ({ value, children }: any) => (
+    <option value={value}>{children}</option>
   ),
 }));
 
@@ -701,5 +750,245 @@ describe.each([
         )
       );
     });
+  });
+});
+
+describe("RequirementsConfigSettings — GitLab: by issue type or by label", () => {
+  const gitLabIntegration = {
+    id: 3,
+    provider: "GITLAB",
+    name: "GitLab",
+  } as any;
+  const gitLabMapping = makeMapping({
+    externalProjectId: "42",
+    externalProjectKey: "group/app",
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockMappingsFindMany.mockReturnValue({ data: [gitLabMapping] });
+    mockIssueUseCount.mockReturnValue({ data: 9 });
+    mockInvalidateQueries.mockResolvedValue(undefined);
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ issueTypes: [] }),
+    }) as any;
+  });
+
+  afterEach(() => {
+    global.fetch = originalFetch;
+  });
+
+  function renderGitLabCard(requirements: Record<string, any>) {
+    render(
+      <RequirementsConfigSettings
+        projectIntegration={makeProjectIntegration({ requirements })}
+        integration={gitLabIntegration}
+        onRequestImport={mockOnRequestImport}
+      />
+    );
+  }
+
+  const savedBody = async () => {
+    await waitFor(() =>
+      expect(
+        (global.fetch as any).mock.calls.some(([url]: [string]) =>
+          url.includes("requirements-config")
+        )
+      ).toBe(true)
+    );
+    const [, options] = (global.fetch as any).mock.calls.find(
+      ([url]: [string]) => url.includes("requirements-config")
+    );
+    return JSON.parse(options.body);
+  };
+
+  it("offers the choice for GitLab, set to issue type for a configuration saved before it existed", () => {
+    renderGitLabCard({
+      enabled: true,
+      issueTypeIds: ["issue"],
+      issueTypeNames: { issue: "Issue" },
+    });
+
+    expect(screen.getByText("classifyBy")).toBeInTheDocument();
+    expect(screen.getByTestId("mock-mode-select")).toHaveValue("type");
+    expect(
+      screen.getByText("issueTypesLabel", { selector: "label" })
+    ).toBeInTheDocument();
+  });
+
+  it("offers no choice for a tracker that classifies by type only", () => {
+    render(
+      <RequirementsConfigSettings
+        projectIntegration={makeProjectIntegration({
+          requirements: { enabled: true, issueTypeIds: ["type-1"] },
+        })}
+        integration={jiraIntegration}
+        onRequestImport={mockOnRequestImport}
+      />
+    );
+
+    expect(screen.queryByText("classifyBy")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("mock-mode-select")).not.toBeInTheDocument();
+  });
+
+  it("shows a project saved by label with label wording and lists the tracker's labels", async () => {
+    renderGitLabCard({
+      enabled: true,
+      mode: "label",
+      issueTypeIds: ["requirement"],
+      issueTypeNames: { requirement: "requirement" },
+    });
+
+    expect(screen.getByTestId("mock-mode-select")).toHaveValue("label");
+    expect(
+      screen.getByText("labelsLabel", { selector: "label" })
+    ).toBeInTheDocument();
+    expect(screen.getByTestId("selected-type")).toHaveTextContent(
+      "requirement"
+    );
+
+    fireEvent.click(screen.getByTestId("mock-fetch-options"));
+    await waitFor(() => {
+      expect(global.fetch).toHaveBeenCalledWith(
+        expect.stringContaining(
+          `/api/integrations/3/issue-types?projectKey=${encodeURIComponent("group/app")}&vocabulary=labels`
+        )
+      );
+    });
+  });
+
+  it("draws labels in the tracker's colour, in the list and on the selected chips", () => {
+    renderGitLabCard({
+      enabled: true,
+      mode: "label",
+      issueTypeIds: ["requirement", "feature"],
+      issueTypeNames: { requirement: "requirement", feature: "feature" },
+      issueTypeColors: { feature: "#428bca" },
+    });
+
+    // An option is the shared coloured badge.
+    const option = within(
+      screen.getByTestId("mock-rendered-option")
+    ).getByTestId("tracker-label");
+    expect(option).toHaveTextContent("bug");
+    expect(option.style.borderColor).not.toBe("");
+
+    // A chip takes the colour saved with the selection, or the one last
+    // synced on the project's issues.
+    const chips = screen.getAllByTestId("selected-type");
+    expect(chips.map((chip) => chip.textContent)).toEqual([
+      "requirement",
+      "feature",
+    ]);
+    for (const chip of chips) {
+      expect(chip.style.borderColor).not.toBe("");
+    }
+  });
+
+  it("leaves issue types uncoloured", () => {
+    renderGitLabCard({
+      enabled: true,
+      issueTypeIds: ["issue"],
+      issueTypeNames: { issue: "Issue" },
+    });
+
+    expect(
+      within(screen.getByTestId("mock-rendered-option")).queryByTestId(
+        "tracker-label"
+      )
+    ).not.toBeInTheDocument();
+    expect(screen.getByTestId("selected-type").style.borderColor).toBe("");
+  });
+
+  it("switching to label empties the selection, explains the effect and saves the mode", async () => {
+    renderGitLabCard({
+      enabled: true,
+      issueTypeIds: ["issue"],
+      issueTypeNames: { issue: "Issue" },
+    });
+
+    fireEvent.change(screen.getByTestId("mock-mode-select"), {
+      target: { value: "label" },
+    });
+
+    expect(screen.queryByTestId("selected-type")).not.toBeInTheDocument();
+    expect(
+      screen.getByText("labelsLabel", { selector: "label" })
+    ).toBeInTheDocument();
+    expect(screen.getByText("labelPreviewNote")).toBeInTheDocument();
+    expect(screen.queryByText(/becomingRequirements/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/stoppingRequirements/)).not.toBeInTheDocument();
+    for (const call of mockIssueUseCount.mock.calls.slice(-3)) {
+      expect(call[1]?.enabled).toBe(false);
+    }
+
+    fireEvent.click(screen.getByTestId("mock-add-type"));
+    fireEvent.click(screen.getByRole("button", { name: "save" }));
+
+    const body = await savedBody();
+    expect(body.mode).toBe("label");
+    expect(body.issueTypeIds).toEqual(["type-new"]);
+  });
+
+  it("switching back to issue types counts the requirements whose type is not selected", () => {
+    renderGitLabCard({
+      enabled: true,
+      mode: "label",
+      issueTypeIds: ["requirement"],
+      issueTypeNames: { requirement: "requirement" },
+    });
+
+    fireEvent.change(screen.getByTestId("mock-mode-select"), {
+      target: { value: "type" },
+    });
+    fireEvent.click(screen.getByTestId("mock-add-type"));
+
+    expect(screen.getByText(/becomingRequirements/)).toBeInTheDocument();
+    expect(screen.getByText(/stoppingRequirements/)).toBeInTheDocument();
+    expect(screen.queryByText("labelPreviewNote")).not.toBeInTheDocument();
+
+    const stopping = mockIssueUseCount.mock.calls
+      .map(([args, options]: any[]) => ({ where: args.where, options }))
+      .filter(({ where }) => where.isRequirement === true && !where.OR)
+      .pop();
+    expect(stopping?.options.enabled).toBe(true);
+    expect(stopping?.where).toMatchObject({
+      projectId: 100,
+      integrationId: 3,
+      requirementOverride: null,
+      NOT: { issueTypeId: { in: ["type-new"] } },
+    });
+  });
+
+  it("going back to the saved choice brings the saved selection back", () => {
+    renderGitLabCard({
+      enabled: true,
+      issueTypeIds: ["issue"],
+      issueTypeNames: { issue: "Issue" },
+    });
+
+    fireEvent.change(screen.getByTestId("mock-mode-select"), {
+      target: { value: "label" },
+    });
+    fireEvent.change(screen.getByTestId("mock-mode-select"), {
+      target: { value: "type" },
+    });
+
+    expect(screen.getByTestId("selected-type")).toHaveTextContent("Issue");
+    expect(screen.getByText("noChanges")).toBeInTheDocument();
+  });
+
+  it("sends the mode on a save by type as well", async () => {
+    renderGitLabCard({
+      enabled: true,
+      issueTypeIds: ["issue"],
+      issueTypeNames: { issue: "Issue" },
+    });
+
+    fireEvent.click(screen.getByTestId("mock-add-type"));
+    fireEvent.click(screen.getByRole("button", { name: "save" }));
+
+    expect((await savedBody()).mode).toBe("type");
   });
 });

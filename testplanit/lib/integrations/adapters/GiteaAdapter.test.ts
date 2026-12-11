@@ -651,9 +651,9 @@ describe("GiteaAdapter", () => {
         expect.any(Object)
       );
       expect(issueTypes).toEqual([
-        { id: "epic", name: "epic" },
-        { id: "requirement", name: "requirement" },
-        { id: "org-wide", name: "org-wide" },
+        { id: "epic", name: "epic", color: "ff0000" },
+        { id: "requirement", name: "requirement", color: "00ff00" },
+        { id: "org-wide", name: "org-wide", color: "0000ff" },
       ]);
     });
 
@@ -667,7 +667,7 @@ describe("GiteaAdapter", () => {
 
       const issueTypes = await adapter.getIssueTypes("testowner/testrepo");
 
-      expect(issueTypes).toEqual([{ id: "epic", name: "epic" }]);
+      expect(issueTypes).toEqual([{ id: "epic", name: "epic", color: "f00" }]);
     });
 
     it("resolves a short repo key with the configured owner", async () => {

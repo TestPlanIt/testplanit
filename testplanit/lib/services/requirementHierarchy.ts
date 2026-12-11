@@ -675,3 +675,132 @@ export async function recomputeRequirementClassification(
 
   return opts?.tx ? run(opts.tx) : auditedTransaction(run);
 }
+
+/**
+ * Re-evaluates the requirement flag of one integration's issues in a project
+ * against the full designation list, for a project that classifies by label
+ * on a tracker that also has issue types (`LABEL_MODE_OPTIONAL_PROVIDERS`),
+ * or that has just switched between classifying by type and by label.
+ *
+ * `recomputeRequirementClassification` cannot serve these saves: its label
+ * statements only touch rows without a type id, and a switch of mode changes
+ * what every stored entry means, so a diff of the two lists says nothing.
+ * Here every row of the integration gets the flag the next sync would give
+ * it (`matchesRequirementDesignation` with the same mode). Rows with a
+ * per-issue override keep it, as in the other recompute.
+ *
+ * The caller authorizes, as for every function in this file.
+ */
+export async function reclassifyRequirementsForIntegration(
+  projectId: number,
+  integrationId: number,
+  effectiveTypeIds: string[],
+  mode: "type" | "label",
+  opts?: { tx?: TxClient }
+): Promise<{ classified: number; declassified: number }> {
+  const entries = normalizeTypeIds(effectiveTypeIds);
+
+  const run = async (
+    tx: TxClient
+  ): Promise<{ classified: number; declassified: number }> => {
+    if (mode === "label") {
+      const classified =
+        entries.length === 0
+          ? 0
+          : await tx.$executeRaw`
+        UPDATE "Issue"
+        SET "isRequirement" = true
+        WHERE "projectId" = ${projectId}
+          AND "integrationId" = ${integrationId}
+          AND "isRequirement" = false
+          AND "isDeleted" = false
+          AND "requirementOverride" IS NULL
+          AND EXISTS (
+            SELECT 1
+            FROM jsonb_array_elements_text(
+              CASE WHEN jsonb_typeof("data" -> 'labels') = 'array'
+                   THEN "data" -> 'labels'
+                   ELSE '[]'::jsonb END
+            ) AS issue_label(value)
+            WHERE issue_label.value = ANY(${entries}::text[])
+          )
+      `;
+      const declassified = await tx.$executeRaw`
+        UPDATE "Issue"
+        SET "isRequirement" = false
+        WHERE "projectId" = ${projectId}
+          AND "integrationId" = ${integrationId}
+          AND "isRequirement" = true
+          AND "isDeleted" = false
+          AND "requirementOverride" IS NULL
+          AND NOT EXISTS (
+            SELECT 1
+            FROM jsonb_array_elements_text(
+              CASE WHEN jsonb_typeof("data" -> 'labels') = 'array'
+                   THEN "data" -> 'labels'
+                   ELSE '[]'::jsonb END
+            ) AS issue_label(value)
+            WHERE issue_label.value = ANY(${entries}::text[])
+          )
+      `;
+      return { classified, declassified };
+    }
+
+    // By type: a row with a type id matches on it; a row without one (a
+    // tracker that sent none) matches on its labels, as the sync decides it.
+    const classified =
+      entries.length === 0
+        ? 0
+        : await tx.$executeRaw`
+        UPDATE "Issue"
+        SET "isRequirement" = true
+        WHERE "projectId" = ${projectId}
+          AND "integrationId" = ${integrationId}
+          AND "isRequirement" = false
+          AND "isDeleted" = false
+          AND "requirementOverride" IS NULL
+          AND (
+            "issueTypeId" = ANY(${entries}::text[])
+            OR (
+              COALESCE("issueTypeId", '') = ''
+              AND EXISTS (
+                SELECT 1
+                FROM jsonb_array_elements_text(
+                  CASE WHEN jsonb_typeof("data" -> 'labels') = 'array'
+                       THEN "data" -> 'labels'
+                       ELSE '[]'::jsonb END
+                ) AS issue_label(value)
+                WHERE issue_label.value = ANY(${entries}::text[])
+              )
+            )
+          )
+      `;
+    const declassified = await tx.$executeRaw`
+        UPDATE "Issue"
+        SET "isRequirement" = false
+        WHERE "projectId" = ${projectId}
+          AND "integrationId" = ${integrationId}
+          AND "isRequirement" = true
+          AND "isDeleted" = false
+          AND "requirementOverride" IS NULL
+          AND NOT (
+            COALESCE("issueTypeId", '') = ANY(${entries}::text[])
+            OR (
+              COALESCE("issueTypeId", '') = ''
+              AND EXISTS (
+                SELECT 1
+                FROM jsonb_array_elements_text(
+                  CASE WHEN jsonb_typeof("data" -> 'labels') = 'array'
+                       THEN "data" -> 'labels'
+                       ELSE '[]'::jsonb END
+                ) AS issue_label(value)
+                WHERE issue_label.value = ANY(${entries}::text[])
+              )
+            )
+          )
+      `;
+    return { classified, declassified };
+  };
+
+  return opts?.tx ? run(opts.tx) : auditedTransaction(run);
+}

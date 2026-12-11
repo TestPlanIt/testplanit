@@ -392,6 +392,7 @@ export function FoundInTestingIssues({
                   <div className="mb-4 flex w-full flex-wrap items-center gap-2 text-muted-foreground">
                     <IssueLabelFilter
                       labels={labelOptions}
+                      colors={labelColors}
                       selected={labelFilter}
                       onChange={setLabelFilter}
                       match={labelMatch}

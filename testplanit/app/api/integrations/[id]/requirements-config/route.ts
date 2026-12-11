@@ -7,12 +7,17 @@ import { authorizeProjectAdminForProject } from "~/lib/integrations/importAuthor
 import {
   diffRequirementTypeIds,
   effectiveRequirementTypeIds,
+  LABEL_MODE_OPTIONAL_PROVIDERS,
   mergeRequirementTypeConfig,
   readRequirementTypeConfig,
   sanitizeRequirementTypeIds,
+  type RequirementDesignationMode,
   type RequirementTypeConfig,
 } from "~/lib/integrations/requirementTypeConfig";
-import { recomputeRequirementClassification } from "~/lib/services/requirementHierarchy";
+import {
+  reclassifyRequirementsForIntegration,
+  recomputeRequirementClassification,
+} from "~/lib/services/requirementHierarchy";
 import { authOptions } from "~/server/auth";
 import { withRequestRouting } from "~/lib/db/requestRouting";
 
@@ -100,6 +105,24 @@ const handlePUT = withAuditContext(
         ? body.issueTypeNames
         : undefined;
 
+      const issueTypeColors =
+        isPlainStringRecord(body?.issueTypeColors) &&
+        Object.keys(body.issueTypeColors).length > 0
+          ? body.issueTypeColors
+          : undefined;
+
+      const requestedMode: unknown = body?.mode;
+      if (
+        requestedMode !== undefined &&
+        requestedMode !== "type" &&
+        requestedMode !== "label"
+      ) {
+        return NextResponse.json(
+          { error: 'mode must be "type" or "label"' },
+          { status: 400 }
+        );
+      }
+
       // The ONLY access control on this write path: the transaction below
       // runs on `baseDb`, the raw non-policy client, so ZenStack's
       // `ProjectIntegration` `@@allow` ladder never evaluates here. Without
@@ -124,7 +147,11 @@ const handlePUT = withAuditContext(
       // which ProjectIntegration row is authoritative.
       const row = await baseDb.projectIntegration.findFirst({
         where: { projectId, integrationId, isActive: true },
-        select: { id: true, config: true },
+        select: {
+          id: true,
+          config: true,
+          integration: { select: { provider: true } },
+        },
       });
       if (!row) {
         return NextResponse.json(
@@ -133,13 +160,28 @@ const handlePUT = withAuditContext(
         );
       }
 
-      const prevEffective = effectiveRequirementTypeIds(
-        readRequirementTypeConfig(row.config)
-      );
+      if (
+        requestedMode === "label" &&
+        !LABEL_MODE_OPTIONAL_PROVIDERS.has(row.integration?.provider ?? "")
+      ) {
+        return NextResponse.json(
+          { error: "This tracker does not offer classifying by label" },
+          { status: 400 }
+        );
+      }
+
+      const prevConfig = readRequirementTypeConfig(row.config);
+      const prevMode: RequirementDesignationMode = prevConfig.mode ?? "type";
+      // A save that names no mode keeps the stored one, so a client that
+      // does not know about modes cannot switch a project back to types.
+      const nextMode: RequirementDesignationMode = requestedMode ?? prevMode;
+      const prevEffective = effectiveRequirementTypeIds(prevConfig);
       const next: RequirementTypeConfig = {
         enabled: body.enabled,
+        ...(nextMode === "label" ? { mode: "label" as const } : {}),
         issueTypeIds,
         ...(issueTypeNames ? { issueTypeNames } : {}),
+        ...(issueTypeColors ? { issueTypeColors } : {}),
       };
       // effectiveRequirementTypeIds collapses a disabled config to an
       // empty set, so flipping the enable switch off de-classifies
@@ -158,6 +200,18 @@ const handlePUT = withAuditContext(
             config: mergeRequirementTypeConfig(row.config, next) as any,
           },
         });
+        // By label on a tracker that has issue types, or a switch between
+        // the two: every issue of the integration is re-evaluated, because
+        // the stored entries no longer mean what the previous list meant.
+        if (prevMode === "label" || nextMode === "label") {
+          return reclassifyRequirementsForIntegration(
+            projectId,
+            integrationId,
+            nextEffective,
+            nextMode,
+            { tx }
+          );
+        }
         return recomputeRequirementClassification(projectId, added, removed, {
           tx,
           // Label-mode declassify correctness: a typeless (label-matched)

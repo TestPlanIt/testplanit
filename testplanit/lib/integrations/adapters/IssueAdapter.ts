@@ -80,6 +80,14 @@ export interface IssueSearchOptions {
    * page as a client-side fallback. See SyncService.performProjectImport.
    */
   issueTypeIds?: string[];
+  /**
+   * Restrict a search/import to issues carrying at least one of these labels,
+   * for a project that classifies requirements by label. Unlike `labels`,
+   * which an adapter may treat as "all of". An adapter that cannot express it
+   * ignores it, and the import orchestrator applies the predicate to each
+   * returned page.
+   */
+  anyOfLabels?: string[];
 }
 
 /**
@@ -515,7 +523,7 @@ export interface IssueAdapter {
    */
   getIssueTypes?(
     projectId: string
-  ): Promise<Array<{ id: string; name: string }>>;
+  ): Promise<Array<{ id: string; name: string; color?: string }>>;
 
   /**
    * Get fields for a specific issue type
@@ -532,6 +540,15 @@ export interface IssueAdapter {
    * form can offer for one tracker project. Adapters whose trackers take
    * none of these omit the method.
    */
+  /**
+   * A tracker project's labels as `{ id, name, color }` with `id === name`,
+   * for a tracker whose projects may classify requirements by label instead
+   * of by issue type (GitLab).
+   */
+  getProjectLabels?(
+    projectKey: string
+  ): Promise<Array<{ id: string; name: string; color?: string }>>;
+
   getCreateIssueMetadata?(projectKey: string): Promise<CreateIssueMetadata>;
 
   /**

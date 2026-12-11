@@ -17,6 +17,8 @@ export interface TrackerIssueType {
   name: string;
   /** The tracker's ids for this name, across every mapped project. */
   ids: string[];
+  /** The tracker's colour, when the entry is a label. */
+  color?: string;
 }
 
 function issueTypeKey(name: string) {
@@ -26,7 +28,8 @@ function issueTypeKey(name: string) {
 /** Picker values for saved ids, grouped by their saved names. */
 export function issueTypesFromSaved(
   ids: string[],
-  names: Record<string, string> | undefined
+  names: Record<string, string> | undefined,
+  colors?: Record<string, string>
 ): TrackerIssueType[] {
   const byKey = new Map<string, TrackerIssueType>();
   for (const id of ids) {
@@ -38,6 +41,7 @@ export function issueTypesFromSaved(
         id: issueTypeKey(name),
         name,
         ids: [id],
+        ...(colors?.[id] ? { color: colors[id] } : {}),
       });
   }
   return [...byKey.values()];
@@ -51,6 +55,18 @@ export function savedIssueTypes(types: TrackerIssueType[]) {
     for (const id of type.ids) issueTypeNames[id] = type.name;
   }
   return { issueTypeIds, issueTypeNames };
+}
+
+/** The tracker's colour per saved id, for picked labels that have one. */
+export function savedIssueTypeColors(
+  types: TrackerIssueType[]
+): Record<string, string> {
+  const colors: Record<string, string> = {};
+  for (const type of types) {
+    if (!type.color) continue;
+    for (const id of type.ids) colors[id] = type.color;
+  }
+  return colors;
 }
 
 export interface TrackerProjectMapping {
@@ -136,7 +152,10 @@ function projectRefFor(provider: string, mapping: TrackerProjectMapping) {
  */
 export function useTrackerIssueTypes(
   projectId: number,
-  integration: TrackerIntegration
+  integration: TrackerIntegration,
+  /** "labels" lists the tracker projects' labels instead of their issue
+   *  types, for a project that classifies requirements by label. */
+  vocabulary: "types" | "labels" = "types"
 ) {
   const capable = Boolean(
     integration && isIssueTypeCapable(integration.provider)
@@ -153,11 +172,13 @@ export function useTrackerIssueTypes(
       // Fetched together, merged in mapping order so the list is stable.
       const lists = await Promise.all(
         (mappings ?? []).map(
-          async (mapping): Promise<{ id: string; name: string }[]> => {
+          async (
+            mapping
+          ): Promise<{ id: string; name: string; color?: string }[]> => {
             try {
               const projectRef = projectRefFor(integration.provider, mapping);
               const response = await apiFetch(
-                `/api/integrations/${integration.id}/issue-types?projectKey=${encodeURIComponent(projectRef)}`
+                `/api/integrations/${integration.id}/issue-types?projectKey=${encodeURIComponent(projectRef)}${vocabulary === "labels" ? "&vocabulary=labels" : ""}`
               );
               if (!response.ok) return [];
               const data = await response.json();
@@ -170,7 +191,7 @@ export function useTrackerIssueTypes(
         )
       );
       const byKey = new Map<string, TrackerIssueType>();
-      for (const { id, name } of lists.flat()) {
+      for (const { id, name, color } of lists.flat()) {
         if (!id || !name) continue;
         const existing = byKey.get(issueTypeKey(name));
         if (!existing) {
@@ -178,9 +199,11 @@ export function useTrackerIssueTypes(
             id: issueTypeKey(name),
             name,
             ids: [id],
+            ...(color ? { color } : {}),
           });
-        } else if (!existing.ids.includes(id)) {
-          existing.ids.push(id);
+        } else {
+          if (!existing.ids.includes(id)) existing.ids.push(id);
+          if (!existing.color && color) existing.color = color;
         }
       }
       const all = Array.from(byKey.values());
@@ -195,7 +218,7 @@ export function useTrackerIssueTypes(
         total: filtered.length,
       };
     },
-    [mappings, integration]
+    [mappings, integration, vocabulary]
   );
 
   return {

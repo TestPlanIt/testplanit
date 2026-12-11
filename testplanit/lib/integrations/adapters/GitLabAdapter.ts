@@ -361,6 +361,30 @@ export class GitLabAdapter extends BaseAdapter {
     { loadedAt: number; colors: Record<string, string> }
   >();
 
+  /**
+   * The project's labels, its groups' included, for a project that classifies
+   * requirements by label. `id` is the name: an issue names its labels only
+   * by name, so the name is what classification matches on.
+   */
+  async getProjectLabels(
+    projectId: string
+  ): Promise<Array<{ id: string; name: string; color?: string }>> {
+    const projectPath = this.resolveProjectPath(projectId);
+    const labels = await this.listAllPages(
+      `${this.baseUrl}/api/v4/projects/${encodeURIComponent(projectPath)}/labels`
+    );
+    this.rememberLabelColors(projectPath, labels);
+    return labels
+      .filter((label: any) => typeof label?.name === "string" && label.name)
+      .map((label: any) => ({
+        id: label.name,
+        name: label.name,
+        ...(typeof label.color === "string" && label.color
+          ? { color: label.color }
+          : {}),
+      }));
+  }
+
   private rememberLabelColors(projectPath: string, projectLabels: any[]) {
     const colors: Record<string, string> = {};
     for (const label of projectLabels) {
@@ -446,9 +470,22 @@ export class GitLabAdapter extends BaseAdapter {
     // orchestrator's own `seen` de-dup Set (SyncService.ts) merge the results
     // the same way it already does for this adapter's degraded recency-window
     // path. `[undefined]` (no selected types) preserves today's single request.
-    const types = options.issueTypeIds?.length
-      ? options.issueTypeIds
-      : [undefined];
+    //
+    // `anyOfLabels` (a project that classifies requirements by label) fans
+    // out the same way, one request per label: the `labels` filter means
+    // "all of", so "any of" takes one request for each.
+    const slices: Array<{ key: string; issueType?: string; label?: string }> =
+      options.anyOfLabels?.length
+        ? options.anyOfLabels.map((label) => ({
+            key: `label:${label}`,
+            label,
+          }))
+        : options.issueTypeIds?.length
+          ? options.issueTypeIds.map((issueType) => ({
+              key: issueType,
+              issueType,
+            }))
+          : [{ key: "" }];
 
     // EACH TYPE PAGES INDEPENDENTLY, carried across calls in `pageToken`.
     // A single shared page number cannot work here: the orchestrator advances
@@ -467,8 +504,7 @@ export class GitLabAdapter extends BaseAdapter {
     let issues: IssueData[] = [];
     let total = 0;
     let hasMore = false;
-    for (const issueType of types) {
-      const key = issueType ?? "";
+    for (const { key, issueType, label } of slices) {
       // No cursor yet (the first call, or an offset-paginated caller such as
       // preview/sampling): fall back to the offset-derived page, which is
       // correct for a single type and is page 1 for all of them at offset 0.
@@ -477,7 +513,12 @@ export class GitLabAdapter extends BaseAdapter {
         cursor?.[key] ??
         Math.floor((options.offset || 0) / (options.limit || 30) + 1);
 
-      const result = await this.searchIssuesForType(options, issueType, page);
+      const result = await this.searchIssuesForType(
+        options,
+        issueType,
+        page,
+        label
+      );
       issues = issues.concat(result.issues);
       total += result.total;
       if (result.hasMore) {
@@ -496,12 +537,13 @@ export class GitLabAdapter extends BaseAdapter {
 
   /**
    * The single-request body searchIssues fans out over — one call per
-   * selected issue type (or one call total when none are selected).
+   * selected issue type or label (or one call total when none are selected).
    */
   private async searchIssuesForType(
     options: IssueSearchOptions,
     issueType: string | undefined,
-    page: number
+    page: number,
+    anyOfLabel?: string
   ): Promise<{ issues: IssueData[]; total: number; hasMore: boolean }> {
     const projectPath = this.resolveProjectPath(options.projectId);
     const encoded = encodeURIComponent(projectPath);
@@ -519,8 +561,10 @@ export class GitLabAdapter extends BaseAdapter {
       }
     }
     if (options.assignee) params.set("assignee_username", options.assignee);
-    if (options.labels && options.labels.length > 0) {
-      params.set("labels", options.labels.join(","));
+    const labels = [...(options.labels ?? [])];
+    if (anyOfLabel) labels.push(anyOfLabel);
+    if (labels.length > 0) {
+      params.set("labels", labels.join(","));
     }
     if (options.status && options.status.length > 0) {
       const state = options.status[0].toLowerCase();

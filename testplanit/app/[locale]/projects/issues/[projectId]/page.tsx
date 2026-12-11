@@ -714,6 +714,7 @@ function ProjectIssues() {
                 />
                 <IssueLabelFilter
                   labels={labelOptions}
+                  colors={labelColors}
                   selected={labelFilter}
                   onChange={setLabelFilter}
                   match={labelMatch}

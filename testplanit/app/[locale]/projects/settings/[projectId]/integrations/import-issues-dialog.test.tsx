@@ -494,4 +494,45 @@ describe("ImportIssuesDialog (#501/28-20 merged dialog)", () => {
       )
     ).toBe(false);
   });
+
+  it("names labels, in their colours, for a project that classifies by label", async () => {
+    mockFetchRoutes([
+      [
+        "requirements-import/preview",
+        () => ({ json: { matched: 3, hasMore: false, exactness: "exact" } }),
+      ],
+    ]);
+
+    render(
+      <ImportIssuesDialog
+        integrationId={1}
+        projectId={100}
+        target={target}
+        open={true}
+        onOpenChange={vi.fn()}
+        onStarted={vi.fn()}
+        initialIssueTypeIds={["feature", "bug"]}
+        initialIssueTypeNames={{ feature: "feature", bug: "bug" }}
+        initialIssueTypeColors={{ feature: "#428bca" }}
+        labelMode
+      />
+    );
+
+    expect(screen.getByText("labelsLabel")).toBeInTheDocument();
+    const badges = screen.getAllByTestId("tracker-label");
+    expect(badges.map((badge) => badge.textContent)).toEqual([
+      "feature",
+      "bug",
+    ]);
+    expect(badges[0].style.borderColor).not.toBe("");
+    expect(badges[1].style.borderColor).toBe("");
+
+    fireEvent.click(screen.getByTestId("import-issues-typed-start"));
+
+    await waitFor(() => {
+      expect(
+        screen.getByTestId("import-issues-typed-preview").textContent
+      ).toMatch(/^importOfferBodyExactLabels:/);
+    });
+  });
 });

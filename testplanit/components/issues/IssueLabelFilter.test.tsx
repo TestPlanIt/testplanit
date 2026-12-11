@@ -88,6 +88,35 @@ describe("IssueLabelFilter", () => {
     expect(onChange).toHaveBeenCalledWith(["bug", "backend"]);
   });
 
+  it("draws a label in the tracker's colour, in the list and when selected", async () => {
+    render(
+      <IssueLabelFilter
+        {...baseProps}
+        selected={["bug"]}
+        colors={{ bug: "#d9534f", backend: "#428bca" }}
+      />
+    );
+
+    // The selected chip.
+    expect(
+      screen
+        .getAllByTitle("bug")
+        .some((element) => element.style.borderColor !== "")
+    ).toBe(true);
+
+    // The options: coloured where the tracker gives a colour, plain otherwise.
+    fireEvent.click(screen.getByLabelText("Labels"));
+    const option = await screen.findByRole("option", { name: /backend/ });
+    const badge = option.querySelector<HTMLElement>(
+      '[data-testid="tracker-label"]'
+    );
+    expect(badge?.style.borderColor).not.toBe("");
+    const plain = (
+      await screen.findByRole("option", { name: /mobile/ })
+    ).querySelector<HTMLElement>('[data-testid="tracker-label"]');
+    expect(plain?.style.borderColor).toBe("");
+  });
+
   it("offers no match choice until a label is selected", () => {
     const { rerender } = render(<IssueLabelFilter {...baseProps} />);
     expect(screen.queryByTestId("match-select")).not.toBeInTheDocument();

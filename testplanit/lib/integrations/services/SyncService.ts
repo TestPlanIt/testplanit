@@ -30,6 +30,7 @@ import {
   readRequirementTypeConfig,
   resolveEffectiveRequirementFlag,
   type RequirementDesignationInput,
+  type RequirementDesignationMode,
 } from "../requirementTypeConfig";
 import { SYNC_STATUS } from "../syncStatus";
 
@@ -309,9 +310,11 @@ export async function resolveSyncedRequirementFlag(
     select: { config: true },
   });
 
+  const config = readRequirementTypeConfig(row?.config);
   return matchesRequirementDesignation(
-    effectiveRequirementTypeIds(readRequirementTypeConfig(row?.config)),
-    designation
+    effectiveRequirementTypeIds(config),
+    designation,
+    config.mode
   );
 }
 
@@ -441,6 +444,19 @@ const IMPORT_MAX_PAGES = 40;
  */
 const TYPED_IMPORT_MAX_PAGES = 20_000;
 
+/**
+ * The part of a tracker search that narrows it to the configured
+ * designations: issue types, or in label mode any of the labels.
+ */
+function designationScope(options: {
+  issueTypeIds?: string[];
+  designationMode?: RequirementDesignationMode;
+}): { issueTypeIds?: string[]; anyOfLabels?: string[] } {
+  return options.designationMode === "label"
+    ? { anyOfLabels: options.issueTypeIds }
+    : { issueTypeIds: options.issueTypeIds };
+}
+
 export interface ProjectImportOptions {
   updatedWithinDays?: number;
   cap?: number;
@@ -452,6 +468,12 @@ export interface ProjectImportOptions {
    * silently don't). See performProjectImport's per-page loop.
    */
   issueTypeIds?: string[];
+  /**
+   * What `issueTypeIds` holds. With "label" the entries are label names: the
+   * search asks the tracker for issues carrying any of them, and the page
+   * predicate matches on labels whatever the issue's type.
+   */
+  designationMode?: RequirementDesignationMode;
   /**
    * D-07: run this import paged to completion instead of the default
    * recency-windowed/capped mode — no recency cutoff (even if
@@ -1343,7 +1365,12 @@ export class SyncService {
     // directly (SCALE-01 gap-closure, #501/28-22) — cheaper (one request)
     // and more accurate than paging a sample to infer one. Adapters without
     // a verified count mechanism simply don't implement `countIssues`.
-    if (typeof adapter.countIssues === "function") {
+    // A count probe narrows by issue type only, so in label mode it would
+    // count every issue: the sampled page below answers instead.
+    if (
+      options.designationMode !== "label" &&
+      typeof adapter.countIssues === "function"
+    ) {
       const counted = await adapter.countIssues({
         projectId: projectRef,
         issueTypeIds: options.issueTypeIds,
@@ -1374,7 +1401,7 @@ export class SyncService {
       fullSync: true,
       limit: sampleLimit,
       offset: 0,
-      issueTypeIds: options.issueTypeIds,
+      ...designationScope(options),
     });
 
     // Re-apply the type predicate to the sampled page, exactly as
@@ -1390,10 +1417,14 @@ export class SyncService {
       Array.isArray(options.issueTypeIds) && options.issueTypeIds.length > 0;
     const pageMatches = typeFilterActive
       ? issues.filter((issueData) =>
-          matchesRequirementDesignation(options.issueTypeIds!, {
-            issueTypeId: issueData.issueType?.id,
-            labels: issueData.labels,
-          })
+          matchesRequirementDesignation(
+            options.issueTypeIds!,
+            {
+              issueTypeId: issueData.issueType?.id,
+              labels: issueData.labels,
+            },
+            options.designationMode
+          )
         )
       : issues;
     // A page the filter narrowed proves the tracker's own `total` counted
@@ -1553,7 +1584,7 @@ export class SyncService {
           limit: IMPORT_PAGE_SIZE,
           offset,
           pageToken,
-          issueTypeIds,
+          ...designationScope(options),
         });
         hasMore = result.hasMore;
         offset += result.issues.length;
@@ -1593,10 +1624,14 @@ export class SyncService {
           if (
             issueTypeIds &&
             issueTypeIds.length > 0 &&
-            !matchesRequirementDesignation(issueTypeIds, {
-              issueTypeId: issueData.issueType?.id,
-              labels: issueData.labels,
-            })
+            !matchesRequirementDesignation(
+              issueTypeIds,
+              {
+                issueTypeId: issueData.issueType?.id,
+                labels: issueData.labels,
+              },
+              options.designationMode
+            )
           ) {
             skipped++;
             continue;

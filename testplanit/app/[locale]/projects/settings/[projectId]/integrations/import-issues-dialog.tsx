@@ -23,6 +23,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { apiFetch } from "~/lib/basePath";
+import { TrackerLabelBadge } from "@/components/issues/TrackerLabelBadge";
 
 const DAY_WINDOW_OPTIONS = [30, 90, 180, 365] as const;
 /** Sentinel Select value for "no recency window" -- paired with a cleared
@@ -43,6 +44,7 @@ interface ImportTarget {
 interface IssueType {
   id: string;
   name: string;
+  color?: string;
 }
 
 interface ImportIssuesDialogProps {
@@ -62,6 +64,11 @@ interface ImportIssuesDialogProps {
    *  is unchanged for a user who just wants a recent sample. */
   initialIssueTypeIds?: string[];
   initialIssueTypeNames?: Record<string, string>;
+  /** The preselection is label names, not issue types: the project
+   *  classifies requirements by label. */
+  labelMode?: boolean;
+  /** The tracker's colour per preselected label. */
+  initialIssueTypeColors?: Record<string, string>;
 }
 
 interface PreviewState {
@@ -91,6 +98,8 @@ export function ImportIssuesDialog({
   onStarted,
   initialIssueTypeIds,
   initialIssueTypeNames,
+  labelMode = false,
+  initialIssueTypeColors,
 }: ImportIssuesDialogProps) {
   const t = useTranslations("projects.settings.integrations.integration");
   const tCommon = useTranslations("common");
@@ -119,6 +128,7 @@ export function ImportIssuesDialog({
         (initialIssueTypeIds ?? []).map((id) => ({
           id,
           name: initialIssueTypeNames?.[id] ?? id,
+          color: initialIssueTypeColors?.[id],
         }))
       );
       setPreview(null);
@@ -311,16 +321,42 @@ export function ImportIssuesDialog({
           {useTypedPath && selectedTypes.length > 0 ? (
             <div className="space-y-1.5">
               <Label className="text-sm text-muted-foreground">
-                {t("requirementsConfig.issueTypesLabel")}
+                {labelMode
+                  ? t("requirementsConfig.labelsLabel")
+                  : t("requirementsConfig.issueTypesLabel")}
               </Label>
-              <p
-                className="text-sm"
-                data-testid="import-configured-issue-types"
-              >
-                {[
-                  ...new Set(selectedTypes.map((issueType) => issueType.name)),
-                ].join(", ")}
-              </p>
+              {labelMode ? (
+                <div
+                  className="flex flex-wrap gap-1"
+                  data-testid="import-configured-issue-types"
+                >
+                  {[
+                    ...new Map(
+                      selectedTypes.map((issueType) => [
+                        issueType.name,
+                        issueType,
+                      ])
+                    ).values(),
+                  ].map((label) => (
+                    <TrackerLabelBadge
+                      key={label.name}
+                      name={label.name}
+                      color={label.color}
+                    />
+                  ))}
+                </div>
+              ) : (
+                <p
+                  className="text-sm"
+                  data-testid="import-configured-issue-types"
+                >
+                  {[
+                    ...new Set(
+                      selectedTypes.map((issueType) => issueType.name)
+                    ),
+                  ].join(", ")}
+                </p>
+              )}
             </div>
           ) : null}
 
@@ -392,14 +428,24 @@ export function ImportIssuesDialog({
             >
               <p>
                 {typedPreview.exactness === "unknown"
-                  ? t("requirementsConfig.importOfferBodyUnknown")
+                  ? t(
+                      labelMode
+                        ? "requirementsConfig.importOfferBodyUnknownLabels"
+                        : "requirementsConfig.importOfferBodyUnknown"
+                    )
                   : typedPreview.exactness === "floor"
-                    ? t("requirementsConfig.importOfferBodyFloor", {
-                        count: typedPreview.matched,
-                      })
-                    : t("requirementsConfig.importOfferBodyExact", {
-                        count: typedPreview.matched,
-                      })}
+                    ? t(
+                        labelMode
+                          ? "requirementsConfig.importOfferBodyFloorLabels"
+                          : "requirementsConfig.importOfferBodyFloor",
+                        { count: typedPreview.matched }
+                      )
+                    : t(
+                        labelMode
+                          ? "requirementsConfig.importOfferBodyExactLabels"
+                          : "requirementsConfig.importOfferBodyExact",
+                        { count: typedPreview.matched }
+                      )}
               </p>
             </div>
           )}

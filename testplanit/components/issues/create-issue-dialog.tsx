@@ -47,6 +47,7 @@ import {
 import { isIntegrationAuthCompleteMessage } from "~/lib/integrations/oauthPopup";
 import { trackerLabelStyle } from "~/lib/integrations/trackerLabelStyle";
 import { isDarkTheme } from "~/utils/theme";
+import { TrackerLabelBadge } from "@/components/issues/TrackerLabelBadge";
 import { useTheme } from "next-themes";
 import { Avatar } from "@/components/Avatar";
 import { standardSchemaResolver } from "@hookform/resolvers/standard-schema";
@@ -1684,12 +1685,10 @@ export function CreateIssueDialog({
                     onValueChange={setSelectedLabels}
                     fetchOptions={fetchLabelOptions}
                     renderOption={(label) => (
-                      <span
-                        className="inline-flex max-w-full items-center rounded-full border px-2 py-0.5 text-xs font-medium"
-                        style={trackerLabelStyle(label.color, darkTheme)}
-                      >
-                        <span className="truncate">{label.name}</span>
-                      </span>
+                      <TrackerLabelBadge
+                        name={label.name}
+                        color={label.color}
+                      />
                     )}
                     getSelectedOptionStyle={(label) =>
                       trackerLabelStyle(label.color, darkTheme)

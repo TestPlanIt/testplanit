@@ -134,7 +134,7 @@ const handlePOST = withAuditContext(
         session.user.id,
         integrationId,
         integrationProjectId,
-        { issueTypeIds, pagedToCompletion: true }
+        { issueTypeIds, designationMode: cfg.mode, pagedToCompletion: true }
       );
 
       if (!jobId) {
