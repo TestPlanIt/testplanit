@@ -134,7 +134,9 @@ import {
 } from "~/utils/modelApiErrorCode";
 import {
   clearSelectedRunCase,
+  parseShowResultParam,
   resolveSheetRunId,
+  SHOW_RESULT_PARAM,
 } from "~/utils/runCaseSelection";
 import { useParams, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -3091,6 +3093,12 @@ export default function TestRunPage() {
             the repository details view (plain background), so the
             primary-header styling is dropped to keep the X visible. */}
         <SheetContent
+          // Focus goes to the panel itself. Left to the default it lands on
+          // whichever control is enabled first while the rest still load.
+          onOpenAutoFocus={(event) => {
+            event.preventDefault();
+            (event.currentTarget as HTMLElement | null)?.focus();
+          }}
           className={`w-full p-0 sm:max-w-4xl [&>button]:z-30 [&>button]:opacity-100 ${
             editingSelectedCase
               ? ""
@@ -3141,9 +3149,20 @@ export default function TestRunPage() {
                   setIsTransitioning(true);
                   const params = new URLSearchParams(searchParams.toString());
                   params.set("selectedCase", nextCaseId.toString());
+                  // Stepping opens the next case from the top, not at its
+                  // result.
+                  params.delete(SHOW_RESULT_PARAM);
                   router.replace(`${pathname}?${params.toString()}`);
                 },
                 isTransitioning,
+                showResult: parseShowResultParam(
+                  searchParams.get(SHOW_RESULT_PARAM)
+                ),
+                onShowResult: () => {
+                  const params = new URLSearchParams(searchParams.toString());
+                  params.set(SHOW_RESULT_PARAM, "1");
+                  router.replace(`${pathname}?${params.toString()}`);
+                },
                 testRunCasesData: pagedCases.map((tc) => ({
                   id: tc.id,
                   order: tc.order,

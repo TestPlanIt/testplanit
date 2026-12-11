@@ -85,6 +85,7 @@ import {
   Bot,
   Check,
   ExternalLink,
+  Eye,
   Flame,
   Folder,
   GripVertical,
@@ -108,7 +109,7 @@ import { useDetailsDisplayMode } from "~/hooks/useDetailsDisplayMode";
 import LoadingSpinner from "~/components/LoadingSpinner";
 import { Link } from "~/lib/navigation";
 import { IconName } from "~/types/globals";
-import { setSelectedRunCase } from "~/utils/runCaseSelection";
+import { runCaseHasResult, setSelectedRunCase } from "~/utils/runCaseSelection";
 import { isAutomatedCaseSource } from "~/utils/testResultTypes";
 import { isUntestedStatus, unexecutedLabelKey } from "~/utils/untestedStatus";
 import { RecordId } from "@/components/RecordId";
@@ -186,11 +187,14 @@ export interface ExtendedCases extends RepositoryCases {
   testRunStatus?: {
     id: number;
     name: string;
+    systemName?: string | null;
     color: {
       value: string;
     };
   } | null;
   testRunStatusId?: number | null;
+  /** Results recorded by hand on this run case that are not deleted. */
+  liveResultCount?: number;
   /**
    * Phase 3 — when > 0, the case is parameterized in this run. The status
    * cell becomes read-only (sheet-opener) since case-level status is
@@ -547,84 +551,31 @@ const NameCell = React.memo(function NameCell({
   );
 });
 
-const TestRunStatusCell = React.memo(function TestRunStatusCell({
-  status,
-  caseId,
-  testRunCaseId,
-  currentAssignee,
-  testRunId,
-  caseName,
-  projectId,
-  table,
-  onModalOpen,
-  isCompleted,
-  steps,
-  isSoftDeletedInRun,
-  onOpenAddResultModal,
-  onOpenAssignModal,
-  totalIterations,
-  dependencyState,
-  selectedRunId,
-}: {
-  status: ExtendedCases["testRunStatus"];
-  caseId: number;
+type OpenAddResultModal = (modalData: {
   testRunCaseId?: number;
-  currentAssignee?: {
-    id: string;
-    name: string;
-  } | null;
   testRunId: number;
   caseName: string;
   projectId: number;
-  table?: any;
-  onModalOpen?: (isOpen: boolean) => void;
-  isCompleted?: boolean;
-  steps?: Steps[];
-  isSoftDeletedInRun?: boolean;
-  onOpenAddResultModal?: (modalData: {
-    testRunCaseId?: number;
-    testRunId: number;
-    caseName: string;
-    projectId: number;
-    defaultStatusId?: string;
-    isBulkResult?: boolean;
-    selectedCases?: ExtendedCases[];
-    steps?: any[];
-    configuration?: { id: number; name: string } | null;
-  }) => void;
-  onOpenAssignModal?: (modalData: {
-    testRunId: number;
-    testRunCaseId?: number;
-    caseId: number;
-    caseName: string;
-    projectId: number;
-    currentAssigneeId?: string | null;
-    isBulkAssign: boolean;
-    selectedCases?: ExtendedCases[];
-  }) => void;
-  totalIterations?: number;
-  /** Dependency gate state; a blocked case cannot open the result form. */
-  dependencyState?: CaseDependencyState;
-  /** The row's run when the table lists several configurations of a group. */
-  selectedRunId?: number;
-}) {
-  // For parameterized cases, the status is derived from the iteration
-  // rollup (no per-case-level result writes). Render a click-to-open-sheet
-  // button instead of the status-picker dropdown.
-  const replaceUrlParams = useUrlParamWriter();
-  const isParameterized = (totalIterations ?? 0) > 0;
-  const [showAssignModal, setShowAssignModal] = useState(false);
-  const [isBulkAssign, setIsBulkAssign] = useState(false);
-  const [isInitialRender, setIsInitialRender] = useState(true);
-  const t = useTranslations();
+  defaultStatusId?: string;
+  isBulkResult?: boolean;
+  selectedCases?: ExtendedCases[];
+  steps?: any[];
+  configuration?: { id: number; name: string } | null;
+}) => void;
 
-  const { mutateAsync: _updateTestRunCase } =
-    useClientQueries(schema).testRunCases.useUpdate();
+type OpenAssignModal = (modalData: {
+  testRunId: number;
+  testRunCaseId?: number;
+  caseId: number;
+  caseName: string;
+  projectId: number;
+  currentAssigneeId?: string | null;
+  isBulkAssign: boolean;
+  selectedCases?: ExtendedCases[];
+}) => void;
 
-  useEffect(() => {
-    setIsInitialRender(false);
-  }, []);
-
+/** The project's enabled statuses for test run results, in display order. */
+function useTestRunStatuses(projectId: number) {
   const { data: statuses } = useClientQueries(schema).status.useFindMany({
     where: {
       AND: [
@@ -659,10 +610,58 @@ const TestRunStatusCell = React.memo(function TestRunStatusCell({
       },
     },
   });
+  return statuses;
+}
 
-  const successStatus = statuses?.find(
-    (status: Status) => status.isSuccess === true
-  );
+const TestRunStatusCell = React.memo(function TestRunStatusCell({
+  status,
+  caseId,
+  testRunCaseId,
+  testRunId,
+  caseName,
+  projectId,
+  onModalOpen,
+  isCompleted,
+  steps,
+  isSoftDeletedInRun,
+  onOpenAddResultModal,
+  totalIterations,
+  dependencyState,
+  selectedRunId,
+}: {
+  status: ExtendedCases["testRunStatus"];
+  caseId: number;
+  testRunCaseId?: number;
+  testRunId: number;
+  caseName: string;
+  projectId: number;
+  onModalOpen?: (isOpen: boolean) => void;
+  isCompleted?: boolean;
+  steps?: Steps[];
+  isSoftDeletedInRun?: boolean;
+  onOpenAddResultModal?: OpenAddResultModal;
+  totalIterations?: number;
+  /** Dependency gate state; a blocked case cannot open the result form. */
+  dependencyState?: CaseDependencyState;
+  /** The row's run when the table lists several configurations of a group. */
+  selectedRunId?: number;
+}) {
+  // For parameterized cases, the status is derived from the iteration
+  // rollup (no per-case-level result writes). Render a click-to-open-sheet
+  // button instead of the status-picker dropdown.
+  const replaceUrlParams = useUrlParamWriter();
+  const isParameterized = (totalIterations ?? 0) > 0;
+  const [isInitialRender, setIsInitialRender] = useState(true);
+  const t = useTranslations();
+
+  const { mutateAsync: _updateTestRunCase } =
+    useClientQueries(schema).testRunCases.useUpdate();
+
+  useEffect(() => {
+    setIsInitialRender(false);
+  }, []);
+
+  const statuses = useTestRunStatuses(projectId);
 
   // A case with no status has a name of its own, Pending, or Untested once
   // the run is completed, when a case holding the Untested status reads the
@@ -695,10 +694,203 @@ const TestRunStatusCell = React.memo(function TestRunStatusCell({
       setSelectedRunCase(params, caseId, selectedRunId)
     );
   };
-
   // A case blocked by an unpassed dependency in this run cannot take a
   // result (the server refuses one); the cell shows why instead. Assigning
   // it must keep working — the handoff notifies the assignee.
+  const isBlocked = isBlockedByDependencies(dependencyState);
+
+  // Combine isCompleted with isSoftDeletedInRun for disabling logic
+  const isDisabled = isCompleted || isSoftDeletedInRun;
+  const isResultDisabled = isDisabled || isBlocked;
+  const handleStatusChange = (statusId: string) => {
+    if (isCompleted || isBlocked) return;
+    if (isInitialRender) return;
+    if (onOpenAddResultModal) {
+      onOpenAddResultModal({
+        testRunCaseId,
+        testRunId,
+        caseName,
+        projectId,
+        defaultStatusId: statusId,
+        isBulkResult: false,
+        steps,
+      });
+    }
+    onModalOpen?.(true);
+  };
+  // Blocked: the status control becomes a read-only lock with the blockers
+  // in its tooltip. A plain element rather than a disabled button, because a
+  // disabled button swallows the hover the tooltip needs.
+  const blockedControl =
+    isBlocked && dependencyState ? (
+      <TooltipProvider>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <div
+              role="status"
+              className="inline-flex h-8 min-w-0 flex-1 items-center gap-1.5 overflow-hidden rounded-md border border-dashed px-3 text-sm text-muted-foreground"
+              data-testid={`testrun-status-cell-blocked-${caseId}`}
+              aria-label={t("runs.dependencies.blocked")}
+            >
+              <Lock className="h-3.5 w-3.5 shrink-0" />
+              <StatusDisplay
+                name={displayStatus.name}
+                color={displayStatus.color}
+                unfilled={displayStatus.pending}
+                className="flex min-w-0 items-center space-x-1 overflow-hidden"
+                nameClassName="truncate"
+              />
+            </div>
+          </TooltipTrigger>
+          <TooltipContent side="left" className="max-w-xs">
+            <p>
+              {t("runs.dependencies.blockedBy", {
+                count: dependencyState.blockedBy.length,
+              })}
+            </p>
+            <ul className="mt-1 list-disc ps-4">
+              {dependencyState.blockedBy.map((prerequisite) => (
+                <li key={prerequisite.testRunCaseId}>
+                  {prerequisite.name ?? `#${prerequisite.repositoryCaseId}`}
+                </li>
+              ))}
+            </ul>
+          </TooltipContent>
+        </Tooltip>
+      </TooltipProvider>
+    ) : null;
+
+  return (
+    <div className="flex w-full items-center">
+      {blockedControl ? (
+        blockedControl
+      ) : isParameterized ? (
+        <Button
+          variant="outline"
+          className="h-8 min-w-0 flex-1 justify-between gap-1 overflow-hidden bg-transparent hover:bg-muted hover:text-foreground"
+          disabled={isSoftDeletedInRun}
+          onClick={handleOpenParameterizedSheet}
+          data-testid={`testrun-status-cell-parameterized-${caseId}`}
+          title={t("repository.cases.parameterizedStatusReadOnly")}
+        >
+          <StatusDisplay
+            name={displayStatus.name}
+            color={displayStatus.color}
+            unfilled={displayStatus.pending}
+            className="flex min-w-0 items-center space-x-1 overflow-hidden"
+            nameClassName="truncate"
+          />
+          <SquareStack className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+        </Button>
+      ) : (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="outline"
+              className="h-8 min-w-0 flex-1 justify-start overflow-hidden bg-transparent hover:bg-muted hover:text-foreground"
+              disabled={isResultDisabled}
+            >
+              <StatusDisplay
+                name={displayStatus.name}
+                color={displayStatus.color}
+                unfilled={displayStatus.pending}
+                className="flex min-w-0 items-center space-x-1 overflow-hidden"
+                nameClassName="truncate"
+              />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="w-[140px]">
+            {statuses?.map((statusOption) => (
+              <DropdownMenuItem
+                key={statusOption.id}
+                onClick={() => handleStatusChange(statusOption.id.toString())}
+                className={`flex cursor-pointer items-center ${
+                  statusOption.id === displayStatus.id ? "bg-muted" : ""
+                }`}
+              >
+                <StatusDisplay
+                  name={statusOption.name}
+                  color={statusOption.color?.value}
+                  dotClassName="w-3 h-3 rounded-full me-2"
+                  nameClassName="flex-1"
+                />
+                {statusOption.id === displayStatus.id && (
+                  <Check className="ms-2 h-4 w-4 text-muted-foreground" />
+                )}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
+    </div>
+  );
+});
+
+/**
+ * A run row's actions: its result in this run, and the menu for assigning the
+ * case, adding a result and opening it in the repository.
+ */
+const TestRunRowActionsCell = React.memo(function TestRunRowActionsCell({
+  caseId,
+  testRunCaseId,
+  currentAssignee,
+  testRunId,
+  caseName,
+  projectId,
+  table,
+  onModalOpen,
+  isCompleted,
+  steps,
+  isSoftDeletedInRun,
+  onOpenAddResultModal,
+  onOpenAssignModal,
+  totalIterations,
+  dependencyState,
+  selectedRunId,
+  hasResult,
+}: {
+  caseId: number;
+  testRunCaseId?: number;
+  currentAssignee?: {
+    id: string;
+    name: string;
+  } | null;
+  testRunId: number;
+  caseName: string;
+  projectId: number;
+  table?: any;
+  onModalOpen?: (isOpen: boolean) => void;
+  isCompleted?: boolean;
+  steps?: Steps[];
+  isSoftDeletedInRun?: boolean;
+  onOpenAddResultModal?: OpenAddResultModal;
+  onOpenAssignModal?: OpenAssignModal;
+  totalIterations?: number;
+  /** Dependency gate state; a blocked case cannot take a result. */
+  dependencyState?: CaseDependencyState;
+  /** The row's run when the table lists several configurations of a group. */
+  selectedRunId?: number;
+  /** The case has a result in this run to open from the row. */
+  hasResult?: boolean;
+}) {
+  const replaceUrlParams = useUrlParamWriter();
+  // A parameterized case takes its results per iteration, in the sheet.
+  const isParameterized = (totalIterations ?? 0) > 0;
+  const [showAssignModal, setShowAssignModal] = useState(false);
+  const [isBulkAssign, setIsBulkAssign] = useState(false);
+  const t = useTranslations();
+  const statuses = useTestRunStatuses(projectId);
+
+  const successStatus = statuses?.find(
+    (status: Status) => status.isSuccess === true
+  );
+  const handleViewResult = () => {
+    replaceUrlParams((params) =>
+      setSelectedRunCase(params, caseId, selectedRunId, true)
+    );
+  };
+  // A case blocked by an unpassed dependency in this run cannot take a
+  // result; assigning it must keep working.
   const isBlocked = isBlockedByDependencies(dependencyState);
 
   // Combine isCompleted with isSoftDeletedInRun for disabling logic
@@ -760,24 +952,6 @@ const TestRunStatusCell = React.memo(function TestRunStatusCell({
     setShowAssignModal(false);
     onModalOpen?.(false);
   };
-
-  const handleStatusChange = (statusId: string) => {
-    if (isCompleted || isBlocked) return;
-    if (isInitialRender) return;
-    if (onOpenAddResultModal) {
-      onOpenAddResultModal({
-        testRunCaseId,
-        testRunId,
-        caseName,
-        projectId,
-        defaultStatusId: statusId,
-        isBulkResult: false,
-        steps,
-      });
-    }
-    onModalOpen?.(true);
-  };
-
   const handleBulkResult = () => {
     if (isCompleted) return;
     if (document.activeElement instanceof HTMLElement) {
@@ -813,113 +987,31 @@ const TestRunStatusCell = React.memo(function TestRunStatusCell({
     }
     onModalOpen?.(true);
   };
-
-  // Blocked: the status control becomes a read-only lock with the blockers
-  // in its tooltip. A plain element rather than a disabled button, because a
-  // disabled button swallows the hover the tooltip needs.
-  const blockedControl =
-    isBlocked && dependencyState ? (
-      <TooltipProvider>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <div
-              role="status"
-              className="inline-flex h-8 min-w-0 flex-1 items-center gap-1.5 overflow-hidden rounded-md border border-dashed px-3 text-sm text-muted-foreground"
-              data-testid={`testrun-status-cell-blocked-${caseId}`}
-              aria-label={t("runs.dependencies.blocked")}
-            >
-              <Lock className="h-3.5 w-3.5 shrink-0" />
-              <StatusDisplay
-                name={displayStatus.name}
-                color={displayStatus.color}
-                unfilled={displayStatus.pending}
-                className="flex min-w-0 items-center space-x-1 overflow-hidden"
-                nameClassName="truncate"
-              />
-            </div>
-          </TooltipTrigger>
-          <TooltipContent side="left" className="max-w-xs">
-            <p>
-              {t("runs.dependencies.blockedBy", {
-                count: dependencyState.blockedBy.length,
-              })}
-            </p>
-            <ul className="mt-1 list-disc ps-4">
-              {dependencyState.blockedBy.map((prerequisite) => (
-                <li key={prerequisite.testRunCaseId}>
-                  {prerequisite.name ?? `#${prerequisite.repositoryCaseId}`}
-                </li>
-              ))}
-            </ul>
-          </TooltipContent>
-        </Tooltip>
-      </TooltipProvider>
-    ) : null;
-
   return (
     <>
-      <div className="flex w-full items-center justify-between">
-        {blockedControl ? (
-          blockedControl
-        ) : isParameterized ? (
-          <Button
-            variant="outline"
-            className="h-8 min-w-0 flex-1 justify-between gap-1 overflow-hidden bg-transparent hover:bg-muted hover:text-foreground"
-            disabled={isSoftDeletedInRun}
-            onClick={handleOpenParameterizedSheet}
-            data-testid={`testrun-status-cell-parameterized-${caseId}`}
-            title={t("repository.cases.parameterizedStatusReadOnly")}
-          >
-            <StatusDisplay
-              name={displayStatus.name}
-              color={displayStatus.color}
-              unfilled={displayStatus.pending}
-              className="flex min-w-0 items-center space-x-1 overflow-hidden"
-              nameClassName="truncate"
-            />
-            <SquareStack className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-          </Button>
-        ) : (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="outline"
-                className="h-8 min-w-0 flex-1 justify-start overflow-hidden bg-transparent hover:bg-muted hover:text-foreground"
-                disabled={isResultDisabled}
-              >
-                <StatusDisplay
-                  name={displayStatus.name}
-                  color={displayStatus.color}
-                  unfilled={displayStatus.pending}
-                  className="flex min-w-0 items-center space-x-1 overflow-hidden"
-                  nameClassName="truncate"
-                />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="w-[140px]">
-              {statuses?.map((statusOption) => (
-                <DropdownMenuItem
-                  key={statusOption.id}
-                  onClick={() => handleStatusChange(statusOption.id.toString())}
-                  className={`flex cursor-pointer items-center ${
-                    statusOption.id === displayStatus.id ? "bg-muted" : ""
-                  }`}
+      <div className="flex items-center justify-end">
+        {hasResult && !isSoftDeletedInRun && (
+          <TooltipProvider>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="h-8 w-8 shrink-0"
+                  onClick={handleViewResult}
+                  aria-label={t("common.actions.viewResultDetails")}
+                  data-testid={`testrun-view-result-${caseId}`}
                 >
-                  <StatusDisplay
-                    name={statusOption.name}
-                    color={statusOption.color?.value}
-                    dotClassName="w-3 h-3 rounded-full me-2"
-                    nameClassName="flex-1"
-                  />
-                  {statusOption.id === displayStatus.id && (
-                    <Check className="ms-2 h-4 w-4 text-muted-foreground" />
-                  )}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
+                  <Eye className="h-4 w-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="left">
+                {t("common.actions.viewResultDetails")}
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
         )}
-
         <DropdownMenu>
           <DropdownMenuTrigger asChild disabled={isMenuDisabled || isDisabled}>
             <Button
@@ -2491,7 +2583,7 @@ export const getColumns = (
       meta: { isPinned: "right" },
       size: 150,
       minSize: 150,
-      cell: ({ row, table }) => {
+      cell: ({ row }) => {
         const isSoftDeletedInRun = isRunMode && row.original.isDeleted;
 
         return (
@@ -2500,11 +2592,9 @@ export const getColumns = (
             status={row.original.testRunStatus}
             caseId={row.original.id}
             testRunCaseId={row.original.testRunCaseId}
-            currentAssignee={row.original.assignedTo}
             testRunId={row.original.testRunId || runId || 0}
             caseName={row.original.name}
             projectId={Number(row.original.projectId || 0)}
-            table={table}
             onModalOpen={(isOpen) => {
               const event = new CustomEvent("modalStateChange", {
                 detail: { isOpen },
@@ -2523,7 +2613,6 @@ export const getColumns = (
                     })
                 : undefined
             }
-            onOpenAssignModal={onOpenAssignModal}
             totalIterations={row.original.totalIterations}
             dependencyState={row.original.dependencyState}
             selectedRunId={
@@ -2532,6 +2621,57 @@ export const getColumns = (
           />
         );
       },
+    });
+    orderedColumns.push({
+      id: "actions",
+      header: () => (
+        <div className="flex justify-center" style={{ width: 72 }}>
+          <Activity className="h-4 w-4 text-muted-foreground" />
+        </div>
+      ),
+      enableResizing: false,
+      enableSorting: false,
+      enableHiding: false,
+      meta: { isPinned: "right" },
+      size: 88,
+      cell: ({ row, table }) => (
+        <TestRunRowActionsCell
+          key={`actions-${row.id}`}
+          caseId={row.original.id}
+          testRunCaseId={row.original.testRunCaseId}
+          currentAssignee={row.original.assignedTo}
+          testRunId={row.original.testRunId || runId || 0}
+          caseName={row.original.name}
+          projectId={Number(row.original.projectId || 0)}
+          table={table}
+          onModalOpen={(isOpen) => {
+            const event = new CustomEvent("modalStateChange", {
+              detail: { isOpen },
+            });
+            window.dispatchEvent(event);
+          }}
+          isCompleted={isCompleted || !canAddEditResults}
+          steps={row.original.steps || []}
+          isSoftDeletedInRun={isRunMode && row.original.isDeleted}
+          onOpenAddResultModal={
+            onOpenAddResultModal
+              ? (modalData) =>
+                  onOpenAddResultModal({
+                    ...modalData,
+                    configuration: row.original.testRunConfiguration,
+                  })
+              : undefined
+          }
+          onOpenAssignModal={onOpenAssignModal}
+          totalIterations={row.original.totalIterations}
+          dependencyState={row.original.dependencyState}
+          selectedRunId={isMultiConfigRun ? row.original.testRunId : undefined}
+          hasResult={runCaseHasResult({
+            liveResultCount: row.original.liveResultCount,
+            status: row.original.testRunStatus,
+          })}
+        />
+      ),
     });
   } else {
     if (

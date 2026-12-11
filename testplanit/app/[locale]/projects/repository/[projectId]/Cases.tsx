@@ -419,6 +419,16 @@ const TEST_RUN_CASE_LIST_SELECT = {
   // Phase 3 — surface iteration count so the status cell can detect
   // parameterized cases and render its read-only sheet-opener.
   totalIterations: true,
+  // Whether the row has a result to open from the status cell.
+  _count: {
+    select: {
+      results: {
+        where: {
+          isDeleted: false,
+        },
+      },
+    },
+  },
   testRun: {
     select: {
       id: true,
@@ -2006,6 +2016,8 @@ export default function Cases({
         testRunCaseId: trc.id,
         testRunStatus: trc.status,
         testRunStatusId: trc.statusId,
+        liveResultCount:
+          (trc as { _count?: { results?: number } })._count?.results ?? 0,
         assignedTo: trc.assignedTo,
         assignedToId: trc.assignedToId,
         isCompleted: trc.isCompleted,

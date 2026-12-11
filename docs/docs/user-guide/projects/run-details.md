@@ -190,9 +190,10 @@ This table lists all the test cases included in the current test run:
 - **Estimate** and **Forecast**: The case's estimated and forecast execution time, in a human-readable format (e.g., "5m").
 - **State**: The workflow state of the test case.
 - **Status**: The current execution status for this case _within this run_ (e.g., Passed, Failed, Untested), pinned at the right edge of the table. A case with no result yet reads **Pending** while the run is open and **Untested** once the run is completed. When the project [enforces test case dependencies](./settings/advanced.md#enforce-test-case-dependencies-in-test-runs), a case whose prerequisites haven't passed in this run shows a **Blocked** badge next to its status, and the status control is disabled until they do; hover the badge to see which cases it is waiting on.
+- **Actions**: Pinned at the right edge, after the status. The eye icon, shown on cases that have a result in this run, opens the case at that result: see [Reviewing Results](./test-case-execution.md#reviewing-results). The menu beside it assigns the case, adds a result, or opens the case in the repository; with several rows selected it assigns or adds a result to all of them.
 - **Tags** and **Issues**: Tags and issues associated with the test case.
 
-The remaining repository columns (ID, Version, Risk Score, Automated, Template, Created At, Creator, Attachments, Steps, and template fields) can be shown from the **Columns** control. Rows have no actions menu: to remove a case from the run, switch the run to Edit mode and deselect it (not available once the run's [composition is locked](#composition-lock) or completed).
+The remaining repository columns (ID, Version, Risk Score, Automated, Template, Created At, Creator, Attachments, Steps, and template fields) can be shown from the **Columns** control. The actions do not include removing a case: to remove a case from the run, switch the run to Edit mode and deselect it (not available once the run's [composition is locked](#composition-lock) or completed).
 
 ## Automated execution
 

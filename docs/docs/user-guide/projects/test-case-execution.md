@@ -17,6 +17,7 @@ This view typically includes:
 
    - **Test Case Name**: Displays the name of the test case being executed.
    - **Current Status**: Shows the current overall status (e.g., Untested, Passed, Failed, Blocked) for this case _within this specific run_.
+   - **View Result Details**: An eye icon to the right of the current status, shown when the case has a result in this run. It scrolls the panel to the **Test Result History** at the bottom, opens that panel if it is collapsed, and expands the latest result recorded in this run. See [Reviewing Results](#reviewing-results).
    - **Navigation**: **Previous Case** and **Next Case** buttons, with the case's position in the list, move between test cases without returning to the main list.
    - **Close Button**: Returns the right panel to the default Test Run metadata view.
 
@@ -46,6 +47,17 @@ This view typically includes:
 5. **Add Step Details (Optional)**: In the **Add Result** dialog, set a status, notes, or linked issues on individual steps.
 6. **Add Overall Details (Optional)**: Add result details, elapsed time, attachments, or linked issues, then save.
 7. **Navigate/Close**: Use the **Previous Case** / **Next Case** buttons or the Close button to move to another case or return to the run overview.
+
+## Reviewing Results
+
+The results of a case are listed in the **Test Result History** at the bottom of the panel, with the results of the current run highlighted. **View Result Details** takes you straight to the latest one in this run:
+
+- In the [Included Test Cases table](./run-details.md#included-test-cases-table), the eye icon in a case's **Actions** column opens the case with its result already expanded and in view.
+- In the panel, the same icon beside the case's status goes to the result of the case that is open.
+
+**Previous Case** and **Next Case** open the neighbouring case from the top; use the icon beside its status to go to that case's result. To go through every failure of a run, filter the table to the failed status and open the first result: the navigation stays inside the filtered list.
+
+The page address records that a result is shown, so a reloaded or shared link opens at the same result. Completed runs keep the icon; editing a result from the history follows the [result edit window](#result-validation-and-editing).
 
 ## Execution Time
 

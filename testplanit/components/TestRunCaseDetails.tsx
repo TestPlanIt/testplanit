@@ -55,6 +55,7 @@ import {
   Bot,
   Combine,
   ExternalLink,
+  Eye,
   Filter,
   LayoutTemplate,
   Loader2,
@@ -151,6 +152,13 @@ interface TestRunCaseDetailsProps {
    * gates it), so presence doubles as the permission check.
    */
   onEditCase?: () => void;
+  /**
+   * The URL asks for this case's result in the run: the panel opens at the
+   * result history with that result expanded.
+   */
+  showResult?: boolean;
+  /** Records in the URL that the reader went to the result. */
+  onShowResult?: () => void;
 }
 
 export function TestRunCaseDetails({
@@ -170,6 +178,8 @@ export function TestRunCaseDetails({
   activeIterationId,
   activeIterationLabel,
   onEditCase,
+  showResult = false,
+  onShowResult,
 }: TestRunCaseDetailsProps) {
   const tGlobal = useTranslations();
   const tCommon = useTranslations("common");
@@ -210,6 +220,17 @@ export function TestRunCaseDetails({
   const [isOpeningEditor, startOpeningEditor] = useTransition();
   const [_showAssignModal, _setShowAssignModal] = useState(false);
   const [isAssigning, setIsAssigning] = useState(false);
+  // Counts the requests to go to this run's result; the result history acts
+  // on each new value. A request comes from the URL (the run table's icon, or
+  // stepping to this case while results are shown) or from the button here.
+  const [resultFocusRequest, setResultFocusRequest] = useState(
+    showResult ? 1 : 0
+  );
+  const [seenShowResult, setSeenShowResult] = useState(showResult);
+  if (showResult !== seenShowResult) {
+    setSeenShowResult(showResult);
+    if (showResult) setResultFocusRequest((request) => request + 1);
+  }
   // submitTestRunResult uses a raw fetch call, so nothing invalidates for it.
   const invalidateAfterSubmit = () => invalidateAfterResultSubmit(queryClient);
 
@@ -320,6 +341,7 @@ export function TestRunCaseDetails({
         testSuite: { testRunId },
       },
       select: {
+        createdAt: true,
         status: {
           select: {
             id: true,
@@ -334,6 +356,15 @@ export function TestRunCaseDetails({
     { enabled: testRunId != null }
   );
   const automatedStatus = automatedResults?.[0]?.status ?? null;
+
+  const hasResultInRun =
+    testRunId != null &&
+    ((testcase?.testRunCases?.[0]?.results?.length ?? 0) > 0 ||
+      (automatedResults?.length ?? 0) > 0);
+  const handleViewResult = () => {
+    setResultFocusRequest((request) => request + 1);
+    if (!showResult) onShowResult?.();
+  };
 
   const { data: _templates } = useClientQueries(schema).templates.useFindMany({
     where: {
@@ -423,6 +454,34 @@ export function TestRunCaseDetails({
         color: shownStatus.color?.value,
         pending: false,
       };
+
+  // Whether the status shown is the one of the newest result recorded in this
+  // run: a tester's, or an automated one imported after it. It is not for a
+  // parameterized case, whose status is the worst of its iterations, nor for
+  // a status written without a result (imports and older data).
+  const latestRunResultStatusId = (() => {
+    const manual = [...(testcase?.testRunCases?.[0]?.results ?? [])].sort(
+      (a, b) =>
+        new Date(b.executedAt).getTime() - new Date(a.executedAt).getTime() ||
+        b.id - a.id
+    )[0];
+    const automated = automatedResults?.[0];
+    if (
+      automated?.status &&
+      (!manual ||
+        new Date(automated.createdAt).getTime() >
+          new Date(manual.executedAt).getTime())
+    ) {
+      return automated.status.id;
+    }
+    if (!manual || manual.iterationId != null) return null;
+    return manual.statusId;
+  })();
+  const statusIsLatestResult =
+    !unexecuted &&
+    !activeIterationId &&
+    latestRunResultStatusId != null &&
+    displayStatus.id === latestRunResultStatusId;
 
   const handleStatusChange = (statusId: string) => {
     setSelectedStatusId(statusId);
@@ -664,7 +723,7 @@ export function TestRunCaseDetails({
   };
 
   return (
-    <div className="relative -ms-1 h-full space-y-2 overflow-y-auto">
+    <div className="relative -ms-1 h-full scroll-pt-32 space-y-2 overflow-y-auto">
       {isTransitioning && (
         <div className="absolute inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm">
           <div className="flex flex-col items-center gap-2">
@@ -1141,19 +1200,38 @@ export function TestRunCaseDetails({
           ) : (
             testRunId && (
               <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    variant="outline"
-                    disabled={isDisabled}
-                    className="h-8 justify-start bg-transparent hover:bg-muted"
-                  >
-                    <StatusDisplay
-                      name={displayStatus.name}
-                      color={displayStatus.color}
-                      unfilled={displayStatus.pending}
-                    />
-                  </Button>
-                </DropdownMenuTrigger>
+                <TooltipProvider>
+                  <Tooltip>
+                    {/* The span takes the hover: the button is disabled on a
+                        completed run, and a disabled button swallows it. */}
+                    <TooltipTrigger asChild>
+                      <span
+                        className="inline-flex"
+                        data-testid="run-case-status"
+                        data-latest-result={statusIsLatestResult || undefined}
+                      >
+                        <DropdownMenuTrigger asChild>
+                          <Button
+                            variant="outline"
+                            disabled={isDisabled}
+                            className="h-8 justify-start bg-transparent hover:bg-muted"
+                          >
+                            <StatusDisplay
+                              name={displayStatus.name}
+                              color={displayStatus.color}
+                              unfilled={displayStatus.pending}
+                            />
+                          </Button>
+                        </DropdownMenuTrigger>
+                      </span>
+                    </TooltipTrigger>
+                    {statusIsLatestResult && (
+                      <TooltipContent>
+                        {tCommon("ui.latestResultInRun")}
+                      </TooltipContent>
+                    )}
+                  </Tooltip>
+                </TooltipProvider>
                 <DropdownMenuContent align="start" className="w-[140px]">
                   {statuses?.map((statusOption) => (
                     <DropdownMenuItem
@@ -1182,6 +1260,28 @@ export function TestRunCaseDetails({
                 </DropdownMenuContent>
               </DropdownMenu>
             )
+          )}
+          {hasResultInRun && (
+            <TooltipProvider>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8 shrink-0"
+                    onClick={handleViewResult}
+                    aria-label={tCommon("actions.viewResultDetails")}
+                    data-testid="run-case-view-result"
+                  >
+                    <Eye className="h-4 w-4" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>
+                  {tCommon("actions.viewResultDetails")}
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
           )}
         </div>
       </div>
@@ -1394,6 +1494,7 @@ export function TestRunCaseDetails({
           projectId={projectId}
           session={session}
           currentTestRunId={testRunId}
+          focusCurrentRunResult={hasResultInRun ? resultFocusRequest : 0}
         />
       </Card>
 

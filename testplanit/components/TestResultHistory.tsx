@@ -83,7 +83,13 @@ import {
   SquareStack,
 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import React, { useCallback, useMemo, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { toast } from "sonner";
 import { emptyEditorContent } from "~/app/constants";
 import { isTiptapEmpty } from "~/lib/tiptap/isTiptapEmpty";
@@ -202,6 +208,83 @@ interface TestResultHistoryProps {
    * repository case page, where no run is "current".
    */
   currentTestRunId?: number;
+  /**
+   * A counter of requests to show the current run's latest result. Each new
+   * value above zero opens this card if it is collapsed, expands that result
+   * and brings it into view.
+   */
+  focusCurrentRunResult?: number;
+}
+
+/**
+ * How long a result brought into view is kept there. The panels above the
+ * history load on their own and push it down as they arrive, and its own
+ * details open below it.
+ */
+const FOCUS_HOLD_MS = 2000;
+const READER_INPUT_EVENTS = [
+  "wheel",
+  "touchstart",
+  "pointerdown",
+  "keydown",
+] as const;
+
+/**
+ * Brings the row to the top of each scroll area it sits in, below that area's
+ * scroll padding. Inside a fixed panel (the run page's sheet) only the panel's
+ * own scroll areas move: `scrollIntoView` would scroll the page behind it as
+ * well.
+ */
+function scrollRowToTop(row: HTMLElement): void {
+  for (let area = row.parentElement; area; area = area.parentElement) {
+    const style = window.getComputedStyle(area);
+    if (
+      /(auto|scroll)/.test(style.overflowY) &&
+      area.scrollHeight > area.clientHeight
+    ) {
+      const padding = parseFloat(style.scrollPaddingTop) || 0;
+      area.scrollTop +=
+        row.getBoundingClientRect().top -
+        area.getBoundingClientRect().top -
+        padding;
+    }
+    if (style.position === "fixed") return;
+  }
+  row.scrollIntoView?.({ block: "start" });
+}
+
+/**
+ * Scrolls the row to the top of its scroll area and keeps it there until the
+ * hold runs out or the reader scrolls, clicks or types. Returns a function
+ * that ends the hold early.
+ */
+function holdRowInView(findRow: () => HTMLElement | null): () => void {
+  let stopped = false;
+  let frame = 0;
+  const deadline = Date.now() + FOCUS_HOLD_MS;
+  const stop = () => {
+    if (stopped) return;
+    stopped = true;
+    cancelAnimationFrame(frame);
+    READER_INPUT_EVENTS.forEach((name) =>
+      window.removeEventListener(name, stop, true)
+    );
+  };
+  const tick = () => {
+    if (stopped) return;
+    const row = findRow();
+    if (row) scrollRowToTop(row);
+    if (Date.now() < deadline) {
+      frame = requestAnimationFrame(tick);
+    } else {
+      stop();
+    }
+  };
+  READER_INPUT_EVENTS.forEach((name) =>
+    window.addEventListener(name, stop, { capture: true, passive: true })
+  );
+  tick();
+  return stop;
 }
 
 const AddToTestRunDropdown = React.memo(function AddToTestRunDropdown({
@@ -1112,6 +1195,17 @@ export default function TestResultHistory(props: TestResultHistoryProps) {
     />
   );
 
+  // A request for the current run's result opens a collapsed card, once per
+  // request: the reader can collapse it again afterwards.
+  const focusRequest = props.focusCurrentRunResult ?? 0;
+  const openedForFocusRef = useRef(0);
+  useEffect(() => {
+    if (!hydrated || !focusRequest) return;
+    if (openedForFocusRef.current === focusRequest) return;
+    openedForFocusRef.current = focusRequest;
+    if (collapsed) toggle();
+  }, [hydrated, focusRequest, collapsed, toggle]);
+
   if (hydrated && !collapsed) {
     return (
       <TestResultHistoryContent {...props} collapseToggle={collapseToggle} />
@@ -1141,6 +1235,7 @@ function TestResultHistoryContent({
   projectId,
   session,
   currentTestRunId,
+  focusCurrentRunResult = 0,
   collapseToggle,
 }: TestResultHistoryProps & { collapseToggle: React.ReactNode }) {
   const tCommon = useTranslations("common");
@@ -1577,7 +1672,7 @@ function TestResultHistoryContent({
   // viewport-bound computation clamps to its 200px floor (~5 rows).
   const shouldVirtualize = sortedResults.length > VIRTUALIZE_THRESHOLD;
   const noopLoadMore = useCallback(() => {}, []);
-  const { scrollRef, virtualItems, totalSize, measureElement } =
+  const { scrollRef, virtualizer, virtualItems, totalSize, measureElement } =
     useVirtualizedInfiniteList({
       count: shouldVirtualize ? sortedResults.length : 0,
       estimateSize: 53,
@@ -1587,6 +1682,51 @@ function TestResultHistoryContent({
       onLoadMore: noopLoadMore,
       boundToViewport: false,
     });
+
+  // The current run's latest result: the list is newest first.
+  const currentRunResultIndex = useMemo(
+    () =>
+      currentTestRunId == null
+        ? -1
+        : sortedResults.findIndex(
+            (result) =>
+              !result.isPending &&
+              result.associatedTestRun?.id === currentTestRunId
+          ),
+    [sortedResults, currentTestRunId]
+  );
+  const cardRef = useRef<HTMLDivElement>(null);
+  const handledFocusRef = useRef(0);
+  const stopFocusHoldRef = useRef<(() => void) | null>(null);
+  useEffect(() => () => stopFocusHoldRef.current?.(), []);
+  useEffect(() => {
+    if (!focusCurrentRunResult || isLoadingTestCase) return;
+    if (handledFocusRef.current === focusCurrentRunResult) return;
+    handledFocusRef.current = focusCurrentRunResult;
+    const target = sortedResults[currentRunResultIndex];
+    if (!target) return;
+    setExpandedResults((prev) =>
+      prev.has(target.displayId) ? prev : new Set(prev).add(target.displayId)
+    );
+    // A virtualized history may not have the row in the DOM yet.
+    if (shouldVirtualize) {
+      virtualizer?.scrollToIndex(currentRunResultIndex, { align: "start" });
+    }
+    stopFocusHoldRef.current?.();
+    stopFocusHoldRef.current = holdRowInView(
+      () =>
+        cardRef.current?.querySelector<HTMLElement>(
+          `[data-result-id="${target.displayId}"]`
+        ) ?? null
+    );
+  }, [
+    focusCurrentRunResult,
+    isLoadingTestCase,
+    sortedResults,
+    currentRunResultIndex,
+    shouldVirtualize,
+    virtualizer,
+  ]);
 
   if (isLoadingTestCase) {
     return (
@@ -1832,7 +1972,7 @@ function TestResultHistoryContent({
     return (
       <React.Fragment key={result.displayId}>
         <TableRow
-          className={`${isExpanded ? "border-b-0" : ""} ${
+          className={`group ${isExpanded ? "border-b-0" : ""} ${
             isCurrentRun
               ? "border-s-2 border-s-primary bg-primary/5 hover:bg-primary/10"
               : isAssociatedTestRunCompleted
@@ -1840,6 +1980,7 @@ function TestResultHistoryContent({
                 : ""
           }`}
           data-current-run={isCurrentRun || undefined}
+          data-result-id={result.displayId}
         >
           <TableCell className="w-8 px-2">
             {!result.isPending && (
@@ -1851,6 +1992,7 @@ function TestResultHistoryContent({
                 data-testid={`expand-result-${result.displayId}`}
                 onClick={() => toggleExpanded(result.displayId)}
                 aria-label={tCommon("aria.toggleDetails")}
+                aria-expanded={isExpanded}
               >
                 {isExpanded ? (
                   <ChevronDown className="h-4 w-4" />
@@ -2070,27 +2212,48 @@ function TestResultHistoryContent({
               ))}
             {result.sourceType !== "manual" && "-"}
           </TableCell>
-          <TableCell className="max-w-[50px]">
+          {/* Pinned to the trailing edge: the table is wider than a side
+              panel, and editing must not need a sideways scroll. The
+              background is the opaque equivalent of the row's tint, resting
+              and hovered, so the cells scrolling under it do not show
+              through. */}
+          <TableCell
+            className={`sticky end-0 z-10 max-w-[50px] shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.3)] transition-colors ${
+              isCurrentRun
+                ? "bg-[color-mix(in_srgb,var(--color-primary)_5%,var(--color-card))] group-hover:bg-[color-mix(in_srgb,var(--color-primary)_10%,var(--color-card))]"
+                : isAssociatedTestRunCompleted
+                  ? "bg-[color-mix(in_srgb,var(--color-muted-foreground)_20%,var(--color-card))] group-hover:bg-[color-mix(in_srgb,var(--color-muted)_50%,var(--color-card))]"
+                  : "bg-card group-hover:bg-[color-mix(in_srgb,var(--color-muted)_50%,var(--color-card))]"
+            }`}
+            data-testid={`result-actions-${result.displayId}`}
+          >
             {showEditButton &&
               result.sourceType === "manual" &&
               result.associatedTestRun &&
               result.associatedTestRunCaseId && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="h-6 w-6"
-                  aria-label={tCommon("actions.edit")}
-                  onClick={() => {
-                    setEditingResult({
-                      id: result.originalDbId,
-                      testRunId: result.associatedTestRun!.id,
-                      testRunCaseId: result.associatedTestRunCaseId!,
-                    });
-                  }}
-                >
-                  <Pencil className="h-4 w-4" />
-                </Button>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="h-6 w-6"
+                      aria-label={tCommon("actions.edit")}
+                      onClick={() => {
+                        setEditingResult({
+                          id: result.originalDbId,
+                          testRunId: result.associatedTestRun!.id,
+                          testRunCaseId: result.associatedTestRunCaseId!,
+                        });
+                      }}
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent side="left">
+                    {tCommon("actions.editResult")}
+                  </TooltipContent>
+                </Tooltip>
               )}
           </TableCell>
         </TableRow>
@@ -2157,7 +2320,7 @@ function TestResultHistoryContent({
     : 0;
 
   return (
-    <Card shadow="none" data-testid="test-result-history">
+    <Card shadow="none" data-testid="test-result-history" ref={cardRef}>
       <CardHeader
         ref={headerRef}
         className="flex flex-row items-center justify-between p-4"
@@ -2178,7 +2341,9 @@ function TestResultHistoryContent({
         <div
           ref={shouldVirtualize ? scrollRef : undefined}
           className={
-            shouldVirtualize ? "max-h-[70vh] overflow-auto" : undefined
+            shouldVirtualize
+              ? "max-h-[70vh] scroll-pt-12 overflow-auto"
+              : undefined
           }
         >
           <Table>
@@ -2249,7 +2414,7 @@ function TestResultHistoryContent({
                 <TableHead className="w-[50px] text-center">
                   {tCommon("fields.version")}
                 </TableHead>
-                <TableHead className="w-[50px]"></TableHead>
+                <TableHead className="sticky end-0 z-10 w-[50px] bg-card shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.3)]"></TableHead>
               </TableRow>
             </TableHeader>
             {shouldVirtualize ? (

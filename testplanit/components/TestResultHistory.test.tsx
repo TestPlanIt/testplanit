@@ -1007,3 +1007,147 @@ describe("TestResultHistory — collapsing", () => {
     ).toBe("false");
   });
 });
+
+describe("TestResultHistory — showing the current run's result", () => {
+  const scrollIntoView = vi.fn();
+
+  beforeEach(() => {
+    window.localStorage.clear();
+    scrollIntoView.mockClear();
+    Element.prototype.scrollIntoView = scrollIntoView;
+  });
+
+  const expander = (displayId: string) =>
+    screen.getByTestId(`expand-result-${displayId}`);
+
+  it("expands the current run's result and brings it into view", () => {
+    renderWithQueryClient(
+      <TestResultHistory
+        {...defaultProps}
+        currentTestRunId={10}
+        focusCurrentRunResult={1}
+      />
+    );
+
+    expect(expander("manual-1")).toHaveAttribute("aria-expanded", "true");
+    expect(expander("junit-10")).toHaveAttribute("aria-expanded", "false");
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: "start" });
+    expect(scrollIntoView.mock.contexts[0]).toBe(
+      expander("manual-1").closest("tr")
+    );
+  });
+
+  it("picks the latest of the run's results", () => {
+    mockUseFindFirstRepositoryCases.mockReturnValue({
+      data: {
+        ...mockTestCase,
+        testRunCases: [
+          {
+            ...mockTestCase.testRunCases[0],
+            results: [
+              mockManualResult,
+              {
+                ...mockManualResult,
+                id: 2,
+                executedAt: new Date("2024-01-16T10:00:00Z").toISOString(),
+              },
+            ],
+          },
+        ],
+      },
+      isLoading: false,
+    });
+
+    renderWithQueryClient(
+      <TestResultHistory
+        {...defaultProps}
+        currentTestRunId={10}
+        focusCurrentRunResult={1}
+      />
+    );
+
+    expect(expander("manual-2")).toHaveAttribute("aria-expanded", "true");
+    expect(expander("manual-1")).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("leaves the history alone without a request", () => {
+    renderWithQueryClient(
+      <TestResultHistory {...defaultProps} currentTestRunId={10} />
+    );
+
+    expect(expander("manual-1")).toHaveAttribute("aria-expanded", "false");
+    expect(scrollIntoView).not.toHaveBeenCalled();
+  });
+
+  it("leaves the history alone when the run has no result for the case", () => {
+    renderWithQueryClient(
+      <TestResultHistory
+        {...defaultProps}
+        currentTestRunId={999}
+        focusCurrentRunResult={1}
+      />
+    );
+
+    expect(expander("manual-1")).toHaveAttribute("aria-expanded", "false");
+    expect(scrollIntoView).not.toHaveBeenCalled();
+  });
+
+  it("goes back to the result on a new request after the reader collapsed it", async () => {
+    const user = userEvent.setup();
+    const queryClient = createTestQueryClient();
+    const history = (request: number) => (
+      <QueryClientProvider client={queryClient}>
+        <TestResultHistory
+          {...defaultProps}
+          currentTestRunId={10}
+          focusCurrentRunResult={request}
+        />
+      </QueryClientProvider>
+    );
+    const { rerender } = render(history(1));
+
+    await user.click(expander("manual-1"));
+    expect(expander("manual-1")).toHaveAttribute("aria-expanded", "false");
+    scrollIntoView.mockClear();
+
+    rerender(history(2));
+
+    expect(expander("manual-1")).toHaveAttribute("aria-expanded", "true");
+    expect(scrollIntoView).toHaveBeenCalled();
+  });
+
+  it("opens a collapsed card for the request", () => {
+    window.localStorage.setItem(
+      "case-panel-collapsed:test-result-history",
+      "true"
+    );
+
+    renderWithQueryClient(
+      <TestResultHistory
+        {...defaultProps}
+        currentTestRunId={10}
+        focusCurrentRunResult={1}
+      />
+    );
+
+    expect(
+      screen.getByTestId("result-history-collapse-toggle")
+    ).toHaveAttribute("aria-expanded", "true");
+    expect(expander("manual-1")).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("keeps a collapsed card collapsed without a request", () => {
+    window.localStorage.setItem(
+      "case-panel-collapsed:test-result-history",
+      "true"
+    );
+
+    renderWithQueryClient(
+      <TestResultHistory {...defaultProps} currentTestRunId={10} />
+    );
+
+    expect(
+      screen.getByTestId("result-history-collapse-toggle")
+    ).toHaveAttribute("aria-expanded", "false");
+  });
+});

@@ -3,7 +3,9 @@ import {
   clearSelectedRunCase,
   isSelectedRunCaseRow,
   parseSelectedRunParam,
+  parseShowResultParam,
   resolveSheetRunId,
+  runCaseHasResult,
   setSelectedRunCase,
 } from "./runCaseSelection";
 
@@ -28,6 +30,20 @@ describe("setSelectedRunCase", () => {
     setSelectedRunCase(params, 7, 0);
     expect(params.has("selectedRun")).toBe(false);
   });
+
+  it("opens the case at its result when asked to", () => {
+    const params = new URLSearchParams();
+    setSelectedRunCase(params, 7, null, true);
+    expect(params.get("selectedCase")).toBe("7");
+    expect(params.get("showResult")).toBe("1");
+  });
+
+  it("opens the case the plain way after a result was shown", () => {
+    const params = new URLSearchParams("selectedCase=7&showResult=1");
+    setSelectedRunCase(params, 9);
+    expect(params.get("selectedCase")).toBe("9");
+    expect(params.has("showResult")).toBe(false);
+  });
 });
 
 describe("clearSelectedRunCase", () => {
@@ -37,6 +53,12 @@ describe("clearSelectedRunCase", () => {
     );
     clearSelectedRunCase(params);
     expect(params.toString()).toBe("configs=14%2C15");
+  });
+
+  it("removes the result flag with the selection", () => {
+    const params = new URLSearchParams("selectedCase=7&showResult=1&page=2");
+    clearSelectedRunCase(params);
+    expect(params.toString()).toBe("page=2");
   });
 });
 
@@ -84,5 +106,43 @@ describe("isSelectedRunCaseRow", () => {
   it("never matches another case or no selection", () => {
     expect(isSelectedRunCaseRow(rowInRun15, 8, 15)).toBe(false);
     expect(isSelectedRunCaseRow(rowInRun15, null, 15)).toBe(false);
+  });
+});
+
+describe("parseShowResultParam", () => {
+  it("is set only by the value the app writes", () => {
+    expect(parseShowResultParam("1")).toBe(true);
+    expect(parseShowResultParam(null)).toBe(false);
+    expect(parseShowResultParam("")).toBe(false);
+    expect(parseShowResultParam("true")).toBe(false);
+  });
+});
+
+describe("runCaseHasResult", () => {
+  it("counts a recorded result whatever the case's status", () => {
+    expect(runCaseHasResult({ liveResultCount: 1, status: null })).toBe(true);
+    expect(
+      runCaseHasResult({
+        liveResultCount: 2,
+        status: { systemName: "untested" },
+      })
+    ).toBe(true);
+  });
+
+  it("takes an executed status as an automated result", () => {
+    expect(
+      runCaseHasResult({ liveResultCount: 0, status: { systemName: "failed" } })
+    ).toBe(true);
+  });
+
+  it("has none for a case nobody has run", () => {
+    expect(runCaseHasResult({ liveResultCount: 0, status: null })).toBe(false);
+    expect(runCaseHasResult({ status: null })).toBe(false);
+    expect(
+      runCaseHasResult({
+        liveResultCount: 0,
+        status: { systemName: "untested" },
+      })
+    ).toBe(false);
   });
 });

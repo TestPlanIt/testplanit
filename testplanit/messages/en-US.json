@@ -85,6 +85,7 @@
       "addResult": "Add Result",
       "passAndNext": "Pass & Next",
       "viewInRepository": "View in Repository",
+      "viewResultDetails": "View Result Details",
       "resultAdded": "Test Result Added",
       "resultAddedDescription": "The test result has been successfully added.",
       "resultUpdated": "Test Result Updated",
@@ -1110,6 +1111,7 @@
       "noAutomatedTestResults": "No automated test results found for this run.",
       "automatedResults": "Automated Results",
       "latestAutomatedResult": "Latest automated result",
+      "latestResultInRun": "Latest result in this test run",
       "hybridRunHint": "This run holds manual and automated cases. Automated results reported into the run update each case's status; any case can still be executed by hand."
     },
     "time": {
