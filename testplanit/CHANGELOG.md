@@ -1,3 +1,9 @@
+## [1.3.0-beta.44](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.43...v1.3.0-beta.44) (2026-12-11)
+
+### Features
+
+* **requirements:** classify GitLab requirements by label, and show tracker labels in colour ([#822](https://github.com/TestPlanIt/testplanit/issues/822)) ([0156ef5](https://github.com/TestPlanIt/testplanit/commit/0156ef5549ff1f69cf931252e691315a86a11e71))
+
 ## [1.3.0-beta.43](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.42...v1.3.0-beta.43) (2026-12-11)
 
 ### Features
