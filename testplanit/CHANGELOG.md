@@ -1,3 +1,9 @@
+## [1.3.0-beta.40](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.39...v1.3.0-beta.40) (2026-12-11)
+
+### Bug Fixes
+
+* **issues:** reconnect issues and milestones when a deleted tracker integration is added again ([#850](https://github.com/TestPlanIt/testplanit/issues/850)) ([5acfe9d](https://github.com/TestPlanIt/testplanit/commit/5acfe9d9ceb111957273af07a38be6fb87718584))
+
 ## [1.3.0-beta.39](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.38...v1.3.0-beta.39) (2026-12-11)
 
 ### Bug Fixes
