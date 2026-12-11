@@ -1,3 +1,9 @@
+## [1.3.0-beta.41](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.40...v1.3.0-beta.41) (2026-12-11)
+
+### Bug Fixes
+
+* **issues:** keep GitHub, GitLab and Gitea issues per repository ([0d90b7f](https://github.com/TestPlanIt/testplanit/commit/0d90b7f6f15e01b1c54f29a7baaa22182336d76c))
+
 ## [1.3.0-beta.40](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.39...v1.3.0-beta.40) (2026-12-11)
 
 ### Bug Fixes
