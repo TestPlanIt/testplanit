@@ -1,3 +1,9 @@
+## [1.3.0-beta.43](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.42...v1.3.0-beta.43) (2026-12-11)
+
+### Features
+
+* **runs:** view a case's result details from the run table and case panel ([#821](https://github.com/TestPlanIt/testplanit/issues/821)) ([b2b1b77](https://github.com/TestPlanIt/testplanit/commit/b2b1b77668c50a231fee67f7f3a6ee8d29a01ab6))
+
 ## [1.3.0-beta.42](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.41...v1.3.0-beta.42) (2026-12-11)
 
 ### Bug Fixes
