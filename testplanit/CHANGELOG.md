@@ -1,3 +1,10 @@
+## [1.3.0-beta.39](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.38...v1.3.0-beta.39) (2026-12-11)
+
+### Bug Fixes
+
+* **datasets:** keep sensitive parameter values from users without Read Sensitive ([80ef8e9](https://github.com/TestPlanIt/testplanit/commit/80ef8e9fd4510b5265b895acdf76a6dfe29e9634))
+* **issues:** tracker label colours in issue lists, and labels in GitLab hover cards ([#848](https://github.com/TestPlanIt/testplanit/issues/848), [#849](https://github.com/TestPlanIt/testplanit/issues/849)) ([2165c5a](https://github.com/TestPlanIt/testplanit/commit/2165c5a36f7bf11662bab431e4ddca2dd2f9c9f5))
+
 ## [1.3.0-beta.38](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.37...v1.3.0-beta.38) (2026-12-11)
 
 ### Features
