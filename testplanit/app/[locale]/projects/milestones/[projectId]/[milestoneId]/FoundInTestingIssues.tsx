@@ -2,6 +2,15 @@
 
 import { IssueStatusDisplay } from "@/components/IssueStatusDisplay";
 import { IssueDescription } from "@/components/issues/IssueDescription";
+import { IssueLabelFilter } from "@/components/issues/IssueLabelFilter";
+import { IssueLabelsDisplay } from "@/components/issues/IssueLabelsDisplay";
+import {
+  DEFAULT_ISSUE_LABEL_MATCH,
+  distinctIssueLabels,
+  issueLabelsOf,
+  matchesIssueLabels,
+  type IssueLabelMatch,
+} from "~/lib/issues/issueLabels";
 import { issueDescriptionText } from "~/utils/issueDescription";
 import { IssuesDisplay } from "@/components/tables/IssuesDisplay";
 import { DataTable } from "@/components/tables/DataTable";
@@ -60,7 +69,10 @@ export function FoundInTestingIssues({
   const tCommon = useTranslations("common");
 
   const { data: summaryData, isLoading } = useMilestoneSummary(milestoneId);
-  const issues: MilestoneIssue[] = summaryData?.issues ?? [];
+  const issues: MilestoneIssue[] = useMemo(
+    () => summaryData?.issues ?? [],
+    [summaryData]
+  );
 
   // Completed milestones render in a tinted card; pinned columns must match it.
   const { data: milestoneRow } = useClientQueries(
@@ -103,8 +115,25 @@ export function FoundInTestingIssues({
     }
   };
 
+  const [labelFilter, setLabelFilter] = useState<string[]>([]);
+  const [labelMatch, setLabelMatch] = useState<IssueLabelMatch>(
+    DEFAULT_ISSUE_LABEL_MATCH
+  );
+  const labelOptions = useMemo(
+    () => distinctIssueLabels(issues.map((issue) => issue.data)),
+    [issues]
+  );
+
+  const hasLabels = labelOptions.length > 0;
+  const effectiveColumnVisibility = useMemo<VisibilityState>(
+    () => ({ labels: hasLabels, ...columnVisibility }),
+    [hasLabels, columnVisibility]
+  );
+
   const sortedIssues = useMemo(() => {
-    const rows = [...issues];
+    const rows = issues.filter((issue) =>
+      matchesIssueLabels(issue.data, labelFilter, labelMatch)
+    );
     const dir = sortConfig.direction === "asc" ? 1 : -1;
     rows.sort((a, b) => {
       if (sortConfig.column === "inScope") {
@@ -123,7 +152,7 @@ export function FoundInTestingIssues({
       return av.localeCompare(bv) * dir;
     });
     return rows;
-  }, [issues, sortConfig, memberIssueIdSet]);
+  }, [issues, sortConfig, memberIssueIdSet, labelFilter, labelMatch]);
 
   const columns = useMemo<ColumnDef<MilestoneIssue>[]>(
     () => [
@@ -233,6 +262,19 @@ export function FoundInTestingIssues({
         ),
       },
       {
+        id: "labels",
+        accessorFn: (row) => issueLabelsOf(row.data).join(", "),
+        header: tCommon("fields.labels"),
+        enableSorting: false,
+        enableResizing: true,
+        size: 240,
+        minSize: 100,
+        maxSize: 500,
+        cell: ({ row }) => (
+          <IssueLabelsDisplay labels={issueLabelsOf(row.original.data)} />
+        ),
+      },
+      {
         id: "inScope",
         accessorFn: (row) => (memberIssueIdSet.has(row.id) ? 1 : 0),
         header: t("inScopeCrossBadge"),
@@ -333,34 +375,49 @@ export function FoundInTestingIssues({
                 {t("foundInTestingEmpty")}
               </div>
             ) : (
-              <DataTable
-                virtualized
-                columns={columns as any}
-                data={sortedIssues as any}
-                columnVisibility={columnVisibility}
-                onColumnVisibilityChange={setColumnVisibility}
-                sortConfig={sortConfig}
-                onSortChange={handleSortChange}
-                onSortColumn={handleSortColumn}
-                enableColumnPinning
-                pinnedColumnStyle={
-                  milestoneRow?.isCompleted
-                    ? COMPLETED_CARD_PINNED_STYLE
-                    : undefined
-                }
-                pinnedHeaderStyle={
-                  milestoneRow?.isCompleted
-                    ? COMPLETED_CARD_PINNED_HEADER_STYLE
-                    : undefined
-                }
-                hasMore={false}
-                isLoading={isLoading}
-                getRowId={(row: MilestoneIssue) => String(row.id)}
-                estimateSize={56}
-                resetKey={`${sortConfig.column}|${sortConfig.direction}`}
-                testIdPrefix="found-in-testing-table"
-                rowTestIdPrefix="found-in-testing-row"
-              />
+              <>
+                {labelOptions.length > 0 && (
+                  <div className="mb-4 flex w-full flex-wrap items-center gap-2 text-muted-foreground">
+                    <IssueLabelFilter
+                      labels={labelOptions}
+                      selected={labelFilter}
+                      onChange={setLabelFilter}
+                      match={labelMatch}
+                      onMatchChange={setLabelMatch}
+                      compact
+                      testIdPrefix="found-in-testing"
+                    />
+                  </div>
+                )}
+                <DataTable
+                  virtualized
+                  columns={columns as any}
+                  data={sortedIssues as any}
+                  columnVisibility={effectiveColumnVisibility}
+                  onColumnVisibilityChange={setColumnVisibility}
+                  sortConfig={sortConfig}
+                  onSortChange={handleSortChange}
+                  onSortColumn={handleSortColumn}
+                  enableColumnPinning
+                  pinnedColumnStyle={
+                    milestoneRow?.isCompleted
+                      ? COMPLETED_CARD_PINNED_STYLE
+                      : undefined
+                  }
+                  pinnedHeaderStyle={
+                    milestoneRow?.isCompleted
+                      ? COMPLETED_CARD_PINNED_HEADER_STYLE
+                      : undefined
+                  }
+                  hasMore={false}
+                  isLoading={isLoading}
+                  getRowId={(row: MilestoneIssue) => String(row.id)}
+                  estimateSize={56}
+                  resetKey={`${JSON.stringify(labelFilter)}|${labelMatch}|${sortConfig.column}|${sortConfig.direction}`}
+                  testIdPrefix="found-in-testing-table"
+                  rowTestIdPrefix="found-in-testing-row"
+                />
+              </>
             )}
           </div>
         </CollapsibleContent>

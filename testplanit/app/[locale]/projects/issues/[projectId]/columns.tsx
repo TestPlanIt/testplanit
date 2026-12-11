@@ -3,6 +3,7 @@ import { stripHtmlTags } from "~/utils/stripHtmlTags";
 import { IssuePriorityDisplay } from "@/components/IssuePriorityDisplay";
 import { IssueStatusDisplay } from "@/components/IssueStatusDisplay";
 import { IssueDescription } from "@/components/issues/IssueDescription";
+import { IssueLabelsDisplay } from "@/components/issues/IssueLabelsDisplay";
 import { issueDescriptionText } from "~/utils/issueDescription";
 import { CasesListDisplay } from "@/components/tables/CaseListDisplay";
 import { CountsLoading } from "@/components/tables/CountsLoading";
@@ -20,6 +21,7 @@ import { ColumnDef } from "@/components/tables/tableFeatures";
 import DOMPurify from "dompurify";
 import { Activity } from "lucide-react";
 import { useMemo, type ReactNode } from "react";
+import { issueLabelsOf } from "~/lib/issues/issueLabels";
 import { buildSimpleUrlLink } from "~/lib/integrations/simpleUrl";
 
 function resolveIssueUrl(row: ExtendedIssues): string | null {
@@ -67,6 +69,7 @@ export function useIssueColumns({
     description: string;
     status: string;
     priority: string;
+    labels: string;
     lastSyncedAt: string;
     testCases: string;
     sessions: string;
@@ -91,6 +94,7 @@ export function useIssueColumns({
     description: tDescription,
     status: tStatus,
     priority: tPriority,
+    labels: tLabels,
     lastSyncedAt: tLastSyncedAt,
     testCases: tTestCases,
     sessions: tSessions,
@@ -310,6 +314,19 @@ export function useIssueColumns({
         },
       },
       {
+        id: "labels",
+        accessorFn: (row) => issueLabelsOf(row.data).join(", "),
+        header: tLabels,
+        enableSorting: false,
+        enableResizing: true,
+        size: 240,
+        minSize: 100,
+        maxSize: 500,
+        cell: ({ row }) => (
+          <IssueLabelsDisplay labels={issueLabelsOf(row.original.data)} />
+        ),
+      },
+      {
         id: "lastSyncedAt",
         accessorKey: "lastSyncedAt",
         accessorFn: (row) => row.lastSyncedAt,
@@ -522,6 +539,7 @@ export function useIssueColumns({
     tDescription,
     tStatus,
     tPriority,
+    tLabels,
     tLastSyncedAt,
     tTestCases,
     tSessions,

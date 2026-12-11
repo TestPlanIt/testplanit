@@ -26,6 +26,7 @@ This page is **read-only** — it lists issues that already exist. You do not ad
 - **Status, Priority, and Issue Type:** Three multi-select dropdowns sit beside the search bar, each listing the values in use *within this project*. Selecting several values in one dropdown matches issues with any of them; selections in different dropdowns apply together. Leave a dropdown empty to include every value. Matching is case-insensitive, so values that differ only in capitalization are treated as one.
 - **No Issue Type:** The Issue Type dropdown also offers a **No Issue Type** entry when some issues have no type set. Issues only receive a type when they are synced from or created in an external tracker, and not every tracker supplies one, so this entry lets you still find the rest.
 - A dropdown is hidden when no issue in this project has a value for that field.
+- **Labels:** A fourth multi-select dropdown lists the tracker labels carried by this project's issues. Once a label is selected, an **All of** / **Any of** picker appears at the start of the control. **All of** (the default) shows issues that carry every selected label; **Any of** shows issues that carry at least one of them. An issue that also carries other labels still matches. Label names are matched exactly, including capitalization. The label selection applies together with the search and the other dropdowns, and clearing it leaves those in place. The dropdown is hidden when no issue in this project has a label.
 
 ### Loading More
 
@@ -43,6 +44,12 @@ The table structure is similar to the global Issues List but focuses on the cont
 - **Name:**
     - Displays the issue's unique name and its external ID (if available).
     - Clicking the name of an issue from an external tracker opens a popover with its details (status, priority, assignee, last update) and a link that opens the issue in the tracker.
+- **Priority:**
+    - Not shown when every issue integration active on the project is GitLab or Gitea, which have no priority field.
+- **Labels:**
+    - Shows the labels the issue carries in its tracker, as of its last sync. Trackers that call them tags or categories (Azure DevOps, ClickUp, MantisBT, Redmine, OpenProject) are shown the same way.
+    - The first three labels are shown; a **+N** badge opens a searchable list of all of them.
+    - The column appears once at least one issue in this project has a label.
 - **Test Cases:**
     - Shows a count of repository test cases *within this project* linked to the issue.
     - Clicking the count opens a modal listing these specific test cases.

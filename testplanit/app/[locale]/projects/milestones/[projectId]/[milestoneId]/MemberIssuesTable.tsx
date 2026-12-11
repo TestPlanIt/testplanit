@@ -5,6 +5,13 @@ import { schema } from "~/zenstack/schema";
 import { ApplicationArea } from "~/zenstack/models";
 import { useDebounce } from "@/components/Debounce";
 import { Filter } from "@/components/tables/Filter";
+import { IssueLabelFilter } from "@/components/issues/IssueLabelFilter";
+import {
+  DEFAULT_ISSUE_LABEL_MATCH,
+  distinctIssueLabels,
+  matchesIssueLabels,
+  type IssueLabelMatch,
+} from "~/lib/issues/issueLabels";
 import { DataTable } from "@/components/tables/DataTable";
 import { Badge } from "@/components/ui/badge";
 import { CardContent } from "@/components/ui/card";
@@ -166,6 +173,10 @@ export function MemberIssuesTable({
   const [coverageFilter, setCoverageFilter] = useState<CoverageStateFilter>("");
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>("");
   const [issueTypeFilter, setIssueTypeFilter] = useState<string>("");
+  const [labelFilter, setLabelFilter] = useState<string[]>([]);
+  const [labelMatch, setLabelMatch] = useState<IssueLabelMatch>(
+    DEFAULT_ISSUE_LABEL_MATCH
+  );
   const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
   const [sortConfig, setSortConfig] = useState<{
     column: string;
@@ -331,6 +342,19 @@ export function MemberIssuesTable({
     );
   }, [rows]);
 
+  const labelOptions = useMemo(
+    () => distinctIssueLabels(rows.map((row) => row.issue?.data)),
+    [rows]
+  );
+
+  // The Labels column shows once a member issue carries a label; the user's
+  // own column choices still win.
+  const hasLabels = labelOptions.length > 0;
+  const effectiveColumnVisibility = useMemo<VisibilityState>(
+    () => ({ labels: hasLabels, ...columnVisibility }),
+    [hasLabels, columnVisibility]
+  );
+
   const filteredRows = useMemo(() => {
     const search = debouncedSearchString.trim().toLowerCase();
     return rows.filter((row) => {
@@ -343,6 +367,8 @@ export function MemberIssuesTable({
       if (issueTypeFilter && row.issue?.issueTypeName !== issueTypeFilter)
         return false;
       if (!matchesCoverageState(coverageFilter, row.coverage)) return false;
+      if (!matchesIssueLabels(row.issue?.data, labelFilter, labelMatch))
+        return false;
       return true;
     });
   }, [
@@ -351,6 +377,8 @@ export function MemberIssuesTable({
     sourceFilter,
     issueTypeFilter,
     coverageFilter,
+    labelFilter,
+    labelMatch,
   ]);
 
   const sortedRows = useMemo(() => {
@@ -629,6 +657,7 @@ export function MemberIssuesTable({
       key: tCommon("name"),
       description: tCommon("fields.description"),
       status: tCommon("actions.status"),
+      labels: tCommon("fields.labels"),
       cases: tCommon("fields.testCases"),
       coverage: t("columnCoverage"),
       source: t("columnSource"),
@@ -923,6 +952,15 @@ export function MemberIssuesTable({
                     </SelectItem>
                   </SelectContent>
                 </Select>
+                <IssueLabelFilter
+                  labels={labelOptions}
+                  selected={labelFilter}
+                  onChange={setLabelFilter}
+                  match={labelMatch}
+                  onMatchChange={setLabelMatch}
+                  compact
+                  testIdPrefix="member-issues"
+                />
               </div>
             )}
 
@@ -957,7 +995,7 @@ export function MemberIssuesTable({
                 onSortColumn={handleSortColumn}
                 sortConfig={sortConfig}
                 isLoading={isLoading}
-                columnVisibility={columnVisibility}
+                columnVisibility={effectiveColumnVisibility}
                 onColumnVisibilityChange={setColumnVisibility}
                 enableColumnPinning
                 pinnedColumnStyle={
@@ -975,7 +1013,7 @@ export function MemberIssuesTable({
                 onRowSelectionChange={setRowSelection}
                 getRowId={(row) => String(row.issueId)}
                 estimateSize={56}
-                resetKey={`${debouncedSearchString}|${coverageFilter}|${sourceFilter}|${issueTypeFilter}|${sortConfig.column}|${sortConfig.direction}`}
+                resetKey={`${debouncedSearchString}|${coverageFilter}|${sourceFilter}|${issueTypeFilter}|${JSON.stringify(labelFilter)}|${labelMatch}|${sortConfig.column}|${sortConfig.direction}`}
                 testIdPrefix="member-issues-table"
                 rowTestIdPrefix="member-issue-row"
               />

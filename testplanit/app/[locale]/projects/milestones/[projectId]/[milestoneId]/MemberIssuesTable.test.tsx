@@ -182,6 +182,27 @@ vi.mock("@/components/ui/select", () => ({
   SelectValue: () => <div />,
 }));
 
+// Stand-in for the label filter: two buttons that drive the selection and
+// the match mode, and the offered labels as an attribute.
+vi.mock("@/components/issues/IssueLabelFilter", () => ({
+  IssueLabelFilter: ({ labels, onChange, onMatchChange, testIdPrefix }: any) =>
+    labels.length === 0 ? null : (
+      <div
+        data-testid={`${testIdPrefix}-label-filter`}
+        data-labels={labels.join("|")}
+      >
+        <button
+          data-testid={`${testIdPrefix}-pick-labels`}
+          onClick={() => onChange(["bug", "backend"])}
+        />
+        <button
+          data-testid={`${testIdPrefix}-match-any`}
+          onClick={() => onMatchChange("any")}
+        />
+      </div>
+    ),
+}));
+
 vi.mock("@/components/ui/button", () => ({
   Button: ({ children, onClick, disabled, ...props }: any) => (
     <button onClick={onClick} disabled={disabled} {...props}>
@@ -497,6 +518,77 @@ describe("MemberIssuesTable", () => {
       screen.getByTestId("member-issues-source-filter")
     ).toBeInTheDocument();
     expect(screen.getByTestId("member-issues-type-filter")).toBeInTheDocument();
+  });
+
+  describe("label filter", () => {
+    const issueOf = (id: number, name: string, labels?: string[]) =>
+      buildRow({
+        issueId: id,
+        issue: {
+          ...buildRow().issue,
+          id,
+          name,
+          data: labels ? { labels } : null,
+        },
+      });
+    const rowNames = () =>
+      screen.getAllByTestId("issues-display").map((el) => el.textContent);
+
+    it("is not offered when no member issue carries a label", () => {
+      mockFindManyMilestoneIssue.mockReturnValue({
+        data: [buildRow()],
+        isLoading: false,
+        isFetching: false,
+        refetch: vi.fn(),
+      });
+
+      renderWithQueryClient(
+        <MemberIssuesTable milestoneId={42} projectId={7} />
+      );
+
+      expect(
+        screen.queryByTestId("member-issues-label-filter")
+      ).not.toBeInTheDocument();
+    });
+
+    it("keeps the members that carry every selected label, then any of them", () => {
+      mockFindManyMilestoneIssue.mockReturnValue({
+        data: [
+          issueOf(1, "BOTH", ["bug", "backend", "regression"]),
+          issueOf(2, "BUG-ONLY", ["bug"]),
+          issueOf(3, "BACKEND-ONLY", ["backend"]),
+          issueOf(4, "UNLABELLED"),
+        ],
+        isLoading: false,
+        isFetching: false,
+        refetch: vi.fn(),
+      });
+
+      renderWithQueryClient(
+        <MemberIssuesTable milestoneId={42} projectId={7} />
+      );
+
+      expect(screen.getByTestId("member-issues-label-filter")).toHaveAttribute(
+        "data-labels",
+        "backend|bug|regression"
+      );
+      expect(rowNames()).toHaveLength(4);
+
+      // Each labelled row shows its labels, filter or no filter.
+      expect(screen.getAllByTestId("issue-labels")).toHaveLength(3);
+      expect(
+        screen.getAllByTestId("issue-labels").map((el) => el.textContent)
+      ).toContain("bugbackendregression");
+
+      fireEvent.click(screen.getByTestId("member-issues-pick-labels"));
+      expect(rowNames()).toEqual(["BOTH"]);
+
+      fireEvent.click(screen.getByTestId("member-issues-match-any"));
+      expect(rowNames().sort()).toEqual(["BACKEND-ONLY", "BOTH", "BUG-ONLY"]);
+
+      // The header keeps the milestone's member total.
+      expect(screen.getByTestId("member-issues-count")).toHaveTextContent("4");
+    });
   });
 
   it("never references a nonexistent milestone/issue syncStatus field", () => {

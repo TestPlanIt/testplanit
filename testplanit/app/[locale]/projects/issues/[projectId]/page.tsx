@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/card";
 import { SectionHeader } from "@/components/ui/typography";
 import { HelpPopover } from "@/components/ui/help-popover";
+import { IssueLabelFilter } from "@/components/issues/IssueLabelFilter";
 import { IssueListFilters } from "@/components/issues/IssueListFilters";
 import type { VisibilityState } from "@/components/tables/tableFeatures";
 import { useQueryClient } from "@tanstack/react-query";
@@ -38,6 +39,13 @@ import {
   type RequirementOverrideAction,
 } from "@/components/requirements/RequirementOverrideConfirmDialog";
 import { useIssueFilterOptions } from "~/hooks/useIssueFilterOptions";
+import { useProjectIssueLabels } from "~/hooks/useProjectIssueLabels";
+import { PROVIDERS_WITHOUT_ISSUE_PRIORITY } from "~/lib/integrations/trackerIssueFields";
+import {
+  DEFAULT_ISSUE_LABEL_MATCH,
+  issueLabelConditions,
+  type IssueLabelMatch,
+} from "~/lib/issues/issueLabels";
 import { useProjectPermissions } from "~/hooks/useProjectPermissions";
 import { useRequireAuth } from "~/hooks/useRequireAuth";
 import {
@@ -207,6 +215,10 @@ function ProjectIssues() {
   const [statusFilter, setStatusFilter] = useState<IssueFacetValue[]>([]);
   const [priorityFilter, setPriorityFilter] = useState<IssueFacetValue[]>([]);
   const [issueTypeFilter, setIssueTypeFilter] = useState<IssueFacetValue[]>([]);
+  const [labelFilter, setLabelFilter] = useState<string[]>([]);
+  const [labelMatch, setLabelMatch] = useState<IssueLabelMatch>(
+    DEFAULT_ISSUE_LABEL_MATCH
+  );
 
   const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
 
@@ -222,6 +234,11 @@ function ProjectIssues() {
     scopeWhere: { ...projectFilterForGroupBy, ...DEFECT_SCOPE_WHERE },
     enabled: !!session?.user && projectId !== null,
   });
+
+  const { labels: labelOptions } = useProjectIssueLabels(
+    projectId,
+    !!session?.user
+  );
 
   // Build search filter for name, title, and description
   const searchFilter = useMemo(() => {
@@ -282,11 +299,20 @@ function ProjectIssues() {
         issueTypeName: issueTypeFilter,
       })
     );
+    conditions.push(...issueLabelConditions(labelFilter, labelMatch));
 
     return {
       AND: conditions,
     };
-  }, [projectId, searchFilter, statusFilter, priorityFilter, issueTypeFilter]);
+  }, [
+    projectId,
+    searchFilter,
+    statusFilter,
+    priorityFilter,
+    issueTypeFilter,
+    labelFilter,
+    labelMatch,
+  ]);
 
   const isCountSort = COUNT_SORT_COLUMNS.includes(sortConfig.column);
   // A deep link (?issueId=) also fetches the full set so the target row is
@@ -512,6 +538,23 @@ function ProjectIssues() {
     (projectIntegrations as any[]).every(
       (pi) => pi.integration?.provider === "SIMPLE_URL"
     );
+  const noTrackerPriority =
+    hasIntegrations &&
+    (projectIntegrations as any[]).every((pi) =>
+      PROVIDERS_WITHOUT_ISSUE_PRIORITY.has(pi.integration?.provider)
+    );
+
+  // Defaults the user's own choices override: Labels shows once the project
+  // has labelled issues, Priority hides when its trackers have no such field.
+  const hasLabels = labelOptions.length > 0;
+  const effectiveColumnVisibility = useMemo<VisibilityState>(
+    () => ({
+      labels: hasLabels,
+      ...(noTrackerPriority ? { priority: false } : {}),
+      ...columnVisibility,
+    }),
+    [hasLabels, noTrackerPriority, columnVisibility]
+  );
 
   // Every conversion confirms first (shared dialog); the menu items only
   // stage the request here.
@@ -577,6 +620,7 @@ function ProjectIssues() {
       description: t("common.fields.description"),
       status: t("common.actions.status"),
       priority: t("common.fields.priority"),
+      labels: t("common.fields.labels"),
       lastSyncedAt: t("common.fields.lastSyncedAt"),
       testCases: t("common.fields.testCases"),
       sessions: t("common.fields.sessions"),
@@ -667,6 +711,13 @@ function ProjectIssues() {
                   onPriorityChange={setPriorityFilter}
                   onIssueTypeChange={setIssueTypeFilter}
                 />
+                <IssueLabelFilter
+                  labels={labelOptions}
+                  selected={labelFilter}
+                  onChange={setLabelFilter}
+                  match={labelMatch}
+                  onMatchChange={setLabelMatch}
+                />
               </div>
             </div>
 
@@ -691,7 +742,7 @@ function ProjectIssues() {
                 onSortColumn={handleSortColumn}
                 sortConfig={sortConfig}
                 isLoading={isLoadingIssues || isFetchingNextPage}
-                columnVisibility={columnVisibility}
+                columnVisibility={effectiveColumnVisibility}
                 onColumnVisibilityChange={setColumnVisibility}
                 hasMore={isFullSet ? false : !!hasNextPage}
                 onLoadMore={fetchNextPage}
@@ -699,7 +750,7 @@ function ProjectIssues() {
                 fillViewport
                 scrollToRowId={targetIssueId}
                 highlightRowId={targetIssueId}
-                resetKey={`${debouncedSearchString}|${JSON.stringify(statusFilter)}|${JSON.stringify(priorityFilter)}|${JSON.stringify(issueTypeFilter)}|${sortConfig.column}|${sortConfig.direction}`}
+                resetKey={`${debouncedSearchString}|${JSON.stringify(statusFilter)}|${JSON.stringify(priorityFilter)}|${JSON.stringify(issueTypeFilter)}|${JSON.stringify(labelFilter)}|${labelMatch}|${sortConfig.column}|${sortConfig.direction}`}
                 testIdPrefix="issues-table"
                 rowTestIdPrefix="issue-row"
               />

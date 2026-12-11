@@ -1,4 +1,6 @@
 import { Checkbox } from "@/components/ui/checkbox";
+import { IssueLabelsDisplay } from "@/components/issues/IssueLabelsDisplay";
+import { issueLabelsOf } from "~/lib/issues/issueLabels";
 import { IssueStatusDisplay } from "@/components/IssueStatusDisplay";
 import { IssueDescription } from "@/components/issues/IssueDescription";
 import { issueDescriptionText } from "~/utils/issueDescription";
@@ -156,6 +158,7 @@ export interface MemberIssuesColumnsTranslations {
   key: string;
   description: string;
   status: string;
+  labels: string;
   cases: string;
   coverage: string;
   source: string;
@@ -195,6 +198,7 @@ export function useMemberIssueColumns({
     key: tKey,
     description: tDescription,
     status: tStatus,
+    labels: tLabels,
     cases: tCases,
     coverage: tCoverage,
     source: tSource,
@@ -364,6 +368,21 @@ export function useMemberIssueColumns({
         },
       },
       {
+        id: "labels",
+        accessorFn: (row) => issueLabelsOf(row.issue?.data).join(", "),
+        header: tLabels,
+        enableSorting: false,
+        enableResizing: true,
+        size: 240,
+        minSize: 100,
+        maxSize: 500,
+        cell: ({ row }) => (
+          <IssueLabelsDisplay
+            labels={issueLabelsOf(row.original.issue?.data)}
+          />
+        ),
+      },
+      {
         id: "cases",
         accessorFn: (row) => row.caseCount ?? 0,
         header: tCases,
@@ -470,6 +489,7 @@ export function useMemberIssueColumns({
     tKey,
     tDescription,
     tStatus,
+    tLabels,
     tCases,
     tCoverage,
     tSource,

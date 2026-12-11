@@ -32,6 +32,7 @@
     "searchResultFields": "Search for result fields...",
     "searchMilestoneTypes": "Search for milestone types...",
     "searchVariants": "Search for variants...",
+    "searchLabels": "Search for labels...",
     "searchCases": "{count, plural, =0 {Search cases} one {Search # case} other {Search # cases}}",
     "searchProjects": "{count, plural, =0 {Search projects} one {Search # project} other {Search # projects}}",
     "searchRuns": "{count, plural, =0 {Search test runs} one {Search # test run} other {Search # test runs}}",
@@ -240,7 +241,13 @@
       "allStatuses": "All Statuses",
       "allPriorities": "All Priorities",
       "allIssueTypes": "All Issue Types",
-      "noIssueType": "No Issue Type"
+      "noIssueType": "No Issue Type",
+      "allLabels": "All Labels",
+      "labelMatch": "How the selected labels match",
+      "labelsAllOf": "All of",
+      "labelsAllOfHelp": "Show issues that carry every selected label",
+      "labelsAnyOf": "Any of",
+      "labelsAnyOfHelp": "Show issues that carry at least one selected label"
     },
     "defaults": {
       "firstTitle": "This will be the default",
@@ -373,6 +380,7 @@
       "priority": "Priority",
       "integration": "Integration",
       "lastSyncedAt": "Last Synced",
+      "labels": "Labels",
       "externalKey": "External Key",
       "initialHeight": "Initial Height",
       "minValue": "Min Value",

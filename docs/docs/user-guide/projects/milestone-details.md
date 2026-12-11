@@ -115,7 +115,7 @@ The section header carries a **% ready** badge — the share of member issues th
 
 Above the table, milestone-wide coverage totals roll up every listed issue's per-status pips — with a legend popover explaining the colors — plus a count of uncovered issues.
 
-A filter row (search, coverage state, source, and issue type) appears once there's at least one issue to filter; it stays hidden on an empty section.
+A filter row (search, issue type, coverage state, source, and labels) appears once there's at least one issue to filter; it stays hidden on an empty section. The **Labels** filter is offered when at least one issue in the section carries a tracker label: select one or more labels, and use the picker at the start of the control to choose **All of** (the default, issues that carry every selected label) or **Any of** (issues that carry at least one).
 
 Select one or more issues and click **Create test run** to open the Add Test Run wizard pre-seeded with every non-deleted test case linked to the selected issues, with the contributing issues pre-linked to the new run.
 
@@ -135,6 +135,8 @@ When the linked release or sprint has more issues in the tracker than are linked
 ### Found in Testing
 
 A read-only table of issues surfaced by test runs and sessions linked to this milestone **and its child milestones**. It uses the same table layout as **In scope**, with each row showing the issue (including its issue-type icon), a **Description** column, and the issue's status. An issue that also appears in **In scope** carries an **In scope** badge here.
+
+When at least one of its issues carries a tracker label, the section has its own **Labels** filter with the same **All of** / **Any of** choice as **In scope**. Each section filters on its own: a label selection here leaves **In scope** as it is, and the count in the section header stays the section's total.
 
 This section has no linking controls of its own — to change what a milestone is linked to, use **In scope** above.
 

@@ -64,6 +64,7 @@ const translations = {
   key: "Key",
   description: "Description",
   status: "Status",
+  labels: "Labels",
   cases: "Test Cases",
   coverage: "Coverage",
   source: "Source",
@@ -97,7 +98,7 @@ const baseRow: ExtendedMemberIssue = {
 };
 
 describe("useMemberIssueColumns", () => {
-  it("returns columns for key/description/status/coverage/source", () => {
+  it("returns columns for key/description/status/labels/coverage/source", () => {
     const { result } = renderHook(() =>
       useMemberIssueColumns({ translations, projectId: 5 })
     );
@@ -107,6 +108,7 @@ describe("useMemberIssueColumns", () => {
       "key",
       "description",
       "status",
+      "labels",
       "cases",
       "coverage",
       "source",
