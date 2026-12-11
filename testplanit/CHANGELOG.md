@@ -1,3 +1,10 @@
+## [1.3.0-beta.38](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.37...v1.3.0-beta.38) (2026-12-11)
+
+### Features
+
+* **ai:** give test case generation what it needs to set option fields ([41c1d2b](https://github.com/TestPlanIt/testplanit/commit/41c1d2b56e2d5ebfbaeb1a776dd722879bdb1b25))
+* **issues:** tracker labels column and label filter in project and milestone issue lists ([#834](https://github.com/TestPlanIt/testplanit/issues/834)) ([b1317c5](https://github.com/TestPlanIt/testplanit/commit/b1317c5474a38cd518c46bd059c3a19928808c41))
+
 ## [1.3.0-beta.37](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.36...v1.3.0-beta.37) (2026-12-10)
 
 ### Features
