@@ -138,6 +138,8 @@ type InnerRefreshResult = Pick<
  */
 export type SyncedIssueData = {
   labels: string[];
+  /** Hex colour per label name, for trackers that colour their labels. */
+  labelColors?: Record<string, string>;
   components: string[];
   /**
    * Parent issue ref (Jira sub-task/child-of-epic, or the provider's
@@ -162,6 +164,9 @@ export function buildSyncedIssueData(issueData: IssueData): SyncedIssueData {
     : NaN;
   return {
     labels: Array.isArray(issueData.labels) ? issueData.labels : [],
+    ...(issueData.labelColors && Object.keys(issueData.labelColors).length > 0
+      ? { labelColors: issueData.labelColors }
+      : {}),
     components: Array.isArray(issueData.components) ? issueData.components : [],
     ...(issueData.parent ? { parent: issueData.parent } : {}),
     ...(Number.isFinite(createdAtMs)

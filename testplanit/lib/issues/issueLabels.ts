@@ -26,6 +26,27 @@ export function issueLabelsOf(data: unknown): string[] {
   return Array.from(seen);
 }
 
+/** Hex colour per label name in an issue's `data`, for the labels a tracker colours. */
+export function issueLabelColorsOf(data: unknown): Record<string, string> {
+  if (!data || typeof data !== "object") return {};
+  const colors = (data as { labelColors?: unknown }).labelColors;
+  if (!colors || typeof colors !== "object" || Array.isArray(colors)) return {};
+  return Object.fromEntries(
+    Object.entries(colors).filter(
+      (entry): entry is [string, string] => typeof entry[1] === "string"
+    )
+  );
+}
+
+/** One colour per label name across rows of issue `data`. */
+export function issueLabelColorsAcross(
+  rows: Iterable<unknown>
+): Record<string, string> {
+  const colors: Record<string, string> = {};
+  for (const data of rows) Object.assign(colors, issueLabelColorsOf(data));
+  return colors;
+}
+
 /** Distinct labels across rows, sorted for an option list. */
 export function distinctIssueLabels(rows: Iterable<unknown>): string[] {
   const seen = new Set<string>();

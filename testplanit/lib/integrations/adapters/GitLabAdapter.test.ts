@@ -30,12 +30,115 @@ describe("GitLabAdapter", () => {
     labels: ["bug", "priority::high"],
   };
 
+  let labelColorsSpy: ReturnType<typeof vi.spyOn>;
+
   beforeEach(() => {
     vi.clearAllMocks();
     adapter = new GitLabAdapter({
       provider: "GITLAB",
       projectPath: "testgroup/testrepo",
       baseUrl: "https://gitlab.com",
+    });
+    // The label colour lookup is its own request; "label colours" below
+    // restores it.
+    labelColorsSpy = vi
+      .spyOn(adapter as any, "projectLabelColors")
+      .mockResolvedValue({});
+  });
+
+  describe("label colours", () => {
+    const ok = (body: unknown) => ({
+      ok: true,
+      json: () => Promise.resolve(body),
+    });
+    const projectLabels = [
+      { name: "bug", color: "#d9534f" },
+      { name: "priority::high", color: "#ff0000" },
+      { name: "unused", color: "#cccccc" },
+    ];
+
+    beforeEach(async () => {
+      labelColorsSpy.mockRestore();
+      mockFetch.mockResolvedValueOnce(ok({ id: 1 }));
+      await adapter.authenticate({ type: "api_key", apiKey: "glpat-test" });
+    });
+
+    it("adds the colours of an issue's labels from the project's label list", async () => {
+      mockFetch
+        .mockResolvedValueOnce(ok(mockGitLabIssue))
+        .mockResolvedValueOnce(ok(projectLabels));
+
+      const issue = await adapter.getIssue("testgroup/testrepo#42");
+
+      expect(issue.labels).toEqual(["bug", "priority::high"]);
+      expect(issue.labelColors).toEqual({
+        bug: "#d9534f",
+        "priority::high": "#ff0000",
+      });
+      expect(mockFetch.mock.calls[2][0]).toBe(
+        "https://gitlab.com/api/v4/projects/testgroup%2Ftestrepo/labels?per_page=100&page=1"
+      );
+    });
+
+    it("reads the label list once for several issues", async () => {
+      mockFetch
+        .mockResolvedValueOnce(ok(mockGitLabIssue))
+        .mockResolvedValueOnce(ok(projectLabels))
+        .mockResolvedValueOnce(ok({ ...mockGitLabIssue, iid: 43 }));
+
+      await adapter.getIssue("testgroup/testrepo#42");
+      const second = await adapter.getIssue("testgroup/testrepo#43");
+
+      expect(second.labelColors).toEqual({
+        bug: "#d9534f",
+        "priority::high": "#ff0000",
+      });
+      // authenticate, issue, labels, issue
+      expect(mockFetch).toHaveBeenCalledTimes(4);
+    });
+
+    it("asks nothing for an issue without labels", async () => {
+      mockFetch.mockResolvedValueOnce(ok({ ...mockGitLabIssue, labels: [] }));
+
+      const issue = await adapter.getIssue("testgroup/testrepo#42");
+
+      expect(issue.labelColors).toBeUndefined();
+      expect(mockFetch).toHaveBeenCalledTimes(2);
+    });
+
+    it("returns the issue without colours when the label list cannot be read", async () => {
+      vi.spyOn(adapter as any, "listAllPages").mockRejectedValue(
+        new Error("403 Forbidden")
+      );
+      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+      mockFetch
+        .mockResolvedValueOnce(ok(mockGitLabIssue))
+        .mockResolvedValueOnce(ok({ ...mockGitLabIssue, iid: 43 }));
+
+      const first = await adapter.getIssue("testgroup/testrepo#42");
+      const second = await adapter.getIssue("testgroup/testrepo#43");
+
+      expect(first.labels).toEqual(["bug", "priority::high"]);
+      expect(first.labelColors).toBeUndefined();
+      expect(second.labelColors).toBeUndefined();
+      // The failed read is not repeated for the next issue.
+      expect((adapter as any).listAllPages).toHaveBeenCalledTimes(1);
+      logged.mockRestore();
+    });
+
+    it("colours the issues of a search page", async () => {
+      mockFetch
+        .mockResolvedValueOnce(ok([mockGitLabIssue]))
+        .mockResolvedValueOnce(ok(projectLabels));
+
+      const { issues } = await adapter.searchIssues({
+        projectId: "testgroup/testrepo",
+      });
+
+      expect(issues[0].labelColors).toEqual({
+        bug: "#d9534f",
+        "priority::high": "#ff0000",
+      });
     });
   });
 

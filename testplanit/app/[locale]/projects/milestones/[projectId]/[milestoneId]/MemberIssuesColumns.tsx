@@ -1,6 +1,6 @@
 import { Checkbox } from "@/components/ui/checkbox";
 import { IssueLabelsDisplay } from "@/components/issues/IssueLabelsDisplay";
-import { issueLabelsOf } from "~/lib/issues/issueLabels";
+import { issueLabelColorsOf, issueLabelsOf } from "~/lib/issues/issueLabels";
 import { IssueStatusDisplay } from "@/components/IssueStatusDisplay";
 import { IssueDescription } from "@/components/issues/IssueDescription";
 import { issueDescriptionText } from "~/utils/issueDescription";
@@ -379,6 +379,7 @@ export function useMemberIssueColumns({
         cell: ({ row }) => (
           <IssueLabelsDisplay
             labels={issueLabelsOf(row.original.issue?.data)}
+            colors={issueLabelColorsOf(row.original.issue?.data)}
           />
         ),
       },

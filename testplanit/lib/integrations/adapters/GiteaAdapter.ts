@@ -5,6 +5,7 @@ import {
 import { FIXED_TRACKER_STATUSES } from "../fixedTrackerStatuses";
 import { tiptapToMarkdown } from "~/lib/tiptap/tiptapToMarkdown";
 import { BaseAdapter } from "./BaseAdapter";
+import { labelColorsOf } from "./labelColors";
 import {
   AuthenticationData,
   CreateIssueData,
@@ -1036,6 +1037,7 @@ export class GiteaAdapter extends BaseAdapter {
       labels: Array.isArray(issue.labels)
         ? issue.labels.map((l: any) => l.name ?? l)
         : [],
+      labelColors: labelColorsOf(issue.labels),
       customFields: {
         _gitea_owner: owner,
         _gitea_repo: repo,

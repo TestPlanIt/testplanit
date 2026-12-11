@@ -3,15 +3,21 @@
 import { useQuery } from "@tanstack/react-query";
 import { apiFetch } from "~/lib/basePath";
 
+const NO_COLORS: Record<string, string> = {};
+
 /**
  * Distinct tracker labels on the issues of a project's Issues list, for its
- * Labels filter. `settled` tells "no labels" from "not answered yet".
+ * Labels filter, with the colour last synced for each. `settled` tells
+ * "no labels" from "not answered yet".
  */
 export function useProjectIssueLabels(
   projectId: number | null,
   enabled: boolean
-): { labels: string[]; settled: boolean } {
-  const { data, isSuccess } = useQuery<{ labels: string[] }>({
+): { labels: string[]; colors: Record<string, string>; settled: boolean } {
+  const { data, isSuccess } = useQuery<{
+    labels: string[];
+    colors?: Record<string, string>;
+  }>({
     queryKey: ["projectIssueLabels", projectId],
     queryFn: async () => {
       const response = await apiFetch(
@@ -26,5 +32,9 @@ export function useProjectIssueLabels(
     staleTime: 30000,
   });
 
-  return { labels: data?.labels ?? [], settled: isSuccess };
+  return {
+    labels: data?.labels ?? [],
+    colors: data?.colors ?? NO_COLORS,
+    settled: isSuccess,
+  };
 }

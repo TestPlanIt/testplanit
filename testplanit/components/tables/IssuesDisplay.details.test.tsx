@@ -182,7 +182,53 @@ describe("IssuesDisplay — tracker details popover", () => {
     expect(screen.queryByText(/boom/)).not.toBeInTheDocument();
   });
 
+  it("shows a GitLab issue's labels in their colours once the tracker answers", async () => {
+    mockFetch.mockImplementation(async (url: string) =>
+      String(url).includes("/issue-details")
+        ? {
+            ok: true,
+            json: async () => ({
+              ...githubDetails,
+              key: "acme/app#12",
+              url: "https://gitlab.com/acme/app/-/issues/12",
+              labels: ["bug", "P1"],
+              labelColors: { P1: "#ff0000" },
+              milestone: null,
+            }),
+          }
+        : { ok: true, json: async () => ({}) }
+    );
+
+    render(
+      <IssuesDisplay
+        id={8}
+        name="acme/app#12"
+        externalUrl="https://gitlab.com/acme/app/-/issues/12"
+        title="Settings do not save"
+        description="Steps"
+        status="opened"
+        integrationProvider="GITLAB"
+        integrationId={7}
+        projectIds={[1]}
+        lastSyncedAt={new Date()}
+      />
+    );
+    hover("acme/app#12: Settings do not save");
+
+    const colored = await screen.findByText("P1");
+    expect(detailsCalls()).toEqual([
+      "/api/integrations/issue-details?issueKey=acme%2Fapp%2312&integrationId=7",
+    ]);
+    expect(colored).toHaveStyle({ borderColor: "rgb(255, 0, 0)" });
+    expect(screen.getByText("bug").style.borderColor).toBe("");
+  });
+
   it("renders a GitLab description's Markdown in the hover preview", async () => {
+    mockFetch.mockImplementation(async () => ({
+      ok: false,
+      status: 404,
+      json: async () => ({ error: "Issue not found" }),
+    }));
     render(
       <IssuesDisplay
         id={6}
@@ -211,7 +257,6 @@ describe("IssuesDisplay — tracker details popover", () => {
     ).toEqual(["Settings", "Save"]);
     expect(preview.textContent).not.toContain("**");
     expect(preview.textContent).not.toContain("##");
-    expect(detailsCalls()).toEqual([]);
   });
 
   it("asks nothing of a plain URL link", () => {

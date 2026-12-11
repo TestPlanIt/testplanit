@@ -280,6 +280,24 @@ describe("GiteaAdapter", () => {
       expect(result.id).toBe("7");
     });
 
+    it("maps label names and their colours", async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () =>
+          Promise.resolve({
+            ...mockGiteaIssue,
+            labels: [
+              { id: 1, name: "bug", color: "ee0701" },
+              { id: 2, name: "plain" },
+            ],
+          }),
+      });
+
+      const result = await adapter.getIssue("testowner/testrepo#7");
+      expect(result.labels).toEqual(["bug", "plain"]);
+      expect(result.labelColors).toEqual({ bug: "ee0701" });
+    });
+
     // Gitea's API sends created_at/updated_at. A wrong field name here is
     // silent data loss downstream: buildSyncedIssueData drops non-finite
     // dates, so Issue.data.createdAt (the coverage-debt "Uncovered Since"

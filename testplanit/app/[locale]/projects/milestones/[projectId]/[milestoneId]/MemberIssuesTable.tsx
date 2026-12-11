@@ -6,9 +6,11 @@ import { ApplicationArea } from "~/zenstack/models";
 import { useDebounce } from "@/components/Debounce";
 import { Filter } from "@/components/tables/Filter";
 import { IssueLabelFilter } from "@/components/issues/IssueLabelFilter";
+import { IssueLabelColorsContext } from "@/components/issues/IssueLabelsDisplay";
 import {
   DEFAULT_ISSUE_LABEL_MATCH,
   distinctIssueLabels,
+  issueLabelColorsAcross,
   matchesIssueLabels,
   type IssueLabelMatch,
 } from "~/lib/issues/issueLabels";
@@ -350,6 +352,10 @@ export function MemberIssuesTable({
   // The Labels column shows once a member issue carries a label; the user's
   // own column choices still win.
   const hasLabels = labelOptions.length > 0;
+  const labelColors = useMemo(
+    () => issueLabelColorsAcross(rows.map((row) => row.issue?.data)),
+    [rows]
+  );
   const effectiveColumnVisibility = useMemo<VisibilityState>(
     () => ({ labels: hasLabels, ...columnVisibility }),
     [hasLabels, columnVisibility]
@@ -987,36 +993,38 @@ export function MemberIssuesTable({
                 )}
               </div>
             ) : (
-              <DataTable
-                virtualized
-                columns={columns as any}
-                data={sortedRows as any}
-                onSortChange={handleSortChange}
-                onSortColumn={handleSortColumn}
-                sortConfig={sortConfig}
-                isLoading={isLoading}
-                columnVisibility={effectiveColumnVisibility}
-                onColumnVisibilityChange={setColumnVisibility}
-                enableColumnPinning
-                pinnedColumnStyle={
-                  milestoneRow?.isCompleted
-                    ? COMPLETED_CARD_PINNED_STYLE
-                    : undefined
-                }
-                pinnedHeaderStyle={
-                  milestoneRow?.isCompleted
-                    ? COMPLETED_CARD_PINNED_HEADER_STYLE
-                    : undefined
-                }
-                hasMore={false}
-                rowSelection={rowSelection}
-                onRowSelectionChange={setRowSelection}
-                getRowId={(row) => String(row.issueId)}
-                estimateSize={56}
-                resetKey={`${debouncedSearchString}|${coverageFilter}|${sourceFilter}|${issueTypeFilter}|${JSON.stringify(labelFilter)}|${labelMatch}|${sortConfig.column}|${sortConfig.direction}`}
-                testIdPrefix="member-issues-table"
-                rowTestIdPrefix="member-issue-row"
-              />
+              <IssueLabelColorsContext.Provider value={labelColors}>
+                <DataTable
+                  virtualized
+                  columns={columns as any}
+                  data={sortedRows as any}
+                  onSortChange={handleSortChange}
+                  onSortColumn={handleSortColumn}
+                  sortConfig={sortConfig}
+                  isLoading={isLoading}
+                  columnVisibility={effectiveColumnVisibility}
+                  onColumnVisibilityChange={setColumnVisibility}
+                  enableColumnPinning
+                  pinnedColumnStyle={
+                    milestoneRow?.isCompleted
+                      ? COMPLETED_CARD_PINNED_STYLE
+                      : undefined
+                  }
+                  pinnedHeaderStyle={
+                    milestoneRow?.isCompleted
+                      ? COMPLETED_CARD_PINNED_HEADER_STYLE
+                      : undefined
+                  }
+                  hasMore={false}
+                  rowSelection={rowSelection}
+                  onRowSelectionChange={setRowSelection}
+                  getRowId={(row) => String(row.issueId)}
+                  estimateSize={56}
+                  resetKey={`${debouncedSearchString}|${coverageFilter}|${sourceFilter}|${issueTypeFilter}|${JSON.stringify(labelFilter)}|${labelMatch}|${sortConfig.column}|${sortConfig.direction}`}
+                  testIdPrefix="member-issues-table"
+                  rowTestIdPrefix="member-issue-row"
+                />
+              </IssueLabelColorsContext.Provider>
             )}
 
             {!isLoading && (

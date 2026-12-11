@@ -21,7 +21,7 @@ import { ColumnDef } from "@/components/tables/tableFeatures";
 import DOMPurify from "dompurify";
 import { Activity } from "lucide-react";
 import { useMemo, type ReactNode } from "react";
-import { issueLabelsOf } from "~/lib/issues/issueLabels";
+import { issueLabelColorsOf, issueLabelsOf } from "~/lib/issues/issueLabels";
 import { buildSimpleUrlLink } from "~/lib/integrations/simpleUrl";
 
 function resolveIssueUrl(row: ExtendedIssues): string | null {
@@ -323,7 +323,10 @@ export function useIssueColumns({
         minSize: 100,
         maxSize: 500,
         cell: ({ row }) => (
-          <IssueLabelsDisplay labels={issueLabelsOf(row.original.data)} />
+          <IssueLabelsDisplay
+            labels={issueLabelsOf(row.original.data)}
+            colors={issueLabelColorsOf(row.original.data)}
+          />
         ),
       },
       {

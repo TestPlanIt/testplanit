@@ -9,6 +9,7 @@ import type { IssueTemplateSet } from "../issueTemplates";
 import { tiptapToMarkdown } from "~/lib/tiptap/tiptapToMarkdown";
 import { calendarDateToInstant } from "~/utils/calendarDate";
 import { BaseAdapter } from "./BaseAdapter";
+import { labelColorsOf } from "./labelColors";
 import {
   AuthenticationData,
   CreateIssueData,
@@ -343,18 +344,6 @@ function restIssueFromGraphql(node: any, apiRoot: string): any {
     comments: node.comments?.totalCount,
     issue_field_values: fieldValues,
   };
-}
-
-/** Hex colour per label name, or undefined when no label carries one. */
-function labelColorsOf(labels: unknown): Record<string, string> | undefined {
-  if (!Array.isArray(labels)) return undefined;
-  const entries = labels
-    .filter(
-      (label: any) =>
-        label && typeof label === "object" && label.name && label.color
-    )
-    .map((label: any) => [String(label.name), String(label.color)]);
-  return entries.length ? Object.fromEntries(entries) : undefined;
 }
 
 function parseMilestoneNumber(milestone: string | undefined): number | null {

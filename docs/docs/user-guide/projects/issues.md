@@ -49,6 +49,7 @@ The table structure is similar to the global Issues List but focuses on the cont
 - **Labels:**
     - Shows the labels the issue carries in its tracker, as of its last sync. Trackers that call them tags or categories (Azure DevOps, ClickUp, MantisBT, Redmine, OpenProject) are shown the same way.
     - The first three labels are shown; a **+N** badge opens a searchable list of all of them.
+    - GitLab, GitHub and Gitea labels are shown in the colour the tracker gives them, as of the issue's last sync.
     - The column appears once at least one issue in this project has a label.
 - **Test Cases:**
     - Shows a count of repository test cases *within this project* linked to the issue.

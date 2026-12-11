@@ -22,6 +22,8 @@ import {
 import { trackerFetch } from "../trackerFetch";
 
 const MAX_ATTACHMENT_DOWNLOAD_BYTES = 10 * 1024 * 1024;
+const LABEL_COLOR_CACHE_MS = 5 * 60 * 1000;
+const LABEL_COLOR_MISS_REFRESH_MS = 30 * 1000;
 
 /**
  * A file uploaded to a GitLab project is referenced from markdown as
@@ -297,7 +299,10 @@ export class GitLabAdapter extends BaseAdapter {
       `${this.baseUrl}/api/v4/projects/${encoded}/issues`,
       { method: "POST", body: JSON.stringify(payload) }
     );
-    return this.mapGitLabIssue(response, projectPath);
+    return this.withLabelColors(
+      this.mapGitLabIssue(response, projectPath),
+      projectPath
+    );
   }
 
   async updateIssue(
@@ -328,7 +333,10 @@ export class GitLabAdapter extends BaseAdapter {
       `${this.baseUrl}/api/v4/projects/${encoded}/issues/${iid}`,
       { method: "PUT", body: JSON.stringify(payload) }
     );
-    return this.mapGitLabIssue(response, projectPath);
+    return this.withLabelColors(
+      this.mapGitLabIssue(response, projectPath),
+      projectPath
+    );
   }
 
   async getIssue(issueId: string): Promise<IssueData> {
@@ -337,7 +345,86 @@ export class GitLabAdapter extends BaseAdapter {
     const response = await this.makeRequest<any>(
       `${this.baseUrl}/api/v4/projects/${encoded}/issues/${iid}`
     );
-    return this.mapGitLabIssue(response, projectPath);
+    return this.withLabelColors(
+      this.mapGitLabIssue(response, projectPath),
+      projectPath
+    );
+  }
+
+  private labelColorCache = new Map<
+    string,
+    { loadedAt: number; colors: Record<string, string> }
+  >();
+
+  private rememberLabelColors(projectPath: string, projectLabels: any[]) {
+    const colors: Record<string, string> = {};
+    for (const label of projectLabels) {
+      if (typeof label?.name === "string" && typeof label?.color === "string") {
+        colors[label.name] = label.color;
+      }
+    }
+    this.labelColorCache.set(projectPath, { loadedAt: Date.now(), colors });
+    return colors;
+  }
+
+  /**
+   * Hex colour per label name for one project. An issue payload names its
+   * labels without their colours, so they come from the project's label
+   * list, kept for a few minutes. A label the kept list does not know (one
+   * created since) triggers a fresh read, at most twice a minute. A read that
+   * fails is kept as an empty list for the same half minute.
+   */
+  private async projectLabelColors(
+    projectPath: string,
+    labels: string[]
+  ): Promise<Record<string, string>> {
+    const cached = this.labelColorCache.get(projectPath);
+    if (cached) {
+      const age = Date.now() - cached.loadedAt;
+      const knowsAll = labels.every((label) => label in cached.colors);
+      if (
+        age < LABEL_COLOR_MISS_REFRESH_MS ||
+        (knowsAll && age < LABEL_COLOR_CACHE_MS)
+      ) {
+        return cached.colors;
+      }
+    }
+    try {
+      return this.rememberLabelColors(
+        projectPath,
+        await this.listAllPages(
+          `${this.baseUrl}/api/v4/projects/${encodeURIComponent(projectPath)}/labels`
+        )
+      );
+    } catch (error) {
+      // Colours are decoration: issues are still returned without them.
+      console.error("[GitLabAdapter] label colours failed:", error);
+      return this.rememberLabelColors(projectPath, []);
+    }
+  }
+
+  /** Adds `labelColors` to issues of one project. An issue without labels is left as it is. */
+  private async withLabelColors<T extends IssueData | IssueData[]>(
+    mapped: T,
+    projectPath: string
+  ): Promise<T> {
+    const issues: IssueData[] = Array.isArray(mapped)
+      ? mapped
+      : [mapped as IssueData];
+    const labels = Array.from(
+      new Set(issues.flatMap((issue) => issue.labels ?? []))
+    );
+    if (labels.length === 0) return mapped;
+    const colors = await this.projectLabelColors(projectPath, labels);
+    for (const issue of issues) {
+      const own = Object.fromEntries(
+        (issue.labels ?? [])
+          .filter((label) => label in colors)
+          .map((label) => [label, colors[label]])
+      );
+      if (Object.keys(own).length > 0) issue.labelColors = own;
+    }
+    return mapped;
   }
 
   async searchIssues(options: IssueSearchOptions): Promise<{
@@ -449,7 +536,10 @@ export class GitLabAdapter extends BaseAdapter {
     const issues = Array.isArray(response) ? response : [];
     const limit = options.limit || 30;
     return {
-      issues: issues.map((issue) => this.mapGitLabIssue(issue, projectPath)),
+      issues: await this.withLabelColors(
+        issues.map((issue) => this.mapGitLabIssue(issue, projectPath)),
+        projectPath
+      ),
       total: issues.length,
       hasMore: issues.length === limit,
     };
@@ -689,7 +779,10 @@ export class GitLabAdapter extends BaseAdapter {
     const items = Array.isArray(raw) ? raw : [];
     const hasMore = items.length === perPage;
     return {
-      issues: items.map((issue) => this.mapGitLabIssue(issue, projectPath)),
+      issues: await this.withLabelColors(
+        items.map((issue) => this.mapGitLabIssue(issue, projectPath)),
+        projectPath
+      ),
       hasMore,
       nextPageToken: hasMore ? String(page + 1) : undefined,
     };
@@ -759,6 +852,7 @@ export class GitLabAdapter extends BaseAdapter {
         }
       ),
     ]);
+    if (labels.length > 0) this.rememberLabelColors(projectPath, labels);
     return {
       labels: labels.map((label) => ({
         id: label.name,

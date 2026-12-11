@@ -40,6 +40,7 @@ import {
 } from "@/components/requirements/RequirementOverrideConfirmDialog";
 import { useIssueFilterOptions } from "~/hooks/useIssueFilterOptions";
 import { useProjectIssueLabels } from "~/hooks/useProjectIssueLabels";
+import { IssueLabelColorsContext } from "@/components/issues/IssueLabelsDisplay";
 import { PROVIDERS_WITHOUT_ISSUE_PRIORITY } from "~/lib/integrations/trackerIssueFields";
 import {
   DEFAULT_ISSUE_LABEL_MATCH,
@@ -235,7 +236,7 @@ function ProjectIssues() {
     enabled: !!session?.user && projectId !== null,
   });
 
-  const { labels: labelOptions } = useProjectIssueLabels(
+  const { labels: labelOptions, colors: labelColors } = useProjectIssueLabels(
     projectId,
     !!session?.user
   );
@@ -734,26 +735,28 @@ function ProjectIssues() {
           </div>
           <div className="mt-4 w-full">
             <CountsLoadingProvider value={isLoadingCounts}>
-              <DataTable
-                virtualized
-                columns={columns as any}
-                data={mappedIssues as any}
-                onSortChange={handleSortChange}
-                onSortColumn={handleSortColumn}
-                sortConfig={sortConfig}
-                isLoading={isLoadingIssues || isFetchingNextPage}
-                columnVisibility={effectiveColumnVisibility}
-                onColumnVisibilityChange={setColumnVisibility}
-                hasMore={isFullSet ? false : !!hasNextPage}
-                onLoadMore={fetchNextPage}
-                estimateSize={60}
-                fillViewport
-                scrollToRowId={targetIssueId}
-                highlightRowId={targetIssueId}
-                resetKey={`${debouncedSearchString}|${JSON.stringify(statusFilter)}|${JSON.stringify(priorityFilter)}|${JSON.stringify(issueTypeFilter)}|${JSON.stringify(labelFilter)}|${labelMatch}|${sortConfig.column}|${sortConfig.direction}`}
-                testIdPrefix="issues-table"
-                rowTestIdPrefix="issue-row"
-              />
+              <IssueLabelColorsContext.Provider value={labelColors}>
+                <DataTable
+                  virtualized
+                  columns={columns as any}
+                  data={mappedIssues as any}
+                  onSortChange={handleSortChange}
+                  onSortColumn={handleSortColumn}
+                  sortConfig={sortConfig}
+                  isLoading={isLoadingIssues || isFetchingNextPage}
+                  columnVisibility={effectiveColumnVisibility}
+                  onColumnVisibilityChange={setColumnVisibility}
+                  hasMore={isFullSet ? false : !!hasNextPage}
+                  onLoadMore={fetchNextPage}
+                  estimateSize={60}
+                  fillViewport
+                  scrollToRowId={targetIssueId}
+                  highlightRowId={targetIssueId}
+                  resetKey={`${debouncedSearchString}|${JSON.stringify(statusFilter)}|${JSON.stringify(priorityFilter)}|${JSON.stringify(issueTypeFilter)}|${JSON.stringify(labelFilter)}|${labelMatch}|${sortConfig.column}|${sortConfig.direction}`}
+                  testIdPrefix="issues-table"
+                  rowTestIdPrefix="issue-row"
+                />
+              </IssueLabelColorsContext.Provider>
             </CountsLoadingProvider>
             {pendingOverride && (
               <RequirementOverrideConfirmDialog

@@ -3,10 +3,15 @@
 import { IssueStatusDisplay } from "@/components/IssueStatusDisplay";
 import { IssueDescription } from "@/components/issues/IssueDescription";
 import { IssueLabelFilter } from "@/components/issues/IssueLabelFilter";
-import { IssueLabelsDisplay } from "@/components/issues/IssueLabelsDisplay";
+import {
+  IssueLabelColorsContext,
+  IssueLabelsDisplay,
+} from "@/components/issues/IssueLabelsDisplay";
 import {
   DEFAULT_ISSUE_LABEL_MATCH,
   distinctIssueLabels,
+  issueLabelColorsAcross,
+  issueLabelColorsOf,
   issueLabelsOf,
   matchesIssueLabels,
   type IssueLabelMatch,
@@ -125,6 +130,10 @@ export function FoundInTestingIssues({
   );
 
   const hasLabels = labelOptions.length > 0;
+  const labelColors = useMemo(
+    () => issueLabelColorsAcross(issues.map((issue) => issue.data)),
+    [issues]
+  );
   const effectiveColumnVisibility = useMemo<VisibilityState>(
     () => ({ labels: hasLabels, ...columnVisibility }),
     [hasLabels, columnVisibility]
@@ -271,7 +280,10 @@ export function FoundInTestingIssues({
         minSize: 100,
         maxSize: 500,
         cell: ({ row }) => (
-          <IssueLabelsDisplay labels={issueLabelsOf(row.original.data)} />
+          <IssueLabelsDisplay
+            labels={issueLabelsOf(row.original.data)}
+            colors={issueLabelColorsOf(row.original.data)}
+          />
         ),
       },
       {
@@ -297,7 +309,7 @@ export function FoundInTestingIssues({
           ),
       },
     ],
-    [t, memberIssueIdSet]
+    [t, tCommon, memberIssueIdSet]
   );
 
   const [isCollapsed, setIsCollapsed] = useState(false);
@@ -389,34 +401,36 @@ export function FoundInTestingIssues({
                     />
                   </div>
                 )}
-                <DataTable
-                  virtualized
-                  columns={columns as any}
-                  data={sortedIssues as any}
-                  columnVisibility={effectiveColumnVisibility}
-                  onColumnVisibilityChange={setColumnVisibility}
-                  sortConfig={sortConfig}
-                  onSortChange={handleSortChange}
-                  onSortColumn={handleSortColumn}
-                  enableColumnPinning
-                  pinnedColumnStyle={
-                    milestoneRow?.isCompleted
-                      ? COMPLETED_CARD_PINNED_STYLE
-                      : undefined
-                  }
-                  pinnedHeaderStyle={
-                    milestoneRow?.isCompleted
-                      ? COMPLETED_CARD_PINNED_HEADER_STYLE
-                      : undefined
-                  }
-                  hasMore={false}
-                  isLoading={isLoading}
-                  getRowId={(row: MilestoneIssue) => String(row.id)}
-                  estimateSize={56}
-                  resetKey={`${JSON.stringify(labelFilter)}|${labelMatch}|${sortConfig.column}|${sortConfig.direction}`}
-                  testIdPrefix="found-in-testing-table"
-                  rowTestIdPrefix="found-in-testing-row"
-                />
+                <IssueLabelColorsContext.Provider value={labelColors}>
+                  <DataTable
+                    virtualized
+                    columns={columns as any}
+                    data={sortedIssues as any}
+                    columnVisibility={effectiveColumnVisibility}
+                    onColumnVisibilityChange={setColumnVisibility}
+                    sortConfig={sortConfig}
+                    onSortChange={handleSortChange}
+                    onSortColumn={handleSortColumn}
+                    enableColumnPinning
+                    pinnedColumnStyle={
+                      milestoneRow?.isCompleted
+                        ? COMPLETED_CARD_PINNED_STYLE
+                        : undefined
+                    }
+                    pinnedHeaderStyle={
+                      milestoneRow?.isCompleted
+                        ? COMPLETED_CARD_PINNED_HEADER_STYLE
+                        : undefined
+                    }
+                    hasMore={false}
+                    isLoading={isLoading}
+                    getRowId={(row: MilestoneIssue) => String(row.id)}
+                    estimateSize={56}
+                    resetKey={`${JSON.stringify(labelFilter)}|${labelMatch}|${sortConfig.column}|${sortConfig.direction}`}
+                    testIdPrefix="found-in-testing-table"
+                    rowTestIdPrefix="found-in-testing-row"
+                  />
+                </IssueLabelColorsContext.Provider>
               </>
             )}
           </div>

@@ -62,7 +62,7 @@ describe("GET /api/projects/[projectId]/issues/labels", () => {
   });
 
   it("returns the project's labels sorted without regard to case", async () => {
-    vi.mocked(baseDb.$queryRaw).mockResolvedValue([
+    vi.mocked(baseDb.$queryRaw).mockResolvedValueOnce([
       { label: "regression" },
       { label: "Backend" },
       { label: "bug" },
@@ -73,7 +73,32 @@ describe("GET /api/projects/[projectId]/issues/labels", () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
       labels: ["Backend", "bug", "regression"],
+      colors: {},
     });
+  });
+
+  it("returns the colour last synced for each label", async () => {
+    vi.mocked(baseDb.$queryRaw)
+      .mockResolvedValueOnce([{ label: "bug" }, { label: "P1" }] as never)
+      .mockResolvedValueOnce([
+        { label: "bug", color: "#d9534f" },
+        { label: "P1", color: "#ff0000" },
+      ] as never);
+
+    const response = await call("7");
+
+    expect(await response.json()).toEqual({
+      labels: ["bug", "P1"],
+      colors: { bug: "#d9534f", P1: "#ff0000" },
+    });
+    const [strings, ...values] = vi.mocked(baseDb.$queryRaw).mock
+      .calls[1] as unknown as [TemplateStringsArray, ...unknown[]];
+    const sql = strings.join("?");
+    expect(values).toEqual([7]);
+    expect(sql).toContain("DISTINCT ON (c.label)");
+    expect(sql).toContain('i."lastSyncedAt" DESC NULLS LAST');
+    expect(sql).toContain('i."isDeleted" = false');
+    expect(sql).toContain('i."isRequirement" = false');
   });
 
   it("scopes the read to the project and to defects that are not deleted", async () => {

@@ -23,6 +23,7 @@ import { useTranslations } from "next-intl";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useIssueUpdateStream } from "~/hooks/useIssueUpdateStream";
 import type { ExternalIssueDetails } from "~/lib/integrations/issueDetails";
+import { PROVIDERS_WITH_ISSUE_DETAILS } from "~/lib/integrations/trackerIssueFields";
 import { Link } from "~/lib/navigation";
 import { schema } from "~/zenstack/schema";
 import { IssueTypeIcon } from "~/utils/issueTypeIcons";
@@ -199,8 +200,9 @@ export const IssuesDisplay: React.FC<IssueDisplayProps> = ({
   // Fetch the tracker's issue details when the popover opens. Only the
   // trackers whose keys the details route resolves are asked.
   const hasTrackerDetails =
-    ["JIRA", "GITHUB"].includes(integrationProvider?.toUpperCase() ?? "") &&
-    !!integrationId;
+    PROVIDERS_WITH_ISSUE_DETAILS.has(
+      integrationProvider?.toUpperCase() ?? ""
+    ) && !!integrationId;
   useEffect(() => {
     if (isOpen && externalUrl && hasTrackerDetails && !details) {
       setIsLoading(true);

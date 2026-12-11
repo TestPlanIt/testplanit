@@ -1,10 +1,43 @@
 import { describe, expect, it } from "vitest";
 import {
   distinctIssueLabels,
+  issueLabelColorsAcross,
+  issueLabelColorsOf,
   issueLabelConditions,
   issueLabelsOf,
   matchesIssueLabels,
 } from "./issueLabels";
+
+describe("issueLabelColorsOf", () => {
+  it("reads the colours a sync stored", () => {
+    expect(
+      issueLabelColorsOf({
+        labels: ["bug", "P1"],
+        labelColors: { bug: "#d9534f", P1: "ff0000" },
+      })
+    ).toEqual({ bug: "#d9534f", P1: "ff0000" });
+  });
+
+  it("gives no colours for data without them", () => {
+    expect(issueLabelColorsOf(null)).toEqual({});
+    expect(issueLabelColorsOf({ labels: ["bug"] })).toEqual({});
+    expect(issueLabelColorsOf({ labelColors: ["#fff"] })).toEqual({});
+    expect(issueLabelColorsOf({ labelColors: { bug: 5 } })).toEqual({});
+  });
+});
+
+describe("issueLabelColorsAcross", () => {
+  it("collects one colour per label from rows that store them", () => {
+    expect(
+      issueLabelColorsAcross([
+        { labels: ["bug"] },
+        null,
+        { labels: ["bug", "P1"], labelColors: { bug: "#d9534f" } },
+        { labels: ["P1"], labelColors: { P1: "#ff0000" } },
+      ])
+    ).toEqual({ bug: "#d9534f", P1: "#ff0000" });
+  });
+});
 
 describe("issueLabelsOf", () => {
   it("reads the labels a sync stored", () => {
