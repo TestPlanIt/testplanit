@@ -1,3 +1,10 @@
+## [1.3.0-beta.42](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.41...v1.3.0-beta.42) (2026-12-11)
+
+### Bug Fixes
+
+* **roles:** keep role deletion disabled until the default role has loaded ([64d645d](https://github.com/TestPlanIt/testplanit/commit/64d645d521c60f0f5df9a591340710d3ad704669))
+* **sessions:** copy custom field values when a session is duplicated ([fcc8f91](https://github.com/TestPlanIt/testplanit/commit/fcc8f91ad40d12da93de198c1cb1aa35cad03cd6))
+
 ## [1.3.0-beta.41](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.40...v1.3.0-beta.41) (2026-12-11)
 
 ### Bug Fixes
