@@ -32,6 +32,7 @@
     "searchResultFields": "Vyhledávání polí výsledku...",
     "searchMilestoneTypes": "Vyhledávání typů milníků...",
     "searchVariants": "Vyhledávání variant...",
+    "searchLabels": "Hledat štítky...",
     "searchCases": "{count, plural, =0 {Hledat případy} one {Hledat # případ} few {Hledat # případy} many {Hledat # případu} other {Hledat # případů}}",
     "searchProjects": "{count, plural, =0 {Hledat projekty} one {Hledat # projekt} few {Hledat # projekty} many {Hledat # projektu} other {Hledat # projektů}}",
     "searchRuns": "{count, plural, =0 {Hledat testovací běhy} one {Hledat # testovací běh} few {Hledat # testovací běhy} many {Hledat # testovacího běhu} other {Hledat # testovacích běhů}}",
@@ -240,7 +241,13 @@
       "allStatuses": "Všechny stavy",
       "allPriorities": "Všechny priority",
       "allIssueTypes": "Všechny typy problémů",
-      "noIssueType": "Bez typu problému"
+      "noIssueType": "Bez typu problému",
+      "allLabels": "Všechny štítky",
+      "labelMatch": "Jak se vybrané štítky shodují",
+      "labelsAllOf": "Všechny z",
+      "labelsAllOfHelp": "Zobrazit problémy, které obsahují každý vybraný štítek",
+      "labelsAnyOf": "Kterýkoli z",
+      "labelsAnyOfHelp": "Zobrazit problémy, které obsahují alespoň jeden vybraný štítek"
     },
     "defaults": {
       "firstTitle": "Toto bude výchozí",
@@ -373,6 +380,7 @@
       "priority": "Priorita",
       "integration": "Integrace",
       "lastSyncedAt": "Naposledy synchronizováno",
+      "labels": "Štítky",
       "externalKey": "Externí klíč",
       "initialHeight": "Počáteční výška",
       "minValue": "Min. hodnota",

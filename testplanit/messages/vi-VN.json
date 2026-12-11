@@ -32,6 +32,7 @@
     "searchResultFields": "Tìm kiếm các trường kết quả...",
     "searchMilestoneTypes": "Tìm kiếm các loại cột mốc...",
     "searchVariants": "Tìm kiếm các biến thể...",
+    "searchLabels": "Tìm kiếm nhãn...",
     "searchCases": "{count, plural, =0 {Tìm kiếm trường hợp} one {Tìm kiếm trường hợp #} other {Tìm kiếm trường hợp #}}",
     "searchProjects": "{count, plural, =0 {Tìm kiếm dự án} one {Tìm kiếm # dự án} other {Tìm kiếm # dự án}}",
     "searchRuns": "{count, plural, =0 {Chạy thử tìm kiếm} one {Chạy thử tìm kiếm #} other {Chạy thử tìm kiếm #}}",
@@ -240,7 +241,13 @@
       "allStatuses": "Tất cả trạng thái",
       "allPriorities": "Tất cả các ưu tiên",
       "allIssueTypes": "Tất cả loại sự cố",
-      "noIssueType": "Không có loại sự cố"
+      "noIssueType": "Không có loại sự cố",
+      "allLabels": "Tất cả nhãn",
+      "labelMatch": "Cách các nhãn được chọn khớp nhau",
+      "labelsAllOf": "Tất cả",
+      "labelsAllOfHelp": "Hiển thị các vấn đề có tất cả các nhãn được chọn",
+      "labelsAnyOf": "Bất kỳ",
+      "labelsAnyOfHelp": "Hiển thị các vấn đề có ít nhất một nhãn được chọn"
     },
     "defaults": {
       "firstTitle": "Đây sẽ là mặc định",
@@ -373,6 +380,7 @@
       "priority": "Sự ưu tiên",
       "integration": "Tích hợp",
       "lastSyncedAt": "Lần đồng bộ cuối cùng",
+      "labels": "Nhãn",
       "externalKey": "Khóa ngoài",
       "initialHeight": "Chiều cao ban đầu",
       "minValue": "Giá trị tối thiểu",

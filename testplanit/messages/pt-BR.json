@@ -32,6 +32,7 @@
     "searchResultFields": "Pesquisar por campos de resultado...",
     "searchMilestoneTypes": "Pesquisar por tipos de marco...",
     "searchVariants": "Pesquisar por variantes...",
+    "searchLabels": "Pesquisar por rótulos...",
     "searchCases": "{count, plural, =0 {Pesquisar casos} one {Pesquisar # caso} other {Pesquisar # casos}}",
     "searchProjects": "{count, plural, =0 {Pesquisar projetos} one {Pesquisar # projeto} other {Pesquisar # projetos}}",
     "searchRuns": "{count, plural, =0 {Pesquisar execuções de teste} one {Pesquisar # execução de teste} other {Pesquisar # execuções de teste}}",
@@ -240,7 +241,13 @@
       "allStatuses": "Todos os status",
       "allPriorities": "Todas as prioridades",
       "allIssueTypes": "Todos os tipos de problema",
-      "noIssueType": "Nenhum tipo de problema"
+      "noIssueType": "Nenhum tipo de problema",
+      "allLabels": "Todos os Rótulos",
+      "labelMatch": "Como os rótulos selecionados correspondem",
+      "labelsAllOf": "Todos os",
+      "labelsAllOfHelp": "Mostrar problemas que contêm todos os rótulos selecionados",
+      "labelsAnyOf": "Qualquer um dos",
+      "labelsAnyOfHelp": "Mostrar problemas que contêm pelo menos um rótulo selecionado"
     },
     "defaults": {
       "firstTitle": "Este será o padrão",
@@ -373,6 +380,7 @@
       "priority": "Prioridade",
       "integration": "Integração",
       "lastSyncedAt": "Última sincronização",
+      "labels": "Rótulos",
       "externalKey": "Chave externa",
       "initialHeight": "Altura inicial",
       "minValue": "Valor mínimo",

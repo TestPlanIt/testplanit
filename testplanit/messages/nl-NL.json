@@ -32,6 +32,7 @@
     "searchResultFields": "Zoeken naar resultaatvelden...",
     "searchMilestoneTypes": "Zoeken naar mijlpaaltypen...",
     "searchVariants": "Zoeken naar varianten...",
+    "searchLabels": "Zoeken naar labels...",
     "searchCases": "{count, plural, =0 {Zoek gevallen} one {Zoek # geval} other {Zoek # gevallen}}",
     "searchProjects": "{count, plural, =0 {Zoek projecten} one {Zoek # project} other {Zoek # projecten}}",
     "searchRuns": "{count, plural, =0 {Zoek testruns} one {Zoek # testrun} other {Zoek # testruns}}",
@@ -240,7 +241,13 @@
       "allStatuses": "Alle statussen",
       "allPriorities": "Alle prioriteiten",
       "allIssueTypes": "Alle probleemtypen",
-      "noIssueType": "Geen probleemtype"
+      "noIssueType": "Geen probleemtype",
+      "allLabels": "Alle labels",
+      "labelMatch": "Hoe de geselecteerde labels overeenkomen",
+      "labelsAllOf": "Allemaal van",
+      "labelsAllOfHelp": "Problemen weergeven die elk geselecteerd label hebben",
+      "labelsAnyOf": "Een van",
+      "labelsAnyOfHelp": "Problemen weergeven die minstens één geselecteerd label hebben"
     },
     "defaults": {
       "firstTitle": "Dit wordt de standaard",
@@ -373,6 +380,7 @@
       "priority": "Prioriteit",
       "integration": "Integratie",
       "lastSyncedAt": "Laatst gesynchroniseerd",
+      "labels": "Labels",
       "externalKey": "Externe sleutel",
       "initialHeight": "Initiële hoogte",
       "minValue": "Minimale waarde",

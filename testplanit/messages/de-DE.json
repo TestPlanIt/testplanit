@@ -32,6 +32,7 @@
     "searchResultFields": "Nach Ergebnis-Feldern suchen...",
     "searchMilestoneTypes": "Nach Milestone-Typen suchen...",
     "searchVariants": "Nach Varianten suchen...",
+    "searchLabels": "Nach Bezeichnungen suchen...",
     "searchCases": "{count, plural, =0 {Fälle durchsuchen} one {# Fall durchsuchen} other {# Fälle durchsuchen}}",
     "searchProjects": "{count, plural, =0 {Projekte suchen} one {# Projekt suchen} other {# Projekte suchen}}",
     "searchRuns": "{count, plural, =0 {Suche Testläufe} one {Suche # Testlauf} other {Suche # Testläufe}}",
@@ -240,7 +241,13 @@
       "allStatuses": "Alle Status",
       "allPriorities": "Alle Prioritäten",
       "allIssueTypes": "Alle Vorgangstypen",
-      "noIssueType": "Kein Vorgangstyp"
+      "noIssueType": "Kein Vorgangstyp",
+      "allLabels": "Alle Bezeichnungen",
+      "labelMatch": "Wie die ausgewählten Bezeichnungen übereinstimmen",
+      "labelsAllOf": "Alle von",
+      "labelsAllOfHelp": "Probleme anzeigen, die jede ausgewählte Bezeichnung tragen",
+      "labelsAnyOf": "Einige von",
+      "labelsAnyOfHelp": "Probleme anzeigen, die mindestens eine ausgewählte Bezeichnung tragen"
     },
     "defaults": {
       "firstTitle": "Dies wird der Standard sein",
@@ -373,6 +380,7 @@
       "priority": "Priorität",
       "integration": "Integration",
       "lastSyncedAt": "Zuletzt synchronisiert",
+      "labels": "Bezeichnungen",
       "externalKey": "Externer Schlüssel",
       "initialHeight": "Anfangshöhe",
       "minValue": "Minimalwert",

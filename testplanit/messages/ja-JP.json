@@ -32,6 +32,7 @@
     "searchResultFields": "結果フィールドを検索…",
     "searchMilestoneTypes": "マイルストーンタイプを検索…",
     "searchVariants": "バリアントを検索…",
+    "searchLabels": "ラベルを検索…",
     "searchCases": "{count, plural, =0 {テストケースを検索} one {テストケースを検索 #} other {テストケースを検索 #}}",
     "searchProjects": "{count, plural, =0 {プロジェクトを検索} one {プロジェクト#を検索} other {プロジェクト#を検索}}",
     "searchRuns": "{count, plural, =0 {テスト実行を検索} one {テスト実行#を検索} other {テスト実行#を検索}}",
@@ -240,7 +241,13 @@
       "allStatuses": "すべてのステータス",
       "allPriorities": "すべての優先事項",
       "allIssueTypes": "すべての問題タイプ",
-      "noIssueType": "問題タイプなし"
+      "noIssueType": "問題タイプなし",
+      "allLabels": "すべてのラベル",
+      "labelMatch": "選択したラベルの一致方法",
+      "labelsAllOf": "すべて",
+      "labelsAllOfHelp": "選択したすべてのラベルを含むイシューを表示",
+      "labelsAnyOf": "いずれか",
+      "labelsAnyOfHelp": "選択したラベルのいずれかを含むイシューを表示"
     },
     "defaults": {
       "firstTitle": "これがデフォルトになります",
@@ -373,6 +380,7 @@
       "priority": "優先度",
       "integration": "統合",
       "lastSyncedAt": "最終同期",
+      "labels": "ラベル",
       "externalKey": "外部キー",
       "initialHeight": "初期高さ",
       "minValue": "最小値",

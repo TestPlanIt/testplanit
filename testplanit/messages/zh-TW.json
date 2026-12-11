@@ -32,6 +32,7 @@
     "searchResultFields": "搜尋結果欄位……",
     "searchMilestoneTypes": "搜尋里程碑類型……",
     "searchVariants": "搜尋變體……",
+    "searchLabels": "搜尋標籤……",
     "searchCases": "{count, plural, =0 {搜尋案例} other {搜尋 # 個案例}}",
     "searchProjects": "{count, plural, =0 {搜尋專案} other {搜尋 # 個專案}}",
     "searchRuns": "{count, plural, =0 {搜尋測試執行} other {搜尋 # 個測試執行}}",
@@ -240,7 +241,13 @@
       "allStatuses": "所有狀態",
       "allPriorities": "所有優先事項",
       "allIssueTypes": "所有問題類型",
-      "noIssueType": "無問題類型"
+      "noIssueType": "無問題類型",
+      "allLabels": "所有標籤",
+      "labelMatch": "選定的標籤如何匹配",
+      "labelsAllOf": "全部",
+      "labelsAllOfHelp": "顯示具有所有選定標籤的問題",
+      "labelsAnyOf": "任一",
+      "labelsAnyOfHelp": "顯示至少具有一個選定標籤的問題"
     },
     "defaults": {
       "firstTitle": "這將成為預設值",
@@ -373,6 +380,7 @@
       "priority": "優先事項",
       "integration": "一體化",
       "lastSyncedAt": "上次同步",
+      "labels": "標籤",
       "externalKey": "外部鍵",
       "initialHeight": "初始高度",
       "minValue": "最小值",

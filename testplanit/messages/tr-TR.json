@@ -32,6 +32,7 @@
     "searchResultFields": "Sonuç alanlarını ara...",
     "searchMilestoneTypes": "Kilometre taşı türlerini ara...",
     "searchVariants": "Varyantları ara...",
+    "searchLabels": "Etiketleri ara...",
     "searchCases": "{count, plural, =0 {Vaka arama} one {# vaka ara} other {# vaka ara}}",
     "searchProjects": "{count, plural, =0 {Projeleri ara} one {# proje ara} other {# proje ara}}",
     "searchRuns": "{count, plural, =0 {Test çalıştırmalarını ara} one {# test çalıştırmasını ara} other {# test çalıştırmasını ara}}",
@@ -240,7 +241,13 @@
       "allStatuses": "Tüm Durumlar",
       "allPriorities": "Tüm Öncelikler",
       "allIssueTypes": "Tüm Sorun Türleri",
-      "noIssueType": "Sorun Türü Yok"
+      "noIssueType": "Sorun Türü Yok",
+      "allLabels": "Tüm Etiketler",
+      "labelMatch": "Seçilen etiketlerin nasıl eşleştiği",
+      "labelsAllOf": "Tümü",
+      "labelsAllOfHelp": "Seçilen tüm etiketleri taşıyan sorunları göster",
+      "labelsAnyOf": "Herhangi biri",
+      "labelsAnyOfHelp": "En az bir seçilen etiketi taşıyan sorunları göster"
     },
     "defaults": {
       "firstTitle": "Bu, varsayılan olacaktır",
@@ -373,6 +380,7 @@
       "priority": "Öncelik",
       "integration": "Entegrasyon",
       "lastSyncedAt": "Son Senkronizasyon",
+      "labels": "Etiketler",
       "externalKey": "Harici Anahtar",
       "initialHeight": "Başlangıç Yüksekliği",
       "minValue": "Minimum Değer",

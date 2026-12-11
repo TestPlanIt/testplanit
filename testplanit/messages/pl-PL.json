@@ -32,6 +32,7 @@
     "searchResultFields": "Szukaj pól wyniku...",
     "searchMilestoneTypes": "Szukaj typów kamieni milowych...",
     "searchVariants": "Szukaj wariantów...",
+    "searchLabels": "Szukaj etykiet...",
     "searchCases": "{count, plural, =0 {Wyszukaj przypadki} one {Wyszukaj # przypadek} few {Wyszukaj # przypadki} other {Wyszukaj # przypadków}}",
     "searchProjects": "{count, plural, =0 {Wyszukaj projekty} one {Wyszukaj # projekt} many {Wyszukaj # projektów} other {Wyszukaj # projekty}}",
     "searchRuns": "{count, plural, =0 {Wyszukaj przebiegi testowe} one {Wyszukaj # przebieg testowy} many {Wyszukaj # przebiegów testowych} other {Wyszukaj # przebiegi testowe}}",
@@ -240,7 +241,13 @@
       "allStatuses": "Wszystkie statusy",
       "allPriorities": "Wszystkie priorytety",
       "allIssueTypes": "Wszystkie typy problemów",
-      "noIssueType": "Brak typu problemu"
+      "noIssueType": "Brak typu problemu",
+      "allLabels": "Wszystkie etykiety",
+      "labelMatch": "Jak wybrane etykiety się dopasowują",
+      "labelsAllOf": "Wszystkie z",
+      "labelsAllOfHelp": "Pokaż problemy, które zawierają każdą wybraną etykietę",
+      "labelsAnyOf": "Dowolna z",
+      "labelsAnyOfHelp": "Pokaż problemy, które zawierają co najmniej jedną wybraną etykietę"
     },
     "defaults": {
       "firstTitle": "To będzie wartość domyślna",
@@ -373,6 +380,7 @@
       "priority": "Priorytet",
       "integration": "Integracja",
       "lastSyncedAt": "Ostatnia synchronizacja",
+      "labels": "Etykiety",
       "externalKey": "Klucz zewnętrzny",
       "initialHeight": "Wysokość początkowa",
       "minValue": "Wartość minimalna",

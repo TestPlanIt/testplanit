@@ -32,6 +32,7 @@
     "searchResultFields": "البحث عن حقول النتائج...",
     "searchMilestoneTypes": "البحث عن أنواع المحطات...",
     "searchVariants": "البحث عن المتغيرات...",
+    "searchLabels": "البحث عن التسميات...",
     "searchCases": "{count, plural, =0 {البحث في الحالات} one {البحث في # حالة} two {البحث في حالتين} few {البحث في # حالات} many {البحث في # حالة} other {البحث في # حالة}}",
     "searchProjects": "{count, plural, =0 {البحث في المشاريع} one {البحث في # مشروع} two {البحث في مشروعين} few {البحث في # مشاريع} many {البحث في # مشروعًا} other {البحث في # مشروع}}",
     "searchRuns": "{count, plural, =0 {البحث في تشغيلات الاختبار} one {البحث في # تشغيل اختبار} two {البحث في تشغيلي اختبار} few {البحث في # تشغيلات اختبار} many {البحث في # تشغيل اختبار} other {البحث في # تشغيل اختبار}}",
@@ -240,7 +241,13 @@
       "allStatuses": "جميع الحالات",
       "allPriorities": "جميع الأولويات",
       "allIssueTypes": "جميع أنواع المشكلات",
-      "noIssueType": "بدون نوع مشكلة"
+      "noIssueType": "بدون نوع مشكلة",
+      "allLabels": "جميع التسميات",
+      "labelMatch": "كيفية مطابقة التسميات المحددة",
+      "labelsAllOf": "جميع",
+      "labelsAllOfHelp": "عرض المشاكل التي تحمل كل تسمية محددة",
+      "labelsAnyOf": "أي من",
+      "labelsAnyOfHelp": "عرض المشاكل التي تحمل تسمية محددة واحدة على الأقل"
     },
     "defaults": {
       "firstTitle": "سيكون هذا هو الافتراضي",
@@ -373,6 +380,7 @@
       "priority": "الأولوية",
       "integration": "التكامل",
       "lastSyncedAt": "آخر مزامنة",
+      "labels": "التسميات",
       "externalKey": "المفتاح الخارجي",
       "initialHeight": "الارتفاع الابتدائي",
       "minValue": "الحد الأدنى للقيمة",

@@ -32,6 +32,7 @@
     "searchResultFields": "Поиск полей результата...",
     "searchMilestoneTypes": "Поиск типов вех...",
     "searchVariants": "Поиск вариантов...",
+    "searchLabels": "Поиск по меткам...",
     "searchCases": "{count, plural, =0 {Поиск случаев} one {Поиск # случая} few {Поиск # случаев} many {Поиск # случаев} other {Поиск # случая}}",
     "searchProjects": "{count, plural, =0 {Поиск проектов} one {Поиск # проекта} few {Поиск # проектов} many {Поиск # проектов} other {Поиск # проекта}}",
     "searchRuns": "{count, plural, =0 {Поиск тестовых запусков} one {Поиск # тестового запуска} other {Поиск # тестовых запусков}}",
@@ -240,7 +241,13 @@
       "allStatuses": "Все статусы",
       "allPriorities": "Все приоритеты",
       "allIssueTypes": "Все типы проблем",
-      "noIssueType": "Без типа проблемы"
+      "noIssueType": "Без типа проблемы",
+      "allLabels": "Все метки",
+      "labelMatch": "Как совпадают выбранные метки",
+      "labelsAllOf": "Все из",
+      "labelsAllOfHelp": "Показать проблемы, содержащие каждую выбранную метку",
+      "labelsAnyOf": "Любая из",
+      "labelsAnyOfHelp": "Показать проблемы, содержащие хотя бы одну выбранную метку"
     },
     "defaults": {
       "firstTitle": "Это будет значением по умолчанию",
@@ -373,6 +380,7 @@
       "priority": "Приоритет",
       "integration": "Интеграция",
       "lastSyncedAt": "Последнее синхронизированное",
+      "labels": "Метки",
       "externalKey": "Внешний ключ",
       "initialHeight": "Начальная высота",
       "minValue": "Минимальное значение",

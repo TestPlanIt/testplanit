@@ -32,6 +32,7 @@
     "searchResultFields": "搜索结果字段……",
     "searchMilestoneTypes": "搜索里程碑类型……",
     "searchVariants": "搜索变体……",
+    "searchLabels": "搜索标签……",
     "searchCases": "{count, plural, =0 {搜索案例} one {搜索案例#} other {搜索案例#}}",
     "searchProjects": "{count, plural, =0 {搜索项目} one {搜索项目#} other {搜索项目#}}",
     "searchRuns": "{count, plural, =0 {搜索测试运行次数} one {搜索测试运行次#} other {搜索测试运行次#}}",
@@ -240,7 +241,13 @@
       "allStatuses": "所有状态",
       "allPriorities": "所有优先级",
       "allIssueTypes": "所有问题类型",
-      "noIssueType": "无问题类型"
+      "noIssueType": "无问题类型",
+      "allLabels": "所有标签",
+      "labelMatch": "选定的标签如何匹配",
+      "labelsAllOf": "全部包含",
+      "labelsAllOfHelp": "显示包含所有选定标签的问题",
+      "labelsAnyOf": "任意一个",
+      "labelsAnyOfHelp": "显示包含至少一个选定标签的问题"
     },
     "defaults": {
       "firstTitle": "这将成为默认值",
@@ -373,6 +380,7 @@
       "priority": "优先级",
       "integration": "一体化",
       "lastSyncedAt": "上次同步",
+      "labels": "标签",
       "externalKey": "外部键",
       "initialHeight": "初始高度",
       "minValue": "最小值",
