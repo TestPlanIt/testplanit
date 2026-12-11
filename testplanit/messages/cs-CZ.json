@@ -85,6 +85,7 @@
       "addResult": "Přidat výsledek",
       "passAndNext": "Projít & Další",
       "viewInRepository": "Zobrazit v úložišti",
+      "viewResultDetails": "Zobrazit podrobnosti výsledku",
       "resultAdded": "Výsledek testu přidán",
       "resultAddedDescription": "Výsledek testu byl úspěšně přidán.",
       "resultUpdated": "Výsledek testu aktualizován",
@@ -1110,6 +1111,7 @@
       "noAutomatedTestResults": "Pro tento testovací běh nebyly nalezeny žádné automatizované výsledky testů.",
       "automatedResults": "Automatizované výsledky",
       "latestAutomatedResult": "Nejnovější automatizovaný výsledek",
+      "latestResultInRun": "Poslední výsledek v tomto spuštění testu",
       "hybridRunHint": "Tento běh obsahuje manuální i automatizované případy. Automatizované výsledky hlášené do běhu aktualizují stav každého případu; jakýkoli případ lze stále provést ručně."
     },
     "time": {

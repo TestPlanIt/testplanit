@@ -85,6 +85,7 @@
       "addResult": "Aggiungi risultato",
       "passAndNext": "Passa e Avanti",
       "viewInRepository": "Visualizza nel repository",
+      "viewResultDetails": "Visualizza dettagli risultato",
       "resultAdded": "Risultato del test aggiunto",
       "resultAddedDescription": "Il risultato del test è stato aggiunto correttamente.",
       "resultUpdated": "Risultato del test aggiornato",
@@ -1110,6 +1111,7 @@
       "noAutomatedTestResults": "Nessun risultato di test automatico trovato per questa esecuzione.",
       "automatedResults": "Risultati automatizzati",
       "latestAutomatedResult": "Ultimo risultato automatizzato",
+      "latestResultInRun": "Ultimo risultato in questa esecuzione di test",
       "hybridRunHint": "Questo run contiene casi manuali e automatizzati. I risultati automatizzati riportati nel run aggiornano lo stato di ogni caso; qualsiasi caso può ancora essere eseguito manualmente."
     },
     "time": {

@@ -85,6 +85,7 @@
       "addResult": "Thêm kết quả",
       "passAndNext": "Đạt & Tiếp theo",
       "viewInRepository": "Xem trong kho lưu trữ",
+      "viewResultDetails": "Xem Chi Tiết Kết Quả",
       "resultAdded": "Đã thêm kết quả kiểm tra",
       "resultAddedDescription": "Kết quả kiểm tra đã được thêm thành công.",
       "resultUpdated": "Kết quả kiểm tra đã được cập nhật.",
@@ -1110,6 +1111,7 @@
       "noAutomatedTestResults": "Không tìm thấy kết quả kiểm tra tự động nào cho lần chạy này.",
       "automatedResults": "Kết quả tự động",
       "latestAutomatedResult": "Kết quả tự động mới nhất",
+      "latestResultInRun": "Kết quả mới nhất trong lần chạy thử nghiệm này",
       "hybridRunHint": "Lần chạy này chứa các trường hợp thủ công và tự động. Kết quả tự động được báo cáo vào lần chạy cập nhật trạng thái của từng trường hợp; bất kỳ trường hợp nào cũng vẫn có thể được thực thi bằng tay."
     },
     "time": {

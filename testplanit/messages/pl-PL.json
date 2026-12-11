@@ -85,6 +85,7 @@
       "addResult": "Dodaj wynik",
       "passAndNext": "Zaliczono i dalej",
       "viewInRepository": "Wyświetl w repozytorium",
+      "viewResultDetails": "Wyświetl szczegóły wyniku",
       "resultAdded": "Dodano wynik testu",
       "resultAddedDescription": "Wynik testu został pomyślnie dodany.",
       "resultUpdated": "Zaktualizowano wynik testu",
@@ -1110,6 +1111,7 @@
       "noAutomatedTestResults": "Nie znaleziono wyników automatycznego testu dla tego przebiegu.",
       "automatedResults": "Zautomatyzowane wyniki",
       "latestAutomatedResult": "Najnowszy zautomatyzowany wynik",
+      "latestResultInRun": "Najnowszy wynik w tym przebiegu testu",
       "hybridRunHint": "Ten przebieg zawiera przypadki manualne i zautomatyzowane. Zautomatyzowane wyniki raportowane w przebiegu aktualizują status każdego przypadku; każdy przypadek może być nadal wykonywany ręcznie."
     },
     "time": {

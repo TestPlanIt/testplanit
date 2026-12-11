@@ -85,6 +85,7 @@
       "addResult": "Sonuç Ekle",
       "passAndNext": "Geç ve Sonraki",
       "viewInRepository": "Depoda görüntüle",
+      "viewResultDetails": "Sonuç Ayrıntılarını Görüntüle",
       "resultAdded": "Test Sonucu Eklendi",
       "resultAddedDescription": "Test sonucu başarıyla eklendi.",
       "resultUpdated": "Test Sonucu Güncellendi",
@@ -1110,6 +1111,7 @@
       "noAutomatedTestResults": "Bu çalıştırma için otomatik test sonucu bulunamadı.",
       "automatedResults": "Otomatik Sonuçlar",
       "latestAutomatedResult": "En son otomatik sonuç",
+      "latestResultInRun": "Bu test çalışmasındaki en son sonuç",
       "hybridRunHint": "Bu çalıştırma manuel ve otomatik senaryolar içerir. Otomatik sonuçlar çalıştırmaya rapor edilen her senaryonun durumunu günceller; herhangi bir senaryo yine de elle yürütülebilir."
     },
     "time": {

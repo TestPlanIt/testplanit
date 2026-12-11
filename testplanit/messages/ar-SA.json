@@ -85,6 +85,7 @@
       "addResult": "إضافة نتيجة",
       "passAndNext": "ناجح والتالي",
       "viewInRepository": "عرض في المستودع",
+      "viewResultDetails": "عرض تفاصيل النتيجة",
       "resultAdded": "تمت إضافة نتيجة الاختبار",
       "resultAddedDescription": "تمت إضافة نتيجة الاختبار بنجاح.",
       "resultUpdated": "تم تحديث نتيجة الاختبار",
@@ -1110,6 +1111,7 @@
       "noAutomatedTestResults": "لم يتم العثور على نتائج اختبار آلية لهذا التشغيل.",
       "automatedResults": "نتائج آلية",
       "latestAutomatedResult": "أحدث نتيجة آلية",
+      "latestResultInRun": "آخر نتيجة في هذا الاختبار",
       "hybridRunHint": "هذا التشغيل يحتوي على حالات اختبار يدوية وآلية. تُحدّث النتائج الآلية حالة الحالة؛ يمكن تنفيذ أي حالة يدويًا أيضًا."
     },
     "time": {

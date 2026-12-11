@@ -85,6 +85,7 @@
       "addResult": "결과 추가",
       "passAndNext": "패스 & 다음",
       "viewInRepository": "저장소에서 보기",
+      "viewResultDetails": "결과 세부 정보 보기",
       "resultAdded": "테스트 결과가 추가되었습니다",
       "resultAddedDescription": "테스트 결과가 성공적으로 추가되었습니다.",
       "resultUpdated": "테스트 결과가 업데이트되었습니다.",
@@ -1110,6 +1111,7 @@
       "noAutomatedTestResults": "이번 실행에 대한 자동 테스트 결과가 없습니다.",
       "automatedResults": "자동화된 결과",
       "latestAutomatedResult": "최신 자동화 결과",
+      "latestResultInRun": "이 테스트 실행의 최신 결과",
       "hybridRunHint": "이 실행에는 수동 및 자동화된 사례가 모두 포함되어 있습니다. 자동화된 결과는 각 사례의 상태를 업데이트합니다. 모든 사례는 여전히 수동으로 실행할 수 있습니다."
     },
     "time": {

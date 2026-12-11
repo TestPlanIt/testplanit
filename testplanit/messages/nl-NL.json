@@ -85,6 +85,7 @@
       "addResult": "Resultaat toevoegen",
       "passAndNext": "Slagen & Volgende",
       "viewInRepository": "Bekijk in repository",
+      "viewResultDetails": "Resultaatgegevens weergeven",
       "resultAdded": "Testresultaat toegevoegd",
       "resultAddedDescription": "Het testresultaat is succesvol toegevoegd.",
       "resultUpdated": "Testresultaat bijgewerkt",
@@ -1110,6 +1111,7 @@
       "noAutomatedTestResults": "Er zijn geen geautomatiseerde testresultaten gevonden voor deze run.",
       "automatedResults": "Geautomatiseerde resultaten",
       "latestAutomatedResult": "Nieuwste geautomatiseerde resultaat",
+      "latestResultInRun": "Meest recente resultaat in deze testronde",
       "hybridRunHint": "Deze testrun bevat handmatige en geautomatiseerde gevallen. Geautomatiseerde resultaten die in de testrun worden gerapporteerd, werken elke case status bij; elke case kan nog steeds handmatig worden uitgevoerd."
     },
     "time": {

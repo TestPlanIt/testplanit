@@ -85,6 +85,7 @@
       "addResult": "結果を追加",
       "passAndNext": "パス＆次へ",
       "viewInRepository": "リポジトリで表示",
+      "viewResultDetails": "結果詳細を表示",
       "resultAdded": "テスト結果を追加しました",
       "resultAddedDescription": "テスト結果が正常に追加されました。",
       "resultUpdated": "テスト結果が更新されました",
@@ -1110,6 +1111,7 @@
       "noAutomatedTestResults": "この実行では自動テストの結果が見つかりません。",
       "automatedResults": "自動化された結果",
       "latestAutomatedResult": "最新の自動化結果",
+      "latestResultInRun": "このテスト実行の最新結果",
       "hybridRunHint": "このテスト実行には手動テストケースと自動化されたテストケースが含まれます。自動化された結果がテスト実行に報告されると、各ケースのステータスが更新されます。いずれのケースも手動で実行できます。"
     },
     "time": {

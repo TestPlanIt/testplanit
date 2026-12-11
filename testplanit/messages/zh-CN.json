@@ -85,6 +85,7 @@
       "addResult": "添加结果",
       "passAndNext": "通过并继续",
       "viewInRepository": "在存储库中查看",
+      "viewResultDetails": "查看结果详情",
       "resultAdded": "测试结果已添加",
       "resultAddedDescription": "测试结果已成功添加。",
       "resultUpdated": "测试结果已更新",
@@ -1110,6 +1111,7 @@
       "noAutomatedTestResults": "本次运行未找到自动测试结果。",
       "automatedResults": "自动化结果",
       "latestAutomatedResult": "最新自动化结果",
+      "latestResultInRun": "此测试运行中的最新结果",
       "hybridRunHint": "此次运行包含手动和自动化案例。自动化结果报告到运行中会更新每个案例的状态；任何案例仍然可以手动执行。"
     },
     "time": {
