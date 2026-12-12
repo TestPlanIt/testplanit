@@ -3134,6 +3134,7 @@
       },
       "trash": {
         "description": "Elementos eliminados que aún pueden restaurarse desde aquí.",
+        "truncated": "Solo se enumeran los {count, number} elementos eliminados más recientemente de cada tipo. Restaura algunos de ellos para ver los más antiguos.",
         "empty": "Nada en tu papelera. Los elementos que elimines pueden restaurarse aquí durante {days, plural, one {# día} other {# días}}.",
         "disabled": "La restauración automática está desactivada. Pide a un administrador que restaure los elementos eliminados desde Admin > Papelera.",
         "timeLeftColumn": "Tiempo restante",

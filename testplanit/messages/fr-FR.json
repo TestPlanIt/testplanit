@@ -3134,6 +3134,7 @@
       },
       "trash": {
         "description": "Les éléments supprimés qui peuvent toujours être restaurés à partir d'ici.",
+        "truncated": "Seuls les {count, number} éléments supprimés les plus récents de chaque type sont listés. Restaurez-en certains pour voir les plus anciens.",
         "empty": "Rien dans votre corbeille. Les éléments que vous supprimez peuvent être restaurés ici pendant {days, plural, one {# jour} other {# jours}}.",
         "disabled": "La restauration en libre-service est désactivée. Demandez à un administrateur de restaurer les éléments supprimés à partir d'Admin > Corbeille.",
         "timeLeftColumn": "Temps restant",

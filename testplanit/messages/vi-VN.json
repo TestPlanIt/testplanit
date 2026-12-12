@@ -3134,6 +3134,7 @@
       },
       "trash": {
         "description": "Các mục đã xóa vẫn có thể được khôi phục từ đây.",
+        "truncated": "Chỉ {count, number} mục đã xóa gần đây nhất của từng loại được liệt kê. Khôi phục một số trong số chúng để xem các mục cũ hơn.",
         "empty": "Không có gì trong thùng rác của bạn. Các mục bạn xóa có thể được khôi phục tại đây trong {days, plural, other {# ngày}}.",
         "disabled": "Tính năng khôi phục tự phục vụ đã bị tắt. Hãy yêu cầu quản trị viên khôi phục các mục đã xóa từ Admin > Thùng rác.",
         "timeLeftColumn": "Thời gian còn lại",

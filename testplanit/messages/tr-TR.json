@@ -3134,6 +3134,7 @@
       },
       "trash": {
         "description": "Buradan hala geri yüklenebilecek silinen öğeler.",
+        "truncated": "Her türün en son silinen yalnızca {count, number} öğesi listelenmektedir. Daha eski olanları görmek için bazılarını geri yükleyin.",
         "empty": "Çöpünüzde hiçbir şey yok. Sildiğiniz öğeler {days, plural, one {# gün} other {# gün}} boyunca buradan geri yüklenebilir.",
         "disabled": "Self-servis geri yükleme kapalıdır. Silinen öğeleri geri yüklemesi için bir yöneticiye başvurun Admin > Çöp bölümünden.",
         "timeLeftColumn": "Kalan süre",

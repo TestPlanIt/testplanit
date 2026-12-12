@@ -3134,6 +3134,7 @@
       },
       "trash": {
         "description": "Verwijderde items die hier nog kunnen worden hersteld.",
+        "truncated": "Alleen de {count, number} meest recent verwijderde items van elk type worden weergegeven. Herstel er enkele om oudere items te zien.",
         "empty": "Niets in uw prullenbak. Items die u verwijdert, kunnen hier {days, plural, one {# dag} other {# dagen}} lang worden hersteld.",
         "disabled": "Zelfservice herstellen is uitgeschakeld. Vraag een beheerder om verwijderde items te herstellen via Beheer > Prullenbak.",
         "timeLeftColumn": "Resterende tijd",

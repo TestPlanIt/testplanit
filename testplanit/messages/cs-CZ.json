@@ -3134,6 +3134,7 @@
       },
       "trash": {
         "description": "Odstraněné položky, které lze stále obnovit odsud.",
+        "truncated": "Zobrazeny jsou pouze {count, number} naposledy smazané položky každého typu. Obnovte některé z nich, abyste viděli starší.",
         "empty": "Váš koš je prázdný. Odstraněné položky lze obnovit zde po dobu {days, plural, one {# dne} few {# dnů} many {# dnů} other {# dnů}}.",
         "disabled": "Samoobslužné obnovení je vypnuté. Požádejte správce, aby obnovil odstraněné položky z Správce > Koš.",
         "timeLeftColumn": "Zbývající čas",

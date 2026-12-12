@@ -3134,6 +3134,7 @@
       },
       "trash": {
         "description": "Gelöschte Elemente, die noch von hier aus wiederhergestellt werden können.",
+        "truncated": "Nur die {count, number} zuletzt gelöschten Elemente jedes Typs werden aufgelistet. Stellen Sie einige davon wieder her, um ältere zu sehen.",
         "empty": "Nichts in Ihrem Papierkorb. Gelöschte Elemente können hier für {days, plural, one {# Tag} other {# Tage}} wiederhergestellt werden.",
         "disabled": "Self-Service-Wiederherstellung ist deaktiviert. Bitten Sie einen Administrator, gelöschte Elemente unter Admin > Papierkorb wiederherzustellen.",
         "timeLeftColumn": "Verbleibende Zeit",

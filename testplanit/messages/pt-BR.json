@@ -3134,6 +3134,7 @@
       },
       "trash": {
         "description": "Itens deletados que ainda podem ser restaurados daqui.",
+        "truncated": "Apenas os {count, number} itens excluídos mais recentemente de cada tipo são listados. Restaure alguns deles para ver os mais antigos.",
         "empty": "Nada na sua lixeira. Itens que você deleta podem ser restaurados aqui por {days, plural, one {# dia} other {# dias}}.",
         "disabled": "Restauração de autoatendimento está desativada. Peça a um administrador para restaurar itens deletados em Admin > Lixeira.",
         "timeLeftColumn": "Tempo restante",

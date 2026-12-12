@@ -3134,6 +3134,7 @@
       },
       "trash": {
         "description": "已删除的项目仍可从此处恢复。",
+        "truncated": "仅列出每种类型最近删除的 {count, number} 项。恢复其中一些以查看较旧的项。",
         "empty": "您的垃圾箱中没有内容。删除的项目可在{days, plural, one {# 天} other {# 天}}内从此处恢复。",
         "disabled": "自助恢复已关闭。请向管理员咨询以从",
         "timeLeftColumn": "剩余时间",

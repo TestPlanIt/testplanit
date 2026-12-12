@@ -3134,6 +3134,7 @@
       },
       "trash": {
         "description": "可以從此處還原的已刪除項目。",
+        "truncated": "只列出每種類型最近刪除的 {count, number} 個項目。恢復其中一些以查看舊版本。",
         "empty": "您的垃圾桶中沒有任何內容。您刪除的項目可以在此處還原 {days, plural, one {# 天} other {# 天}}。",
         "disabled": "自助還原已關閉。請要求管理員從 [管理] > [垃圾桶] 還原已刪除的項目。",
         "timeLeftColumn": "剩餘時間",

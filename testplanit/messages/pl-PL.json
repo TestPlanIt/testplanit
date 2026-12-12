@@ -3134,6 +3134,7 @@
       },
       "trash": {
         "description": "Usunięte elementy, które można jeszcze przywrócić stąd.",
+        "truncated": "Wyświetlane są tylko {count, number} ostatnio usunięte elementy każdego typu. Przywróć niektóre z nich, aby zobaczyć starsze.",
         "empty": "Nic w koszu. Usunięte elementy można przywrócić tutaj przez {days, plural, one {# dzień} few {# dni} many {# dni} other {# dni}}.",
         "disabled": "Samodzielne przywracanie jest wyłączone. Poproś administratora o przywrócenie usuniętych elementów z Admin > Kosz.",
         "timeLeftColumn": "Pozostały czas",

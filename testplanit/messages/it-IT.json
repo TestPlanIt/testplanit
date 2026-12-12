@@ -3134,6 +3134,7 @@
       },
       "trash": {
         "description": "Elementi eliminati che possono ancora essere ripristinati da qui.",
+        "truncated": "Sono elencati solo gli {count, number} elementi eliminati più recenti di ogni tipo. Ripristinane alcuni per vederne di più vecchi.",
         "empty": "Niente nel cestino. Gli elementi che elimini possono essere ripristinati qui per {days, plural, one {# giorno} other {# giorni}}.",
         "disabled": "Il ripristino self-service è disattivato. Chiedi a un amministratore di ripristinare gli elementi eliminati da Admin > Cestino.",
         "timeLeftColumn": "Tempo rimanente",
