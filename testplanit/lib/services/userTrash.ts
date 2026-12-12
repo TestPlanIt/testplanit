@@ -18,6 +18,7 @@ import {
   type UserTrashChild,
   type UserTrashItem,
   type UserTrashItemType,
+  type UserTrashList,
 } from "~/lib/userTrash/itemTypes";
 import { isUniqueConstraintError } from "~/lib/utils/errors";
 import type { TxClient } from "~/lib/zenstack";
@@ -25,7 +26,11 @@ import type { ApplicationArea } from "~/zenstack/models";
 
 export { USER_TRASH_WINDOW_DAYS_DEFAULT, USER_TRASH_WINDOW_DAYS_KEY };
 
-/** Per-type cap on the rows the list fans out to; the window already bounds it. */
+/**
+ * Per-type cap on the rows the list reads. The list is one request, and each
+ * row costs a container and a permission lookup. The answer says when a type
+ * had more.
+ */
 const PER_TYPE_LIMIT = 200;
 
 export async function readUserTrashWindowDays(
@@ -90,6 +95,32 @@ function restoreData(delegate: string, row: Row): Record<string, unknown> {
 }
 
 /**
+ * A completed run or session is governed by its own area: that is where the
+ * Delete that removed it lives, so it is also the one a restore asks about.
+ */
+const COMPLETED_AREAS: Record<string, ApplicationArea> = {
+  testRuns: "ClosedTestRuns",
+  sessions: "ClosedSessions",
+};
+
+/** Whether `row` has every value of `conditions` (none means it does). */
+function matchesAll(
+  row: Row,
+  conditions: Record<string, unknown> | undefined
+): boolean {
+  return Object.entries(conditions ?? {}).every(
+    ([field, value]) => row[field] === value
+  );
+}
+
+function completedArea(
+  entry: UserTrashItemType,
+  row: Row
+): ApplicationArea | undefined {
+  return row.isCompleted === true ? COMPLETED_AREAS[entry.delegate] : undefined;
+}
+
+/**
  * Resolves the project id, the permission area and the container label for one
  * row. Returns null when the row cannot reach a project (an attachment whose
  * parent is gone, an issue without a project) or when its container is deleted.
@@ -119,7 +150,7 @@ async function resolveScope(
     if (typeof projectId !== "number") return null;
     let context: string | null = null;
     let parentDeleted = false;
-    if (entry.parent) {
+    if (entry.parent && matchesAll(row, entry.parent.onlyWhen)) {
       const parentId = row[entry.parent.fk];
       if (parentId != null) {
         const parent = await load(entry.parent.delegate, parentId);
@@ -128,7 +159,12 @@ async function resolveScope(
         context = nameOf(parent, entry.parent.nameField) || null;
       }
     }
-    return { projectId, area: entry.area, context, parentDeleted };
+    return {
+      projectId,
+      area: completedArea(entry, row) ?? entry.area,
+      context,
+      parentDeleted,
+    };
   }
 
   for (const parentCfg of entry.project.parents) {
@@ -153,6 +189,27 @@ async function resolveScope(
     };
   }
   return null;
+}
+
+/**
+ * Leaves out the rows whose container is in the trash. They come back with it
+ * and are not listed, so they must not use up the rows the list reads either:
+ * the cases of one large deleted folder would otherwise push every other
+ * deleted case out of the list.
+ */
+function containerLiveWhere(entry: UserTrashItemType): Record<string, unknown> {
+  const parent = entry.parent;
+  if (!parent) return {};
+  const notContained = Object.entries(parent.onlyWhen ?? {}).map(
+    ([field, value]) => ({ [field]: { not: value } })
+  );
+  return {
+    OR: [
+      ...notContained,
+      ...(parent.required ? [] : [{ [parent.fk]: null }]),
+      { [parent.relation]: { isDeleted: false } },
+    ],
+  };
 }
 
 /** One ladder walk per (user, project) for the whole list. */
@@ -187,28 +244,38 @@ function mayRestore(
  */
 export async function listUserTrash(
   userId: string,
-  options: { windowDays?: number; now?: Date } = {}
-): Promise<{ windowDays: number; items: UserTrashItem[] }> {
+  options: { windowDays?: number; now?: Date; perTypeLimit?: number } = {}
+): Promise<UserTrashList> {
+  const listLimit = options.perTypeLimit ?? PER_TYPE_LIMIT;
   const windowDays = options.windowDays ?? (await readUserTrashWindowDays());
-  if (windowDays <= 0) return { windowDays, items: [] };
+  if (windowDays <= 0) {
+    return { windowDays, items: [], listLimit, truncated: false };
+  }
   const now = options.now ?? new Date();
   const cutoff = userTrashCutoff(windowDays, now);
   const windowMs = windowDays * 24 * 60 * 60 * 1000;
 
   const perType = await Promise.all(
     userTrashItemTypes.map(async (entry) => {
+      // One row past the limit tells whether the type has more.
       const rows = await delegateOf(baseDb, entry.delegate).findMany({
         where: {
           isDeleted: true,
           deletedById: userId,
           deletedAt: { gte: cutoff },
+          ...containerLiveWhere(entry),
         },
         orderBy: { deletedAt: "desc" },
-        take: PER_TYPE_LIMIT,
+        take: listLimit + 1,
       });
-      return { entry, rows };
+      return {
+        entry,
+        rows: rows.slice(0, listLimit),
+        more: rows.length > listLimit,
+      };
     })
   );
+  const truncated = perType.some(({ more }) => more);
 
   const rowCache = new Map<string, Promise<Row | null>>();
   const scoped = (
@@ -252,7 +319,7 @@ export async function listUserTrash(
     });
   }
   items.sort((a, b) => b.deletedAt.localeCompare(a.deletedAt));
-  return { windowDays, items };
+  return { windowDays, items, listLimit, truncated };
 }
 
 export type { UserTrashItem };
@@ -311,25 +378,68 @@ function noteTouchedRunCases(touched: TouchedRunCases, results: Row[]): void {
   }
 }
 
+/** Who deleted the restored item, and when: what marks "the same delete". */
+interface DeleteStamp {
+  deletedAt: Date | null;
+  deletedById: string | null;
+}
+
 /**
- * Restores every soft-deleted owned child of `ids`. A self-referencing child
- * (sub-folder, child milestone) is an owner of the same kind, so it receives
- * the whole child set again — that walks the tree to its leaves and restores
- * the cases inside every sub-folder, not only the top one.
+ * The children that went with the item's own delete: removed by the same
+ * person, at that moment or after it. A folder's contents are deleted in one
+ * transaction and carry the folder's own time; a milestone's descendants are
+ * deleted one request after another, so their time is a little later. A child
+ * someone deleted before the item itself (a result removed last week, a step
+ * dropped in an edit, a superseded dataset row) was not part of that delete
+ * and stays deleted.
+ *
+ * An item deleted before deletes were stamped has no time; its children are
+ * then the ones that have none either.
+ */
+function sameDeleteWhere(
+  stamp: DeleteStamp,
+  sameMoment = false
+): Record<string, unknown> {
+  if (!stamp.deletedAt) return { deletedAt: null };
+  // The database keeps the time to the microsecond and the client reads it
+  // to the millisecond, so "the same moment" is the millisecond it falls in.
+  return {
+    deletedById: stamp.deletedById,
+    deletedAt: sameMoment
+      ? {
+          gte: stamp.deletedAt,
+          lt: new Date(stamp.deletedAt.getTime() + 1),
+        }
+      : { gte: stamp.deletedAt },
+  };
+}
+
+/**
+ * Restores the soft-deleted owned children of `ids` that were removed by the
+ * same delete (see `sameDeleteWhere`). A self-referencing child (sub-folder,
+ * child milestone) is an owner of the same kind, so it receives the whole
+ * child set again — that walks the tree to its leaves and restores the cases
+ * inside every sub-folder, not only the top one.
  */
 async function restoreChildren(
   tx: unknown,
   children: UserTrashChild[],
   ids: Array<number | string>,
   restored: Record<string, number>,
-  touched: TouchedRunCases
+  touched: TouchedRunCases,
+  stamp: DeleteStamp
 ): Promise<void> {
   if (ids.length === 0) return;
   for (const child of children) {
     const delegate = delegateOf(tx, child.delegate);
     const renamed = RENAMED_ON_DELETE_DELEGATES.has(child.delegate);
     const deleted = await delegate.findMany({
-      where: { [child.fk]: { in: ids }, isDeleted: true },
+      where: {
+        [child.fk]: { in: ids },
+        isDeleted: true,
+        ...(child.where ?? {}),
+        ...sameDeleteWhere(stamp, child.sameMoment),
+      },
       select: childSelect(child.delegate),
     });
     const childIds = deleted.map((row) => row.id);
@@ -358,13 +468,14 @@ async function restoreChildren(
       child.self ? children : (child.children ?? []),
       childIds,
       restored,
-      touched
+      touched,
+      stamp
     );
   }
 }
 
 /**
- * Restores one item (and its soft-deleted owned children) on behalf of
+ * Restores one item (and the owned children its delete took with it) on behalf of
  * `actor`. Non-admins must have deleted it themselves, inside the window, and
  * still hold edit permission in a live project; the container must be live.
  * Throws UserTrashRestoreError with a code the route maps to a status.
@@ -430,7 +541,10 @@ export async function restoreUserTrashItem(args: {
         data: restoreData(entry.delegate, row),
       });
       const touched: TouchedRunCases = new Map();
-      await restoreChildren(tx, entry.children, [id], restored, touched);
+      await restoreChildren(tx, entry.children, [id], restored, touched, {
+        deletedAt: (row.deletedAt as Date | null) ?? null,
+        deletedById: (row.deletedById as string | null) ?? null,
+      });
       for (const runCase of touched.values()) {
         await syncRunCaseStatusAfterResultRemoval(tx, runCase);
       }

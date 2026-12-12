@@ -36,7 +36,7 @@ async function completeOnboarding(
 test.describe.configure({ mode: "serial" });
 
 test.describe("User trash", () => {
-  test("lists what I deleted by name and restores it with its steps", async ({
+  test("lists what I deleted by name and restores it, leaving a step removed earlier in the trash", async ({
     api,
     page,
     request,
@@ -49,12 +49,13 @@ test.describe("User trash", () => {
     const caseId = await api.createTestCase(projectId, folderId, caseName);
     const me = await api.getCurrentUserId();
 
-    await test.step("Soft-delete the case and one of its steps", async () => {
+    let stepId = 0;
+    await test.step("Remove one of the case's steps, then delete the case", async () => {
       const step = await request.post(`${baseURL}/api/model/steps/create`, {
         data: { data: { testCase: { connect: { id: caseId } }, order: 0 } },
       });
       expect(step.ok()).toBeTruthy();
-      const stepId = (await step.json()).data.id as number;
+      stepId = (await step.json()).data.id as number;
       for (const [model, id] of [
         ["steps", stepId],
         ["repositoryCases", caseId],
@@ -90,7 +91,7 @@ test.describe("User trash", () => {
       });
     });
 
-    await test.step("The case and its step are live again", async () => {
+    await test.step("The case is live again; the step removed before it was deleted is not", async () => {
       const res = await request.get(
         `${baseURL}/api/model/repositoryCases/findFirst`,
         {
@@ -107,7 +108,7 @@ test.describe("User trash", () => {
       );
       const data = (await res.json()).data;
       expect(data.isDeleted).toBe(false);
-      expect(data.steps).toEqual([]);
+      expect(data.steps).toEqual([{ id: stepId }]);
     });
   });
 
@@ -255,7 +256,7 @@ test.describe("User trash", () => {
     });
   });
 
-  test("restoring a run brings its result back and the run-case status with it", async ({
+  test("restoring a run leaves a case removed earlier, and its deleted result, in the trash", async ({
     api,
     page,
     request,
@@ -357,11 +358,103 @@ test.describe("User trash", () => {
       await expect(row).toBeHidden({ timeout: 15000 });
     });
 
-    await test.step("The result is live again and the run-case status was re-derived from it", async () => {
+    await test.step("The run is live; the case removed before it was deleted, and its result, are not", async () => {
+      const run = await request.get(`${baseURL}/api/model/testRuns/findFirst`, {
+        params: {
+          q: JSON.stringify({
+            where: { id: runId },
+            select: { isDeleted: true },
+          }),
+        },
+      });
+      expect(run.ok()).toBeTruthy();
+      expect((await run.json()).data.isDeleted).toBe(false);
+
       const after = await runCaseStatus();
-      expect(after.isDeleted).toBe(false);
-      expect(after.results).toEqual([{ id: resultId, isDeleted: false }]);
-      expect(after.statusId).toBe(passedId);
+      expect(after.isDeleted).toBe(true);
+      expect(after.results).toEqual([{ id: resultId, isDeleted: true }]);
+      expect(after.statusId).toBeNull();
+    });
+  });
+
+  test("a deleted requirement subtree is one row in my Trash and comes back whole", async ({
+    api,
+    page,
+    request,
+    baseURL,
+  }) => {
+    const tag = uid();
+    const projectId = await api.createProject(`Trash Requirements ${tag}`);
+    const rootTitle = `Checkout ${tag}`;
+    const rootId = await api.createRequirement(
+      projectId,
+      `REQ-${tag}`,
+      rootTitle
+    );
+    const childId = await api.createRequirement(
+      projectId,
+      `REQ-${tag}-1`,
+      `Pay by card ${tag}`,
+      { parentId: rootId }
+    );
+    const me = await api.getCurrentUserId();
+
+    const deletedFlags = async () => {
+      const res = await request.get(`${baseURL}/api/model/issue/findMany`, {
+        params: {
+          q: JSON.stringify({
+            where: { id: { in: [rootId, childId] } },
+            select: { id: true, isDeleted: true },
+            orderBy: { id: "asc" },
+          }),
+        },
+      });
+      expect(res.ok()).toBeTruthy();
+      return (await res.json()).data as { id: number; isDeleted: boolean }[];
+    };
+
+    await test.step("Delete the requirement together with the one under it", async () => {
+      const res = await request.post(
+        `${baseURL}/api/projects/${projectId}/requirements/${rootId}/delete-subtree`
+      );
+      expect(res.ok()).toBeTruthy();
+      expect(await deletedFlags()).toEqual([
+        { id: rootId, isDeleted: true },
+        { id: childId, isDeleted: true },
+      ]);
+    });
+
+    await test.step("My Trash lists the top requirement, not the one under it", async () => {
+      await page.goto(`/en-US/users/profile/${me}`);
+      await openProfileTrash(page);
+      const row = page.getByTestId(`user-trash-row-${rootId}`);
+      await expect(row).toBeVisible({ timeout: 15000 });
+      await expect(row).toContainText(rootTitle);
+      await expect(page.getByTestId(`user-trash-row-${childId}`)).toHaveCount(
+        0
+      );
+    });
+
+    await test.step("The one under it cannot be restored while its parent is deleted", async () => {
+      const res = await request.patch(`${baseURL}/api/trash/Issues/${childId}`);
+      expect(res.status()).toBe(409);
+      expect((await res.json()).code).toBe("parent_deleted");
+    });
+
+    await test.step("Restoring the top requirement brings both back", async () => {
+      const alert = await openRestoreConfirm(
+        page,
+        `user-trash-restore-Issues:${rootId}`
+      );
+      await alert.getByTestId("user-trash-confirm-restore").click();
+      await expect(alert).toBeHidden({ timeout: 15000 });
+      await expect(page.getByTestId(`user-trash-row-${rootId}`)).toBeHidden({
+        timeout: 15000,
+      });
+      expect(await deletedFlags()).toEqual([
+        { id: rootId, isDeleted: false },
+        { id: childId, isDeleted: false },
+      ]);
     });
   });
 
@@ -381,6 +474,11 @@ test.describe("User trash", () => {
       `Admin's case ${tag}`
     );
     await api.deleteTestCase(caseId);
+    const liveCaseId = await api.createTestCase(
+      projectId,
+      folderId,
+      `Live case ${tag}`
+    );
 
     const viewer = await api.createUser({
       name: `Trash Viewer ${tag}`,
@@ -424,6 +522,66 @@ test.describe("User trash", () => {
       );
       expect(restore.status()).toBe(403);
       expect((await restore.json()).code).toBe("not_owner");
+
+      // The viewer may edit test cases here: a rename of a live one lands.
+      const renamed = await context.request.patch(
+        `${baseURL}/api/model/repositoryCases/update`,
+        {
+          headers,
+          data: {
+            where: { id: liveCaseId },
+            data: { name: `Renamed by the viewer ${tag}` },
+          },
+        }
+      );
+      expect(renamed.ok()).toBeTruthy();
+
+      // Bringing the deleted case back with a plain update is refused...
+      const unDelete = await context.request.patch(
+        `${baseURL}/api/model/repositoryCases/update`,
+        {
+          headers,
+          data: { where: { id: caseId }, data: { isDeleted: false } },
+        }
+      );
+      expect(unDelete.ok()).toBeFalsy();
+
+      // ...and so is rewriting who deleted it and when, which would move it
+      // into the viewer's own Trash.
+      const restamp = await context.request.patch(
+        `${baseURL}/api/model/repositoryCases/update`,
+        {
+          headers,
+          data: {
+            where: { id: caseId },
+            data: {
+              deletedById: viewer.data.id,
+              deletedAt: new Date(Date.now() + 86400000).toISOString(),
+            },
+          },
+        }
+      );
+      expect(restamp.ok()).toBeFalsy();
+
+      const stillMine = await request.get(
+        `${baseURL}/api/model/repositoryCases/findFirst`,
+        {
+          params: {
+            q: JSON.stringify({
+              where: { id: caseId },
+              select: { isDeleted: true, deletedById: true },
+            }),
+          },
+        }
+      );
+      expect((await stillMine.json()).data).toEqual({
+        isDeleted: true,
+        deletedById: await api.getCurrentUserId(),
+      });
+      const relisted = await context.request.get(`${baseURL}/api/trash`, {
+        headers,
+      });
+      expect((await relisted.json()).items).toEqual([]);
     } finally {
       await context.close();
     }

@@ -3134,6 +3134,7 @@
       },
       "trash": {
         "description": "Deleted items that can still be restored from here.",
+        "truncated": "Only the {count, number} most recently deleted items of each type are listed. Restore some of them to see older ones.",
         "empty": "Nothing in your trash. Items you delete can be restored here for {days, plural, one {# day} other {# days}}.",
         "disabled": "Self-service restore is turned off. Ask an administrator to restore deleted items from Admin > Trash.",
         "timeLeftColumn": "Time left",

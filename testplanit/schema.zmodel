@@ -989,8 +989,8 @@ model Milestones {
     isStarted           Boolean                @default(false) @deny('update', integrationId != null && detachedAt == null)
     isCompleted         Boolean                @default(false) @deny('update', integrationId != null && detachedAt == null)
     isDeleted           Boolean                @default(false)
-    deletedAt           DateTime?              @db.Timestamptz(6)
-    deletedById         String?
+    deletedAt           DateTime?              @db.Timestamptz(6) @deny('update', auth().access != 'ADMIN')
+    deletedById         String?                @deny('update', auth().access != 'ADMIN')
     automaticCompletion Boolean                @default(false)
     notifyDaysBefore    Int                    @default(0)
     startedAt           DateTime?              @db.Timestamptz(6) @deny('update', integrationId != null && detachedAt == null)
@@ -1181,6 +1181,9 @@ model Milestones {
     ))
 
     @@allow('all', auth().access == 'ADMIN')
+
+    // A deleted row comes back through Your Trash or Admin Trash, never through an update.
+    @@deny('post-update', auth().access != 'ADMIN' && before().isDeleted && !isDeleted)
 }
 
 model MilestoneTypes {
@@ -1835,8 +1838,8 @@ model RepositoryFolders {
     creator      User                @relation(fields: [creatorId], references: [id])
     order        Int                 @default(0)
     isDeleted    Boolean             @default(false)
-    deletedAt    DateTime?           @db.Timestamptz(6)
-    deletedById  String?
+    deletedAt    DateTime?           @db.Timestamptz(6) @deny('update', auth().access != 'ADMIN')
+    deletedById  String?             @deny('update', auth().access != 'ADMIN')
     cases        RepositoryCases[]
     caseDrafts   CaseDraft[]
 
@@ -2024,6 +2027,9 @@ model RepositoryFolders {
         (project.defaultAccessType == 'SPECIFIC_ROLE' && auth().access != 'NONE' &&
          project.defaultRole.rolePermissions?[area == 'TestCaseRepository' && canAddEdit])
     ))
+
+    // A deleted row comes back through Your Trash or Admin Trash, never through an update.
+    @@deny('post-update', auth().access != 'ADMIN' && before().isDeleted && !isDeleted)
 }
 
 enum RepositoryCaseSource {
@@ -2536,8 +2542,8 @@ model RepositoryCases {
     automated               Boolean                      @default(false)
     isArchived              Boolean                      @default(false)
     isDeleted               Boolean                      @default(false)
-    deletedAt               DateTime?                    @db.Timestamptz(6)
-    deletedById             String?
+    deletedAt               DateTime?                    @db.Timestamptz(6) @deny('update', auth().access != 'ADMIN')
+    deletedById             String?                      @deny('update', auth().access != 'ADMIN')
     currentVersion          Int                          @default(1)
     // The version number the AI last wrote. The AI may rewrite the case only
     // while currentVersion still equals it.
@@ -2777,6 +2783,9 @@ model RepositoryCases {
     // imperfectly (drift risk). The app preflight is the single source
     // of truth and produces structured REVIEW_REQUIRED responses; raw
     // prisma + ZenStack-enhanced server actions both route through it.
+
+    // A deleted row comes back through Your Trash or Admin Trash, never through an update.
+    @@deny('post-update', auth().access != 'ADMIN' && before().isDeleted && !isDeleted)
 }
 
 // Auto-saved in-progress case edits. Shape and lifecycle: lib/services/caseDraft.ts
@@ -3108,8 +3117,8 @@ model Attachments {
     name                String              @length(1)
     note                String?
     isDeleted           Boolean             @default(false)
-    deletedAt           DateTime?           @db.Timestamptz(6)
-    deletedById         String?
+    deletedAt           DateTime?           @db.Timestamptz(6) @deny('update', auth().access != 'ADMIN')
+    deletedById         String?             @deny('update', auth().access != 'ADMIN')
     mimeType            String              @length(1)
     size                BigInt
     createdAt           DateTime            @default(now()) @db.Timestamptz(6)
@@ -3183,13 +3192,16 @@ model Attachments {
     @@index([junitTestResultId])
     @@index([issueId])
     @@index([deletedById, deletedAt])
+
+    // A deleted row comes back through Your Trash or Admin Trash, never through an update.
+    @@deny('post-update', auth().access != 'ADMIN' && before().isDeleted && !isDeleted)
 }
 
 model Steps {
     id                Int                  @id @default(autoincrement())
     isDeleted         Boolean              @default(false)
-    deletedAt         DateTime?            @db.Timestamptz(6)
-    deletedById       String?
+    deletedAt         DateTime?            @db.Timestamptz(6) @deny('update', auth().access != 'ADMIN')
+    deletedById       String?              @deny('update', auth().access != 'ADMIN')
     step              Json?
     expectedResult    Json?
     testCaseId        Int
@@ -3361,8 +3373,8 @@ model Sessions {
     elapsed              Int?
     isCompleted          Boolean              @default(false)
     isDeleted            Boolean              @default(false)
-    deletedAt            DateTime?            @db.Timestamptz(6)
-    deletedById          String?
+    deletedAt            DateTime?            @db.Timestamptz(6) @deny('update', auth().access != 'ADMIN')
+    deletedById          String?              @deny('update', auth().access != 'ADMIN')
     completedAt          DateTime?
     createdAt            DateTime             @default(now()) @db.Timestamptz(6)
     createdById          String               @deny('update', true)
@@ -3695,13 +3707,16 @@ model Sessions {
     // imperfectly (drift risk). The app preflight is the single source
     // of truth and produces structured REVIEW_REQUIRED responses; raw
     // prisma + ZenStack-enhanced server actions both route through it.
+
+    // A deleted row comes back through Your Trash or Admin Trash, never through an update.
+    @@deny('post-update', auth().access != 'ADMIN' && before().isDeleted && !isDeleted)
 }
 
 model SessionResults {
     id                Int                 @id @default(autoincrement())
     isDeleted         Boolean             @default(false)
-    deletedAt         DateTime?           @db.Timestamptz(6)
-    deletedById       String?
+    deletedAt         DateTime?           @db.Timestamptz(6) @deny('update', auth().access != 'ADMIN')
+    deletedById       String?             @deny('update', auth().access != 'ADMIN')
     sessionId         Int
     session           Sessions            @relation(fields: [sessionId], references: [id], onDelete: Cascade)
     resultData        Json?
@@ -3898,6 +3913,9 @@ model SessionResults {
     ))
 
     @@allow('all', auth().access == 'ADMIN')
+
+    // A deleted row comes back through Your Trash or Admin Trash, never through an update.
+    @@deny('post-update', auth().access != 'ADMIN' && before().isDeleted && !isDeleted)
 }
 
 model SessionVersions {
@@ -4062,8 +4080,8 @@ model TestRuns {
     elapsed                   Int?
     isCompleted               Boolean            @default(false)
     isDeleted                 Boolean            @default(false)
-    deletedAt                 DateTime?          @db.Timestamptz(6)
-    deletedById               String?
+    deletedAt                 DateTime?          @db.Timestamptz(6) @deny('update', auth().access != 'ADMIN')
+    deletedById               String?            @deny('update', auth().access != 'ADMIN')
     completedAt               DateTime?          @deny('update', isCompleted)
     createdAt                 DateTime           @default(now()) @db.Timestamptz(6)
     createdById               String             @deny('update', true)
@@ -4423,6 +4441,9 @@ model TestRuns {
     // imperfectly (drift risk). The app preflight is the single source
     // of truth and produces structured REVIEW_REQUIRED responses; raw
     // prisma + ZenStack-enhanced server actions both route through it.
+
+    // A deleted row comes back through Your Trash or Admin Trash, never through an update.
+    @@deny('post-update', auth().access != 'ADMIN' && before().isDeleted && !isDeleted)
 }
 
 enum TestRunType {
@@ -4466,8 +4487,8 @@ model TestRunCases {
     // Composition-lock: soft-remove (true) and re-add (false) are frozen while
     // the parent run is locked.
     isDeleted         Boolean                     @default(false) @deny('update', testRun.compositionLockedAt != null)
-    deletedAt         DateTime?                   @db.Timestamptz(6)
-    deletedById       String?
+    deletedAt         DateTime?                   @db.Timestamptz(6) @deny('update', auth().access != 'ADMIN')
+    deletedById       String?                     @deny('update', auth().access != 'ADMIN')
     results           TestRunResults[]
     iterations        TestRunCaseIteration[]
     dataSetSnapshot   TestRunCaseDataSetSnapshot?
@@ -4621,8 +4642,8 @@ model TestRunResults {
     iteration          TestRunCaseIteration? @relation(fields: [iterationId], references: [id], onDelete: SetNull)
     stepResults        TestRunStepResults[]
     isDeleted          Boolean               @default(false)
-    deletedAt          DateTime?             @db.Timestamptz(6)
-    deletedById        String?
+    deletedAt          DateTime?             @db.Timestamptz(6) @deny('update', auth().access != 'ADMIN')
+    deletedById        String?               @deny('update', auth().access != 'ADMIN')
     issues             Issue[]
 
     @@index([testRunCaseId])
@@ -4724,6 +4745,9 @@ model TestRunResults {
 
     @@allow('all', auth().access == 'ADMIN')
     @@index([testRunId])
+
+    // A deleted row comes back through Your Trash or Admin Trash, never through an update.
+    @@deny('post-update', auth().access != 'ADMIN' && before().isDeleted && !isDeleted)
 }
 
 model TestRunStepResults {
@@ -4742,8 +4766,8 @@ model TestRunStepResults {
     elapsed          Int?
     attachments      Attachments[]
     isDeleted        Boolean         @default(false)
-    deletedAt        DateTime?       @db.Timestamptz(6)
-    deletedById      String?
+    deletedAt        DateTime?       @db.Timestamptz(6) @deny('update', auth().access != 'ADMIN')
+    deletedById      String?         @deny('update', auth().access != 'ADMIN')
     issues           Issue[]
 
     @@index([sharedStepItemId])
@@ -4821,8 +4845,8 @@ model TestRunCaseIteration {
     elapsed           Int?
     notes             Json?
     isDeleted         Boolean                     @default(false)
-    deletedAt         DateTime?                   @db.Timestamptz(6)
-    deletedById       String?
+    deletedAt         DateTime?                   @db.Timestamptz(6) @deny('update', auth().access != 'ADMIN')
+    deletedById       String?                     @deny('update', auth().access != 'ADMIN')
     dataSetSnapshotId Int?
     dataSetSnapshot   TestRunCaseDataSetSnapshot? @relation(fields: [dataSetSnapshotId], references: [id], onDelete: SetNull)
     results           TestRunResults[]
@@ -4926,8 +4950,8 @@ model TestRunCaseDataSetSnapshot {
     rowsJson          Json
     snapshotAt        DateTime               @default(now()) @db.Timestamptz(6)
     isDeleted         Boolean                @default(false)
-    deletedAt         DateTime?              @db.Timestamptz(6)
-    deletedById       String?
+    deletedAt         DateTime?              @db.Timestamptz(6) @deny('update', auth().access != 'ADMIN')
+    deletedById       String?                @deny('update', auth().access != 'ADMIN')
     iterations        TestRunCaseIteration[]
 
     @@index([testRunCaseId])
@@ -4985,8 +5009,8 @@ model Issue {
     data                  Json?
     note                  Json?                       @deny('update', auth().access != 'ADMIN' && !(projectId != null && projectId in auth().accessibleProjectIds))
     isDeleted             Boolean                     @default(false) @deny('update', auth().access != 'ADMIN')
-    deletedAt             DateTime?                   @db.Timestamptz(6)
-    deletedById           String?
+    deletedAt             DateTime?                   @db.Timestamptz(6) @deny('update', auth().access != 'ADMIN')
+    deletedById           String?                     @deny('update', auth().access != 'ADMIN')
     createdAt             DateTime                    @default(now()) @db.Timestamptz(6)
     createdById           String                      @deny('update', true)
     createdBy             User                        @relation("IssueCreator", fields: [createdById], references: [id])
@@ -5062,6 +5086,9 @@ model Issue {
     @@allow('create, update', auth().access != null)
     // Tracker issues are shared by every project; an internal issue belongs to its project.
     @@allow('read', integrationId != null || projectId == null || projectId in auth().accessibleProjectIds)
+
+    // A deleted row comes back through Your Trash or Admin Trash, never through an update.
+    @@deny('post-update', auth().access != 'ADMIN' && before().isDeleted && !isDeleted)
 }
 
 // A project that imported or resolved a synced issue. One Issue row per
@@ -6222,8 +6249,8 @@ model SharedStepGroup {
     projectId        Int              @deny('update', true)
     project          Projects         @relation(fields: [projectId], references: [id], onDelete: Cascade)
     isDeleted        Boolean          @default(false)
-    deletedAt        DateTime?        @db.Timestamptz(6)
-    deletedById      String?
+    deletedAt        DateTime?        @db.Timestamptz(6) @deny('update', auth().access != 'ADMIN')
+    deletedById      String?          @deny('update', auth().access != 'ADMIN')
     createdAt        DateTime         @default(now()) @db.Timestamptz(6)
     updatedAt        DateTime         @updatedAt @db.Timestamptz(6)
     createdById      String           @deny('update', true)
@@ -6376,6 +6403,9 @@ model SharedStepGroup {
     ))
 
     @@allow('all', auth().access == 'ADMIN')
+
+    // A deleted row comes back through Your Trash or Admin Trash, never through an update.
+    @@deny('post-update', auth().access != 'ADMIN' && before().isDeleted && !isDeleted)
 }
 
 model SharedStepItem {
@@ -6450,8 +6480,8 @@ model DataSet {
     versions          DataSetVersion[]              @relation("DataSetVersions")
     sharedAssignments CaseSharedDataSetAssignment[] @relation("CaseSharedDataSet")
     isDeleted         Boolean                       @default(false)
-    deletedAt         DateTime?                     @db.Timestamptz(6)
-    deletedById       String?
+    deletedAt         DateTime?                     @db.Timestamptz(6) @deny('update', auth().access != 'ADMIN')
+    deletedById       String?                       @deny('update', auth().access != 'ADMIN')
     createdAt         DateTime                      @default(now()) @db.Timestamptz(6)
     createdById       String                        @deny('update', true)
     createdBy         User                          @relation(fields: [createdById], references: [id])
@@ -6612,6 +6642,9 @@ model DataSet {
     ))
 
     @@allow('all', auth().access == 'ADMIN')
+
+    // A deleted row comes back through Your Trash or Admin Trash, never through an update.
+    @@deny('post-update', auth().access != 'ADMIN' && before().isDeleted && !isDeleted)
 }
 
 model DataSetRow {
@@ -6622,8 +6655,8 @@ model DataSetRow {
     label          String?
     valuesJson     Json
     isDeleted      Boolean   @default(false)
-    deletedAt      DateTime? @db.Timestamptz(6)
-    deletedById    String?
+    deletedAt      DateTime? @db.Timestamptz(6) @deny('update', auth().access != 'ADMIN')
+    deletedById    String?   @deny('update', auth().access != 'ADMIN')
 
     // Row-level lease primitive (999.12) — lets a parallel CI orchestrator
     // check out one unlocked row at a time so two jobs never provision the

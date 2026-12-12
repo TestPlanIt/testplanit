@@ -21,6 +21,8 @@ beforeEach(() => {
 });
 import { replaceImportedCaseIssueLinks } from "~/lib/services/importCaseIssueLinks";
 import { resolveImportIssueKeys } from "~/lib/services/importIssueKeyResolution";
+import { baseDb } from "~/lib/db";
+import { userHasAreaPermission } from "~/lib/services/areaPermission";
 import { POST } from "./route";
 
 // Mock dependencies
@@ -63,7 +65,14 @@ vi.mock("~/lib/db", () => ({
       findMany: vi.fn().mockResolvedValue([]),
       findUnique: vi.fn(),
     },
+    repositoryCases: {
+      update: vi.fn().mockResolvedValue({}),
+    },
   },
+}));
+
+vi.mock("~/lib/services/areaPermission", () => ({
+  userHasAreaPermission: vi.fn().mockResolvedValue(true),
 }));
 
 vi.mock("~/services/repositoryCaseSync", () => ({
@@ -2071,10 +2080,23 @@ describe("CSV Import API Route", () => {
       expect(result.complete?.errors).toEqual([]);
       expect(result.complete?.importedCount).toBe(1);
       expect(mockEnhancedDb.repositoryCases.create).not.toHaveBeenCalled();
-      expect(mockEnhancedDb.repositoryCases.update).toHaveBeenCalledWith({
+      // The case leaves the trash outside the access rules, which refuse an
+      // un-delete; the imported fields then go through them.
+      expect(userHasAreaPermission).toHaveBeenCalledWith(
+        expect.anything(),
+        1,
+        "TestCaseRepository",
+        "canAddEdit"
+      );
+      expect(baseDb.repositoryCases.update).toHaveBeenCalledWith({
         where: { id: 77 },
-        data: expect.objectContaining({ isDeleted: false }),
+        data: { isDeleted: false },
       });
+      const fieldsUpdate = mockEnhancedDb.repositoryCases.update.mock.calls
+        .map(([args]: any[]) => args)
+        .find((args: any) => "name" in args.data);
+      expect(fieldsUpdate.where).toEqual({ id: 77 });
+      expect(fieldsUpdate.data).not.toHaveProperty("isDeleted");
       expect(mockEnhancedDb.repositoryCases.update).toHaveBeenCalledWith({
         where: { id: 77 },
         data: { currentVersion: 2 },
@@ -2082,6 +2104,41 @@ describe("CSV Import API Route", () => {
       expect(mockEnhancedDb.repositoryCaseVersions.create).toHaveBeenCalledWith(
         { data: expect.objectContaining({ version: 2 }) }
       );
+    });
+  });
+
+  describe("Restoring a soft-deleted case without the permission to add cases", () => {
+    it("leaves the case in the trash for the access rules to refuse", async () => {
+      vi.mocked(userHasAreaPermission).mockResolvedValueOnce(false);
+      mockEnhancedDb.repositoryCases.findFirst.mockResolvedValue({ id: 77 });
+      mockEnhancedDb.repositoryCases.update.mockImplementation(
+        ({ where, data }: any) => ({ id: where.id, ...data })
+      );
+
+      const response = await POST(
+        createRequest({
+          projectId: 1,
+          file: "Name,Description\nRestored case,Desc",
+          delimiter: ",",
+          hasHeaders: true,
+          encoding: "UTF-8",
+          templateId: 1,
+          importLocation: "single_folder",
+          folderId: 1,
+          fieldMappings: [
+            { csvColumn: "Name", templateField: "name" },
+            { csvColumn: "Description", templateField: "description" },
+          ],
+        })
+      );
+      await parseSSEResponse(response);
+
+      expect(baseDb.repositoryCases.update).not.toHaveBeenCalled();
+      // The un-delete is still asked of the policy client, which refuses it.
+      const fieldsUpdate = mockEnhancedDb.repositoryCases.update.mock.calls
+        .map(([args]: any[]) => args)
+        .find((args: any) => "name" in args.data);
+      expect(fieldsUpdate.data).toMatchObject({ isDeleted: false });
     });
   });
 

@@ -26,6 +26,7 @@ import { parseStepsCell } from "~/lib/utils/parseExportedSteps";
 import { aggregateMultiRowSteps } from "~/lib/utils/aggregateMultiRowSteps";
 import { withRequestRouting } from "~/lib/db/requestRouting";
 import { userMayCreateTags } from "~/lib/services/tagPermission";
+import { userHasAreaPermission } from "~/lib/services/areaPermission";
 
 function parseTags(value: any): string[] {
   if (!value) return [];
@@ -214,6 +215,9 @@ const handlePOST = withAuditContext(async (request: NextRequest) => {
         // Whether this user may create tags, asked the first time a new
         // tag name is met.
         let mayCreateTags: boolean | undefined;
+        // Whether this user may add test cases to the project, asked the
+        // first time the file names a case that sits in the trash.
+        let mayAddCases: boolean | undefined;
 
         // Validate project access
         const project = await enhancedDb.projects.findFirst({
@@ -801,10 +805,33 @@ const handlePOST = withAuditContext(async (request: NextRequest) => {
                   select: { id: true },
                 });
               reusedCaseId = softDeletedExisting?.id ?? null;
+              // The access rules refuse bringing a deleted row back with an
+              // update: restoring is the trash's job. An import is a create,
+              // and the deleted case still holds the unique name, so the row
+              // is taken out of the trash here for a user who may add cases,
+              // and the imported fields then go through the rules as usual.
+              let revived = false;
+              if (softDeletedExisting) {
+                mayAddCases ??= await userHasAreaPermission(
+                  session.user.id,
+                  caseData.projectId,
+                  "TestCaseRepository",
+                  "canAddEdit"
+                );
+                if (mayAddCases) {
+                  await baseDb.repositoryCases.update({
+                    where: { id: softDeletedExisting.id },
+                    data: { isDeleted: false },
+                  });
+                  revived = true;
+                }
+              }
               newCase = softDeletedExisting
                 ? await enhancedDb.repositoryCases.update({
                     where: { id: softDeletedExisting.id },
-                    data: { ...importFields, isDeleted: false },
+                    data: revived
+                      ? importFields
+                      : { ...importFields, isDeleted: false },
                   })
                 : await enhancedDb.repositoryCases.create({
                     data: {

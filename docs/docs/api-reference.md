@@ -243,6 +243,8 @@ An approval is used up only when the state change it allows is saved.
 
 The time a test result was recorded (`executedAt`) is set when the result is created and can then be changed only by a system administrator. A result created with a time more than a minute in the future is stored with the current time.
 
+A deleted record is restored from the user's Trash or from Administration → Trash. An update that sets `isDeleted` back to `false` on a test case, folder, shared step group, test run, session, test result, session result, milestone, dataset, attachment or issue is refused for everyone but system administrators, and so is an update that sets `deletedAt` or `deletedById`.
+
 Complete or reopen a run or session with an operation on that model itself (`update`, `updateMany`, `upsert` or `create`). Inside `$transaction`, or nested under another model's write, it is refused for everyone but system administrators.
 
 ## JUnit Import API

@@ -20,6 +20,14 @@ export interface UserTrashChild {
   fk: string;
   self?: boolean;
   children?: UserTrashChild[];
+  /** Only children that match this come back (equality on each field). */
+  where?: Record<string, unknown>;
+  /**
+   * The child was deleted in the same transaction as its owner, so it carries
+   * exactly the owner's delete time. Without it, a child deleted at that
+   * moment or later counts (a cascade made of one request per row).
+   */
+  sameMoment?: boolean;
 }
 
 /**
@@ -55,7 +63,17 @@ export interface UserTrashItemType {
    * The item's container, which must itself be live for the item to show or
    * restore (a case in a deleted folder is restored with the folder, not alone).
    */
-  parent?: { fk: string; delegate: string; nameField: "name" | "title" };
+  parent?: {
+    fk: string;
+    delegate: string;
+    nameField: "name" | "title";
+    /** The relation field that leads to the container, for list queries. */
+    relation: string;
+    /** The item always has a container (the foreign key is not nullable). */
+    required?: boolean;
+    /** The parent contains the item only for rows that match this. */
+    onlyWhen?: Record<string, unknown>;
+  };
   children: UserTrashChild[];
 }
 
@@ -108,6 +126,7 @@ export const userTrashItemTypes: UserTrashItemType[] = [
       fk: "parentId",
       delegate: "repositoryFolders",
       nameField: "name",
+      relation: "parent",
     },
     children: [
       { delegate: "repositoryFolders", fk: "parentId", self: true },
@@ -125,6 +144,8 @@ export const userTrashItemTypes: UserTrashItemType[] = [
       fk: "folderId",
       delegate: "repositoryFolders",
       nameField: "name",
+      relation: "folder",
+      required: true,
     },
     children: caseChildren,
   },
@@ -172,7 +193,12 @@ export const userTrashItemTypes: UserTrashItemType[] = [
     area: "Milestones",
     nameField: "name",
     project: { kind: "own" },
-    parent: { fk: "parentId", delegate: "milestones", nameField: "name" },
+    parent: {
+      fk: "parentId",
+      delegate: "milestones",
+      nameField: "name",
+      relation: "parent",
+    },
     children: [{ delegate: "milestones", fk: "parentId", self: true }],
   },
   {
@@ -182,7 +208,26 @@ export const userTrashItemTypes: UserTrashItemType[] = [
     area: "Issues",
     nameField: "title",
     project: { kind: "own" },
-    children: [{ delegate: "attachments", fk: "issueId" }],
+    // Requirements form a tree, and a subtree is deleted in one transaction.
+    // A requirement under a deleted one is restored with it, not on its own.
+    // An ordinary issue's parent is only a reference, so it contains nothing.
+    parent: {
+      fk: "parentId",
+      delegate: "issue",
+      nameField: "title",
+      relation: "parent",
+      onlyWhen: { isRequirement: true },
+    },
+    children: [
+      { delegate: "attachments", fk: "issueId" },
+      {
+        delegate: "issue",
+        fk: "parentId",
+        self: true,
+        where: { isRequirement: true },
+        sameMoment: true,
+      },
+    ],
   },
   {
     itemType: "DataSet",
@@ -247,6 +292,16 @@ export const userTrashItemTypes: UserTrashItemType[] = [
 ];
 
 /** One row of a user's Trash as the API returns it — names only, no raw ids beyond the restore handle. */
+/** What the Trash list answers with. */
+export interface UserTrashList {
+  windowDays: number;
+  items: UserTrashItem[];
+  /** The most rows of one type the list reads. */
+  listLimit: number;
+  /** A type had more rows than that, so older ones of it are not listed. */
+  truncated: boolean;
+}
+
 export interface UserTrashItem {
   itemType: string;
   id: string;

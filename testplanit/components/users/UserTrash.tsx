@@ -40,13 +40,11 @@ import { RelativeTimeTooltip } from "~/components/RelativeTimeTooltip";
 import {
   userTrashItemTypes,
   type UserTrashItem,
+  type UserTrashList,
 } from "~/lib/userTrash/itemTypes";
 import { apiFetch } from "~/lib/basePath";
 
-interface TrashResponse {
-  windowDays: number;
-  items: UserTrashItem[];
-}
+type TrashResponse = UserTrashList;
 
 interface TrashRow extends UserTrashItem {
   /** DataTable row key: item types have overlapping numeric ids. */
@@ -371,6 +369,14 @@ export function UserTrash({ userId }: { userId: string }) {
   return (
     <div className="flex flex-col gap-3" data-testid="user-trash">
       <p className="text-sm text-muted-foreground">{t("description")}</p>
+      {data.truncated && (
+        <p
+          className="text-sm text-muted-foreground"
+          data-testid="user-trash-truncated"
+        >
+          {t("truncated", { count: data.listLimit })}
+        </p>
+      )}
       <div className="flex flex-wrap items-center gap-2">
         <Filter
           placeholder={tGlobal("common.placeholders.filterByName")}

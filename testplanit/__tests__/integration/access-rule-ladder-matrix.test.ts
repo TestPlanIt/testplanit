@@ -728,6 +728,85 @@ const hardDelete =
     return left === 0;
   };
 
+/** Puts a fresh row in the trash as the fixture's owner, an hour ago. */
+const trashed = async (
+  model: string,
+  fresh: (p: Parents, f: Fixture) => Promise<{ id: number }>,
+  p: Parents,
+  f: Fixture
+) => {
+  const target = await fresh(p, f);
+  const deletedAt = new Date(Date.now() - 60 * 60 * 1000);
+  await (raw as any)[model].update({
+    where: { id: target.id },
+    data: { isDeleted: true, deletedAt, deletedById: ownerId() },
+  });
+  return { id: target.id, deletedAt };
+};
+
+/**
+ * Brings a deleted row back with a plain update. Restoring goes through Your
+ * Trash or Admin Trash, so only an administrator's update may do it.
+ */
+const unDelete =
+  (
+    model: string,
+    fresh: (p: Parents, f: Fixture) => Promise<{ id: number }>
+  ): OpCase["run"] =>
+  async (db, p, f) => {
+    const target = await trashed(model, fresh, p, f);
+    await attempt(() =>
+      any(db)[model].update({
+        where: { id: target.id },
+        data: { isDeleted: false },
+      })
+    );
+    const row = await (raw as any)[model].findUnique({
+      where: { id: target.id },
+      select: { isDeleted: true },
+    });
+    return row?.isDeleted === false;
+  };
+
+/**
+ * Rewrites who deleted a row and when, which would move someone else's
+ * deleted item into the caller's own trash with a window that never ends.
+ */
+const restamp =
+  (
+    model: string,
+    fresh: (p: Parents, f: Fixture) => Promise<{ id: number }>
+  ): OpCase["run"] =>
+  async (db, p, f, actor) => {
+    const target = await trashed(model, fresh, p, f);
+    await attempt(() =>
+      any(db)[model].update({
+        where: { id: target.id },
+        data: {
+          deletedById: actor.user.id,
+          deletedAt: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000),
+        },
+      })
+    );
+    // The owner deleted the row, so "deleted by" alone cannot tell whether
+    // the owner's own attempt landed; the rewritten time can.
+    const row = await (raw as any)[model].findUnique({
+      where: { id: target.id },
+      select: { deletedAt: true },
+    });
+    return row?.deletedAt?.getTime() !== target.deletedAt.getTime();
+  };
+
+const freshDataSet = (p: Parents) =>
+  raw.dataSet.create({
+    data: {
+      projectId: p.projectId,
+      name: marker("dataset"),
+      createdById: ownerId(),
+    },
+    select: { id: true },
+  });
+
 const freshMilestone = (p: Parents, f: Fixture) =>
   raw.milestones.create({
     data: {
@@ -1005,6 +1084,74 @@ const DELETE_CASES: OpCase[] = [
 ];
 
 const OP_CASES: OpCase[] = [
+  // Un-deleting with a plain update, and rewriting the delete stamp: refused
+  // for everyone but an administrator, whatever the role allows in the area.
+  ...(
+    [
+      ["Milestones", "milestones", ApplicationArea.Milestones, "milestone"],
+      [
+        "RepositoryCases",
+        "repositoryCases",
+        ApplicationArea.TestCaseRepository,
+        "case",
+      ],
+      [
+        "RepositoryFolders",
+        "repositoryFolders",
+        ApplicationArea.TestCaseRepository,
+        "folder",
+      ],
+      ["TestRuns", "testRuns", ApplicationArea.TestRuns, "run"],
+      ["Sessions", "sessions", ApplicationArea.Sessions, "session"],
+      [
+        "TestRunResults",
+        "testRunResults",
+        ApplicationArea.TestRunResults,
+        "runResult",
+      ],
+      [
+        "SessionResults",
+        "sessionResults",
+        ApplicationArea.SessionResults,
+        "sessionResult",
+      ],
+      [
+        "SharedStepGroup",
+        "sharedStepGroup",
+        ApplicationArea.SharedSteps,
+        "sharedStepGroup",
+      ],
+      ["DataSet", "dataSet", ApplicationArea.Datasets, "dataSet"],
+    ] as const
+  ).flatMap(([label, model, area, kind]): OpCase[] => {
+    const fresh = {
+      milestone: freshMilestone,
+      case: freshCase,
+      folder: freshFolder,
+      run: freshRun,
+      session: freshSession,
+      runResult: freshRunResult,
+      sessionResult: freshSessionResult,
+      sharedStepGroup: freshSharedStepGroup,
+      dataSet: freshDataSet,
+    }[kind] as (p: Parents, f: Fixture) => Promise<{ id: number }>;
+    return [
+      {
+        label: `${label} un-delete with an update (administrators only)`,
+        area,
+        permission: ["canAddEdit"],
+        expected: async (actor) => isAdmin(actor),
+        run: unDelete(model, fresh),
+      },
+      {
+        label: `${label} rewrite of the delete stamp (administrators only)`,
+        area,
+        permission: ["canAddEdit"],
+        expected: async (actor) => isAdmin(actor),
+        run: restamp(model, fresh),
+      },
+    ];
+  }),
   ...DELETE_CASES,
   {
     label: "RepositoryCases create",
