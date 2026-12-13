@@ -1,4 +1,8 @@
 import { DateFormatter } from "@/components/DateFormatter";
+import {
+  ConnectionAvailabilityDisplay,
+  ConnectionAvailabilityHeader,
+} from "@/components/tables/ConnectionAvailabilityDisplay";
 import { ProjectListDisplay } from "@/components/tables/ProjectListDisplay";
 import { Badge } from "@/components/ui/badge";
 import type { Integration } from "~/zenstack/models";
@@ -74,6 +78,8 @@ const providerIcons: Record<string, React.ReactNode> = {
 
 export interface ExtendedIntegration extends Integration {
   projectIntegrations?: { projectId: number }[];
+  /** The projects on the integration's list, when it is limited. */
+  grants?: { projectId: number }[];
 }
 
 export const useColumns = (
@@ -198,6 +204,19 @@ export const useColumns = (
 
           return <ProjectListDisplay projects={projects} usePopover={true} />;
         },
+      },
+      {
+        id: "availableTo",
+        header: () => <ConnectionAvailabilityHeader />,
+        enableSorting: false,
+        enableResizing: true,
+        size: 170,
+        cell: ({ row }) => (
+          <ConnectionAvailabilityDisplay
+            limitToProjects={row.original.limitToProjects}
+            grants={row.original.grants}
+          />
+        ),
       },
       {
         id: "lastSyncAt",

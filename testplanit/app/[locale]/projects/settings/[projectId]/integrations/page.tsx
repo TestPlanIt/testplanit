@@ -21,6 +21,7 @@ import { ApplicationArea } from "~/zenstack/models";
 import { useProjectPermissions } from "~/hooks/useProjectPermissions";
 import { useRequireAuth } from "~/hooks/useRequireAuth";
 import { ProjectIntegrationSettings } from "./project-integration-settings";
+import { availableToProject } from "~/lib/connectionGrantFilter";
 
 export default function ProjectIntegrationsPage() {
   const params = useParams();
@@ -30,6 +31,7 @@ export default function ProjectIntegrationsPage() {
     isLoading: isAuthLoading,
     isAuthenticated,
   } = useRequireAuth();
+  const isSystemAdmin = session?.user?.access === "ADMIN";
   const t = useTranslations("projects.settings.integrations");
   const tGlobal = useTranslations();
   const tCommon = useTranslations("common");
@@ -85,6 +87,9 @@ export default function ProjectIntegrationsPage() {
       where: {
         isDeleted: false,
         status: "ACTIVE",
+        // A system administrator's own link puts the project on a limited
+        // integration's list, so they are offered every integration.
+        ...(isSystemAdmin ? {} : availableToProject(projectId)),
         provider: {
           in: [
             "JIRA",

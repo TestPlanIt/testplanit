@@ -6,6 +6,11 @@ import { withAuditContext } from "~/lib/auditContextWrappers";
 import { baseDb } from "~/lib/db";
 import { syncService } from "~/lib/integrations/services/SyncService";
 import { userHasAreaPermission } from "~/lib/services/areaPermission";
+import {
+  ensureIntegrationGrant,
+  INTEGRATION_NOT_GRANTED_MESSAGE,
+  integrationGrantScope,
+} from "~/lib/services/connectionGrants";
 import { userHasProjectAccess } from "~/lib/services/projectAccess";
 import { authOptions } from "~/server/auth";
 import { withRequestRouting } from "~/lib/db/requestRouting";
@@ -107,6 +112,22 @@ const handlePOST = withAuditContext(
         return NextResponse.json(
           { error: "Integration not found or inactive" },
           { status: 404 }
+        );
+      }
+
+      // A system administrator's own link puts the project on a limited
+      // integration's list; anyone else needs the project to be on it already.
+      if (session.user.access === "ADMIN") {
+        await baseDb.$transaction((tx) =>
+          ensureIntegrationGrant(tx, integration.id, projectId)
+        );
+      } else if (
+        !(await integrationGrantScope(baseDb, integration.id, projectId))
+          .granted
+      ) {
+        return NextResponse.json(
+          { error: INTEGRATION_NOT_GRANTED_MESSAGE },
+          { status: 403 }
         );
       }
 

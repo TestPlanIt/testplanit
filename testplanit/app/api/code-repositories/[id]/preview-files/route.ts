@@ -13,6 +13,10 @@ import {
   type PathPattern,
 } from "~/lib/integrations/repoPathPatterns";
 import { userHasAreaPermission } from "~/lib/services/areaPermission";
+import {
+  CODE_REPOSITORY_NOT_GRANTED_MESSAGE,
+  codeRepositoryGranted,
+} from "~/lib/services/connectionGrants";
 import { authOptions } from "~/server/auth";
 import { withRequestRouting } from "~/lib/db/requestRouting";
 import { ApplicationArea } from "~/zenstack/models";
@@ -66,6 +70,13 @@ async function handlePOST(req: NextRequest, { params }: RouteParams) {
     ))
   ) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
+  if (!(await codeRepositoryGranted(baseDb, parseInt(id), project.id))) {
+    return NextResponse.json(
+      { error: CODE_REPOSITORY_NOT_GRANTED_MESSAGE },
+      { status: 403 }
+    );
   }
 
   const repo = await baseDb.codeRepository.findUnique({

@@ -21,6 +21,13 @@ vi.mock("~/lib/integrations/importAuthorization", () => ({
   authorizeProjectAdminForProject: vi.fn(),
 }));
 
+const { mockGrantScope } = vi.hoisted(() => ({ mockGrantScope: vi.fn() }));
+// The matching rule is the real one; only the database read is stubbed.
+vi.mock("~/lib/services/connectionGrants", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~/lib/services/connectionGrants")>()),
+  integrationGrantScope: mockGrantScope,
+}));
+
 import { getEnhancedDb } from "@/lib/auth/utils";
 import { getServerSession } from "next-auth";
 import { getIntegrationClient } from "~/lib/integrations";
@@ -67,6 +74,46 @@ describe("GET /api/integrations/[id]/projects", () => {
     });
     getProjects.mockResolvedValue(externalProjects);
     vi.mocked(getIntegrationClient).mockResolvedValue({ getProjects } as any);
+    mockGrantScope.mockResolvedValue({ granted: true, externalProjects: [] });
+  });
+
+  it("lists only the external projects the administrator's grant covers", async () => {
+    mockGrantScope.mockResolvedValue({
+      granted: true,
+      externalProjects: ["mob*"],
+    });
+
+    const response = await call();
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual({
+      projects: [externalProjects[0]],
+    });
+    expect(mockGrantScope).toHaveBeenCalledWith(db, 7, 5);
+  });
+
+  it("holds a system admin who names a project to that project's grant too", async () => {
+    vi.mocked(getServerSession).mockResolvedValue({
+      user: { id: "admin-1", access: "ADMIN" },
+    } as any);
+    mockGrantScope.mockResolvedValue({
+      granted: true,
+      externalProjects: ["BACKEND"],
+    });
+
+    const response = await call();
+
+    await expect(response.json()).resolves.toEqual({
+      projects: [externalProjects[1]],
+    });
+  });
+
+  it("refuses a project that is not on a limited integration's list", async () => {
+    mockGrantScope.mockResolvedValue({ granted: false });
+
+    const response = await call();
+
+    expect(response.status).toBe(403);
   });
 
   it("rejects an unauthenticated caller", async () => {

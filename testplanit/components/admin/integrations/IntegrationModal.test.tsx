@@ -73,6 +73,23 @@ vi.mock("@/components/ui/help-popover", () => ({
 }));
 
 // Stub IntegrationConfigForm and IntegrationTypeSelector
+const { mockAccessSave } = vi.hoisted(() => ({
+  mockAccessSave: vi.fn().mockResolvedValue(true),
+}));
+// The list of projects has its own tests; here it only has to be saved.
+vi.mock("../ConnectionProjectAccess", () => ({
+  useConnectionProjectAccess: () => ({
+    value: { limitToProjects: false, grants: [] },
+    setValue: vi.fn(),
+    impact: null,
+    save: mockAccessSave,
+    isLoading: false,
+  }),
+  ConnectionProjectAccessField: ({ kind }: { kind: string }) => (
+    <div data-testid="connection-project-access" data-kind={kind} />
+  ),
+}));
+
 vi.mock("./IntegrationConfigForm", () => ({
   IntegrationConfigForm: ({
     provider,
@@ -344,6 +361,11 @@ describe("IntegrationModal", () => {
       // stored (encrypted) values are left alone.
       expect(bodyOf(call)).not.toHaveProperty("credentials");
     });
+    // Its list of projects is saved for the same integration.
+    expect(screen.getByTestId("connection-project-access").dataset.kind).toBe(
+      "integration"
+    );
+    await waitFor(() => expect(mockAccessSave).toHaveBeenCalledWith(3));
   });
 
   it("saves an OAuth integration someone has signed in to", async () => {

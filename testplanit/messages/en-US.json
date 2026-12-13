@@ -6822,6 +6822,22 @@
         }
       }
     },
+    "connectionAccess": {
+      "availableTo": "Available to",
+      "limitLabel": "Limit to selected projects",
+      "limitDescription": "When this is off, every project can use this connection.",
+      "noProjects": "No project is selected, so no project can use this connection.",
+      "externalProjectsLabel": "External projects",
+      "externalProjectsPlaceholder": "All external projects",
+      "externalProjectsHelp": "For each project, enter the names of the external projects it can link, separated by commas. Use * for any text, as in {example}. Leave a field empty to allow every external project.",
+      "saveFailed": "The connection was saved, but its list of projects could not be. Open it again to retry.",
+      "impact": {
+        "projectLinks": "{count, plural, one {# project will lose this integration.} other {# projects will lose this integration.}}",
+        "externalProjectLinks": "{count, plural, one {# linked external project will be switched off.} other {# linked external projects will be switched off.}}",
+        "projectConfigs": "{count, plural, one {# QuickScript or Impact Analysis configuration will stop working.} other {# QuickScript or Impact Analysis configurations will stop working.}}",
+        "executionTargets": "{count, plural, one {# execution target will be switched off.} other {# execution targets will be switched off.}}"
+      }
+    },
     "integrations": {
       "description": "Manage third-party integrations for issue tracking",
       "list": {
@@ -8089,6 +8105,7 @@
         "urlBlocked": "The webhook URL points at a private or internal address.",
         "repositoryRequired": "Choose a code repository.",
         "repositoryNotFound": "The code repository no longer exists.",
+        "repositoryNotGranted": "This code repository is not available to this project. A system administrator chooses which projects can use it.",
         "repositoryProviderMismatch": "The repository provider does not match the target provider.",
         "workflowRequired": "Choose a workflow file.",
         "nameTaken": "A target with this name already exists.",

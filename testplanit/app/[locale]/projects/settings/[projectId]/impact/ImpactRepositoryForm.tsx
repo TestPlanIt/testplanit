@@ -78,6 +78,10 @@ export interface CodeRepositoryOption {
   id: number;
   name: string;
   provider: string;
+  /** Set on a project's connection: whether the repository is limited. */
+  limitToProjects?: boolean;
+  /** The project's own grant on a limited repository, if it has one. */
+  grants?: readonly unknown[];
 }
 
 /** One IMPACT row of ProjectCodeRepositoryConfig with its repository. */

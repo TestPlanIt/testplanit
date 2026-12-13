@@ -68,6 +68,11 @@ import { formatReportDate } from "./formatReportDate";
 import { isIssueScanInFlight, readIssueScanReport } from "./issueScanReport";
 import { isStalePinCheckInFlight, readStalePinReport } from "./stalePinReport";
 import { MANAGED_PIN_SOURCES } from "~/lib/services/impact/stalePinRules";
+import {
+  availableToProject,
+  grantStateSelect,
+  withdrawnFromProject,
+} from "~/lib/connectionGrantFilter";
 
 interface DialogState {
   open: boolean;
@@ -117,7 +122,12 @@ export default function ImpactSettingsPage() {
       orderBy: { id: "asc" },
       include: {
         repository: {
-          select: { id: true, name: true, provider: true },
+          select: {
+            id: true,
+            name: true,
+            provider: true,
+            ...grantStateSelect(projectId),
+          },
         },
         _count: { select: { codePins: { where: { isDeleted: false } } } },
       },
@@ -173,7 +183,15 @@ export default function ImpactSettingsPage() {
 
   const { data: repositories, isLoading: repositoriesLoading } =
     useClientQueries(schema).codeRepository.useFindMany({
-      where: { isDeleted: false, status: "ACTIVE" },
+      where: {
+        isDeleted: false,
+        status: "ACTIVE",
+        // A system administrator's own link puts the project on a limited
+        // repository's list, so they are offered every repository.
+        ...(session?.user?.access === "ADMIN"
+          ? {}
+          : availableToProject(projectId)),
+      },
       select: { id: true, name: true, provider: true },
     });
   const repositoryOptions = (repositories ?? []) as CodeRepositoryOption[];
@@ -703,6 +721,17 @@ export default function ImpactSettingsPage() {
                             {renderStaleStatus(config)}
                           </dd>
                         </dl>
+                        {withdrawnFromProject(config.repository) && (
+                          <p
+                            className="flex items-center gap-2 text-xs text-destructive"
+                            data-testid={`impact-repo-withdrawn-${config.id}`}
+                          >
+                            <AlertTriangle className="h-3 w-3 shrink-0" />
+                            <span>
+                              {tAutomation("errors.repositoryNotGranted")}
+                            </span>
+                          </p>
+                        )}
                         {config.cacheStatus === "error" &&
                           config.cacheError && (
                             <p className="flex items-center gap-2 text-xs text-destructive">

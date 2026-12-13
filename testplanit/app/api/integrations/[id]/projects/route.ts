@@ -8,16 +8,23 @@ import {
   toIntegrationError,
 } from "~/lib/integrations/errors";
 import { authorizeProjectAdminForProject } from "~/lib/integrations/importAuthorization";
+import {
+  externalProjectAllowed,
+  integrationGrantScope,
+  type ExternalProjectRef,
+} from "~/lib/services/connectionGrants";
 import { authOptions } from "~/server/auth";
 import { withRequestRouting } from "~/lib/db/requestRouting";
 
 /**
  * GET /api/integrations/[id]/projects?projectId=
  *
- * Every external project the integration's connection reaches, for choosing
+ * The external projects the integration's connection reaches, for choosing
  * which ones a TestPlanIt project links. For system admins, and for the
  * users who manage the integration settings of `projectId`, a project that
- * uses this integration.
+ * uses this integration. With `projectId`, the list holds only what the
+ * administrator's grant lets that project link; a system admin who leaves
+ * `projectId` out gets everything.
  */
 async function handleGET(
   request: NextRequest,
@@ -38,15 +45,20 @@ async function handleGET(
     const { id } = await params;
     const integrationId = parseInt(id);
 
+    const projectIdParam = request.nextUrl.searchParams.get("projectId");
+    const scopedProjectId =
+      projectIdParam && /^[1-9]\d*$/.test(projectIdParam)
+        ? parseInt(projectIdParam, 10)
+        : null;
+
     if (session.user.access !== "ADMIN") {
-      const projectIdParam = request.nextUrl.searchParams.get("projectId");
-      if (!projectIdParam || !/^[1-9]\d*$/.test(projectIdParam)) {
+      if (scopedProjectId === null) {
         return NextResponse.json(
           { error: "projectId is required" },
           { status: 400 }
         );
       }
-      const projectId = parseInt(projectIdParam, 10);
+      const projectId = scopedProjectId;
       const auth = await authorizeProjectAdminForProject(session, projectId);
       const projectIntegration = auth.ok
         ? await db.projectIntegration.findFirst({
@@ -102,7 +114,22 @@ async function handleGET(
     const client = await getIntegrationClient(integration, userAuth);
 
     // Fetch projects from the integration
-    const projects = await client.getProjects();
+    const reachable = await client.getProjects();
+
+    if (scopedProjectId === null) {
+      return NextResponse.json({ projects: reachable });
+    }
+    const scope = await integrationGrantScope(
+      db,
+      integrationId,
+      scopedProjectId
+    );
+    if (!scope.granted) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+    const projects = reachable.filter((project: ExternalProjectRef) =>
+      externalProjectAllowed(scope.externalProjects, project)
+    );
 
     return NextResponse.json({ projects });
   } catch (error) {

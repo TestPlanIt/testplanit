@@ -746,6 +746,8 @@ model Projects {
     defaultRoleId                    Int?                                  @deny('update', auth().access != 'ADMIN')
     defaultRole                      Roles?                                @relation("ProjectDefaultRole", fields: [defaultRoleId], references: [id])
     userPermissions                  UserProjectPermission[]
+    integrationGrants                IntegrationGrant[]
+    codeRepositoryGrants             CodeRepositoryGrant[]
     groupPermissions                 GroupProjectPermission[]
     groupAccessMappings              GroupProjectAccessMapping[]
     sharedStepGroups                 SharedStepGroup[]
@@ -5279,6 +5281,10 @@ model Integration {
     updatedAt            DateTime              @updatedAt
     userIntegrationAuths UserIntegrationAuth[]
     projectIntegrations  ProjectIntegration[]
+    // false: every project may link this integration. true: only the projects
+    // that have a grant.
+    limitToProjects      Boolean               @default(false)
+    grants               IntegrationGrant[]
     issues               Issue[]
     milestones           Milestones[]
 
@@ -5309,6 +5315,10 @@ model CodeRepository {
     createdAt        DateTime                      @default(now())
     updatedAt        DateTime                      @updatedAt
     projectConfigs   ProjectCodeRepositoryConfig[]
+    // false: every project may use this connection. true: only the projects
+    // that have a grant.
+    limitToProjects  Boolean                       @default(false)
+    grants           CodeRepositoryGrant[]
     executionTargets ExecutionTarget[]
 
     @@index([provider, status])
@@ -5368,6 +5378,23 @@ model ProjectCodeRepositoryConfig {
     // Every project member can read the IMPACT config (commit picking, Code
     // Pins). No secret lives on this row; credentials stay on CodeRepository.
     @@allow('read', purpose == 'IMPACT' && projectId in auth().accessibleProjectIds)
+}
+
+// A project a system administrator lets use a code repository connection that
+// is limited to selected projects (CodeRepository.limitToProjects). Only an
+// administrator writes it.
+model CodeRepositoryGrant {
+    repositoryId Int
+    repository   CodeRepository @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+    projectId    Int
+    project      Projects       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+    createdAt    DateTime       @default(now()) @db.Timestamptz(6)
+
+    @@id([repositoryId, projectId])
+    @@index([projectId])
+    @@deny('all', auth() == null)
+    @@allow('all', auth().access == 'ADMIN')
+    @@allow('read', projectId in auth().accessibleProjectIds)
 }
 
 // ============================================
@@ -7511,6 +7538,26 @@ model IntegrationProject {
          projectIntegration.project.defaultRole.rolePermissions?[area == 'Settings' && canDelete])
     )
     @@allow('all', auth().access == 'ADMIN')
+}
+
+// A project a system administrator lets use an integration that is limited to
+// selected projects (Integration.limitToProjects), and the external projects
+// it may link there. Only an administrator writes it.
+model IntegrationGrant {
+    integrationId    Int
+    integration      Integration @relation(fields: [integrationId], references: [id], onDelete: Cascade)
+    projectId        Int
+    project          Projects    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+    // Names, keys or patterns (`mobile/*`) of the external projects the
+    // project may link. Empty: every external project the connection reaches.
+    externalProjects String[]    @default([])
+    createdAt        DateTime    @default(now()) @db.Timestamptz(6)
+
+    @@id([integrationId, projectId])
+    @@index([projectId])
+    @@deny('all', auth() == null)
+    @@allow('all', auth().access == 'ADMIN')
+    @@allow('read', projectId in auth().accessibleProjectIds)
 }
 
 model WebhookConfig {

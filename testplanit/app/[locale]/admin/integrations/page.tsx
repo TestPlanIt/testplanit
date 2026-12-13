@@ -78,6 +78,10 @@ function IntegrationList() {
           where: { isActive: true, project: { isDeleted: false } },
           select: { projectId: true },
         },
+        grants: {
+          where: { project: { isDeleted: false } },
+          select: { projectId: true },
+        },
       },
       where: {
         AND: [

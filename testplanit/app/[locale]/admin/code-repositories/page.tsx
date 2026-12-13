@@ -103,6 +103,10 @@ function CodeRepositoryList() {
           where: { isDeleted: false, project: { isDeleted: false } },
           select: { projectId: true },
         },
+        grants: {
+          where: { project: { isDeleted: false } },
+          select: { projectId: true },
+        },
       },
     },
     {

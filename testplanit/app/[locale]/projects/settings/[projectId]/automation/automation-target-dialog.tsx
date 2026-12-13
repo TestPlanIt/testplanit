@@ -24,6 +24,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Asterisk, Loader2 } from "lucide-react";
+import { useSession } from "next-auth/react";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -47,6 +48,7 @@ import {
   rowsToParams,
   type ExecutionParamRow,
 } from "@/components/automation/ExecutionParamsEditor";
+import { availableToProject } from "~/lib/connectionGrantFilter";
 
 type Provider = ExecutionTargetView["provider"];
 
@@ -87,6 +89,7 @@ export function AutomationTargetDialog({
   const t = useTranslations("automation.settings");
   const tGlobal = useTranslations();
   const tCommon = useTranslations("common");
+  const { data: session } = useSession();
 
   const [name, setName] = useState("");
   const [provider, setProvider] = useState<Provider>("GITHUB_ACTIONS");
@@ -158,6 +161,11 @@ export function AutomationTargetDialog({
         where: {
           isDeleted: false,
           status: "ACTIVE",
+          // A system administrator's own target puts the project on a
+          // limited repository's list, so they are offered every repository.
+          ...(session?.user?.access === "ADMIN"
+            ? {}
+            : availableToProject(projectId)),
           ...(repoProvider ? { provider: repoProvider as never } : {}),
         },
         select: { id: true, name: true, provider: true },

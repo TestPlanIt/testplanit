@@ -474,6 +474,18 @@ export const TRIGGER_REGISTRY: TriggerConfig[] = [
     denylist: [],
   },
   { table: "MilestoneTypesAssignment", pkCol: "projectId", denylist: [] },
+  // Which projects an administrator lets use a connection that is limited to
+  // selected projects: an access change, so the row is its audit record.
+  {
+    table: "IntegrationGrant",
+    pkCol: "integrationId",
+    denylist: ["createdAt"],
+  },
+  {
+    table: "CodeRepositoryGrant",
+    pkCol: "repositoryId",
+    denylist: ["createdAt"],
+  },
 ];
 
 /**

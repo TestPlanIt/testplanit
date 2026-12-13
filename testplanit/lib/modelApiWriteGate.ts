@@ -22,7 +22,8 @@ export type ModelApiWriteRejection =
   | { code: "RUN_COMPLETED"; message: string }
   | { code: "SENSITIVE_VALUE_MASKED"; message: string }
   | { code: "RESTRICTED_FIELD"; message: string }
-  | { code: "ISSUES_NOT_PERMITTED" };
+  | { code: "ISSUES_NOT_PERMITTED" }
+  | { code: "CONNECTION_NOT_GRANTED"; message: string };
 
 /**
  * The frame the model API route opens around its handler. While it is open,

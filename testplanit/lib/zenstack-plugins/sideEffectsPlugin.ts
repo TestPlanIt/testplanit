@@ -263,6 +263,8 @@ export const GUC_MODELS = new Set<string>([
   "GroupProjectPermission",
   "GroupAssignment",
   "RolePermission",
+  "IntegrationGrant",
+  "CodeRepositoryGrant",
 ]);
 
 // Every soft-deletable model also gets the GUC, regardless of GUC_MODELS: the

@@ -454,6 +454,11 @@ function writeGateRejectionResponse(
         },
         { status: 403 }
       );
+    case "CONNECTION_NOT_GRANTED":
+      return NextResponse.json(
+        { error: { code: rejection.code, message: rejection.message } },
+        { status: 403 }
+      );
   }
 }
 

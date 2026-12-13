@@ -81,6 +81,11 @@ import { useRepoPreviewFiles } from "~/hooks/useRepoPreviewFiles";
 import { useRequireAuth } from "~/hooks/useRequireAuth";
 import { ExportTemplateAssignmentSection } from "./ExportTemplateAssignmentSection";
 import { Link } from "~/lib/navigation";
+import {
+  availableToProject,
+  grantStateSelect,
+  withdrawnFromProject,
+} from "~/lib/connectionGrantFilter";
 
 interface CodeRepository {
   id: number;
@@ -102,6 +107,7 @@ export default function QuickScriptPage() {
   const { session, status, isLoading: isAuthLoading } = useRequireAuth();
   const t = useTranslations("projects.settings.quickScript");
   const tCommon = useTranslations("common");
+  const tAutomation = useTranslations("automation.settings");
   const tDimensions = useTranslations("reports.dimensions");
   const tRepo = useTranslations("projects.settings.codeRepository");
 
@@ -124,15 +130,29 @@ export default function QuickScriptPage() {
     where: { projectId, purpose: "QUICKSCRIPT" },
     include: {
       repository: {
-        select: { id: true, name: true, provider: true },
+        select: {
+          id: true,
+          name: true,
+          provider: true,
+          ...grantStateSelect(projectId),
+        },
       },
     },
   });
+  const repositoryWithdrawn = withdrawnFromProject(existingConfig?.repository);
 
   // Load available repositories for selector
   const { data: repositories, isLoading: repositoriesLoading } =
     useClientQueries(schema).codeRepository.useFindMany({
-      where: { isDeleted: false, status: "ACTIVE" },
+      where: {
+        isDeleted: false,
+        status: "ACTIVE",
+        // A system administrator's own link puts the project on a limited
+        // repository's list, so they are offered every repository.
+        ...(session?.user?.access === "ADMIN"
+          ? {}
+          : availableToProject(projectId)),
+      },
       select: { id: true, name: true, provider: true },
     });
 
@@ -475,6 +495,17 @@ export default function QuickScriptPage() {
                     </CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-4">
+                    {repositoryWithdrawn && (
+                      <Alert
+                        variant="destructive"
+                        data-testid="quickscript-repository-withdrawn"
+                      >
+                        <AlertTriangle className="h-4 w-4" />
+                        <AlertDescription>
+                          {tAutomation("errors.repositoryNotGranted")}
+                        </AlertDescription>
+                      </Alert>
+                    )}
                     <FormField
                       control={form.control as any}
                       name="repositoryId"

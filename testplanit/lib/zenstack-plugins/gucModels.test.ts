@@ -98,6 +98,8 @@ describe("GUC_MODELS — audit actor-context coverage", () => {
       "GroupProjectPermission",
       "GroupAssignment",
       "RolePermission",
+      "IntegrationGrant",
+      "CodeRepositoryGrant",
     ]) {
       expect(GUC_MODELS.has(model)).toBe(true);
     }

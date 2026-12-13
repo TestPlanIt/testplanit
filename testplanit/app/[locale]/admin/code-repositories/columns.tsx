@@ -2,6 +2,10 @@
 
 import { CodeRepositoryName } from "@/components/CodeRepositoryName";
 import { DateFormatter } from "@/components/DateFormatter";
+import {
+  ConnectionAvailabilityDisplay,
+  ConnectionAvailabilityHeader,
+} from "@/components/tables/ConnectionAvailabilityDisplay";
 import { ProjectListDisplay } from "@/components/tables/ProjectListDisplay";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -20,6 +24,8 @@ export interface CodeRepositoryRow {
   createdAt: Date | string;
   projectConfigs?: { projectId: number }[];
   executionTargets?: { projectId: number }[];
+  limitToProjects?: boolean;
+  grants?: { projectId: number }[];
   [key: string]: any;
 }
 
@@ -136,6 +142,19 @@ export function getColumns({
 
         return <ProjectListDisplay projects={projects} usePopover={true} />;
       },
+    },
+    {
+      id: "availableTo",
+      header: () => <ConnectionAvailabilityHeader />,
+      enableSorting: false,
+      enableResizing: true,
+      size: 170,
+      cell: ({ row }) => (
+        <ConnectionAvailabilityDisplay
+          limitToProjects={row.original.limitToProjects}
+          grants={row.original.grants}
+        />
+      ),
     },
     {
       id: "lastTestedAt",

@@ -635,6 +635,28 @@ Creating the OAuth app and entering the Client ID/Secret is only half the setup.
 2. Update configuration as needed
 3. **Note**: Changing authentication type may require users to re-authorize
 
+### Limiting an Integration to Selected Projects
+
+An integration is available to every project unless you limit it. In the integration's Add or Edit dialog:
+
+1. Turn on **Limit to selected projects**.
+2. Choose the projects under **Projects**. With no project selected, no project can use the integration.
+3. Optionally, for each selected project, enter the external projects it can link under **External projects**: names, keys or IDs, separated by commas. `*` stands for any text, so `mobile/*` covers `mobile/app` and `mobile/sdk`. Upper and lower case are treated alike. An empty field allows every external project the connection reaches.
+
+For a limited integration:
+
+- **Project Settings → Issue Integrations** offers the integration only in the selected projects, and **Add Projects** lists only the external projects that project is allowed to link.
+- Assigning the integration, or linking an external project, outside the list is refused, in the app and through the API.
+- A system administrator who assigns the integration to a project, from the project's settings or from **Administration → Projects**, adds that project to the list. The external projects named for a project are changed only here, in the integration's dialog.
+- The **Available to** column of the integrations table shows **All projects**, or the projects on the list.
+
+Saving a list that no longer covers something a project uses switches that link off. The dialog shows how many links that is before you save.
+
+- A project that is no longer selected loses the integration: it becomes inactive for that project, and the project's inbound issue webhook is removed.
+- An external project that a project is no longer allowed is removed from that project's linked external projects. If it was the default, another linked project becomes the default. If it was the last one, the project loses the integration.
+
+The project's integration settings are kept, and so are the issues and milestones already synced, with their links. Turning **Limit to selected projects** off makes the integration available to every project again and clears the list; links that were switched off stay off until someone assigns them again.
+
 ### Deleting Integrations
 
 To delete an integration, click **Delete** next to it in **Administration → Issue Integrations** and confirm.
@@ -677,7 +699,7 @@ This action **re-syncs issues that already exist in TestPlanIt — it does not i
 After creating an integration, assign it to projects:
 
 1. Go to **Project Settings** → **Issue Integrations**
-2. Click **Assign** on the integration you want to use
+2. Click **Assign** on the integration you want to use. An integration that a system administrator has [limited to other projects](#limiting-an-integration-to-selected-projects) is not listed.
 3. The integration settings panel appears below
 
 ### Linking External Projects

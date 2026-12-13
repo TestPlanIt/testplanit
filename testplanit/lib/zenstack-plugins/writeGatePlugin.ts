@@ -4,8 +4,9 @@
 // access rules cannot express: who may complete a run or a session, which
 // workflow state changes need an approved review, how long a recorded
 // result and its step results can still be edited or deleted, who may set a
-// restricted field's value, and who may create an issue or attach and detach
-// one.
+// restricted field's value, who may create an issue or attach and detach
+// one, and which projects may link a connection that is limited to selected
+// projects.
 //
 // They run here, on the rows a statement changed, and not on the request,
 // because one row can be reached by many requests: the model's own update,
@@ -34,6 +35,10 @@
 // the user may close in a project, is worked out by the route before the
 // handler starts and handed over in the frame.
 //
+// It writes in one case only, through the same client: a system
+// administrator's link to a limited connection puts the project on that
+// connection's list (checkConnectionGrants).
+//
 // It only acts inside the frame the model API route opens
 // (lib/modelApiWriteGate.ts). Nothing reachable from here may import
 // ~/lib/db or ~/lib/zenstack at module scope: the clients are built while
@@ -52,6 +57,12 @@ import {
   restrictedCaseFieldMessage,
   restrictedResultFieldMessage,
 } from "~/lib/restrictedFieldGuard";
+import {
+  CODE_REPOSITORY_NOT_GRANTED_MESSAGE,
+  EXTERNAL_PROJECT_NOT_GRANTED_MESSAGE,
+  INTEGRATION_NOT_GRANTED_MESSAGE,
+  externalProjectAllowed,
+} from "~/lib/services/connectionGrants";
 import type { TxClient } from "~/lib/zenstack";
 import type { ReviewEntityType } from "~/zenstack/models";
 
@@ -698,6 +709,128 @@ function checkIssueRows(
   if (refused) throw issuesNotPermitted(gate);
 }
 
+/**
+ * A project's links to a connection that a system administrator can limit to
+ * selected projects: its issue integration, the external projects linked
+ * there, and its code repository configurations.
+ */
+const GRANT_CHECKED = new Set([
+  "ProjectIntegration",
+  "IntegrationProject",
+  "ProjectCodeRepositoryConfig",
+]);
+
+/**
+ * Holds a project's link to a limited connection to the administrator's list:
+ * the project needs a grant, and a linked external project has to be one the
+ * grant names. `rows` are the links as a statement left them; a link that is
+ * switched off is not in use and is left alone.
+ *
+ * A system administrator's own link is the grant: the project joins the
+ * connection's list in the same transaction. The external projects a grant
+ * names are changed only on the integration, so they hold for an
+ * administrator too.
+ */
+async function checkConnectionGrants(
+  gate: ModelApiWriteGate,
+  model: string,
+  rows: Row[],
+  tx: Tx
+): Promise<void> {
+  if (rows.length === 0) return;
+  const isAdmin = gate.actorAccess === ADMIN_ACCESS;
+  const refuse = (message: string) =>
+    rejectModelApiWrite(gate, { code: "CONNECTION_NOT_GRANTED", message });
+
+  if (model === "ProjectCodeRepositoryConfig") {
+    const ids = distinctNumbers(rows.map((row) => row.id));
+    if (isAdmin) {
+      await tx.$queryRawUnsafe(
+        `INSERT INTO "CodeRepositoryGrant" ("repositoryId", "projectId")
+         SELECT DISTINCT c."repositoryId", c."projectId"
+           FROM "ProjectCodeRepositoryConfig" c
+           JOIN "CodeRepository" r ON r.id = c."repositoryId"
+          WHERE c.id = ANY($1::int[]) AND r."limitToProjects"
+         ON CONFLICT DO NOTHING`,
+        ids
+      );
+      return;
+    }
+    const outside = await tx.$queryRawUnsafe<Array<{ id: number }>>(
+      `SELECT c.id FROM "ProjectCodeRepositoryConfig" c
+         JOIN "CodeRepository" r ON r.id = c."repositoryId"
+        WHERE c.id = ANY($1::int[]) AND r."limitToProjects"
+          AND NOT EXISTS (
+            SELECT 1 FROM "CodeRepositoryGrant" g
+             WHERE g."repositoryId" = r.id AND g."projectId" = c."projectId")`,
+      ids
+    );
+    if (outside.length > 0) throw refuse(CODE_REPOSITORY_NOT_GRANTED_MESSAGE);
+    return;
+  }
+
+  const active = rows
+    .filter((row) => row.isActive === true && typeof row.id === "string")
+    .map((row) => row.id as string);
+  if (active.length === 0) return;
+
+  if (model === "ProjectIntegration") {
+    if (isAdmin) {
+      await tx.$queryRawUnsafe(
+        `INSERT INTO "IntegrationGrant" ("integrationId", "projectId")
+         SELECT DISTINCT pi."integrationId", pi."projectId"
+           FROM "ProjectIntegration" pi
+           JOIN "Integration" i ON i.id = pi."integrationId"
+          WHERE pi.id = ANY($1::text[]) AND i."limitToProjects"
+         ON CONFLICT DO NOTHING`,
+        active
+      );
+      return;
+    }
+    const outside = await tx.$queryRawUnsafe<Array<{ id: string }>>(
+      `SELECT pi.id FROM "ProjectIntegration" pi
+         JOIN "Integration" i ON i.id = pi."integrationId"
+        WHERE pi.id = ANY($1::text[]) AND i."limitToProjects"
+          AND NOT EXISTS (
+            SELECT 1 FROM "IntegrationGrant" g
+             WHERE g."integrationId" = i.id AND g."projectId" = pi."projectId")`,
+      active
+    );
+    if (outside.length > 0) throw refuse(INTEGRATION_NOT_GRANTED_MESSAGE);
+    return;
+  }
+
+  const links = await tx.$queryRawUnsafe<
+    Array<{
+      externalProjectId: string;
+      externalProjectKey: string;
+      externalProjectName: string;
+      granted: boolean;
+      externalProjects: string[] | null;
+    }>
+  >(
+    `SELECT ip."externalProjectId", ip."externalProjectKey",
+            ip."externalProjectName",
+            (g."integrationId" IS NOT NULL) AS granted, g."externalProjects"
+       FROM "IntegrationProject" ip
+       JOIN "ProjectIntegration" pi ON pi.id = ip."projectIntegrationId"
+       JOIN "Integration" i ON i.id = pi."integrationId"
+       LEFT JOIN "IntegrationGrant" g
+         ON g."integrationId" = i.id AND g."projectId" = pi."projectId"
+      WHERE ip.id = ANY($1::text[]) AND i."limitToProjects"`,
+    active
+  );
+  for (const link of links) {
+    if (!link.granted) throw refuse(INTEGRATION_NOT_GRANTED_MESSAGE);
+    const covered = externalProjectAllowed(link.externalProjects ?? [], {
+      id: link.externalProjectId,
+      key: link.externalProjectKey,
+      name: link.externalProjectName,
+    });
+    if (!covered) throw refuse(EXTERNAL_PROJECT_NOT_GRANTED_MESSAGE);
+  }
+}
+
 async function reviewFeatureOn(tx: Tx): Promise<boolean> {
   const { REVIEW_FEATURE_FLAG_KEY } =
     await import("~/lib/services/reviewFeatureFlag");
@@ -1268,6 +1401,19 @@ export const writeGatePlugin = definePlugin(schema, {
               rows: ((await loadAfterMutationEntities()) ?? []) as Row[],
               tx: client as unknown as Tx,
             });
+          }
+          return;
+        }
+        if (GRANT_CHECKED.has(model)) {
+          const frame = getModelApiWriteGate();
+          if (!frame) return;
+          if (action !== "delete") {
+            await checkConnectionGrants(
+              frame,
+              model,
+              ((await loadAfterMutationEntities()) ?? []) as Row[],
+              client as unknown as Tx
+            );
           }
           return;
         }

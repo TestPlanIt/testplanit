@@ -1,5 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+const { mockRepositoryGranted } = vi.hoisted(() => ({
+  mockRepositoryGranted: vi.fn().mockResolvedValue(true),
+}));
+// The project is on the repository's list unless a test says otherwise.
+vi.mock("~/lib/services/connectionGrants", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~/lib/services/connectionGrants")>()),
+  codeRepositoryGranted: mockRepositoryGranted,
+}));
+
 vi.mock("@/lib/db", () => ({
   baseDb: {
     codeRepository: {
@@ -90,6 +99,16 @@ describe("loadRepoConfigForUser", () => {
     (getEnhancedDb as any).mockResolvedValue(db);
 
     await expect(loadRepoConfigForUser(session, 11)).resolves.toBeNull();
+    expect(baseDb.codeRepository.findUnique).not.toHaveBeenCalled();
+    expect(createGitRepoAdapter).not.toHaveBeenCalled();
+  });
+
+  it("returns null when the repository is limited to other projects, before any credential is read", async () => {
+    (getEnhancedDb as any).mockResolvedValue(makeEnhancedDb(configRow));
+    mockRepositoryGranted.mockResolvedValueOnce(false);
+
+    await expect(loadRepoConfigForUser(session, 11)).resolves.toBeNull();
+    expect(mockRepositoryGranted).toHaveBeenCalledWith(baseDb, 22, 4);
     expect(baseDb.codeRepository.findUnique).not.toHaveBeenCalled();
     expect(createGitRepoAdapter).not.toHaveBeenCalled();
   });

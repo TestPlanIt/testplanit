@@ -38,6 +38,10 @@ import { toast } from "sonner";
 import * as z from "zod/v4";
 import { CodeRepositoryConfigForm } from "./CodeRepositoryConfigForm";
 import { apiFetch } from "~/lib/basePath";
+import {
+  ConnectionProjectAccessField,
+  useConnectionProjectAccess,
+} from "../ConnectionProjectAccess";
 
 const PROVIDERS = [
   { value: "GITHUB", label: "GitHub" },
@@ -117,6 +121,15 @@ export function CodeRepositoryModal({
     success: boolean;
     error?: string;
   } | null>(null);
+
+  // Which projects may use the connection. Stored through its own route,
+  // after the connection itself is saved.
+  const tAccess = useTranslations("admin.connectionAccess");
+  const projectAccess = useConnectionProjectAccess(
+    "codeRepository",
+    repository?.id,
+    true
+  );
 
   const { mutateAsync: upsertRepository } =
     useClientQueries(schema).codeRepository.useUpsert();
@@ -200,6 +213,7 @@ export function CodeRepositoryModal({
 
   const onSubmit = async (values: FormData) => {
     try {
+      let savedId: number | undefined = repository?.id;
       if (repository) {
         // Map isActive → status, preserving ERROR state if admin sets active
         const newStatus = values.isActive ? "ACTIVE" : "INACTIVE";
@@ -216,7 +230,7 @@ export function CodeRepositoryModal({
           },
         });
       } else {
-        await upsertRepository({
+        const created = await upsertRepository({
           where: { name: values.name },
           create: {
             name: values.name,
@@ -232,6 +246,13 @@ export function CodeRepositoryModal({
             isDeleted: false,
           },
         });
+        savedId = (created as { id?: number } | undefined)?.id;
+      }
+      if (
+        typeof savedId === "number" &&
+        !(await projectAccess.save(savedId).catch(() => false))
+      ) {
+        toast.error(tAccess("saveFailed"));
       }
       toast.success(
         repository ? t("repositoryUpdated") : t("repositoryCreated")
@@ -245,7 +266,7 @@ export function CodeRepositoryModal({
 
   return (
     <Dialog open onOpenChange={onClose}>
-      <DialogContent className="max-w-2xl">
+      <DialogContent className="max-w-2xl lg:max-w-5xl">
         <DialogHeader>
           <DialogTitle>
             {repository ? t("editTitle") : t("addTitle")}
@@ -257,83 +278,105 @@ export function CodeRepositoryModal({
             onSubmit={form.handleSubmit(onSubmit as any)}
             className="space-y-4"
           >
-            <FormField
-              control={form.control as any}
-              name="name"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel className="flex items-center">
-                    {tCommon("name")}
-                    <sup>
-                      <Asterisk className="h-3 w-3 text-destructive" />
-                    </sup>
-                    <HelpPopover helpKey="codeRepository.name" />
-                  </FormLabel>
-                  <FormControl>
-                    <Input {...field} placeholder={t("namePlaceholder")} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-
-            {!repository && (
-              <FormField
-                control={form.control as any}
-                name="provider"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="flex items-center">
-                      {tCommon("fields.provider")}
-                      <sup>
-                        <Asterisk className="h-3 w-3 text-destructive" />
-                      </sup>
-                      <HelpPopover helpKey="codeRepository.provider" />
-                    </FormLabel>
-                    <Select value={field.value} onValueChange={field.onChange}>
+            {/* The connection on the left, who can use it on the right. */}
+            <div className="grid gap-6 lg:grid-cols-2 lg:gap-8">
+              <div className="min-w-0 space-y-4">
+                <FormField
+                  control={form.control as any}
+                  name="name"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="flex items-center">
+                        {tCommon("name")}
+                        <sup>
+                          <Asterisk className="h-3 w-3 text-destructive" />
+                        </sup>
+                        <HelpPopover helpKey="codeRepository.name" />
+                      </FormLabel>
                       <FormControl>
-                        <SelectTrigger>
-                          <SelectValue placeholder={t("selectProvider")} />
-                        </SelectTrigger>
+                        <Input {...field} placeholder={t("namePlaceholder")} />
                       </FormControl>
-                      <SelectContent>
-                        {PROVIDERS.map((p) => (
-                          <SelectItem key={p.value} value={p.value}>
-                            {p.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            )}
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
 
-            <CodeRepositoryConfigForm
-              editing={!!repository}
-              provider={selectedProvider}
-              form={form}
-            />
-
-            {repository && (
-              <FormField
-                control={form.control as any}
-                name="isActive"
-                render={({ field }) => (
-                  <FormItem className="flex flex-row items-center space-y-0 space-x-3">
-                    <FormControl>
-                      <Switch
-                        checked={field.value}
-                        onCheckedChange={field.onChange}
-                      />
-                    </FormControl>
-                    <FormLabel>{tCommon("fields.isActive")}</FormLabel>
-                    <FormMessage />
-                  </FormItem>
+                {!repository && (
+                  <FormField
+                    control={form.control as any}
+                    name="provider"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="flex items-center">
+                          {tCommon("fields.provider")}
+                          <sup>
+                            <Asterisk className="h-3 w-3 text-destructive" />
+                          </sup>
+                          <HelpPopover helpKey="codeRepository.provider" />
+                        </FormLabel>
+                        <Select
+                          value={field.value}
+                          onValueChange={field.onChange}
+                        >
+                          <FormControl>
+                            <SelectTrigger>
+                              <SelectValue placeholder={t("selectProvider")} />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {PROVIDERS.map((p) => (
+                              <SelectItem key={p.value} value={p.value}>
+                                {p.label}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
                 )}
-              />
-            )}
+
+                <CodeRepositoryConfigForm
+                  editing={!!repository}
+                  provider={selectedProvider}
+                  form={form}
+                />
+
+                {repository && (
+                  <FormField
+                    control={form.control as any}
+                    name="isActive"
+                    render={({ field }) => (
+                      <FormItem className="flex flex-row items-center space-y-0 space-x-3">
+                        <FormControl>
+                          <Switch
+                            checked={field.value}
+                            onCheckedChange={field.onChange}
+                          />
+                        </FormControl>
+                        <FormLabel>{tCommon("fields.isActive")}</FormLabel>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                )}
+              </div>
+              <div
+                className="min-w-0 lg:border-s lg:ps-8"
+                data-testid="repository-project-access-column"
+              >
+                <ConnectionProjectAccessField
+                  kind="codeRepository"
+                  value={projectAccess.value}
+                  onChange={projectAccess.setValue}
+                  impact={projectAccess.impact}
+                  disabled={
+                    form.formState.isSubmitting || projectAccess.isLoading
+                  }
+                />
+              </div>
+            </div>
 
             <div className="flex items-center gap-3">
               <Button

@@ -1,6 +1,10 @@
 import { baseDb } from "@/lib/db";
 import { resolveStoredCredentials } from "~/lib/integrations/credentials";
 import {
+  CODE_REPOSITORY_NOT_GRANTED_MESSAGE,
+  codeRepositoryGranted,
+} from "~/lib/services/connectionGrants";
+import {
   createGitRepoAdapter,
   type GitRepoAdapter,
 } from "~/lib/integrations/adapters/GitRepoAdapter";
@@ -270,6 +274,15 @@ export class CodeContextService {
 
     if (!config) {
       throw new Error("Project code repository config not found");
+    }
+    if (
+      !(await codeRepositoryGranted(
+        baseDb,
+        config.repositoryId,
+        config.projectId
+      ))
+    ) {
+      throw new Error(CODE_REPOSITORY_NOT_GRANTED_MESSAGE);
     }
 
     const credentials = await resolveStoredCredentials(

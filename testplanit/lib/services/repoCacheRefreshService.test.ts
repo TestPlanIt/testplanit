@@ -1,5 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+const { mockRepositoryGranted } = vi.hoisted(() => ({
+  mockRepositoryGranted: vi.fn().mockResolvedValue(true),
+}));
+// The project is on the repository's list unless a test says otherwise.
+vi.mock("./connectionGrants", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./connectionGrants")>()),
+  codeRepositoryGranted: mockRepositoryGranted,
+}));
+
 vi.mock("~/lib/integrations/adapters/GitRepoAdapter", () => ({
   createGitRepoAdapter: vi.fn(),
 }));

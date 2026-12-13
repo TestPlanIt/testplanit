@@ -601,6 +601,8 @@ export function CreateProjectWizard({
         );
       }
       if (plan.integrationId !== null) {
+        // Linking an integration that is limited to selected projects puts
+        // this project on its list; the server does that with the link.
         setup.push(
           createProjectIntegration({
             data: {
