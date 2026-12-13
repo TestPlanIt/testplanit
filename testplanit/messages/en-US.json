@@ -6336,7 +6336,7 @@
       "delete": {
         "title": "Delete Role",
         "confirmMessage": "Are you sure you want to delete the {name} role?",
-        "warning": "This action cannot be undone. Users with this role will be assigned to the default role.",
+        "inUseWarning": "This role is still assigned to users, groups or projects. Everything assigned to it will be moved to the role you choose.",
         "errors": {
           "defaultNotFound": "Cannot delete default role"
         }

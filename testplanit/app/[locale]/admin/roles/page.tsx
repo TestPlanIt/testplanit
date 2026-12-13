@@ -52,6 +52,18 @@ function RoleList() {
         : { name: "asc" },
       include: {
         users: true,
+        groupProjectPermissions: {
+          where: { project: { isDeleted: false } },
+          select: { groupId: true, projectId: true },
+        },
+        userProjectPermissions: {
+          where: { project: { isDeleted: false } },
+          select: { projectId: true },
+        },
+        defaultForProjects: {
+          where: { isDeleted: false },
+          select: { id: true },
+        },
       },
       where: {
         AND: [

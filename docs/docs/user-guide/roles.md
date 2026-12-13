@@ -18,7 +18,9 @@ The Roles page displays a table listing all defined roles (excluding those marke
 - **Columns**: The table includes columns for:
   - **Name**: The name of the Role.
   - **Default**: A switch indicating if this is the default Role assigned to new users. Only one role can be the default.
-  - **Users**: The users who hold this Role.
+  - **Users**: The users who hold this Role as their global role.
+  - **Groups**: The groups that hold this Role in a project.
+  - **Projects**: The projects that use this Role, as their default role or as the role of a user or a group in the project.
   - **Actions**: Buttons to **Edit** or **Delete** the Role. (The default role cannot be deleted).
 
 ## Adding a New Role
@@ -42,7 +44,14 @@ The Roles page displays a table listing all defined roles (excluding those marke
 
 ## Deleting a Role
 
-Deleting a role marks it as inactive. Users currently assigned to the deleted role will be automatically reassigned to the **Default** Role.
+Deleting a role marks it as inactive. A role that is still assigned cannot be deleted without choosing the role that takes its place. Everything assigned to the deleted role moves to the role you choose:
+
+- users who have it as their global role
+- users and groups who have it as their role in a project
+- projects that use it as their default role
+- open review requests assigned to it
+
+A role that is not assigned anywhere is deleted without this choice.
 
 :::warning Important
 You cannot delete the **Default** Role. To delete the current default, you must first designate another role as the default.
@@ -50,7 +59,7 @@ You cannot delete the **Default** Role. To delete the current default, you must 
 
 1. Locate the Role you wish to remove in the table.
 2. Click the **Delete** icon in the **Actions** column. The button will be disabled if the role is the default.
-3. A confirmation dialog will appear, warning that users will be reassigned to the default role.
+3. A confirmation dialog will appear. If the role is still assigned, the dialog shows a warning and a list of the other roles: select the role that takes its place.
 4. Click **Confirm Delete** to confirm.
 
 # Roles

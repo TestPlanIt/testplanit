@@ -8,6 +8,7 @@ import { expect, test } from "../../../fixtures";
  * - Create a new role
  * - Edit a role name
  * - Delete a role
+ * - Delete an assigned role, moving its assignments to another role
  * - Toggle default role
  * - Edit role permissions (canAddEdit, canDelete, canClose)
  */
@@ -231,6 +232,114 @@ test.describe("Role Management", () => {
           },
         });
       }
+    }
+  });
+
+  test("Deleting an assigned role moves its assignments to the chosen role", async ({
+    page,
+    api,
+  }) => {
+    const stamp = Date.now();
+    const doomedName = `Assigned Role ${stamp}`;
+    const replacementName = `Replacement Role ${stamp}`;
+    let doomedId: number | undefined;
+    let replacementId: number | undefined;
+    let userId: string | undefined;
+    let projectId: number | undefined;
+
+    const softDeleteRole = (id: number) =>
+      page.request.patch(`/api/model/roles/update`, {
+        data: { where: { id }, data: { isDeleted: true } },
+      });
+    const read = async (model: string, args: unknown) => {
+      const response = await page.request.get(
+        `/api/model/${model}/findFirst?q=${encodeURIComponent(
+          JSON.stringify(args)
+        )}`
+      );
+      expect(response.ok()).toBeTruthy();
+      return (await response.json()).data;
+    };
+
+    try {
+      doomedId = await api.createRole(doomedName);
+      replacementId = await api.createRole(replacementName);
+      projectId = await api.createProject(`Role Delete Project ${stamp}`);
+      userId = (
+        await api.createUser({
+          name: `Role Delete User ${stamp}`,
+          email: `role-delete-${stamp}@example.com`,
+          password: "Password123!",
+          roleId: doomedId,
+        })
+      ).data.id;
+      await api.giveUserProjectAccess({
+        userId,
+        projectId,
+        accessType: "SPECIFIC_ROLE",
+        roleId: doomedId,
+      });
+
+      await page.goto("/en-US/admin/roles");
+      await page.waitForLoadState("networkidle");
+
+      const roleRow = page.getByRole("row").filter({ hasText: doomedName });
+      await expect(roleRow).toBeVisible({ timeout: 10000 });
+      await roleRow
+        .getByRole("cell")
+        .last()
+        .locator("button[class*='destructive']")
+        .first()
+        .click();
+
+      const alertDialog = page.locator('[role="alertdialog"]');
+      await expect(alertDialog).toBeVisible({ timeout: 5000 });
+      await expect(
+        alertDialog.getByTestId("role-delete-in-use-warning")
+      ).toBeVisible({ timeout: 10000 });
+
+      // An assigned role is not deleted until a replacement is chosen.
+      const confirm = alertDialog.getByTestId("role-delete-confirm");
+      await expect(confirm).toBeDisabled();
+
+      await alertDialog.getByTestId("role-delete-replacement").click();
+      const options = page.getByRole("option");
+      // The role being deleted is not offered as its own replacement.
+      await expect(options.filter({ hasText: doomedName })).toHaveCount(0);
+      await options.filter({ hasText: replacementName }).click();
+
+      await expect(confirm).toBeEnabled();
+      await confirm.click();
+      await expect(alertDialog).not.toBeVisible({ timeout: 10000 });
+
+      await expect(roleRow).toHaveCount(0, { timeout: 10000 });
+
+      const role = await read("roles", {
+        where: { id: doomedId },
+        select: { isDeleted: true },
+      });
+      expect(role.isDeleted).toBe(true);
+      doomedId = undefined;
+
+      const user = await read("user", {
+        where: { id: userId },
+        select: { roleId: true },
+      });
+      expect(user.roleId).toBe(replacementId);
+
+      const grant = await read("userProjectPermission", {
+        where: { userId, projectId },
+        select: { roleId: true, accessType: true },
+      });
+      expect(grant).toEqual({
+        roleId: replacementId,
+        accessType: "SPECIFIC_ROLE",
+      });
+    } finally {
+      if (userId) await api.deleteUser(userId);
+      if (projectId) await api.deleteProject(projectId);
+      if (doomedId) await softDeleteRole(doomedId);
+      if (replacementId) await softDeleteRole(replacementId);
     }
   });
 

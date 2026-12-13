@@ -5,6 +5,8 @@ import { ColumnDef } from "@/components/tables/tableFeatures";
 import { SquarePen, Trash } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useMemo } from "react";
+import { GroupListDisplay } from "~/components/tables/GroupListDisplay";
+import { ProjectListDisplay } from "~/components/tables/ProjectListDisplay";
 import { RoleNameCell } from "~/components/tables/RoleNameCell";
 import { UserListDisplay } from "~/components/tables/UserListDisplay";
 
@@ -14,6 +16,25 @@ export interface ExtendedRoles extends Roles {
     id: string;
     image: string;
   }[];
+  /** Groups that hold the role in a project. */
+  groupProjectPermissions: { groupId: number; projectId: number }[];
+  /** Users that hold the role in a project. */
+  userProjectPermissions: { projectId: number }[];
+  /** Projects whose default role it is. */
+  defaultForProjects: { id: number }[];
+}
+
+/**
+ * The projects a role is used in: as the default role, or as the role of a
+ * user or a group there.
+ */
+export function roleProjects(role: ExtendedRoles): { projectId: number }[] {
+  const ids = new Set<number>([
+    ...role.defaultForProjects.map((project) => project.id),
+    ...role.userProjectPermissions.map((grant) => grant.projectId),
+    ...role.groupProjectPermissions.map((grant) => grant.projectId),
+  ]);
+  return Array.from(ids, (projectId) => ({ projectId }));
 }
 
 export const useColumns = (
@@ -63,6 +84,26 @@ export const useColumns = (
         size: 75,
         cell: ({ row }) => (
           <UserListDisplay filter={{ roleId: row.original.id }} />
+        ),
+      },
+      {
+        id: "assignedGroups",
+        header: tCommon("fields.groups"),
+        enableSorting: false,
+        enableResizing: true,
+        size: 110,
+        cell: ({ row }) => (
+          <GroupListDisplay groups={row.original.groupProjectPermissions} />
+        ),
+      },
+      {
+        id: "assignedProjects",
+        header: tCommon("fields.projects"),
+        enableSorting: false,
+        enableResizing: true,
+        size: 110,
+        cell: ({ row }) => (
+          <ProjectListDisplay projects={roleProjects(row.original)} />
         ),
       },
       {
