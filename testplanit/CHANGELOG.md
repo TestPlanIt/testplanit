@@ -1,3 +1,11 @@
+## [1.3.0-beta.45](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.44...v1.3.0-beta.45) (2026-12-13)
+
+### Bug Fixes
+
+* **permissions:** hold restricted test case fields on every write path ([961d7a0](https://github.com/TestPlanIt/testplanit/commit/961d7a0095af5e9d624c2686f9fa052f364de35c))
+* **roles:** move a deleted role's assignments to a role the administrator chooses ([6ac2a42](https://github.com/TestPlanIt/testplanit/commit/6ac2a4226a955ef93b210d02ef3c73ece93d3ed6))
+* **trash:** restore only what a delete removed, and refuse un-deletes through the API ([f8f327a](https://github.com/TestPlanIt/testplanit/commit/f8f327a1b933cc95ccfbfd705807ceed1babcd5c))
+
 ## [1.3.0-beta.44](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.43...v1.3.0-beta.44) (2026-12-11)
 
 ### Features
