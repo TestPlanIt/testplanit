@@ -1,3 +1,9 @@
+## [1.3.0-beta.47](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.46...v1.3.0-beta.47) (2026-12-13)
+
+### Features
+
+* **issues:** save a failed result and report an issue from it ([#800](https://github.com/TestPlanIt/testplanit/issues/800)) ([22cd9db](https://github.com/TestPlanIt/testplanit/commit/22cd9dbddb6be19b788da2a35fedb15aa42d25db))
+
 ## [1.3.0-beta.46](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.45...v1.3.0-beta.46) (2026-12-13)
 
 ### Features
