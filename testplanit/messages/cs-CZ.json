@@ -4448,6 +4448,14 @@
     }
   },
   "runs": {
+    "resultIssue": {
+      "title": "{status}: {caseName}",
+      "lead": "{caseName} byl/byla zaznamenán/a jako {status} v testovacím běhu {runName}.",
+      "linkLabel": "Zobrazit testovací běh v TestPlanIt",
+      "saveAndReport": "Uložit a nahlásit problém",
+      "moreSaveActions": "Více možností uložení",
+      "prefillFailed": "Výsledek byl uložen, ale formulář pro hlášení problému se z něj nepodařilo vyplnit. Problém můžete stále nahlásit z výsledku."
+    },
     "bulk": {
       "completeTitle": "Dokončit {count, plural, one {# testovací běh} few {# testovací běhy} many {# testovacího běhu} other {# testovacích běhů}}",
       "completeDescription": "Opravdu chcete dokončit {count, plural, one {tento testovací běh} other {tyto testovací běhy}}?",
@@ -7777,7 +7785,7 @@
     "createIssueDescription": "Vytvořit nový problém",
     "createIssueDescriptionWithIntegration": "Vytvořit nový problém pomocí {provider}",
     "createIssueDescriptionSimpleUrl": "Vytvořit nový interní problém (integrace jednoduché URL)",
-    "iterationContextHint": "Tělo je automaticky vyplněno hodnotami parametrů iterace a přímým odkazem. Před vytvořením jej dle potřeby upravte.",
+    "iterationContextHint": "Vyplněno z testovacího běhu. Upravte podle potřeby před vytvořením.",
     "created": "Problém vytvořen",
     "createdInExternal": "Problém vytvořen v {provider}",
     "createdReporterRejected": "Jira by vás neakceptovala jako reportéra, takže je tento problém hlášen účtem, který vlastní token API integrace. Správce TestPlanIt vám může sdělit důvod v nastavení integrace Jira.",

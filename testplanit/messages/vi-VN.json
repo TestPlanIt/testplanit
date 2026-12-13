@@ -4448,6 +4448,14 @@
     }
   },
   "runs": {
+    "resultIssue": {
+      "title": "{status}: {caseName}",
+      "lead": "{caseName} được ghi nhận là {status} trong lần chạy kiểm tra {runName}.",
+      "linkLabel": "Xem lần chạy kiểm tra trong TestPlanIt",
+      "saveAndReport": "Lưu và Báo cáo Sự cố",
+      "moreSaveActions": "Thêm hành động lưu",
+      "prefillFailed": "Kết quả đã được lưu, nhưng biểu mẫu sự cố không thể được điền từ nó. Bạn vẫn có thể báo cáo sự cố từ kết quả."
+    },
     "bulk": {
       "completeTitle": "Hoàn thành {count, plural, other {# Lần chạy thử nghiệm}}",
       "completeDescription": "Bạn có chắc chắn muốn hoàn thành {count, plural, other {các lần chạy thử nghiệm này}} không?",
@@ -7777,7 +7785,7 @@
     "createIssueDescription": "Tạo một vấn đề mới",
     "createIssueDescriptionWithIntegration": "Tạo sự cố mới bằng cách sử dụng {provider}",
     "createIssueDescriptionSimpleUrl": "Tạo một vấn đề nội bộ mới (Tích hợp URL đơn giản)",
-    "iterationContextHint": "Phần thân được tự động điền các giá trị tham số lặp và liên kết sâu. Chỉnh sửa nếu cần trước khi tạo.",
+    "iterationContextHint": "Được điền từ lần chạy kiểm tra. Chỉnh sửa nếu cần trước khi tạo.",
     "created": "Sự cố đã được tạo",
     "createdInExternal": "Sự cố được tạo trong {provider}",
     "createdReporterRejected": "Jira sẽ không chấp nhận bạn là người báo cáo, do đó vấn đề này được báo cáo bởi tài khoản sở hữu token API của tích hợp. Quản trị viên TestPlanIt của bạn có thể xem lý do tại sao trong cài đặt tích hợp Jira.",

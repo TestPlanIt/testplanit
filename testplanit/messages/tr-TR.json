@@ -4448,6 +4448,14 @@
     }
   },
   "runs": {
+    "resultIssue": {
+      "title": "{status}: {caseName}",
+      "lead": "{caseName} test çalıştırmasında {status} olarak kaydedildi {runName}.",
+      "linkLabel": "Test çalıştırmasını TestPlanIt'te görüntüle",
+      "saveAndReport": "Kaydet ve Sorunu Bildir",
+      "moreSaveActions": "Daha fazla kaydetme seçeneği",
+      "prefillFailed": "Sonuç kaydedildi, ancak sorun formu ondan doldurulamamıştır. Yine de sonuçtan sorunu bildirebilirsiniz."
+    },
     "bulk": {
       "completeTitle": "{count, plural, one {# Test Çalıştırmasını Tamamla} other {# Test Çalıştırmasını Tamamla}}",
       "completeDescription": "Bu {count, plural, one {test çalıştırmasını} other {test çalıştırmalarını}} tamamlamak istediğinizden emin misiniz?",
@@ -7777,7 +7785,7 @@
     "createIssueDescription": "Yeni bir sorun oluşturun",
     "createIssueDescriptionWithIntegration": "{provider} kullanarak yeni bir sorun oluşturun",
     "createIssueDescriptionSimpleUrl": "Yeni bir dahili sorun oluşturun (Basit URL entegrasyonu)",
-    "iterationContextHint": "Gövde, yineleme parametre değerleri ve derin bağlantı ile otomatik olarak doldurulur. Oluşturmadan önce gerektiği gibi düzenleyin.",
+    "iterationContextHint": "Test çalıştırmasından dolduruldu. Oluşturmadan önce gerektiği gibi düzenleyin.",
     "created": "Sorun Oluşturuldu",
     "createdInExternal": "{provider} tarihinde sorun oluşturuldu.",
     "createdReporterRejected": "Jira sizi muhabir olarak kabul etmedi; bu nedenle bu sorun, entegrasyonun API tokeninin sahibi olan hesap tarafından bildirilmiştir. TestPlanIt yöneticiniz, Jira entegrasyonu ayarlarında nedenini görebilir.",

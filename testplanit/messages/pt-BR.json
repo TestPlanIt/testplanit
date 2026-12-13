@@ -4448,6 +4448,14 @@
     }
   },
   "runs": {
+    "resultIssue": {
+      "title": "{status}: {caseName}",
+      "lead": "{caseName} foi registrado como {status} na execução de teste {runName}.",
+      "linkLabel": "Visualizar a execução de teste no TestPlanIt",
+      "saveAndReport": "Salvar e Reportar Problema",
+      "moreSaveActions": "Mais ações de salvamento",
+      "prefillFailed": "O resultado foi salvo, mas o formulário de problema não pôde ser preenchido a partir dele. Você ainda pode reportar o problema a partir do resultado."
+    },
     "bulk": {
       "completeTitle": "Concluir {count, plural, one {# Execução de teste} other {# Execuções de teste}}",
       "completeDescription": "Tem certeza de que deseja concluir {count, plural, one {esta execução de teste} other {estas execuções de teste}}?",
@@ -7777,7 +7785,7 @@
     "createIssueDescription": "Criar uma nova solicitação",
     "createIssueDescriptionWithIntegration": "Crie um novo problema usando {provider}",
     "createIssueDescriptionSimpleUrl": "Criar uma nova solicitação interna (Integração simples de URL)",
-    "iterationContextHint": "O corpo do código é preenchido automaticamente com os valores dos parâmetros de iteração e um link direto. Edite conforme necessário antes de criar.",
+    "iterationContextHint": "Preenchido a partir da execução de teste. Edite conforme necessário antes de criar.",
     "created": "Problema criado",
     "createdInExternal": "Problema criado em {provider}",
     "createdReporterRejected": "O Jira não o aceitaria como relator, portanto este problema é relatado pela conta que possui o token de API da integração. Seu administrador do TestPlanIt pode ver o motivo nas configurações de integração do Jira.",

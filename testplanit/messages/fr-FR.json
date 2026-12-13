@@ -4448,6 +4448,14 @@
     }
   },
   "runs": {
+    "resultIssue": {
+      "title": "{status} : {caseName}",
+      "lead": "{caseName} a été enregistré(e) comme {status} dans la série de tests {runName}.",
+      "linkLabel": "Afficher la série de tests dans TestPlanIt",
+      "saveAndReport": "Enregistrer et signaler un problème",
+      "moreSaveActions": "Plus d'options d'enregistrement",
+      "prefillFailed": "Le résultat a été enregistré, mais le formulaire de problème n'a pas pu être rempli à partir de celui-ci. Vous pouvez toujours signaler le problème à partir du résultat."
+    },
     "bulk": {
       "completeTitle": "Terminer {count, plural, one {# Exécution de test} other {# Exécutions de test}}",
       "completeDescription": "Êtes-vous sûr de vouloir terminer {count, plural, one {cette exécution de test} other {ces exécutions de test}} ?",
@@ -7777,7 +7785,7 @@
     "createIssueDescription": "Créer un nouveau problème",
     "createIssueDescriptionWithIntegration": "Créez un nouveau problème en utilisant {provider}",
     "createIssueDescriptionSimpleUrl": "Créer un nouveau ticket interne (Intégration d'URL simple)",
-    "iterationContextHint": "Le corps du texte est automatiquement rempli avec les valeurs des paramètres d'itération et le lien profond. Modifiez-le si nécessaire avant la création.",
+    "iterationContextHint": "Rempli à partir de la série de tests. Modifiez au besoin avant de créer.",
     "created": "Problème créé",
     "createdInExternal": "Problème créé dans {provider}",
     "createdReporterRejected": "Jira ne vous accepterait pas comme signataire, ce problème est donc signalé par le compte propriétaire du jeton API de l'intégration. Votre administrateur TestPlanIt peut voir la raison dans les paramètres d'intégration Jira.",

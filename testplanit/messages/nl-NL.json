@@ -4448,6 +4448,14 @@
     }
   },
   "runs": {
+    "resultIssue": {
+      "title": "{status}: {caseName}",
+      "lead": "{caseName} is vastgelegd als {status} in testronde {runName}.",
+      "linkLabel": "Bekijk de testronde in TestPlanIt",
+      "saveAndReport": "Opslaan en probleem rapporteren",
+      "moreSaveActions": "Meer opslagacties",
+      "prefillFailed": "Het resultaat is opgeslagen, maar het formulier voor de probleem kon niet worden ingevuld. U kunt het probleem nog steeds rapporteren vanuit het resultaat."
+    },
     "bulk": {
       "completeTitle": "Voltooi {count, plural, one {# Testrun} other {# Testruns}}",
       "completeDescription": "Weet u zeker dat u {count, plural, one {deze testrun} other {deze testruns}} wilt voltooien?",
@@ -7777,7 +7785,7 @@
     "createIssueDescription": "Een nieuw probleem maken",
     "createIssueDescriptionWithIntegration": "Maak een nieuw probleem met {provider}",
     "createIssueDescriptionSimpleUrl": "Een nieuw intern probleem aanmaken (eenvoudige URL-integratie)",
-    "iterationContextHint": "De body wordt automatisch ingevuld met iteratieparameterwaarden en een deep link. Bewerk deze naar behoefte voordat u de body aanmaakt.",
+    "iterationContextHint": "Ingevuld vanuit de testronde. Bewerk indien nodig voordat u deze maakt.",
     "created": "Probleem gecreëerd",
     "createdInExternal": "Probleem gecreëerd in {provider}",
     "createdReporterRejected": "Jira zou u niet accepteren als rapporteerder, dus dit probleem wordt gerapporteerd door het account dat eigenaar is van de API-token van de integratie. Uw TestPlanIt-beheerder kan zien waarom in de Jira-integratie-instellingen.",

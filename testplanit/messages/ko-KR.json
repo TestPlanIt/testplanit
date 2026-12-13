@@ -4448,6 +4448,14 @@
     }
   },
   "runs": {
+    "resultIssue": {
+      "title": "{status}: {caseName}",
+      "lead": "{caseName}은(는) 테스트 실행 {runName}에서 {status}로 기록되었습니다.",
+      "linkLabel": "TestPlanIt에서 테스트 실행 보기",
+      "saveAndReport": "저장 및 문제 보고",
+      "moreSaveActions": "추가 저장 옵션",
+      "prefillFailed": "결과는 저장되었지만 문제 양식을 채울 수 없습니다. 결과에서 문제를 보고할 수 있습니다."
+    },
     "bulk": {
       "completeTitle": "{count, plural, other {# 테스트 실행}} 완료",
       "completeDescription": "{count, plural, other {선택한 테스트 실행}}을 완료하시겠습니까?",
@@ -7777,7 +7785,7 @@
     "createIssueDescription": "새로운 이슈를 생성하세요",
     "createIssueDescriptionWithIntegration": "{provider}를 사용하여 새 이슈를 생성하세요.",
     "createIssueDescriptionSimpleUrl": "새로운 내부 이슈 생성 (간단한 URL 통합)",
-    "iterationContextHint": "본문에는 반복 매개변수 값과 딥 링크가 자동으로 채워집니다. 생성하기 전에 필요에 따라 편집하세요.",
+    "iterationContextHint": "테스트 실행에서 채워졌습니다. 작성하기 전에 필요에 따라 편집하십시오.",
     "created": "문제 발생",
     "createdInExternal": "이슈가 {provider}에 생성되었습니다.",
     "createdReporterRejected": "Jira가 귀하를 보고자로 허용하지 않았으므로 이 문제는 통합의 API 토큰을 소유한 계정에 의해 보고됩니다. TestPlanIt 관리자는 Jira 통합 설정에서 이유를 확인할 수 있습니다.",

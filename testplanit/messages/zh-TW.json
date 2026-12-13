@@ -4448,6 +4448,14 @@
     }
   },
   "runs": {
+    "resultIssue": {
+      "title": "{status}：{caseName}",
+      "lead": "{caseName} 在測試執行 {runName} 中被記錄為 {status}。",
+      "linkLabel": "在 TestPlanIt 中查看測試執行",
+      "saveAndReport": "保存並報告問題",
+      "moreSaveActions": "更多保存選項",
+      "prefillFailed": "結果已保存，但無法從中填充問題表單。您仍可以從結果中報告問題。"
+    },
     "bulk": {
       "completeTitle": "完成 {count, plural, other {# 個測試運行}}",
       "completeDescription": "您確定要完成 {count, plural, other {這些測試運行}} 嗎？",
@@ -7777,7 +7785,7 @@
     "createIssueDescription": "建立新問題",
     "createIssueDescriptionWithIntegration": "使用 {provider} 建立新問題",
     "createIssueDescriptionSimpleUrl": "建立新的內部問題（簡單 URL 整合）",
-    "iterationContextHint": "正文會自動填入迭代參數值和深度連結。建立前可依需求進行編輯。",
+    "iterationContextHint": "從測試執行中填充。建立前根據需要編輯。",
     "created": "問題已建立",
     "createdInExternal": "問題創建於 {provider}",
     "createdReporterRejected": "Jira無法接受您作為報告者，因此此問題由擁有整合API令牌的帳戶報告。您的TestPlanIt管理員可以在Jira整合設定中查看原因。",

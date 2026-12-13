@@ -4448,6 +4448,14 @@
     }
   },
   "runs": {
+    "resultIssue": {
+      "title": "{status}: {caseName}",
+      "lead": "{caseName}はテスト実行{runName}で{status}として記録されました。",
+      "linkLabel": "TestPlanItでテスト実行を表示",
+      "saveAndReport": "保存してIssueを報告",
+      "moreSaveActions": "その他の保存アクション",
+      "prefillFailed": "結果は保存されましたが、Issue フォームにそこから入力できませんでした。結果からIssueを報告することができます。"
+    },
     "bulk": {
       "completeTitle": "{count, plural, other {# 件のテスト実行}}を完了",
       "completeDescription": "{count, plural, other {これらのテスト実行を完了してもよろしいですか？}}",
@@ -7777,7 +7785,7 @@
     "createIssueDescription": "新しい問題を作成する",
     "createIssueDescriptionWithIntegration": "{provider}を使用して新しい問題を作成します",
     "createIssueDescriptionSimpleUrl": "新しい内部問題を作成する（シンプル URL 統合）",
-    "iterationContextHint": "本文には反復パラメータ値とディープリンクが自動入力されています。作成前に必要に応じて編集してください。",
+    "iterationContextHint": "テスト実行から入力されました。作成する前に必要に応じて編集してください。",
     "created": "問題が作成されました",
     "createdInExternal": "{provider}で問題が作成されました",
     "createdReporterRejected": "Jiraはあなたをレポーターとして受け入れることができなかったため、このイシューは統合のAPIトークンを所有するアカウントによって報告されています。TestPlanIt管理者はJira統合設定でその理由を確認できます。",

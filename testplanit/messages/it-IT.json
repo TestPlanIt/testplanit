@@ -4448,6 +4448,14 @@
     }
   },
   "runs": {
+    "resultIssue": {
+      "title": "{status}: {caseName}",
+      "lead": "{caseName} è stato registrato come {status} nell'esecuzione dei test {runName}.",
+      "linkLabel": "Visualizza l'esecuzione dei test in TestPlanIt",
+      "saveAndReport": "Salva e Segnala Problema",
+      "moreSaveActions": "Altre azioni di salvataggio",
+      "prefillFailed": "Il risultato è stato salvato, ma il modulo del problema non potrebbe essere compilato da esso. Puoi comunque segnalare il problema dal risultato."
+    },
     "bulk": {
       "completeTitle": "Completa {count, plural, one {# Esecuzione di prova} other {# Esecuzioni di prova}}",
       "completeDescription": "Sei sicuro di voler completare {count, plural, one {questa esecuzione di prova} other {queste esecuzioni di prova}}?",
@@ -7777,7 +7785,7 @@
     "createIssueDescription": "Crea un nuovo problema",
     "createIssueDescriptionWithIntegration": "Crea un nuovo problema utilizzando {provider}",
     "createIssueDescriptionSimpleUrl": "Crea un nuovo problema interno (integrazione URL semplice)",
-    "iterationContextHint": "Il corpo della pagina viene compilato automaticamente con i valori dei parametri di iterazione e il link diretto. Modificare secondo necessità prima della creazione.",
+    "iterationContextHint": "Compilato dall'esecuzione dei test. Modifica secondo necessità prima della creazione.",
     "created": "Problema creato",
     "createdInExternal": "Problema creato in {provider}",
     "createdReporterRejected": "Jira non ti ha accettato come reporter, quindi questo problema è segnalato dall'account che possiede il token API dell'integrazione. Il tuo amministratore di TestPlanIt può vedere il motivo nelle impostazioni dell'integrazione Jira.",

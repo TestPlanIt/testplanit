@@ -4448,6 +4448,14 @@
     }
   },
   "runs": {
+    "resultIssue": {
+      "title": "{status}: {caseName}",
+      "lead": "{caseName} został zarejestrowany jako {status} w przebiegu testów {runName}.",
+      "linkLabel": "Wyświetl przebieg testów w TestPlanIt",
+      "saveAndReport": "Zapisz i zgłoś problem",
+      "moreSaveActions": "Więcej opcji zapisywania",
+      "prefillFailed": "Wynik został zapisany, ale formularz problemu nie mógł być wypełniony na jego podstawie. Możesz nadal zgłosić problem z wyniku."
+    },
     "bulk": {
       "completeTitle": "Zakończ {count, plural, one {# Przebieg testowy} few {# Przebiegi testowe} many {# Przebiegów testowych} other {# Przebiegów testowych}}",
       "completeDescription": "Czy na pewno chcesz zakończyć {count, plural, one {ten przebieg testowy} few {te przebiegi testowe} many {tych przebiegów testowych} other {tych przebiegów testowych}}?",
@@ -7777,7 +7785,7 @@
     "createIssueDescription": "Utwórz nowy problem",
     "createIssueDescriptionWithIntegration": "Utwórz nowy problem używając {provider}",
     "createIssueDescriptionSimpleUrl": "Utwórz nowy problem wewnętrzny (prosta integracja adresu URL)",
-    "iterationContextHint": "Treść automatycznie uzupełniona wartościami parametrów iteracji i głębokim linkiem. Edytuj w razie potrzeby przed utworzeniem.",
+    "iterationContextHint": "Wypełnione z przebiegu testów. Edytuj w razie potrzeby przed utworzeniem.",
     "created": "Utworzono problem",
     "createdInExternal": "Problem utworzony w {provider}",
     "createdReporterRejected": "Jira nie zaakceptowała Cię jako zgłaszającego, dlatego ten problem jest zgłaszany przez konto będące właścicielem tokena API integracji. Twój administrator TestPlanIt może zobaczyć przyczynę w ustawieniach integracji Jiry.",

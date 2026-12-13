@@ -4448,6 +4448,14 @@
     }
   },
   "runs": {
+    "resultIssue": {
+      "title": "{status}: {caseName}",
+      "lead": "تم تسجيل {caseName} كـ {status} في جولة الاختبار {runName}.",
+      "linkLabel": "عرض جولة الاختبار في TestPlanIt",
+      "saveAndReport": "حفظ والإبلاغ عن المشكلة",
+      "moreSaveActions": "المزيد من إجراءات الحفظ",
+      "prefillFailed": "تم حفظ النتيجة، لكن لم يتمكن من ملء نموذج المشكلة منها. يمكنك بالبلاغ عن المشكلة من النتيجة."
+    },
     "bulk": {
       "completeTitle": "إكمال {count, plural, zero {# دورة اختبار} one {دورة اختبار واحدة} two {دورتي اختبار} few {# دورات اختبار} many {# دورة اختبار} other {# دورة اختبار}}",
       "completeDescription": "هل أنت متأكد أنك تريد إكمال {count, plural, zero {دورات الاختبار هذه} one {دورة الاختبار هذه} two {دورتي الاختبار هاتين} few {دورات الاختبار هذه} many {دورات الاختبار هذه} other {دورات الاختبار هذه}}؟",
@@ -7777,7 +7785,7 @@
     "createIssueDescription": "إنشاء مشكلة جديدة",
     "createIssueDescriptionWithIntegration": "إنشاء مشكلة جديدة باستخدام {provider}",
     "createIssueDescriptionSimpleUrl": "إنشاء مشكلة داخلية جديدة (تكامل عنوان URL بسيط)",
-    "iterationContextHint": "تم تعبئة المحتوى تلقائيًا بقيم معاملات التكرار ورابط مباشر. عدّله حسب الحاجة قبل الإنشاء.",
+    "iterationContextHint": "تم ملؤه من جولة الاختبار. قم بتعديله حسب الحاجة قبل الإنشاء.",
     "created": "تم إنشاء المشكلة",
     "createdInExternal": "تم إنشاء المشكلة في {provider}",
     "createdReporterRejected": "لن يقبل Jira لك كمبلغ، لذلك يتم الإبلاغ عن هذه المشكلة من قبل الحساب الذي يمتلك رمز API التكامل. يمكن لمسؤول TestPlanIt الخاص بك أن يرى السبب في إعدادات تكامل Jira.",
