@@ -6336,7 +6336,7 @@
       "delete": {
         "title": "Rol verwijderen",
         "confirmMessage": "Weet je zeker dat je de rol {name} wilt verwijderen?",
-        "warning": "Deze actie kan niet ongedaan worden gemaakt. Gebruikers met deze rol krijgen de standaardrol toegewezen.",
+        "inUseWarning": "Deze rol is nog steeds toegewezen aan gebruikers, groepen of projecten. Alles wat eraan is toegewezen, wordt verplaatst naar de rol die u kiest.",
         "errors": {
           "defaultNotFound": "Kan standaardrol niet verwijderen"
         }

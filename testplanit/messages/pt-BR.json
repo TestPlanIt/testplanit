@@ -6336,7 +6336,7 @@
       "delete": {
         "title": "Excluir função",
         "confirmMessage": "Tem certeza de que deseja excluir a função {name}?",
-        "warning": "Esta ação não pode ser desfeita. Os usuários com esta função serão atribuídos à função padrão.",
+        "inUseWarning": "Esta função ainda está atribuída a usuários, grupos ou projetos. Tudo o que está atribuído a ela será movido para a função que você escolher.",
         "errors": {
           "defaultNotFound": "Não é possível excluir a função padrão."
         }

@@ -6336,7 +6336,7 @@
       "delete": {
         "title": "Elimina ruolo",
         "confirmMessage": "Sei sicuro di voler eliminare il ruolo {name}?",
-        "warning": "Questa azione non può essere annullata. Agli utenti con questo ruolo verrà assegnato il ruolo predefinito.",
+        "inUseWarning": "Questo ruolo è ancora assegnato a utenti, gruppi o progetti. Tutto ciò che gli è assegnato verrà spostato al ruolo che scegli.",
         "errors": {
           "defaultNotFound": "Impossibile eliminare il ruolo predefinito"
         }

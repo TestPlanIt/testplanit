@@ -6336,7 +6336,7 @@
       "delete": {
         "title": "Usuń rolę",
         "confirmMessage": "Czy na pewno chcesz usunąć rolę {name}?",
-        "warning": "Tej czynności nie można cofnąć. Użytkownicy z tą rolą zostaną przypisani do roli domyślnej.",
+        "inUseWarning": "Ta rola jest nadal przypisana użytkownikom, grupom lub projektom. Wszystko przypisane do niej zostanie przeniesione do wybranej roli.",
         "errors": {
           "defaultNotFound": "Nie można usunąć roli domyślnej"
         }

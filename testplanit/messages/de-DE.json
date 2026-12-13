@@ -6336,7 +6336,7 @@
       "delete": {
         "title": "Rolle löschen",
         "confirmMessage": "Möchten Sie die Rolle {name} wirklich löschen?",
-        "warning": "Diese Aktion kann nicht rückgängig gemacht werden. Benutzer mit dieser Rolle werden der Standardrolle zugewiesen.",
+        "inUseWarning": "Diese Rolle ist noch Benutzern, Gruppen oder Projekten zugewiesen. Alles, was ihr zugewiesen ist, wird auf die von Ihnen gewählte Rolle verschoben.",
         "errors": {
           "defaultNotFound": "Standardrolle kann nicht gelöscht werden"
         }

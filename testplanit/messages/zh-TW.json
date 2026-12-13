@@ -6336,7 +6336,7 @@
       "delete": {
         "title": "刪除角色",
         "confirmMessage": "您確定要刪除 {name} 角色嗎？",
-        "warning": "此操作無法撤銷。具有此角色的使用者將被指派到預設角色。",
+        "inUseWarning": "此角色仍被分配給使用者、群組或專案。分配給它的所有內容將移至您選擇的角色。",
         "errors": {
           "defaultNotFound": "無法刪除預設角色"
         }

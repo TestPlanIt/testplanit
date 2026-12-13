@@ -6336,7 +6336,7 @@
       "delete": {
         "title": "Rolü Sil",
         "confirmMessage": "{name} rolünü silmek istediğinizden emin misiniz?",
-        "warning": "Bu işlem geri alınamaz. Bu role sahip kullanıcılar varsayılan role atanacaktır.",
+        "inUseWarning": "Bu rol hâlâ kullanıcılara, gruplara veya projelere atanmıştır. Ona atanan her şey seçtiğiniz role taşınacaktır.",
         "errors": {
           "defaultNotFound": "Varsayılan rol silinemiyor."
         }

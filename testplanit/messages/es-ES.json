@@ -6336,7 +6336,7 @@
       "delete": {
         "title": "Eliminar rol",
         "confirmMessage": "¿Estás seguro de que quieres eliminar el rol {name}?",
-        "warning": "Esta acción no se puede deshacer. Los usuarios con este rol serán asignados al rol predeterminado.",
+        "inUseWarning": "Este rol aún está asignado a usuarios, grupos o proyectos. Todo lo asignado a él se moverá al rol que elijas.",
         "errors": {
           "defaultNotFound": "No se puede eliminar el rol predeterminado"
         }

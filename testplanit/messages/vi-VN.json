@@ -6336,7 +6336,7 @@
       "delete": {
         "title": "Xóa vai trò",
         "confirmMessage": "Bạn có chắc chắn muốn xóa vai trò {name} không?",
-        "warning": "Thao tác này không thể hoàn tác. Người dùng có vai trò này sẽ được chỉ định vai trò mặc định.",
+        "inUseWarning": "Vai trò này vẫn được gán cho người dùng, nhóm hoặc dự án. Mọi thứ được gán cho nó sẽ được chuyển đến vai trò bạn chọn.",
         "errors": {
           "defaultNotFound": "Không thể xóa vai trò mặc định"
         }

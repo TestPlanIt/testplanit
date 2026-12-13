@@ -6336,7 +6336,7 @@
       "delete": {
         "title": "Supprimer le rôle",
         "confirmMessage": "Êtes-vous sûr de vouloir supprimer le rôle {name} ?",
-        "warning": "Cette action est irréversible. Les utilisateurs possédant ce rôle se verront attribuer le rôle par défaut.",
+        "inUseWarning": "Ce rôle est toujours assigné à des utilisateurs, des groupes ou des projets. Tout ce qui lui est assigné sera déplacé vers le rôle que vous choisissez.",
         "errors": {
           "defaultNotFound": "Impossible de supprimer le rôle par défaut"
         }

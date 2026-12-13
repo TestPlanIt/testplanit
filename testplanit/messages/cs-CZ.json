@@ -6336,7 +6336,7 @@
       "delete": {
         "title": "Smazat roli",
         "confirmMessage": "Opravdu chcete smazat roli {name}?",
-        "warning": "Tuto akci nelze vrátit zpět. Uživatelé s touto rolí budou přiřazeni k výchozí roli.",
+        "inUseWarning": "Tato role je stále přiřazena uživatelům, skupinám nebo projektům. Všechno, co je jí přiřazeno, bude přesunuto do role, kterou si vyberete.",
         "errors": {
           "defaultNotFound": "Výchozí roli nelze smazat"
         }
