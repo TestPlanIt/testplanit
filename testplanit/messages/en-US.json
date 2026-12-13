@@ -4448,6 +4448,14 @@
     }
   },
   "runs": {
+    "resultIssue": {
+      "title": "{status}: {caseName}",
+      "lead": "{caseName} was recorded as {status} in test run {runName}.",
+      "linkLabel": "View the test run in TestPlanIt",
+      "saveAndReport": "Save and Report Issue",
+      "moreSaveActions": "More save actions",
+      "prefillFailed": "The result was saved, but the issue form could not be filled in from it. You can still report the issue from the result."
+    },
     "bulk": {
       "completeTitle": "Complete {count, plural, one {# Test Run} other {# Test Runs}}",
       "completeDescription": "Are you sure you want to complete {count, plural, one {this test run} other {these test runs}}?",
@@ -7777,7 +7785,7 @@
     "createIssueDescription": "Create a new issue",
     "createIssueDescriptionWithIntegration": "Create a new issue using {provider}",
     "createIssueDescriptionSimpleUrl": "Create a new internal issue (Simple URL integration)",
-    "iterationContextHint": "Body auto-filled with iteration parameter values and deep link. Edit as needed before creating.",
+    "iterationContextHint": "Filled in from the test run. Edit as needed before creating.",
     "created": "Issue Created",
     "createdInExternal": "Issue created in {provider}",
     "createdReporterRejected": "Jira would not accept you as the reporter, so this issue is reported by the account that owns the integration's API token. Your TestPlanIt administrator can see why in the Jira integration settings.",

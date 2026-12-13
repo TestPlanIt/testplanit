@@ -785,6 +785,10 @@ Every user who has authorized the integration must re-authorize before the new s
    - On Azure DevOps, ClickUp, GitLab, Gitea, Redmine and MantisBT, add up to 10 files under **Attachments**. They are uploaded to the created issue. If a file cannot be attached, the issue is still created and a message names the file. The Jira form attaches the images and videos embedded in its description instead, and GitHub offers no way to attach files
 4. Submit to create the issue in the external system
 
+To record a failure and report it in one step, use [Save and Report Issue](./projects/test-case-execution.md#save-and-report-issue) in the **Add Result** dialog. It saves the result and opens the form filled in from it.
+
+The Create Issue form shows the title, description, required fields and long-text fields on the left, and the optional fields, such as labels, assignees and milestone, on the right.
+
 ### From Test Cases
 
 1. Open a test case

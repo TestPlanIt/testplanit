@@ -46,7 +46,8 @@ This view typically includes:
 4. **Record the Result**: Click **Pass & Next** if every step passed, or click **Add Result** to choose another status.
 5. **Add Step Details (Optional)**: In the **Add Result** dialog, set a status, notes, or linked issues on individual steps.
 6. **Add Overall Details (Optional)**: Add result details, elapsed time, attachments, or linked issues, then save.
-7. **Navigate/Close**: Use the **Previous Case** / **Next Case** buttons or the Close button to move to another case or return to the run overview.
+7. **Report an Issue (Optional)**: For a failure, choose **Save and Report Issue** instead of **Save**. See [Save and Report Issue](#save-and-report-issue).
+8. **Navigate/Close**: Use the **Previous Case** / **Next Case** buttons or the Close button to move to another case or return to the run overview.
 
 ## Reviewing Results
 
@@ -77,6 +78,26 @@ If you hold the **Test Case Repository** add/edit permission, an **Edit Test Cas
 
 - **Save** creates a new version of the test case and returns to the execution view. Results recorded afterwards reference the new version.
 - **Cancel** discards the changes and returns to the execution view.
+
+## Save and Report Issue
+
+When you record a failure in the **Add Result** dialog, the arrow beside **Save** offers **Save and Report Issue**. It saves the result, then opens the tracker's Create Issue form already filled in from that result. The new issue is linked to the result.
+
+The form starts with:
+
+- **Title**: the status and the test case name, for example `Failed: Login with an expired password`.
+- **Description**: the test case, status and test run; your **Result Details**; each failed step with its expected result and step notes; and a link back to the test case in its run. For a parameterized iteration, the parameter values are included, with [sensitive values](./parameterized-test-cases.md#what-sensitive-actually-means) masked unless you have permission to read them.
+- **Milestone**: the run's milestone, when it is [synced with the tracker](./milestone-details.md#source-badge).
+
+Everything in the form can be changed before you click **Create**: the external project, issue type, labels, assignees, and the text. Closing the form without creating an issue keeps the saved result.
+
+**Save and Report Issue** is offered when all of these are true:
+
+- The result is for a single test case, not a bulk result.
+- The selected status is a failure status.
+- Your role has **Add/Edit** on the `Issues` area.
+- The project has an issue integration that can create issues. A Simple URL integration cannot.
+- The project does not [require a linked issue on failure](../projects.md#advanced-settings). In that case the issue is linked in the **Add Result** dialog before the result can be saved.
 
 ## Result Validation and Editing
 

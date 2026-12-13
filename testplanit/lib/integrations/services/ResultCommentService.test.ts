@@ -81,7 +81,7 @@ describe("renderResultComment", () => {
         MARKER,
         "### Test results from TestPlanIt",
         "",
-        `**[Release 2\\.4 regression](${RUN_URL})** · completed 2026-11-27 22:15 UTC`,
+        `**[Release 2.4 regression](${RUN_URL})** · completed 2026-11-27 22:15 UTC`,
         "",
         "✅ 2 Passed · ❌ 1 Failed · ⚪ 1 Untested",
         "",
@@ -341,7 +341,7 @@ describe("ResultCommentService.postRunResultComments", () => {
     );
     expect(five.startsWith(`${MARKER}\n`)).toBe(true);
     expect(five).toContain(
-      `**[Release 2\\.4 regression](${RUN_URL})** · completed 2026-11-27 22:15 UTC`
+      `**[Release 2.4 regression](${RUN_URL})** · completed 2026-11-27 22:15 UTC`
     );
     expect(five).toContain("✅ 1 Passed · ❌ 1 Failed");
     expect(five).toContain(`[Sign in](${RUN_URL}?selectedCase=11) | ❌ Failed`);

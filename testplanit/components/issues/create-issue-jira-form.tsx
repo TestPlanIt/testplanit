@@ -29,8 +29,10 @@ import { toast } from "sonner";
 import { DynamicJiraField } from "./dynamic-jira-field";
 import {
   buildJiraFieldsSchema,
+  isJiraContentField,
   isJiraSprintField,
   jiraDefaultFormValue,
+  type JiraFieldSchemaInfo,
   jiraIdRef,
   jiraMilestoneFormValue,
 } from "./jira-field-types";
@@ -506,9 +508,23 @@ export function CreateIssueJiraForm({
     }
   };
 
+  const isLeftField = (field: JiraFieldSchemaInfo) =>
+    field.required || isJiraContentField(field);
+
+  const renderField = (field: JiraFieldSchemaInfo) => (
+    <DynamicJiraField
+      key={field.key}
+      field={field}
+      form={form}
+      integrationId={integrationId}
+      projectKey={selectedProjectKey}
+      knownSprint={knownSprint}
+    />
+  );
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="h-[90vh] max-w-2xl overflow-y-auto">
+      <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto lg:max-w-6xl">
         <DialogHeader>
           <DialogTitle>{t("issues.createIssueInJira")}</DialogTitle>
           <DialogDescription>
@@ -548,86 +564,91 @@ export function CreateIssueJiraForm({
               className="space-y-4"
               autoComplete="off"
             >
-              {/* Project Selector — hide when only one project is available
+              {/* Required fields and what the issue says on one side, the
+                  optional filing fields on the other; one column on a narrow
+                  window. */}
+              <div
+                className="grid gap-6 lg:grid-cols-[3fr_2fr] lg:has-[>div:last-child:empty]:grid-cols-1"
+                data-testid="create-jira-issue-columns"
+              >
+                <div className="min-w-0 space-y-4">
+                  {/* Project Selector — hide when only one project is available
                   since selection is automatic */}
-              {projects.length > 1 && (
-                <FormItem>
-                  <FormLabel className="inline-flex items-center gap-0.5">
-                    {t("issues.externalProject")}
-                    <sup>
-                      <Asterisk className="h-3 w-3 text-destructive" />
-                    </sup>
-                  </FormLabel>
-                  <Select
-                    value={selectedProjectKey}
-                    onValueChange={(value) => {
-                      setSelectedProjectKey(value);
-                      // Reset issue type and fields when project changes
-                      setSelectedIssueType("");
-                      setFields([]);
-                    }}
-                    disabled={projectsLoading}
-                  >
-                    <FormControl>
-                      <SelectTrigger>
-                        <SelectValue
-                          placeholder={t("common.aria.selectProject")}
-                        />
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      {projects.map((project) => (
-                        <SelectItem key={project.id} value={project.key}>
-                          {project.name} {`(${project.key})`}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </FormItem>
-              )}
+                  {projects.length > 1 && (
+                    <FormItem>
+                      <FormLabel className="inline-flex items-center gap-0.5">
+                        {t("issues.externalProject")}
+                        <sup>
+                          <Asterisk className="h-3 w-3 text-destructive" />
+                        </sup>
+                      </FormLabel>
+                      <Select
+                        value={selectedProjectKey}
+                        onValueChange={(value) => {
+                          setSelectedProjectKey(value);
+                          // Reset issue type and fields when project changes
+                          setSelectedIssueType("");
+                          setFields([]);
+                        }}
+                        disabled={projectsLoading}
+                      >
+                        <FormControl>
+                          <SelectTrigger>
+                            <SelectValue
+                              placeholder={t("common.aria.selectProject")}
+                            />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          {projects.map((project) => (
+                            <SelectItem key={project.id} value={project.key}>
+                              {project.name} {`(${project.key})`}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </FormItem>
+                  )}
 
-              {/* Issue Type Selector */}
-              {issueTypes.length > 0 && (
-                <FormItem>
-                  <FormLabel className="inline-flex items-center gap-0.5">
-                    {t("issues.issueType")}
-                    <sup>
-                      <Asterisk className="h-3 w-3 text-destructive" />
-                    </sup>
-                  </FormLabel>
-                  <Select
-                    value={selectedIssueType}
-                    onValueChange={setSelectedIssueType}
-                  >
-                    <FormControl>
-                      <SelectTrigger>
-                        <SelectValue
-                          placeholder={t("issues.selectIssueType")}
-                        />
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      {issueTypes.map((type) => (
-                        <SelectItem key={type.id} value={type.id}>
-                          {type.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </FormItem>
-              )}
+                  {/* Issue Type Selector */}
+                  {issueTypes.length > 0 && (
+                    <FormItem>
+                      <FormLabel className="inline-flex items-center gap-0.5">
+                        {t("issues.issueType")}
+                        <sup>
+                          <Asterisk className="h-3 w-3 text-destructive" />
+                        </sup>
+                      </FormLabel>
+                      <Select
+                        value={selectedIssueType}
+                        onValueChange={setSelectedIssueType}
+                      >
+                        <FormControl>
+                          <SelectTrigger>
+                            <SelectValue
+                              placeholder={t("issues.selectIssueType")}
+                            />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          {issueTypes.map((type) => (
+                            <SelectItem key={type.id} value={type.id}>
+                              {type.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </FormItem>
+                  )}
 
-              {/* Dynamic Fields */}
-              {fields.map((field) => (
-                <DynamicJiraField
-                  key={field.key}
-                  field={field}
-                  form={form}
-                  integrationId={integrationId}
-                  projectKey={selectedProjectKey}
-                  knownSprint={knownSprint}
-                />
-              ))}
+                  {fields.filter(isLeftField).map(renderField)}
+                </div>
+                <div className="min-w-0 space-y-4 empty:hidden lg:border-s lg:ps-6">
+                  {fields
+                    .filter((field) => !isLeftField(field))
+                    .map(renderField)}
+                </div>
+              </div>
 
               <DialogFooter>
                 <Button

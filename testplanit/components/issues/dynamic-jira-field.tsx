@@ -103,6 +103,7 @@ function DescriptionField({
             formField.onChange(content);
           }}
           readOnly={false}
+          className={field.key === "description" ? "h-[320px]" : undefined}
           projectId="jira-temp"
           placeholder={t("issues.enterDescription")}
         />

@@ -32,6 +32,20 @@ export function isJiraTeamField(field: JiraFieldSchemaInfo): boolean {
   );
 }
 
+const TEXTAREA_FIELD_TYPE =
+  "com.atlassian.jira.plugin.system.customfieldtypes:textarea";
+
+/** A field that holds what the issue says (summary, description, any other
+ *  long text), as opposed to how it is filed. */
+export function isJiraContentField(field: JiraFieldSchemaInfo): boolean {
+  return (
+    field.key === "summary" ||
+    field.key === "description" ||
+    field.schema?.type === "richtext" ||
+    field.schema?.custom === TEXTAREA_FIELD_TYPE
+  );
+}
+
 const ID_REF_TYPES = new Set(["option", "priority", "version", "component"]);
 
 function isFlaggedField(field: JiraFieldSchemaInfo): boolean {

@@ -686,6 +686,66 @@ describe("CreateIssueDialog", () => {
       expect(screen.queryByText("priority")).toBeNull();
     });
 
+    it("puts what the issue says and required fields on one side, optional filing fields on the other", async () => {
+      mockGitHubIntegration(97);
+      mockGitHubFetch({
+        ...metadata,
+        fields: [
+          {
+            key: "steps",
+            name: "Steps to reproduce",
+            input: "textarea",
+            pinnedTo: ["__none__", "Bug", ""],
+          },
+          {
+            key: "severity",
+            name: "Severity",
+            allowedValues: [{ id: "high", name: "High" }],
+            pinnedTo: ["__none__", "Bug", ""],
+          },
+          {
+            key: "area",
+            name: "Area",
+            required: true,
+            allowedValues: [{ id: "web", name: "Web" }],
+            pinnedTo: ["__none__", "Bug", ""],
+          },
+        ],
+      });
+
+      render(<CreateIssueDialog {...defaultProps} />);
+
+      await waitFor(() => {
+        expect(screen.getByTestId("tracker-labels")).toBeTruthy();
+      });
+      const [content, filing] = Array.from(
+        screen.getByTestId("create-issue-columns").children
+      ) as HTMLElement[];
+      const inColumn = (column: HTMLElement, testId: string) =>
+        column.querySelector(`[data-testid="${testId}"]`) !== null;
+
+      // Title and description say what the issue is.
+      expect(content.querySelector("textarea")).not.toBeNull();
+      expect(inColumn(content, "tracker-labels")).toBe(false);
+      // Labels, assignees and the tracker's pickers say how it is filed.
+      expect(inColumn(filing, "tracker-labels")).toBe(true);
+      expect(inColumn(filing, "tracker-assignees")).toBe(true);
+
+      // Fields the tracker shows by default are split the same way.
+      const steps = await screen.findByTestId("tracker-field-steps");
+      const severity = screen.getByTestId("tracker-field-severity");
+      expect(content.contains(steps)).toBe(true);
+      expect(filing.contains(severity)).toBe(true);
+      // A field that must be filled in sits with the title, whatever its kind.
+      expect(content.contains(screen.getByTestId("tracker-field-area"))).toBe(
+        true
+      );
+      // Each field is drawn once, on one side.
+      expect(
+        screen.queryAllByTestId("tracker-field-steps").length
+      ).toBeLessThan(2);
+    });
+
     it("keeps the milestone picker (None only) and hides the type picker when the repository offers none", async () => {
       mockGitHubIntegration(52);
       mockGitHubFetch({ ...metadata, milestones: [], issueTypes: [] });

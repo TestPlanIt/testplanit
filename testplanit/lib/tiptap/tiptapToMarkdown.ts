@@ -27,15 +27,53 @@ interface TiptapNode {
 }
 
 // ── escapeMarkdown ────────────────────────────────────────────────────
-// Escape the full GitHub-flavored set so adversarial text in case names,
-// labels, and parameter values cannot inject markdown structure
-// (T-06-03-03). The set follows the GitHub-flavored markdown spec's
-// "characters that may need escaping" list.
+// Escape a character only where it would start markdown structure, so
+// adversarial text in case names, labels, and parameter values cannot
+// inject any (T-06-03-03) while ordinary prose stays readable:
+//   - `\`, backtick, `*`, `[`, `]`, `|` anywhere;
+//   - `_` unless it sits inside a word (snake_case is not emphasis);
+//   - `#`, `+`, `-`, `=`, `>` at the start of a line (heading, list, rule,
+//     quote);
+//   - `.` or `)` after a number that starts a line and before a space
+//     (ordered list);
+//   - `#` before a digit anywhere (a tracker's issue reference).
+// The start of the text counts as the start of a line: a text node cannot
+// tell whether it opens its block. Parentheses, braces, `!` and other full
+// stops need no escape, because a link or image needs the `[` and `]` that
+// are always escaped.
 
-const MARKDOWN_ESCAPE_RE = /([\\`*_{}\[\]()#+\-.!|])/g;
+const MARKDOWN_ESCAPE_RE =
+  /([\\`*[\]|])|(_)|^([ \t]*)([#+\->=])|^([ \t]*\d+)([.)])(?=[ \t]|$)|#(?=\d)/gm;
+
+const WORD_CHAR_RE = /[\p{L}\p{N}]/u;
 
 export function escapeMarkdown(text: string): string {
-  return text.replace(MARKDOWN_ESCAPE_RE, "\\$1");
+  return text.replace(
+    MARKDOWN_ESCAPE_RE,
+    (
+      match: string,
+      always: string | undefined,
+      underscore: string | undefined,
+      indent: string | undefined,
+      lineStart: string | undefined,
+      listNumber: string | undefined,
+      listMarker: string | undefined,
+      offset: number,
+      whole: string
+    ) => {
+      if (always) return `\\${always}`;
+      if (underscore) {
+        const before = whole[offset - 1] ?? "";
+        const after = whole[offset + 1] ?? "";
+        return WORD_CHAR_RE.test(before) && WORD_CHAR_RE.test(after)
+          ? "_"
+          : "\\_";
+      }
+      if (lineStart) return `${indent}\\${lineStart}`;
+      if (listMarker) return `${listNumber}\\${listMarker}`;
+      return `\\${match}`;
+    }
+  );
 }
 
 // Table-cell extra pass: strip newlines (collapsed to spaces) so a cell

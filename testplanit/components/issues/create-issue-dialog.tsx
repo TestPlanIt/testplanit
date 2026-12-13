@@ -197,6 +197,12 @@ interface CreateIssueDialogProps {
   trackerMilestone?: TrackerMilestoneRef;
 }
 
+/** A tracker field shown with the title and description: one that must be
+ *  filled in, or one that takes several lines of text. */
+function isLeftField(field: { input?: unknown; required?: unknown }): boolean {
+  return field.required === true || field.input === "textarea";
+}
+
 function isTiptapDocValue(value: unknown): value is TiptapDocValue {
   return tiptapDocSchema.safeParse(value).success;
 }
@@ -1249,6 +1255,19 @@ export function CreateIssueDialog({
     );
   };
 
+  // Extra fields the tracker defines: long text goes with the description,
+  // everything else with the pickers.
+  const shortTrackerFields = shownTrackerFields.filter(
+    (field) => !isLeftField(field)
+  );
+  const shortIssueTypeFields = issueTypeFields.filter(
+    (field) => !isLeftField(field)
+  );
+  const leftFields = [
+    ...shownTrackerFields.filter(isLeftField),
+    ...(loadingFields ? [] : issueTypeFields.filter(isLeftField)),
+  ];
+
   const renderField = (field: any) => {
     // Handle different field types
     if (field.input === "multiselect") {
@@ -1374,7 +1393,7 @@ export function CreateIssueDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[600px]">
+      <DialogContent className="sm:max-w-[600px] lg:max-w-6xl">
         <DialogHeader>
           <DialogTitle>{t("issues.createIssue")}</DialogTitle>
           <DialogDescription>
@@ -1441,432 +1460,85 @@ export function CreateIssueDialog({
                 </Alert>
               )}
 
-            {/* Project selector — only shown when 2+ active IntegrationProject records exist (D-09) */}
-            {useIntegration &&
-              activeIntegration &&
-              !authError &&
-              integrationProjects &&
-              integrationProjects.length >= 2 && (
-                <div className="space-y-2">
-                  <Label>{t("common.fields.project")}</Label>
-                  <Select
-                    value={selectedProjectId || ""}
-                    onValueChange={(value) => setSelectedProjectId(value)}
-                  >
-                    <SelectTrigger>
-                      <SelectValue
-                        placeholder={t("common.aria.selectProject")}
-                      />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {integrationProjects.map((ip) => (
-                        <SelectItem key={ip.id} value={ip.id}>
-                          {ip.externalProjectName} {"("}
-                          {ip.externalProjectKey}
-                          {")"}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              )}
-
-            {/* Only show issue type selector for providers that support it (not GitHub) */}
-            {useIntegration &&
-              activeIntegration &&
-              !authError &&
-              !hasTrackerTypePicker &&
-              isIntegrationConfigured && (
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">
-                    {t("issues.issueType")}
-                  </label>
-                  <AsyncCombobox
-                    value={selectedIssueType}
-                    onValueChange={setSelectedIssueType}
-                    fetchOptions={fetchIssueTypes}
-                    renderOption={(type) => type.name}
-                    getOptionValue={(type) => type.id}
-                    placeholder={t("issues.selectIssueType")}
-                    className="w-full"
-                    showTotal
-                  />
-                </div>
-              )}
-
-            {isSimpleUrlIntegration && (
-              <FormField
-                control={form.control as any}
-                name="externalId"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="inline-flex items-center gap-0.5">
-                      {t("common.fields.id")}
-                      <sup>
-                        <Asterisk className="h-3 w-3 text-destructive" />
-                      </sup>
-                    </FormLabel>
-                    <FormControl>
-                      <Input
-                        {...field}
-                        placeholder={t("common.placeholders.issueIdExample")}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            )}
-
-            {offersMetadata &&
-              !authError &&
-              isIntegrationConfigured &&
-              templates.length > 0 && (
-                <div className="space-y-2">
-                  <Label htmlFor="tracker-template">
-                    {t("common.fields.template")}
-                  </Label>
-                  <Select
-                    value={templateChoice ?? NONE_VALUE}
-                    onValueChange={(value) =>
-                      applyTemplate(
-                        templates.find((template) => template.id === value) ??
-                          null
-                      )
-                    }
-                  >
-                    <SelectTrigger
-                      id="tracker-template"
-                      data-testid="tracker-template-select"
-                    >
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {trackerMetadata?.blankIssuesEnabled !== false && (
-                        <SelectItem value={NONE_VALUE}>
-                          {t("common.access.none")}
-                        </SelectItem>
-                      )}
-                      {templates.map((template) => (
-                        <SelectItem key={template.id} value={template.id}>
-                          {template.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  {selectedTemplate?.description && (
-                    <p className="text-xs text-muted-foreground">
-                      {selectedTemplate.description}
-                    </p>
+            {/* What the issue says takes the wider column, on the left; where
+                and how it is filed, and its attachments, take the rest. One
+                column on a narrow window. */}
+            <div
+              className="grid gap-6 lg:grid-cols-[3fr_2fr] lg:has-[>div:last-child:empty]:grid-cols-1"
+              data-testid="create-issue-columns"
+            >
+              <div className="min-w-0 space-y-4">
+                <FormField
+                  control={form.control as any}
+                  name="title"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="flex items-center">
+                        {t("common.fields.title")}
+                        <sup>
+                          <Asterisk className="h-3 w-3 text-destructive" />
+                        </sup>
+                      </FormLabel>
+                      <FormControl>
+                        <Input {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
                   )}
-                </div>
-              )}
-
-            <FormField
-              control={form.control as any}
-              name="title"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel className="flex items-center">
-                    {t("common.fields.title")}
-                    <sup>
-                      <Asterisk className="h-3 w-3 text-destructive" />
-                    </sup>
-                  </FormLabel>
-                  <FormControl>
-                    <Input {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-
-            {selectedTemplate?.form && (
-              <IssueTemplateForm
-                form={selectedTemplate.form}
-                values={templateValues}
-                missing={templateMissing}
-                disabled={isCreating}
-                onChange={(id, value) => {
-                  setTemplateValues((prev) => ({ ...prev, [id]: value }));
-                  setTemplateMissing((prev) =>
-                    prev.filter((missingId) => missingId !== id)
-                  );
-                }}
-              />
-            )}
-
-            <FormField
-              control={form.control as any}
-              name="description"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel className="flex items-center">
-                    {t("common.fields.description")}
-                    {requiresDescription && (
-                      <sup>
-                        <Asterisk className="h-3 w-3 text-destructive" />
-                      </sup>
-                    )}
-                  </FormLabel>
-                  {isInitialDescriptionDoc && (
-                    <p
-                      data-testid="iteration-context-hint"
-                      className="text-xs text-muted-foreground"
-                    >
-                      {t("issues.iterationContextHint")}
-                    </p>
-                  )}
-                  <FormControl>
-                    <Textarea {...field} rows={4} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-
-            {offersAttachments && !authError && isIntegrationConfigured && (
-              <div className="space-y-2" data-testid="issue-attachments-field">
-                <Label>{t("common.fields.attachments")}</Label>
-                <UploadAttachments
-                  key={attachmentsResetKey}
-                  onFileSelect={setAttachmentFiles}
-                  disabled={isCreating}
                 />
-              </div>
-            )}
 
-            {offersMetadata && !authError && isIntegrationConfigured && (
-              <div className="space-y-4" data-testid="tracker-create-fields">
-                {trackerMetadata && trackerMetadata.issueTypes.length > 0 && (
-                  <div className="space-y-2">
-                    <Label htmlFor="tracker-issue-type">
-                      {t("issues.issueType")}
-                    </Label>
-                    <Select
-                      value={selectedTrackerType ?? NONE_VALUE}
-                      onValueChange={(value) =>
-                        setTrackerTypeChoice(
-                          value === NONE_VALUE ? null : value
-                        )
-                      }
-                    >
-                      <SelectTrigger
-                        id="tracker-issue-type"
-                        data-testid="tracker-issue-type-select"
-                      >
-                        <SelectValue
-                          placeholder={t("issues.selectIssueType")}
-                        />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value={NONE_VALUE}>
-                          {t("common.access.none")}
-                        </SelectItem>
-                        {trackerMetadata.issueTypes.map((type) => (
-                          <SelectItem key={type.id} value={type.id}>
-                            {type.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
+                {selectedTemplate?.form && (
+                  <IssueTemplateForm
+                    form={selectedTemplate.form}
+                    values={templateValues}
+                    missing={templateMissing}
+                    disabled={isCreating}
+                    onChange={(id, value) => {
+                      setTemplateValues((prev) => ({ ...prev, [id]: value }));
+                      setTemplateMissing((prev) =>
+                        prev.filter((missingId) => missingId !== id)
+                      );
+                    }}
+                  />
                 )}
 
-                <div className="space-y-2" data-testid="tracker-labels">
-                  <Label>
-                    {t(
-                      "projects.settings.integrations.integration.requirementsConfig.labelsLabel"
-                    )}
-                  </Label>
-                  <MultiAsyncCombobox<TrackerCreateMetadata["labels"][number]>
-                    disabled={loadingMetadata}
-                    value={selectedLabels}
-                    onValueChange={setSelectedLabels}
-                    fetchOptions={fetchLabelOptions}
-                    renderOption={(label) => (
-                      <TrackerLabelBadge
-                        name={label.name}
-                        color={label.color}
-                      />
-                    )}
-                    getSelectedOptionStyle={(label) =>
-                      trackerLabelStyle(label.color, darkTheme)
-                    }
-                    getOptionValue={(label) => label.id}
-                    getOptionLabel={(label) => label.name}
-                    placeholder={t(
-                      "projects.settings.integrations.integration.requirementsConfig.labelsPlaceholder"
-                    )}
-                    ariaLabel={t(
-                      "projects.settings.integrations.integration.requirementsConfig.labelsLabel"
-                    )}
-                    className="w-full"
-                    hideSelectAll
-                  />
-                </div>
-
-                <div className="space-y-2" data-testid="tracker-assignees">
-                  <Label>{t("issues.assignees")}</Label>
-                  <MultiAsyncCombobox<
-                    TrackerCreateMetadata["assignees"][number]
-                  >
-                    disabled={loadingMetadata}
-                    value={selectedAssignees}
-                    onValueChange={(users) =>
-                      setSelectedAssignees(users.slice(0, maxAssignees))
-                    }
-                    fetchOptions={fetchAssigneeOptions}
-                    renderOption={(user) => (
-                      <span className="flex items-center gap-2">
-                        <Avatar
-                          image={user.avatarUrl ?? null}
-                          alt={user.name}
-                          width={20}
-                          height={20}
-                          showTooltip={false}
-                        />
-                        <span className="truncate">{user.name}</span>
-                      </span>
-                    )}
-                    renderSelectedOption={(user) => (
-                      <span className="flex items-center gap-1">
-                        <Avatar
-                          image={user.avatarUrl ?? null}
-                          alt={user.name}
-                          width={16}
-                          height={16}
-                          showTooltip={false}
-                        />
-                        <span className="truncate">{user.name}</span>
-                      </span>
-                    )}
-                    getOptionValue={(user) => user.id}
-                    getOptionLabel={(user) => user.name}
-                    placeholder={t("issues.selectAssignees")}
-                    ariaLabel={t("issues.assignees")}
-                    className="w-full"
-                    hideSelectAll
-                  />
-                  {maxAssignees !== undefined && (
-                    <p className="text-xs text-muted-foreground">
-                      {t("issues.assigneesLimit", { max: maxAssignees })}
-                    </p>
+                <FormField
+                  control={form.control as any}
+                  name="description"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="flex items-center">
+                        {t("common.fields.description")}
+                        {requiresDescription && (
+                          <sup>
+                            <Asterisk className="h-3 w-3 text-destructive" />
+                          </sup>
+                        )}
+                      </FormLabel>
+                      {isInitialDescriptionDoc && (
+                        <p
+                          data-testid="iteration-context-hint"
+                          className="text-xs text-muted-foreground"
+                        >
+                          {t("issues.iterationContextHint")}
+                        </p>
+                      )}
+                      <FormControl>
+                        <Textarea {...field} rows={12} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
                   )}
-                </div>
+                />
 
-                <div className="space-y-2">
-                  <Label htmlFor="tracker-milestone">
-                    {t("common.fields.milestone")}
-                  </Label>
-                  <Select
-                    disabled={loadingMetadata}
-                    value={selectedMilestone ?? NONE_VALUE}
-                    onValueChange={(value) =>
-                      setMilestoneChoice(value === NONE_VALUE ? null : value)
-                    }
-                  >
-                    <SelectTrigger
-                      id="tracker-milestone"
-                      data-testid="tracker-milestone-select"
-                    >
-                      <SelectValue
-                        placeholder={t("alerts.form.scopePickMilestone")}
-                      />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value={NONE_VALUE}>
-                        {t("common.access.none")}
-                      </SelectItem>
-                      {(trackerMetadata?.milestones ?? []).map((milestone) => (
-                        <SelectItem key={milestone.id} value={milestone.id}>
-                          {milestone.title}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                {shownTrackerFields.map((field) => (
+                {/* A long-text field is part of what the issue says, so it
+                    sits here with the description, not among the pickers. */}
+                {leftFields.map((field) => (
                   <div
                     key={field.key}
                     className="space-y-2"
                     data-testid={`tracker-field-${field.key}`}
                   >
-                    <Label htmlFor={field.key}>{field.name}</Label>
-                    {renderField(field)}
-                  </div>
-                ))}
-
-                {hiddenTrackerFieldCount > 0 && (
-                  <Button
-                    type="button"
-                    variant="link"
-                    className="h-auto p-0"
-                    data-testid="tracker-fields-show-all"
-                    onClick={() => setShowAllTrackerFields(true)}
-                  >
-                    {t("issues.showMoreFields", {
-                      count: hiddenTrackerFieldCount,
-                    })}
-                  </Button>
-                )}
-              </div>
-            )}
-
-            {["JIRA", "AZURE_DEVOPS"].includes(
-              activeIntegration?.integration?.provider ?? ""
-            ) && (
-              <FormField
-                control={form.control as any}
-                name="priority"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t("common.fields.priority")}</FormLabel>
-                    <Select onValueChange={field.onChange} value={field.value}>
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        <SelectItem value="low">
-                          {t("common.priority.low")}
-                        </SelectItem>
-                        <SelectItem value="medium">
-                          {t("common.priority.medium")}
-                        </SelectItem>
-                        <SelectItem value="high">
-                          {t("common.priority.high")}
-                        </SelectItem>
-                        <SelectItem value="urgent">
-                          {t("issues.priorityUrgent")}
-                        </SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            )}
-
-            {/* Dynamic fields based on issue type */}
-            {loadingFields && (
-              <div className="flex items-center justify-center py-4">
-                <Loader2 className="me-2 h-4 w-4 animate-spin" />
-                <span className="text-sm text-muted-foreground">
-                  {t("common.loading")}
-                </span>
-              </div>
-            )}
-
-            {!loadingFields && issueTypeFields.length > 0 && (
-              <div className="space-y-4">
-                <h4 className="text-sm font-medium">
-                  {t("issues.additionalFields")}
-                </h4>
-                {issueTypeFields.map((field) => (
-                  <div key={field.key} className="space-y-2">
                     <Label htmlFor={field.key} className="flex items-center">
                       {field.name}
                       {field.required && (
@@ -1879,7 +1551,410 @@ export function CreateIssueDialog({
                   </div>
                 ))}
               </div>
-            )}
+              <div className="min-w-0 space-y-4 empty:hidden lg:border-s lg:ps-6">
+                {/* Project selector — only shown when 2+ active IntegrationProject records exist (D-09) */}
+                {useIntegration &&
+                  activeIntegration &&
+                  !authError &&
+                  integrationProjects &&
+                  integrationProjects.length >= 2 && (
+                    <div className="space-y-2">
+                      <Label>{t("common.fields.project")}</Label>
+                      <Select
+                        value={selectedProjectId || ""}
+                        onValueChange={(value) => setSelectedProjectId(value)}
+                      >
+                        <SelectTrigger>
+                          <SelectValue
+                            placeholder={t("common.aria.selectProject")}
+                          />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {integrationProjects.map((ip) => (
+                            <SelectItem key={ip.id} value={ip.id}>
+                              {ip.externalProjectName} {"("}
+                              {ip.externalProjectKey}
+                              {")"}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  )}
+
+                {/* Only show issue type selector for providers that support it (not GitHub) */}
+                {useIntegration &&
+                  activeIntegration &&
+                  !authError &&
+                  !hasTrackerTypePicker &&
+                  isIntegrationConfigured && (
+                    <div className="space-y-2">
+                      <label className="text-sm font-medium">
+                        {t("issues.issueType")}
+                      </label>
+                      <AsyncCombobox
+                        value={selectedIssueType}
+                        onValueChange={setSelectedIssueType}
+                        fetchOptions={fetchIssueTypes}
+                        renderOption={(type) => type.name}
+                        getOptionValue={(type) => type.id}
+                        placeholder={t("issues.selectIssueType")}
+                        className="w-full"
+                        showTotal
+                      />
+                    </div>
+                  )}
+
+                {isSimpleUrlIntegration && (
+                  <FormField
+                    control={form.control as any}
+                    name="externalId"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="inline-flex items-center gap-0.5">
+                          {t("common.fields.id")}
+                          <sup>
+                            <Asterisk className="h-3 w-3 text-destructive" />
+                          </sup>
+                        </FormLabel>
+                        <FormControl>
+                          <Input
+                            {...field}
+                            placeholder={t(
+                              "common.placeholders.issueIdExample"
+                            )}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                )}
+
+                {offersMetadata &&
+                  !authError &&
+                  isIntegrationConfigured &&
+                  templates.length > 0 && (
+                    <div className="space-y-2">
+                      <Label htmlFor="tracker-template">
+                        {t("common.fields.template")}
+                      </Label>
+                      <Select
+                        value={templateChoice ?? NONE_VALUE}
+                        onValueChange={(value) =>
+                          applyTemplate(
+                            templates.find(
+                              (template) => template.id === value
+                            ) ?? null
+                          )
+                        }
+                      >
+                        <SelectTrigger
+                          id="tracker-template"
+                          data-testid="tracker-template-select"
+                        >
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {trackerMetadata?.blankIssuesEnabled !== false && (
+                            <SelectItem value={NONE_VALUE}>
+                              {t("common.access.none")}
+                            </SelectItem>
+                          )}
+                          {templates.map((template) => (
+                            <SelectItem key={template.id} value={template.id}>
+                              {template.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      {selectedTemplate?.description && (
+                        <p className="text-xs text-muted-foreground">
+                          {selectedTemplate.description}
+                        </p>
+                      )}
+                    </div>
+                  )}
+
+                {offersMetadata && !authError && isIntegrationConfigured && (
+                  <div
+                    className="space-y-4"
+                    data-testid="tracker-create-fields"
+                  >
+                    {trackerMetadata &&
+                      trackerMetadata.issueTypes.length > 0 && (
+                        <div className="space-y-2">
+                          <Label htmlFor="tracker-issue-type">
+                            {t("issues.issueType")}
+                          </Label>
+                          <Select
+                            value={selectedTrackerType ?? NONE_VALUE}
+                            onValueChange={(value) =>
+                              setTrackerTypeChoice(
+                                value === NONE_VALUE ? null : value
+                              )
+                            }
+                          >
+                            <SelectTrigger
+                              id="tracker-issue-type"
+                              data-testid="tracker-issue-type-select"
+                            >
+                              <SelectValue
+                                placeholder={t("issues.selectIssueType")}
+                              />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value={NONE_VALUE}>
+                                {t("common.access.none")}
+                              </SelectItem>
+                              {trackerMetadata.issueTypes.map((type) => (
+                                <SelectItem key={type.id} value={type.id}>
+                                  {type.name}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      )}
+
+                    <div className="space-y-2" data-testid="tracker-labels">
+                      <Label>
+                        {t(
+                          "projects.settings.integrations.integration.requirementsConfig.labelsLabel"
+                        )}
+                      </Label>
+                      <MultiAsyncCombobox<
+                        TrackerCreateMetadata["labels"][number]
+                      >
+                        disabled={loadingMetadata}
+                        value={selectedLabels}
+                        onValueChange={setSelectedLabels}
+                        fetchOptions={fetchLabelOptions}
+                        renderOption={(label) => (
+                          <TrackerLabelBadge
+                            name={label.name}
+                            color={label.color}
+                          />
+                        )}
+                        getSelectedOptionStyle={(label) =>
+                          trackerLabelStyle(label.color, darkTheme)
+                        }
+                        getOptionValue={(label) => label.id}
+                        getOptionLabel={(label) => label.name}
+                        placeholder={t(
+                          "projects.settings.integrations.integration.requirementsConfig.labelsPlaceholder"
+                        )}
+                        ariaLabel={t(
+                          "projects.settings.integrations.integration.requirementsConfig.labelsLabel"
+                        )}
+                        className="w-full"
+                        hideSelectAll
+                      />
+                    </div>
+
+                    <div className="space-y-2" data-testid="tracker-assignees">
+                      <Label>{t("issues.assignees")}</Label>
+                      <MultiAsyncCombobox<
+                        TrackerCreateMetadata["assignees"][number]
+                      >
+                        disabled={loadingMetadata}
+                        value={selectedAssignees}
+                        onValueChange={(users) =>
+                          setSelectedAssignees(users.slice(0, maxAssignees))
+                        }
+                        fetchOptions={fetchAssigneeOptions}
+                        renderOption={(user) => (
+                          <span className="flex items-center gap-2">
+                            <Avatar
+                              image={user.avatarUrl ?? null}
+                              alt={user.name}
+                              width={20}
+                              height={20}
+                              showTooltip={false}
+                            />
+                            <span className="truncate">{user.name}</span>
+                          </span>
+                        )}
+                        renderSelectedOption={(user) => (
+                          <span className="flex items-center gap-1">
+                            <Avatar
+                              image={user.avatarUrl ?? null}
+                              alt={user.name}
+                              width={16}
+                              height={16}
+                              showTooltip={false}
+                            />
+                            <span className="truncate">{user.name}</span>
+                          </span>
+                        )}
+                        getOptionValue={(user) => user.id}
+                        getOptionLabel={(user) => user.name}
+                        placeholder={t("issues.selectAssignees")}
+                        ariaLabel={t("issues.assignees")}
+                        className="w-full"
+                        hideSelectAll
+                      />
+                      {maxAssignees !== undefined && (
+                        <p className="text-xs text-muted-foreground">
+                          {t("issues.assigneesLimit", { max: maxAssignees })}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label htmlFor="tracker-milestone">
+                        {t("common.fields.milestone")}
+                      </Label>
+                      <Select
+                        disabled={loadingMetadata}
+                        value={selectedMilestone ?? NONE_VALUE}
+                        onValueChange={(value) =>
+                          setMilestoneChoice(
+                            value === NONE_VALUE ? null : value
+                          )
+                        }
+                      >
+                        <SelectTrigger
+                          id="tracker-milestone"
+                          data-testid="tracker-milestone-select"
+                        >
+                          <SelectValue
+                            placeholder={t("alerts.form.scopePickMilestone")}
+                          />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value={NONE_VALUE}>
+                            {t("common.access.none")}
+                          </SelectItem>
+                          {(trackerMetadata?.milestones ?? []).map(
+                            (milestone) => (
+                              <SelectItem
+                                key={milestone.id}
+                                value={milestone.id}
+                              >
+                                {milestone.title}
+                              </SelectItem>
+                            )
+                          )}
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    {shortTrackerFields.map((field) => (
+                      <div
+                        key={field.key}
+                        className="space-y-2"
+                        data-testid={`tracker-field-${field.key}`}
+                      >
+                        <Label htmlFor={field.key}>{field.name}</Label>
+                        {renderField(field)}
+                      </div>
+                    ))}
+
+                    {hiddenTrackerFieldCount > 0 && (
+                      <Button
+                        type="button"
+                        variant="link"
+                        className="h-auto p-0"
+                        data-testid="tracker-fields-show-all"
+                        onClick={() => setShowAllTrackerFields(true)}
+                      >
+                        {t("issues.showMoreFields", {
+                          count: hiddenTrackerFieldCount,
+                        })}
+                      </Button>
+                    )}
+                  </div>
+                )}
+
+                {["JIRA", "AZURE_DEVOPS"].includes(
+                  activeIntegration?.integration?.provider ?? ""
+                ) && (
+                  <FormField
+                    control={form.control as any}
+                    name="priority"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>{t("common.fields.priority")}</FormLabel>
+                        <Select
+                          onValueChange={field.onChange}
+                          value={field.value}
+                        >
+                          <FormControl>
+                            <SelectTrigger>
+                              <SelectValue />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            <SelectItem value="low">
+                              {t("common.priority.low")}
+                            </SelectItem>
+                            <SelectItem value="medium">
+                              {t("common.priority.medium")}
+                            </SelectItem>
+                            <SelectItem value="high">
+                              {t("common.priority.high")}
+                            </SelectItem>
+                            <SelectItem value="urgent">
+                              {t("issues.priorityUrgent")}
+                            </SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                )}
+
+                {/* Dynamic fields based on issue type */}
+                {loadingFields && (
+                  <div className="flex items-center justify-center py-4">
+                    <Loader2 className="me-2 h-4 w-4 animate-spin" />
+                    <span className="text-sm text-muted-foreground">
+                      {t("common.loading")}
+                    </span>
+                  </div>
+                )}
+
+                {!loadingFields && shortIssueTypeFields.length > 0 && (
+                  <div className="space-y-4">
+                    <h4 className="text-sm font-medium">
+                      {t("issues.additionalFields")}
+                    </h4>
+                    {shortIssueTypeFields.map((field) => (
+                      <div key={field.key} className="space-y-2">
+                        <Label
+                          htmlFor={field.key}
+                          className="flex items-center"
+                        >
+                          {field.name}
+                          {field.required && (
+                            <sup>
+                              <Asterisk className="h-3 w-3 text-destructive" />
+                            </sup>
+                          )}
+                        </Label>
+                        {renderField(field)}
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {offersAttachments && !authError && isIntegrationConfigured && (
+                  <div
+                    className="space-y-2"
+                    data-testid="issue-attachments-field"
+                  >
+                    <Label>{t("common.fields.attachments")}</Label>
+                    <UploadAttachments
+                      key={attachmentsResetKey}
+                      onFileSelect={setAttachmentFiles}
+                      disabled={isCreating}
+                    />
+                  </div>
+                )}
+              </div>
+            </div>
 
             <DialogFooter>
               <Button

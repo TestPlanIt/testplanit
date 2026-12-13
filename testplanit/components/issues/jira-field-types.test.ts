@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildJiraFieldsSchema,
+  isJiraContentField,
   isJiraSprintField,
   isJiraTeamField,
   jiraDefaultFormValue,
@@ -217,5 +218,38 @@ describe("buildJiraFieldsSchema", () => {
 
     expect(schema.safeParse({ labels: ["a"] }).success).toBe(true);
     expect(schema.safeParse({ labels: "a" }).success).toBe(false);
+  });
+});
+
+describe("isJiraContentField", () => {
+  const field = (key: string, schema: Record<string, string>) => ({
+    key,
+    name: key,
+    required: false,
+    schema: { type: "string", ...schema },
+  });
+
+  it("counts the summary, the description and other long text", () => {
+    expect(isJiraContentField(field("summary", {}))).toBe(true);
+    expect(isJiraContentField(field("description", {}))).toBe(true);
+    expect(
+      isJiraContentField(field("customfield_1", { type: "richtext" }))
+    ).toBe(true);
+    expect(
+      isJiraContentField(
+        field("customfield_2", {
+          custom: "com.atlassian.jira.plugin.system.customfieldtypes:textarea",
+        })
+      )
+    ).toBe(true);
+  });
+
+  it("leaves pickers, dates and single-line fields out", () => {
+    expect(isJiraContentField(field("priority", { type: "priority" }))).toBe(
+      false
+    );
+    expect(isJiraContentField(field("duedate", { type: "date" }))).toBe(false);
+    expect(isJiraContentField(field("customfield_3", {}))).toBe(false);
+    expect(isJiraContentField(sprintField)).toBe(false);
   });
 });

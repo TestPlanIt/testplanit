@@ -19,9 +19,9 @@ describe("Wave 3 INT-05 tiptap → markdown serializer", () => {
     };
     const md = tiptapToMarkdown(doc);
     expect(md).toContain("## Failure summary");
-    // The trailing period is escaped per the GFM "characters that may need
-    // escaping" set — adversarial-safe is the policy.
-    expect(md).toContain("Iteration 3 of 5 failed\\.");
+    // A full stop in prose starts no markdown structure, so it stays as typed.
+    expect(md).toContain("Iteration 3 of 5 failed.");
+    expect(md).not.toContain("\\.");
   });
 
   it("serializes table node to GitHub-flavored pipe-separated rows", () => {
@@ -247,10 +247,9 @@ describe("Wave 3 INT-05 tiptap → markdown serializer", () => {
     // close an existing link span and forge a new one.
     const malicious = "innocent]( javascript:alert(1) )";
     const escaped = escapeMarkdown(malicious);
-    // Bracket + paren must be backslash-escaped.
+    // The bracket is escaped, so the parentheses after it cannot form a link.
     expect(escaped).toContain("\\]");
-    expect(escaped).toContain("\\(");
-    expect(escaped).toContain("\\)");
+    expect(escaped).not.toMatch(/(?<!\\)\]\(/);
     // And via the full serializer:
     const doc = {
       type: "doc",
@@ -263,7 +262,7 @@ describe("Wave 3 INT-05 tiptap → markdown serializer", () => {
     };
     const md = tiptapToMarkdown(doc);
     // The escaped text should appear, but no forged link spans
-    expect(md).toContain("innocent\\]\\( javascript:alert\\(1\\) \\)");
+    expect(md).toContain("innocent\\]( javascript:alert(1) )");
   });
 
   it("adversarial: pipe injection in table cell does NOT escape parent table", () => {
@@ -389,29 +388,50 @@ describe("Wave 3 INT-05 tiptap → markdown serializer", () => {
     expect(md).toContain("- Second");
   });
 
-  it("escapeMarkdown escapes the full GitHub-flavored set", () => {
-    const input = "a\\b`c*d_e{f}g[h]i(j)k#l+m-n.o!p|q";
-    const out = escapeMarkdown(input);
-    // Spot-check each escape
-    for (const ch of [
-      "\\\\",
-      "\\`",
-      "\\*",
-      "\\_",
-      "\\{",
-      "\\}",
-      "\\[",
-      "\\]",
-      "\\(",
-      "\\)",
-      "\\#",
-      "\\+",
-      "\\-",
-      "\\.",
-      "\\!",
-      "\\|",
-    ]) {
-      expect(out).toContain(ch);
-    }
+  describe("escapeMarkdown", () => {
+    it("escapes inline markup characters anywhere", () => {
+      expect(escapeMarkdown("a\\b `c` *d* [e] f|g")).toBe(
+        "a\\\\b \\`c\\` \\*d\\* \\[e\\] f\\|g"
+      );
+    });
+
+    it("escapes an underscore that could start emphasis, not one inside a word", () => {
+      expect(escapeMarkdown("user_name")).toBe("user_name");
+      expect(escapeMarkdown("_emph_ and a_")).toBe("\\_emph\\_ and a\\_");
+    });
+
+    it("escapes block markers at the start of a line only", () => {
+      expect(escapeMarkdown("# heading")).toBe("\\# heading");
+      expect(escapeMarkdown("  - item\n+ two")).toBe("  \\- item\n\\+ two");
+      expect(escapeMarkdown("> quote\n---\n===")).toBe(
+        "\\> quote\n\\---\n\\==="
+      );
+      expect(escapeMarkdown("a - b + c > d = e, C# and #tag")).toBe(
+        "a - b + c > d = e, C# and #tag"
+      );
+    });
+
+    it("escapes an ordered-list marker, not other numbers", () => {
+      expect(escapeMarkdown("1. one\n 2) two")).toBe("1\\. one\n 2\\) two");
+      expect(escapeMarkdown("3.5 seconds, version 1.2.3")).toBe(
+        "3.5 seconds, version 1.2.3"
+      );
+    });
+
+    it("escapes a number sign before a digit, which a tracker reads as an issue reference", () => {
+      expect(escapeMarkdown("see #16")).toBe("see \\#16");
+    });
+
+    it("leaves ordinary punctuation as typed", () => {
+      const prose =
+        'The address "user@" is accepted. It should fail (see {x})!';
+      expect(escapeMarkdown(prose)).toBe(prose);
+    });
+
+    it("cannot form a link or an image", () => {
+      expect(escapeMarkdown("![img](u) [x](javascript:alert(1))")).toBe(
+        "!\\[img\\](u) \\[x\\](javascript:alert(1))"
+      );
+    });
   });
 });
