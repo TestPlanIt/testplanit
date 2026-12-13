@@ -3636,6 +3636,7 @@
       "dismiss": "Zamítnout",
       "regenerate": "Navrhnout znovu",
       "applied": "Navrhovaná změna byla použita.",
+      "appliedExceptRestricted": "{count, plural, one {Navrhovaná změna byla aplikována s výjimkou omezeného pole {fields}, které nemáte oprávnění upravovat.} few {Navrhovaná změna byla aplikována s výjimkou omezených polí {fields}, která nemáte oprávnění upravovat.} many {Navrhovaná změna byla aplikována s výjimkou omezených polí {fields}, která nemáte oprávnění upravovat.} other {Navrhovaná změna byla aplikována s výjimkou omezených polí {fields}, která nemáte oprávnění upravovat.}}",
       "retired": "Testovací případ byl smazán.",
       "dismissed": "Návrh byl zamítnut.",
       "regenerated": "Nový návrh je připraven.",

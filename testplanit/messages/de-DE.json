@@ -3636,6 +3636,7 @@
       "dismiss": "Verwerfen",
       "regenerate": "Erneut vorschlagen",
       "applied": "Die vorgeschlagene Änderung wurde angewendet.",
+      "appliedExceptRestricted": "{count, plural, one {Die vorgeschlagene Änderung wurde angewendet, außer für das eingeschränkte Feld {fields}, für das Sie keine Berechtigung zum Bearbeiten haben.} other {Die vorgeschlagene Änderung wurde angewendet, außer für die eingeschränkten Felder {fields}, für die Sie keine Berechtigung zum Bearbeiten haben.}}",
       "retired": "Der Testfall wurde gelöscht.",
       "dismissed": "Der Vorschlag wurde verworfen.",
       "regenerated": "Ein neuer Vorschlag ist bereit.",

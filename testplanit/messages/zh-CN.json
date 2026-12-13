@@ -3636,6 +3636,7 @@
       "dismiss": "拒绝",
       "regenerate": "重新建议",
       "applied": "已应用建议的变更。",
+      "appliedExceptRestricted": "{count, plural, one {建议的更改已应用，但受限字段 {fields} 除外，您没有权限编辑该字段。} other {建议的更改已应用，但受限字段 {fields} 除外，您没有权限编辑这些字段。}}",
       "retired": "测试用例已被删除。",
       "dismissed": "建议已被拒绝。",
       "regenerated": "新建议已准备就绪。",

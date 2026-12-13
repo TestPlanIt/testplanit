@@ -3636,6 +3636,7 @@
       "dismiss": "駁回",
       "regenerate": "再次建議",
       "applied": "已套用建議的變更。",
+      "appliedExceptRestricted": "{count, plural, one {建議的更改已應用，受限欄位 {fields} 除外，您沒有權限編輯該欄位。} other {建議的更改已應用，受限欄位 {fields} 除外，您沒有權限編輯這些欄位。}}",
       "retired": "測試案例已刪除。",
       "dismissed": "建議已駁回。",
       "regenerated": "新建議已準備好。",

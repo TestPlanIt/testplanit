@@ -3636,6 +3636,7 @@
       "dismiss": "Bỏ qua",
       "regenerate": "Gợi ý lại",
       "applied": "Thay đổi được gợi ý đã được áp dụng.",
+      "appliedExceptRestricted": "{count, plural, one {Thay đổi được đề xuất đã được áp dụng, ngoại trừ trường bị hạn chế {fields}, trường này bạn không có quyền chỉnh sửa.} other {Thay đổi được đề xuất đã được áp dụng, ngoại trừ các trường bị hạn chế {fields}, các trường này bạn không có quyền chỉnh sửa.}}",
       "retired": "Trường hợp kiểm thử đã bị xóa.",
       "dismissed": "Gợi ý đã bị bỏ qua.",
       "regenerated": "Một gợi ý mới đã sẵn sàng.",

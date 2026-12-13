@@ -3636,6 +3636,7 @@
       "dismiss": "Descartar",
       "regenerate": "Sugerir novamente",
       "applied": "A alteração sugerida foi aplicada.",
+      "appliedExceptRestricted": "{count, plural, one {A alteração sugerida foi aplicada, exceto para o campo restrito {fields}, o qual você não tem permissão para editar.} other {A alteração sugerida foi aplicada, exceto para os campos restritos {fields}, os quais você não tem permissão para editar.}}",
       "retired": "O caso de teste foi excluído.",
       "dismissed": "A sugestão foi descartada.",
       "regenerated": "Uma nova sugestão está pronta.",

@@ -3636,6 +3636,7 @@
       "dismiss": "거부",
       "regenerate": "다시 제안",
       "applied": "제안된 변경 사항이 적용되었습니다.",
+      "appliedExceptRestricted": "{count, plural, one {제안된 변경 사항이 적용되었습니다. 단, 편집 권한이 없는 제한된 필드 {fields}는 제외됩니다.} other {제안된 변경 사항이 적용되었습니다. 단, 편집 권한이 없는 제한된 필드 {fields}는 제외됩니다.}}",
       "retired": "테스트 케이스가 삭제되었습니다.",
       "dismissed": "제안이 거부되었습니다.",
       "regenerated": "새 제안이 준비되었습니다.",

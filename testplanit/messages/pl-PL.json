@@ -3636,6 +3636,7 @@
       "dismiss": "Odrzuć",
       "regenerate": "Zasugeruj ponownie",
       "applied": "Sugerowana zmiana została zastosowana.",
+      "appliedExceptRestricted": "{count, plural, one {Sugerowana zmiana została zastosowana, z wyjątkiem pola ograniczonego {fields}, do którego nie masz uprawnień do edycji.} few {Sugerowana zmiana została zastosowana, z wyjątkiem pól ograniczonych {fields}, do których nie masz uprawnień do edycji.} many {Sugerowana zmiana została zastosowana, z wyjątkiem pól ograniczonych {fields}, do których nie masz uprawnień do edycji.} other {Sugerowana zmiana została zastosowana, z wyjątkiem pól ograniczonych {fields}, do których nie masz uprawnień do edycji.}}",
       "retired": "Przypadek testowy został usunięty.",
       "dismissed": "Sugestia została odrzucona.",
       "regenerated": "Nowa sugestia jest gotowa.",

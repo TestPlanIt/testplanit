@@ -3636,6 +3636,7 @@
       "dismiss": "Verwerpen",
       "regenerate": "Opnieuw voorstellen",
       "applied": "De voorgestelde wijziging is toegepast.",
+      "appliedExceptRestricted": "{count, plural, one {De voorgestelde wijziging is toegepast, behalve voor het beperkte veld {fields}, waarvoor u geen toestemming hebt om te bewerken.} other {De voorgestelde wijziging is toegepast, behalve voor de beperkte velden {fields}, waarvoor u geen toestemming hebt om te bewerken.}}",
       "retired": "Het testgeval is verwijderd.",
       "dismissed": "De suggestie is verworpen.",
       "regenerated": "Een nieuwe suggestie is klaar.",

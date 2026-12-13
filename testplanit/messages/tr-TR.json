@@ -3636,6 +3636,7 @@
       "dismiss": "Reddet",
       "regenerate": "Yeniden öner",
       "applied": "Önerilen değişiklik uygulandı.",
+      "appliedExceptRestricted": "{count, plural, one {Önerilen değişiklik uygulandı, ancak düzenleme izniniz olmayan kısıtlı alan {fields} hariç.} other {Önerilen değişiklik uygulandı, ancak düzenleme izniniz olmayan kısıtlı alanlar {fields} hariç.}}",
       "retired": "Test durumu silindi.",
       "dismissed": "Öneri reddedildi.",
       "regenerated": "Yeni bir öneri hazır.",
