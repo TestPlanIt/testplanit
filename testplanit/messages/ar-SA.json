@@ -3429,6 +3429,7 @@
       "testResultHistoryDescription": "عرض سجل نتائج الاختبار لهذه حالة الاختبار",
       "viewElapsedTimeReport": "تقرير الوقت المنقضي",
       "noTestResults": "لم يتم العثور على نتائج اختبار لهذه حالة الاختبار",
+      "resultLinkNotFound": "تعذر العثور على النتيجة المرتبطة. قد تكون قد حُذفت.",
       "unknownRun": "تشغيل غير معروف",
       "currentRunBadge": "الحالي",
       "currentRunTooltip": "التشغيل الاختباري الذي تعرضه حاليًا",
@@ -4451,7 +4452,7 @@
     "resultIssue": {
       "title": "{status}: {caseName}",
       "lead": "تم تسجيل {caseName} كـ {status} في جولة الاختبار {runName}.",
-      "linkLabel": "عرض جولة الاختبار في TestPlanIt",
+      "linkLabel": "عرض النتيجة في TestPlanIt",
       "saveAndReport": "حفظ والإبلاغ عن المشكلة",
       "moreSaveActions": "المزيد من إجراءات الحفظ",
       "prefillFailed": "تم حفظ النتيجة، لكن لم يتمكن من ملء نموذج المشكلة منها. يمكنك بالبلاغ عن المشكلة من النتيجة."

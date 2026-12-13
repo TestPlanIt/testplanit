@@ -3429,6 +3429,7 @@
       "testResultHistoryDescription": "Bu test senaryosuna ait test sonuçlarının geçmişini görüntüleyin.",
       "viewElapsedTimeReport": "Geçen süre raporu",
       "noTestResults": "Bu test durumu için herhangi bir test sonucu bulunamadı.",
+      "resultLinkNotFound": "Bağlantılı sonuç bulunamadı. Silinmiş olabilir.",
       "unknownRun": "Bilinmeyen Koşu",
       "currentRunBadge": "Güncel",
       "currentRunTooltip": "Görüntülemekte olduğunuz test çalıştırması",
@@ -4451,7 +4452,7 @@
     "resultIssue": {
       "title": "{status}: {caseName}",
       "lead": "{caseName} test çalıştırmasında {status} olarak kaydedildi {runName}.",
-      "linkLabel": "Test çalıştırmasını TestPlanIt'te görüntüle",
+      "linkLabel": "Sonucu TestPlanIt'te görüntüle",
       "saveAndReport": "Kaydet ve Sorunu Bildir",
       "moreSaveActions": "Daha fazla kaydetme seçeneği",
       "prefillFailed": "Sonuç kaydedildi, ancak sorun formu ondan doldurulamamıştır. Yine de sonuçtan sorunu bildirebilirsiniz."

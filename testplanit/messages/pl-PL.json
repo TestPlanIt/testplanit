@@ -3429,6 +3429,7 @@
       "testResultHistoryDescription": "Wyświetl historię wyników testów dla tego przypadku testowego",
       "viewElapsedTimeReport": "Raport czasu upłyniętego",
       "noTestResults": "Nie znaleziono wyników testów dla tego przypadku testowego",
+      "resultLinkNotFound": "Połączonego wyniku nie można było znaleźć. Mógł został usunięty.",
       "unknownRun": "Nieznany przebieg",
       "currentRunBadge": "Aktualny",
       "currentRunTooltip": "Przebieg testu, który przeglądasz",
@@ -4451,7 +4452,7 @@
     "resultIssue": {
       "title": "{status}: {caseName}",
       "lead": "{caseName} został zarejestrowany jako {status} w przebiegu testów {runName}.",
-      "linkLabel": "Wyświetl przebieg testów w TestPlanIt",
+      "linkLabel": "Wyświetl wynik w TestPlanIt",
       "saveAndReport": "Zapisz i zgłoś problem",
       "moreSaveActions": "Więcej opcji zapisywania",
       "prefillFailed": "Wynik został zapisany, ale formularz problemu nie mógł być wypełniony na jego podstawie. Możesz nadal zgłosić problem z wyniku."

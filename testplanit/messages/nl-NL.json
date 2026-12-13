@@ -3429,6 +3429,7 @@
       "testResultHistoryDescription": "Bekijk de geschiedenis van de testresultaten voor deze testcase",
       "viewElapsedTimeReport": "Verstreken tijd rapport",
       "noTestResults": "Er zijn geen testresultaten gevonden voor deze testcase",
+      "resultLinkNotFound": "Het gekoppelde resultaat kon niet worden gevonden. Het kan zijn verwijderd.",
       "unknownRun": "Onbekende run",
       "currentRunBadge": "Huidig",
       "currentRunTooltip": "De testrun die u bekijkt",
@@ -4451,7 +4452,7 @@
     "resultIssue": {
       "title": "{status}: {caseName}",
       "lead": "{caseName} is vastgelegd als {status} in testronde {runName}.",
-      "linkLabel": "Bekijk de testronde in TestPlanIt",
+      "linkLabel": "Het resultaat in TestPlanIt weergeven",
       "saveAndReport": "Opslaan en probleem rapporteren",
       "moreSaveActions": "Meer opslagacties",
       "prefillFailed": "Het resultaat is opgeslagen, maar het formulier voor de probleem kon niet worden ingevuld. U kunt het probleem nog steeds rapporteren vanuit het resultaat."

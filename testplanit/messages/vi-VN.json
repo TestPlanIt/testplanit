@@ -3429,6 +3429,7 @@
       "testResultHistoryDescription": "Xem lịch sử kết quả kiểm thử cho trường hợp kiểm thử này.",
       "viewElapsedTimeReport": "Báo cáo thời gian đã trôi qua",
       "noTestResults": "Không tìm thấy kết quả kiểm thử nào cho trường hợp kiểm thử này.",
+      "resultLinkNotFound": "Không tìm thấy kết quả được liên kết. Nó có thể đã bị xóa.",
       "unknownRun": "Chạy không xác định",
       "currentRunBadge": "Hiện hành",
       "currentRunTooltip": "Lượt chạy kiểm thử bạn đang xem",
@@ -4451,7 +4452,7 @@
     "resultIssue": {
       "title": "{status}: {caseName}",
       "lead": "{caseName} được ghi nhận là {status} trong lần chạy kiểm tra {runName}.",
-      "linkLabel": "Xem lần chạy kiểm tra trong TestPlanIt",
+      "linkLabel": "Xem kết quả trong TestPlanIt",
       "saveAndReport": "Lưu và Báo cáo Sự cố",
       "moreSaveActions": "Thêm hành động lưu",
       "prefillFailed": "Kết quả đã được lưu, nhưng biểu mẫu sự cố không thể được điền từ nó. Bạn vẫn có thể báo cáo sự cố từ kết quả."

@@ -3429,6 +3429,7 @@
       "testResultHistoryDescription": "Sehen Sie sich den Verlauf der Testergebnisse für diesen Testfall an.",
       "viewElapsedTimeReport": "Bericht über verstrichene Zeit",
       "noTestResults": "Für diesen Testfall wurden keine Testergebnisse gefunden.",
+      "resultLinkNotFound": "Das verknüpfte Ergebnis konnte nicht gefunden werden. Es wurde möglicherweise gelöscht.",
       "unknownRun": "Unbekannter Lauf",
       "currentRunBadge": "Aktuell",
       "currentRunTooltip": "Der Testlauf, den Sie gerade ansehen",
@@ -4451,7 +4452,7 @@
     "resultIssue": {
       "title": "{status}: {caseName}",
       "lead": "{caseName} wurde in der Testausführung {runName} als {status} aufgezeichnet.",
-      "linkLabel": "Testausführung in TestPlanIt anzeigen",
+      "linkLabel": "Das Ergebnis in TestPlanIt anzeigen",
       "saveAndReport": "Speichern und Problem melden",
       "moreSaveActions": "Weitere Speicheroptionen",
       "prefillFailed": "Das Ergebnis wurde gespeichert, aber das Problemformular konnte nicht ausgefüllt werden. Sie können das Problem weiterhin aus dem Ergebnis melden."

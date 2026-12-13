@@ -3429,6 +3429,7 @@
       "testResultHistoryDescription": "このテストケースのテスト結果の履歴を表示する",
       "viewElapsedTimeReport": "経過時間レポート",
       "noTestResults": "このテストケースのテスト結果は見つかりませんでした",
+      "resultLinkNotFound": "リンクされた結果が見つかりません。削除された可能性があります。",
       "unknownRun": "不明な実行",
       "currentRunBadge": "現在",
       "currentRunTooltip": "表示中のテスト実行",
@@ -4451,7 +4452,7 @@
     "resultIssue": {
       "title": "{status}: {caseName}",
       "lead": "{caseName}はテスト実行{runName}で{status}として記録されました。",
-      "linkLabel": "TestPlanItでテスト実行を表示",
+      "linkLabel": "TestPlanItで結果を表示",
       "saveAndReport": "保存してIssueを報告",
       "moreSaveActions": "その他の保存アクション",
       "prefillFailed": "結果は保存されましたが、Issue フォームにそこから入力できませんでした。結果からIssueを報告することができます。"

@@ -3429,6 +3429,7 @@
       "testResultHistoryDescription": "Zobrazit historii výsledků testů pro tento testovací případ",
       "viewElapsedTimeReport": "Přehled uplynulého času",
       "noTestResults": "Pro tento testovací případ nebyly nalezeny žádné výsledky testů",
+      "resultLinkNotFound": "Propojený výsledek se nepodařilo najít. Je možné, že byl smazán.",
       "unknownRun": "Neznámý běh",
       "currentRunBadge": "Aktuální",
       "currentRunTooltip": "Testovací běh, který právě prohlížíte",
@@ -4451,7 +4452,7 @@
     "resultIssue": {
       "title": "{status}: {caseName}",
       "lead": "{caseName} byl/byla zaznamenán/a jako {status} v testovacím běhu {runName}.",
-      "linkLabel": "Zobrazit testovací běh v TestPlanIt",
+      "linkLabel": "Zobrazit výsledek v TestPlanIt",
       "saveAndReport": "Uložit a nahlásit problém",
       "moreSaveActions": "Více možností uložení",
       "prefillFailed": "Výsledek byl uložen, ale formulář pro hlášení problému se z něj nepodařilo vyplnit. Problém můžete stále nahlásit z výsledku."

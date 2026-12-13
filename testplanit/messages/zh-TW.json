@@ -3429,6 +3429,7 @@
       "testResultHistoryDescription": "查看此測試案例的測試結果歷史記錄",
       "viewElapsedTimeReport": "經過時間報表",
       "noTestResults": "未找到此測試案例的測試結果",
+      "resultLinkNotFound": "找不到關聯的結果。它可能已被刪除。",
       "unknownRun": "未知運行",
       "currentRunBadge": "目前的",
       "currentRunTooltip": "您正在檢視的測試執行",
@@ -4451,7 +4452,7 @@
     "resultIssue": {
       "title": "{status}：{caseName}",
       "lead": "{caseName} 在測試執行 {runName} 中被記錄為 {status}。",
-      "linkLabel": "在 TestPlanIt 中查看測試執行",
+      "linkLabel": "在 TestPlanIt 中查看結果",
       "saveAndReport": "保存並報告問題",
       "moreSaveActions": "更多保存選項",
       "prefillFailed": "結果已保存，但無法從中填充問題表單。您仍可以從結果中報告問題。"

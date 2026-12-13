@@ -3429,6 +3429,7 @@
       "testResultHistoryDescription": "Consultez l'historique des résultats de ce test.",
       "viewElapsedTimeReport": "Rapport de temps écoulé",
       "noTestResults": "Aucun résultat de test trouvé pour ce cas de test",
+      "resultLinkNotFound": "Le résultat lié est introuvable. Il a peut-être été supprimé.",
       "unknownRun": "Exécution inconnue",
       "currentRunBadge": "Actuel",
       "currentRunTooltip": "Le cycle de test que vous consultez",
@@ -4451,7 +4452,7 @@
     "resultIssue": {
       "title": "{status} : {caseName}",
       "lead": "{caseName} a été enregistré(e) comme {status} dans la série de tests {runName}.",
-      "linkLabel": "Afficher la série de tests dans TestPlanIt",
+      "linkLabel": "Afficher le résultat dans TestPlanIt",
       "saveAndReport": "Enregistrer et signaler un problème",
       "moreSaveActions": "Plus d'options d'enregistrement",
       "prefillFailed": "Le résultat a été enregistré, mais le formulaire de problème n'a pas pu être rempli à partir de celui-ci. Vous pouvez toujours signaler le problème à partir du résultat."

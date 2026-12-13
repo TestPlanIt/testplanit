@@ -3429,6 +3429,7 @@
       "testResultHistoryDescription": "Visualizza la cronologia dei risultati dei test per questo caso di test",
       "viewElapsedTimeReport": "Report tempo trascorso",
       "noTestResults": "Nessun risultato di test trovato per questo caso di test",
+      "resultLinkNotFound": "Il risultato collegato non è stato trovato. Potrebbe essere stato eliminato.",
       "unknownRun": "Esecuzione sconosciuta",
       "currentRunBadge": "Attuale",
       "currentRunTooltip": "L'esecuzione del test che stai visualizzando",
@@ -4451,7 +4452,7 @@
     "resultIssue": {
       "title": "{status}: {caseName}",
       "lead": "{caseName} è stato registrato come {status} nell'esecuzione dei test {runName}.",
-      "linkLabel": "Visualizza l'esecuzione dei test in TestPlanIt",
+      "linkLabel": "Visualizza il risultato in TestPlanIt",
       "saveAndReport": "Salva e Segnala Problema",
       "moreSaveActions": "Altre azioni di salvataggio",
       "prefillFailed": "Il risultato è stato salvato, ma il modulo del problema non potrebbe essere compilato da esso. Puoi comunque segnalare il problema dal risultato."
