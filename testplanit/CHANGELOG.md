@@ -1,3 +1,9 @@
+## [1.3.0-beta.48](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.47...v1.3.0-beta.48) (2026-12-13)
+
+### Features
+
+* **runs:** link to one saved result and copy its link ([#800](https://github.com/TestPlanIt/testplanit/issues/800)) ([0103f35](https://github.com/TestPlanIt/testplanit/commit/0103f354d93c2574f68b4a2f9e9feb676dd6b769))
+
 ## [1.3.0-beta.47](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.46...v1.3.0-beta.47) (2026-12-13)
 
 ### Features
