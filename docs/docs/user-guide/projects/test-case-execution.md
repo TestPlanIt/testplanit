@@ -58,6 +58,16 @@ The results of a case are listed in the **Test Result History** at the bottom of
 
 **Previous Case** and **Next Case** open the neighbouring case from the top; use the icon beside its status to go to that case's result. To go through every failure of a run, filter the table to the failed status and open the first result: the navigation stays inside the filtered list.
 
+### Link to a Result
+
+Every saved result has its own link. In the **Test Result History**, the link icon at the end of a result's row copies it.
+
+- The link opens that result, expanded and in view. It keeps opening the same result after the case is retested: a retest is a new result with its own link.
+- Editing a result does not change its link.
+- A result recorded by hand opens in its test run, in the case's panel. An automated result opens on the test case's page.
+- A result in a deleted test run has no link.
+- If the result cannot be found, for example because it was deleted, the link opens the case with no result expanded and a message says so.
+
 The page address records that a result is shown, so a reloaded or shared link opens at the same result. Completed runs keep the icon; editing a result from the history follows the [result edit window](#result-validation-and-editing).
 
 ## Execution Time
@@ -86,7 +96,7 @@ When you record a failure in the **Add Result** dialog, the arrow beside **Save*
 The form starts with:
 
 - **Title**: the status and the test case name, for example `Failed: Login with an expired password`.
-- **Description**: the test case, status and test run; your **Result Details**; each failed step with its expected result and step notes; and a link back to the test case in its run. For a parameterized iteration, the parameter values are included, with [sensitive values](./parameterized-test-cases.md#what-sensitive-actually-means) masked unless you have permission to read them.
+- **Description**: the test case, status and test run; your **Result Details**; each failed step with its expected result and step notes; and a [link to the result](#link-to-a-result). For a parameterized iteration, the parameter values are included, with [sensitive values](./parameterized-test-cases.md#what-sensitive-actually-means) masked unless you have permission to read them.
 - **Milestone**: the run's milestone, when it is [synced with the tracker](./milestone-details.md#source-badge).
 
 Everything in the form can be changed before you click **Create**: the external project, issue type, labels, assignees, and the text. Closing the form without creating an issue keeps the saved result.

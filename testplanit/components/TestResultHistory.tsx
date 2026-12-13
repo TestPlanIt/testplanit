@@ -72,6 +72,7 @@ import {
   Combine,
   History,
   Layers,
+  LinkHorizontal,
   LinkIcon,
   ListOrdered,
   Lock,
@@ -99,9 +100,11 @@ import FieldValueRenderer from "~/app/[locale]/projects/repository/[projectId]/[
 import { usePanelCollapsed } from "~/hooks/usePanelCollapsed";
 import { useProjectPermissions } from "~/hooks/useProjectPermissions";
 import { useVirtualizedInfiniteList } from "~/hooks/useVirtualizedInfiniteList";
+import { BASE_PATH } from "~/lib/basePath";
 import { resolveEffectiveWindowSeconds } from "~/lib/services/editWindow";
 import { Link, useRouter } from "~/lib/navigation";
 import { getDateFnsLocale } from "~/utils/locales";
+import { resultLinkPath } from "~/utils/runCaseSelection";
 import { sortStepResults } from "~/utils/sortStepResults";
 import { isAutomatedCaseSource } from "~/utils/testResultTypes";
 import ReadOnlyRichText from "./tiptap/ReadOnlyRichText";
@@ -209,11 +212,18 @@ interface TestResultHistoryProps {
    */
   currentTestRunId?: number;
   /**
-   * A counter of requests to show the current run's latest result. Each new
-   * value above zero opens this card if it is collapsed, expands that result
-   * and brings it into view.
+   * A counter of requests to show a result: the current run's latest one,
+   * unless `focusResultId` names another. Each new value above zero opens
+   * this card if it is collapsed, expands that result and brings it into
+   * view.
    */
   focusCurrentRunResult?: number;
+  /**
+   * The one saved result a request is for, as its row is keyed (`manual-12`,
+   * `junit-7`). A result that is not in the history is not replaced by
+   * another one.
+   */
+  focusResultId?: string | null;
 }
 
 /**
@@ -1236,6 +1246,7 @@ function TestResultHistoryContent({
   session,
   currentTestRunId,
   focusCurrentRunResult = 0,
+  focusResultId = null,
   collapseToggle,
 }: TestResultHistoryProps & { collapseToggle: React.ReactNode }) {
   const tCommon = useTranslations("common");
@@ -1312,99 +1323,101 @@ function TestResultHistoryContent({
   );
 
   // Fetch test case data
-  const { data: fetchedTestCase, isLoading: isLoadingTestCase } =
-    useClientQueries(schema).repositoryCases.useFindFirst(
-      {
-        where: { id: Number(caseId), isDeleted: false },
-        select: {
-          id: true,
-          name: true, // Added name for EditResultModal
-          project: { select: { id: true, name: true } },
-          steps: {
-            // Drives EditResultModal's form fields, so it must list only the
-            // case's live steps — a soft-deleted step is no longer editable.
-            // Historical rendering does NOT use this list; it reads each
-            // result's own `stepResult.step` to-one relation, which resolves
-            // regardless of isDeleted.
-            where: { isDeleted: false },
-            orderBy: { order: "asc" },
-          },
-          testRunCases: {
-            // A case removed from a run keeps its soft-deleted row.
-            where: { isDeleted: false },
-            select: {
-              id: true, // TestRunCases.id
-              testRun: {
-                // The actual TestRun
-                select: {
-                  id: true,
-                  name: true,
-                  milestone: { select: { name: true } },
-                  isCompleted: true,
-                  completedAt: true,
-                  isDeleted: true,
-                  configurationGroupId: true,
-                  configuration: { select: { id: true, name: true } },
-                },
+  const {
+    data: fetchedTestCase,
+    isLoading: isLoadingTestCase,
+    isFetching: isFetchingTestCase,
+  } = useClientQueries(schema).repositoryCases.useFindFirst(
+    {
+      where: { id: Number(caseId), isDeleted: false },
+      select: {
+        id: true,
+        name: true, // Added name for EditResultModal
+        project: { select: { id: true, name: true } },
+        steps: {
+          // Drives EditResultModal's form fields, so it must list only the
+          // case's live steps — a soft-deleted step is no longer editable.
+          // Historical rendering does NOT use this list; it reads each
+          // result's own `stepResult.step` to-one relation, which resolves
+          // regardless of isDeleted.
+          where: { isDeleted: false },
+          orderBy: { order: "asc" },
+        },
+        testRunCases: {
+          // A case removed from a run keeps its soft-deleted row.
+          where: { isDeleted: false },
+          select: {
+            id: true, // TestRunCases.id
+            testRun: {
+              // The actual TestRun
+              select: {
+                id: true,
+                name: true,
+                milestone: { select: { name: true } },
+                isCompleted: true,
+                completedAt: true,
+                isDeleted: true,
+                configurationGroupId: true,
+                configuration: { select: { id: true, name: true } },
               },
-              results: {
-                // TestRunResult records for this TestRunCases
-                where: { isDeleted: false },
-                select: {
-                  id: true,
-                  testRunCaseId: true, // This is TestRunCases.id
-                  testRunCaseVersion: true,
-                  // Row-level presence flag only ({ id }): drives the
-                  // SquareStack-icon row indicator. The expanded panel's
-                  // parameter-values block lazy-fetches the full iteration
-                  // (label/values/schema) on expand.
-                  iteration: { select: { id: true } },
-                  status: {
-                    select: { name: true, color: { select: { value: true } } },
+            },
+            results: {
+              // TestRunResult records for this TestRunCases
+              where: { isDeleted: false },
+              select: {
+                id: true,
+                testRunCaseId: true, // This is TestRunCases.id
+                testRunCaseVersion: true,
+                // Row-level presence flag only ({ id }): drives the
+                // SquareStack-icon row indicator. The expanded panel's
+                // parameter-values block lazy-fetches the full iteration
+                // (label/values/schema) on expand.
+                iteration: { select: { id: true } },
+                status: {
+                  select: { name: true, color: { select: { value: true } } },
+                },
+                executedBy: { select: { id: true, name: true } },
+                executedAt: true,
+                editedBy: { select: { id: true, name: true } },
+                editedAt: true,
+                elapsed: true,
+                attempt: true,
+                resultFieldValues: { select: { id: true }, take: 1 }, // For hasCustomFields check
+                attachments: {
+                  where: { isDeleted: false },
+                  select: {
+                    id: true,
+                    name: true,
+                    url: true,
+                    note: true,
+                    mimeType: true,
+                    size: true,
+                    createdAt: true,
+                    createdById: true,
+                    isDeleted: true,
+                    testCaseId: true,
+                    sessionId: true,
+                    sessionResultsId: true,
+                    testRunsId: true,
+                    testRunResultsId: true,
+                    testRunStepResultId: true,
                   },
-                  executedBy: { select: { id: true, name: true } },
-                  executedAt: true,
-                  editedBy: { select: { id: true, name: true } },
-                  editedAt: true,
-                  elapsed: true,
-                  attempt: true,
-                  resultFieldValues: { select: { id: true }, take: 1 }, // For hasCustomFields check
-                  attachments: {
-                    where: { isDeleted: false },
-                    select: {
-                      id: true,
-                      name: true,
-                      url: true,
-                      note: true,
-                      mimeType: true,
-                      size: true,
-                      createdAt: true,
-                      createdById: true,
-                      isDeleted: true,
-                      testCaseId: true,
-                      sessionId: true,
-                      sessionResultsId: true,
-                      testRunsId: true,
-                      testRunResultsId: true,
-                      testRunStepResultId: true,
-                    },
-                  },
-                  // Elapsed-only step rows: the duration column sums these
-                  // into the row total and the expanded panel needs a
-                  // has-steps flag. Full step content/evidence lazy-loads on
-                  // expand (ManualResultExpandedDetails).
-                  stepResults: {
-                    select: { elapsed: true },
-                    where: { isDeleted: false },
-                  },
-                  issues: {
-                    include: {
-                      integration: {
-                        select: {
-                          id: true,
-                          provider: true,
-                          name: true,
-                        },
+                },
+                // Elapsed-only step rows: the duration column sums these
+                // into the row total and the expanded panel needs a
+                // has-steps flag. Full step content/evidence lazy-loads on
+                // expand (ManualResultExpandedDetails).
+                stepResults: {
+                  select: { elapsed: true },
+                  where: { isDeleted: false },
+                },
+                issues: {
+                  include: {
+                    integration: {
+                      select: {
+                        id: true,
+                        provider: true,
+                        name: true,
                       },
                     },
                   },
@@ -1412,70 +1425,71 @@ function TestResultHistoryContent({
               },
             },
           },
-          junitResults: {
-            // content/systemOut/systemErr (raw log text) intentionally NOT
-            // selected — they dominate the payload on automated cases and
-            // lazy-load per result on expand (JUnitResultExpandedDetails).
-            select: {
-              id: true,
-              type: true,
-              message: true,
-              executedAt: true,
-              time: true,
-              assertions: true,
-              file: true,
-              line: true,
-              status: {
-                select: { name: true, color: { select: { value: true } } },
-              },
-              createdBy: { select: { id: true, name: true } },
-              testSuite: {
-                // For linking to a TestRun if applicable
-                select: {
-                  name: true,
-                  testRunId: true,
-                  testRun: {
-                    select: {
-                      id: true,
-                      name: true,
-                      milestone: { select: { name: true } },
-                      isCompleted: true,
-                      isDeleted: true,
-                      configurationGroupId: true,
-                      configuration: { select: { id: true, name: true } },
-                    },
+        },
+        junitResults: {
+          // content/systemOut/systemErr (raw log text) intentionally NOT
+          // selected — they dominate the payload on automated cases and
+          // lazy-load per result on expand (JUnitResultExpandedDetails).
+          select: {
+            id: true,
+            type: true,
+            message: true,
+            executedAt: true,
+            time: true,
+            assertions: true,
+            file: true,
+            line: true,
+            status: {
+              select: { name: true, color: { select: { value: true } } },
+            },
+            createdBy: { select: { id: true, name: true } },
+            testSuite: {
+              // For linking to a TestRun if applicable
+              select: {
+                name: true,
+                testRunId: true,
+                testRun: {
+                  select: {
+                    id: true,
+                    name: true,
+                    milestone: { select: { name: true } },
+                    isCompleted: true,
+                    isDeleted: true,
+                    configurationGroupId: true,
+                    configuration: { select: { id: true, name: true } },
                   },
                 },
               },
-              attachments: {
-                where: { isDeleted: false },
-                select: {
-                  id: true,
-                  name: true,
-                  url: true,
-                  note: true,
-                  mimeType: true,
-                  size: true,
-                  createdAt: true,
-                  createdById: true,
-                  isDeleted: true,
-                  testCaseId: true,
-                  sessionId: true,
-                  sessionResultsId: true,
-                  testRunsId: true,
-                  testRunResultsId: true,
-                  testRunStepResultId: true,
-                  junitTestResultId: true,
-                },
+            },
+            attachments: {
+              where: { isDeleted: false },
+              select: {
+                id: true,
+                name: true,
+                url: true,
+                note: true,
+                mimeType: true,
+                size: true,
+                createdAt: true,
+                createdById: true,
+                isDeleted: true,
+                testCaseId: true,
+                sessionId: true,
+                sessionResultsId: true,
+                testRunsId: true,
+                testRunResultsId: true,
+                testRunStepResultId: true,
+                junitTestResultId: true,
               },
             },
-            orderBy: { executedAt: "desc" },
           },
-          source: true,
+          orderBy: { executedAt: "desc" },
         },
+        source: true,
       },
-      { enabled: !!caseId }
-    ) as any; // Cast to any to handle complex select/include types for now
+    },
+    { enabled: !!caseId }
+  ) as any; // Cast to any to handle complex select/include types for now
 
   const activeProjectId = projectId || fetchedTestCase?.project?.id;
 
@@ -1695,22 +1709,41 @@ function TestResultHistoryContent({
           ),
     [sortedResults, currentTestRunId]
   );
+  const focusIndex = useMemo(
+    () =>
+      focusResultId
+        ? sortedResults.findIndex(
+            (result) => result.displayId === focusResultId
+          )
+        : currentRunResultIndex,
+    [sortedResults, focusResultId, currentRunResultIndex]
+  );
   const cardRef = useRef<HTMLDivElement>(null);
-  const handledFocusRef = useRef(0);
+  const handledFocusRef = useRef("");
   const stopFocusHoldRef = useRef<(() => void) | null>(null);
   useEffect(() => () => stopFocusHoldRef.current?.(), []);
   useEffect(() => {
     if (!focusCurrentRunResult || isLoadingTestCase) return;
-    if (handledFocusRef.current === focusCurrentRunResult) return;
-    handledFocusRef.current = focusCurrentRunResult;
-    const target = sortedResults[currentRunResultIndex];
-    if (!target) return;
+    // A request is handled once, and again when it comes to name another
+    // result.
+    const focusKey = `${focusCurrentRunResult}:${focusResultId ?? ""}`;
+    if (handledFocusRef.current === focusKey) return;
+    const target = sortedResults[focusIndex];
+    // A cached history may predate the result: wait for the refetch.
+    if (!target && isFetchingTestCase) return;
+    handledFocusRef.current = focusKey;
+    if (!target) {
+      if (focusResultId && fetchedTestCase) {
+        toast.error(tCases("resultLinkNotFound"));
+      }
+      return;
+    }
     setExpandedResults((prev) =>
       prev.has(target.displayId) ? prev : new Set(prev).add(target.displayId)
     );
     // A virtualized history may not have the row in the DOM yet.
     if (shouldVirtualize) {
-      virtualizer?.scrollToIndex(currentRunResultIndex, { align: "start" });
+      virtualizer?.scrollToIndex(focusIndex, { align: "start" });
     }
     stopFocusHoldRef.current?.();
     stopFocusHoldRef.current = holdRowInView(
@@ -1721,9 +1754,12 @@ function TestResultHistoryContent({
     );
   }, [
     focusCurrentRunResult,
+    focusResultId,
     isLoadingTestCase,
+    isFetchingTestCase,
+    fetchedTestCase,
     sortedResults,
-    currentRunResultIndex,
+    focusIndex,
     shouldVirtualize,
     virtualizer,
   ]);
@@ -1909,8 +1945,40 @@ function TestResultHistoryContent({
     nonPendingResults.length > 0 &&
     nonPendingResults.every((r) => expandedResults.has(r.displayId));
 
+  const copyResultLink = (path: string) => {
+    if (!navigator.clipboard) {
+      toast.error(tCommon("messages.copyFailed"));
+      return;
+    }
+    navigator.clipboard
+      .writeText(`${window.location.origin}${BASE_PATH}/${locale}${path}`)
+      .then(() => toast.success(tCommon("messages.linkCopied")))
+      .catch(() => toast.error(tCommon("messages.copyFailed")));
+  };
+
   const renderResultRow = (result: UnifiedTestResult) => {
     const isExpanded = expandedResults.has(result.displayId);
+    // A hand-recorded result opens in its run, which must still exist; an
+    // automated one opens on the case's page.
+    const resultLink =
+      result.sourceType === "manual"
+        ? result.associatedTestRun && !result.associatedTestRun.isDeleted
+          ? resultLinkPath({
+              kind: "manual",
+              projectId: activeProjectId,
+              runId: result.associatedTestRun.id,
+              caseId,
+              resultId: result.originalDbId,
+            })
+          : null
+        : result.sourceType === "junit"
+          ? resultLinkPath({
+              kind: "junit",
+              projectId: activeProjectId,
+              caseId,
+              resultId: result.originalDbId,
+            })
+          : null;
     const isCurrentRun =
       currentTestRunId != null &&
       result.associatedTestRun?.id === currentTestRunId;
@@ -2218,7 +2286,7 @@ function TestResultHistoryContent({
               and hovered, so the cells scrolling under it do not show
               through. */}
           <TableCell
-            className={`sticky end-0 z-10 max-w-[50px] shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.3)] transition-colors ${
+            className={`sticky end-0 z-10 max-w-[76px] shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.3)] transition-colors ${
               isCurrentRun
                 ? "bg-[color-mix(in_srgb,var(--color-primary)_5%,var(--color-card))] group-hover:bg-[color-mix(in_srgb,var(--color-primary)_10%,var(--color-card))]"
                 : isAssociatedTestRunCompleted
@@ -2227,10 +2295,8 @@ function TestResultHistoryContent({
             }`}
             data-testid={`result-actions-${result.displayId}`}
           >
-            {showEditButton &&
-              result.sourceType === "manual" &&
-              result.associatedTestRun &&
-              result.associatedTestRunCaseId && (
+            <div className="flex items-center justify-end gap-1">
+              {resultLink && (
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <Button
@@ -2238,23 +2304,47 @@ function TestResultHistoryContent({
                       variant="ghost"
                       size="icon"
                       className="h-6 w-6"
-                      aria-label={tCommon("actions.edit")}
-                      onClick={() => {
-                        setEditingResult({
-                          id: result.originalDbId,
-                          testRunId: result.associatedTestRun!.id,
-                          testRunCaseId: result.associatedTestRunCaseId!,
-                        });
-                      }}
+                      aria-label={tCommon("actions.copyLink")}
+                      data-testid={`copy-result-link-${result.displayId}`}
+                      onClick={() => copyResultLink(resultLink)}
                     >
-                      <Pencil className="h-4 w-4" />
+                      <LinkHorizontal className="h-4 w-4" />
                     </Button>
                   </TooltipTrigger>
                   <TooltipContent side="left">
-                    {tCommon("actions.editResult")}
+                    {tCommon("actions.copyLink")}
                   </TooltipContent>
                 </Tooltip>
               )}
+              {showEditButton &&
+                result.sourceType === "manual" &&
+                result.associatedTestRun &&
+                result.associatedTestRunCaseId && (
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="h-6 w-6"
+                        aria-label={tCommon("actions.edit")}
+                        onClick={() => {
+                          setEditingResult({
+                            id: result.originalDbId,
+                            testRunId: result.associatedTestRun!.id,
+                            testRunCaseId: result.associatedTestRunCaseId!,
+                          });
+                        }}
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent side="left">
+                      {tCommon("actions.editResult")}
+                    </TooltipContent>
+                  </Tooltip>
+                )}
+            </div>
           </TableCell>
         </TableRow>
         {!result.isPending && (
@@ -2414,7 +2504,7 @@ function TestResultHistoryContent({
                 <TableHead className="w-[50px] text-center">
                   {tCommon("fields.version")}
                 </TableHead>
-                <TableHead className="sticky end-0 z-10 w-[50px] bg-card shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.3)]"></TableHead>
+                <TableHead className="sticky end-0 z-10 w-[76px] bg-card shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.3)]"></TableHead>
               </TableRow>
             </TableHeader>
             {shouldVirtualize ? (

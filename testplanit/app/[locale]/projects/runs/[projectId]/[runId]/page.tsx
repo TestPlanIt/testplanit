@@ -135,6 +135,7 @@ import {
 import {
   clearSelectedRunCase,
   parseShowResultParam,
+  parseShowResultRef,
   resolveSheetRunId,
   SHOW_RESULT_PARAM,
 } from "~/utils/runCaseSelection";
@@ -3156,6 +3157,9 @@ export default function TestRunPage() {
                 },
                 isTransitioning,
                 showResult: parseShowResultParam(
+                  searchParams.get(SHOW_RESULT_PARAM)
+                ),
+                showResultRef: parseShowResultRef(
                   searchParams.get(SHOW_RESULT_PARAM)
                 ),
                 onShowResult: () => {

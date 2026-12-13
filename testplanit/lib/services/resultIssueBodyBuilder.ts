@@ -10,6 +10,7 @@ import { getAppUrl } from "~/lib/appUrl";
 import { baseDb as defaultDb } from "~/lib/db";
 import { getServerTranslation } from "~/lib/server-translations";
 import { buildIterationIssueBody } from "~/lib/services/iterationIssueBodyBuilder";
+import { resultLinkPath, resultRef } from "~/utils/runCaseSelection";
 
 /** Just the calls the builder makes, so tests can pass a small stand-in. */
 export interface ResultIssueBodyDb {
@@ -95,14 +96,20 @@ export function richTextBlocks(value: unknown): Node[] {
   return blocks.some(hasContent) ? blocks : [];
 }
 
-function runLink(input: {
+/** The absolute link that opens the reported result in its run. */
+function resultLink(input: {
   projectId: number;
   runId: number;
   repositoryCaseId: number;
+  resultId: number;
 }): string {
-  const params = new URLSearchParams();
-  params.set("selectedCase", String(input.repositoryCaseId));
-  const path = `/projects/runs/${input.projectId}/${input.runId}?${params.toString()}`;
+  const path = resultLinkPath({
+    kind: "manual",
+    projectId: input.projectId,
+    runId: input.runId,
+    caseId: input.repositoryCaseId,
+    resultId: input.resultId,
+  });
   // The link is read in the tracker, where a relative path leads nowhere.
   const origin =
     process.env.APP_URL || process.env.NEXTAUTH_URL
@@ -254,6 +261,7 @@ export async function buildResultIssueBody(
         iterationId: result.iterationId,
         viewerCanReadSensitive: input.viewerCanReadSensitive,
         locale,
+        resultRef: resultRef("manual", input.resultId),
         client,
       });
       title = iteration.title;
@@ -274,10 +282,11 @@ export async function buildResultIssueBody(
           {
             type: "link",
             attrs: {
-              href: runLink({
+              href: resultLink({
                 projectId: result.testRun?.projectId ?? 0,
                 runId: result.testRun?.id ?? 0,
                 repositoryCaseId,
+                resultId: input.resultId,
               }),
             },
           },

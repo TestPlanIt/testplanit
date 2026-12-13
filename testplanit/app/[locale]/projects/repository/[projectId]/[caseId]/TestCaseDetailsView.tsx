@@ -23,6 +23,10 @@ import { CaseDisplay } from "@/components/tables/CaseDisplay";
 import { RecordId } from "@/components/RecordId";
 import { TemplateNameDisplay } from "@/components/TemplateNameDisplay";
 import TestResultHistory from "@/components/TestResultHistory";
+import {
+  parseShowResultRef,
+  SHOW_RESULT_PARAM,
+} from "~/utils/runCaseSelection";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -423,6 +427,8 @@ export function TestCaseDetailsView({
   const projectId = projectIdOverride ?? routeParams.projectId;
   const caseId = caseIdOverride ?? routeParams.caseId;
   const searchParams = useSearchParams();
+  // A link to one saved result opens this page at that result in the history.
+  const showResultRef = parseShowResultRef(searchParams.get(SHOW_RESULT_PARAM));
   const t = useTranslations();
   const queryClient = useQueryClient();
 
@@ -3708,7 +3714,12 @@ export function TestCaseDetailsView({
             )}
             {!isEditMode && !isSubmitting && (
               <div id="result-history" className="mt-6 scroll-mt-4">
-                <TestResultHistory caseId={testcase.id} session={session} />
+                <TestResultHistory
+                  caseId={testcase.id}
+                  session={session}
+                  focusCurrentRunResult={showResultRef ? 1 : 0}
+                  focusResultId={showResultRef}
+                />
               </div>
             )}
           </CardContent>

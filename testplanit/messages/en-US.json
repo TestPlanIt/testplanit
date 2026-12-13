@@ -3429,6 +3429,7 @@
       "testResultHistoryDescription": "View the history of test results for this test case",
       "viewElapsedTimeReport": "Elapsed time report",
       "noTestResults": "No test results found for this test case",
+      "resultLinkNotFound": "The linked result could not be found. It might have been deleted.",
       "unknownRun": "Unknown Run",
       "currentRunBadge": "Current",
       "currentRunTooltip": "The test run you are viewing",
@@ -4451,7 +4452,7 @@
     "resultIssue": {
       "title": "{status}: {caseName}",
       "lead": "{caseName} was recorded as {status} in test run {runName}.",
-      "linkLabel": "View the test run in TestPlanIt",
+      "linkLabel": "View the result in TestPlanIt",
       "saveAndReport": "Save and Report Issue",
       "moreSaveActions": "More save actions",
       "prefillFailed": "The result was saved, but the issue form could not be filled in from it. You can still report the issue from the result."

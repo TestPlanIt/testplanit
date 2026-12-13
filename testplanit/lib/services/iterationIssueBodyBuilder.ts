@@ -43,6 +43,11 @@ export interface IterationIssueBodyInput {
    * when an unknown locale is requested.
    */
   locale?: string;
+  /**
+   * Optional reference to the saved result being reported (`manual-12`): the
+   * deep link then opens the iteration's case at that result.
+   */
+  resultRef?: string | null;
   /** Optional Prisma-like client override (tests). Production callers omit
    *  this and the helper uses the real `~/lib/db` client. */
   client?: DbLike;
@@ -284,6 +289,7 @@ export async function buildIterationIssueBody(
     iterationNumber,
     repositoryCaseId,
     origin,
+    resultRef: input.resultRef,
   });
   const deepLinkLabel = await getServerTranslation(
     locale,

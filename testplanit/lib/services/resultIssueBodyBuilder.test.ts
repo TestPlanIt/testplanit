@@ -149,7 +149,7 @@ describe("buildResultIssueBody", () => {
       "Thing 3 happens",
       "Notes",
       "Shows 90, not 80.",
-      "View the test run in TestPlanIt",
+      "View the result in TestPlanIt",
     ]);
   });
 
@@ -184,18 +184,18 @@ describe("buildResultIssueBody", () => {
 
     expect(lines(body.description)).toEqual([
       "Checkout total was recorded as Failed in test run Release 4.2.",
-      "View the test run in TestPlanIt",
+      "View the result in TestPlanIt",
     ]);
   });
 
-  it("links back to the case in its run with an absolute address", async () => {
+  it("links to the reported result in its run with an absolute address", async () => {
     const body = await build(makeClient(makeResult()));
 
     const last = body.description.content.at(-1) as any;
     expect(last.content[0].marks[0]).toEqual({
       type: "link",
       attrs: {
-        href: "https://tpi.example.com/projects/runs/7/42?selectedCase=5191",
+        href: "https://tpi.example.com/projects/runs/7/42?selectedCase=5191&showResult=manual-501",
       },
     });
   });
@@ -229,9 +229,14 @@ describe("buildResultIssueBody", () => {
     expect(text).toContain("The total is wrong after the discount.");
     expect(text).toContain("username | alice@example.com");
     expect(text.join("\\n")).not.toContain("s3cret");
-    // The iteration's own link stands in for the link to the run.
+    // The iteration's own link stands in for the link to the run, and opens
+    // the reported result as well.
     expect(text.at(-1)).toBe("View iteration in TestPlanIt");
-    expect(text).not.toContain("View the test run in TestPlanIt");
+    expect(text).not.toContain("View the result in TestPlanIt");
+    const last = body.description.content.at(-1) as any;
+    expect(last.content[0].marks[0].attrs.href).toBe(
+      "https://tpi.example.com/projects/runs/7/42?iteration=2&selectedCase=5191&showResult=manual-501"
+    );
   });
 
   it("still reports the result when its iteration is gone", async () => {
@@ -241,7 +246,7 @@ describe("buildResultIssueBody", () => {
 
     expect(body.title).toBe("Failed: Checkout total");
     expect(lines(body.description).at(-1)).toBe(
-      "View the test run in TestPlanIt"
+      "View the result in TestPlanIt"
     );
   });
 

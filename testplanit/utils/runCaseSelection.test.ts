@@ -4,7 +4,10 @@ import {
   isSelectedRunCaseRow,
   parseSelectedRunParam,
   parseShowResultParam,
+  parseShowResultRef,
   resolveSheetRunId,
+  resultLinkPath,
+  resultRef,
   runCaseHasResult,
   setSelectedRunCase,
 } from "./runCaseSelection";
@@ -115,6 +118,78 @@ describe("parseShowResultParam", () => {
     expect(parseShowResultParam(null)).toBe(false);
     expect(parseShowResultParam("")).toBe(false);
     expect(parseShowResultParam("true")).toBe(false);
+  });
+
+  it("is set by a reference to one result", () => {
+    expect(parseShowResultParam("manual-24404")).toBe(true);
+    expect(parseShowResultParam("junit-7")).toBe(true);
+    expect(parseShowResultParam("manual-0")).toBe(false);
+  });
+});
+
+describe("parseShowResultRef", () => {
+  it("returns the reference of a hand-recorded or an automated result", () => {
+    expect(parseShowResultRef("manual-24404")).toBe("manual-24404");
+    expect(parseShowResultRef("junit-7")).toBe("junit-7");
+    expect(parseShowResultRef(resultRef("manual", 12))).toBe("manual-12");
+  });
+
+  it("names no result for the latest-result flag or an unusable value", () => {
+    for (const value of [
+      "1",
+      null,
+      undefined,
+      "",
+      "24404",
+      "manual-",
+      "manual-0",
+      "manual-012",
+      "manual-1.5",
+      "pending-3",
+      "manual-12 ",
+      'manual-12"]',
+    ]) {
+      expect(parseShowResultRef(value)).toBeNull();
+    }
+  });
+});
+
+describe("resultLinkPath", () => {
+  it("opens a hand-recorded result in its run, on its case", () => {
+    expect(
+      resultLinkPath({
+        kind: "manual",
+        projectId: 3,
+        runId: 68444,
+        caseId: 102057,
+        resultId: 24404,
+      })
+    ).toBe(
+      "/projects/runs/3/68444?selectedCase=102057&showResult=manual-24404"
+    );
+  });
+
+  it("opens an automated result on its case's page", () => {
+    expect(
+      resultLinkPath({
+        kind: "junit",
+        projectId: 3,
+        caseId: 102057,
+        resultId: 7,
+      })
+    ).toBe("/projects/repository/3/102057?showResult=junit-7");
+  });
+
+  it("writes a reference the parser reads back", () => {
+    const path = resultLinkPath({
+      kind: "manual",
+      projectId: 1,
+      runId: 2,
+      caseId: 3,
+      resultId: 4,
+    });
+    const params = new URL(path, "http://localhost").searchParams;
+    expect(parseShowResultRef(params.get("showResult"))).toBe("manual-4");
   });
 });
 

@@ -153,11 +153,14 @@ interface TestRunCaseDetailsProps {
    */
   onEditCase?: () => void;
   /**
-   * The URL asks for this case's result in the run: the panel opens at the
-   * result history with that result expanded.
+   * The URL asks for a result of this case: the panel opens at the result
+   * history with that result expanded. It is the case's latest result in the
+   * run, unless `showResultRef` names another.
    */
   showResult?: boolean;
-  /** Records in the URL that the reader went to the result. */
+  /** The one saved result the URL names (`manual-12`), if it names one. */
+  showResultRef?: string | null;
+  /** Records in the URL that the reader went to the run's latest result. */
   onShowResult?: () => void;
 }
 
@@ -179,6 +182,7 @@ export function TestRunCaseDetails({
   activeIterationLabel,
   onEditCase,
   showResult = false,
+  showResultRef = null,
   onShowResult,
 }: TestRunCaseDetailsProps) {
   const tGlobal = useTranslations();
@@ -362,6 +366,12 @@ export function TestRunCaseDetails({
     ((testcase?.testRunCases?.[0]?.results?.length ?? 0) > 0 ||
       (automatedResults?.length ?? 0) > 0);
   const handleViewResult = () => {
+    // From a link to one result, the button goes to the run's latest: the
+    // URL drops the reference and the history follows it.
+    if (showResultRef && onShowResult) {
+      onShowResult();
+      return;
+    }
     setResultFocusRequest((request) => request + 1);
     if (!showResult) onShowResult?.();
   };
@@ -1494,7 +1504,10 @@ export function TestRunCaseDetails({
           projectId={projectId}
           session={session}
           currentTestRunId={testRunId}
-          focusCurrentRunResult={hasResultInRun ? resultFocusRequest : 0}
+          focusCurrentRunResult={
+            hasResultInRun || showResultRef ? resultFocusRequest : 0
+          }
+          focusResultId={showResultRef}
         />
       </Card>
 

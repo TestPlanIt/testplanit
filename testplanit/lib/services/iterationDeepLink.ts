@@ -42,6 +42,11 @@ export interface BuildIterationDeepLinkInput {
    * the deployment's host format.
    */
   origin?: string | null;
+  /**
+   * Optional reference to one saved result (`manual-12`). When provided, the
+   * case's details sheet opens at that result in the result history.
+   */
+  resultRef?: string | null;
 }
 
 export function buildIterationDeepLink(
@@ -50,6 +55,7 @@ export function buildIterationDeepLink(
   const params = new URLSearchParams();
   params.set("iteration", String(input.iterationNumber));
   params.set("selectedCase", String(input.repositoryCaseId));
+  if (input.resultRef) params.set("showResult", input.resultRef);
   const path = `/projects/runs/${input.projectId}/${input.runId}?${params.toString()}`;
   const origin =
     typeof input.origin === "string" && input.origin.length > 0

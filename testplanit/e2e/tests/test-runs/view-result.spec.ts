@@ -8,6 +8,9 @@ import { expect, test } from "../../fixtures";
  * have a View Result Details control that goes straight there: the panel
  * opens the history, expands the result recorded in this run and scrolls to
  * it. Stepping to the previous or next case opens that case from the top.
+ *
+ * A link can also name one saved result. It keeps opening that result after a
+ * retest, from the run and from the case's own page.
  */
 
 const COLLAPSED_KEY = "case-panel-collapsed:test-result-history";
@@ -182,6 +185,125 @@ test.describe("View a result from a test run", () => {
       await expect(sheet).toBeHidden({ timeout: 15000 });
       await expect(page).not.toHaveURL(/showResult/);
       await expect(page).not.toHaveURL(/selectedCase/);
+    });
+  });
+
+  test("a link to one result keeps opening that result after a retest", async ({
+    api,
+    page,
+  }) => {
+    const ts = Date.now();
+    const sheet = page.locator(".test-run-details-sheet");
+    const failureNotes = `Total ignores the discount ${ts}`;
+    const retestNotes = `Total is right after the fix ${ts}`;
+    let projectId: number | undefined;
+    let runId: number | undefined;
+    let caseId: number | undefined;
+    let failureId: number | undefined;
+    let retestId: number | undefined;
+
+    await test.step("Seed a case that failed and then passed a retest", async () => {
+      projectId = await api.createProject(`E2E Result Link ${ts}`);
+      const folderId = await api.createFolder(projectId, `Folder ${ts}`);
+      caseId = await api.createTestCase(
+        projectId,
+        folderId,
+        `Result Link Case ${ts}`
+      );
+      runId = await api.createTestRun(projectId, `Result Link Run ${ts}`);
+      const runCaseId = await api.addTestCaseToTestRun(runId, caseId);
+      failureId = await api.createTestResult(
+        runId,
+        runCaseId,
+        await api.getStatusId("failed"),
+        { notes: failureNotes }
+      );
+      const passedId = await api.getStatusId("passed");
+      retestId = await api.createTestResult(runId, runCaseId, passedId, {
+        notes: retestNotes,
+      });
+      await api.setTestRunCaseStatus(runCaseId, passedId);
+    });
+
+    const expander = (resultId: number | undefined) =>
+      page.getByTestId(`expand-result-manual-${resultId}`);
+
+    await test.step("The link opens the failure, not the retest", async () => {
+      await page.goto(
+        `/en-US/projects/runs/${projectId}/${runId}?selectedCase=${caseId}&showResult=manual-${failureId}`
+      );
+      await expect(sheet).toBeVisible({ timeout: 15000 });
+      await expect(expander(failureId)).toHaveAttribute(
+        "aria-expanded",
+        "true",
+        { timeout: 20000 }
+      );
+      await expect(expander(retestId)).toHaveAttribute(
+        "aria-expanded",
+        "false"
+      );
+      await expect(sheet.getByText(failureNotes)).toBeInViewport({
+        timeout: 15000,
+      });
+      await expect(page).toHaveURL(
+        new RegExp(`showResult=manual-${failureId}(&|$)`)
+      );
+    });
+
+    await test.step("Each saved result offers its own link", async () => {
+      await expect(
+        sheet.getByTestId(`copy-result-link-manual-${failureId}`)
+      ).toBeVisible();
+      await expect(
+        sheet.getByTestId(`copy-result-link-manual-${retestId}`)
+      ).toBeVisible();
+    });
+
+    await test.step("View Result Details goes on to the run's latest result", async () => {
+      await sheet.getByTestId("run-case-view-result").click();
+      await expect(page).toHaveURL(/showResult=1(&|$)/);
+      await expect(expander(retestId)).toHaveAttribute(
+        "aria-expanded",
+        "true",
+        { timeout: 15000 }
+      );
+    });
+
+    await test.step("The case's own page opens at a named result too", async () => {
+      await page.goto(
+        `/en-US/projects/repository/${projectId}/${caseId}?showResult=manual-${failureId}`
+      );
+      await expect(expander(failureId)).toHaveAttribute(
+        "aria-expanded",
+        "true",
+        { timeout: 20000 }
+      );
+      await expect(expander(retestId)).toHaveAttribute(
+        "aria-expanded",
+        "false"
+      );
+      await expect(page.getByText(failureNotes)).toBeVisible({
+        timeout: 15000,
+      });
+    });
+
+    await test.step("A link to a result that does not exist says so", async () => {
+      await page.goto(
+        `/en-US/projects/repository/${projectId}/${caseId}?showResult=manual-999999999`
+      );
+      await expect(
+        page
+          .locator("[data-sonner-toast]")
+          .filter({ hasText: "The linked result could not be found." })
+      ).toBeVisible({ timeout: 20000 });
+      await expect(expander(failureId)).toHaveAttribute(
+        "aria-expanded",
+        "false"
+      );
+      await expect(expander(retestId)).toHaveAttribute(
+        "aria-expanded",
+        "false"
+      );
     });
   });
 });

@@ -109,13 +109,16 @@ vi.mock("@/components/TestResultHistory", () => ({
   default: ({
     caseId,
     focusCurrentRunResult,
+    focusResultId,
   }: {
     caseId: number;
     focusCurrentRunResult?: number;
+    focusResultId?: string | null;
   }) => (
     <div
       data-testid="test-result-history"
       data-focus-request={focusCurrentRunResult}
+      data-focus-result={focusResultId ?? ""}
     >
       History for case {caseId}
     </div>
@@ -604,6 +607,59 @@ describe("TestRunCaseDetails", () => {
 
       rerender(panel(true));
 
+      expect(focusRequest()).toBe("1");
+    });
+
+    it("opens at the one result the URL names", () => {
+      mockUseTestRunCaseDetail.mockReturnValue({
+        data: caseWithResult,
+        isLoading: false,
+      });
+      renderWithQueryClient(
+        <TestRunCaseDetails
+          {...defaultProps}
+          showResult
+          showResultRef="manual-7"
+        />
+      );
+
+      expect(focusRequest()).toBe("1");
+      expect(
+        screen.getByTestId("test-result-history").dataset.focusResult
+      ).toBe("manual-7");
+    });
+
+    it("asks for a named result even before the case's results have loaded", () => {
+      renderWithQueryClient(
+        <TestRunCaseDetails
+          {...defaultProps}
+          showResult
+          showResultRef="manual-7"
+        />
+      );
+
+      expect(focusRequest()).toBe("1");
+    });
+
+    it("leaves a named result for the run's latest one through the URL", async () => {
+      const user = userEvent.setup();
+      const onShowResult = vi.fn();
+      mockUseTestRunCaseDetail.mockReturnValue({
+        data: caseWithResult,
+        isLoading: false,
+      });
+      renderWithQueryClient(
+        <TestRunCaseDetails
+          {...defaultProps}
+          showResult
+          showResultRef="manual-7"
+          onShowResult={onShowResult}
+        />
+      );
+
+      await user.click(screen.getByTestId("run-case-view-result"));
+
+      expect(onShowResult).toHaveBeenCalledTimes(1);
       expect(focusRequest()).toBe("1");
     });
 
