@@ -1,3 +1,13 @@
+## [1.3.0-beta.46](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.45...v1.3.0-beta.46) (2026-12-13)
+
+### Features
+
+* **integrations:** let system admins limit integrations and code repositories to selected projects ([#823](https://github.com/TestPlanIt/testplanit/issues/823)) ([beb0af7](https://github.com/TestPlanIt/testplanit/commit/beb0af7e6a34d7ec2125c28221ff60ca4762f20d))
+
+### Bug Fixes
+
+* **webhooks:** build a run for the push that creates a branch ([7ace492](https://github.com/TestPlanIt/testplanit/commit/7ace492a1521420f51bf36810563dbccbfbbbc25))
+
 ## [1.3.0-beta.45](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.44...v1.3.0-beta.45) (2026-12-13)
 
 ### Bug Fixes
