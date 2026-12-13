@@ -22,7 +22,7 @@ beforeEach(() => {
 });
 
 describe("writeMayReachFieldValues", () => {
-  it("says yes to the two models written directly", () => {
+  it("says yes to the result and session models written directly", () => {
     expect(
       writeMayReachFieldValues(["resultFieldValues", "create"], { data: {} })
     ).toBe(true);
@@ -53,7 +53,21 @@ describe("writeMayReachFieldValues", () => {
     ).toBe(true);
   });
 
-  it("says no to a write that names neither", () => {
+  it("says yes to a test case's field values, written directly or under the case", () => {
+    expect(
+      writeMayReachFieldValues(["caseFieldValues", "deleteMany"], {
+        where: { testCaseId: 1 },
+      })
+    ).toBe(true);
+    expect(
+      writeMayReachFieldValues(["repositoryCases", "update"], {
+        where: { id: 1 },
+        data: { caseFieldValues: { create: [{ fieldId: 7, value: "x" }] } },
+      })
+    ).toBe(true);
+  });
+
+  it("says no to a write that names none of them", () => {
     expect(
       writeMayReachFieldValues(["repositoryCases", "update"], {
         where: { id: 1 },
@@ -64,7 +78,7 @@ describe("writeMayReachFieldValues", () => {
 });
 
 describe("resolveRestrictedFieldProjects", () => {
-  it("asks the ladder for the two result areas with the user's own access and role", async () => {
+  it("asks the ladder for the three restricted-field areas with the user's own access and role", async () => {
     const user = { id: "user-1", access: "USER", roleId: 4 };
     const answer = new Map([["SessionsRestrictedFields", new Set([10])]]);
     mocks.findUnique.mockResolvedValue(user);
@@ -74,6 +88,7 @@ describe("resolveRestrictedFieldProjects", () => {
     expect(mocks.resolveAreaAddEditProjectIds).toHaveBeenCalledWith(user, [
       "SessionsRestrictedFields",
       "TestRunResultRestrictedFields",
+      "TestCaseRestrictedFields",
     ]);
   });
 

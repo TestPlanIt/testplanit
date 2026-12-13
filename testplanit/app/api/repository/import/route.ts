@@ -218,6 +218,31 @@ const handlePOST = withAuditContext(async (request: NextRequest) => {
         // Whether this user may add test cases to the project, asked the
         // first time the file names a case that sits in the trash.
         let mayAddCases: boolean | undefined;
+        // The restricted fields this user may not change, asked the first
+        // time the file updates a case that already has field values. Null
+        // when the user may edit restricted fields.
+        let lockedFieldIds: Set<number> | null | undefined;
+        const lockedRestrictedFieldIds = async (projectId: number) => {
+          if (lockedFieldIds === undefined) {
+            const mayEdit = await userHasAreaPermission(
+              session.user.id,
+              projectId,
+              "TestCaseRestrictedFields",
+              "canAddEdit"
+            );
+            lockedFieldIds = mayEdit
+              ? null
+              : new Set(
+                  (
+                    await baseDb.caseFields.findMany({
+                      where: { isRestricted: true },
+                      select: { id: true },
+                    })
+                  ).map((field) => field.id)
+                );
+          }
+          return lockedFieldIds;
+        };
 
         // Validate project access
         const project = await enhancedDb.projects.findFirst({
@@ -843,10 +868,23 @@ const handlePOST = withAuditContext(async (request: NextRequest) => {
                   });
             }
 
-            // Replace, never append: see `reusedCaseId` above.
+            // Replace, never append: see `reusedCaseId` above. A restricted
+            // field's value stays where it is for a user who may not change
+            // it: deleting it and writing it back would lose it when the
+            // write is refused, and refuse it even when the file leaves it
+            // as it was.
+            const locked =
+              reusedCaseId !== null
+                ? await lockedRestrictedFieldIds(caseData.projectId)
+                : null;
             if (reusedCaseId !== null) {
               await enhancedDb.caseFieldValues.deleteMany({
-                where: { testCaseId: reusedCaseId },
+                where: {
+                  testCaseId: reusedCaseId,
+                  ...(locked && locked.size > 0
+                    ? { fieldId: { notIn: [...locked] } }
+                    : {}),
+                },
               });
             }
 
@@ -855,6 +893,25 @@ const handlePOST = withAuditContext(async (request: NextRequest) => {
               caseData.fieldValues
             )) {
               if (value !== null && value !== undefined) {
+                if (locked?.has(parseInt(fieldId))) {
+                  const stored = await baseDb.caseFieldValues.findFirst({
+                    where: {
+                      testCaseId: newCase.id,
+                      fieldId: parseInt(fieldId),
+                    },
+                    select: { id: true },
+                  });
+                  if (stored) {
+                    // An unchanged value passes the restricted-field check
+                    // and a changed one is refused, with the stored value
+                    // still in place.
+                    await enhancedDb.caseFieldValues.update({
+                      where: { id: stored.id },
+                      data: { value: value as JsonValue },
+                    });
+                    continue;
+                  }
+                }
                 await enhancedDb.caseFieldValues.create({
                   data: {
                     testCaseId: newCase.id,

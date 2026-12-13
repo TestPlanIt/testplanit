@@ -68,7 +68,8 @@ function makeTx(
 const decide = (
   tx: ReturnType<typeof makeTx>,
   action: "apply" | "dismiss",
-  mayDelete = true
+  mayDelete = true,
+  mayEditRestrictedFields = true
 ) =>
   decideSuggestion(tx, {
     suggestionId: 9,
@@ -76,6 +77,7 @@ const decide = (
     action,
     userId: "u1",
     mayDelete,
+    mayEditRestrictedFields,
   });
 
 const closedAs = (tx: ReturnType<typeof makeTx>, status: string) => {
@@ -97,7 +99,12 @@ const untouched = (tx: ReturnType<typeof makeTx>) => {
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.loadTemplate.mockResolvedValue({ fieldMappings: mappings });
-  mocks.rewrite.mockResolvedValue({ ok: true, version: 4, skippedFields: [] });
+  mocks.rewrite.mockResolvedValue({
+    ok: true,
+    version: 4,
+    skippedFields: [],
+    restrictedFields: [],
+  });
 });
 
 describe("decideSuggestion", () => {
@@ -154,11 +161,33 @@ describe("decideSuggestion", () => {
       // Only the case after the change is written, not what it was shown against.
       proposed: proposedText,
       fieldMappings: mappings,
+      lockRestrictedFields: false,
     });
     expect(tx.repositoryCases.update).toHaveBeenCalledWith({
       where: { id: 12 },
       data: { reviewedById: "u1", reviewedAt: expect.any(Date) },
     });
+    closedAs(tx, "APPLIED");
+  });
+
+  it("leaves restricted fields as they are for a user who may not edit them, and names them", async () => {
+    mocks.rewrite.mockResolvedValue({
+      ok: true,
+      version: 4,
+      skippedFields: [],
+      restrictedFields: ["Owner"],
+    });
+    const tx = makeTx();
+
+    expect(await decide(tx, "apply", true, false)).toEqual({
+      ok: true,
+      status: "APPLIED",
+      restrictedFields: ["Owner"],
+    });
+    expect(mocks.rewrite).toHaveBeenCalledWith(
+      tx,
+      expect.objectContaining({ lockRestrictedFields: true })
+    );
     closedAs(tx, "APPLIED");
   });
 

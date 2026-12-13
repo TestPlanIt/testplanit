@@ -143,6 +143,7 @@ describe("POST /api/repository/cases/[caseId]/suggestions/[suggestionId]", () =>
         action,
         userId: "u1",
         mayDelete: action === "apply",
+        mayEditRestrictedFields: action === "apply",
       });
     }
     expect(mocks.regenerate).not.toHaveBeenCalled();
@@ -162,6 +163,26 @@ describe("POST /api/repository/cases/[caseId]/suggestions/[suggestionId]", () =>
     expect(mocks.decide).toHaveBeenLastCalledWith(
       mocks.tx,
       expect.objectContaining({ action: "apply", mayDelete: false })
+    );
+
+    expect(mocks.hasArea).toHaveBeenCalledWith(
+      "u1",
+      7,
+      "TestCaseRestrictedFields",
+      "canAddEdit"
+    );
+    expect(mocks.decide).toHaveBeenLastCalledWith(
+      mocks.tx,
+      expect.objectContaining({ mayEditRestrictedFields: true })
+    );
+
+    mocks.hasArea.mockImplementation(
+      async (_user, _project, area) => area === "TestCaseRepository"
+    );
+    await call({ action: "apply" });
+    expect(mocks.decide).toHaveBeenLastCalledWith(
+      mocks.tx,
+      expect.objectContaining({ mayEditRestrictedFields: false })
     );
 
     mocks.hasArea.mockClear();

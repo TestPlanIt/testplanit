@@ -1837,6 +1837,198 @@ describeIntegration("model API write checks hold for every write shape", () => {
       expect((await valuesOf({ id: stored.id }))[0].value).toBe("critical");
     });
 
+    describe("on a test case", () => {
+      let caseFieldSystemName: string;
+      let openCaseFieldId: number;
+
+      // A top-level write of a value is refused by the request-level guard
+      // before the row-level one sees it; both say the field is restricted.
+      const expectRestricted = (outcome: {
+        error: unknown;
+        rejection?: unknown;
+      }) => {
+        expect(outcome.error).not.toBeNull();
+        expect(
+          `${String((outcome.error as Error)?.message)} ${JSON.stringify(outcome.rejection ?? null)}`
+        ).toContain("is restricted");
+      };
+
+      const caseValues = () =>
+        raw.caseFieldValues.findMany({
+          where: { testCaseId: fx.caseId, fieldId: restrictedCaseFieldId },
+          orderBy: { id: "asc" },
+        });
+
+      beforeAll(async () => {
+        caseFieldSystemName = (
+          await raw.caseFields.findUniqueOrThrow({
+            where: { id: restrictedCaseFieldId },
+          })
+        ).systemName;
+        const textType = await raw.caseFieldTypes.findFirstOrThrow({
+          where: { type: "Text String" },
+        });
+        const open = await raw.caseFields.create({
+          data: {
+            displayName: `${TAG} case notes`,
+            systemName: `${TAG}_case_notes`.replace(/[^a-z0-9_]/gi, "_"),
+            typeId: textType.id,
+          },
+        });
+        fieldIds.case.push(open.id);
+        openCaseFieldId = open.id;
+      });
+
+      afterAll(async () => {
+        await raw.caseFieldValues.deleteMany({
+          where: {
+            testCaseId: fx.caseId,
+            fieldId: { in: [restrictedCaseFieldId, openCaseFieldId] },
+          },
+        });
+      });
+
+      const refusedOnCase: Array<[string, (db: PolicyDb) => Promise<unknown>]> =
+        [
+          [
+            "a value nested under an update of the case",
+            (db) =>
+              db.repositoryCases.update({
+                where: { id: fx.caseId },
+                data: {
+                  caseFieldValues: {
+                    create: [{ fieldId: restrictedCaseFieldId, value: "Ada" }],
+                  },
+                },
+              }),
+          ],
+          [
+            "a create that names the field by its system name",
+            (db) =>
+              db.caseFieldValues.create({
+                data: {
+                  value: "Ada",
+                  field: { connect: { systemName: caseFieldSystemName } },
+                  testCase: { connect: { id: fx.caseId } },
+                },
+              }),
+          ],
+          [
+            "a blank row and then its value, in one transaction",
+            (db) =>
+              db.$transaction(async (tx) => {
+                const row = await tx.caseFieldValues.create({
+                  data: {
+                    fieldId: restrictedCaseFieldId,
+                    testCaseId: fx.caseId,
+                    value: "",
+                  },
+                });
+                await tx.caseFieldValues.update({
+                  where: { id: row.id },
+                  data: { value: "Ada" },
+                });
+              }),
+          ],
+          [
+            "a value written to another field and then moved onto this one",
+            (db) =>
+              db.$transaction(async (tx) => {
+                const row = await tx.caseFieldValues.create({
+                  data: {
+                    fieldId: openCaseFieldId,
+                    testCaseId: fx.caseId,
+                    value: "Ada",
+                  },
+                });
+                await tx.caseFieldValues.update({
+                  where: { id: row.id },
+                  data: { fieldId: restrictedCaseFieldId },
+                });
+              }),
+          ],
+        ];
+
+      it.each(refusedOnCase)(
+        "is not set without Test Case Restricted Fields, through %s",
+        async (_label, write) => {
+          expectRestricted(await throughModelApi(plain, write));
+          expect(await caseValues()).toEqual([]);
+        }
+      );
+
+      it("is set by a user whose role has Test Case Restricted Fields, and then held against the rest", async () => {
+        const allowed = await throughModelApi(fx.editor, (db) =>
+          db.caseFieldValues.create({
+            data: {
+              fieldId: restrictedCaseFieldId,
+              testCaseId: fx.caseId,
+              value: "Ada",
+            },
+          })
+        );
+        expect(allowed.error).toBeNull();
+        const [row] = await caseValues();
+        expect(row.value).toBe("Ada");
+
+        // The case form sends every field again: an unchanged value passes.
+        const same = await throughModelApi(plain, (db) =>
+          db.caseFieldValues.update({
+            where: { id: row.id },
+            data: { value: "Ada" },
+          })
+        );
+        expect(same.error).toBeNull();
+
+        const changedMany = await throughModelApi(plain, (db) =>
+          db.caseFieldValues.updateMany({
+            where: { testCaseId: fx.caseId },
+            data: { value: "Grace" },
+          })
+        );
+        expectRestricted(changedMany);
+
+        const changedReturning = await throughModelApi(plain, (db) =>
+          db.caseFieldValues.updateManyAndReturn({
+            where: { id: row.id },
+            data: { value: "Grace" },
+          })
+        );
+        expectRestricted(changedReturning);
+
+        const cleared = await throughModelApi(plain, (db) =>
+          db.caseFieldValues.delete({ where: { id: row.id } })
+        );
+        expectRestricted(cleared);
+
+        const clearedMany = await throughModelApi(plain, (db) =>
+          db.caseFieldValues.deleteMany({
+            where: { testCaseId: fx.caseId },
+          })
+        );
+        expectRestricted(clearedMany);
+
+        expect((await caseValues()).map((value) => value.value)).toEqual([
+          "Ada",
+        ]);
+      });
+
+      it("leaves a field that is not restricted to Test Case Repository Add/Edit", async () => {
+        const { error, rejection } = await throughModelApi(plain, (db) =>
+          db.caseFieldValues.create({
+            data: {
+              fieldId: openCaseFieldId,
+              testCaseId: fx.caseId,
+              value: "seen",
+            },
+          })
+        );
+
+        expect(error).toBeNull();
+        expect(rejection).toBeUndefined();
+      });
+    });
+
     it("holds a session's own field values to it too, deleting a set value included", async () => {
       const create = (db: PolicyDb) =>
         db.sessionFieldValues.create({

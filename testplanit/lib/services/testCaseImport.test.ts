@@ -173,6 +173,8 @@ describe("persistGeneratedTestCases version 1 snapshot", () => {
         }),
       },
       caseFieldValues: { createMany: vi.fn() },
+      // The restricted fields, as the database has them.
+      caseFields: { findMany: vi.fn(async (): Promise<any[]> => []) },
       caseFieldVersionValues: {
         createMany: vi.fn(async ({ data }: any) => {
           captured.fieldVersionValues = data;
@@ -528,16 +530,34 @@ describe("persistGeneratedTestCases version 1 snapshot", () => {
       },
     ];
 
+    // What the database says about field 4, whatever the request claims.
+    const SECRET_FIELD = {
+      id: 4,
+      displayName: "Secret",
+      defaultValue: null as string | null,
+      isChecked: null,
+      type: { type: "Text String" },
+      fieldOptions: [],
+    };
+
     async function importWith(
       fieldValues: Record<string, unknown>,
-      opts: { strict?: boolean; canEditRestrictedFields?: boolean } = {}
+      opts: {
+        strict?: boolean;
+        canEditRestrictedFields?: boolean;
+        mappings?: Array<Record<string, unknown>>;
+        secretDefault?: string;
+      } = {}
     ) {
       const tx = stubTx({});
+      tx.caseFields.findMany = vi.fn(async () => [
+        { ...SECRET_FIELD, defaultValue: opts.secretDefault ?? null },
+      ]);
       auditedTransactionMock.mockImplementationOnce(async (fn: any) => fn(tx));
       const result = await persistGeneratedTestCases(
         {
           ...buildInput(),
-          fieldMappings: MAPPINGS,
+          fieldMappings: opts.mappings ?? MAPPINGS,
           strictFieldValues: opts.strict ?? true,
           testCases: [{ id: "a", name: "A", fieldValues, steps: [] }],
         } as any,
@@ -616,6 +636,46 @@ describe("persistGeneratedTestCases version 1 snapshot", () => {
         { canEditRestrictedFields: true }
       );
       expect(allowed.values[4]).toBe("x");
+    });
+
+    it("goes by the database, not by the request, for which fields are restricted", async () => {
+      const { result } = await importWith(
+        { Secret: "x" },
+        {
+          canEditRestrictedFields: false,
+          mappings: MAPPINGS.map((mapping) => ({
+            ...mapping,
+            isRestricted: false,
+          })),
+        }
+      );
+      expect(result.status).toBe("error");
+      expect(result.error).toMatch(/restricted/);
+    });
+
+    it("leaves a restricted field at its start for that author outside strict mode", async () => {
+      const dropped = await importWith(
+        { Secret: "x", Points: "5" },
+        { strict: false, canEditRestrictedFields: false }
+      );
+      expect(dropped.result.status).toBe("success");
+      expect(dropped.values[4]).toBeUndefined();
+      expect(dropped.values[3]).toBe(5);
+
+      const defaulted = await importWith(
+        { Secret: "x" },
+        { strict: false, canEditRestrictedFields: false, secretDefault: "low" }
+      );
+      expect(defaulted.values[4]).toBe("low");
+    });
+
+    it("lets that author send a restricted field at its default", async () => {
+      const { result, values } = await importWith(
+        { Secret: "low" },
+        { canEditRestrictedFields: false, secretDefault: "low" }
+      );
+      expect(result.status).toBe("success");
+      expect(values[4]).toBe("low");
     });
 
     it("drops an unusable value instead of failing outside strict mode", async () => {

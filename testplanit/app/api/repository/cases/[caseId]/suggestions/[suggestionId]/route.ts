@@ -88,6 +88,18 @@ const handlePOST = withAuditContext(
           "canDelete"
         )));
 
+    // A restricted field takes its own permission; without it an applied
+    // change leaves those fields as they are.
+    const mayEditRestrictedFields =
+      body.data.action === "apply" &&
+      (isAdmin ||
+        (await userHasAreaPermission(
+          userId,
+          testCase.projectId,
+          "TestCaseRestrictedFields",
+          "canAddEdit"
+        )));
+
     try {
       const result =
         body.data.action === "regenerate"
@@ -104,6 +116,7 @@ const handlePOST = withAuditContext(
                 action: body.data.action as "apply" | "dismiss",
                 userId,
                 mayDelete,
+                mayEditRestrictedFields,
               })
             );
       if (!result.ok) {

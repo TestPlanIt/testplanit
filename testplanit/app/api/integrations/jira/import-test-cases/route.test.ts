@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   persistGeneratedTestCases: vi.fn(),
   userMayCreateTags: vi.fn(),
   userMayEditIssues: vi.fn(),
+  userHasAreaPermission: vi.fn(),
 }));
 
 vi.mock("@/lib/services/forge-jira-auth", () => ({
@@ -45,6 +46,9 @@ vi.mock("~/lib/services/tagPermission", () => ({
 vi.mock("~/lib/services/issueAccess", () => ({
   userMayEditIssues: mocks.userMayEditIssues,
 }));
+vi.mock("~/lib/services/areaPermission", () => ({
+  userHasAreaPermission: mocks.userHasAreaPermission,
+}));
 vi.mock("@/lib/auditContext", () => ({
   runWithAuditContext: (_context: unknown, fn: () => unknown) => fn(),
 }));
@@ -73,6 +77,7 @@ const call = () =>
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.userHasAreaPermission.mockResolvedValue(true);
   mocks.authenticateForgeWrite.mockResolvedValue({
     ok: true,
     integrationId: 9,
@@ -117,6 +122,25 @@ describe("POST /api/integrations/jira/import-test-cases", () => {
     expect(mocks.persistGeneratedTestCases).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({ mayEditIssues: false })
+    );
+  });
+
+  it("tells the import whether the mapped user may edit restricted fields", async () => {
+    mocks.userMayCreateTags.mockResolvedValue(true);
+    mocks.userMayEditIssues.mockResolvedValue(true);
+    mocks.userHasAreaPermission.mockResolvedValue(false);
+
+    await call();
+
+    expect(mocks.userHasAreaPermission).toHaveBeenCalledWith(
+      "user-1",
+      42,
+      "TestCaseRestrictedFields",
+      "canAddEdit"
+    );
+    expect(mocks.persistGeneratedTestCases).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ canEditRestrictedFields: false })
     );
   });
 

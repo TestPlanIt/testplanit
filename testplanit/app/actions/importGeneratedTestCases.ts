@@ -122,6 +122,15 @@ export async function importGeneratedTestCases(
     input.projectId
   );
 
+  // A restricted field takes Add/Edit on Test Case Restricted Fields; without
+  // it such a field keeps the value a new case starts with.
+  const canEditRestrictedFields = await userHasAreaPermission(
+    session.user.id,
+    input.projectId,
+    ApplicationArea.TestCaseRestrictedFields,
+    "canAddEdit"
+  );
+
   // Establish the audit actor frame so trigger-based CDC records who imported.
   // The service mutates through the hooked client; injectAuditGuc reads the
   // actor from this ALS frame, which survives into the $extends hook tx.
@@ -138,6 +147,7 @@ export async function importGeneratedTestCases(
         access: session.user.access ?? null,
         mayCreateTags,
         mayEditIssues,
+        canEditRestrictedFields,
       })
   );
 }

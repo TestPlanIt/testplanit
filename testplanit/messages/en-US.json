@@ -3636,6 +3636,7 @@
       "dismiss": "Dismiss",
       "regenerate": "Suggest again",
       "applied": "The suggested change was applied.",
+      "appliedExceptRestricted": "{count, plural, one {The suggested change was applied, except for the restricted field {fields}, which you do not have permission to edit.} other {The suggested change was applied, except for the restricted fields {fields}, which you do not have permission to edit.}}",
       "retired": "The test case was deleted.",
       "dismissed": "The suggestion was dismissed.",
       "regenerated": "A new suggestion is ready.",

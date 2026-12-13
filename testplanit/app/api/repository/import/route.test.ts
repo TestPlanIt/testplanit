@@ -68,6 +68,12 @@ vi.mock("~/lib/db", () => ({
     repositoryCases: {
       update: vi.fn().mockResolvedValue({}),
     },
+    caseFields: {
+      findMany: vi.fn().mockResolvedValue([]),
+    },
+    caseFieldValues: {
+      findFirst: vi.fn().mockResolvedValue(null),
+    },
   },
 }));
 
@@ -339,6 +345,9 @@ describe("CSV Import API Route", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    // Every permission is held unless a test says otherwise.
+    vi.mocked(userHasAreaPermission).mockReset().mockResolvedValue(true);
+    vi.mocked(baseDb.caseFields.findMany).mockResolvedValue([]);
     (getServerSession as any).mockResolvedValue(mockSession);
     (enhanceWithAudit as any).mockReturnValue(mockEnhancedDb);
     mockDb.user.findUnique.mockResolvedValue(mockSession.user);
@@ -1583,6 +1592,46 @@ describe("CSV Import API Route", () => {
       });
       expect(mockEnhancedDb.caseFieldValues.deleteMany).toHaveBeenCalledWith({
         where: { testCaseId: 1001 },
+      });
+    });
+
+    it("keeps restricted field values in place for a user who may not change them", async () => {
+      vi.mocked(userHasAreaPermission).mockImplementation(
+        async (_user, _project, area) => area !== "TestCaseRestrictedFields"
+      );
+      vi.mocked(baseDb.caseFields.findMany).mockResolvedValue([
+        { id: 9 },
+      ] as any);
+      const existingCase = { id: 1001, name: "Old Name" };
+      mockEnhancedDb.repositoryCases.findFirst.mockResolvedValue(existingCase);
+      mockEnhancedDb.repositoryCases.update.mockResolvedValue(existingCase);
+
+      const response = await POST(
+        createRequest({
+          projectId: 1,
+          file: "ID,Name,Description\n1001,Updated Name,Test Description",
+          delimiter: ",",
+          hasHeaders: true,
+          encoding: "UTF-8",
+          templateId: 1,
+          importLocation: "single_folder",
+          folderId: 1,
+          fieldMappings: [
+            { csvColumn: "ID", templateField: "id" },
+            { csvColumn: "Name", templateField: "name" },
+            { csvColumn: "Description", templateField: "description" },
+          ],
+        })
+      );
+      await parseSSEResponse(response);
+
+      expect(baseDb.caseFields.findMany).toHaveBeenCalledWith({
+        where: { isRestricted: true },
+        select: { id: true },
+      });
+      // Everything but the restricted field's value is replaced.
+      expect(mockEnhancedDb.caseFieldValues.deleteMany).toHaveBeenCalledWith({
+        where: { testCaseId: 1001, fieldId: { notIn: [9] } },
       });
     });
 

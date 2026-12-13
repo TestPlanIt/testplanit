@@ -20,7 +20,12 @@ export const proposedCaseSchema = caseTextSchema.extend({
 export type ProposedCase = z.infer<typeof proposedCaseSchema>;
 
 export type DecideResult =
-  | { ok: true; status: "APPLIED" | "DISMISSED" }
+  | {
+      ok: true;
+      status: "APPLIED" | "DISMISSED";
+      /** Restricted fields the change names that were left as they were. */
+      restrictedFields?: string[];
+    }
   | {
       ok: false;
       /**
@@ -52,6 +57,11 @@ export async function decideSuggestion(
     action: "apply" | "dismiss";
     userId: string;
     mayDelete: boolean;
+    /**
+     * Whether the user may edit restricted fields in the project. Without
+     * it, an applied change leaves those fields as they are.
+     */
+    mayEditRestrictedFields: boolean;
   }
 ): Promise<DecideResult> {
   const { suggestionId, caseId, action, userId, mayDelete } = params;
@@ -125,6 +135,7 @@ export async function decideSuggestion(
       steps: proposed.data.steps,
     },
     fieldMappings: loaded.fieldMappings,
+    lockRestrictedFields: !params.mayEditRestrictedFields,
   });
   if (!written.ok) {
     return { ok: false, code: written.reason === "gone" ? "gone" : "stale" };
@@ -133,5 +144,8 @@ export async function decideSuggestion(
     where: { id: caseId },
     data: { reviewedById: userId, reviewedAt: now },
   });
-  return close("APPLIED");
+  const applied = await close("APPLIED");
+  return written.restrictedFields.length > 0
+    ? { ...applied, restrictedFields: written.restrictedFields }
+    : applied;
 }

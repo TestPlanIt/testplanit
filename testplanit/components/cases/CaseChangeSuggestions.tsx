@@ -197,6 +197,7 @@ export function CaseChangeSuggestions({
         code?: string;
         status?: string;
         outcome?: string;
+        restrictedFields?: string[];
       };
       if (!response.ok) {
         const code = ERROR_CODES.find((known) => known === body.code);
@@ -215,7 +216,15 @@ export function CaseChangeSuggestions({
           toast.success(t("retired"));
           onCaseDeleted?.();
         } else {
-          toast.success(t("applied"));
+          const restricted = body.restrictedFields ?? [];
+          toast.success(
+            restricted.length > 0
+              ? t("appliedExceptRestricted", {
+                  count: restricted.length,
+                  fields: restricted.join(", "),
+                })
+              : t("applied")
+          );
           onCaseChanged?.();
         }
       }

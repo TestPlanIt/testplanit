@@ -15,6 +15,8 @@ import {
 import { runWithAuditContext } from "@/lib/auditContext";
 import { userMayEditIssues } from "~/lib/services/issueAccess";
 import { userMayCreateTags } from "~/lib/services/tagPermission";
+import { userHasAreaPermission } from "~/lib/services/areaPermission";
+import { ApplicationArea } from "~/zenstack/models";
 import { NextRequest, NextResponse } from "next/server";
 import { withRequestRouting } from "~/lib/db/requestRouting";
 
@@ -159,6 +161,15 @@ async function handlePOST(request: NextRequest) {
     // an issue kept as a requirement, which the import still links.
     const mayEditIssues = await userMayEditIssues(auth.user.id, projectId);
 
+    // A restricted field takes Add/Edit on Test Case Restricted Fields;
+    // without it such a field keeps the value a new case starts with.
+    const canEditRestrictedFields = await userHasAreaPermission(
+      auth.user.id,
+      projectId,
+      ApplicationArea.TestCaseRestrictedFields,
+      "canAddEdit"
+    );
+
     const result = await runWithAuditContext(
       {
         userId: auth.user.id,
@@ -171,6 +182,7 @@ async function handlePOST(request: NextRequest) {
           userName: auth.user.name,
           mayCreateTags,
           mayEditIssues,
+          canEditRestrictedFields,
         })
     );
 

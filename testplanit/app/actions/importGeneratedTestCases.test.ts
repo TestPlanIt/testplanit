@@ -170,7 +170,28 @@ describe("importGeneratedTestCases", () => {
       access: "USER",
       mayCreateTags: true,
       mayEditIssues: true,
+      canEditRestrictedFields: true,
     });
+  });
+
+  it("tells the import when the caller may not edit restricted fields", async () => {
+    mocks.userHasAreaPermission.mockImplementation(
+      async (_user: string, _project: number, area: string) =>
+        area !== "TestCaseRestrictedFields"
+    );
+
+    await importGeneratedTestCases(baseInput);
+
+    expect(mocks.userHasAreaPermission).toHaveBeenCalledWith(
+      "u1",
+      1,
+      "TestCaseRestrictedFields",
+      "canAddEdit"
+    );
+    expect(mocks.persistGeneratedTestCases).toHaveBeenCalledWith(
+      baseInput,
+      expect.objectContaining({ canEditRestrictedFields: false })
+    );
   });
 
   it("tells the import when the caller may not add or edit issues", async () => {

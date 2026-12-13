@@ -58,6 +58,14 @@ function comparable(fieldType: string, value: unknown): string {
   return typeof value === "object" ? JSON.stringify(value) : String(value);
 }
 
+/** The message a refused restricted test case field is reported with. */
+export const restrictedCaseFieldMessage = (displayName: string) =>
+  `Custom field '${displayName}' is restricted; you do not have permission to change it.`;
+
+/** `comparable`, for the callers that decide on case field values themselves. */
+export const comparableCaseValue = (fieldType: string, value: unknown) =>
+  comparable(fieldType, value);
+
 /**
  * Refuse a change to a restricted custom field from a user who lacks the
  * TestCaseRestrictedFields add/edit permission. The web UI only disables
@@ -173,7 +181,7 @@ export async function assertRestrictedFieldWrite(
     if (!allowed) {
       const error = new ORMError(
         ORMErrorReason.REJECTED_BY_POLICY,
-        `Custom field '${field.displayName}' is restricted; you do not have permission to change it.`
+        restrictedCaseFieldMessage(field.displayName)
       );
       error.model = "CaseFieldValues";
       throw error;

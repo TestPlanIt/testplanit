@@ -135,7 +135,12 @@ describe("rewriteCase", () => {
 
   it("claims the next version and writes nothing else when nothing differs", async () => {
     const tx = makeTx();
-    expect(await run(tx)).toEqual({ ok: true, version: 4, skippedFields: [] });
+    expect(await run(tx)).toEqual({
+      ok: true,
+      version: 4,
+      skippedFields: [],
+      restrictedFields: [],
+    });
     expect(tx.repositoryCases.updateMany).toHaveBeenCalledWith({
       where: { id: 12, currentVersion: 3, isDeleted: false },
       data: { name: "Totals add up", currentVersion: 4 },
@@ -180,7 +185,12 @@ describe("rewriteCase", () => {
         Notes: "Smoke",
       },
     });
-    expect(result).toEqual({ ok: true, version: 4, skippedFields: [] });
+    expect(result).toEqual({
+      ok: true,
+      version: 4,
+      skippedFields: [],
+      restrictedFields: [],
+    });
     expect(tx.caseFieldValues.update).toHaveBeenCalledTimes(1);
     expect(tx.caseFieldValues.update).toHaveBeenCalledWith({
       where: { id: 50 },
@@ -188,6 +198,59 @@ describe("rewriteCase", () => {
     });
     expect(tx.caseFieldValues.create).toHaveBeenCalledWith({
       data: { testCaseId: 12, fieldId: 7, value: "Smoke" },
+    });
+  });
+
+  it("leaves a restricted field as it is when asked to, and names it", async () => {
+    const tx = makeTx();
+    const result = await rewriteCase(tx, {
+      caseId: 12,
+      expectedVersion: 3,
+      proposed: {
+        ...current,
+        fieldValues: {
+          Priority: "Low",
+          Preconditions: "Cart has two items",
+          Notes: "Smoke",
+        },
+      },
+      // Priority is restricted; Notes is not.
+      fieldMappings: mappings.map((mapping) =>
+        mapping.fieldName === "Priority"
+          ? { ...mapping, isRestricted: true }
+          : mapping
+      ),
+      lockRestrictedFields: true,
+    });
+
+    expect(result).toEqual({
+      ok: true,
+      version: 4,
+      skippedFields: [],
+      restrictedFields: ["Priority"],
+    });
+    expect(tx.caseFieldValues.update).not.toHaveBeenCalled();
+    expect(tx.caseFieldValues.create).toHaveBeenCalledWith({
+      data: { testCaseId: 12, fieldId: 7, value: "Smoke" },
+    });
+  });
+
+  it("writes a restricted field for the system's own rewrite", async () => {
+    const tx = makeTx();
+    const result = await rewriteCase(tx, {
+      caseId: 12,
+      expectedVersion: 3,
+      proposed: { ...current, fieldValues: { Priority: "Low" } },
+      fieldMappings: mappings.map((mapping) => ({
+        ...mapping,
+        isRestricted: true,
+      })),
+    });
+
+    expect(result).toMatchObject({ ok: true, restrictedFields: [] });
+    expect(tx.caseFieldValues.update).toHaveBeenCalledWith({
+      where: { id: 50 },
+      data: { value: 11 },
     });
   });
 
@@ -205,6 +268,7 @@ describe("rewriteCase", () => {
       ok: true,
       version: 4,
       skippedFields: ["Priority"],
+      restrictedFields: [],
     });
     expect(tx.caseFieldValues.update).not.toHaveBeenCalled();
     expect(tx.caseFieldValues.create).not.toHaveBeenCalled();

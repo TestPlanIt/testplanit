@@ -13,6 +13,10 @@ import {
   isMissingValue,
 } from "~/lib/services/caseFieldValueCoercion";
 import { upsertLinkedIssueShell } from "~/lib/services/linkedIssueUpsert";
+import {
+  applyLockedRestrictedCaseFields,
+  loadLockedRestrictedCaseFields,
+} from "~/lib/services/lockedRestrictedCaseFields";
 import { resolveCreateStateRemap } from "~/lib/services/reviewGate";
 import { emptyEditorContent } from "~/app/constants/backend";
 import { ensureTipTapJSON } from "~/utils/tiptapConversion";
@@ -194,7 +198,11 @@ export interface ImportResult {
 export interface ImportAuthor {
   userId: string;
   userName: string;
-  /** False when the author may not set restricted fields (strict mode). */
+  /**
+   * False when the author may not set restricted fields: such a field then
+   * keeps the value a new case starts with, and in strict mode a different
+   * value is refused. System writers leave it unset.
+   */
   canEditRestrictedFields?: boolean;
   /**
    * The author's system access. A system admin creates a case directly in
@@ -310,6 +318,18 @@ export async function persistGeneratedTestCases(
     );
 
     await auditedTransaction(async (tx) => {
+      // The restricted fields this author may not set. Which fields those
+      // are comes from the database, never from the request's own mappings.
+      const lockedFields =
+        author.canEditRestrictedFields === false
+          ? await loadLockedRestrictedCaseFields(tx as any, [
+              ...data.fieldMappings.map((fm) => fm.caseFieldId),
+              ...data.testCases.flatMap((testCase) =>
+                Object.keys(testCase.fieldValuesById ?? {}).map(Number)
+              ),
+            ])
+          : new Map();
+
       // Upsert issue once if needed
       let sharedIssue: {
         id: number;
@@ -852,15 +872,8 @@ export async function persistGeneratedTestCases(
               const mapping = fieldMappingsByName.get(fieldName);
               if (!mapping || mapping.fieldType === "Steps") continue;
               if (fieldValue == null) continue;
-              if (
-                strict &&
-                mapping.isRestricted &&
-                author.canEditRestrictedFields === false
-              ) {
-                throw new Error(
-                  `Custom field '${fieldName}' is restricted; you do not have permission to set it.`
-                );
-              }
+              // A restricted field the author may not set is held to its
+              // starting value below, from the database's own field list.
               const coerced = coerceCaseFieldValue(mapping, fieldValue);
               if (!coerced.ok) {
                 if (strict) throw new Error(coerced.error);
@@ -909,12 +922,18 @@ export async function persistGeneratedTestCases(
             }
           }
 
-          if (fieldValueData.length > 0) {
-            await tx.caseFieldValues.createMany({ data: fieldValueData });
+          const heldValues = applyLockedRestrictedCaseFields(
+            lockedFields,
+            fieldValueData,
+            fieldVersionValueData,
+            data.strictFieldValues === true
+          );
+          if (heldValues.values.length > 0) {
+            await tx.caseFieldValues.createMany({ data: heldValues.values });
           }
-          if (fieldVersionValueData.length > 0) {
+          if (heldValues.versionValues.length > 0) {
             await tx.caseFieldVersionValues.createMany({
-              data: fieldVersionValueData,
+              data: heldValues.versionValues,
             });
           }
 

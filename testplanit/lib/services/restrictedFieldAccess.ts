@@ -3,12 +3,16 @@ import { baseDb } from "~/lib/db";
 import { ApplicationArea } from "~/zenstack/models";
 
 /**
- * The names a request has to carry to write a result's or a session's field
- * values through the model API: the two models, and the relation fields that
- * lead to them from other models. Compared without case, so the model name in
- * a `$transaction` operation matches too.
+ * The names a request has to carry to write a result's, a session's or a test
+ * case's field values through the model API: the three models, and the
+ * relation fields that lead to them from other models. Compared without case,
+ * so the model name in a `$transaction` operation matches too.
  */
-const FIELD_VALUE_NAMES = ["resultfieldvalues", "sessionfieldvalues"];
+const FIELD_VALUE_NAMES = [
+  "resultfieldvalues",
+  "sessionfieldvalues",
+  "casefieldvalues",
+];
 
 /**
  * Whether a model API write can reach a result or session field value. Read
@@ -46,5 +50,6 @@ export async function resolveRestrictedFieldProjects(
   return resolveAreaAddEditProjectIds(user, [
     ApplicationArea.SessionsRestrictedFields,
     ApplicationArea.TestRunResultRestrictedFields,
+    ApplicationArea.TestCaseRestrictedFields,
   ]);
 }

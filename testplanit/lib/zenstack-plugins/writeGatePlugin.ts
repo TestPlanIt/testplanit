@@ -49,6 +49,7 @@ import {
 import {
   comparableResultValue,
   isBlankResultValue,
+  restrictedCaseFieldMessage,
   restrictedResultFieldMessage,
 } from "~/lib/restrictedFieldGuard";
 import type { TxClient } from "~/lib/zenstack";
@@ -91,6 +92,7 @@ const COMPLETION_CHECKED: Record<string, CompletionChecked> = {
 const VALUE_CHECKED: Record<string, { fieldTable: string }> = {
   ResultFieldValues: { fieldTable: '"ResultFields"' },
   SessionFieldValues: { fieldTable: '"CaseFields"' },
+  CaseFieldValues: { fieldTable: '"CaseFields"' },
 };
 
 /** The columns that say what a field value is and what it belongs to. */
@@ -100,6 +102,7 @@ const VALUE_COLUMNS = [
   "sessionResultsId",
   "testRunResultsId",
   "sessionId",
+  "testCaseId",
 ];
 
 /**
@@ -165,6 +168,7 @@ const ISSUE_MODEL = "Issue";
 
 const SESSION_FIELDS_AREA = "SessionsRestrictedFields";
 const RUN_RESULT_FIELDS_AREA = "TestRunResultRestrictedFields";
+const CASE_FIELDS_AREA = "TestCaseRestrictedFields";
 
 const RESULT_MODEL = "TestRunResults";
 const STEP_RESULT_MODEL = "TestRunStepResults";
@@ -328,6 +332,7 @@ const LOCKED_TABLES: Record<string, string> = {
   Milestones: '"Milestones"',
   ResultFieldValues: '"ResultFieldValues"',
   SessionFieldValues: '"SessionFieldValues"',
+  CaseFieldValues: '"CaseFieldValues"',
   [ISSUE_MODEL]: '"Issue"',
   [RESULT_MODEL]: '"TestRunResults"',
   [STEP_RESULT_MODEL]: '"TestRunStepResults"',
@@ -463,7 +468,8 @@ type ValueChange = { before?: Row; after?: Row };
 /**
  * Holds a restricted field's value to Add/Edit on the restricted-fields area
  * of what the value belongs to: Sessions Restricted Fields for a session or
- * a session result, Test Run Result Restricted Fields for a test run result.
+ * a session result, Test Run Result Restricted Fields for a test run result,
+ * Test Case Restricted Fields for a test case.
  *
  * The forms send every field of the template, the restricted ones included,
  * so a write that leaves a restricted field as it was passes: the stored
@@ -570,6 +576,10 @@ async function checkRestrictedValues(
       WHERE r.id = ANY($1::int[])`,
     idsOf("testRunResultsId")
   );
+  const projectOfCase = await projectsBy(
+    `SELECT id, "projectId" FROM "RepositoryCases" WHERE id = ANY($1::int[])`,
+    idsOf("testCaseId")
+  );
 
   const allowed = (area: string, projectId: number | undefined) =>
     projectId !== undefined &&
@@ -594,6 +604,10 @@ async function checkRestrictedValues(
         projectOfRunResult.get(testRunResultsId),
       ]);
     }
+    const testCaseId = numberOrNull(row.testCaseId);
+    if (testCaseId !== null) {
+      owners.push([CASE_FIELDS_AREA, projectOfCase.get(testCaseId)]);
+    }
     // A value that belongs to nothing known is nobody's to set here.
     if (
       owners.length === 0 ||
@@ -601,7 +615,10 @@ async function checkRestrictedValues(
     ) {
       throw rejectModelApiWrite(gate, {
         code: "RESTRICTED_FIELD",
-        message: restrictedResultFieldMessage(displayName),
+        message:
+          model === "CaseFieldValues"
+            ? restrictedCaseFieldMessage(displayName)
+            : restrictedResultFieldMessage(displayName),
       });
     }
   }

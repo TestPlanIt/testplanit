@@ -82,7 +82,7 @@ When a user is assigned to a project, they are also assigned a project-specific 
 - **Documentation**: Creating and editing project documentation.
 - **Milestones**: Creating, editing, and deleting project milestones.
 - **Test Case Repository**: Creating, editing, deleting, and organizing test case folders and test cases.
-- **Test Case Restricted Fields**: Editing restricted field values on test cases, and (via the role's `Read Sensitive` grant on this area) viewing sensitive parameter values in datasets attached to test cases.
+- **Test Case Restricted Fields**: Editing restricted field values on test cases (the server refuses a changed restricted value without it, in the app and through the API; a new test case, an imported one, or an applied AI suggestion then leaves restricted fields as they were), and (via the role's `Read Sensitive` grant on this area) viewing sensitive parameter values in datasets attached to test cases.
 - **Test Runs**: Creating, Editing and Deleting active test runs.
 - **Closed Test Runs**: Deleting completed/archived test runs.
 - **Test Run Results**: Recording and managing results for test cases within a run.

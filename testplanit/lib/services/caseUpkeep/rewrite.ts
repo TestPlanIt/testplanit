@@ -9,7 +9,13 @@ import {
 } from "./caseText";
 
 export type RewriteResult =
-  | { ok: true; version: number; skippedFields: string[] }
+  | {
+      ok: true;
+      version: number;
+      skippedFields: string[];
+      /** Restricted fields the proposal changes, left as they were. */
+      restrictedFields: string[];
+    }
   | { ok: false; reason: "gone" | "changed" };
 
 const same = (a: unknown, b: unknown) =>
@@ -33,6 +39,11 @@ export async function rewriteCase(
     expectedVersion: number;
     proposed: UpkeepCaseText;
     fieldMappings: FieldMapping[];
+    /**
+     * Leave restricted fields as they are: the user applying the proposal
+     * may not edit them. Unset for the system's own rewrites.
+     */
+    lockRestrictedFields?: boolean;
   }
 ): Promise<RewriteResult> {
   const { caseId, expectedVersion, proposed, fieldMappings } = params;
@@ -73,6 +84,7 @@ export async function rewriteCase(
 
   const current = toUpkeepCase(row, fieldMappings);
   const skippedFields: string[] = [];
+  const restrictedFields: string[] = [];
   for (const mapping of fieldMappings) {
     if (!(mapping.fieldName in proposed.fieldValues)) continue;
     const wanted = proposed.fieldValues[mapping.fieldName];
@@ -81,6 +93,10 @@ export async function rewriteCase(
       (value: { fieldId: number }) => value.fieldId === mapping.caseFieldId
     );
     if (same(readableFieldValue(mapping, stored?.value), wanted)) continue;
+    if (params.lockRestrictedFields && mapping.isRestricted) {
+      restrictedFields.push(mapping.fieldName);
+      continue;
+    }
     const coerced = coerceCaseFieldValue(mapping, wanted);
     if (!coerced.ok) {
       skippedFields.push(mapping.fieldName);
@@ -143,5 +159,5 @@ export async function rewriteCase(
   await createTestCaseVersionInTransaction(tx, caseId, {
     copyFieldValues: true,
   });
-  return { ok: true, version, skippedFields };
+  return { ok: true, version, skippedFields, restrictedFields };
 }
