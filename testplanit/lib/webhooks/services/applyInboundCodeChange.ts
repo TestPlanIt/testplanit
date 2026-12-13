@@ -66,8 +66,9 @@ type IgnoreReason =
  * merge base of the target branch with the pull request head. A push to the
  * base branch (the webhook's own, else the connection's, else the repository
  * default) compares before with after; a push to any other branch compares
- * its merge base with the base branch to its head, when that event is on.
- * Branch creations and deletions are ignored.
+ * its merge base with the base branch to its head, when that event is on,
+ * and that includes the push that creates the branch. Branch deletions and
+ * the creation of the base branch are ignored.
  * Every delivery is recorded and deduplicated on the payload digest, like
  * the issue and milestone receivers.
  */
@@ -304,7 +305,8 @@ export async function applyInboundCodeChange(
  * merge base of its target branch (falling back to the target's sha, then
  * the branch name) with its head. A push to the base branch compares before
  * with after; a push elsewhere compares the merge base with the base branch
- * (falling back to the branch name) to the pushed head.
+ * (falling back to the branch name) to the pushed head, and never reads
+ * before, so it also takes the push that creates the branch.
  */
 async function resolveRange(
   event: CodeChangeEvent,
@@ -329,15 +331,18 @@ async function resolveRange(
     if (!base) return { ignore: "pull_request_incomplete" };
     return { base, head: event.headSha, trigger: "CODE_PULL_REQUEST" };
   }
-  if (event.created || event.deleted || !event.before || !event.after) {
-    return { ignore: "push_no_range" };
+  if (event.deleted || !event.after) return { ignore: "push_no_range" };
+  const createsRef = event.created || !event.before;
+  if (!event.branch) {
+    return { ignore: createsRef ? "push_no_range" : "push_other_branch" };
   }
-  if (!event.branch) return { ignore: "push_other_branch" };
   const baseBranch =
     webhook.baseBranch ??
     loaded.config.branch ??
     (await loaded.adapter.getDefaultBranch().catch(() => null));
   if (!baseBranch || event.branch === baseBranch) {
+    // A new base branch has nothing before it to compare with.
+    if (event.created || !event.before) return { ignore: "push_no_range" };
     if (!webhook.triggers.has("CODE_PUSH")) {
       return { ignore: "event_disabled" };
     }
