@@ -6822,6 +6822,22 @@
         }
       }
     },
+    "connectionAccess": {
+      "availableTo": "Dostupné pro",
+      "limitLabel": "Omezit na vybrané projekty",
+      "limitDescription": "Pokud je toto vypnuto, každý projekt může toto připojení používat.",
+      "noProjects": "Není vybrán žádný projekt, takže žádný projekt nemůže toto připojení používat.",
+      "externalProjectsLabel": "Externí projekty",
+      "externalProjectsPlaceholder": "Všechny externí projekty",
+      "externalProjectsHelp": "Pro každý projekt zadejte názvy externích projektů, které se mohou propojit, oddělené čárkami. Použijte * pro libovolný text, jako v {example}. Nechte pole prázdné, aby se povolily všechny externí projekty.",
+      "saveFailed": "Připojení bylo uloženo, ale jeho seznam projektů se nepodařilo uložit. Otevřete jej znovu a zkuste to znovu.",
+      "impact": {
+        "projectLinks": "{count, plural, one {# projekt ztratí tuto integraci.} few {# projekty ztratí tuto integraci.} many {# projektů ztratí tuto integraci.} other {# projektů ztratí tuto integraci.}}",
+        "externalProjectLinks": "{count, plural, one {# propojený externí projekt bude vypnut.} few {# propojené externí projekty budou vypnuty.} many {# propojených externích projektů bude vypnuto.} other {# propojených externích projektů bude vypnuto.}}",
+        "projectConfigs": "{count, plural, one {# konfigurace QuickScript nebo Impact Analysis přestane fungovat.} few {# konfigurace QuickScript nebo Impact Analysis přestanou fungovat.} many {# konfigurací QuickScript nebo Impact Analysis přestane fungovat.} other {# konfigurací QuickScript nebo Impact Analysis přestane fungovat.}}",
+        "executionTargets": "{count, plural, one {# cíl provádění bude vypnut.} few {# cíle provádění budou vypnuty.} many {# cílů provádění bude vypnuto.} other {# cílů provádění bude vypnuto.}}"
+      }
+    },
     "integrations": {
       "description": "Spravujte integrace třetích stran pro sledování úkolů",
       "list": {
@@ -8089,6 +8105,7 @@
         "urlBlocked": "Adresa URL webhooku odkazuje na soukromou nebo interní adresu.",
         "repositoryRequired": "Vyberte úložiště kódu.",
         "repositoryNotFound": "Úložiště kódu již neexistuje.",
+        "repositoryNotGranted": "Toto úložiště kódu není pro tento projekt dostupné. Správce systému si vybírá, které projekty jej mohou používat.",
         "repositoryProviderMismatch": "Poskytovatel úložiště neodpovídá poskytovateli cíle.",
         "workflowRequired": "Vyberte soubor pracovního postupu.",
         "nameTaken": "Cíl s tímto názvem již existuje.",

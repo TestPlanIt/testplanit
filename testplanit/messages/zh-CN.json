@@ -6822,6 +6822,22 @@
         }
       }
     },
+    "connectionAccess": {
+      "availableTo": "可用于",
+      "limitLabel": "限制为选定的项目",
+      "limitDescription": "关闭此选项时，每个项目都可以使用此连接。",
+      "noProjects": "未选择任何项目，因此没有项目可以使用此连接。",
+      "externalProjectsLabel": "外部项目",
+      "externalProjectsPlaceholder": "所有外部项目",
+      "externalProjectsHelp": "对于每个项目，请输入它可以链接的外部项目的名称，用逗号分隔。使用 * 代表任意文本，如 {example}。将字段留空以允许所有外部项目。",
+      "saveFailed": "连接已保存，但其项目列表无法保存。请重新打开以重试。",
+      "impact": {
+        "projectLinks": "{count, plural, one {# 个项目将失去此集成。} other {# 个项目将失去此集成。}}",
+        "externalProjectLinks": "{count, plural, one {# 个关联的外部项目将被关闭。} other {# 个关联的外部项目将被关闭。}}",
+        "projectConfigs": "{count, plural, one {# 个 QuickScript 或 Impact Analysis 配置将停止工作。} other {# 个 QuickScript 或 Impact Analysis 配置将停止工作。}}",
+        "executionTargets": "{count, plural, one {# 个执行目标将被关闭。} other {# 个执行目标将被关闭。}}"
+      }
+    },
     "integrations": {
       "description": "管理用于问题跟踪的第三方集成",
       "list": {
@@ -8089,6 +8105,7 @@
         "urlBlocked": "网络钩子URL指向私有或内部地址。",
         "repositoryRequired": "选择一个代码仓库。",
         "repositoryNotFound": "代码仓库不再存在。",
+        "repositoryNotGranted": "此代码存储库对此项目不可用。系统管理员选择哪些项目可以使用它。",
         "repositoryProviderMismatch": "仓库提供商与目标提供商不匹配。",
         "workflowRequired": "选择工作流文件。",
         "nameTaken": "已存在同名目标。",

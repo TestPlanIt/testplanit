@@ -6822,6 +6822,22 @@
         }
       }
     },
+    "connectionAccess": {
+      "availableTo": "Kullanılabilir",
+      "limitLabel": "Seçili projelere sınırla",
+      "limitDescription": "Bu kapalıyken, her proje bu bağlantıyı kullanabilir.",
+      "noProjects": "Hiçbir proje seçilmedi, bu nedenle hiçbir proje bu bağlantıyı kullanamaz.",
+      "externalProjectsLabel": "Harici projeler",
+      "externalProjectsPlaceholder": "Tüm harici projeler",
+      "externalProjectsHelp": "Her proje için, bağlantı kurabileceği dış projelerin adlarını virgüllerle ayırarak girin. {example} gibi herhangi bir metin için * kullanın. Her dış projeye izin vermek için bir alanı boş bırakın.",
+      "saveFailed": "Bağlantı kaydedildi, ancak proje listesi kaydedilemedi. Yeniden denemek için tekrar açın.",
+      "impact": {
+        "projectLinks": "{count, plural, one {# proje bu entegrasyonu kaybedecek.} other {# proje bu entegrasyonu kaybedecek.}}",
+        "externalProjectLinks": "{count, plural, one {# bağlantılı harici proje kapatılacak.} other {# bağlantılı harici proje kapatılacak.}}",
+        "projectConfigs": "{count, plural, one {# QuickScript veya Impact Analysis yapılandırması çalışmayı durdur.} other {# QuickScript veya Impact Analysis yapılandırması çalışmayı durdur.}}",
+        "executionTargets": "{count, plural, one {# yürütme hedefi kapatılacak.} other {# yürütme hedefi kapatılacak.}}"
+      }
+    },
     "integrations": {
       "description": "Sorun takibi için üçüncü taraf entegrasyonlarını yönetin",
       "list": {
@@ -8089,6 +8105,7 @@
         "urlBlocked": "Web kancası URL'si özel veya dahili bir adrese işaret ediyor.",
         "repositoryRequired": "Bir kod deposu seçin.",
         "repositoryNotFound": "Kod deposu artık mevcut değil.",
+        "repositoryNotGranted": "Bu kod deposu bu proje için kullanılamaz. Sistem yöneticisi hangi projelerin bunu kullanabileceğini seçer.",
         "repositoryProviderMismatch": "Depo sağlayıcısı hedef sağlayıcısı ile eşleşmiyor.",
         "workflowRequired": "Bir iş akışı dosyası seçin.",
         "nameTaken": "Bu adla zaten bir hedef var.",

@@ -6822,6 +6822,22 @@
         }
       }
     },
+    "connectionAccess": {
+      "availableTo": "Có sẵn cho",
+      "limitLabel": "Giới hạn cho các dự án đã chọn",
+      "limitDescription": "Khi tắt tính năng này, mọi dự án đều có thể sử dụng kết nối này.",
+      "noProjects": "Không có dự án nào được chọn, vì vậy không có dự án nào có thể sử dụng kết nối này.",
+      "externalProjectsLabel": "Các dự án bên ngoài",
+      "externalProjectsPlaceholder": "Tất cả các dự án bên ngoài",
+      "externalProjectsHelp": "Đối với mỗi dự án, nhập tên của các dự án bên ngoài mà nó có thể liên kết, cách nhau bằng dấu phẩy. Sử dụng * cho bất kỳ văn bản nào, như trong {example}. Để trống một trường để cho phép mọi dự án bên ngoài.",
+      "saveFailed": "Kết nối đã được lưu, nhưng danh sách dự án của nó không thể lưu được. Mở lại để thử lại.",
+      "impact": {
+        "projectLinks": "{count, plural, one {# dự án sẽ mất tích hợp này.} other {# dự án sẽ mất tích hợp này.}}",
+        "externalProjectLinks": "{count, plural, one {# dự án bên ngoài được liên kết sẽ bị tắt.} other {# dự án bên ngoài được liên kết sẽ bị tắt.}}",
+        "projectConfigs": "{count, plural, one {# cấu hình QuickScript hoặc Phân tích Tác động sẽ ngừng hoạt động.} other {# cấu hình QuickScript hoặc Phân tích Tác động sẽ ngừng hoạt động.}}",
+        "executionTargets": "{count, plural, one {# mục tiêu thực thi sẽ bị tắt.} other {# mục tiêu thực thi sẽ bị tắt.}}"
+      }
+    },
     "integrations": {
       "description": "Quản lý các tích hợp của bên thứ ba để theo dõi sự cố",
       "list": {
@@ -8089,6 +8105,7 @@
         "urlBlocked": "URL webhook trỏ đến địa chỉ riêng hoặc nội bộ.",
         "repositoryRequired": "Chọn một kho lưu trữ mã nguồn.",
         "repositoryNotFound": "Kho lưu trữ mã không còn tồn tại.",
+        "repositoryNotGranted": "Kho lưu trữ mã này không có sẵn cho dự án này. Quản trị viên hệ thống chọn các dự án nào có thể sử dụng nó.",
         "repositoryProviderMismatch": "Nhà cung cấp kho lưu trữ không khớp với nhà cung cấp mục tiêu.",
         "workflowRequired": "Chọn tệp quy trình làm việc.",
         "nameTaken": "Mục tiêu có tên này đã tồn tại.",

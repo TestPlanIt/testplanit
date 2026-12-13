@@ -6822,6 +6822,22 @@
         }
       }
     },
+    "connectionAccess": {
+      "availableTo": "Dostępne dla",
+      "limitLabel": "Ogranicz do wybranych projektów",
+      "limitDescription": "Gdy ta opcja jest wyłączona, każdy projekt może korzystać z tego połączenia.",
+      "noProjects": "Żaden projekt nie jest wybrany, dlatego żaden projekt nie może korzystać z tego połączenia.",
+      "externalProjectsLabel": "Projekty zewnętrzne",
+      "externalProjectsPlaceholder": "Wszystkie projekty zewnętrzne",
+      "externalProjectsHelp": "Dla każdego projektu wpisz nazwy projektów zewnętrznych, do których może się łączyć, oddzielone przecinkami. Użyj znaku * dla dowolnego tekstu, jak w {example}. Pozostaw pole puste, aby zezwolić na każdy projekt zewnętrzny.",
+      "saveFailed": "Połączenie zostało zapisane, ale nie można było zapisać jego listy projektów. Otwórz je ponownie, aby spróbować ponownie.",
+      "impact": {
+        "projectLinks": "{count, plural, one {# projekt utraci tę integrację.} few {# projekty utracą tę integrację.} many {# projektów utraci tę integrację.} other {# projektów utraci tę integrację.}}",
+        "externalProjectLinks": "{count, plural, one {# połączony projekt zewnętrzny zostanie wyłączony.} few {# połączone projekty zewnętrzne zostaną wyłączone.} many {# połączonych projektów zewnętrznych zostanie wyłączonych.} other {# połączonych projektów zewnętrznych zostanie wyłączonych.}}",
+        "projectConfigs": "{count, plural, one {# konfiguracja QuickScript lub Analiza wpływu przestanie działać.} few {# konfiguracje QuickScript lub Analiza wpływu przestaną działać.} many {# konfiguracji QuickScript lub Analiza wpływu przestanie działać.} other {# konfiguracji QuickScript lub Analiza wpływu przestanie działać.}}",
+        "executionTargets": "{count, plural, one {# cel wykonania zostanie wyłączony.} few {# cele wykonania zostaną wyłączone.} many {# celów wykonania zostanie wyłączonych.} other {# celów wykonania zostanie wyłączonych.}}"
+      }
+    },
     "integrations": {
       "description": "Zarządzaj integracjami stron trzecich w celu śledzenia problemów",
       "list": {
@@ -8089,6 +8105,7 @@
         "urlBlocked": "Adres URL webhooka wskazuje na prywatny lub wewnętrzny adres.",
         "repositoryRequired": "Wybierz repozytorium kodu.",
         "repositoryNotFound": "Repozytorium kodu już nie istnieje.",
+        "repositoryNotGranted": "To repozytorium kodu nie jest dostępne dla tego projektu. Administrator systemu wybiera, które projekty mogą go używać.",
         "repositoryProviderMismatch": "Dostawca repozytorium kodu nie odpowiada dostawcy celu.",
         "workflowRequired": "Wybierz plik przepływu pracy.",
         "nameTaken": "Cel o tej nazwie już istnieje.",

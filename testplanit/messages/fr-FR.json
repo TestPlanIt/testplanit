@@ -6822,6 +6822,22 @@
         }
       }
     },
+    "connectionAccess": {
+      "availableTo": "Disponible pour",
+      "limitLabel": "Limiter aux projets sélectionnés",
+      "limitDescription": "Quand cette option est désactivée, chaque projet peut utiliser cette connexion.",
+      "noProjects": "Aucun projet n'est sélectionné, donc aucun projet ne peut utiliser cette connexion.",
+      "externalProjectsLabel": "Projets externes",
+      "externalProjectsPlaceholder": "Tous les projets externes",
+      "externalProjectsHelp": "Pour chaque projet, entrez les noms des projets externes auxquels il peut se connecter, séparés par des virgules. Utilisez * pour n'importe quel texte, comme dans {example}. Laissez un champ vide pour autoriser tous les projets externes.",
+      "saveFailed": "La connexion a été enregistrée, mais sa liste de projets n'a pas pu l'être. Ouvrez-la à nouveau pour réessayer.",
+      "impact": {
+        "projectLinks": "{count, plural, one {# projet perdra cette intégration.} other {# projets perdront cette intégration.}}",
+        "externalProjectLinks": "{count, plural, one {# projet externe lié sera désactivé.} other {# projets externes liés seront désactivés.}}",
+        "projectConfigs": "{count, plural, one {# configuration QuickScript ou Impact Analysis cessera de fonctionner.} other {# configurations QuickScript ou Impact Analysis cesseront de fonctionner.}}",
+        "executionTargets": "{count, plural, one {# cible d'exécution sera désactivée.} other {# cibles d'exécution seront désactivées.}}"
+      }
+    },
     "integrations": {
       "description": "Gérer les intégrations tierces pour le suivi des problèmes",
       "list": {
@@ -8089,6 +8105,7 @@
         "urlBlocked": "L'URL du webhook pointe vers une adresse privée ou interne.",
         "repositoryRequired": "Choisir un dépôt de code.",
         "repositoryNotFound": "Le dépôt de code n'existe plus.",
+        "repositoryNotGranted": "Ce référentiel de code n'est pas disponible pour ce projet. Un administrateur système choisit les projets qui peuvent l'utiliser.",
         "repositoryProviderMismatch": "Le fournisseur du dépôt ne correspond pas au fournisseur de la cible.",
         "workflowRequired": "Choisir un fichier de flux de travail.",
         "nameTaken": "Une cible portant ce nom existe déjà.",

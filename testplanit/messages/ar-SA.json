@@ -6822,6 +6822,22 @@
         }
       }
     },
+    "connectionAccess": {
+      "availableTo": "متاح لـ",
+      "limitLabel": "حصر إلى المشاريع المحددة",
+      "limitDescription": "عند إيقاف هذا، يمكن لكل مشروع استخدام هذا الاتصال.",
+      "noProjects": "لم يتم تحديد أي مشروع، لذا لا يمكن لأي مشروع استخدام هذا الاتصال.",
+      "externalProjectsLabel": "المشاريع الخارجية",
+      "externalProjectsPlaceholder": "جميع المشاريع الخارجية",
+      "externalProjectsHelp": "لكل مشروع، أدخل أسماء المشاريع الخارجية التي يمكنه الربط بها، مفصولة بفواصل. استخدم * للنص أي نص، كما في {example}. اترك حقلاً فارغاً للسماح بكل مشروع خارجي.",
+      "saveFailed": "تم حفظ الاتصال، لكن قائمة المشاريع الخاصة به لم تتمكن من الحفظ. افتحها مرة أخرى لإعادة المحاولة.",
+      "impact": {
+        "projectLinks": "{count, plural, one {# مشروع واحد سيفقد هذا التكامل.} other {# مشاريع ستفقد هذا التكامل.}}",
+        "externalProjectLinks": "{count, plural, one {# مشروع خارجي مرتبط واحد سيتم إيقاف تشغيله.} other {# مشاريع خارجية مرتبطة ستتم إيقاف تشغيلها.}}",
+        "projectConfigs": "{count, plural, one {# تكوين QuickScript أو Impact Analysis واحد سيتوقف عن العمل.} other {# تكوينات QuickScript أو Impact Analysis ستتوقف عن العمل.}}",
+        "executionTargets": "{count, plural, one {# هدف تنفيذي واحد سيتم إيقاف تشغيله.} other {# أهداف تنفيذية ستتم إيقاف تشغيلها.}}"
+      }
+    },
     "integrations": {
       "description": "إدارة تكاملات الجهات الخارجية لتتبع المشكلات",
       "list": {
@@ -8089,6 +8105,7 @@
         "urlBlocked": "يشير عنوان URL للخطاف الشبكي إلى عنوان خاص أو داخلي.",
         "repositoryRequired": "اختر مستودع كود.",
         "repositoryNotFound": "مستودع الكود لم يعد موجوداً.",
+        "repositoryNotGranted": "مستودع الأكواد هذا غير متاح لهذا المشروع. يختار مسؤول النظام المشاريع التي يمكنها استخدامه.",
         "repositoryProviderMismatch": "مزود مستودع الكود لا يتطابق مع مزود الهدف.",
         "workflowRequired": "اختر ملف سير العمل.",
         "nameTaken": "يوجد بالفعل هدف بهذا الاسم.",

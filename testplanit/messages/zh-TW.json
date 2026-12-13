@@ -6822,6 +6822,22 @@
         }
       }
     },
+    "connectionAccess": {
+      "availableTo": "可供以下人員使用",
+      "limitLabel": "限制到選定的項目",
+      "limitDescription": "關閉此選項時，每個項目都可以使用此連線。",
+      "noProjects": "未選定任何項目，因此沒有項目可以使用此連線。",
+      "externalProjectsLabel": "外部項目",
+      "externalProjectsPlaceholder": "所有外部項目",
+      "externalProjectsHelp": "對於每個專案，輸入它可以連結的外部專案名稱，以逗號分隔。使用 * 表示任何文字，如 {example}。保留欄位空白以允許每個外部專案。",
+      "saveFailed": "連線已保存，但其項目列表無法保存。再次打開以重試。",
+      "impact": {
+        "projectLinks": "{count, plural, one {# 個項目將失去此整合。} other {# 個項目將失去此整合。}}",
+        "externalProjectLinks": "{count, plural, one {# 個連結的外部項目將被關閉。} other {# 個連結的外部項目將被關閉。}}",
+        "projectConfigs": "{count, plural, one {# 個 QuickScript 或影響分析配置將停止工作。} other {# 個 QuickScript 或影響分析配置將停止工作。}}",
+        "executionTargets": "{count, plural, one {# 個執行目標將被關閉。} other {# 個執行目標將被關閉。}}"
+      }
+    },
     "integrations": {
       "description": "管理用於問題追蹤的第三方集成",
       "list": {
@@ -8089,6 +8105,7 @@
         "urlBlocked": "Webhook 網址指向私有或內部地址。",
         "repositoryRequired": "選擇程式碼儲存庫。",
         "repositoryNotFound": "程式碼儲存庫不再存在。",
+        "repositoryNotGranted": "此程式碼存放庫不適用於此專案。系統管理員選擇哪些專案可以使用它。",
         "repositoryProviderMismatch": "儲存庫提供者與目標提供者不符。",
         "workflowRequired": "選擇工作流程檔案。",
         "nameTaken": "同名的目標已存在。",

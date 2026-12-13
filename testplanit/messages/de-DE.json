@@ -6822,6 +6822,22 @@
         }
       }
     },
+    "connectionAccess": {
+      "availableTo": "Verfügbar für",
+      "limitLabel": "Auf ausgewählte Projekte beschränken",
+      "limitDescription": "Wenn dies deaktiviert ist, kann jedes Projekt diese Verbindung verwenden.",
+      "noProjects": "Es ist kein Projekt ausgewählt, daher kann kein Projekt diese Verbindung verwenden.",
+      "externalProjectsLabel": "Externe Projekte",
+      "externalProjectsPlaceholder": "Alle externen Projekte",
+      "externalProjectsHelp": "Geben Sie für jedes Projekt die Namen der externen Projekte ein, mit denen es verknüpft werden kann, getrennt durch Kommas. Verwenden Sie * für beliebigen Text, wie in {example}. Lassen Sie ein Feld leer, um jedes externe Projekt zuzulassen.",
+      "saveFailed": "Die Verbindung wurde gespeichert, aber ihre Projektliste konnte nicht gespeichert werden. Öffnen Sie sie erneut, um es erneut zu versuchen.",
+      "impact": {
+        "projectLinks": "{count, plural, one {# Projekt verliert diese Integration.} other {# Projekte verlieren diese Integration.}}",
+        "externalProjectLinks": "{count, plural, one {# verknüpftes externes Projekt wird deaktiviert.} other {# verknüpfte externe Projekte werden deaktiviert.}}",
+        "projectConfigs": "{count, plural, one {# QuickScript- oder Impact Analysis-Konfiguration funktioniert nicht mehr.} other {# QuickScript- oder Impact Analysis-Konfigurationen funktionieren nicht mehr.}}",
+        "executionTargets": "{count, plural, one {# Ausführungsziel wird deaktiviert.} other {# Ausführungsziele werden deaktiviert.}}"
+      }
+    },
     "integrations": {
       "description": "Verwaltung von Drittanbieterintegrationen für die Problemverfolgung",
       "list": {
@@ -8089,6 +8105,7 @@
         "urlBlocked": "Die Webhook-URL verweist auf eine private oder interne Adresse.",
         "repositoryRequired": "Wählen Sie ein Code-Repository aus.",
         "repositoryNotFound": "Das Code-Repository existiert nicht mehr.",
+        "repositoryNotGranted": "Dieses Code-Repository ist für dieses Projekt nicht verfügbar. Ein Systemadministrator wählt aus, welche Projekte es nutzen können.",
         "repositoryProviderMismatch": "Der Repository-Provider stimmt nicht mit dem Ziel-Provider überein.",
         "workflowRequired": "Wählen Sie eine Workflow-Datei aus.",
         "nameTaken": "Ein Ziel mit diesem Namen existiert bereits.",

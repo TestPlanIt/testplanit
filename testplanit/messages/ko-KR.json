@@ -6822,6 +6822,22 @@
         }
       }
     },
+    "connectionAccess": {
+      "availableTo": "다음에 사용 가능",
+      "limitLabel": "선택한 프로젝트로 제한",
+      "limitDescription": "이 옵션이 꺼져 있으면 모든 프로젝트에서 이 연결을 사용할 수 있습니다.",
+      "noProjects": "선택한 프로젝트가 없으므로 어떤 프로젝트도 이 연결을 사용할 수 없습니다.",
+      "externalProjectsLabel": "외부 프로젝트",
+      "externalProjectsPlaceholder": "모든 외부 프로젝트",
+      "externalProjectsHelp": "각 프로젝트에 대해 연결할 수 있는 외부 프로젝트의 이름을 쉼표로 구분하여 입력하세요. {example}처럼 모든 텍스트에 *를 사용하세요. 모든 외부 프로젝트를 허용하려면 필드를 비워두세요.",
+      "saveFailed": "연결이 저장되었지만 프로젝트 목록을 저장할 수 없었습니다. 다시 열어서 재시도하세요.",
+      "impact": {
+        "projectLinks": "{count, plural, one {# 프로젝트가 이 통합을 잃게 됩니다.} other {# 프로젝트가 이 통합을 잃게 됩니다.}}",
+        "externalProjectLinks": "{count, plural, one {# 연결된 외부 프로젝트가 비활성화됩니다.} other {# 연결된 외부 프로젝트가 비활성화됩니다.}}",
+        "projectConfigs": "{count, plural, one {# QuickScript 또는 영향 분석 구성이 작동을 중지합니다.} other {# QuickScript 또는 영향 분석 구성이 작동을 중지합니다.}}",
+        "executionTargets": "{count, plural, one {# 실행 대상이 비활성화됩니다.} other {# 실행 대상이 비활성화됩니다.}}"
+      }
+    },
     "integrations": {
       "description": "이슈 추적을 위한 타사 통합 관리",
       "list": {
@@ -8089,6 +8105,7 @@
         "urlBlocked": "웹훅 URL이 개인 또는 내부 주소를 가리킵니다.",
         "repositoryRequired": "코드 저장소를 선택합니다.",
         "repositoryNotFound": "코드 저장소가 더 이상 존재하지 않습니다.",
+        "repositoryNotGranted": "이 코드 저장소는 이 프로젝트에서 사용할 수 없습니다. 시스템 관리자가 어떤 프로젝트가 이를 사용할 수 있는지 선택합니다.",
         "repositoryProviderMismatch": "저장소 제공자가 대상 제공자와 일치하지 않습니다.",
         "workflowRequired": "워크플로 파일을 선택합니다.",
         "nameTaken": "이 이름의 대상이 이미 존재합니다.",

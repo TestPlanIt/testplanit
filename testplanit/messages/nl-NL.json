@@ -6822,6 +6822,22 @@
         }
       }
     },
+    "connectionAccess": {
+      "availableTo": "Beschikbaar voor",
+      "limitLabel": "Beperken tot geselecteerde projecten",
+      "limitDescription": "Wanneer dit is uitgeschakeld, kan elk project deze verbinding gebruiken.",
+      "noProjects": "Er is geen project geselecteerd, dus geen enkel project kan deze verbinding gebruiken.",
+      "externalProjectsLabel": "Externe projecten",
+      "externalProjectsPlaceholder": "Alle externe projecten",
+      "externalProjectsHelp": "Voer voor elk project de namen in van de externe projecten waarmee het kan koppelen, gescheiden door komma's. Gebruik * voor willekeurige tekst, zoals in {example}. Laat een veld leeg om elk extern project toe te staan.",
+      "saveFailed": "De verbinding is opgeslagen, maar de projectlijst kon niet worden opgeslagen. Open het opnieuw om het opnieuw te proberen.",
+      "impact": {
+        "projectLinks": "{count, plural, one {# project zal deze integratie verliezen.} other {# projecten zullen deze integratie verliezen.}}",
+        "externalProjectLinks": "{count, plural, one {# gekoppeld extern project zal worden uitgeschakeld.} other {# gekoppelde externe projecten zullen worden uitgeschakeld.}}",
+        "projectConfigs": "{count, plural, one {# QuickScript- of Impact Analysis-configuratie zal niet meer werken.} other {# QuickScript- of Impact Analysis-configuraties zullen niet meer werken.}}",
+        "executionTargets": "{count, plural, one {# uitvoeringsdoel zal worden uitgeschakeld.} other {# uitvoeringsdoelen zullen worden uitgeschakeld.}}"
+      }
+    },
     "integrations": {
       "description": "Beheer integraties met externe partijen voor het bijhouden van problemen.",
       "list": {
@@ -8089,6 +8105,7 @@
         "urlBlocked": "De webhook-URL wijst naar een particulier of intern adres.",
         "repositoryRequired": "Kies een codeopslagplaats.",
         "repositoryNotFound": "De codeopslagplaats bestaat niet meer.",
+        "repositoryNotGranted": "Deze codeopslagplaats is niet beschikbaar voor dit project. Een systeembeheerder bepaalt welke projecten deze kunnen gebruiken.",
         "repositoryProviderMismatch": "De repositoryprovider komt niet overeen met de doelprovider.",
         "workflowRequired": "Kies een werkstroombestand.",
         "nameTaken": "Er bestaat al een doel met deze naam.",

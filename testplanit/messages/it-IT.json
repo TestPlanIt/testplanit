@@ -6822,6 +6822,22 @@
         }
       }
     },
+    "connectionAccess": {
+      "availableTo": "Disponibile per",
+      "limitLabel": "Limita ai progetti selezionati",
+      "limitDescription": "Quando questa opzione è disattivata, ogni progetto può utilizzare questa connessione.",
+      "noProjects": "Nessun progetto è selezionato, pertanto nessun progetto può utilizzare questa connessione.",
+      "externalProjectsLabel": "Progetti esterni",
+      "externalProjectsPlaceholder": "Tutti i progetti esterni",
+      "externalProjectsHelp": "Per ogni progetto, immetti i nomi dei progetti esterni a cui può collegarsi, separati da virgole. Usa * per qualsiasi testo, come in {example}. Lascia un campo vuoto per consentire ogni progetto esterno.",
+      "saveFailed": "La connessione è stata salvata, ma il relativo elenco di progetti non ha potuto essere salvato. Aprilo di nuovo per riprovare.",
+      "impact": {
+        "projectLinks": "{count, plural, one {# progetto perderà questa integrazione.} other {# progetti perderanno questa integrazione.}}",
+        "externalProjectLinks": "{count, plural, one {# progetto esterno collegato verrà disattivato.} other {# progetti esterni collegati verranno disattivati.}}",
+        "projectConfigs": "{count, plural, one {# configurazione QuickScript o Impact Analysis smetterà di funzionare.} other {# configurazioni QuickScript o Impact Analysis smetteranno di funzionare.}}",
+        "executionTargets": "{count, plural, one {# target di esecuzione verrà disattivato.} other {# target di esecuzione verranno disattivati.}}"
+      }
+    },
     "integrations": {
       "description": "Gestire le integrazioni di terze parti per il monitoraggio dei problemi",
       "list": {
@@ -8089,6 +8105,7 @@
         "urlBlocked": "L'URL del webhook punta a un indirizzo privato o interno.",
         "repositoryRequired": "Scegli un repository di codice.",
         "repositoryNotFound": "Il repository di codice non esiste più.",
+        "repositoryNotGranted": "Questo repository di codice non è disponibile per questo progetto. Un amministratore di sistema sceglie quali progetti possono utilizzarlo.",
         "repositoryProviderMismatch": "Il provider del repository non corrisponde al provider di destinazione.",
         "workflowRequired": "Scegli un file di flusso di lavoro.",
         "nameTaken": "Esiste già un target con questo nome.",

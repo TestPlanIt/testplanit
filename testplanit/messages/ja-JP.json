@@ -6822,6 +6822,22 @@
         }
       }
     },
+    "connectionAccess": {
+      "availableTo": "利用可能な対象",
+      "limitLabel": "選択したプロジェクトに限定",
+      "limitDescription": "これがオフの場合、すべてのプロジェクトがこの接続を使用できます。",
+      "noProjects": "プロジェクトが選択されていないため、どのプロジェクトもこの接続を使用できません。",
+      "externalProjectsLabel": "外部プロジェクト",
+      "externalProjectsPlaceholder": "すべての外部プロジェクト",
+      "externalProjectsHelp": "各プロジェクトについて、リンクできる外部プロジェクトの名前をカンマで区切って入力します。{example}のように*を任意のテキストに使用します。フィールドを空のままにすると、すべての外部プロジェクトが許可されます。",
+      "saveFailed": "接続は保存されましたが、プロジェクトのリストを保存できませんでした。もう一度開いて再試行してください。",
+      "impact": {
+        "projectLinks": "{count, plural, one {# プロジェクトがこの統合を失います。} other {# プロジェクトがこの統合を失います。}}",
+        "externalProjectLinks": "{count, plural, one {# リンクされた外部プロジェクトが無効になります。} other {# リンクされた外部プロジェクトが無効になります。}}",
+        "projectConfigs": "{count, plural, one {# QuickScriptまたはImpact Analysis構成が機能しなくなります。} other {# QuickScriptまたはImpact Analysis構成が機能しなくなります。}}",
+        "executionTargets": "{count, plural, one {# 実行ターゲットが無効になります。} other {# 実行ターゲットが無効になります。}}"
+      }
+    },
     "integrations": {
       "description": "課題追跡のためのサードパーティ統合を管理する",
       "list": {
@@ -8089,6 +8105,7 @@
         "urlBlocked": "Webhook URLはプライベートまたは内部アドレスを指しています。",
         "repositoryRequired": "コードリポジトリを選択してください。",
         "repositoryNotFound": "コードリポジトリはもう存在しません。",
+        "repositoryNotGranted": "このコードリポジトリはこのプロジェクトで利用できません。システム管理者がどのプロジェクトがそれを使用できるかを選択します。",
         "repositoryProviderMismatch": "リポジトリプロバイダーはターゲットプロバイダーと一致しません。",
         "workflowRequired": "ワークフローファイルを選択してください。",
         "nameTaken": "この名前のターゲットは既に存在します。",
