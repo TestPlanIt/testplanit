@@ -1,3 +1,9 @@
+## [1.3.0-beta.51](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.50...v1.3.0-beta.51) (2026-12-14)
+
+### Bug Fixes
+
+* **runs:** keep showResult in the URL when the cases table updates it ([3a68e86](https://github.com/TestPlanIt/testplanit/commit/3a68e86e0094a56188f4090a89f361f67da64b86))
+
 ## [1.3.0-beta.50](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.49...v1.3.0-beta.50) (2026-12-14)
 
 ### Features
