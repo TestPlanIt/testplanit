@@ -894,7 +894,6 @@ export const ReportChart: React.FC<ReportChartProps> = ({
 
       results.forEach((row) => {
         const group = getDimensionValue(row, dimension);
-        const color = getColor(row, dimension, issueColorFns);
         chartMetrics.forEach((metric) => {
           // Elapsed metrics are already in seconds — plot as-is.
           const value = getMetricValue(row, metric);
@@ -905,7 +904,6 @@ export const ReportChart: React.FC<ReportChartProps> = ({
             metricName: metric.label,
             value,
             formattedValue,
-            color,
           });
         });
       });
