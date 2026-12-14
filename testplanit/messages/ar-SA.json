@@ -750,7 +750,8 @@
       "impact": "تحليل التأثير",
       "alerts": "الإشعارات والتنبيهات",
       "triage": "أنماط الفشل",
-      "riskScoring": "تسجيل المخاطر"
+      "riskScoring": "تسجيل المخاطر",
+      "adminLdapConfig": "المسؤول - دليل LDAP"
     },
     "aria": {
       "userMenu": "قائمة المستخدم",
@@ -1234,7 +1235,15 @@
         "description": "أدخل الرمز المكون من 6 أرقام من تطبيق المصادقة الخاص بك أو استخدم رمز نسخة احتياطية."
       },
       "troubleSigningIn": "تواجه مشكلة في تسجيل الدخول؟",
-      "contactAdmin": "تواصل مع مسؤول النظام"
+      "contactAdmin": "تواصل مع مسؤول النظام",
+      "ldap": {
+        "description": "قم بتسجيل الدخول باستخدام اسم المستخدم وكلمة المرور {name} الخاصين بك.",
+        "unavailable": "لا يمكن الوصول إلى الدليل في الوقت الحالي. يرجى الاتصال بمسؤول النظام.",
+        "noEmail": "حساب الدليل الخاص بك لا يحتوي على عنوان بريد إلكتروني. يرجى الاتصال بمسؤول النظام.",
+        "noAccount": "لا يوجد حساب TestPlanIt يطابق حساب الدليل الخاص بك. يرجى الاتصال بمسؤول النظام.",
+        "accountDisabled": "هذا الحساب معطل. يرجى الاتصال بمسؤول النظام.",
+        "domainNotAllowed": "التسجيل مقصور على نطاقات البريد الإلكتروني المعتمدة. يرجى الاتصال بمسؤول النظام."
+      }
     },
     "passwordless": {
       "completingSignIn": "جارٍ تسجيل دخولك...",
@@ -5446,7 +5455,7 @@
       "sections": {
         "providers": {
           "title": "مزودو تسجيل الدخول",
-          "addSaml": "إضافة مزود SAML",
+          "add": "إضافة موفر",
           "samlBadge": "المصادقة القائمة على SAML",
           "description": "قم بتكوين كيفية تسجيل دخول المستخدمين إلى تطبيقك"
         }
@@ -5698,6 +5707,67 @@
       },
       "errors": {
         "invalidProvider": "مزود غير صالح أو ليس مزود SAML."
+      },
+      "ldap": {
+        "badge": "LDAP",
+        "defaultName": "دليل LDAP",
+        "created": "تمت إضافة دليل LDAP",
+        "saved": "تم حفظ دليل LDAP",
+        "saveFailed": "فشل حفظ دليل LDAP",
+        "invalidProvider": "موفر تسجيل الدخول هذا ليس دليل LDAP.",
+        "required": "أدخل اسماً وعنوان URL للخادم وقاعدة البحث.",
+        "title": "تكوين دليل LDAP",
+        "description": "إعدادات تسجيل الدخول {name}",
+        "nameDescription": "يظهر على زر تسجيل الدخول، لذا أعط كل دليل اسماً سيتعرف عليه المستخدمون الخاصون بك.",
+        "connection": {
+          "title": "الاتصال",
+          "description": "كيفية وصول TestPlanIt إلى الدليل. يتم تشفير الاتصال دائماً، ويتم التحقق من شهادة الخادم دائماً.",
+          "url": "عنوان URL للخادم",
+          "urlDescription": "استخدم ldaps://host:636، أو ldap://host:389 مع StartTLS.",
+          "startTls": "استخدام StartTLS",
+          "startTlsDescription": "مطلوب لخادم ldap://. يتم تشفير الاتصال قبل إرسال أي شيء.",
+          "caCertificate": "شهادة CA",
+          "caCertificateDescription": "شهادة PEM للسلطة التي وقعت على شهادة الخادم. اترك فارغاً عند توقيع سلطة عامة عليها.",
+          "bindDn": "Bind DN",
+          "bindDnDescription": "الحساب الذي يبحث عن الشخص الذي يقوم بتسجيل الدخول. اترك فارغاً للبحث بشكل مجهول.",
+          "bindPassword": "كلمة مرور Bind"
+        },
+        "search": {
+          "title": "بحث المستخدم",
+          "description": "كيفية العثور على اسم مستخدم مكتوب في الدليل، وأي مستخدم TestPlanIt ينتمي إليه.",
+          "searchBase": "قاعدة البحث",
+          "searchBaseDescription": "يتم البحث عن الأشخاص هنا وفي كل مستوى أسفله.",
+          "loginAttribute": "سمة تسجيل الدخول",
+          "loginAttributeDescription": "السمة التي تحتفظ بما يكتبه الأشخاص كاسم مستخدم لهم: uid لـ OpenLDAP، sAMAccountName أو userPrincipalName لـ Active Directory.",
+          "userFilter": "مرشح المستخدم",
+          "userFilterDescription": "اختياري. يجب أيضاً أن تطابق الإدخالات هذا المرشح، على سبيل المثال (objectClass=person).",
+          "emailAttributeDescription": "البريد الإلكتروني في هذه السمة يسمي مستخدم TestPlanIt الذي تم تسجيل دخوله."
+        },
+        "provisioningDescription": "ما إذا كان الشخص الذي يقبله الدليل، والذي ليس لديه حساب TestPlanIt، يحصل على حساب عند أول تسجيل دخول له.",
+        "test": {
+          "title": "اختبار الاتصال",
+          "description": "جرب هذه الإعدادات دون حفظها. لم يتم تسجيل دخول أحد.",
+          "username": "اسم المستخدم للبحث عنه (اختياري)",
+          "testing": "جاري الاختبار...",
+          "connected": "متصل عبر اتصال مشفر",
+          "bound": "قبل الدليل حساب الربط",
+          "boundAnonymous": "البحث بشكل مجهول",
+          "searchBaseFound": "تم العثور على قاعدة البحث",
+          "lookupFound": "تم العثور على {dn}",
+          "lookupEmail": "البريد الإلكتروني: {email}",
+          "lookupNoEmail": "هذا الإدخال لا يحتوي على بريد إلكتروني، لذا لا يمكن لهذا الشخص تسجيل الدخول.",
+          "detail": "التفاصيل: {detail}",
+          "failed": {
+            "invalid_config": "لا يمكن استخدام هذه الإعدادات.",
+            "connection_failed": "لا يمكن الوصول إلى الدليل، أو لا يمكن التحقق من شهادته.",
+            "service_bind_failed": "رفض الدليل حساب الربط.",
+            "search_failed": "تم رفض البحث أو قاعدة البحث غير موجودة.",
+            "user_not_found": "لا يوجد إدخال يحتوي على اسم المستخدم هذا.",
+            "ambiguous_user": "يوجد أكثر من إدخال واحد يحتوي على اسم المستخدم هذا.",
+            "invalid_credentials": "رفض الدليل كلمة المرور.",
+            "bind_refused": "رفض الدليل تسجيل الدخول."
+          }
+        }
       }
     },
     "projects": {

@@ -750,7 +750,8 @@
       "impact": "Analyse d'impact",
       "alerts": "Notifications et alertes",
       "triage": "Modèles d'échec",
-      "riskScoring": "Évaluation des risques"
+      "riskScoring": "Évaluation des risques",
+      "adminLdapConfig": "Admin - Annuaire LDAP"
     },
     "aria": {
       "userMenu": "Menu utilisateur",
@@ -1234,7 +1235,15 @@
         "description": "Saisissez le code à 6 chiffres de votre application d'authentification ou utilisez un code de secours."
       },
       "troubleSigningIn": "Problèmes de connexion ?",
-      "contactAdmin": "Contactez l'administrateur système"
+      "contactAdmin": "Contactez l'administrateur système",
+      "ldap": {
+        "description": "Connectez-vous avec votre nom d'utilisateur et votre mot de passe {name}.",
+        "unavailable": "L'annuaire est actuellement inaccessible. Veuillez contacter votre administrateur.",
+        "noEmail": "Votre compte d'annuaire n'a pas d'adresse e-mail. Veuillez contacter votre administrateur.",
+        "noAccount": "Aucun compte TestPlanIt ne correspond à votre compte d'annuaire. Veuillez contacter votre administrateur.",
+        "accountDisabled": "Ce compte est désactivé. Veuillez contacter votre administrateur.",
+        "domainNotAllowed": "L'inscription est limitée aux domaines e-mail approuvés. Veuillez contacter votre administrateur."
+      }
     },
     "passwordless": {
       "completingSignIn": "Connexion en cours...",
@@ -5446,7 +5455,7 @@
       "sections": {
         "providers": {
           "title": "Fournisseurs d'authentification",
-          "addSaml": "Ajouter un fournisseur SAML",
+          "add": "Ajouter un fournisseur",
           "samlBadge": "SAML",
           "description": "Configurez la manière dont les utilisateurs peuvent se connecter à votre application."
         }
@@ -5698,6 +5707,67 @@
       },
       "errors": {
         "invalidProvider": "Fournisseur invalide ou fournisseur non SAML."
+      },
+      "ldap": {
+        "badge": "LDAP",
+        "defaultName": "Annuaire LDAP",
+        "created": "Annuaire LDAP ajouté",
+        "saved": "Annuaire LDAP enregistré",
+        "saveFailed": "Impossible d'enregistrer l'annuaire LDAP",
+        "invalidProvider": "Ce fournisseur d'authentification n'est pas un annuaire LDAP.",
+        "required": "Entrez un nom, l'URL du serveur et la base de recherche.",
+        "title": "Configurer l'annuaire LDAP",
+        "description": "Paramètres d'authentification pour {name}",
+        "nameDescription": "Affiché sur le bouton d'authentification, donnez à chaque annuaire un nom que vos utilisateurs reconnaîtront.",
+        "connection": {
+          "title": "Connexion",
+          "description": "Méthode de connexion de TestPlanIt à l'annuaire. La connexion est toujours chiffrée et le certificat du serveur est toujours vérifié.",
+          "url": "URL du serveur",
+          "urlDescription": "Utilisez ldaps://host:636, ou ldap://host:389 avec StartTLS.",
+          "startTls": "Utiliser StartTLS",
+          "startTlsDescription": "Obligatoire pour un serveur ldap://. La connexion est chiffrée avant l'envoi de données.",
+          "caCertificate": "Certificat CA",
+          "caCertificateDescription": "Le certificat PEM de l'autorité qui a signé le certificat du serveur. Laissez vide si une autorité publique l'a signé.",
+          "bindDn": "DN de liaison",
+          "bindDnDescription": "Le compte qui recherche la personne qui s'authentifie. Laissez vide pour effectuer une recherche anonyme.",
+          "bindPassword": "Mot de passe de liaison"
+        },
+        "search": {
+          "title": "Recherche d'utilisateur",
+          "description": "Comment un nom d'utilisateur saisi est trouvé dans l'annuaire et quel utilisateur TestPlanIt il correspond.",
+          "searchBase": "Base de recherche",
+          "searchBaseDescription": "Les personnes sont recherchées ici et à chaque niveau en dessous.",
+          "loginAttribute": "Attribut de connexion",
+          "loginAttributeDescription": "L'attribut qui contient ce que les gens tapent comme nom d'utilisateur : uid pour OpenLDAP, sAMAccountName ou userPrincipalName pour Active Directory.",
+          "userFilter": "Filtre utilisateur",
+          "userFilterDescription": "Facultatif. Une entrée doit également correspondre à ce filtre, par exemple (objectClass=person).",
+          "emailAttributeDescription": "L'e-mail dans cet attribut nomme l'utilisateur TestPlanIt connecté."
+        },
+        "provisioningDescription": "Si une personne acceptée par l'annuaire qui n'a pas de compte TestPlanIt en obtient un à sa première authentification.",
+        "test": {
+          "title": "Tester la connexion",
+          "description": "Teste ces paramètres sans les enregistrer. Personne n'est connecté.",
+          "username": "Nom d'utilisateur à rechercher (facultatif)",
+          "testing": "Test en cours...",
+          "connected": "Connecté via une connexion chiffrée",
+          "bound": "L'annuaire a accepté le compte de liaison",
+          "boundAnonymous": "Recherche anonyme",
+          "searchBaseFound": "La base de recherche a été trouvée",
+          "lookupFound": "{dn} trouvé",
+          "lookupEmail": "E-mail : {email}",
+          "lookupNoEmail": "Cette entrée n'a pas d'e-mail, cette personne ne peut pas s'authentifier.",
+          "detail": "Détails : {detail}",
+          "failed": {
+            "invalid_config": "Ces paramètres ne peuvent pas être utilisés.",
+            "connection_failed": "L'annuaire n'a pas pu être contacté, ou son certificat n'a pas pu être vérifié.",
+            "service_bind_failed": "L'annuaire a refusé le compte de liaison.",
+            "search_failed": "La recherche a été refusée ou la base de recherche n'existe pas.",
+            "user_not_found": "Aucune entrée n'a ce nom d'utilisateur.",
+            "ambiguous_user": "Plusieurs entrées ont ce nom d'utilisateur.",
+            "invalid_credentials": "L'annuaire a refusé le mot de passe.",
+            "bind_refused": "L'annuaire a refusé l'authentification."
+          }
+        }
       }
     },
     "projects": {

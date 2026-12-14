@@ -750,7 +750,8 @@
       "impact": "Phân tích ảnh hưởng",
       "alerts": "Thông báo & Cảnh báo",
       "triage": "Các mẫu lỗi",
-      "riskScoring": "Xếp hạng Rủi ro"
+      "riskScoring": "Xếp hạng Rủi ro",
+      "adminLdapConfig": "Admin - Thư mục LDAP"
     },
     "aria": {
       "userMenu": "Menu người dùng",
@@ -1234,7 +1235,15 @@
         "description": "Nhập mã 6 chữ số từ ứng dụng xác thực của bạn hoặc sử dụng mã dự phòng."
       },
       "troubleSigningIn": "Gặp sự cố khi đăng nhập?",
-      "contactAdmin": "Liên hệ với Quản trị viên hệ thống"
+      "contactAdmin": "Liên hệ với Quản trị viên hệ thống",
+      "ldap": {
+        "description": "Đăng nhập bằng tên người dùng và mật khẩu {name} của bạn.",
+        "unavailable": "Thư mục không thể truy cập được ngay bây giờ. Vui lòng liên hệ với quản trị viên của bạn.",
+        "noEmail": "Tài khoản thư mục của bạn không có địa chỉ email. Vui lòng liên hệ với quản trị viên của bạn.",
+        "noAccount": "Không có tài khoản TestPlanIt nào khớp với tài khoản thư mục của bạn. Vui lòng liên hệ với quản trị viên của bạn.",
+        "accountDisabled": "Tài khoản này đã bị vô hiệu hóa. Vui lòng liên hệ với quản trị viên của bạn.",
+        "domainNotAllowed": "Đăng ký được hạn chế trong các miền email được phê duyệt. Vui lòng liên hệ với quản trị viên của bạn."
+      }
     },
     "passwordless": {
       "completingSignIn": "Đang đăng nhập cho bạn...",
@@ -5446,7 +5455,7 @@
       "sections": {
         "providers": {
           "title": "Nhà cung cấp đăng nhập",
-          "addSaml": "Thêm Nhà cung cấp SAML",
+          "add": "Thêm Nhà cung cấp",
           "samlBadge": "SAML",
           "description": "Cấu hình cách người dùng có thể đăng nhập vào ứng dụng của bạn."
         }
@@ -5698,6 +5707,67 @@
       },
       "errors": {
         "invalidProvider": "Nhà cung cấp không hợp lệ hoặc không phải là nhà cung cấp SAML."
+      },
+      "ldap": {
+        "badge": "LDAP",
+        "defaultName": "Thư mục LDAP",
+        "created": "Thư mục LDAP đã được thêm",
+        "saved": "Thư mục LDAP đã được lưu",
+        "saveFailed": "Không thể lưu thư mục LDAP",
+        "invalidProvider": "Nhà cung cấp đăng nhập này không phải là thư mục LDAP.",
+        "required": "Nhập tên, URL máy chủ và cơ sở tìm kiếm.",
+        "title": "Cấu hình Thư mục LDAP",
+        "description": "Cài đặt đăng nhập cho {name}",
+        "nameDescription": "Hiển thị trên nút đăng nhập, vì vậy hãy đặt cho mỗi thư mục một tên mà người dùng của bạn sẽ nhận ra.",
+        "connection": {
+          "title": "Kết nối",
+          "description": "Cách TestPlanIt truy cập thư mục. Kết nối luôn được mã hóa và chứng chỉ của máy chủ luôn được kiểm tra.",
+          "url": "URL Máy chủ",
+          "urlDescription": "Sử dụng ldaps://host:636 hoặc ldap://host:389 với StartTLS.",
+          "startTls": "Sử dụng StartTLS",
+          "startTlsDescription": "Yêu cầu cho máy chủ ldap://. Kết nối được mã hóa trước khi bất cứ điều gì được gửi.",
+          "caCertificate": "Chứng chỉ CA",
+          "caCertificateDescription": "Chứng chỉ PEM của cơ quan đã ký chứng chỉ của máy chủ. Để trống khi cơ quan công cộng đã ký nó.",
+          "bindDn": "Bind DN",
+          "bindDnDescription": "Tài khoản tìm kiếm người đang đăng nhập. Để trống để tìm kiếm nặc danh.",
+          "bindPassword": "Mật khẩu Bind"
+        },
+        "search": {
+          "title": "Tìm kiếm Người dùng",
+          "description": "Cách tên người dùng được nhập được tìm thấy trong thư mục và nó thuộc về người dùng TestPlanIt nào.",
+          "searchBase": "Cơ sở Tìm kiếm",
+          "searchBaseDescription": "Mọi người được tìm kiếm ở đây và ở mọi cấp độ bên dưới nó.",
+          "loginAttribute": "Thuộc tính Đăng nhập",
+          "loginAttributeDescription": "Thuộc tính chứa những gì mọi người nhập dưới dạng tên người dùng của họ: uid cho OpenLDAP, sAMAccountName hoặc userPrincipalName cho Active Directory.",
+          "userFilter": "Bộ lọc Người dùng",
+          "userFilterDescription": "Tùy chọn. Một mục cũng phải khớp với bộ lọc này, ví dụ (objectClass=person).",
+          "emailAttributeDescription": "Email trong thuộc tính này đặt tên cho người dùng TestPlanIt đang đăng nhập."
+        },
+        "provisioningDescription": "Cho dù một người mà thư mục chấp nhận và không có tài khoản TestPlanIt, nhận được một tại lần đăng nhập đầu tiên của họ.",
+        "test": {
+          "title": "Kiểm tra Kết nối",
+          "description": "Thử các cài đặt này mà không lưu chúng. Không ai đang đăng nhập.",
+          "username": "Tên người dùng để tìm kiếm (tùy chọn)",
+          "testing": "Đang kiểm tra...",
+          "connected": "Được kết nối qua kết nối được mã hóa",
+          "bound": "Thư mục đã chấp nhận tài khoản bind",
+          "boundAnonymous": "Tìm kiếm nặc danh",
+          "searchBaseFound": "Cơ sở tìm kiếm đã được tìm thấy",
+          "lookupFound": "Đã tìm thấy {dn}",
+          "lookupEmail": "Email: {email}",
+          "lookupNoEmail": "Mục này không có email, vì vậy người này không thể đăng nhập.",
+          "detail": "Chi tiết: {detail}",
+          "failed": {
+            "invalid_config": "Không thể sử dụng các cài đặt này.",
+            "connection_failed": "Thư mục không thể truy cập được hoặc không thể xác minh chứng chỉ của nó.",
+            "service_bind_failed": "Thư mục từ chối tài khoản bind.",
+            "search_failed": "Tìm kiếm bị từ chối hoặc cơ sở tìm kiếm không tồn tại.",
+            "user_not_found": "Không có mục nào có tên người dùng này.",
+            "ambiguous_user": "Có nhiều hơn một mục có tên người dùng này.",
+            "invalid_credentials": "Thư mục từ chối mật khẩu.",
+            "bind_refused": "Thư mục từ chối đăng nhập."
+          }
+        }
       }
     },
     "projects": {

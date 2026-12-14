@@ -750,7 +750,8 @@
       "impact": "영향 분석",
       "alerts": "알림 & 경고",
       "triage": "실패 패턴",
-      "riskScoring": "위험 점수 매기기"
+      "riskScoring": "위험 점수 매기기",
+      "adminLdapConfig": "관리자 - LDAP 디렉토리"
     },
     "aria": {
       "userMenu": "사용자 메뉴",
@@ -1234,7 +1235,15 @@
         "description": "인증 앱에서 6자리 코드를 입력하거나 백업 코드를 사용하세요."
       },
       "troubleSigningIn": "로그인에 문제가 있으신가요?",
-      "contactAdmin": "시스템 관리자에게 문의하십시오."
+      "contactAdmin": "시스템 관리자에게 문의하십시오.",
+      "ldap": {
+        "description": "{name} 사용자 이름과 비밀번호로 로그인하세요.",
+        "unavailable": "현재 디렉토리에 연결할 수 없습니다. 관리자에게 문의하세요.",
+        "noEmail": "디렉토리 계정에 이메일 주소가 없습니다. 관리자에게 문의하세요.",
+        "noAccount": "디렉토리 계정과 일치하는 TestPlanIt 계정이 없습니다. 관리자에게 문의하세요.",
+        "accountDisabled": "이 계정은 비활성화되었습니다. 관리자에게 문의하세요.",
+        "domainNotAllowed": "등록은 승인된 이메일 도메인으로만 제한됩니다. 관리자에게 문의하세요."
+      }
     },
     "passwordless": {
       "completingSignIn": "로그인 중...",
@@ -5446,7 +5455,7 @@
       "sections": {
         "providers": {
           "title": "로그인 제공업체",
-          "addSaml": "SAML 제공업체 추가",
+          "add": "공급자 추가",
           "samlBadge": "SAML",
           "description": "사용자가 애플리케이션에 로그인하는 방법을 구성하세요."
         }
@@ -5698,6 +5707,67 @@
       },
       "errors": {
         "invalidProvider": "유효하지 않은 공급자이거나 SAML 공급자가 아닙니다."
+      },
+      "ldap": {
+        "badge": "LDAP",
+        "defaultName": "LDAP 디렉토리",
+        "created": "LDAP 디렉토리가 추가됨",
+        "saved": "LDAP 디렉토리가 저장됨",
+        "saveFailed": "LDAP 디렉토리 저장 실패",
+        "invalidProvider": "이 로그인 공급자는 LDAP 디렉토리가 아닙니다.",
+        "required": "이름, 서버 URL 및 검색 기본값을 입력하세요.",
+        "title": "LDAP 디렉토리 구성",
+        "description": "{name}의 로그인 설정",
+        "nameDescription": "로그인 버튼에 표시되므로 각 디렉토리에 사용자가 인식할 수 있는 이름을 지정하세요.",
+        "connection": {
+          "title": "연결",
+          "description": "TestPlanIt이 디렉토리에 도달하는 방식입니다. 연결은 항상 암호화되며 서버의 인증서는 항상 확인됩니다.",
+          "url": "서버 URL",
+          "urlDescription": "ldaps://host:636을 사용하거나 StartTLS와 함께 ldap://host:389을 사용하세요",
+          "startTls": "StartTLS 사용",
+          "startTlsDescription": "ldap:// 서버의 경우 필수입니다. 연결은 아무것도 전송되기 전에 암호화됩니다",
+          "caCertificate": "CA 인증서",
+          "caCertificateDescription": "서버의 인증서에 서명한 인증 기관의 PEM 인증서입니다. 공개 인증 기관에서 서명한 경우 비워두세요.",
+          "bindDn": "Bind DN",
+          "bindDnDescription": "로그인하는 사람을 검색하는 계정입니다. 익명으로 검색하려면 비워두세요.",
+          "bindPassword": "Bind 비밀번호"
+        },
+        "search": {
+          "title": "사용자 검색",
+          "description": "입력된 사용자 이름이 디렉토리에서 찾는 방식과 어느 TestPlanIt 사용자에 속하는지입니다.",
+          "searchBase": "검색 기본값",
+          "searchBaseDescription": "사람들은 여기와 그 아래의 모든 수준에서 검색됩니다.",
+          "loginAttribute": "로그인 속성",
+          "loginAttributeDescription": "사람들이 사용자 이름으로 입력하는 것을 보유하는 속성입니다: OpenLDAP의 경우 uid, Active Directory의 경우 sAMAccountName 또는 userPrincipalName입니다.",
+          "userFilter": "사용자 필터",
+          "userFilterDescription": "선택사항입니다. 항목은 이 필터와도 일치해야 합니다. 예: (objectClass=person).",
+          "emailAttributeDescription": "이 속성의 이메일은 로그인한 TestPlanIt 사용자의 이름을 지정합니다."
+        },
+        "provisioningDescription": "디렉토리가 수락하는 사람 중 TestPlanIt 계정이 없는 경우 첫 번째 로그인 시 계정을 얻는지 여부입니다.",
+        "test": {
+          "title": "연결 테스트",
+          "description": "이 설정을 저장하지 않고 시도합니다. 아무도 로그인하지 않습니다.",
+          "username": "조회할 사용자 이름(선택사항)",
+          "testing": "테스트 중...",
+          "connected": "암호화된 연결을 통해 연결됨",
+          "bound": "디렉토리가 bind 계정을 수락했습니다",
+          "boundAnonymous": "익명으로 검색 중",
+          "searchBaseFound": "검색 기본값을 찾았습니다",
+          "lookupFound": "{dn} 찾음",
+          "lookupEmail": "이메일: {email}",
+          "lookupNoEmail": "이 항목에는 이메일이 없으므로 이 사람은 로그인할 수 없습니다.",
+          "detail": "세부 정보: {detail}",
+          "failed": {
+            "invalid_config": "이 설정은 사용할 수 없습니다.",
+            "connection_failed": "디렉토리에 연결할 수 없거나 인증서를 확인할 수 없습니다.",
+            "service_bind_failed": "디렉토리가 bind 계정을 거부했습니다.",
+            "search_failed": "검색이 거부되었거나 검색 기본값이 존재하지 않습니다.",
+            "user_not_found": "이 사용자 이름을 가진 항목이 없습니다.",
+            "ambiguous_user": "이 사용자 이름을 가진 항목이 두 개 이상입니다.",
+            "invalid_credentials": "디렉토리가 비밀번호를 거부했습니다.",
+            "bind_refused": "디렉토리가 로그인을 거부했습니다."
+          }
+        }
       }
     },
     "projects": {

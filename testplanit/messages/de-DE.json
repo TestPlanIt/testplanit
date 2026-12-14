@@ -750,7 +750,8 @@
       "impact": "Auswirkungsanalyse",
       "alerts": "Benachrichtigungen & Warnmeldungen",
       "triage": "Fehlermuster",
-      "riskScoring": "Risikobewertung"
+      "riskScoring": "Risikobewertung",
+      "adminLdapConfig": "Admin - LDAP-Verzeichnis"
     },
     "aria": {
       "userMenu": "Benutzermenü",
@@ -1234,7 +1235,15 @@
         "description": "Geben Sie den 6-stelligen Code aus Ihrer Authentifizierungs-App ein oder verwenden Sie einen Ersatzcode."
       },
       "troubleSigningIn": "Probleme beim Anmelden?",
-      "contactAdmin": "Wenden Sie sich an den Systemadministrator."
+      "contactAdmin": "Wenden Sie sich an den Systemadministrator.",
+      "ldap": {
+        "description": "Melden Sie sich mit Ihrem Benutzernamen und Passwort von {name} an.",
+        "unavailable": "Das Verzeichnis ist momentan nicht erreichbar. Bitte kontaktieren Sie Ihren Administrator.",
+        "noEmail": "Ihr Verzeichniskonto hat keine E-Mail-Adresse. Bitte kontaktieren Sie Ihren Administrator.",
+        "noAccount": "Kein TestPlanIt-Konto entspricht Ihrem Verzeichniskonto. Bitte kontaktieren Sie Ihren Administrator.",
+        "accountDisabled": "Dieses Konto ist deaktiviert. Bitte kontaktieren Sie Ihren Administrator.",
+        "domainNotAllowed": "Die Registrierung ist auf genehmigte E-Mail-Domänen beschränkt. Bitte kontaktieren Sie Ihren Administrator."
+      }
     },
     "passwordless": {
       "completingSignIn": "Sie werden angemeldet...",
@@ -5446,7 +5455,7 @@
       "sections": {
         "providers": {
           "title": "Anmeldeanbieter",
-          "addSaml": "SAML-Anbieter hinzufügen",
+          "add": "Anbieter hinzufügen",
           "samlBadge": "SAML",
           "description": "Konfigurieren Sie, wie sich Benutzer bei Ihrer Anwendung anmelden können."
         }
@@ -5698,6 +5707,67 @@
       },
       "errors": {
         "invalidProvider": "Ungültiger Anbieter oder kein SAML-Anbieter."
+      },
+      "ldap": {
+        "badge": "LDAP",
+        "defaultName": "LDAP-Verzeichnis",
+        "created": "LDAP-Verzeichnis hinzugefügt",
+        "saved": "LDAP-Verzeichnis gespeichert",
+        "saveFailed": "Fehler beim Speichern des LDAP-Verzeichnisses",
+        "invalidProvider": "Dieser Anmeldeanbieter ist kein LDAP-Verzeichnis.",
+        "required": "Geben Sie einen Namen, die Server-URL und die Suchbasis ein.",
+        "title": "LDAP-Verzeichnis konfigurieren",
+        "description": "Anmeldeeinstellungen für {name}",
+        "nameDescription": "Wird auf der Anmeldeschaltfläche angezeigt. Geben Sie jedem Verzeichnis einen Namen, den Ihre Benutzer erkennen.",
+        "connection": {
+          "title": "Verbindung",
+          "description": "Wie TestPlanIt das Verzeichnis erreicht. Die Verbindung ist immer verschlüsselt und das Zertifikat des Servers wird immer überprüft.",
+          "url": "Server-URL",
+          "urlDescription": "Verwenden Sie ldaps://host:636 oder ldap://host:389 mit StartTLS.",
+          "startTls": "StartTLS verwenden",
+          "startTlsDescription": "Erforderlich für einen ldap://-Server. Die Verbindung wird verschlüsselt, bevor etwas gesendet wird.",
+          "caCertificate": "CA-Zertifikat",
+          "caCertificateDescription": "Das PEM-Zertifikat der Zertifizierungsstelle, die das Zertifikat des Servers signiert hat. Lassen Sie dieses Feld leer, wenn es von einer öffentlichen Zertifizierungsstelle signiert wurde.",
+          "bindDn": "Bind DN",
+          "bindDnDescription": "Das Konto, das nach der Person sucht, die sich anmeldet. Lassen Sie dieses Feld leer, um anonym zu suchen.",
+          "bindPassword": "Bind-Passwort"
+        },
+        "search": {
+          "title": "Benutzersuche",
+          "description": "Wie ein eingegebener Benutzername im Verzeichnis gefunden wird und zu welchem TestPlanIt-Benutzer er gehört.",
+          "searchBase": "Suchbasis",
+          "searchBaseDescription": "Hier und auf jeder darunter liegenden Ebene wird nach Personen gesucht.",
+          "loginAttribute": "Login-Attribut",
+          "loginAttributeDescription": "Das Attribut, das enthält, was Personen als ihren Benutzernamen eingeben: uid für OpenLDAP, sAMAccountName oder userPrincipalName für Active Directory.",
+          "userFilter": "Benutzerfilter",
+          "userFilterDescription": "Optional. Ein Eintrag muss auch diesem Filter entsprechen, z. B. (objectClass=person).",
+          "emailAttributeDescription": "Die E-Mail in diesem Attribut benennt den angemeldeten TestPlanIt-Benutzer."
+        },
+        "provisioningDescription": "Ob eine Person, die das Verzeichnis akzeptiert und kein TestPlanIt-Konto hat, bei ihrer ersten Anmeldung ein Konto erhält.",
+        "test": {
+          "title": "Verbindung testen",
+          "description": "Testet diese Einstellungen ohne sie zu speichern. Niemand ist angemeldet.",
+          "username": "Benutzername zum Nachschlagen (optional)",
+          "testing": "Wird getestet...",
+          "connected": "Verbunden über eine verschlüsselte Verbindung",
+          "bound": "Das Verzeichnis hat das Bind-Konto akzeptiert",
+          "boundAnonymous": "Suche anonym",
+          "searchBaseFound": "Die Suchbasis wurde gefunden",
+          "lookupFound": "Gefunden {dn}",
+          "lookupEmail": "E-Mail: {email}",
+          "lookupNoEmail": "Dieser Eintrag hat keine E-Mail-Adresse, daher kann sich diese Person nicht anmelden.",
+          "detail": "Details: {detail}",
+          "failed": {
+            "invalid_config": "Diese Einstellungen können nicht verwendet werden.",
+            "connection_failed": "Das Verzeichnis konnte nicht erreicht werden oder sein Zertifikat konnte nicht überprüft werden.",
+            "service_bind_failed": "Das Verzeichnis hat das Bind-Konto abgelehnt.",
+            "search_failed": "Die Suche wurde abgelehnt oder die Suchbasis existiert nicht.",
+            "user_not_found": "Kein Eintrag hat diesen Benutzernamen.",
+            "ambiguous_user": "Mehr als ein Eintrag hat diesen Benutzernamen.",
+            "invalid_credentials": "Das Verzeichnis hat das Passwort abgelehnt.",
+            "bind_refused": "Das Verzeichnis hat die Anmeldung abgelehnt."
+          }
+        }
       }
     },
     "projects": {

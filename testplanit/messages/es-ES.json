@@ -750,7 +750,8 @@
       "impact": "Análisis de impacto",
       "alerts": "Notificaciones y Alertas",
       "triage": "Patrones de Fallos",
-      "riskScoring": "Puntuación de riesgos"
+      "riskScoring": "Puntuación de riesgos",
+      "adminLdapConfig": "Admin - Directorio LDAP"
     },
     "aria": {
       "userMenu": "Menú de usuario",
@@ -1234,7 +1235,15 @@
         "description": "Ingrese el código de 6 dígitos de su aplicación de autenticación o use un código de respaldo."
       },
       "troubleSigningIn": "¿Problemas para iniciar sesión?",
-      "contactAdmin": "Contacte al administrador del sistema"
+      "contactAdmin": "Contacte al administrador del sistema",
+      "ldap": {
+        "description": "Inicia sesión con tu nombre de usuario y contraseña de {name}.",
+        "unavailable": "El directorio no se puede alcanzar en este momento. Contacta con tu administrador.",
+        "noEmail": "Tu cuenta de directorio no tiene dirección de correo electrónico. Contacta con tu administrador.",
+        "noAccount": "Ninguna cuenta de TestPlanIt coincide con tu cuenta de directorio. Contacta con tu administrador.",
+        "accountDisabled": "Esta cuenta está deshabilitada. Contacta con tu administrador.",
+        "domainNotAllowed": "El registro se limita a dominios de correo electrónico aprobados. Contacta con tu administrador."
+      }
     },
     "passwordless": {
       "completingSignIn": "Iniciando tu sesión...",
@@ -5446,7 +5455,7 @@
       "sections": {
         "providers": {
           "title": "Proveedores de inicio de sesión",
-          "addSaml": "Agregar Proveedor SAML",
+          "add": "Añadir proveedor",
           "samlBadge": "SAML",
           "description": "Configurar cómo los usuarios pueden iniciar sesión en su aplicación"
         }
@@ -5698,6 +5707,67 @@
       },
       "errors": {
         "invalidProvider": "Proveedor no válido o no es un proveedor SAML."
+      },
+      "ldap": {
+        "badge": "LDAP",
+        "defaultName": "Directorio LDAP",
+        "created": "Directorio LDAP añadido",
+        "saved": "Directorio LDAP guardado",
+        "saveFailed": "No se pudo guardar el directorio LDAP",
+        "invalidProvider": "Este proveedor de inicio de sesión no es un directorio LDAP.",
+        "required": "Introduce un nombre, la URL del servidor y la base de búsqueda.",
+        "title": "Configurar directorio LDAP",
+        "description": "Configuración de inicio de sesión para {name}",
+        "nameDescription": "Se muestra en el botón de inicio de sesión, así que pon a cada directorio un nombre que tus usuarios reconozcan.",
+        "connection": {
+          "title": "Conexión",
+          "description": "Cómo TestPlanIt alcanza el directorio. La conexión siempre está encriptada y se verifica siempre el certificado del servidor.",
+          "url": "URL del servidor",
+          "urlDescription": "Usa ldaps://host:636, o ldap://host:389 con StartTLS.",
+          "startTls": "Usar StartTLS",
+          "startTlsDescription": "Requerido para un servidor ldap://. La conexión se encripta antes de enviar nada.",
+          "caCertificate": "Certificado de CA",
+          "caCertificateDescription": "El certificado PEM de la autoridad que firmó el certificado del servidor. Deja vacío cuando lo firmó una autoridad pública.",
+          "bindDn": "DN de enlace",
+          "bindDnDescription": "La cuenta que busca la persona que inicia sesión. Deja vacío para buscar de forma anónima.",
+          "bindPassword": "Contraseña de enlace"
+        },
+        "search": {
+          "title": "Búsqueda de usuarios",
+          "description": "Cómo se encuentra un nombre de usuario escrito en el directorio y a qué usuario de TestPlanIt pertenece.",
+          "searchBase": "Base de búsqueda",
+          "searchBaseDescription": "Se buscan personas aquí y en todos los niveles bajo ella.",
+          "loginAttribute": "Atributo de inicio de sesión",
+          "loginAttributeDescription": "El atributo que contiene lo que las personas escriben como su nombre de usuario: uid para OpenLDAP, sAMAccountName o userPrincipalName para Active Directory.",
+          "userFilter": "Filtro de usuario",
+          "userFilterDescription": "Opcional. Una entrada también debe coincidir con este filtro, por ejemplo (objectClass=person).",
+          "emailAttributeDescription": "El correo electrónico en este atributo identifica al usuario de TestPlanIt que ha iniciado sesión."
+        },
+        "provisioningDescription": "Si una persona que el directorio acepta y que no tiene una cuenta de TestPlanIt, obtiene una en su primer inicio de sesión.",
+        "test": {
+          "title": "Probar conexión",
+          "description": "Prueba esta configuración sin guardarla. Nadie inicia sesión.",
+          "username": "Nombre de usuario a buscar (opcional)",
+          "testing": "Probando...",
+          "connected": "Conectado sobre una conexión encriptada",
+          "bound": "El directorio aceptó la cuenta de enlace",
+          "boundAnonymous": "Buscando de forma anónima",
+          "searchBaseFound": "Se encontró la base de búsqueda",
+          "lookupFound": "Se encontró {dn}",
+          "lookupEmail": "Correo electrónico: {email}",
+          "lookupNoEmail": "Esta entrada no tiene correo electrónico, por lo que esta persona no puede iniciar sesión.",
+          "detail": "Detalles: {detail}",
+          "failed": {
+            "invalid_config": "Esta configuración no se puede usar.",
+            "connection_failed": "No se pudo alcanzar el directorio o no se pudo verificar su certificado.",
+            "service_bind_failed": "El directorio rechazó la cuenta de enlace.",
+            "search_failed": "Se rechazó la búsqueda o la base de búsqueda no existe.",
+            "user_not_found": "Ninguna entrada tiene este nombre de usuario.",
+            "ambiguous_user": "Más de una entrada tiene este nombre de usuario.",
+            "invalid_credentials": "El directorio rechazó la contraseña.",
+            "bind_refused": "El directorio rechazó el inicio de sesión."
+          }
+        }
       }
     },
     "projects": {

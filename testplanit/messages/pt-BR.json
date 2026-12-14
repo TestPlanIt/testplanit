@@ -750,7 +750,8 @@
       "impact": "Análise de Impacto",
       "alerts": "Notificações e alertas",
       "triage": "Padrões de Falha",
-      "riskScoring": "Pontuação de Risco"
+      "riskScoring": "Pontuação de Risco",
+      "adminLdapConfig": "Admin - Diretório LDAP"
     },
     "aria": {
       "userMenu": "Menu do usuário",
@@ -1234,7 +1235,15 @@
         "description": "Insira o código de 6 dígitos do seu aplicativo autenticador ou use um código de backup."
       },
       "troubleSigningIn": "Problemas com o login?",
-      "contactAdmin": "Contate o administrador do sistema."
+      "contactAdmin": "Contate o administrador do sistema.",
+      "ldap": {
+        "description": "Faça login com seu nome de usuário e senha de {name}.",
+        "unavailable": "O diretório não pode ser alcançado no momento. Entre em contato com seu administrador.",
+        "noEmail": "Sua conta de diretório não possui endereço de email. Entre em contato com seu administrador.",
+        "noAccount": "Nenhuma conta TestPlanIt corresponde à sua conta de diretório. Entre em contato com seu administrador.",
+        "accountDisabled": "Esta conta está desabilitada. Entre em contato com seu administrador.",
+        "domainNotAllowed": "O registro é restrito aos domínios de email aprovados. Entre em contato com seu administrador."
+      }
     },
     "passwordless": {
       "completingSignIn": "Fazendo seu login...",
@@ -5446,7 +5455,7 @@
       "sections": {
         "providers": {
           "title": "Fornecedores de login",
-          "addSaml": "Adicionar Provedor SAML",
+          "add": "Adicionar Provedor",
           "samlBadge": "SAML",
           "description": "Configure como os usuários podem fazer login no seu aplicativo."
         }
@@ -5698,6 +5707,67 @@
       },
       "errors": {
         "invalidProvider": "Provedor inválido ou não é um provedor SAML."
+      },
+      "ldap": {
+        "badge": "LDAP",
+        "defaultName": "Diretório LDAP",
+        "created": "Diretório LDAP adicionado",
+        "saved": "Diretório LDAP salvo",
+        "saveFailed": "Falha ao salvar o diretório LDAP",
+        "invalidProvider": "Este provedor de entrada não é um diretório LDAP.",
+        "required": "Insira um nome, a URL do servidor e a base de pesquisa.",
+        "title": "Configurar Diretório LDAP",
+        "description": "Configurações de entrada para {name}",
+        "nameDescription": "Exibido no botão de entrada, portanto, dê a cada diretório um nome que seus usuários reconheçam.",
+        "connection": {
+          "title": "Conexão",
+          "description": "Como TestPlanIt alcança o diretório. A conexão é sempre criptografada e o certificado do servidor é sempre verificado.",
+          "url": "URL do Servidor",
+          "urlDescription": "Use ldaps://host:636 ou ldap://host:389 com StartTLS.",
+          "startTls": "Usar StartTLS",
+          "startTlsDescription": "Necessário para um servidor ldap://. A conexão é criptografada antes de qualquer coisa ser enviada.",
+          "caCertificate": "Certificado CA",
+          "caCertificateDescription": "O certificado PEM da autoridade que assinou o certificado do servidor. Deixe em branco quando uma autoridade pública o tiver assinado.",
+          "bindDn": "DN de Ligação",
+          "bindDnDescription": "A conta que procura pela pessoa que está entrando. Deixe em branco para pesquisar anonimamente.",
+          "bindPassword": "Senha de Ligação"
+        },
+        "search": {
+          "title": "Pesquisa de Usuário",
+          "description": "Como um nome de usuário digitado é encontrado no diretório e qual usuário TestPlanIt ele pertence.",
+          "searchBase": "Base de Pesquisa",
+          "searchBaseDescription": "As pessoas são pesquisadas aqui e em cada nível abaixo dela.",
+          "loginAttribute": "Atributo de Login",
+          "loginAttributeDescription": "O atributo que contém o que as pessoas digitam como seu nome de usuário: uid para OpenLDAP, sAMAccountName ou userPrincipalName para Active Directory.",
+          "userFilter": "Filtro de Usuário",
+          "userFilterDescription": "Opcional. Uma entrada também deve corresponder a este filtro, por exemplo (objectClass=person).",
+          "emailAttributeDescription": "O email neste atributo nomeia o usuário TestPlanIt que está conectado."
+        },
+        "provisioningDescription": "Se uma pessoa que o diretório aceita e que não possui uma conta TestPlanIt recebe uma no seu primeiro login.",
+        "test": {
+          "title": "Testar Conexão",
+          "description": "Tenta estas configurações sem salvá-las. Ninguém está conectado.",
+          "username": "Nome de usuário para pesquisar (opcional)",
+          "testing": "Testando...",
+          "connected": "Conectado por uma conexão criptografada",
+          "bound": "O diretório aceitou a conta de ligação",
+          "boundAnonymous": "Pesquisando anonimamente",
+          "searchBaseFound": "A base de pesquisa foi encontrada",
+          "lookupFound": "Encontrado {dn}",
+          "lookupEmail": "Email: {email}",
+          "lookupNoEmail": "Esta entrada não possui email, então esta pessoa não pode entrar.",
+          "detail": "Detalhes: {detail}",
+          "failed": {
+            "invalid_config": "Estas configurações não podem ser usadas.",
+            "connection_failed": "O diretório não pôde ser alcançado ou seu certificado não pôde ser verificado.",
+            "service_bind_failed": "O diretório recusou a conta de ligação.",
+            "search_failed": "A pesquisa foi recusada ou a base de pesquisa não existe.",
+            "user_not_found": "Nenhuma entrada possui este nome de usuário.",
+            "ambiguous_user": "Mais de uma entrada possui este nome de usuário.",
+            "invalid_credentials": "O diretório recusou a senha.",
+            "bind_refused": "O diretório recusou a entrada."
+          }
+        }
       }
     },
     "projects": {

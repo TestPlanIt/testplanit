@@ -750,7 +750,8 @@
       "impact": "Analýza dopadu",
       "alerts": "Oznámení a upozornění",
       "triage": "Selhání vzorů",
-      "riskScoring": "Hodnocení rizika"
+      "riskScoring": "Hodnocení rizika",
+      "adminLdapConfig": "Admin - Adresář LDAP"
     },
     "aria": {
       "userMenu": "Uživatelské menu",
@@ -1234,7 +1235,15 @@
         "description": "Zadejte 6místný kód z vaší autentizační aplikace nebo použijte záložní kód."
       },
       "troubleSigningIn": "Problémy s přihlášením?",
-      "contactAdmin": "Kontaktujte systémového administrátora"
+      "contactAdmin": "Kontaktujte systémového administrátora",
+      "ldap": {
+        "description": "Přihlaste se pomocí svého uživatelského jména a hesla: {name}.",
+        "unavailable": "Na adresář se právě teď nelze připojit. Kontaktujte prosím správce.",
+        "noEmail": "Váš účet v adresáři nemá e-mailovou adresu. Kontaktujte prosím správce.",
+        "noAccount": "Žádný účet TestPlanIt neodpovídá vašemu účtu v adresáři. Kontaktujte prosím správce.",
+        "accountDisabled": "Tento účet je zakázán. Kontaktujte prosím správce.",
+        "domainNotAllowed": "Registrace je omezena na schválené e-mailové domény. Kontaktujte prosím správce."
+      }
     },
     "passwordless": {
       "completingSignIn": "Přihlašování...",
@@ -5446,7 +5455,7 @@
       "sections": {
         "providers": {
           "title": "Poskytovatelé přihlášení",
-          "addSaml": "Přidat poskytovatele SAML",
+          "add": "Přidat poskytovatele",
           "samlBadge": "SAML",
           "description": "Nakonfigurujte, jak se uživatelé mohou přihlásit do vaší aplikace"
         }
@@ -5698,6 +5707,67 @@
       },
       "errors": {
         "invalidProvider": "Neplatný poskytovatel nebo se nejedná o poskytovatele SAML."
+      },
+      "ldap": {
+        "badge": "LDAP",
+        "defaultName": "Adresář LDAP",
+        "created": "LDAP Directory přidáno",
+        "saved": "LDAP Directory uloženo",
+        "saveFailed": "Nepodařilo se uložit LDAP Directory",
+        "invalidProvider": "Tento poskytovatel přihlášení není LDAP Directory.",
+        "required": "Zadejte název, adresu URL serveru a vyhledávací základnu.",
+        "title": "Konfigurace LDAP Directory",
+        "description": "Nastavení přihlášení pro {name}",
+        "nameDescription": "Zobrazeno na tlačítku přihlášení, proto zadejte každému adresáři název, který vaši uživatelé poznají.",
+        "connection": {
+          "title": "Připojení",
+          "description": "Jak se TestPlanIt připojuje k adresáři. Připojení je vždy šifrováno a certifikát serveru je vždy ověřen.",
+          "url": "Adresa URL serveru",
+          "urlDescription": "Použijte ldaps://host:636 nebo ldap://host:389 se StartTLS.",
+          "startTls": "Používat StartTLS",
+          "startTlsDescription": "Vyžadováno pro server ldap://. Připojení je šifrováno před odesláním čehokoliv.",
+          "caCertificate": "Certifikát CA",
+          "caCertificateDescription": "Certifikát PEM autority, která podepsala certifikát serveru. Ponechte prázdné, pokud ho podepsala veřejná autorita.",
+          "bindDn": "Bind DN",
+          "bindDnDescription": "Účet, který vyhledává osobu, která se přihlašuje. Ponechte prázdné pro anonymní vyhledávání.",
+          "bindPassword": "Heslo vazby"
+        },
+        "search": {
+          "title": "Hledání uživatele",
+          "description": "Jak se zadané uživatelské jméno najde v adresáři a kterému uživateli TestPlanIt patří.",
+          "searchBase": "Vyhledávací základna",
+          "searchBaseDescription": "Lidé se hledají zde a na každé úrovni pod ní.",
+          "loginAttribute": "Atribut přihlášení",
+          "loginAttributeDescription": "Atribut, který obsahuje to, co lidé zadávají jako své uživatelské jméno: uid pro OpenLDAP, sAMAccountName nebo userPrincipalName pro Active Directory.",
+          "userFilter": "Filtr uživatele",
+          "userFilterDescription": "Volitelně. Položka musí také odpovídat tomuto filtru, například (objectClass=person).",
+          "emailAttributeDescription": "E-mail v tomto atributu pojmenovává uživatele TestPlanIt, který je přihlášen."
+        },
+        "provisioningDescription": "Určuje, zda osoba, kterou adresář přijímá a která nemá účet TestPlanIt, si ho vytvoří při prvním přihlášení.",
+        "test": {
+          "title": "Testovat připojení",
+          "description": "Vyzkoušejte tato nastavení bez jejich uložení. Nikdo se nepřihlašuje.",
+          "username": "Uživatelské jméno k vyhledání (volitelné)",
+          "testing": "Testování...",
+          "connected": "Připojeno přes šifrované připojení",
+          "bound": "Adresář přijal účet vazby",
+          "boundAnonymous": "Hledání anonymně",
+          "searchBaseFound": "Vyhledávací základna byla nalezena",
+          "lookupFound": "Nalezeno {dn}",
+          "lookupEmail": "E-mail: {email}",
+          "lookupNoEmail": "Tato položka nemá e-mail, takže se tato osoba nemůže přihlásit.",
+          "detail": "Podrobnosti: {detail}",
+          "failed": {
+            "invalid_config": "Tato nastavení nelze použít.",
+            "connection_failed": "Adresář nelze dosáhnout, nebo jeho certifikát nelze ověřit.",
+            "service_bind_failed": "Adresář odmítl účet vazby.",
+            "search_failed": "Vyhledávání bylo odmítnuto nebo vyhledávací základna neexistuje.",
+            "user_not_found": "Žádná položka nemá toto uživatelské jméno.",
+            "ambiguous_user": "Více než jedna položka má toto uživatelské jméno.",
+            "invalid_credentials": "Adresář odmítl heslo.",
+            "bind_refused": "Adresář odmítl přihlášení."
+          }
+        }
       }
     },
     "projects": {

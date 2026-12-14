@@ -750,7 +750,8 @@
       "impact": "Analisi di impatto",
       "alerts": "Notifiche e avvisi",
       "triage": "Schemi di errori",
-      "riskScoring": "Valutazione del rischio"
+      "riskScoring": "Valutazione del rischio",
+      "adminLdapConfig": "Admin - Directory LDAP"
     },
     "aria": {
       "userMenu": "Menu utente",
@@ -1234,7 +1235,15 @@
         "description": "Inserisci il codice a 6 cifre generato dalla tua app di autenticazione oppure utilizza un codice di backup."
       },
       "troubleSigningIn": "Problemi di accesso?",
-      "contactAdmin": "Contattare l'amministratore di sistema"
+      "contactAdmin": "Contattare l'amministratore di sistema",
+      "ldap": {
+        "description": "Accedi con il tuo nome utente e password {name}.",
+        "unavailable": "La directory non è raggiungibile in questo momento. Contatta l'amministratore.",
+        "noEmail": "Il tuo account di directory non ha un indirizzo email. Contatta l'amministratore.",
+        "noAccount": "Nessun account TestPlanIt corrisponde al tuo account di directory. Contatta l'amministratore.",
+        "accountDisabled": "Questo account è disabilitato. Contatta l'amministratore.",
+        "domainNotAllowed": "La registrazione è limitata ai domini email approvati. Contatta l'amministratore."
+      }
     },
     "passwordless": {
       "completingSignIn": "Accesso in corso...",
@@ -5446,7 +5455,7 @@
       "sections": {
         "providers": {
           "title": "Fornitori di accesso",
-          "addSaml": "Aggiungi Fornitore SAML",
+          "add": "Aggiungi provider",
           "samlBadge": "SAML",
           "description": "Configura le modalità di accesso degli utenti alla tua applicazione."
         }
@@ -5698,6 +5707,67 @@
       },
       "errors": {
         "invalidProvider": "Provider non valido o non è un provider SAML."
+      },
+      "ldap": {
+        "badge": "LDAP",
+        "defaultName": "Directory LDAP",
+        "created": "Directory LDAP aggiunta",
+        "saved": "Directory LDAP salvata",
+        "saveFailed": "Impossibile salvare la directory LDAP",
+        "invalidProvider": "Questo provider di accesso non è una directory LDAP.",
+        "required": "Immetti un nome, l'URL del server e la base di ricerca.",
+        "title": "Configura Directory LDAP",
+        "description": "Impostazioni di accesso per {name}",
+        "nameDescription": "Visualizzato sul pulsante di accesso, quindi assegna a ogni directory un nome che i tuoi utenti riconosceranno.",
+        "connection": {
+          "title": "Connessione",
+          "description": "Come TestPlanIt raggiunge la directory. La connessione è sempre crittografata e il certificato del server viene sempre controllato.",
+          "url": "URL server",
+          "urlDescription": "Utilizza ldaps://host:636 o ldap://host:389 con StartTLS.",
+          "startTls": "Usa StartTLS",
+          "startTlsDescription": "Obbligatorio per un server ldap://. La connessione viene crittografata prima dell'invio di qualsiasi dato.",
+          "caCertificate": "Certificato CA",
+          "caCertificateDescription": "Il certificato PEM dell'autorità che ha firmato il certificato del server. Lascia vuoto se firmato da un'autorità pubblica.",
+          "bindDn": "Bind DN",
+          "bindDnDescription": "L'account che cerca la persona che sta effettuando l'accesso. Lascia vuoto per effettuare una ricerca anonima.",
+          "bindPassword": "Password Bind"
+        },
+        "search": {
+          "title": "Ricerca utente",
+          "description": "Come un nome utente digitato viene trovato nella directory e a quale utente TestPlanIt appartiene.",
+          "searchBase": "Base di ricerca",
+          "searchBaseDescription": "Le persone vengono cercate qui e a ogni livello sottostante.",
+          "loginAttribute": "Attributo di accesso",
+          "loginAttributeDescription": "L'attributo che contiene quello che le persone digitano come nome utente: uid per OpenLDAP, sAMAccountName o userPrincipalName per Active Directory.",
+          "userFilter": "Filtro utente",
+          "userFilterDescription": "Facoltativo. Una voce deve corrispondere anche a questo filtro, ad esempio (objectClass=person).",
+          "emailAttributeDescription": "L'email in questo attributo identifica l'utente TestPlanIt che ha effettuato l'accesso."
+        },
+        "provisioningDescription": "Se una persona che la directory accetta e che non ha un account TestPlanIt ne riceve uno al primo accesso.",
+        "test": {
+          "title": "Prova connessione",
+          "description": "Prova queste impostazioni senza salvarle. Nessuno ha effettuato l'accesso.",
+          "username": "Nome utente da cercare (facoltativo)",
+          "testing": "Test in corso...",
+          "connected": "Connesso tramite una connessione crittografata",
+          "bound": "La directory ha accettato l'account di binding",
+          "boundAnonymous": "Ricerca anonima in corso",
+          "searchBaseFound": "La base di ricerca è stata trovata",
+          "lookupFound": "Trovato {dn}",
+          "lookupEmail": "Email: {email}",
+          "lookupNoEmail": "Questa voce non ha un'email, quindi questa persona non può accedere.",
+          "detail": "Dettagli: {detail}",
+          "failed": {
+            "invalid_config": "Queste impostazioni non possono essere utilizzate.",
+            "connection_failed": "La directory non è raggiungibile o il suo certificato non potrebbe essere verificato.",
+            "service_bind_failed": "La directory ha rifiutato l'account di binding.",
+            "search_failed": "La ricerca è stata rifiutata o la base di ricerca non esiste.",
+            "user_not_found": "Nessuna voce ha questo nome utente.",
+            "ambiguous_user": "Più di una voce ha questo nome utente.",
+            "invalid_credentials": "La directory ha rifiutato la password.",
+            "bind_refused": "La directory ha rifiutato l'accesso."
+          }
+        }
       }
     },
     "projects": {

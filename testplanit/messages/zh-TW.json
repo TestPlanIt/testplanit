@@ -750,7 +750,8 @@
       "impact": "影響分析",
       "alerts": "通知和警報",
       "triage": "故障模式",
-      "riskScoring": "風險評分"
+      "riskScoring": "風險評分",
+      "adminLdapConfig": "管理員 - LDAP 目錄"
     },
     "aria": {
       "userMenu": "使用者選單",
@@ -1234,7 +1235,15 @@
         "description": "輸入身份驗證器應用程式中的 6 位元驗證碼，或使用備用驗證碼。"
       },
       "troubleSigningIn": "登入遇到問題？",
-      "contactAdmin": "請聯絡系統管理員"
+      "contactAdmin": "請聯絡系統管理員",
+      "ldap": {
+        "description": "使用您的 {name} 使用者名稱和密碼登入。",
+        "unavailable": "目前無法連線到目錄。請聯絡您的管理員。",
+        "noEmail": "您的目錄帳戶沒有電子郵件地址。請聯絡您的管理員。",
+        "noAccount": "沒有 TestPlanIt 帳戶符合您的目錄帳戶。請聯絡您的管理員。",
+        "accountDisabled": "此帳戶已被停用。請聯絡您的管理員。",
+        "domainNotAllowed": "註冊僅限於核准的電子郵件網域。請聯絡您的管理員。"
+      }
     },
     "passwordless": {
       "completingSignIn": "正在為您登入……",
@@ -5446,7 +5455,7 @@
       "sections": {
         "providers": {
           "title": "登入提供者",
-          "addSaml": "新增 SAML 提供者",
+          "add": "新增提供者",
           "samlBadge": "SAML",
           "description": "配置使用者如何登入您的應用程式"
         }
@@ -5698,6 +5707,67 @@
       },
       "errors": {
         "invalidProvider": "無效的提供者或不是 SAML 提供者。"
+      },
+      "ldap": {
+        "badge": "LDAP",
+        "defaultName": "LDAP 目錄",
+        "created": "LDAP 目錄已新增",
+        "saved": "LDAP 目錄已儲存",
+        "saveFailed": "無法儲存 LDAP 目錄",
+        "invalidProvider": "此登入提供者不是 LDAP 目錄。",
+        "required": "輸入名稱、伺服器 URL 和搜尋基礎。",
+        "title": "設定 LDAP 目錄",
+        "description": "{name} 的登入設定",
+        "nameDescription": "顯示在登入按鈕上，因此請為每個目錄指定使用者能辨認的名稱。",
+        "connection": {
+          "title": "連線",
+          "description": "TestPlanIt 連線到目錄的方式。連線始終加密，且伺服器憑證始終經過驗證。",
+          "url": "伺服器 URL",
+          "urlDescription": "使用 ldaps://host:636，或使用 StartTLS 的 ldap://host:389。",
+          "startTls": "使用 StartTLS",
+          "startTlsDescription": "ldap:// 伺服器必需。連線在傳送任何內容之前會加密。",
+          "caCertificate": "CA 憑證",
+          "caCertificateDescription": "簽署伺服器憑證之授權單位的 PEM 憑證。當由公開授權單位簽署時，請保持空白。",
+          "bindDn": "繫結 DN",
+          "bindDnDescription": "搜尋登入人員的帳戶。保持空白可匿名搜尋。",
+          "bindPassword": "繫結密碼"
+        },
+        "search": {
+          "title": "使用者搜尋",
+          "description": "如何在目錄中找到輸入的使用者名稱，以及它屬於哪個 TestPlanIt 使用者。",
+          "searchBase": "搜尋基礎",
+          "searchBaseDescription": "在此處及其下方的每一個層級搜尋人員。",
+          "loginAttribute": "登入屬性",
+          "loginAttributeDescription": "保存人員輸入的使用者名稱的屬性：OpenLDAP 為 uid，Active Directory 為 sAMAccountName 或 userPrincipalName。",
+          "userFilter": "使用者篩選",
+          "userFilterDescription": "選擇性。項目也必須符合此篩選，例如 (objectClass=person)。",
+          "emailAttributeDescription": "此屬性中的電子郵件會命名已登入的 TestPlanIt 使用者。"
+        },
+        "provisioningDescription": "目錄接受的人員若沒有 TestPlanIt 帳戶，會在首次登入時建立一個帳戶。",
+        "test": {
+          "title": "測試連線",
+          "description": "在不儲存設定的情況下嘗試這些設定。沒有人登入。",
+          "username": "要查詢的使用者名稱 (選擇性)",
+          "testing": "正在測試……",
+          "connected": "已透過加密連線連線",
+          "bound": "目錄已接受繫結帳戶",
+          "boundAnonymous": "正在匿名搜尋",
+          "searchBaseFound": "已找到搜尋基礎",
+          "lookupFound": "找到 {dn}",
+          "lookupEmail": "電子郵件：{email}",
+          "lookupNoEmail": "此項目沒有電子郵件，所以此人無法登入。",
+          "detail": "詳細資料：{detail}",
+          "failed": {
+            "invalid_config": "無法使用這些設定。",
+            "connection_failed": "無法連線到目錄，或無法驗證其憑證。",
+            "service_bind_failed": "目錄拒絕繫結帳戶。",
+            "search_failed": "搜尋遭到拒絕或搜尋基礎不存在。",
+            "user_not_found": "沒有項目具有此使用者名稱。",
+            "ambiguous_user": "超過一個項目具有此使用者名稱。",
+            "invalid_credentials": "目錄拒絕密碼。",
+            "bind_refused": "目錄拒絕登入。"
+          }
+        }
       }
     },
     "projects": {

@@ -750,7 +750,8 @@
       "impact": "Etki Analizi",
       "alerts": "Bildirimler & Uyarılar",
       "triage": "Başarısızlık Desenleri",
-      "riskScoring": "Risk Puanlaması"
+      "riskScoring": "Risk Puanlaması",
+      "adminLdapConfig": "Yönetici - LDAP Dizini"
     },
     "aria": {
       "userMenu": "Kullanıcı menüsü",
@@ -1234,7 +1235,15 @@
         "description": "Kimlik doğrulama uygulamanızdan aldığınız 6 haneli kodu girin veya yedek bir kod kullanın."
       },
       "troubleSigningIn": "Giriş yaparken sorun mu yaşıyorsunuz?",
-      "contactAdmin": "Sistem yöneticisiyle iletişime geçin."
+      "contactAdmin": "Sistem yöneticisiyle iletişime geçin.",
+      "ldap": {
+        "description": "{name} kullanıcı adı ve şifrenizle oturum açın.",
+        "unavailable": "Dizine şu anda erişilemiyor. Lütfen yöneticinize başvurun.",
+        "noEmail": "Dizin hesabınızın bir e-posta adresi yok. Lütfen yöneticinize başvurun.",
+        "noAccount": "TestPlanIt hesabı dizin hesabınızla eşleşmiyor. Lütfen yöneticinize başvurun.",
+        "accountDisabled": "Bu hesap devre dışı. Lütfen yöneticinize başvurun.",
+        "domainNotAllowed": "Kayıt yalnızca onaylı e-posta alanlarıyla sınırlıdır. Lütfen yöneticinize başvurun."
+      }
     },
     "passwordless": {
       "completingSignIn": "Giriş yapılıyor...",
@@ -5446,7 +5455,7 @@
       "sections": {
         "providers": {
           "title": "Giriş Sağlayıcıları",
-          "addSaml": "SAML Sağlayıcısı Ekle",
+          "add": "Sağlayıcı Ekle",
           "samlBadge": "SAML",
           "description": "Kullanıcıların uygulamanıza nasıl giriş yapabileceğini yapılandırın."
         }
@@ -5698,6 +5707,67 @@
       },
       "errors": {
         "invalidProvider": "Geçersiz sağlayıcı veya SAML sağlayıcısı değil."
+      },
+      "ldap": {
+        "badge": "LDAP",
+        "defaultName": "LDAP Dizini",
+        "created": "LDAP dizini eklendi",
+        "saved": "LDAP dizini kaydedildi",
+        "saveFailed": "LDAP dizini kaydedilemedi",
+        "invalidProvider": "Bu oturum açma sağlayıcısı bir LDAP dizini değildir.",
+        "required": "Bir ad, sunucu URL'si ve arama tabanı girin.",
+        "title": "LDAP Dizinini Yapılandır",
+        "description": "{name} için oturum açma ayarları",
+        "nameDescription": "Oturum açma düğmesinde gösterilir, bu nedenle her dizine kullanıcılarınızın tanıyacağı bir ad verin.",
+        "connection": {
+          "title": "Bağlantı",
+          "description": "TestPlanIt'in dizine nasıl ulaştığı. Bağlantı her zaman şifrelenmiş ve sunucunun sertifikası her zaman denetlenir.",
+          "url": "Sunucu URL'si",
+          "urlDescription": "ldaps://host:636 veya StartTLS ile ldap://host:389 kullanın.",
+          "startTls": "StartTLS Kullan",
+          "startTlsDescription": "ldap:// sunucu için gereklidir. Herhangi bir şey gönderilmeden önce bağlantı şifrelenmiş.",
+          "caCertificate": "CA Sertifikası",
+          "caCertificateDescription": "Sunucunun sertifikasını imzalayan yetkilinin PEM sertifikası. Ortak bir yetki tarafından imzalandıysa boş bırakın.",
+          "bindDn": "Bind DN",
+          "bindDnDescription": "Oturum açan kişiyi arayan hesap. Anonim olarak aramak için boş bırakın.",
+          "bindPassword": "Bind Şifresi"
+        },
+        "search": {
+          "title": "Kullanıcı Araması",
+          "description": "Yazılan bir kullanıcı adının dizinde nasıl bulunduğu ve hangi TestPlanIt kullanıcısına ait olduğu.",
+          "searchBase": "Arama Tabanı",
+          "searchBaseDescription": "Kişiler burada ve onun altındaki her seviyede aranır.",
+          "loginAttribute": "Oturum Açma Özniteliği",
+          "loginAttributeDescription": "İnsanların kullanıcı adı olarak yazdıkları şeyi tutan öznitelik: OpenLDAP için uid, Active Directory için sAMAccountName veya userPrincipalName.",
+          "userFilter": "Kullanıcı Filtresi",
+          "userFilterDescription": "İsteğe bağlı. Bir girdi ayrıca bu filtreyle eşleşmelidir, örneğin (objectClass=person).",
+          "emailAttributeDescription": "Bu öznitelikteki e-posta, oturum açmış olan TestPlanIt kullanıcısını adlandırır."
+        },
+        "provisioningDescription": "Dizinin kabul ettiği ve TestPlanIt hesabı olmayan bir kişinin ilk oturum açışında bir hesap alıp almadığı.",
+        "test": {
+          "title": "Bağlantıyı Test Et",
+          "description": "Bu ayarları kaydetmeden dener. Hiç kimse oturum açmış değildir.",
+          "username": "Aranacak kullanıcı adı (isteğe bağlı)",
+          "testing": "Test ediliyor...",
+          "connected": "Şifrelenmiş bir bağlantı üzerinden bağlantı kuruldu",
+          "bound": "Dizin bind hesabını kabul etti",
+          "boundAnonymous": "Anonim olarak aranıyor",
+          "searchBaseFound": "Arama tabanı bulundu",
+          "lookupFound": "{dn} bulundu",
+          "lookupEmail": "E-posta: {email}",
+          "lookupNoEmail": "Bu girdi bir e-postaya sahip değil, bu nedenle bu kişi oturum açamaz.",
+          "detail": "Ayrıntılar: {detail}",
+          "failed": {
+            "invalid_config": "Bu ayarlar kullanılamaz.",
+            "connection_failed": "Dizine erişilemiyor veya sertifikası doğrulanamadı.",
+            "service_bind_failed": "Dizin bind hesabını reddetti.",
+            "search_failed": "Arama reddedildi veya arama tabanı mevcut değil.",
+            "user_not_found": "Hiçbir girdi bu kullanıcı adına sahip değil.",
+            "ambiguous_user": "Birden fazla girdi bu kullanıcı adına sahip.",
+            "invalid_credentials": "Dizin şifreyi reddetti.",
+            "bind_refused": "Dizin oturum açmayı reddetti."
+          }
+        }
       }
     },
     "projects": {

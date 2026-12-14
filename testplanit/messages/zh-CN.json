@@ -750,7 +750,8 @@
       "impact": "影响分析",
       "alerts": "通知和警报",
       "triage": "失败模式",
-      "riskScoring": "风险评分"
+      "riskScoring": "风险评分",
+      "adminLdapConfig": "管理员 - LDAP 目录"
     },
     "aria": {
       "userMenu": "用户菜单",
@@ -1234,7 +1235,15 @@
         "description": "输入身份验证器应用程序中的 6 位验证码，或使用备用验证码。"
       },
       "troubleSigningIn": "登录遇到问题？",
-      "contactAdmin": "请联系系统管理员"
+      "contactAdmin": "请联系系统管理员",
+      "ldap": {
+        "description": "使用您的 {name} 用户名和密码登录。",
+        "unavailable": "目前无法访问该目录。请联系您的管理员。",
+        "noEmail": "您的目录帐户没有电子邮件地址。请联系您的管理员。",
+        "noAccount": "没有 TestPlanIt 帐户与您的目录帐户匹配。请联系您的管理员。",
+        "accountDisabled": "此帐户已被禁用。请联系您的管理员。",
+        "domainNotAllowed": "注册仅限于已批准的电子邮件域。请联系您的管理员。"
+      }
     },
     "passwordless": {
       "completingSignIn": "正在为您登录……",
@@ -5446,7 +5455,7 @@
       "sections": {
         "providers": {
           "title": "登录提供商",
-          "addSaml": "添加 SAML 提供商",
+          "add": "添加提供商",
           "samlBadge": "SAML",
           "description": "配置用户如何登录您的应用程序"
         }
@@ -5698,6 +5707,67 @@
       },
       "errors": {
         "invalidProvider": "无效的提供商或不是 SAML 提供商。"
+      },
+      "ldap": {
+        "badge": "LDAP",
+        "defaultName": "LDAP 目录",
+        "created": "LDAP 目录已添加",
+        "saved": "LDAP 目录已保存",
+        "saveFailed": "无法保存 LDAP 目录",
+        "invalidProvider": "此登录提供商不是 LDAP 目录。",
+        "required": "输入名称、服务器 URL 和搜索基础。",
+        "title": "配置 LDAP 目录",
+        "description": "{name} 的登录设置",
+        "nameDescription": "显示在登录按钮上，因此请为每个目录指定用户能识别的名称。",
+        "connection": {
+          "title": "连接",
+          "description": "TestPlanIt 如何到达目录。连接始终是加密的，服务器的证书始终进行检查。",
+          "url": "服务器 URL",
+          "urlDescription": "使用 ldaps://host:636 或 ldap://host:389（使用 StartTLS）。",
+          "startTls": "使用 StartTLS",
+          "startTlsDescription": "ldap:// 服务器需要此项。在发送任何内容之前，连接会被加密。",
+          "caCertificate": "CA 证书",
+          "caCertificateDescription": "签署服务器证书的颁发机构的 PEM 证书。当由公共颁发机构签署时，请留空。",
+          "bindDn": "绑定 DN",
+          "bindDnDescription": "搜索登录人员的帐户。留空以进行匿名搜索。",
+          "bindPassword": "绑定密码"
+        },
+        "search": {
+          "title": "用户搜索",
+          "description": "如何在目录中找到所输入的用户名，以及它属于哪个 TestPlanIt 用户。",
+          "searchBase": "搜索基础",
+          "searchBaseDescription": "在此处及其下面的每一级别中搜索人员。",
+          "loginAttribute": "登录属性",
+          "loginAttributeDescription": "保存人员输入的用户名的属性：OpenLDAP 使用 uid，Active Directory 使用 sAMAccountName 或 userPrincipalName。",
+          "userFilter": "用户筛选器",
+          "userFilterDescription": "可选。条目还必须与此筛选器匹配，例如 (objectClass=person)。",
+          "emailAttributeDescription": "此属性中的电子邮件标识已登录的 TestPlanIt 用户。"
+        },
+        "provisioningDescription": "目录接受的人员如果没有 TestPlanIt 帐户，将在首次登录时获得帐户。",
+        "test": {
+          "title": "测试连接",
+          "description": "尝试这些设置而不保存它们。没有人登录。",
+          "username": "要查找的用户名（可选）",
+          "testing": "正在测试……",
+          "connected": "通过加密连接连接",
+          "bound": "目录接受了绑定帐户",
+          "boundAnonymous": "匿名搜索",
+          "searchBaseFound": "找到了搜索基础",
+          "lookupFound": "找到 {dn}",
+          "lookupEmail": "电子邮件：{email}",
+          "lookupNoEmail": "此条目没有电子邮件，因此此人无法登录。",
+          "detail": "详细信息：{detail}",
+          "failed": {
+            "invalid_config": "无法使用这些设置。",
+            "connection_failed": "无法访问该目录，或无法验证其证书。",
+            "service_bind_failed": "目录拒绝了绑定帐户。",
+            "search_failed": "搜索被拒绝或搜索基础不存在。",
+            "user_not_found": "没有条目具有此用户名。",
+            "ambiguous_user": "有多个条目具有此用户名。",
+            "invalid_credentials": "目录拒绝了密码。",
+            "bind_refused": "目录拒绝了登录。"
+          }
+        }
       }
     },
     "projects": {

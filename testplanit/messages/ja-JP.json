@@ -750,7 +750,8 @@
       "impact": "影響分析",
       "alerts": "通知とアラート",
       "triage": "障害パターン",
-      "riskScoring": "リスク スコアリング"
+      "riskScoring": "リスク スコアリング",
+      "adminLdapConfig": "管理者 - LDAPディレクトリ"
     },
     "aria": {
       "userMenu": "ユーザーメニュー",
@@ -1234,7 +1235,15 @@
         "description": "認証アプリからの 6 桁のコードを入力するか、バックアップ コードを使用します。"
       },
       "troubleSigningIn": "サインインに問題がありますか?",
-      "contactAdmin": "システム管理者に問い合わせる"
+      "contactAdmin": "システム管理者に問い合わせる",
+      "ldap": {
+        "description": "{name}のユーザー名とパスワードでサインインしてください。",
+        "unavailable": "ディレクトリに現在到達できません。管理者にお問い合わせください。",
+        "noEmail": "ディレクトリアカウントにメールアドレスがありません。管理者にお問い合わせください。",
+        "noAccount": "ディレクトリアカウントに一致するTestPlanItアカウントがありません。管理者にお問い合わせください。",
+        "accountDisabled": "このアカウントは無効です。管理者にお問い合わせください。",
+        "domainNotAllowed": "登録は承認されたメールドメインのみに制限されています。管理者にお問い合わせください。"
+      }
     },
     "passwordless": {
       "completingSignIn": "サインインしています…",
@@ -5446,7 +5455,7 @@
       "sections": {
         "providers": {
           "title": "サインインプロバイダー",
-          "addSaml": "SAMLプロバイダーを追加",
+          "add": "プロバイダーを追加",
           "samlBadge": "SAML",
           "description": "ユーザーがアプリケーションにサインインする方法を設定します。"
         }
@@ -5698,6 +5707,67 @@
       },
       "errors": {
         "invalidProvider": "プロバイダーが無効であるか、SAML プロバイダーではありません。"
+      },
+      "ldap": {
+        "badge": "LDAP",
+        "defaultName": "LDAPディレクトリ",
+        "created": "LDAPディレクトリが追加されました",
+        "saved": "LDAPディレクトリが保存されました",
+        "saveFailed": "LDAPディレクトリの保存に失敗しました",
+        "invalidProvider": "このサインインプロバイダーはLDAPディレクトリではありません。",
+        "required": "名前、サーバーURL、検索ベースを入力してください。",
+        "title": "LDAPディレクトリの設定",
+        "description": "{name}のサインイン設定",
+        "nameDescription": "サインインボタンに表示されるため、ユーザーが認識しやすいディレクトリ名を付けてください。",
+        "connection": {
+          "title": "接続",
+          "description": "TestPlanItがディレクトリに到達する方法。接続は常に暗号化され、サーバーの証明書は常に検証されます。",
+          "url": "サーバーURL",
+          "urlDescription": "ldaps://host:636 または StartTLS 付きの ldap://host:389 を使用します。",
+          "startTls": "StartTLSを使用する",
+          "startTlsDescription": "ldap:// サーバーの場合は必須です。接続は送信前に暗号化されます。",
+          "caCertificate": "CA証明書",
+          "caCertificateDescription": "サーバーの証明書に署名した認証局のPEM証明書。公開認証局が署名した場合は空のままにしてください。",
+          "bindDn": "バインドDN",
+          "bindDnDescription": "サインインしている人を検索するアカウント。匿名で検索するには空のままにしてください。",
+          "bindPassword": "バインドパスワード"
+        },
+        "search": {
+          "title": "ユーザー検索",
+          "description": "入力されたユーザー名がディレクトリで見つかる方法、およびそれがどのTestPlanItユーザーに属するかを指定します。",
+          "searchBase": "検索ベース",
+          "searchBaseDescription": "ここおよびその下のすべてのレベルで人を検索します。",
+          "loginAttribute": "ログイン属性",
+          "loginAttributeDescription": "ユーザーがユーザー名として入力する内容を保持する属性：OpenLDAPの場合はuid、Active Directoryの場合はsAMAccountNameまたはuserPrincipalName。",
+          "userFilter": "ユーザーフィルター",
+          "userFilterDescription": "オプション。エントリは例えば(objectClass=person)などのこのフィルターにも一致する必要があります。",
+          "emailAttributeDescription": "この属性のメールは、サインインしているTestPlanItユーザーを指名します。"
+        },
+        "provisioningDescription": "ディレクトリが受け入れ、TestPlanItアカウントを持たないユーザーが初回サインイン時にアカウントを取得するかどうかを指定します。",
+        "test": {
+          "title": "接続をテストする",
+          "description": "これらの設定を保存せずにテストします。誰もサインインしていません。",
+          "username": "検索するユーザー名（オプション）",
+          "testing": "テスト中…",
+          "connected": "暗号化された接続で接続されました",
+          "bound": "ディレクトリがバインドアカウントを受け入れました",
+          "boundAnonymous": "匿名で検索中",
+          "searchBaseFound": "検索ベースが見つかりました",
+          "lookupFound": "{dn}が見つかりました",
+          "lookupEmail": "メール：{email}",
+          "lookupNoEmail": "このエントリにはメールがないため、このユーザーはサインインできません。",
+          "detail": "詳細：{detail}",
+          "failed": {
+            "invalid_config": "これらの設定は使用できません。",
+            "connection_failed": "ディレクトリに到達できないか、その証明書を検証できませんでした。",
+            "service_bind_failed": "ディレクトリがバインドアカウントを拒否しました。",
+            "search_failed": "検索が拒否されたか、検索ベースが存在しません。",
+            "user_not_found": "このユーザー名を持つエントリがありません。",
+            "ambiguous_user": "このユーザー名を持つ複数のエントリがあります。",
+            "invalid_credentials": "ディレクトリがパスワードを拒否しました。",
+            "bind_refused": "ディレクトリがサインインを拒否しました。"
+          }
+        }
       }
     },
     "projects": {

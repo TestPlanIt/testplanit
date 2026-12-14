@@ -750,7 +750,8 @@
       "impact": "Impactanalyse",
       "alerts": "Meldingen en waarschuwingen",
       "triage": "Foutpatronen",
-      "riskScoring": "Risicoscoring"
+      "riskScoring": "Risicoscoring",
+      "adminLdapConfig": "Admin - LDAP-directory"
     },
     "aria": {
       "userMenu": "Gebruikersmenu",
@@ -1234,7 +1235,15 @@
         "description": "Voer de 6-cijferige code van uw authenticatie-app in of gebruik een reservecode."
       },
       "troubleSigningIn": "Problemen met inloggen?",
-      "contactAdmin": "Neem contact op met de systeembeheerder."
+      "contactAdmin": "Neem contact op met de systeembeheerder.",
+      "ldap": {
+        "description": "Meld u aan met uw {name} gebruikersnaam en wachtwoord.",
+        "unavailable": "De directory kan op dit moment niet bereikt worden. Neem contact op met uw beheerder.",
+        "noEmail": "Uw directory-account heeft geen e-mailadres. Neem contact op met uw beheerder.",
+        "noAccount": "Geen TestPlanIt-account komt overeen met uw directory-account. Neem contact op met uw beheerder.",
+        "accountDisabled": "Dit account is uitgeschakeld. Neem contact op met uw beheerder.",
+        "domainNotAllowed": "Registratie is beperkt tot goedgekeurde e-maildomeinen. Neem contact op met uw beheerder."
+      }
     },
     "passwordless": {
       "completingSignIn": "U wordt aangemeld...",
@@ -5446,7 +5455,7 @@
       "sections": {
         "providers": {
           "title": "Aanmeldingsaanbieders",
-          "addSaml": "SAML-provider toevoegen",
+          "add": "Provider toevoegen",
           "samlBadge": "SAML",
           "description": "Configureer hoe gebruikers zich kunnen aanmelden bij uw applicatie."
         }
@@ -5698,6 +5707,67 @@
       },
       "errors": {
         "invalidProvider": "Ongeldige provider of geen SAML-provider."
+      },
+      "ldap": {
+        "badge": "LDAP",
+        "defaultName": "LDAP-directory",
+        "created": "LDAP-directory toegevoegd",
+        "saved": "LDAP-directory opgeslagen",
+        "saveFailed": "Kon LDAP-directory niet opslaan",
+        "invalidProvider": "Deze aanmeldingsprovider is geen LDAP-directory.",
+        "required": "Voer een naam, de server-URL en de zoekbasis in.",
+        "title": "LDAP-directory configureren",
+        "description": "Aanmeldingsinstellingen voor {name}",
+        "nameDescription": "Wordt weergegeven op de aanmeldingsknop, dus geef elke directory een naam die uw gebruikers herkennen.",
+        "connection": {
+          "title": "Verbinding",
+          "description": "Hoe TestPlanIt de directory bereikt. De verbinding is altijd versleuteld en het certificaat van de server wordt altijd gecontroleerd.",
+          "url": "Server-URL",
+          "urlDescription": "Gebruik ldaps://host:636 of ldap://host:389 met StartTLS.",
+          "startTls": "StartTLS gebruiken",
+          "startTlsDescription": "Vereist voor een ldap://-server. De verbinding wordt versleuteld voordat iets wordt verzonden.",
+          "caCertificate": "CA-certificaat",
+          "caCertificateDescription": "Het PEM-certificaat van de autoriteit die het certificaat van de server heeft ondertekend. Laat leeg als het door een openbare autoriteit is ondertekend.",
+          "bindDn": "Bind DN",
+          "bindDnDescription": "Het account dat zoekt naar de persoon die zich aanmeldt. Laat leeg voor anoniem zoeken.",
+          "bindPassword": "Bind-wachtwoord"
+        },
+        "search": {
+          "title": "Gebruiker zoeken",
+          "description": "Hoe een getypte gebruikersnaam in de directory wordt gevonden en tot welke TestPlanIt-gebruiker deze behoort.",
+          "searchBase": "Zoekbasis",
+          "searchBaseDescription": "Hier en op elk niveau eronder wordt naar personen gezocht.",
+          "loginAttribute": "Aanmeldingskenmerk",
+          "loginAttributeDescription": "Het kenmerk dat bevat wat mensen als gebruikersnaam invoeren: uid voor OpenLDAP, sAMAccountName of userPrincipalName voor Active Directory.",
+          "userFilter": "Gebruikersfilter",
+          "userFilterDescription": "Optioneel. Een vermelding moet ook overeenkomen met dit filter, bijvoorbeeld (objectClass=person).",
+          "emailAttributeDescription": "Het e-mailadres in dit kenmerk benoemt de TestPlanIt-gebruiker die is aangemeld."
+        },
+        "provisioningDescription": "Of een persoon die de directory accepteert en geen TestPlanIt-account heeft, krijgt er een bij de eerste aanmelding.",
+        "test": {
+          "title": "Verbinding testen",
+          "description": "Probeert deze instellingen zonder ze op te slaan. Niemand is aangemeld.",
+          "username": "Gebruikersnaam om op te zoeken (optioneel)",
+          "testing": "Testen...",
+          "connected": "Verbonden via een versleutelde verbinding",
+          "bound": "De directory accepteerde het bindaccount",
+          "boundAnonymous": "Anoniem zoeken",
+          "searchBaseFound": "De zoekbasis is gevonden",
+          "lookupFound": "Gevonden {dn}",
+          "lookupEmail": "E-mailadres: {email}",
+          "lookupNoEmail": "Deze vermelding heeft geen e-mailadres, dus deze persoon kan zich niet aanmelden.",
+          "detail": "Details: {detail}",
+          "failed": {
+            "invalid_config": "Deze instellingen kunnen niet worden gebruikt.",
+            "connection_failed": "De directory kon niet bereikt worden, of het certificaat kon niet worden geverifieerd.",
+            "service_bind_failed": "De directory weigerde het bindaccount.",
+            "search_failed": "De zoekopdracht werd geweigerd of de zoekbasis bestaat niet.",
+            "user_not_found": "Geen vermelding heeft deze gebruikersnaam.",
+            "ambiguous_user": "Meer dan één vermelding heeft deze gebruikersnaam.",
+            "invalid_credentials": "De directory weigerde het wachtwoord.",
+            "bind_refused": "De directory weigerde de aanmelding."
+          }
+        }
       }
     },
     "projects": {

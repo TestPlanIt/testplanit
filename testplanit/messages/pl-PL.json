@@ -750,7 +750,8 @@
       "impact": "Analiza wpływu",
       "alerts": "Powiadomienia i alerty",
       "triage": "Wzorce awarii",
-      "riskScoring": "Ocena ryzyka"
+      "riskScoring": "Ocena ryzyka",
+      "adminLdapConfig": "Admin - Katalog LDAP"
     },
     "aria": {
       "userMenu": "Menu użytkownika",
@@ -1234,7 +1235,15 @@
         "description": "Wprowadź 6-cyfrowy kod z aplikacji uwierzytelniającej lub użyj kodu zapasowego."
       },
       "troubleSigningIn": "Masz problemy z zalogowaniem?",
-      "contactAdmin": "Skontaktuj się z administratorem systemu"
+      "contactAdmin": "Skontaktuj się z administratorem systemu",
+      "ldap": {
+        "description": "Zaloguj się za pomocą nazwy użytkownika i hasła {name}.",
+        "unavailable": "Katalog nie jest dostępny. Skontaktuj się z administratorem.",
+        "noEmail": "Twoje konto katalogowe nie ma adresu e-mail. Skontaktuj się z administratorem.",
+        "noAccount": "Żadne konto TestPlanIt nie odpowiada Twojemu kontu katalogowemu. Skontaktuj się z administratorem.",
+        "accountDisabled": "To konto jest wyłączone. Skontaktuj się z administratorem.",
+        "domainNotAllowed": "Rejestracja jest ograniczona do zatwierdzonych domen e-mail. Skontaktuj się z administratorem."
+      }
     },
     "passwordless": {
       "completingSignIn": "Logowanie...",
@@ -5446,7 +5455,7 @@
       "sections": {
         "providers": {
           "title": "Dostawcy logowania",
-          "addSaml": "Dodaj dostawcę SAML",
+          "add": "Dodaj dostawcę",
           "samlBadge": "SAML",
           "description": "Skonfiguruj sposób, w jaki użytkownicy mogą logować się do Twojej aplikacji"
         }
@@ -5698,6 +5707,67 @@
       },
       "errors": {
         "invalidProvider": "Nieprawidłowy dostawca lub dostawca nie jest dostawcą SAML."
+      },
+      "ldap": {
+        "badge": "LDAP",
+        "defaultName": "Katalog LDAP",
+        "created": "Katalog LDAP dodany",
+        "saved": "Katalog LDAP zapisany",
+        "saveFailed": "Nie udało się zapisać katalogu LDAP",
+        "invalidProvider": "Ten dostawca logowania nie jest katalogiem LDAP.",
+        "required": "Wprowadź nazwę, adres URL serwera i bazę wyszukiwania.",
+        "title": "Konfiguruj katalog LDAP",
+        "description": "Ustawienia logowania dla {name}",
+        "nameDescription": "Wyświetlane na przycisku logowania, więc nadaj każdemu katalogowi nazwę, którą rozpoznają Twoi użytkownicy.",
+        "connection": {
+          "title": "Połączenie",
+          "description": "Jak TestPlanIt łączy się z katalogiem. Połączenie jest zawsze szyfrowane i certyfikat serwera jest zawsze sprawdzany.",
+          "url": "Adres URL serwera",
+          "urlDescription": "Użyj ldaps://host:636 lub ldap://host:389 ze StartTLS.",
+          "startTls": "Użyj StartTLS",
+          "startTlsDescription": "Wymagane dla serwera ldap://. Połączenie jest szyfrowane przed wysłaniem czegokolwiek.",
+          "caCertificate": "Certyfikat CA",
+          "caCertificateDescription": "Certyfikat PEM urzędu, który podpisał certyfikat serwera. Pozostaw puste, jeśli certyfikat podpisał urząd publiczny.",
+          "bindDn": "Bind DN",
+          "bindDnDescription": "Konto, które wyszukuje osobę, która się loguje. Pozostaw puste, aby wyszukiwać anonimowo.",
+          "bindPassword": "Hasło bind"
+        },
+        "search": {
+          "title": "Wyszukiwanie użytkownika",
+          "description": "Jak wpisana nazwa użytkownika jest znajdowana w katalogu i jakiemu użytkownikowi TestPlanIt należy.",
+          "searchBase": "Baza wyszukiwania",
+          "searchBaseDescription": "Tutaj wyszukuje się osoby i na każdym poziomie poniżej.",
+          "loginAttribute": "Atrybut logowania",
+          "loginAttributeDescription": "Atrybut zawierający nazwę użytkownika wpisywaną przez osoby: uid dla OpenLDAP, sAMAccountName lub userPrincipalName dla Active Directory.",
+          "userFilter": "Filtr użytkownika",
+          "userFilterDescription": "Opcjonalnie. Wpis musi również odpowiadać temu filtrowi, na przykład (objectClass=person).",
+          "emailAttributeDescription": "Adres e-mail w tym atrybucie określa użytkownika TestPlanIt, który jest zalogowany."
+        },
+        "provisioningDescription": "Czy osoba zaakceptowana przez katalog, która nie ma konta TestPlanIt, otrzymuje je przy pierwszym logowaniu.",
+        "test": {
+          "title": "Testuj połączenie",
+          "description": "Testuje te ustawienia bez ich zapisywania. Nikt nie jest zalogowany.",
+          "username": "Nazwa użytkownika do wyszukania (opcjonalnie)",
+          "testing": "Testowanie...",
+          "connected": "Połączono przez szyfrowane połączenie",
+          "bound": "Katalog zaakceptował konto bind",
+          "boundAnonymous": "Wyszukiwanie anonimowe",
+          "searchBaseFound": "Baza wyszukiwania została znaleziona",
+          "lookupFound": "Znaleziono {dn}",
+          "lookupEmail": "E-mail: {email}",
+          "lookupNoEmail": "Ten wpis nie ma adresu e-mail, więc ta osoba nie może się zalogować.",
+          "detail": "Szczegóły: {detail}",
+          "failed": {
+            "invalid_config": "Tych ustawień nie można użyć.",
+            "connection_failed": "Katalog nie mógł być osiągnięty lub nie można było zweryfikować jego certyfikatu.",
+            "service_bind_failed": "Katalog odmówił konta bind.",
+            "search_failed": "Wyszukiwanie zostało odrzucone lub baza wyszukiwania nie istnieje.",
+            "user_not_found": "Żaden wpis nie ma tej nazwy użytkownika.",
+            "ambiguous_user": "Więcej niż jeden wpis ma tę nazwę użytkownika.",
+            "invalid_credentials": "Katalog odmówił hasła.",
+            "bind_refused": "Katalog odmówił logowania."
+          }
+        }
       }
     },
     "projects": {
