@@ -507,7 +507,7 @@ There is no limit on the number of directories. Each is configured, enabled and 
 - **Server URL**: `ldaps://host:636`, or `ldap://host:389` together with **Use StartTLS**. An `ldap://` server without StartTLS is refused: a password is never sent over an unencrypted connection.
 - **Use StartTLS**: Shown for an `ldap://` URL. The connection is encrypted before anything is sent.
 - **CA Certificate**: The PEM certificate of the authority that signed the server's certificate. Leave it empty when a public authority signed it. The server's certificate must be valid for the host name in the Server URL; certificate checks cannot be turned off.
-- **Bind DN** and **Bind Password**: The account TestPlanIt uses to search for the person who is signing in, for example `cn=testplanit,ou=services,dc=example,dc=com`. It only needs to read the entries of the people who sign in. Leave both empty to search anonymously, if your directory allows that. The password is stored encrypted and is never shown again; leave the field blank to keep the stored one.
+- **Bind DN** and **Bind Password**: The account TestPlanIt uses to search for the person who is signing in, for example `cn=testplanit,ou=services,dc=example,dc=com`. It only needs to read the entries of the people who sign in. For Active Directory, the account can also be given as `user@domain` or `DOMAIN\user`. Leave both empty to search anonymously, if your directory allows that; Active Directory does not. The password is stored encrypted and is never shown again; leave the field blank to keep the stored one.
 
 On a multi-tenant installation, a directory on a private or internal address must have its host listed in the `ALLOWED_PRIVATE_HOSTS` environment variable. A cloud metadata address is always refused.
 
@@ -570,7 +570,7 @@ Check the host and port, and that the TestPlanIt server can reach them. For a pr
 
 #### "The directory refused the bind account"
 
-The Bind DN or Bind Password is wrong, or the account is disabled. Enter the Bind DN as a full distinguished name.
+The Bind DN or Bind Password is wrong, or the account is disabled. In Active Directory an entry is named after the account's full name (`CN=Jane Smith,CN=Users,...`), not its logon name, so copy the distinguished name from the directory or give the account as `user@domain`.
 
 #### A user is told "Invalid username or password" with the right password
 
