@@ -750,7 +750,8 @@
       "impact": "Impact Analysis",
       "alerts": "Notifications & Alerts",
       "triage": "Failure Patterns",
-      "riskScoring": "Risk Scoring"
+      "riskScoring": "Risk Scoring",
+      "adminLdapConfig": "Admin - LDAP Directory"
     },
     "aria": {
       "userMenu": "User menu",
@@ -1234,7 +1235,15 @@
         "description": "Enter the 6-digit code from your authenticator app or use a backup code."
       },
       "troubleSigningIn": "Trouble signing in?",
-      "contactAdmin": "Contact the System Administrator"
+      "contactAdmin": "Contact the System Administrator",
+      "ldap": {
+        "description": "Sign in with your {name} username and password.",
+        "unavailable": "The directory cannot be reached right now. Please contact your administrator.",
+        "noEmail": "Your directory account has no email address. Please contact your administrator.",
+        "noAccount": "No TestPlanIt account matches your directory account. Please contact your administrator.",
+        "accountDisabled": "This account is disabled. Please contact your administrator.",
+        "domainNotAllowed": "Registration is restricted to approved email domains. Please contact your administrator."
+      }
     },
     "passwordless": {
       "completingSignIn": "Signing you in...",
@@ -5446,7 +5455,7 @@
       "sections": {
         "providers": {
           "title": "Sign-in Providers",
-          "addSaml": "Add SAML Provider",
+          "add": "Add Provider",
           "samlBadge": "SAML",
           "description": "Configure how users can sign in to your application"
         }
@@ -5698,6 +5707,67 @@
       },
       "errors": {
         "invalidProvider": "Invalid provider or not a SAML provider."
+      },
+      "ldap": {
+        "badge": "LDAP",
+        "defaultName": "LDAP Directory",
+        "created": "LDAP directory added",
+        "saved": "LDAP directory saved",
+        "saveFailed": "Failed to save the LDAP directory",
+        "invalidProvider": "This sign-in provider is not an LDAP directory.",
+        "required": "Enter a name, the server URL and the search base.",
+        "title": "Configure LDAP Directory",
+        "description": "Sign-in settings for {name}",
+        "nameDescription": "Shown on the sign-in button, so give each directory a name your users will recognize.",
+        "connection": {
+          "title": "Connection",
+          "description": "How TestPlanIt reaches the directory. The connection is always encrypted, and the server's certificate is always checked.",
+          "url": "Server URL",
+          "urlDescription": "Use ldaps://host:636, or ldap://host:389 with StartTLS.",
+          "startTls": "Use StartTLS",
+          "startTlsDescription": "Required for an ldap:// server. The connection is encrypted before anything is sent.",
+          "caCertificate": "CA Certificate",
+          "caCertificateDescription": "The PEM certificate of the authority that signed the server's certificate. Leave empty when a public authority signed it.",
+          "bindDn": "Bind DN",
+          "bindDnDescription": "The account that searches for the person who is signing in. Leave empty to search anonymously.",
+          "bindPassword": "Bind Password"
+        },
+        "search": {
+          "title": "User Search",
+          "description": "How a typed username is found in the directory, and which TestPlanIt user it belongs to.",
+          "searchBase": "Search Base",
+          "searchBaseDescription": "People are searched for here and in every level beneath it.",
+          "loginAttribute": "Login Attribute",
+          "loginAttributeDescription": "The attribute that holds what people type as their username: uid for OpenLDAP, sAMAccountName or userPrincipalName for Active Directory.",
+          "userFilter": "User Filter",
+          "userFilterDescription": "Optional. An entry must also match this filter, for example (objectClass=person).",
+          "emailAttributeDescription": "The email in this attribute names the TestPlanIt user who is signed in."
+        },
+        "provisioningDescription": "Whether a person the directory accepts, and who has no TestPlanIt account, gets one at their first sign-in.",
+        "test": {
+          "title": "Test Connection",
+          "description": "Tries these settings without saving them. Nobody is signed in.",
+          "username": "Username to look up (optional)",
+          "testing": "Testing...",
+          "connected": "Connected over an encrypted connection",
+          "bound": "The directory accepted the bind account",
+          "boundAnonymous": "Searching anonymously",
+          "searchBaseFound": "The search base was found",
+          "lookupFound": "Found {dn}",
+          "lookupEmail": "Email: {email}",
+          "lookupNoEmail": "This entry has no email, so this person cannot sign in.",
+          "detail": "Details: {detail}",
+          "failed": {
+            "invalid_config": "These settings cannot be used.",
+            "connection_failed": "The directory could not be reached, or its certificate could not be verified.",
+            "service_bind_failed": "The directory refused the bind account.",
+            "search_failed": "The search was refused or the search base does not exist.",
+            "user_not_found": "No entry has this username.",
+            "ambiguous_user": "More than one entry has this username.",
+            "invalid_credentials": "The directory refused the password.",
+            "bind_refused": "The directory refused the sign-in."
+          }
+        }
       }
     },
     "projects": {

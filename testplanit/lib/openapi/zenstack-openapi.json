@@ -188301,7 +188301,8 @@
           "SAML",
           "APPLE",
           "MAGIC_LINK",
-          "MICROSOFT"
+          "MICROSOFT",
+          "LDAP"
         ]
       },
       "EnumSsoProviderTypeFilter": {

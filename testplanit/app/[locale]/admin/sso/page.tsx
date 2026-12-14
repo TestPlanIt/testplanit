@@ -8,6 +8,12 @@ import { Button } from "@/components/ui/button";
 import { PageTitle, SectionHeader } from "@/components/ui/typography";
 import { HelpPopover } from "@/components/ui/help-popover";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { DataTable } from "@/components/tables/DataTable";
 import { ColumnDef } from "@/components/tables/tableFeatures";
 import {
@@ -31,7 +37,15 @@ import {
 import { Switch } from "@/components/ui/switch";
 import type { SsoConfigSummary } from "~/lib/auth/ssoConfig";
 import { Access, SsoProviderType } from "~/zenstack/models";
-import { Asterisk, CirclePlus, Plus, Settings, Trash2, X } from "lucide-react";
+import {
+  Asterisk,
+  ChevronDown,
+  CirclePlus,
+  Plus,
+  Settings,
+  Trash2,
+  X,
+} from "lucide-react";
 import { useSession } from "next-auth/react";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
@@ -106,6 +120,8 @@ export default function SSOAdminPage() {
   const [samlProviderToDelete, setSamlProviderToDelete] = useState<{
     id: string;
     name: string;
+    /** What the dialog calls the provider; a SAML provider when not given. */
+    typeName?: string;
   } | null>(null);
   const [isDeletingSamlProvider, setIsDeletingSamlProvider] = useState(false);
 
@@ -341,6 +357,10 @@ export default function SSOAdminPage() {
     router.push(`/admin/sso/saml/${providerId}`);
   };
 
+  const openLdapConfig = (providerId: string) => {
+    router.push(`/admin/sso/ldap/${providerId}`);
+  };
+
   // SsoProvider.name is unique and labels the sign-in button, so a new row
   // needs a free name; the admin renames it on the provider's own page.
   const nextSamlProviderName = () => {
@@ -350,6 +370,33 @@ export default function SSOAdminPage() {
     for (let n = 2; ; n++) {
       const candidate = `${base} ${n}`;
       if (!taken.has(candidate)) return candidate;
+    }
+  };
+
+  // Same rule as a SAML provider: a free name, and created disabled until
+  // its settings have been filled in.
+  const addLdapProvider = async () => {
+    setIsOpeningSamlConfig(true);
+    try {
+      const taken = new Set((ssoProviders ?? []).map((p) => p.name));
+      const base = t("admin.sso.ldap.defaultName");
+      let name = base;
+      for (let n = 2; taken.has(name); n++) name = `${base} ${n}`;
+
+      const created = await createProvider({
+        data: { name, type: SsoProviderType.LDAP, enabled: false },
+      });
+      if (!created?.id) {
+        toast.error(t("admin.sso.messages.createFailed"));
+        return;
+      }
+      toast.success(t("admin.sso.ldap.created"));
+      router.push(`/admin/sso/ldap/${created.id}`);
+    } catch (error) {
+      console.error("Failed to add LDAP directory:", error);
+      toast.error(t("admin.sso.messages.createFailed"));
+    } finally {
+      setIsOpeningSamlConfig(false);
     }
   };
 
@@ -992,6 +1039,9 @@ export default function SSOAdminPage() {
   const samlProviders = (ssoProviders ?? [])
     .filter((p) => p.type === SsoProviderType.SAML)
     .sort((a, b) => a.name.localeCompare(b.name));
+  const ldapProviders = (ssoProviders ?? [])
+    .filter((p) => p.type === SsoProviderType.LDAP)
+    .sort((a, b) => a.name.localeCompare(b.name));
   const _appleProvider = ssoProviders?.find(
     (p) => p.type === SsoProviderType.APPLE
   );
@@ -1045,6 +1095,27 @@ export default function SSOAdminPage() {
         onDelete: () =>
           setSamlProviderToDelete({ id: provider.id, name: provider.name }),
         typeLabel: t("admin.sso.sections.providers.samlBadge"),
+      };
+    }),
+    // One row per LDAP directory; each is a button on the sign-in page.
+    ...ldapProviders.map((provider) => {
+      const stored = configSummaries[provider.id]?.ldap;
+      const configured = !!(stored?.url && stored.searchBase);
+      return {
+        id: provider.id,
+        name: provider.name,
+        configured,
+        enabled: toggleState[provider.id] ?? provider.enabled,
+        onToggle: (enabled: boolean) =>
+          handleToggleSamlProvider(provider.id, configured, enabled),
+        onConfigure: () => openLdapConfig(provider.id),
+        onDelete: () =>
+          setSamlProviderToDelete({
+            id: provider.id,
+            name: provider.name,
+            typeName: t("admin.sso.ldap.defaultName"),
+          }),
+        typeLabel: t("admin.sso.ldap.badge"),
       };
     }),
     {
@@ -1180,18 +1251,40 @@ export default function SSOAdminPage() {
               <CardTitle>{t("admin.sso.sections.providers.title")}</CardTitle>
               <HelpPopover helpKey="ssoProviders" />
             </SectionHeader>
-            <Button
-              onClick={addSamlProvider}
-              disabled={isOpeningSamlConfig}
-              aria-label={t("admin.sso.sections.providers.addSaml")}
-              className="group gap-0 transition-all duration-200 hover:gap-2"
-              data-testid="add-saml-provider-button"
-            >
-              <CirclePlus className="h-4 w-4" />
-              <span className="max-w-0 overflow-hidden whitespace-nowrap transition-all duration-200 group-hover:max-w-xs">
-                {t("admin.sso.sections.providers.addSaml")}
-              </span>
-            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                {/* The chevron half marks a button that offers a choice, as on
+                    the Save button of Add Result. */}
+                <Button
+                  disabled={isOpeningSamlConfig}
+                  aria-label={t("admin.sso.sections.providers.add")}
+                  className="group gap-0 pe-0"
+                  data-testid="add-provider-button"
+                >
+                  <CirclePlus className="h-4 w-4" />
+                  <span className="max-w-0 overflow-hidden whitespace-nowrap transition-all duration-200 group-hover:ms-2 group-hover:max-w-xs">
+                    {t("admin.sso.sections.providers.add")}
+                  </span>
+                  <span className="ms-4 flex items-center self-stretch border-s border-primary-foreground/30 px-2">
+                    <ChevronDown className="h-4 w-4" />
+                  </span>
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem
+                  onSelect={() => void addSamlProvider()}
+                  data-testid="add-saml-provider-button"
+                >
+                  {t("admin.sso.globalSettings.samlProvider.title")}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onSelect={() => void addLdapProvider()}
+                  data-testid="add-ldap-provider-button"
+                >
+                  {t("admin.sso.ldap.defaultName")}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </CardHeader>
         <CardContent>
@@ -1786,7 +1879,9 @@ export default function SSOAdminPage() {
           <DialogHeader>
             <DialogTitle>
               {t("common.dialogs.delete.title", {
-                item: t("admin.sso.globalSettings.samlProvider.title"),
+                item:
+                  samlProviderToDelete?.typeName ??
+                  t("admin.sso.globalSettings.samlProvider.title"),
               })}
             </DialogTitle>
             <DialogDescription>
@@ -1798,7 +1893,9 @@ export default function SSOAdminPage() {
           <div className="space-y-4 py-4">
             <p className="text-sm text-destructive">
               {t("common.dialogs.delete.warning", {
-                item: t("admin.sso.globalSettings.samlProvider.title"),
+                item:
+                  samlProviderToDelete?.typeName ??
+                  t("admin.sso.globalSettings.samlProvider.title"),
               })}
             </p>
           </div>

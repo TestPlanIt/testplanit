@@ -58,6 +58,7 @@ import { apiFetch, stripBasePath, withBasePath } from "~/lib/basePath";
 import { clientCookie } from "~/lib/auth/cookieScope";
 import { clearSessionCookies } from "~/lib/auth/clearSessionCookies";
 import { PasswordlessEmailFlow } from "@/components/auth/PasswordlessEmailFlow";
+import { LdapSignInDialog } from "./LdapSignInDialog";
 
 const GoogleIcon = ({ className }: { className?: string }) => (
   <svg viewBox="0 0 24 24" className={className} fill="currentColor">
@@ -96,6 +97,11 @@ const Signin: NextPage = () => {
   );
   const [showDelayedLoader, setShowDelayedLoader] = useState(false);
   const [showMagicLinkInput, setShowMagicLinkInput] = useState(false);
+  // The LDAP directory whose username and password form is open.
+  const [ldapProvider, setLdapProvider] = useState<{
+    id: string;
+    name: string;
+  } | null>(null);
   // Magic Link self-registration: whether an address with no account may
   // register. Unknown until the config answers.
   const [passwordlessConfig, setPasswordlessConfig] = useState<{
@@ -214,6 +220,10 @@ const Signin: NextPage = () => {
           // Magic Link requires email server configuration
           return provider.enabled;
         }
+        if (provider.type === SsoProviderType.LDAP) {
+          // A directory is configured in the admin UI before it is enabled
+          return provider.enabled;
+        }
         return false;
       })
       .sort((a, b) => {
@@ -223,6 +233,7 @@ const Signin: NextPage = () => {
           [SsoProviderType.APPLE]: 2,
           [SsoProviderType.MICROSOFT]: 3,
           [SsoProviderType.SAML]: 4,
+          [SsoProviderType.LDAP]: 4,
           [SsoProviderType.MAGIC_LINK]: 5,
         };
 
@@ -399,6 +410,11 @@ const Signin: NextPage = () => {
     if (provider.type === SsoProviderType.MAGIC_LINK) {
       // Show Magic Link email input
       setShowMagicLinkInput(true);
+      return;
+    }
+    if (provider.type === SsoProviderType.LDAP) {
+      setSubmissionError("");
+      setLdapProvider({ id: provider.id, name: provider.name });
       return;
     }
 
@@ -803,6 +819,13 @@ const Signin: NextPage = () => {
           />
         </DialogContent>
       </Dialog>
+
+      <LdapSignInDialog
+        provider={ldapProvider}
+        onClose={() => setLdapProvider(null)}
+        onSignedIn={completeSignedInRedirect}
+        beforeSignIn={clearSessionCookies}
+      />
 
       {/* 2FA Verification Dialog */}
       <Dialog open={show2FAInput} onOpenChange={(open) => !open && cancel2FA()}>

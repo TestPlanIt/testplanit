@@ -118,6 +118,7 @@ Yes, TestPlanIt supports:
 - **Apple Sign In** - Sign in with Apple IDs
 - **Microsoft (Azure AD)** - Sign in with Microsoft / Azure AD accounts
 - **SAML 2.0** - For enterprise identity providers (Okta, Azure AD, OneLogin, etc.)
+- **LDAP** - Sign in with a directory username and password (Active Directory, OpenLDAP)
 - **Magic Links** - Passwordless email authentication
 
 See the [SSO configuration guide](/docs/user-guide/sso) for setup instructions.

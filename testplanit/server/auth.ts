@@ -46,6 +46,8 @@ import { resolveSsoConfig } from "~/lib/auth/ssoConfig";
 import { db } from "~/server/db";
 import { createCustomDbAdapter } from "./auth-adapter";
 import { registerMagicLinkUser } from "~/lib/auth/magicLinkRegistration";
+import { registerLdapUser } from "~/lib/auth/ldapRegistration";
+import { LDAP_PROVIDER_ID, authorizeLdap } from "~/lib/auth/ldapSignIn";
 import { authCookies, secureAuthCookiesEnabled } from "~/lib/auth/cookieScope";
 
 /**
@@ -723,6 +725,19 @@ export async function getAuthOptions(): Promise<NextAuthOptions> {
           challengeToken: { type: "text" },
         },
         authorize: authorizePasskey(db),
+      }),
+      // Directory (LDAP) sign-in. The authorizer refuses unless the named
+      // directory is configured and switched on, so the provider is always
+      // listed. The session callbacks treat it as an identity provider.
+      CredentialsProvider({
+        id: LDAP_PROVIDER_ID,
+        name: "LDAP",
+        credentials: {
+          providerId: { type: "text" },
+          username: { type: "text" },
+          password: { type: "password" },
+        },
+        authorize: authorizeLdap(db, { registerUser: registerLdapUser(db) }),
       }),
       // Dynamic providers from database
       ...dynamicProviders,

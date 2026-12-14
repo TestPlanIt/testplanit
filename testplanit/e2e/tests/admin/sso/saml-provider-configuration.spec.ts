@@ -169,6 +169,7 @@ test.describe("SAML provider configuration", () => {
       await expect(page.getByTestId("sso-page-title")).toBeVisible({
         timeout: 15000,
       });
+      await page.getByTestId("add-provider-button").click();
       await page.getByTestId("add-saml-provider-button").click();
 
       await page.waitForURL(/\/admin\/sso\/saml\/[a-z0-9]+$/, {

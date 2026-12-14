@@ -8420,6 +8420,7 @@ enum SsoProviderType {
     APPLE
     MAGIC_LINK
     MICROSOFT
+    LDAP
 
     @@deny('create,update,delete', auth() == null)
     @@allow('read', true)

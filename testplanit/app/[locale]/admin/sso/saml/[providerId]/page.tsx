@@ -260,372 +260,390 @@ export default function SAMLConfigurationPage() {
       </div>
 
       <div className="grid gap-6">
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              {t("admin.sso.samlConfiguration.samlSettings.title")}
-            </CardTitle>
-            <CardDescription>
-              {t("admin.sso.samlConfiguration.samlSettings.description")}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div>
-              <Label htmlFor="providerName" className="flex items-center">
-                {t("common.name")}
-                <sup>
-                  <Asterisk className="h-3 w-3 text-destructive" />
-                </sup>
-              </Label>
-              <Input
-                id="providerName"
-                value={providerName}
-                onChange={(e) => setProviderName(e.target.value)}
-                placeholder="Okta"
-              />
-              <p className="mt-1 text-sm text-muted-foreground">
-                {t(
-                  "admin.sso.samlConfiguration.samlSettings.providerNameDescription"
-                )}
-              </p>
-            </div>
-
-            <div>
-              <Label htmlFor="entryPoint" className="flex items-center">
-                {t("admin.sso.samlConfiguration.samlSettings.ssoUrl")}
-                <sup>
-                  <Asterisk className="h-3 w-3 text-destructive" />
-                </sup>
-              </Label>
-              <Input
-                id="entryPoint"
-                value={formData.entryPoint}
-                onChange={(e) =>
-                  setFormData({ ...formData, entryPoint: e.target.value })
-                }
-                placeholder="https://idp.example.com/sso/saml"
-              />
-            </div>
-
-            <div>
-              <Label htmlFor="issuer" className="flex items-center">
-                {t("admin.sso.samlConfiguration.samlSettings.entityId")}
-                <sup>
-                  <Asterisk className="h-3 w-3 text-destructive" />
-                </sup>
-              </Label>
-              <Input
-                id="issuer"
-                value={formData.issuer}
-                onChange={(e) =>
-                  setFormData({ ...formData, issuer: e.target.value })
-                }
-                placeholder="https://yourapp.com"
-              />
-            </div>
-
-            <div>
-              <Label htmlFor="cert" className="flex items-center">
-                {t("admin.sso.samlConfiguration.samlSettings.certificate")}
-                <sup>
-                  <Asterisk className="h-3 w-3 text-destructive" />
-                </sup>
-              </Label>
-              <Textarea
-                id="cert"
-                value={formData.cert}
-                onChange={(e) =>
-                  setFormData({ ...formData, cert: e.target.value })
-                }
-                placeholder={`-----BEGIN CERTIFICATE-----\n...\n-----END CERTIFICATE-----`}
-                rows={10}
-              />
-            </div>
-
-            <div>
-              <Label htmlFor="callbackUrl">
-                {t("admin.sso.samlConfiguration.samlSettings.callbackUrl")}
-              </Label>
-              <Input
-                id="callbackUrl"
-                value={formData.callbackUrl}
-                onChange={(e) =>
-                  setFormData({ ...formData, callbackUrl: e.target.value })
-                }
-                placeholder="https://yourapp.com/api/auth/callback/saml"
-                readOnly
-              />
-            </div>
-
-            <div>
-              <Label htmlFor="logoutUrl">
-                {t("admin.sso.samlConfiguration.samlSettings.logoutUrl")}
-              </Label>
-              <Input
-                id="logoutUrl"
-                value={formData.logoutUrl}
-                onChange={(e) =>
-                  setFormData({ ...formData, logoutUrl: e.target.value })
-                }
-                placeholder="https://idp.example.com/logout"
-              />
-            </div>
-
-            <div className="space-y-2">
-              <div className="flex items-center space-x-2">
-                <Switch
-                  id="wantAssertionsSigned"
-                  checked={formData.wantAssertionsSigned}
-                  onCheckedChange={(checked) =>
-                    setFormData({ ...formData, wantAssertionsSigned: checked })
-                  }
-                />
-                <Label htmlFor="wantAssertionsSigned">
-                  {t(
-                    "admin.sso.samlConfiguration.samlSettings.wantAssertionsSigned"
-                  )}
+        <div
+          className="grid gap-6 lg:grid-cols-2 lg:items-start"
+          data-testid="saml-config-columns"
+        >
+          <Card>
+            <CardHeader>
+              <CardTitle>
+                {t("admin.sso.samlConfiguration.samlSettings.title")}
+              </CardTitle>
+              <CardDescription>
+                {t("admin.sso.samlConfiguration.samlSettings.description")}
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div>
+                <Label htmlFor="providerName" className="flex items-center">
+                  {t("common.name")}
+                  <sup>
+                    <Asterisk className="h-3 w-3 text-destructive" />
+                  </sup>
                 </Label>
-              </div>
-              <p className="text-sm text-muted-foreground">
-                {t(
-                  "admin.sso.samlConfiguration.samlSettings.wantAssertionsSignedDescription"
-                )}
-              </p>
-            </div>
-
-            <div className="space-y-2">
-              <div className="flex items-center space-x-2">
-                <Switch
-                  id="wantAuthnResponseSigned"
-                  checked={formData.wantAuthnResponseSigned}
-                  onCheckedChange={(checked) =>
-                    setFormData({
-                      ...formData,
-                      wantAuthnResponseSigned: checked,
-                    })
-                  }
+                <Input
+                  id="providerName"
+                  value={providerName}
+                  onChange={(e) => setProviderName(e.target.value)}
+                  placeholder="Okta"
                 />
-                <Label htmlFor="wantAuthnResponseSigned">
+                <p className="mt-1 text-sm text-muted-foreground">
                   {t(
-                    "admin.sso.samlConfiguration.samlSettings.wantAuthnResponseSigned"
+                    "admin.sso.samlConfiguration.samlSettings.providerNameDescription"
                   )}
-                </Label>
+                </p>
               </div>
-              <p className="text-sm text-muted-foreground">
-                {t(
-                  "admin.sso.samlConfiguration.samlSettings.wantAuthnResponseSignedDescription"
-                )}
-              </p>
-            </div>
 
-            <div className="border-t pt-4 text-sm text-muted-foreground">
-              <p>{t("admin.sso.dialogs.saml.instructions.title")}</p>
-              <ol className="ms-4 list-decimal space-y-1">
-                <li>{t("admin.sso.dialogs.saml.instructions.step1")}</li>
-                <li>{t("admin.sso.dialogs.saml.instructions.step2")}</li>
-                <li>{t("admin.sso.dialogs.saml.instructions.step3")}</li>
-                <li>
-                  {t("admin.sso.dialogs.saml.instructions.step4")}{" "}
-                  <code className="rounded bg-muted px-1">
-                    {formData.callbackUrl}
-                  </code>
-                </li>
-              </ol>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              {t("admin.sso.samlConfiguration.userProvisioning.title")}
-            </CardTitle>
-            <CardDescription>
-              {t("admin.sso.samlConfiguration.userProvisioning.description")}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="flex items-center space-x-2">
-              <Switch
-                id="autoProvision"
-                checked={formData.autoProvisionUsers}
-                onCheckedChange={(checked) =>
-                  setFormData({ ...formData, autoProvisionUsers: checked })
-                }
-              />
-              <Label htmlFor="autoProvision">
-                {t(
-                  "admin.sso.samlConfiguration.userProvisioning.autoProvision"
-                )}
-              </Label>
-            </div>
-
-            <div className="w-full">
-              <Label htmlFor="defaultAccess">
-                {t(
-                  "admin.sso.samlConfiguration.userProvisioning.defaultAccess"
-                )}
-                <select
-                  title={t(
-                    "admin.sso.samlConfiguration.userProvisioning.defaultAccess"
-                  )}
-                  id="defaultAccess"
-                  value={formData.defaultAccess}
+              <div>
+                <Label htmlFor="entryPoint" className="flex items-center">
+                  {t("admin.sso.samlConfiguration.samlSettings.ssoUrl")}
+                  <sup>
+                    <Asterisk className="h-3 w-3 text-destructive" />
+                  </sup>
+                </Label>
+                <Input
+                  id="entryPoint"
+                  value={formData.entryPoint}
                   onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      defaultAccess: e.target.value as Access,
-                    })
+                    setFormData({ ...formData, entryPoint: e.target.value })
                   }
-                  className="block w-full max-w-xs rounded-md border border-input bg-background px-3 py-2"
-                >
-                  {AccessLevels.map(({ value, key }) => (
-                    <option key={value} value={value}>
-                      {t(key)}
-                    </option>
-                  ))}
-                </select>
-              </Label>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {t(
-                  "admin.sso.samlConfiguration.userProvisioning.accessDescription"
-                )}
-              </p>
-            </div>
-          </CardContent>
-        </Card>
+                  placeholder="https://idp.example.com/sso/saml"
+                />
+              </div>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              {t("admin.sso.samlConfiguration.attributeMapping.title")}
-            </CardTitle>
-            <CardDescription>
-              {t("admin.sso.samlConfiguration.attributeMapping.description")}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div>
-              <Label htmlFor="attrEmail">
-                {t("admin.sso.samlConfiguration.attributeMapping.email")}
-              </Label>
-              <Input
-                id="attrEmail"
-                value={formData.attributeMapping.email}
-                onChange={(e) =>
-                  setFormData({
-                    ...formData,
-                    attributeMapping: {
-                      ...formData.attributeMapping,
-                      email: e.target.value,
-                    },
-                  })
-                }
-                placeholder="email"
-              />
-            </div>
+              <div>
+                <Label htmlFor="issuer" className="flex items-center">
+                  {t("admin.sso.samlConfiguration.samlSettings.entityId")}
+                  <sup>
+                    <Asterisk className="h-3 w-3 text-destructive" />
+                  </sup>
+                </Label>
+                <Input
+                  id="issuer"
+                  value={formData.issuer}
+                  onChange={(e) =>
+                    setFormData({ ...formData, issuer: e.target.value })
+                  }
+                  placeholder="https://yourapp.com"
+                />
+              </div>
 
-            <div>
-              <Label htmlFor="attrName">
-                {t("admin.sso.samlConfiguration.attributeMapping.displayName")}
-              </Label>
-              <Input
-                id="attrName"
-                value={formData.attributeMapping.name}
-                onChange={(e) =>
-                  setFormData({
-                    ...formData,
-                    attributeMapping: {
-                      ...formData.attributeMapping,
-                      name: e.target.value,
-                    },
-                  })
-                }
-                placeholder="name"
-              />
-            </div>
+              <div>
+                <Label htmlFor="cert" className="flex items-center">
+                  {t("admin.sso.samlConfiguration.samlSettings.certificate")}
+                  <sup>
+                    <Asterisk className="h-3 w-3 text-destructive" />
+                  </sup>
+                </Label>
+                <Textarea
+                  id="cert"
+                  value={formData.cert}
+                  onChange={(e) =>
+                    setFormData({ ...formData, cert: e.target.value })
+                  }
+                  placeholder={`-----BEGIN CERTIFICATE-----\n...\n-----END CERTIFICATE-----`}
+                  rows={10}
+                />
+              </div>
 
-            <div>
-              <Label htmlFor="attrId">
-                {t("admin.sso.samlConfiguration.attributeMapping.userId")}
-              </Label>
-              <Input
-                id="attrId"
-                value={formData.attributeMapping.id}
-                onChange={(e) =>
-                  setFormData({
-                    ...formData,
-                    attributeMapping: {
-                      ...formData.attributeMapping,
-                      id: e.target.value,
-                    },
-                  })
-                }
-                placeholder="nameID"
-              />
-            </div>
+              <div>
+                <Label htmlFor="callbackUrl">
+                  {t("admin.sso.samlConfiguration.samlSettings.callbackUrl")}
+                </Label>
+                <Input
+                  id="callbackUrl"
+                  value={formData.callbackUrl}
+                  onChange={(e) =>
+                    setFormData({ ...formData, callbackUrl: e.target.value })
+                  }
+                  placeholder="https://yourapp.com/api/auth/callback/saml"
+                  readOnly
+                />
+              </div>
 
-            <div>
-              <Label htmlFor="attrFirstName">
-                {t("admin.sso.samlConfiguration.attributeMapping.firstName")}
-              </Label>
-              <Input
-                id="attrFirstName"
-                value={formData.attributeMapping.firstName || ""}
-                onChange={(e) =>
-                  setFormData({
-                    ...formData,
-                    attributeMapping: {
-                      ...formData.attributeMapping,
-                      firstName: e.target.value,
-                    },
-                  })
-                }
-                placeholder="givenName"
-              />
-            </div>
+              <div>
+                <Label htmlFor="logoutUrl">
+                  {t("admin.sso.samlConfiguration.samlSettings.logoutUrl")}
+                </Label>
+                <Input
+                  id="logoutUrl"
+                  value={formData.logoutUrl}
+                  onChange={(e) =>
+                    setFormData({ ...formData, logoutUrl: e.target.value })
+                  }
+                  placeholder="https://idp.example.com/logout"
+                />
+              </div>
 
-            <div>
-              <Label htmlFor="attrLastName">
-                {t("admin.sso.samlConfiguration.attributeMapping.lastName")}
-              </Label>
-              <Input
-                id="attrLastName"
-                value={formData.attributeMapping.lastName || ""}
-                onChange={(e) =>
-                  setFormData({
-                    ...formData,
-                    attributeMapping: {
-                      ...formData.attributeMapping,
-                      lastName: e.target.value,
-                    },
-                  })
-                }
-                placeholder="surname"
-              />
-            </div>
+              <div className="space-y-2">
+                <div className="flex items-center space-x-2">
+                  <Switch
+                    id="wantAssertionsSigned"
+                    checked={formData.wantAssertionsSigned}
+                    onCheckedChange={(checked) =>
+                      setFormData({
+                        ...formData,
+                        wantAssertionsSigned: checked,
+                      })
+                    }
+                  />
+                  <Label htmlFor="wantAssertionsSigned">
+                    {t(
+                      "admin.sso.samlConfiguration.samlSettings.wantAssertionsSigned"
+                    )}
+                  </Label>
+                </div>
+                <p className="text-sm text-muted-foreground">
+                  {t(
+                    "admin.sso.samlConfiguration.samlSettings.wantAssertionsSignedDescription"
+                  )}
+                </p>
+              </div>
 
-            <div>
-              <Label htmlFor="attrGroups">
-                {t("admin.sso.samlConfiguration.attributeMapping.groups")}
-              </Label>
-              <Input
-                id="attrGroups"
-                value={formData.attributeMapping.groups || ""}
-                onChange={(e) =>
-                  setFormData({
-                    ...formData,
-                    attributeMapping: {
-                      ...formData.attributeMapping,
-                      groups: e.target.value,
-                    },
-                  })
-                }
-                placeholder="groups"
-              />
-            </div>
-          </CardContent>
-        </Card>
+              <div className="space-y-2">
+                <div className="flex items-center space-x-2">
+                  <Switch
+                    id="wantAuthnResponseSigned"
+                    checked={formData.wantAuthnResponseSigned}
+                    onCheckedChange={(checked) =>
+                      setFormData({
+                        ...formData,
+                        wantAuthnResponseSigned: checked,
+                      })
+                    }
+                  />
+                  <Label htmlFor="wantAuthnResponseSigned">
+                    {t(
+                      "admin.sso.samlConfiguration.samlSettings.wantAuthnResponseSigned"
+                    )}
+                  </Label>
+                </div>
+                <p className="text-sm text-muted-foreground">
+                  {t(
+                    "admin.sso.samlConfiguration.samlSettings.wantAuthnResponseSignedDescription"
+                  )}
+                </p>
+              </div>
+
+              <div className="border-t pt-4 text-sm text-muted-foreground">
+                <p>{t("admin.sso.dialogs.saml.instructions.title")}</p>
+                <ol className="ms-4 list-decimal space-y-1">
+                  <li>{t("admin.sso.dialogs.saml.instructions.step1")}</li>
+                  <li>{t("admin.sso.dialogs.saml.instructions.step2")}</li>
+                  <li>{t("admin.sso.dialogs.saml.instructions.step3")}</li>
+                  <li>
+                    {t("admin.sso.dialogs.saml.instructions.step4")}{" "}
+                    <code className="rounded bg-muted px-1">
+                      {formData.callbackUrl}
+                    </code>
+                  </li>
+                </ol>
+              </div>
+            </CardContent>
+          </Card>
+
+          <div className="grid gap-6">
+            <Card>
+              <CardHeader>
+                <CardTitle>
+                  {t("admin.sso.samlConfiguration.userProvisioning.title")}
+                </CardTitle>
+                <CardDescription>
+                  {t(
+                    "admin.sso.samlConfiguration.userProvisioning.description"
+                  )}
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="flex items-center space-x-2">
+                  <Switch
+                    id="autoProvision"
+                    checked={formData.autoProvisionUsers}
+                    onCheckedChange={(checked) =>
+                      setFormData({ ...formData, autoProvisionUsers: checked })
+                    }
+                  />
+                  <Label htmlFor="autoProvision">
+                    {t(
+                      "admin.sso.samlConfiguration.userProvisioning.autoProvision"
+                    )}
+                  </Label>
+                </div>
+
+                <div className="w-full">
+                  <Label htmlFor="defaultAccess">
+                    {t(
+                      "admin.sso.samlConfiguration.userProvisioning.defaultAccess"
+                    )}
+                    <select
+                      title={t(
+                        "admin.sso.samlConfiguration.userProvisioning.defaultAccess"
+                      )}
+                      id="defaultAccess"
+                      value={formData.defaultAccess}
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          defaultAccess: e.target.value as Access,
+                        })
+                      }
+                      className="block w-full max-w-xs rounded-md border border-input bg-background px-3 py-2"
+                    >
+                      {AccessLevels.map(({ value, key }) => (
+                        <option key={value} value={value}>
+                          {t(key)}
+                        </option>
+                      ))}
+                    </select>
+                  </Label>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    {t(
+                      "admin.sso.samlConfiguration.userProvisioning.accessDescription"
+                    )}
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>
+                  {t("admin.sso.samlConfiguration.attributeMapping.title")}
+                </CardTitle>
+                <CardDescription>
+                  {t(
+                    "admin.sso.samlConfiguration.attributeMapping.description"
+                  )}
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div>
+                  <Label htmlFor="attrEmail">
+                    {t("admin.sso.samlConfiguration.attributeMapping.email")}
+                  </Label>
+                  <Input
+                    id="attrEmail"
+                    value={formData.attributeMapping.email}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        attributeMapping: {
+                          ...formData.attributeMapping,
+                          email: e.target.value,
+                        },
+                      })
+                    }
+                    placeholder="email"
+                  />
+                </div>
+
+                <div>
+                  <Label htmlFor="attrName">
+                    {t(
+                      "admin.sso.samlConfiguration.attributeMapping.displayName"
+                    )}
+                  </Label>
+                  <Input
+                    id="attrName"
+                    value={formData.attributeMapping.name}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        attributeMapping: {
+                          ...formData.attributeMapping,
+                          name: e.target.value,
+                        },
+                      })
+                    }
+                    placeholder="name"
+                  />
+                </div>
+
+                <div>
+                  <Label htmlFor="attrId">
+                    {t("admin.sso.samlConfiguration.attributeMapping.userId")}
+                  </Label>
+                  <Input
+                    id="attrId"
+                    value={formData.attributeMapping.id}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        attributeMapping: {
+                          ...formData.attributeMapping,
+                          id: e.target.value,
+                        },
+                      })
+                    }
+                    placeholder="nameID"
+                  />
+                </div>
+
+                <div>
+                  <Label htmlFor="attrFirstName">
+                    {t(
+                      "admin.sso.samlConfiguration.attributeMapping.firstName"
+                    )}
+                  </Label>
+                  <Input
+                    id="attrFirstName"
+                    value={formData.attributeMapping.firstName || ""}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        attributeMapping: {
+                          ...formData.attributeMapping,
+                          firstName: e.target.value,
+                        },
+                      })
+                    }
+                    placeholder="givenName"
+                  />
+                </div>
+
+                <div>
+                  <Label htmlFor="attrLastName">
+                    {t("admin.sso.samlConfiguration.attributeMapping.lastName")}
+                  </Label>
+                  <Input
+                    id="attrLastName"
+                    value={formData.attributeMapping.lastName || ""}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        attributeMapping: {
+                          ...formData.attributeMapping,
+                          lastName: e.target.value,
+                        },
+                      })
+                    }
+                    placeholder="surname"
+                  />
+                </div>
+
+                <div>
+                  <Label htmlFor="attrGroups">
+                    {t("admin.sso.samlConfiguration.attributeMapping.groups")}
+                  </Label>
+                  <Input
+                    id="attrGroups"
+                    value={formData.attributeMapping.groups || ""}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        attributeMapping: {
+                          ...formData.attributeMapping,
+                          groups: e.target.value,
+                        },
+                      })
+                    }
+                    placeholder="groups"
+                  />
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        </div>
 
         <div className="flex justify-end">
           <Button onClick={handleSave} disabled={isSaving}>

@@ -50,6 +50,13 @@ TestPlanIt currently supports the following SSO providers:
 - Flexible configuration for enterprise requirements
 - Several SAML providers can run side by side, each with its own configuration and its own button on the sign-in page
 
+### LDAP Directory
+
+- Signs users in with their directory username and password, against Microsoft Active Directory, OpenLDAP or another LDAP v3 directory
+- The connection is always encrypted (LDAPS or StartTLS), and the server's certificate is always verified
+- Several directories can run side by side, each with its own configuration and its own button on the sign-in page
+- Optionally creates the TestPlanIt account at a person's first sign-in
+
 ## SSO Configuration
 
 ### Accessing SSO Settings
@@ -65,6 +72,10 @@ The Force SSO toggle and the two Require 2FA toggles are in the **Sign-in Enforc
 #### SAML Provider
 
 Each SAML provider gets its own row, with its own toggle. A provider must be configured before it can be enabled, and only enabled, configured providers appear on the sign-in page.
+
+#### LDAP Directory
+
+Each LDAP directory gets its own row, marked **LDAP**, with its own toggle. Fill in its settings before enabling it; only enabled directories appear on the sign-in page. See [LDAP Configuration](#ldap-configuration).
 
 #### Apple Sign In
 
@@ -406,7 +417,7 @@ The signup page behavior is affected by both Force SSO and the self-registration
 
 Every SAML setting lives on the provider's own page (`/admin/sso/saml/<providerId>`) — identity provider details, signature validation, user provisioning, and attribute mapping. Click **Configure** on a provider's row at `/admin/sso` to open it.
 
-To connect an identity provider, click **Add SAML Provider** at `/admin/sso`. TestPlanIt creates the provider **disabled** and opens its page, so you fill in the configuration before turning it on. Give it a **Name** your users will recognize — the name labels the button on the sign-in page ("Sign in with Okta"), which matters when more than one provider is connected.
+To connect an identity provider, click **Add Provider** at `/admin/sso` and choose **SAML Provider**. TestPlanIt creates the provider **disabled** and opens its page, so you fill in the configuration before turning it on. Give it a **Name** your users will recognize — the name labels the button on the sign-in page ("Sign in with Okta"), which matters when more than one provider is connected.
 
 There is no limit on the number of SAML providers. Each is configured, enabled and disabled independently, and **Delete** on a provider's row removes it along with its configuration. Deleting a provider does not delete the user accounts it provisioned; those users simply lose that route to sign in.
 
@@ -481,6 +492,93 @@ If you front TestPlanIt with a reverse proxy (Cloudflare Tunnel, nginx, Caddy, e
 #### PEM newlines lost when pasting the IdP certificate
 
 Some IdP admin consoles flatten newlines to spaces when you copy the X.509 certificate, producing a PEM blob that fails to parse. TestPlanIt normalizes the certificate on save, so the flattened form works without manual re-line-breaking.
+
+## LDAP Configuration
+
+An LDAP directory lets people sign in on the TestPlanIt sign-in page with the username and password they already have in Microsoft Active Directory, OpenLDAP or another LDAP v3 directory. TestPlanIt sends the password to the directory to be checked. It does not store it or write it to any log.
+
+To add a directory, click **Add Provider** at `/admin/sso` and choose **LDAP Directory**. TestPlanIt creates the directory **disabled** and opens its page (`/admin/sso/ldap/<providerId>`), so you fill in the settings before turning it on. Click **Configure** on the directory's row to open the page again later, and **Delete** to remove the directory. Deleting a directory does not delete user accounts.
+
+There is no limit on the number of directories. Each is configured, enabled and disabled independently.
+
+### Connection
+
+- **Name**: Shown on the sign-in button as "Sign in with [Name]".
+- **Server URL**: `ldaps://host:636`, or `ldap://host:389` together with **Use StartTLS**. An `ldap://` server without StartTLS is refused: a password is never sent over an unencrypted connection.
+- **Use StartTLS**: Shown for an `ldap://` URL. The connection is encrypted before anything is sent.
+- **CA Certificate**: The PEM certificate of the authority that signed the server's certificate. Leave it empty when a public authority signed it. The server's certificate must be valid for the host name in the Server URL; certificate checks cannot be turned off.
+- **Bind DN** and **Bind Password**: The account TestPlanIt uses to search for the person who is signing in, for example `cn=testplanit,ou=services,dc=example,dc=com`. It only needs to read the entries of the people who sign in. Leave both empty to search anonymously, if your directory allows that. The password is stored encrypted and is never shown again; leave the field blank to keep the stored one.
+
+On a multi-tenant installation, a directory on a private or internal address must have its host listed in the `ALLOWED_PRIVATE_HOSTS` environment variable. A cloud metadata address is always refused.
+
+### User Search
+
+- **Search Base**: Where people are searched for, including every level beneath it. For example `ou=people,dc=example,dc=com`.
+- **Login Attribute**: The attribute that holds what people type as their username. Defaults to `uid`.
+- **User Filter**: Optional. An entry must also match this filter, for example `(objectClass=person)`.
+- **Email Attribute**: The attribute that holds the person's email. Defaults to `mail`. The email decides which TestPlanIt user is signed in. It is matched without regard to letter case.
+- **Display Name Attribute**: Defaults to `displayName`, falling back to `cn`. It names a user when their account is created, or fills in a name a user does not have yet; a name the user already has is never overwritten.
+
+Typical values:
+
+| Directory        | Login Attribute                         | User Filter                                    |
+| ---------------- | --------------------------------------- | ---------------------------------------------- |
+| OpenLDAP         | `uid`                                   | `(objectClass=inetOrgPerson)`                  |
+| Active Directory | `sAMAccountName` or `userPrincipalName` | `(&(objectCategory=person)(objectClass=user))` |
+
+With `sAMAccountName` people type their short logon name (`jsmith`); with `userPrincipalName` they type the full name (`jsmith@example.com`).
+
+### User Provisioning
+
+- **Auto-provision new users**: Off by default. When off, only people who already have a TestPlanIt account with the same email can sign in. When on, a person the directory accepts and who has no account gets one at their first sign-in.
+- **Default System Access for New Users**: The system access given to accounts created this way:
+  - None
+  - User (default)
+  - Project Admin
+  - Admin
+
+A new account gets the default role, and system administrators are notified. When [Email Domain Restrictions](#email-domain-restrictions) are on, an account is only created for an email in an allowed domain.
+
+### Test Connection
+
+**Test Connection** tries the settings on the page without saving them, and reports each step: the encrypted connection, the bind account, and the search base. Enter a **Username to look up** to also check the search settings; the result shows the entry that was found and its email. Nobody is signed in by a test, and no user's password is involved.
+
+### LDAP Authentication Flow
+
+1. The user clicks "Sign in with [Directory Name]" and enters their directory username and password
+2. TestPlanIt searches the directory for the one entry with that username
+3. TestPlanIt asks the directory to check the password, by binding as that entry
+4. The entry's email is matched to a TestPlanIt user; if there is none and auto-provisioning is on, the account is created
+5. The user is logged into TestPlanIt
+
+A sign-in is refused when the password is wrong, when no entry or more than one entry has the username, when the directory refuses the bind (for example a disabled or locked directory account), when the entry has no email, or when the TestPlanIt account is deactivated.
+
+Signing in through a directory is treated like signing in through any other SSO provider:
+
+- The directory button stays available when [Force SSO](./security-settings.md#sign-in-enforcement) is on.
+- **Require 2FA for All Logins** applies; **Require 2FA for Password Logins** does not.
+- A user who signed in with a TestPlanIt password before can use either method afterwards.
+- The email counts as verified.
+
+Sign-in attempts are limited per network address and per username, so repeated guesses here do not lock a person's directory account.
+
+### LDAP Troubleshooting
+
+#### "The directory could not be reached, or its certificate could not be verified"
+
+Check the host and port, and that the TestPlanIt server can reach them. For a private certificate authority, paste its certificate into **CA Certificate**. The host name in the Server URL must be one the server's certificate is issued for; connecting by IP address works only when the certificate lists that address.
+
+#### "The directory refused the bind account"
+
+The Bind DN or Bind Password is wrong, or the account is disabled. Enter the Bind DN as a full distinguished name.
+
+#### A user is told "Invalid username or password" with the right password
+
+Use **Test Connection** with their username. If no entry is found, check the Search Base, Login Attribute and User Filter. If more than one entry has the username, narrow the Search Base or the User Filter.
+
+#### "No TestPlanIt account matches your directory account"
+
+No user has the email in the person's directory entry. Create the user, correct their email, or turn on **Auto-provision new users**.
 
 ## User Experience
 

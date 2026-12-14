@@ -1,9 +1,10 @@
 import { randomBytes } from "crypto";
 import { hash } from "bcrypt";
 import type { DbClient } from "~/lib/zenstack";
+import type { Access } from "~/zenstack/models";
 import { NotificationService } from "~/lib/services/notificationService";
 
-export type SelfRegistrationSource = "sso" | "magicLink";
+export type SelfRegistrationSource = "sso" | "magicLink" | "ldap";
 
 export type SelfRegisteredUser = {
   id: string;
@@ -15,11 +16,12 @@ export type SelfRegisteredUser = {
 
 /**
  * Create the account of a person who registered themselves through a sign-in
- * provider (Google, Apple, Microsoft, Magic Link) after the provider proved
- * they control the address.
+ * provider (Google, Apple, Microsoft, Magic Link, an LDAP directory) after the
+ * provider proved they control the address.
  *
- * The account gets the instance's default access and default role, verified
- * email, `authMethod: "SSO"` and a random password it never uses. System
+ * The account gets the instance's default access (or the one the provider
+ * sets for its new users) and default role, verified email,
+ * `authMethod: "SSO"` and a random password it never uses. System
  * administrators are told, and one audit event names the source.
  */
 export async function createSelfRegisteredUser(
@@ -29,13 +31,16 @@ export async function createSelfRegisteredUser(
     name?: string | null;
     image?: string | null;
     source: SelfRegistrationSource;
+    /** The provider's own access for new users, in place of the instance's. */
+    access?: Access;
   }
 ): Promise<SelfRegisteredUser> {
   // Random password for accounts that sign in through a provider only
   const randomPassword = await hash(randomBytes(24).toString("hex"), 10);
 
-  const registrationSettings = await db.registrationSettings.findFirst();
-  const defaultAccess = registrationSettings?.defaultAccess || "USER";
+  const defaultAccess =
+    args.access ??
+    ((await db.registrationSettings.findFirst())?.defaultAccess || "USER");
 
   const defaultRole =
     (await db.roles.findFirst({
@@ -83,7 +88,7 @@ export async function createSelfRegisteredUser(
       newUser.name,
       newUser.email,
       newUser.id,
-      args.source
+      args.source === "magicLink" ? "magicLink" : "sso"
     );
   } catch (error) {
     console.error("Failed to send user registration notifications:", error);

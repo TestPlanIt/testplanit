@@ -196,7 +196,7 @@ TestPlanIt is a comprehensive test management platform designed to help teams pl
 
 - **Role-based access** - Define custom roles with granular permissions, including a per-area "Can Approve" right for Review & Approval reviewers
 - **Groups** - Organize users into groups for easier permission management
-- **SSO support** - Integrate with your identity provider via [SAML, Google OAuth, Apple Sign In, or Microsoft (Azure AD)](./user-guide/sso.md). SAML providers expose per-provider `Require signed assertions` and `Require signed response` toggles so a standard IdP that signs only the assertion (Okta's default) works out of the box, and a stricter IdP can require both signatures.
+- **SSO support** - Integrate with your identity provider via [SAML, LDAP, Google OAuth, Apple Sign In, or Microsoft (Azure AD)](./user-guide/sso.md). SAML providers expose per-provider `Require signed assertions` and `Require signed response` toggles so a standard IdP that signs only the assertion (Okta's default) works out of the box, and a stricter IdP can require both signatures.
 - **SCIM 2.0 provisioning** - Provision, update, and de-provision users and groups from your IdP via [SCIM 2.0](./user-guide/scim.md). Includes a per-token rate limit, a 5-minute coalescing window to avoid first-sync webhook floods, and an admin conflict log surfacing JIT binds, resurrections, skipped-member operations, and cross-IdP conflicts.
 - **Multiple identity providers** - Point several IdPs at one instance and keep their directories separate: each user and group records which provider provisioned it, reads are scoped to the calling provider, and a write from another one is [refused rather than silently overwriting](./user-guide/scim.md#running-more-than-one-identity-provider). Ownership tracks the provider rather than the individual token, so rotating a token keeps full access.
 - **Overlap-window token rotation** - [Re-key a SCIM token in place](./user-guide/scim.md#rotating-a-token) while the old bearer keeps working for a configurable window, so provisioning does not break in the gap between rotating and pasting the new value into your IdP. The token keeps its name, provider, and everything it has provisioned.
@@ -236,7 +236,7 @@ TestPlanIt is a comprehensive test management platform designed to help teams pl
 - **Real-time notification delivery** - Server-sent events push the bell badge instantly, no polling
 - **@mentions** - Tag team members in discussions
 - **Activity feeds** - See recent activity across your projects
-- **Link previews** - Pasting a TestPlanIt link into Slack, Teams, or iMessage unfurls a card naming what the link points to. By default the card names only the *kind* of record, so nothing private reaches a channel; instances that prefer richer cards can opt into showing record and project names
+- **Link previews** - Pasting a TestPlanIt link into Slack, Teams, or iMessage unfurls a card naming what the link points to. By default the card names only the _kind_ of record, so nothing private reaches a channel; instances that prefer richer cards can opt into showing record and project names
 - **Localized UI** - Ship-with-product localization for 17 locales including English, Arabic, Czech, German, Spanish, French, Italian, Japanese, Korean, Dutch, Polish, Portuguese (Brazil), Russian, Turkish, Vietnamese, and Simplified + Traditional Chinese
 - **Right-to-left (RTL) support** - The entire interface mirrors automatically for right-to-left languages such as Arabic
 

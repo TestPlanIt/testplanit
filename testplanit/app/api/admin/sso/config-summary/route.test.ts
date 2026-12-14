@@ -61,6 +61,42 @@ describe("GET /api/admin/sso/config-summary", () => {
     });
   });
 
+  it("returns an LDAP directory's settings without its bind password", async () => {
+    mocks.findMany.mockResolvedValue([
+      {
+        id: "l",
+        type: "LDAP",
+        config: {
+          encrypted: await encrypt(
+            JSON.stringify({
+              url: "ldaps://directory.example.com",
+              bindDn: "cn=search,dc=example,dc=com",
+              bindPassword: "bind-secret",
+              searchBase: "dc=example,dc=com",
+              autoProvisionUsers: "true",
+            })
+          ),
+        },
+      },
+    ]);
+    const body = await (await GET()).json();
+    expect(body.providers.l.ldap).toEqual({
+      url: "ldaps://directory.example.com",
+      startTls: false,
+      caCertificate: "",
+      bindDn: "cn=search,dc=example,dc=com",
+      hasBindPassword: true,
+      searchBase: "dc=example,dc=com",
+      loginAttribute: "uid",
+      userFilter: "",
+      emailAttribute: "mail",
+      nameAttribute: "displayName",
+      autoProvisionUsers: true,
+      defaultAccess: "USER",
+    });
+    expect(JSON.stringify(body)).not.toContain("bind-secret");
+  });
+
   it("refuses anyone but an admin", async () => {
     mocks.session.mockResolvedValue({ user: { access: "USER" } });
     expect((await GET()).status).toBe(401);
