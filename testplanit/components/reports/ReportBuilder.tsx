@@ -21,6 +21,7 @@ import { REQUIREMENT_COVERAGE_STATE_ORDER } from "@/components/reports/Requireme
 import { RequirementSnapshotPicker } from "@/components/reports/RequirementSnapshotPicker";
 import { Switch } from "@/components/ui/switch";
 import { metricUnit } from "~/utils/metricUnits";
+import { localizeResultFieldMetricOption } from "~/utils/resultFieldMetrics";
 import {
   ResizableHandle,
   ResizablePanel,
@@ -703,7 +704,8 @@ function ReportBuilderContent({
   );
   // The multi-line chart the total line belongs to: a time axis (the date
   // dimension, or milestones plotted by their dates), at least one series
-  // dimension, and one summable metric (rates do not add up).
+  // dimension, and one summable metric (rates and a result field's
+  // averages do not add up).
   const totalLineApplies = (
     selectedDimensions: Array<{ value: string }>,
     selectedMetrics: Array<{ value: string }>
@@ -713,7 +715,8 @@ function ReportBuilderContent({
       (d) => d.value === "date" || d.value === "milestone"
     ) &&
     selectedMetrics.length === 1 &&
-    metricUnit(selectedMetrics[0].value) !== "percent";
+    metricUnit(selectedMetrics[0].value) !== "percent" &&
+    metricUnit(selectedMetrics[0].value) !== "number";
   // The pre-built reports' Folders filter: whether a picked folder brings
   // its subfolders' cases too. On by default — "cases under this folder".
   const [filterFolderIncludeSubfolders, setFilterFolderIncludeSubfolders] =
@@ -1671,9 +1674,14 @@ function ReportBuilderContent({
       const dateRange = form.getValues("dateRange");
 
       // Create drill-down context
+      const resultFieldName = metricOptions.find(
+        (option) => option.value === metricId
+      )?.resultField?.name;
+
       const context: DrillDownContext = {
         metricId,
         metricLabel,
+        ...(resultFieldName ? { resultFieldName } : {}),
         metricValue,
         reportType,
         mode,
@@ -1699,6 +1707,7 @@ function ReportBuilderContent({
       form,
       drillDown,
       folderIncludeDescendants,
+      metricOptions,
     ]
   );
 
@@ -2457,13 +2466,28 @@ function ReportBuilderContent({
           }))
           .sort((a: any, b: any) => a.label.localeCompare(b.label));
         const metOpts = data.metrics
-          .map((m: any) => ({
-            value: m.id,
-            label: hasMessage(tGlobal, metricLabelKey(m.id))
-              ? tGlobal(metricLabelKey(m.id) as any)
-              : m.label,
-            apiLabel: m.label, // Keep English label for API data access
-          }))
+          .map((m: any) =>
+            // A result field's metric is named after the field: its label
+            // is built from the field's name and the figure.
+            m.resultField
+              ? localizeResultFieldMetricOption(
+                  {
+                    value: m.id,
+                    label: m.label,
+                    apiLabel: m.label,
+                    resultField: m.resultField,
+                    figure: m.figure,
+                  },
+                  tGlobal
+                )
+              : {
+                  value: m.id,
+                  label: hasMessage(tGlobal, metricLabelKey(m.id))
+                    ? tGlobal(metricLabelKey(m.id) as any)
+                    : m.label,
+                  apiLabel: m.label, // Keep English label for API data access
+                }
+          )
           .sort((a: any, b: any) => a.label.localeCompare(b.label));
 
         setDimensionOptions(dimOpts);

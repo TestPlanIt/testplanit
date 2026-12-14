@@ -192,11 +192,13 @@ export const ReportSmallMultiplesGroupedBar: React.FC<
         .attr("transform", (d) => `translate(${x0(d.name)},0)`)
         .selectAll("rect")
         .data((d) =>
-          metricLabels.map((key) => ({
-            groupName: d.name,
-            key,
-            value: d[key] as number,
-          }))
+          metricLabels
+            .filter((key) => typeof d[key] === "number")
+            .map((key) => ({
+              groupName: d.name,
+              key,
+              value: d[key] as number,
+            }))
         )
         .enter()
         .append("rect")
@@ -204,7 +206,11 @@ export const ReportSmallMultiplesGroupedBar: React.FC<
         .attr("y", height) // Start at bottom
         .attr("width", x1.bandwidth())
         .attr("height", 0) // Start with no height
-        .attr("fill", (d, i) => METRIC_COLORS[i % METRIC_COLORS.length])
+        .attr(
+          "fill",
+          (d) =>
+            METRIC_COLORS[metricLabels.indexOf(d.key) % METRIC_COLORS.length]
+        )
         .style("opacity", 0); // Start invisible
 
       // Add event handlers before animation

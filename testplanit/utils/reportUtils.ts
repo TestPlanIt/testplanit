@@ -9,6 +9,16 @@ import {
   type GroupingOptions,
 } from "~/utils/reportGrouping";
 import {
+  NUMERIC_RESULT_FIELD_TYPES,
+  parseResultFieldMetricId,
+  parseResultFieldNumber,
+  RESULT_FIELD_AGGREGATES,
+  resultFieldMetricId,
+  resultFieldMetricLabel,
+  summarizeResultFieldValues,
+  type ResultFieldAggregate,
+} from "~/utils/resultFieldMetrics";
+import {
   buildDateFilter,
   engagementUserSelect,
   fetchEngagementExecutionRows,
@@ -1773,6 +1783,257 @@ export function createTestExecutionMetricRegistry(
           options
         );
       },
+    },
+  };
+}
+
+/** A report metric made from one figure of a number result field. */
+export interface ResultFieldMetric {
+  id: string;
+  label: string;
+  /** The field and figure, for the interface to build a translated label. */
+  resultField: { id: number; name: string };
+  figure: ResultFieldAggregate;
+  /** A group with no value has no average; only its count is 0. */
+  nullWhenAbsent: boolean;
+  aggregate: (
+    db: DbClient,
+    projectId: number | undefined,
+    groupBy: string[],
+    filters?: any,
+    dims?: string[]
+  ) => Promise<Record<string, unknown>[]>;
+}
+
+/**
+ * Metrics made from Number and Integer result fields, for the Test Execution
+ * report. They are generated per field, so they sit beside the fixed
+ * registry: `list` is what the metric picker offers, `resolve` turns the ids
+ * of a run into metrics.
+ *
+ * Every hand-recorded result in range that has a value for the field counts,
+ * as the report's other metrics count every result. Automated results carry
+ * no result fields and are left out.
+ *
+ * Make one source per request: a field's figures share one read.
+ */
+export function createResultFieldMetricSource(isProjectSpecific: boolean) {
+  type NumericField = {
+    id: number;
+    displayName: string;
+    systemName: string;
+    isEnabled: boolean;
+    isDeleted: boolean;
+  };
+
+  let fieldsPromise: Promise<Map<number, NumericField & { name: string }>>;
+  const numericFields = (db: DbClient) => {
+    fieldsPromise ??= db.resultFields
+      .findMany({
+        where: { type: { type: { in: [...NUMERIC_RESULT_FIELD_TYPES] } } },
+        select: {
+          id: true,
+          displayName: true,
+          systemName: true,
+          isEnabled: true,
+          isDeleted: true,
+        },
+      })
+      .then((fields: NumericField[]) => {
+        // Display names are not unique. Two fields of one name would write
+        // to the same column, so those carry their system name as well.
+        const nameCounts = new Map<string, number>();
+        for (const field of fields) {
+          nameCounts.set(
+            field.displayName,
+            (nameCounts.get(field.displayName) ?? 0) + 1
+          );
+        }
+        return new Map(
+          fields.map((field) => [
+            field.id,
+            {
+              ...field,
+              name:
+                (nameCounts.get(field.displayName) ?? 0) > 1
+                  ? `${field.displayName} (${field.systemName})`
+                  : field.displayName,
+            },
+          ])
+        );
+      });
+    return fieldsPromise;
+  };
+
+  const groupedValues = new Map<string, Promise<Record<string, unknown>[]>>();
+  const valuesByGroup = (
+    db: DbClient,
+    fieldId: number,
+    projectId: number | undefined,
+    groupBy: string[],
+    filters?: any
+  ) => {
+    const key = JSON.stringify([fieldId, projectId ?? null, groupBy, filters]);
+    let grouped = groupedValues.get(key);
+    if (!grouped) {
+      grouped = (async () => {
+        const [results, options] = await Promise.all([
+          db.testRunResults.findMany({
+            where: {
+              ...manualResultWhere(projectId, isProjectSpecific, filters),
+              resultFieldValues: { some: { fieldId } },
+            },
+            select: {
+              executedAt: true,
+              executedById: true,
+              statusId: true,
+              testRunId: true,
+              testRunCaseId: true,
+              testRun: {
+                select: {
+                  projectId: true,
+                  configId: true,
+                  milestoneId: true,
+                  ...runImpactSelectFor(groupBy),
+                },
+              },
+              ...caseSelectFor(groupBy),
+              resultFieldValues: {
+                where: { fieldId },
+                select: { value: true },
+              },
+            },
+          }),
+          folderGroupingOptions(
+            db,
+            projectId,
+            isProjectSpecific,
+            groupBy,
+            filters
+          ),
+        ]);
+        return groupResults(
+          tagManualResultRows(results),
+          groupBy,
+          {
+            create: () => ({ values: [] as number[] }),
+            add: (acc: { values: number[] }, result: any) => {
+              for (const stored of result.resultFieldValues ?? []) {
+                const value = parseResultFieldNumber(stored.value);
+                if (value !== null) acc.values.push(value);
+              }
+            },
+            finalize: (acc: { values: number[] }) => ({
+              resultFieldValues: acc.values,
+            }),
+          },
+          options
+        );
+      })();
+      groupedValues.set(key, grouped);
+    }
+    return grouped;
+  };
+
+  const metric = (
+    field: { id: number; name: string },
+    figure: ResultFieldAggregate
+  ): ResultFieldMetric => {
+    const id = resultFieldMetricId(field.id, figure);
+    return {
+      id,
+      label: resultFieldMetricLabel(field.name, figure),
+      resultField: { id: field.id, name: field.name },
+      figure,
+      nullWhenAbsent: figure !== "count",
+      aggregate: async (db, projectId, groupBy, filters) => {
+        if (!groupBy || !Array.isArray(groupBy)) return [];
+        const groups = await valuesByGroup(
+          db,
+          field.id,
+          projectId,
+          groupBy,
+          filters
+        );
+        return (
+          groups
+            .map(({ resultFieldValues, ...dims }) => ({
+              ...dims,
+              [id]: summarizeResultFieldValues(
+                resultFieldValues as number[],
+                figure
+              ),
+            }))
+            // Results whose value is not a number form no figure.
+            .filter((row) =>
+              figure === "count" ? row[id] !== 0 : row[id] !== null
+            )
+        );
+      },
+    };
+  };
+
+  return {
+    /**
+     * Every figure of the number fields a result can be recorded with: the
+     * live fields of the project's templates, or of any template for a
+     * cross-project report.
+     */
+    list: async (
+      db: DbClient,
+      projectId: number | undefined
+    ): Promise<ResultFieldMetric[]> => {
+      const [fields, assigned] = await Promise.all([
+        numericFields(db),
+        db.templateResultAssignment.findMany({
+          where: {
+            resultField: {
+              isEnabled: true,
+              isDeleted: false,
+              type: { type: { in: [...NUMERIC_RESULT_FIELD_TYPES] } },
+            },
+            template: {
+              isDeleted: false,
+              ...(isProjectSpecific && projectId
+                ? { projects: { some: { projectId: Number(projectId) } } }
+                : {}),
+            },
+          },
+          select: { resultFieldId: true },
+          distinct: ["resultFieldId"],
+        }),
+      ]);
+      return assigned
+        .map((row: { resultFieldId: number }) => fields.get(row.resultFieldId))
+        .filter((field): field is NumericField & { name: string } => !!field)
+        .sort((a, b) => a.name.localeCompare(b.name) || a.id - b.id)
+        .flatMap((field) =>
+          RESULT_FIELD_AGGREGATES.map((figure) => metric(field, figure))
+        );
+    },
+
+    /**
+     * The metrics behind a run's ids, keyed by id. A field that was disabled
+     * or deleted since still resolves, so a saved report keeps its history;
+     * an id that names no number field is left out.
+     */
+    resolve: async (
+      db: DbClient,
+      metricIds: string[]
+    ): Promise<Record<string, ResultFieldMetric>> => {
+      const wanted = metricIds
+        .map((metricId) => parseResultFieldMetricId(metricId))
+        .filter((parsed) => parsed !== null);
+      if (wanted.length === 0) return {};
+      const fields = await numericFields(db);
+      const resolved: Record<string, ResultFieldMetric> = {};
+      for (const { fieldId, aggregate } of wanted) {
+        const field = fields.get(fieldId);
+        if (!field) continue;
+        const config = metric(field, aggregate);
+        resolved[config.id] = config;
+      }
+      return resolved;
     },
   };
 }

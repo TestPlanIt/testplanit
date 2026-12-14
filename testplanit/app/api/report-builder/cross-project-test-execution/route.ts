@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { handleReportGET, handleReportPOST } from "~/utils/reportApiUtils";
 import {
+  createResultFieldMetricSource,
   createTestExecutionDimensionRegistry,
   createTestExecutionMetricRegistry,
 } from "~/utils/reportUtils";
@@ -12,6 +13,7 @@ const config = {
   requiresAdmin: true,
   createDimensionRegistry: createTestExecutionDimensionRegistry,
   createMetricRegistry: createTestExecutionMetricRegistry,
+  createDynamicMetricSource: createResultFieldMetricSource,
 };
 
 async function reportGet(req: NextRequest) {

@@ -8703,6 +8703,12 @@
       "passRate": "## Pass Rate\nFraction of results in this group with a passing status.",
       "avgElapsed": "## Average Elapsed Time\nAverage elapsed time for results in this group.",
       "sumElapsed": "## Total Elapsed Time\nSum of elapsed time for results in this group.",
+      "resultFieldAvg": "## Average\nAverage of this result field over the results in this group that have a value. Automated results have no result fields and are not counted.",
+      "resultFieldMedian": "## Median\nMiddle value of this result field over the results in this group that have a value. Half of them are lower and half are higher.",
+      "resultFieldP90": "## 90th Percentile\nThe value that 90% of the results in this group are at or below, among the results that have a value in this result field.",
+      "resultFieldMin": "## Minimum\nLowest value of this result field among the results in this group.",
+      "resultFieldMax": "## Maximum\nHighest value of this result field among the results in this group.",
+      "resultFieldCount": "## Results with a Value\nNumber of results in this group that have a number in this result field. The field's other figures are calculated from these results.",
       "executionCount": "## Test Executions\nTotal number of test executions performed.",
       "testCaseCount": "## Test Cases Count\nTotal number of test cases in this group.",
       "testRunCount": "## Test Runs Count\nTotal number of test runs in this group.",
@@ -9785,6 +9791,14 @@
       "impactAnalysisCount": "Impact Analysis Count",
       "affectedCasesSelected": "Affected Cases Selected",
       "selectionPrecision": "Selection Precision (%)"
+    },
+    "resultFieldMetrics": {
+      "avg": "Avg. {field}",
+      "median": "Median {field}",
+      "p90": "P90 {field}",
+      "min": "Min. {field}",
+      "max": "Max. {field}",
+      "count": "{field} count"
     },
     "drillDown": {
       "title": "Detailed Records",

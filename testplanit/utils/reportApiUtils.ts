@@ -89,6 +89,25 @@ interface MetricConfig {
     dims?: string[]
   ) => Promise<Record<string, unknown>[] | unknown[]>;
   hidden?: boolean;
+  /** An absent value is null ("—"), never 0: averages, like rates. */
+  nullWhenAbsent?: boolean;
+  /** Set on a metric generated from a result field (see resultFieldMetrics). */
+  resultField?: { id: number; name: string };
+  figure?: string;
+}
+
+/**
+ * Metrics that are not a fixed list, such as those generated from result
+ * fields. One source is made per request.
+ */
+interface DynamicMetricSource {
+  /** What the metric picker offers besides the fixed registry. */
+  list: (
+    baseDb: Prisma,
+    projectId: number | undefined
+  ) => Promise<MetricConfig[]>;
+  /** The metrics behind a run's ids, keyed by id; unknown ids are left out. */
+  resolve: (baseDb: Prisma, metricIds: string[]) => Promise<MetricRegistry>;
 }
 
 // Report row type - dynamic object with dimension and metric values
@@ -105,7 +124,33 @@ interface ReportConfig {
   requiresAdmin?: boolean;
   createDimensionRegistry: (isProjectSpecific: boolean) => DimensionRegistry;
   createMetricRegistry: (isProjectSpecific: boolean) => MetricRegistry;
+  createDynamicMetricSource?: (
+    isProjectSpecific: boolean
+  ) => DynamicMetricSource;
 }
+
+/**
+ * The generated metrics of a run, echoed with the rows. A reader that has
+ * only the run (a shared or frozen report) can label a column from this even
+ * after the field left the metric picker.
+ */
+const generatedMetricsMeta = (metricConfigs: MetricConfig[]) => {
+  const generated = metricConfigs.filter((metric) => metric.resultField);
+  return generated.length > 0
+    ? {
+        generatedMetrics: generated.map((metric) => ({
+          id: metric.id,
+          label: metric.label,
+          resultField: metric.resultField,
+          figure: metric.figure,
+        })),
+      }
+    : {};
+};
+
+/** Whether a row with no value for the metric shows "—" and not 0. */
+const absentIsNull = (metric: MetricConfig) =>
+  RATE_METRIC_IDS.has(metric.id) || metric.nullWhenAbsent === true;
 
 /**
  * Authorization for every report endpoint (shared handlers, custom report
@@ -432,12 +477,26 @@ export async function handleReportGET(req: NextRequest, config: ReportConfig) {
       // Don't include values on initial metadata fetch to avoid expensive queries
     }));
 
-    const metrics = validMetrics
-      .filter((metric: MetricConfig) => !metric.hidden) // Filter out hidden metrics
-      .map((metric: MetricConfig) => ({
+    const dynamicMetrics = config.createDynamicMetricSource
+      ? await config
+          .createDynamicMetricSource(!config.requiresAdmin)
+          .list(baseDb, projectId)
+      : [];
+
+    const metrics = [
+      ...validMetrics
+        .filter((metric: MetricConfig) => !metric.hidden) // Filter out hidden metrics
+        .map((metric: MetricConfig) => ({
+          id: metric.id,
+          label: metric.label,
+        })),
+      ...dynamicMetrics.map((metric: MetricConfig) => ({
         id: metric.id,
         label: metric.label,
-      }));
+        resultField: metric.resultField,
+        figure: metric.figure,
+      })),
+    ];
 
     return Response.json({ dimensions, metrics });
   } catch (e: unknown) {
@@ -519,7 +578,18 @@ export async function handleReportPOST(req: NextRequest, config: ReportConfig) {
         ([, value]) => value !== undefined
       )
     );
-    const validMetricRegistry = metricRegistry;
+    // Generated metrics (result fields) are resolved from the ids of this
+    // run; an id that resolves to nothing fails validation below.
+    const dynamicMetricIds = mets.filter((m) => !(m in metricRegistry));
+    const validMetricRegistry: MetricRegistry =
+      config.createDynamicMetricSource && dynamicMetricIds.length > 0
+        ? {
+            ...metricRegistry,
+            ...(await config
+              .createDynamicMetricSource(!config.requiresAdmin)
+              .resolve(baseDb, dynamicMetricIds)),
+          }
+        : metricRegistry;
 
     // Validate dimensions
     for (const d of dims) {
@@ -840,7 +910,7 @@ async function handleCrossProjectAggregation({
         // every metric even when a metric has no data for it. Rates
         // initialize to null ("—" on screen): an absent rate is not 0%.
         metricConfigs.forEach((mc: MetricConfig) => {
-          row[mc.label] = RATE_METRIC_IDS.has(mc.id) ? null : 0;
+          row[mc.label] = absentIsNull(mc) ? null : 0;
         });
 
         resultMap.set(resultKey, row);
@@ -916,6 +986,7 @@ async function handleCrossProjectAggregation({
     // Echoed so the table, chart, CSV and shares label each date row by
     // the period it covers.
     ...(dimensions.includes("date") ? { dateGrouping } : {}),
+    ...generatedMetricsMeta(metricConfigs),
   });
 }
 
@@ -1126,7 +1197,7 @@ async function handleProjectSpecificAggregation({
         // every metric even when a metric has no data for it. Rates
         // initialize to null ("—" on screen): an absent rate is not 0%.
         metricConfigs.forEach((mc: MetricConfig) => {
-          row[mc.label] = RATE_METRIC_IDS.has(mc.id) ? null : 0;
+          row[mc.label] = absentIsNull(mc) ? null : 0;
         });
 
         resultMap.set(resultKey, row);
@@ -1202,5 +1273,6 @@ async function handleProjectSpecificAggregation({
     // Echoed so the table, chart, CSV and shares label each date row by
     // the period it covers.
     ...(dimensions.includes("date") ? { dateGrouping } : {}),
+    ...generatedMetricsMeta(metricConfigs),
   });
 }

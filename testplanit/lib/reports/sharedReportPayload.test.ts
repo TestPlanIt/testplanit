@@ -144,6 +144,80 @@ describe("buildSharedReportPayload", () => {
     );
   });
 
+  it("carries a result field metric's field and figure for the viewer to label it", async () => {
+    const generated = {
+      id: "resultField_7_avg",
+      label: "Avg. Judge score",
+      resultField: { id: 7, name: "Judge score" },
+      figure: "avg",
+    };
+    mockFetch
+      .mockResolvedValueOnce(
+        respond({
+          dimensions: metadata.dimensions,
+          metrics: [...metadata.metrics, generated],
+        })
+      )
+      .mockResolvedValueOnce(respond({ results: [] }));
+
+    const result = await buildSharedReportPayload({
+      config: {
+        reportType: "test-execution",
+        dimensions: ["status"],
+        metrics: ["testResults", "resultField_7_avg"],
+      },
+      projectId: 1,
+      authHeaders: {},
+    });
+
+    expect(result.ok && result.payload.metrics).toEqual([
+      { value: "testResults", label: "Test Results Count" },
+      {
+        value: "resultField_7_avg",
+        label: "Avg. Judge score",
+        resultField: { id: 7, name: "Judge score" },
+        figure: "avg",
+      },
+    ]);
+  });
+
+  it("labels a result field metric from the run when its field left the metric list", async () => {
+    // The field was disabled after the report was shared: the metadata no
+    // longer lists it, the run still resolves it.
+    mockFetch.mockResolvedValueOnce(respond(metadata)).mockResolvedValueOnce(
+      respond({
+        results: [],
+        generatedMetrics: [
+          {
+            id: "resultField_7_avg",
+            label: "Avg. Judge score",
+            resultField: { id: 7, name: "Judge score" },
+            figure: "avg",
+          },
+        ],
+      })
+    );
+
+    const result = await buildSharedReportPayload({
+      config: {
+        reportType: "test-execution",
+        dimensions: ["status"],
+        metrics: ["resultField_7_avg"],
+      },
+      projectId: 1,
+      authHeaders: {},
+    });
+
+    expect(result.ok && result.payload.metrics).toEqual([
+      {
+        value: "resultField_7_avg",
+        label: "Avg. Judge score",
+        resultField: { id: 7, name: "Judge score" },
+        figure: "avg",
+      },
+    ]);
+  });
+
   it("uses the data rows and status breakdown of a pre-built report", async () => {
     const data = [{ id: 1 }, { id: 2 }];
     const statusBreakdown = [{ status: "Passed", count: 2 }];

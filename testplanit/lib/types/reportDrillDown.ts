@@ -39,6 +39,8 @@ export interface DrillDownContext {
   metricId: string;
   /** The label of the metric for display */
   metricLabel: string;
+  /** For a result field's figure: the field's name, heading its values. */
+  resultFieldName?: string;
   /** The numeric value that was clicked */
   metricValue: number;
   /** The type of report (e.g., 'test-execution', 'user-engagement') */

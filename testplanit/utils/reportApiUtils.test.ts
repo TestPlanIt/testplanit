@@ -41,6 +41,7 @@ import {
   authorizeReportRequest,
   cartesianProduct,
   filterRowsByDimensionValues,
+  handleReportGET,
   handleReportPOST,
 } from "./reportApiUtils";
 
@@ -484,6 +485,177 @@ describe("reportApiUtils", () => {
       expect(paged.json.results).toHaveLength(1);
       expect(paged.json.allResults).toHaveLength(3);
       expect(paged.json.totalCount).toBe(3);
+    });
+  });
+
+  describe("generated metrics (result fields)", () => {
+    // Two days of results. The score metric has a value on the first day
+    // only; the fixed metric counts both.
+    const countAggregate = vi.fn(async () => [
+      { executedAt: "2026-05-04T00:00:00.000Z", testResults: 3 },
+      { executedAt: "2026-05-05T00:00:00.000Z", testResults: 2 },
+    ]);
+    const generated = (figure: string, value: number) => ({
+      id: `resultField_7_${figure}`,
+      label: figure === "avg" ? "Avg. Judge score" : "Judge score count",
+      resultField: { id: 7, name: "Judge score" },
+      figure,
+      nullWhenAbsent: figure !== "count",
+      aggregate: vi.fn(async () => [
+        {
+          executedAt: "2026-05-04T00:00:00.000Z",
+          [`resultField_7_${figure}`]: value,
+        },
+      ]),
+    });
+    const list = vi.fn(async () => [generated("avg", 0.8)]);
+    const resolve = vi.fn(async (_db: unknown, ids: string[]) =>
+      Object.fromEntries(
+        ids
+          .filter((id) => id.startsWith("resultField_7_"))
+          .map((id) => [
+            id,
+            generated(id.split("_")[2], id.endsWith("avg") ? 0.8 : 2),
+          ])
+      )
+    );
+    const createDynamicMetricSource = vi.fn(() => ({ list, resolve }));
+    const config = {
+      reportType: "cross-project-test-execution",
+      requiresProjectId: false,
+      requiresAdmin: true,
+      createDimensionRegistry: () => ({
+        date: {
+          id: "date",
+          label: "Execution Date",
+          getValues: async () => [],
+          groupBy: "executedAt",
+          join: {},
+          display: (val: any) => val,
+        },
+      }),
+      createMetricRegistry: () => ({
+        testResults: {
+          id: "testResults",
+          label: "Test Results",
+          aggregate: countAggregate,
+        },
+      }),
+      createDynamicMetricSource,
+    } as any;
+
+    const request = (method: "GET" | "POST", body?: Record<string, unknown>) =>
+      new NextRequest(
+        "http://localhost/api/report-builder/cross-project-test-execution",
+        {
+          method,
+          headers: {
+            "content-type": "application/json",
+            "x-shared-report-bypass": internalReportBypassToken(),
+          },
+          ...(body ? { body: JSON.stringify(body) } : {}),
+        }
+      );
+    const post = async (
+      body: Record<string, unknown>,
+      withConfig: any = config
+    ) => {
+      const res = await handleReportPOST(request("POST", body), withConfig);
+      return { status: res.status, json: await res.json() };
+    };
+
+    beforeEach(() => {
+      list.mockClear();
+      resolve.mockClear();
+      createDynamicMetricSource.mockClear();
+      vi.mocked(reportRequestSchema.safeParse).mockReturnValue({
+        success: true,
+        data: {},
+      } as any);
+    });
+
+    it("lists them after the fixed metrics, with their field and figure", async () => {
+      const res = await handleReportGET(request("GET"), config);
+      const json = await res.json();
+      expect(json.metrics).toEqual([
+        { id: "testResults", label: "Test Results" },
+        {
+          id: "resultField_7_avg",
+          label: "Avg. Judge score",
+          resultField: { id: 7, name: "Judge score" },
+          figure: "avg",
+        },
+      ]);
+      // Listing reads through the cross-project flag of the report.
+      expect(createDynamicMetricSource).toHaveBeenCalledWith(false);
+    });
+
+    it("runs them beside a fixed metric: no value is null, a count is 0", async () => {
+      const { status, json } = await post({
+        dimensions: ["date"],
+        metrics: ["testResults", "resultField_7_avg", "resultField_7_count"],
+      });
+      expect(status).toBe(200);
+      // Only the ids the fixed registry does not know are resolved.
+      expect(resolve).toHaveBeenCalledWith(expect.anything(), [
+        "resultField_7_avg",
+        "resultField_7_count",
+      ]);
+      expect(json.results).toEqual([
+        {
+          date: { executedAt: "2026-05-04T00:00:00.000Z" },
+          "Test Results": 3,
+          "Avg. Judge score": 0.8,
+          "Judge score count": 2,
+        },
+        {
+          date: { executedAt: "2026-05-05T00:00:00.000Z" },
+          "Test Results": 2,
+          "Avg. Judge score": null,
+          "Judge score count": 0,
+        },
+      ]);
+    });
+
+    it("echoes the generated metrics of the run, for readers without the metric list", async () => {
+      const { json } = await post({
+        dimensions: ["date"],
+        metrics: ["testResults", "resultField_7_avg"],
+      });
+      expect(json.generatedMetrics).toEqual([
+        {
+          id: "resultField_7_avg",
+          label: "Avg. Judge score",
+          resultField: { id: 7, name: "Judge score" },
+          figure: "avg",
+        },
+      ]);
+
+      const fixedOnly = await post({
+        dimensions: ["date"],
+        metrics: ["testResults"],
+      });
+      expect(fixedOnly.json).not.toHaveProperty("generatedMetrics");
+      expect(resolve).toHaveBeenCalledTimes(1);
+    });
+
+    it("refuses an id that resolves to no field", async () => {
+      const { status, json } = await post({
+        dimensions: ["date"],
+        metrics: ["resultField_99_avg"],
+      });
+      expect(status).toBe(400);
+      expect(json.error).toBe("Unsupported metric: resultField_99_avg");
+    });
+
+    it("refuses a generated id on a report that has no such metrics", async () => {
+      const { createDynamicMetricSource: _none, ...fixedConfig } = config;
+      const { status, json } = await post(
+        { dimensions: ["date"], metrics: ["resultField_7_avg"] },
+        fixedConfig
+      );
+      expect(status).toBe(400);
+      expect(json.error).toBe("Unsupported metric: resultField_7_avg");
     });
   });
 });

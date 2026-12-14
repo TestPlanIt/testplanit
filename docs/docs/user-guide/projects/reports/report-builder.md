@@ -67,6 +67,7 @@ The Report Builder supports interactive drill-down on every metric cell. Click a
 - Pass Rate — see pass / fail breakdown with status distribution
 - Average Elapsed Time — view test executions with their durations
 - Total Elapsed Time — see all executions contributing to the total
+- A [result field's figures](#result-field-metrics) — view the results that have a value, each with its value
 - Impact Analysis Count — view the analyses in the group, with their trigger and the run each composed
 - Affected Cases Selected — the same analyses, whose pinned and affected counts make up the total
 - Selection Precision — the analyses whose composed runs were executed
@@ -104,6 +105,27 @@ With [Impact Analysis](../../impact.md) enabled, the Test Execution source offer
 ### Result Source Dimension
 
 Test Execution counts both results entered in the app and imported automated results (JUnit and the other formats [automated execution](../../automated-execution.md) collects). The **Result Source** dimension splits them: each execution groups under **Manual** or **Automated**, and the dimension's filter restricts a report to one source — for example, a manual-executions-per-month trend that leaves imported automated results out. Rows that are not executions, such as runs counted without results, fall into **None**.
+
+### Result Field Metrics
+
+The Test Execution source offers metrics for every **Number** and **Integer** [result field](../../templates-fields.md#result-fields), so a recorded number such as a score can be averaged, charted and trended. Each field adds six metrics, named after the field. For a field called Judge score:
+
+| Metric             | What it shows                                                                                                      |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| Avg. Judge score   | The mean of the field's values in the group                                                                        |
+| Median Judge score | The middle value: half of the values are lower and half are higher                                                 |
+| P90 Judge score    | The 90th percentile: the value that 90% of the values are at or below, interpolated between the two nearest values |
+| Min. Judge score   | The lowest value                                                                                                   |
+| Max. Judge score   | The highest value                                                                                                  |
+| Judge score count  | The number of results that have a number in the field; the other five are calculated from these results            |
+
+- A project's report lists the enabled fields of the templates assigned to the project. A cross-project report lists every enabled field that a template uses.
+- Every result in the date range that has a number in the field is counted, including each retest of a case. A value that is not a number is skipped.
+- Imported automated results have no result fields and are not counted.
+- A group in which no result has a value shows **—**, not 0. The chart draws nothing for that metric in the group and leaves it out of any average it shows; the group's other metrics are still drawn.
+- On a group row, the minimum, maximum and count are those of the rows beneath it. The average, median and percentile show **—**, because they cannot be derived from the rows beneath.
+- **Show total line** is not offered for a result field's average, median, percentile, minimum or maximum.
+- A field that is later disabled or deleted leaves the metric list. Saved and shared reports that use it keep showing its figures.
 
 ### Root Cause Dimension
 

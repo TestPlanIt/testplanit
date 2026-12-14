@@ -15,7 +15,8 @@ import {
 import { hasMessage, metricLabelKey } from "~/lib/constants/reportLabelKeys";
 import { toHumanReadable } from "~/utils/duration";
 import { getDateFnsLocale } from "~/utils/locales";
-import { metricUnit } from "~/utils/metricUnits";
+import { formatNumberMetric, metricUnit } from "~/utils/metricUnits";
+import { parseResultFieldMetricId } from "~/utils/resultFieldMetrics";
 import { getUserIdFromRow } from "~/utils/reportUtils";
 import { formatReportPeriod } from "~/utils/reportPeriodFormat";
 import type { DateGrouping } from "~/lib/reports/dateGrouping";
@@ -911,9 +912,18 @@ export function useReportColumns(
     metrics.forEach((metricId) => {
       // Get translated metric label
       // Some metric labels live on shared keys (see METRIC_LABEL_KEYS).
-      const metricLabel = hasMessage(t, metricLabelKey(metricId))
-        ? t(metricLabelKey(metricId) as any)
-        : tReportsMetrics(metricId as any) || metricId;
+      // Find the metric option to get the apiLabel
+      const metricOption = metricOptions?.find((m) => m.value === metricId);
+      const apiLabel = metricOption?.apiLabel;
+
+      // A result field metric has no message of its own: its label is built
+      // from the field's name when the options are loaded.
+      const resultFieldMetric = parseResultFieldMetricId(metricId);
+      const metricLabel = resultFieldMetric
+        ? (metricOption?.label ?? metricId)
+        : hasMessage(t, metricLabelKey(metricId))
+          ? t(metricLabelKey(metricId) as any)
+          : tReportsMetrics(metricId as any) || metricId;
 
       // Unit metadata wins; the id/label heuristics only classify metrics
       // that aren't in the units map (custom presets), so renaming a metric
@@ -947,6 +957,8 @@ export function useReportColumns(
           : metricId === "lastActiveDate" || metricLabel.includes("Date");
       // Currency has no label heuristic — only the units map classifies it.
       const isCurrencyMetric = unit === "currency";
+      // A plain number with decimals (a result field's figure).
+      const isNumberMetric = unit === "number";
       const formatCurrency = (amount: number) =>
         amount.toLocaleString(locale, {
           style: "currency",
@@ -959,10 +971,6 @@ export function useReportColumns(
 
       // Get help key for this metric using the helper function
       const helpKey = getMetricHelpKey(metricId);
-
-      // Find the metric option to get the apiLabel
-      const metricOption = metricOptions?.find((m) => m.value === metricId);
-      const apiLabel = metricOption?.apiLabel;
 
       // Map specific metric IDs to their labels used in the data
       // Use apiLabel if available, otherwise fall back to the hardcoded mapping
@@ -1007,6 +1015,29 @@ export function useReportColumns(
               const value = subRow.getValue(metricId);
               return sum + (typeof value === "number" ? value : 0);
             }, 0);
+
+            // A group's minimum and maximum follow from its rows. Its
+            // average, median and percentile do not (the rows rest on
+            // different numbers of results), so those show "—".
+            if (isNumberMetric) {
+              const values = subRows
+                .map((subRow: any) => subRow.getValue(metricId))
+                .filter((v: unknown): v is number => typeof v === "number");
+              const figure = resultFieldMetric?.aggregate;
+              const grouped =
+                values.length === 0
+                  ? null
+                  : figure === "min"
+                    ? Math.min(...values)
+                    : figure === "max"
+                      ? Math.max(...values)
+                      : null;
+              return (
+                <span className="inline-flex items-center rounded-full px-2 py-1 text-xs font-bold">
+                  {formatNumberMetric(grouped, locale)}
+                </span>
+              );
+            }
 
             // For percentages, average the sub-rows that have a rate; a
             // null rate means "no population", so it neither counts as 0%
@@ -1190,6 +1221,34 @@ export function useReportColumns(
                   onClick={isClickable ? handleClick : undefined}
                 >
                   {humanReadableDuration}
+                </span>
+              );
+            }
+
+            if (isNumberMetric) {
+              // Null means no result in the group has a value.
+              const hasValue = typeof value === "number";
+              const isClickable = onMetricClick && hasValue;
+              return (
+                <span
+                  className={`inline-flex items-center rounded-full px-2 py-1 text-xs font-medium ${
+                    isClickable
+                      ? "cursor-pointer text-primary hover:underline"
+                      : ""
+                  }`}
+                  onClick={
+                    isClickable
+                      ? () =>
+                          onMetricClick({
+                            metricId,
+                            metricLabel,
+                            metricValue: value as number,
+                            row: info.row.original,
+                          })
+                      : undefined
+                  }
+                >
+                  {formatNumberMetric(value, locale)}
                 </span>
               );
             }

@@ -104,3 +104,51 @@ describe("useDrillDownColumns milestoneCompletion status column", () => {
     expect(getByTestId("status-display").textContent).toBe("Passed");
   });
 });
+
+// A result field's figure drills into the results behind it. The list is the
+// one the elapsed-time metrics use, with the field's value first.
+describe("useDrillDownColumns result field metrics", () => {
+  const columns = (metricId: string) =>
+    renderHook(() => useDrillDownColumns({ metricId })).result.current as any[];
+
+  it("lists the value, then the case, run, tester and date", () => {
+    expect(columns("resultField_7_p90").map((c) => c.id)).toEqual([
+      "resultFieldValue",
+      "testCase",
+      "testRun",
+      "executedBy",
+      "executedAt",
+    ]);
+    // The elapsed-time list keeps its duration column.
+    expect(columns("avgElapsedTime")[0].id).toBe("elapsed");
+  });
+
+  it("heads the value column with the field's name", () => {
+    const header = (resultFieldName?: string) => {
+      const column = (
+        renderHook(() =>
+          useDrillDownColumns({
+            metricId: "resultField_7_avg",
+            resultFieldName,
+          })
+        ).result.current as any[]
+      )[0];
+      return render(<>{column.header()}</>).container.textContent;
+    };
+    expect(header("Judge score")).toBe("Judge score");
+    // A saved link from before the name was passed falls back to "Value".
+    expect(header()).toBe(header(undefined));
+    expect(header()).not.toBe("");
+  });
+
+  it("shows the value with its decimals", () => {
+    const column = columns("resultField_7_avg")[0];
+    const cell = (value: unknown) =>
+      render(<>{column.cell({ getValue: () => value })}</>).container
+        .textContent;
+    expect(column.accessorFn({ resultFieldValue: 0.9 })).toBe(0.9);
+    expect(cell(0.91234)).toBe("0.912");
+    expect(cell(0)).toBe("0");
+    expect(cell(undefined)).toBe("\u2014");
+  });
+});

@@ -18,6 +18,7 @@ import {
   SharedReportLoading,
 } from "./SharedReportLoading";
 import { useReportCsvExport } from "~/hooks/useReportCsvExport";
+import { localizeResultFieldMetricOption } from "~/utils/resultFieldMetrics";
 import { Link } from "~/lib/navigation";
 import { sortSharedReportRows } from "~/lib/reports/sortSharedReportRows";
 import { useRelativeDateRangeLabel } from "~/hooks/useRelativeDateRangeLabel";
@@ -53,6 +54,7 @@ export function StaticReportViewer({
   const [expanded, setExpanded] = useState<ExpandedState>({});
 
   const t = useTranslations("reports.sharedReport");
+  const tGlobal = useTranslations();
   const locale = useLocale();
 
   // Extract config from shareData
@@ -125,6 +127,16 @@ export function StaticReportViewer({
     []
   );
 
+  // A result field's metric arrives with its English label; show it in the
+  // viewer's language and keep the English one for reading the rows.
+  const displayMetrics = useMemo(
+    () =>
+      (reportData?.metrics ?? []).map((metric: any) =>
+        localizeResultFieldMetricOption(metric, tGlobal)
+      ),
+    [reportData?.metrics, tGlobal]
+  );
+
   // CSV export — the shared payload holds the full result set in memory.
   const { isExporting: isExportingCsv, exportCsv } = useReportCsvExport();
   const handleExportCsv = useCallback(() => {
@@ -133,12 +145,12 @@ export function StaticReportViewer({
       isCrossProject: config?.mode === "cross-project",
       getRows: () => reportData?.results ?? [],
       dimensions: reportData?.dimensions ?? [],
-      metrics: reportData?.metrics ?? [],
+      metrics: displayMetrics,
       projects: reportData?.projects ?? [],
       dateGrouping: reportData?.dateGrouping || config?.dateGrouping,
       projectId,
     });
-  }, [exportCsv, config, reportData, projectId]);
+  }, [exportCsv, config, reportData, displayMetrics, projectId]);
 
   const fetchReportData = useCallback(async () => {
     if (
@@ -322,7 +334,7 @@ export function StaticReportViewer({
           showChartTotals={config.includeTotals === true}
           reportType={config.reportType}
           dimensions={reportData.dimensions || []}
-          metrics={reportData.metrics || []}
+          metrics={displayMetrics}
           projectId={projectId}
           mode={config.mode}
           projects={reportData.projects || []}

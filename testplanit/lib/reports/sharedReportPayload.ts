@@ -209,12 +209,23 @@ export async function buildSharedReportPayload({
     });
 
     metricsWithLabels = config.metrics.map((metricId: string) => {
-      const metadataMetric = metadata.metrics.find(
-        (m: any) => m.id === metricId
-      );
+      // A metric generated from a result field leaves the metadata when its
+      // field is disabled or deleted; the run still names it.
+      const metadataMetric =
+        metadata.metrics.find((m: any) => m.id === metricId) ??
+        reportData.generatedMetrics?.find((m: any) => m.id === metricId);
       // ReportChart expects { value, label } format
       return metadataMetric
-        ? { value: metadataMetric.id, label: metadataMetric.label }
+        ? {
+            value: metadataMetric.id,
+            label: metadataMetric.label,
+            ...(metadataMetric.resultField && metadataMetric.figure
+              ? {
+                  resultField: metadataMetric.resultField,
+                  figure: metadataMetric.figure,
+                }
+              : {}),
+          }
         : { value: metricId, label: metricId };
     });
 

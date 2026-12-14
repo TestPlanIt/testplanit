@@ -11,6 +11,7 @@ import type {
   DrillDownRecord,
 } from "~/lib/types/reportDrillDown";
 import { toHumanReadable } from "~/utils/duration";
+import { isResultFieldMetricId } from "~/utils/resultFieldMetrics";
 import { apiFetch } from "~/lib/basePath";
 import { releaseDownloadUrl } from "~/utils/releaseDownloadUrl";
 
@@ -79,7 +80,11 @@ export function useDrillDownExport({
    * Transform records to CSV format based on metric type
    */
   const transformRecordsToCSV = useCallback(
-    (records: DrillDownRecord[], metricId: string): Record<string, any>[] => {
+    (
+      records: DrillDownRecord[],
+      metricId: string,
+      resultFieldName?: string
+    ): Record<string, any>[] => {
       // Test execution records
       if (metricId === "testResults" || metricId === "passRate") {
         return records.map((record: any) => ({
@@ -98,6 +103,23 @@ export function useDrillDownExport({
             record.testRun?.configuration?.name || "",
           [t("common.fields.notes")]: record.notes
             ? JSON.stringify(record.notes)
+            : "",
+        }));
+      }
+
+      // A result field's figures: the results behind them, with their value
+      if (isResultFieldMetricId(metricId)) {
+        return records.map((record: any) => ({
+          [resultFieldName ?? t("common.fields.value")]:
+            typeof record.resultFieldValue === "number"
+              ? record.resultFieldValue
+              : "",
+          [t("common.fields.testCases")]:
+            record.testRunCase?.repositoryCase?.name || "",
+          [t("common.fields.testRuns")]: record.testRun?.name || "",
+          [t("common.fields.executedBy")]: record.executedBy?.name || "",
+          [t("common.fields.date")]: record.executedAt
+            ? format(new Date(record.executedAt), "yyyy-MM-dd HH:mm:ss")
             : "",
         }));
       }
@@ -372,7 +394,11 @@ export function useDrillDownExport({
       const allRecords = await fetchAllRecords(context);
 
       // Transform to CSV format
-      const csvData = transformRecordsToCSV(allRecords, context.metricId);
+      const csvData = transformRecordsToCSV(
+        allRecords,
+        context.metricId,
+        context.resultFieldName
+      );
 
       // Generate CSV using papaparse
       const csvString = Papa.unparse(csvData, {

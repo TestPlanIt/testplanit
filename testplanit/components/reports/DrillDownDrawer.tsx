@@ -140,6 +140,7 @@ export function DrillDownDrawer({
   const columns = useDrillDownColumns({
     metricId: context?.metricId || "",
     reportType: context?.reportType,
+    resultFieldName: context?.resultFieldName,
   });
 
   // Export functionality

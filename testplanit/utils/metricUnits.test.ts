@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { METRIC_UNITS, metricUnit } from "./metricUnits";
+import { formatNumberMetric, METRIC_UNITS, metricUnit } from "./metricUnits";
 
 describe("metricUnits", () => {
   it("maps durations to seconds, rates to percent, dates to date", () => {
@@ -19,6 +19,26 @@ describe("metricUnits", () => {
 
   it("returns undefined for unmapped ids so heuristics can classify custom presets", () => {
     expect(metricUnit("someCustomMetric")).toBeUndefined();
+  });
+
+  it("takes a result field metric's unit from its figure", () => {
+    for (const figure of ["avg", "median", "p90", "min", "max"]) {
+      expect(metricUnit(`resultField_12_${figure}`)).toBe("number");
+    }
+    expect(metricUnit("resultField_12_count")).toBe("count");
+    expect(metricUnit("resultField_12_sum")).toBeUndefined();
+  });
+
+  it("formats a number metric with up to three decimals, and no value as a dash", () => {
+    expect(formatNumberMetric(0.74123, "en-US")).toBe("0.741");
+    expect(formatNumberMetric(12, "en-US")).toBe("12");
+    expect(formatNumberMetric(1234.5, "en-US")).toBe("1,234.5");
+    expect(formatNumberMetric(1234.5, "de-DE")).toBe("1.234,5");
+    expect(formatNumberMetric(0, "en-US")).toBe("0");
+    expect(formatNumberMetric(null, "en-US")).toBe("\u2014");
+    expect(formatNumberMetric(undefined, "en-US")).toBe("\u2014");
+    expect(formatNumberMetric(NaN, "en-US")).toBe("\u2014");
+    expect(formatNumberMetric("0.5", "en-US")).toBe("\u2014");
   });
 
   it("readiness count metrics stay counts even though their ids look status-like", () => {

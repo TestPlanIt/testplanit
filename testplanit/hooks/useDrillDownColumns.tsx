@@ -25,6 +25,8 @@ import { CaseDisplay } from "~/components/tables/CaseDisplay";
 import { CodeRepositoryName } from "~/components/CodeRepositoryName";
 import { TestRunNameDisplay } from "~/components/TestRunNameDisplay";
 import { WorkflowStateDisplay } from "~/components/WorkflowStateDisplay";
+import { formatNumberMetric } from "~/utils/metricUnits";
+import { isResultFieldMetricId } from "~/utils/resultFieldMetrics";
 import { Link } from "~/lib/navigation";
 
 interface UseDrillDownColumnsProps {
@@ -32,6 +34,8 @@ interface UseDrillDownColumnsProps {
   metricId: string;
   /** The report type, for metrics whose domain depends on the report */
   reportType?: string;
+  /** For a result field's figure: the field's name, heading its values. */
+  resultFieldName?: string;
 }
 
 /**
@@ -54,6 +58,7 @@ const READINESS_ISSUE_METRICS = new Set([
 export function useDrillDownColumns({
   metricId,
   reportType,
+  resultFieldName,
 }: UseDrillDownColumnsProps): ColumnDef<DrillDownRecord, any>[] {
   const tCommon = useTranslations("common");
   const tGlobal = useTranslations();
@@ -78,6 +83,7 @@ export function useDrillDownColumns({
       executedBy: tCommon("fields.executedBy"),
       date: tCommon("fields.date"),
       elapsed: tCommon("fields.elapsed"),
+      value: tCommon("fields.value"),
       configuration: tCommon("fields.configuration"),
       steps: tCommon("fields.steps"),
       priority: tCommon("fields.priority"),
@@ -494,26 +500,46 @@ export function useDrillDownColumns({
       ];
     }
 
-    // Average Elapsed Time metric columns
+    // Average Elapsed Time metric columns. A result field's figures list
+    // the same results, with the field's value in place of the duration.
+    const isResultFieldMetric = isResultFieldMetricId(metricId);
     if (
+      isResultFieldMetric ||
       metricId === "avgElapsed" ||
       metricId === "avgElapsedTime" ||
       metricId === "averageElapsed"
     ) {
       return [
-        columnHelper.accessor((row: any) => row.elapsed, {
-          id: "elapsed",
-          header: () => translations.elapsed,
-          cell: (info) => {
-            const value = info.getValue();
-            if (value === null || value === undefined) return <span>-</span>;
-            return <span>{toHumanReadable(value, { isSeconds: true })}</span>;
-          },
-          enableSorting: false,
-          size: 150,
-          minSize: 100,
-          maxSize: 200,
-        }),
+        isResultFieldMetric
+          ? columnHelper.accessor((row: any) => row.resultFieldValue, {
+              id: "resultFieldValue",
+              header: () => resultFieldName ?? translations.value,
+              cell: (info) => (
+                <span data-testid="drill-down-result-field-value">
+                  {formatNumberMetric(info.getValue(), locale)}
+                </span>
+              ),
+              enableSorting: false,
+              size: 150,
+              minSize: 100,
+              maxSize: 200,
+            })
+          : columnHelper.accessor((row: any) => row.elapsed, {
+              id: "elapsed",
+              header: () => translations.elapsed,
+              cell: (info) => {
+                const value = info.getValue();
+                if (value === null || value === undefined)
+                  return <span>-</span>;
+                return (
+                  <span>{toHumanReadable(value, { isSeconds: true })}</span>
+                );
+              },
+              enableSorting: false,
+              size: 150,
+              minSize: 100,
+              maxSize: 200,
+            }),
         columnHelper.accessor(
           (row: any) => row.testRunCase?.repositoryCase?.name,
           {
@@ -1745,7 +1771,9 @@ export function useDrillDownColumns({
   }, [
     metricId,
     reportType,
+    resultFieldName,
     translations,
+    locale,
     dateFnsLocale,
     columnHelper,
     tCommon,
