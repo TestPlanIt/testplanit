@@ -1,3 +1,13 @@
+## [1.3.0-beta.49](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.48...v1.3.0-beta.49) (2026-12-14)
+
+### Features
+
+* **reports:** report on number result fields ([9de0d4f](https://github.com/TestPlanIt/testplanit/commit/9de0d4fcb6cd518bf54b498296c4e0c170c72bb1))
+
+### Bug Fixes
+
+* **reports:** colour multi-metric bars by metric to match the legend ([d931010](https://github.com/TestPlanIt/testplanit/commit/d931010a730248ddd8d26612af7e669d29fa6550))
+
 ## [1.3.0-beta.48](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.47...v1.3.0-beta.48) (2026-12-13)
 
 ### Features
