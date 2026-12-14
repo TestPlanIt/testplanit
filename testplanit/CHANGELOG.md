@@ -1,3 +1,9 @@
+## [1.3.0-beta.50](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.49...v1.3.0-beta.50) (2026-12-14)
+
+### Features
+
+* **auth:** sign in with an LDAP directory ([#788](https://github.com/TestPlanIt/testplanit/issues/788)) ([41c31bc](https://github.com/TestPlanIt/testplanit/commit/41c31bc0ecf0256ee27d2fc4abea88db751d3a74))
+
 ## [1.3.0-beta.49](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.48...v1.3.0-beta.49) (2026-12-14)
 
 ### Features
