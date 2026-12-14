@@ -30,6 +30,7 @@ import {
   useTestRunExecutions,
   type TestRunExecutionRow,
 } from "~/hooks/useTestRunExecutions";
+import { useUrlParamWriter } from "~/hooks/useUrlParamWriter";
 import { useRunDependencyState } from "~/hooks/useRunDependencyState";
 import { RecordId } from "@/components/RecordId";
 import { ReviewStatusBanner } from "@/components/reviews/ReviewStatusBanner";
@@ -158,7 +159,7 @@ import { useProjectPermissions } from "~/hooks/useProjectPermissions";
 import { useTestRunCaseDetail } from "~/hooks/useTestRunCaseDetail";
 import { PaginationProvider } from "~/lib/contexts/PaginationContext";
 import { RunFailureClusters } from "@/components/triage/RunFailureClusters";
-import { Link, usePathname, useRouter } from "~/lib/navigation";
+import { Link, useRouter } from "~/lib/navigation";
 import { updateTestRunForecast } from "~/services/testRunService";
 import { IconName } from "~/types/globals";
 import { computeRetryMetrics } from "~/utils/automatedRunMetrics";
@@ -347,7 +348,11 @@ const AUTOMATED_WAKE_UP_COALESCE_MS = 3000;
 export default function TestRunPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const pathname = usePathname();
+  // The cases table writes `page`, `pageSize`, `columns` and `node` to the
+  // URL through this same writer. A write composed here from `searchParams`
+  // and sent with `router.replace` could be dropped by one of those landing
+  // in the same moment, or drop it.
+  const replaceUrlParams = useUrlParamWriter();
   const { projectId, runId } = useParams();
   const safeProjectId = projectId?.toString() || "";
   const numericProjectId = parseInt(safeProjectId, 10);
@@ -1276,9 +1281,7 @@ export default function TestRunPage() {
   const handleSheetOpenChange = (open: boolean) => {
     if (!open) {
       // If sheet is closing, remove the selection from URL
-      const params = new URLSearchParams(searchParams.toString());
-      clearSelectedRunCase(params);
-      router.replace(`${pathname}?${params.toString()}`);
+      replaceUrlParams(clearSelectedRunCase);
     }
     // Opening is handled by URL change triggered from TestCasesSection clicking a row
   };
@@ -1564,9 +1567,7 @@ export default function TestRunPage() {
       setSelectedLinks([]);
 
       await refetchTestRun();
-      const params = new URLSearchParams(searchParams);
-      params.delete("edit");
-      router.replace(`?${params.toString()}`);
+      replaceUrlParams((params) => params.delete("edit"));
     } catch (err: any) {
       console.error("Save error:", err);
       form.setError("root", {
@@ -1684,19 +1685,19 @@ export default function TestRunPage() {
     setValue("configurationGroupId", testRunData?.configurationGroupId ?? null);
     setConfigGroupStampTargetId(null);
     // Exit edit mode
-    const params = new URLSearchParams(searchParams.toString());
-    clearSelectedRunCase(params); // Also close sheet on cancel
-    params.delete("edit");
-    router.replace(`?${params.toString()}`);
+    replaceUrlParams((params) => {
+      clearSelectedRunCase(params); // Also close sheet on cancel
+      params.delete("edit");
+    });
   };
 
   // Handle edit mode toggle
   const handleEditClick = () => {
     // Enter edit mode and remove selectedCase parameter
-    const params = new URLSearchParams(searchParams);
-    params.set("edit", "true");
-    clearSelectedRunCase(params);
-    router.replace(`?${params.toString()}`);
+    replaceUrlParams((params) => {
+      params.set("edit", "true");
+      clearSelectedRunCase(params);
+    });
   };
 
   const handleSelect = (attachments: Attachments[], index: number) => {
@@ -3148,12 +3149,12 @@ export default function TestRunPage() {
                 onClose: () => handleSheetOpenChange(false),
                 onNextCase: (nextCaseId: number) => {
                   setIsTransitioning(true);
-                  const params = new URLSearchParams(searchParams.toString());
-                  params.set("selectedCase", nextCaseId.toString());
-                  // Stepping opens the next case from the top, not at its
-                  // result.
-                  params.delete(SHOW_RESULT_PARAM);
-                  router.replace(`${pathname}?${params.toString()}`);
+                  replaceUrlParams((params) => {
+                    params.set("selectedCase", nextCaseId.toString());
+                    // Stepping opens the next case from the top, not at its
+                    // result.
+                    params.delete(SHOW_RESULT_PARAM);
+                  });
                 },
                 isTransitioning,
                 showResult: parseShowResultParam(
@@ -3162,11 +3163,10 @@ export default function TestRunPage() {
                 showResultRef: parseShowResultRef(
                   searchParams.get(SHOW_RESULT_PARAM)
                 ),
-                onShowResult: () => {
-                  const params = new URLSearchParams(searchParams.toString());
-                  params.set(SHOW_RESULT_PARAM, "1");
-                  router.replace(`${pathname}?${params.toString()}`);
-                },
+                onShowResult: () =>
+                  replaceUrlParams((params) =>
+                    params.set(SHOW_RESULT_PARAM, "1")
+                  ),
                 testRunCasesData: pagedCases.map((tc) => ({
                   id: tc.id,
                   order: tc.order,
