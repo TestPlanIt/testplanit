@@ -8703,6 +8703,12 @@
       "passRate": "## Taxa de aprovação\nFração de resultados neste grupo com status de aprovação.",
       "avgElapsed": "## Tempo médio decorrido\nTempo médio decorrido para os resultados neste grupo.",
       "sumElapsed": "## Tempo Total Decorrido\nSoma do tempo decorrido para os resultados neste grupo.",
+      "resultFieldAvg": "## Média\nMédia deste campo de resultado nos resultados deste grupo que têm um valor. Os resultados automatizados não possuem campos de resultado e não são contados.",
+      "resultFieldMedian": "## Mediana\nValor intermediário deste campo de resultado nos resultados deste grupo que têm um valor. Metade deles é menor e metade é maior.",
+      "resultFieldP90": "## 90º Percentil\nO valor que 90% dos resultados neste grupo estão em ou abaixo, entre os resultados que possuem um valor neste campo de resultado.",
+      "resultFieldMin": "## Mínimo\nMenor valor deste campo de resultado entre os resultados neste grupo.",
+      "resultFieldMax": "## Máximo\nMaior valor deste campo de resultado entre os resultados neste grupo.",
+      "resultFieldCount": "## Resultados com um Valor\nNúmero de resultados neste grupo que possuem um número neste campo de resultado. As outras figuras do campo são calculadas a partir destes resultados.",
       "executionCount": "## Execuções de teste\nNúmero total de execuções de teste realizadas.",
       "testCaseCount": "## Contagem de casos de teste\nNúmero total de casos de teste neste grupo.",
       "testRunCount": "## Contagem de execuções de teste\nNúmero total de execuções de teste neste grupo.",
@@ -9785,6 +9791,14 @@
       "impactAnalysisCount": "Contagem de Análise de Impacto",
       "affectedCasesSelected": "Casos Afetados Selecionados",
       "selectionPrecision": "Precisão de Seleção (%)"
+    },
+    "resultFieldMetrics": {
+      "avg": "Média {field}",
+      "median": "Mediana {field}",
+      "p90": "P90 {field}",
+      "min": "Mín. {field}",
+      "max": "Máx. {field}",
+      "count": "Contagem de {field}"
     },
     "drillDown": {
       "title": "Registros detalhados",

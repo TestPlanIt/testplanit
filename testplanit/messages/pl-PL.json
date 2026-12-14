@@ -8703,6 +8703,12 @@
       "passRate": "## Wskaźnik zdawalności\nUłamek wyników w tej grupie ze statusem zdawalności.",
       "avgElapsed": "## Średni czas upłynięcia\nŚredni czas upłynięcia wyników w tej grupie.",
       "sumElapsed": "## Całkowity czas upłynięty\nSuma czasu upłyniętego dla wyników w tej grupie.",
+      "resultFieldAvg": "## Średnia\nŚrednia wartość tego pola wyniku dla wszystkich wyników w tej grupie posiadających wartość. Wyniki automatyczne nie mają pól wyniku i nie są liczone.",
+      "resultFieldMedian": "## Mediana\nWartość środkowa tego pola wyniku dla wszystkich wyników w tej grupie posiadających wartość. Połowa z nich ma wartości niższe, a połowa wyższe.",
+      "resultFieldP90": "## 90. percentyl\nWartość, poniżej lub na poziomie której znajduje się 90% wyników w tej grupie, spośród wyników posiadających wartość w tym polu wyniku.",
+      "resultFieldMin": "## Minimum\nNajniższa wartość tego pola wyniku spośród wszystkich wyników w tej grupie.",
+      "resultFieldMax": "## Maksimum\nNajwyższa wartość tego pola wyniku spośród wszystkich wyników w tej grupie.",
+      "resultFieldCount": "## Wyniki z wartością\nLiczba wyników w tej grupie posiadających liczbę w tym polu wyniku. Pozostałe wartości tego pola są obliczane na podstawie tych wyników.",
       "executionCount": "## Wykonania testów\nCałkowita liczba wykonanych wykonań testów.",
       "testCaseCount": "## Liczba przypadków testowych\nCałkowita liczba przypadków testowych w tej grupie.",
       "testRunCount": "## Liczba przebiegów testowych\nŁączna liczba przebiegów testowych w tej grupie.",
@@ -9785,6 +9791,14 @@
       "impactAnalysisCount": "Liczba analiz wpływu",
       "affectedCasesSelected": "Wybrane objęte przypadki",
       "selectionPrecision": "Precyzja wyboru (%)"
+    },
+    "resultFieldMetrics": {
+      "avg": "Śr. {field}",
+      "median": "Mediana {field}",
+      "p90": "P90 {field}",
+      "min": "Min. {field}",
+      "max": "Maks. {field}",
+      "count": "Liczba {field}"
     },
     "drillDown": {
       "title": "Szczegółowe zapisy",

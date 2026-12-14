@@ -8703,6 +8703,12 @@
       "passRate": "## 通過率\n此組結果中通過狀態的比例。",
       "avgElapsed": "## 平均耗時\n此組結果的平均耗時。",
       "sumElapsed": "## 總耗時\n此組結果的耗時總和。",
+      "resultFieldAvg": "## 平均值\n此組中具有值的結果之此結果欄位的平均值。自動化結果沒有結果欄位，不計入。",
+      "resultFieldMedian": "## 中位數\n此組中具有值的結果之此結果欄位的中間值。其中一半較低，一半較高。",
+      "resultFieldP90": "## 90 百分位數\n此組中 90% 的結果所達到或低於的值，在此結果欄位中具有值的結果中。",
+      "resultFieldMin": "## 最小值\n此組中結果之此結果欄位的最低值。",
+      "resultFieldMax": "## 最大值\n此組中結果之此結果欄位的最高值。",
+      "resultFieldCount": "## 具有值的結果\n此組中在此結果欄位中具有數字的結果數。該欄位的其他數字是從這些結果計算出來的。",
       "executionCount": "## 測試執行\n執行的測試總次數。",
       "testCaseCount": "## 測試案例計數\n此組中的測試案例總數。",
       "testRunCount": "## 測試運行次數\n此組的測試運行總數。",
@@ -9785,6 +9791,14 @@
       "impactAnalysisCount": "影響分析計數",
       "affectedCasesSelected": "已選取受影響的案例",
       "selectionPrecision": "選擇精度 (%)"
+    },
+    "resultFieldMetrics": {
+      "avg": "平均值 {field}",
+      "median": "中位數 {field}",
+      "p90": "P90 {field}",
+      "min": "最小值 {field}",
+      "max": "最大值 {field}",
+      "count": "{field} 計數"
     },
     "drillDown": {
       "title": "詳細記錄",

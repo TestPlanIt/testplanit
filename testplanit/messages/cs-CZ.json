@@ -8703,6 +8703,12 @@
       "passRate": "## Míra úspěšnosti\nPodíl výsledků v této skupině s úspěšným stavem.",
       "avgElapsed": "## Průměrný uplynulý čas\nPrůměrný uplynulý čas výsledků v této skupině.",
       "sumElapsed": "## Celkový uplynulý čas\nSoučet uplynulého času výsledků v této skupině.",
+      "resultFieldAvg": "## Průměr\nPrůměr tohoto pole výsledku přes výsledky v této skupině, které mají hodnotu. Automatizované výsledky nemají pole výsledků a nejsou počítány.",
+      "resultFieldMedian": "## Medián\nStřední hodnota tohoto pole výsledku přes výsledky v této skupině, které mají hodnotu. Polovina z nich je nižší a polovina vyšší.",
+      "resultFieldP90": "## 90. percentil\nHodnota, na které nebo pod níž se nachází 90 % výsledků v této skupině, mezi výsledky, které mají hodnotu v tomto poli výsledku.",
+      "resultFieldMin": "## Minimum\nNejnižší hodnota tohoto pole výsledku mezi výsledky v této skupině.",
+      "resultFieldMax": "## Maximum\nNejvyšší hodnota tohoto pole výsledku mezi výsledky v této skupině.",
+      "resultFieldCount": "## Výsledky s hodnotou\nPočet výsledků v této skupině, které mají číslo v tomto poli výsledku. Ostatní údaje pole se počítají z těchto výsledků.",
       "executionCount": "## Provedení testů\nCelkový počet provedených testů.",
       "testCaseCount": "## Počet testovacích případů\nCelkový počet testovacích případů v této skupině.",
       "testRunCount": "## Počet testovacích běhů\nCelkový počet testovacích běhů v této skupině.",
@@ -9785,6 +9791,14 @@
       "impactAnalysisCount": "Počet analýz dopadu",
       "affectedCasesSelected": "Vybrané ovlivněné případy",
       "selectionPrecision": "Přesnost výběru (%)"
+    },
+    "resultFieldMetrics": {
+      "avg": "Průměr {field}",
+      "median": "Medián {field}",
+      "p90": "P90 {field}",
+      "min": "Min. {field}",
+      "max": "Max. {field}",
+      "count": "Počet {field}"
     },
     "drillDown": {
       "title": "Podrobné záznamy",

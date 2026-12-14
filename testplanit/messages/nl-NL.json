@@ -8703,6 +8703,12 @@
       "passRate": "## Slagingspercentage\nFractie van de resultaten in deze groep met een geslaagde status.",
       "avgElapsed": "## Gemiddelde verstreken tijd\nGemiddelde verstreken tijd voor resultaten in deze groep.",
       "sumElapsed": "## Totale verstreken tijd\nSom van de verstreken tijd voor de resultaten in deze groep.",
+      "resultFieldAvg": "## Gemiddelde\nGemiddelde van dit resultatenveld over de resultaten in deze groep die een waarde hebben. Geautomatiseerde resultaten hebben geen resultatenvelden en worden niet meegeteld.",
+      "resultFieldMedian": "## Mediaan\nMiddelste waarde van dit resultatenveld over de resultaten in deze groep die een waarde hebben. De helft ervan is lager en de helft is hoger.",
+      "resultFieldP90": "## 90e percentiel\nDe waarde waarbij 90% van de resultaten in deze groep op of onder liggen, onder de resultaten die een waarde in dit resultatenveld hebben.",
+      "resultFieldMin": "## Minimum\nLaagste waarde van dit resultatenveld onder de resultaten in deze groep.",
+      "resultFieldMax": "## Maximum\nHoogste waarde van dit resultatenveld onder de resultaten in deze groep.",
+      "resultFieldCount": "## Resultaten met een waarde\nAantal resultaten in deze groep dat een getal in dit resultatenveld heeft. De overige cijfers van het veld worden berekend op basis van deze resultaten.",
       "executionCount": "## Testuitvoeringen\nTotaal aantal uitgevoerde testuitvoeringen.",
       "testCaseCount": "## Test Cases Count\nTotaal aantal testcases in deze groep.",
       "testRunCount": "## Test Runs Count\nTotaal aantal testruns in deze groep.",
@@ -9785,6 +9791,14 @@
       "impactAnalysisCount": "Aantal impactanalyses",
       "affectedCasesSelected": "Betreffende gevallen geselecteerd",
       "selectionPrecision": "Selectieprecisie (%)"
+    },
+    "resultFieldMetrics": {
+      "avg": "Gem. {field}",
+      "median": "Mediaan {field}",
+      "p90": "P90 {field}",
+      "min": "Min. {field}",
+      "max": "Max. {field}",
+      "count": "{field}-aantal"
     },
     "drillDown": {
       "title": "Gedetailleerde gegevens",

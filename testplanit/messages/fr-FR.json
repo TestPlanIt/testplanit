@@ -8703,6 +8703,12 @@
       "passRate": "## Taux de réussite\nFraction des résultats de ce groupe ayant un statut de réussite.",
       "avgElapsed": "## Temps moyen écoulé\nTemps moyen écoulé pour les résultats de ce groupe.",
       "sumElapsed": "## Temps total écoulé\nSomme des temps écoulés pour les résultats de ce groupe.",
+      "resultFieldAvg": "## Moyenne\nMoyenne de ce champ de résultat sur les résultats de ce groupe qui ont une valeur. Les résultats automatisés n'ont pas de champs de résultat et ne sont pas comptabilisés.",
+      "resultFieldMedian": "## Médiane\nValeur médiane de ce champ de résultat sur les résultats de ce groupe qui ont une valeur. La moitié d'entre eux sont inférieurs et la moitié sont supérieurs.",
+      "resultFieldP90": "## 90e percentile\nLa valeur que 90 % des résultats de ce groupe atteignent ou sont en dessous, parmi les résultats qui ont une valeur dans ce champ de résultat.",
+      "resultFieldMin": "## Minimum\nValeur la plus basse de ce champ de résultat parmi les résultats de ce groupe.",
+      "resultFieldMax": "## Maximum\nValeur la plus élevée de ce champ de résultat parmi les résultats de ce groupe.",
+      "resultFieldCount": "## Résultats avec une valeur\nNombre de résultats de ce groupe qui ont un nombre dans ce champ de résultat. Les autres chiffres du champ sont calculés à partir de ces résultats.",
       "executionCount": "## Exécutions de tests\nNombre total d'exécutions de tests effectuées.",
       "testCaseCount": "## Nombre de cas de test\nNombre total de cas de test dans ce groupe.",
       "testRunCount": "## Nombre d'exécutions de tests\nNombre total d'exécutions de tests dans ce groupe.",
@@ -9785,6 +9791,14 @@
       "impactAnalysisCount": "Nombre d'analyses d'impact",
       "affectedCasesSelected": "Cas affectés sélectionnés",
       "selectionPrecision": "Précision de la sélection (%)"
+    },
+    "resultFieldMetrics": {
+      "avg": "Moy. {field}",
+      "median": "Médiane {field}",
+      "p90": "P90 {field}",
+      "min": "Min. {field}",
+      "max": "Max. {field}",
+      "count": "Nombre de {field}"
     },
     "drillDown": {
       "title": "Archives détaillées",

@@ -8703,6 +8703,12 @@
       "passRate": "## Tasso di superamento\nFrazione di risultati in questo gruppo con stato di superamento.",
       "avgElapsed": "## Tempo medio trascorso\nTempo medio trascorso per i risultati in questo gruppo.",
       "sumElapsed": "## Tempo totale trascorso\nSomma del tempo trascorso per i risultati in questo gruppo.",
+      "resultFieldAvg": "## Media\nMedia di questo campo risultato sui risultati in questo gruppo che hanno un valore. I risultati automatizzati non hanno campi risultato e non vengono conteggiati.",
+      "resultFieldMedian": "## Mediana\nValore medio di questo campo risultato sui risultati in questo gruppo che hanno un valore. La metà di essi è inferiore e la metà è superiore.",
+      "resultFieldP90": "## 90º Percentile\nIl valore al di sotto o al quale si trova il 90% dei risultati in questo gruppo, tra i risultati che hanno un valore in questo campo risultato.",
+      "resultFieldMin": "## Minimo\nValore più basso di questo campo risultato tra i risultati in questo gruppo.",
+      "resultFieldMax": "## Massimo\nValore più alto di questo campo risultato tra i risultati in questo gruppo.",
+      "resultFieldCount": "## Risultati con un Valore\nNumero di risultati in questo gruppo che hanno un numero in questo campo risultato. Le altre cifre del campo vengono calcolate da questi risultati.",
       "executionCount": "## Esecuzioni test\nNumero totale di esecuzioni test eseguite.",
       "testCaseCount": "## Conteggio casi di test\nNumero totale di casi di test in questo gruppo.",
       "testRunCount": "## Numero di esecuzioni di test\nNumero totale di esecuzioni di test in questo gruppo.",
@@ -9785,6 +9791,14 @@
       "impactAnalysisCount": "Numero di analisi di impatto",
       "affectedCasesSelected": "Casi interessati selezionati",
       "selectionPrecision": "Precisione della selezione (%)"
+    },
+    "resultFieldMetrics": {
+      "avg": "Media {field}",
+      "median": "Mediana {field}",
+      "p90": "P90 {field}",
+      "min": "Min. {field}",
+      "max": "Max. {field}",
+      "count": "Conteggio {field}"
     },
     "drillDown": {
       "title": "Registri dettagliati",

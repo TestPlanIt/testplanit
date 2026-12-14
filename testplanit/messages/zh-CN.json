@@ -8703,6 +8703,12 @@
       "passRate": "## 通过率\n此组结果中通过状态的比例。",
       "avgElapsed": "## 平均耗时\n此组结果的平均耗时。",
       "sumElapsed": "## 总耗时\n此组结果的耗时总和。",
+      "resultFieldAvg": "## 平均值\n此组中具有值的结果的该结果字段的平均值。自动化结果没有结果字段，不计入统计。",
+      "resultFieldMedian": "## 中位数\n此组中具有值的结果的该结果字段的中间值。其中一半低于中位数，一半高于中位数。",
+      "resultFieldP90": "## 第90百分位数\n此组中结果的该结果字段的值，使得该组中90%的结果在此值或以下。",
+      "resultFieldMin": "## 最小值\n此组中结果的该结果字段的最低值。",
+      "resultFieldMax": "## 最大值\n此组中结果的该结果字段的最高值。",
+      "resultFieldCount": "## 具有值的结果\n此组中在此结果字段中具有数字的结果数。该字段的其他数据由这些结果计算得出。",
       "executionCount": "## 测试执行\n已执行的测试总次数。",
       "testCaseCount": "## 测试用例计数\n此组中的测试用例总数。",
       "testRunCount": "## 测试执行次数\n此组中的测试执行总数。",
@@ -9785,6 +9791,14 @@
       "impactAnalysisCount": "影响分析数",
       "affectedCasesSelected": "选定的受影响案例",
       "selectionPrecision": "选择精度 (%)"
+    },
+    "resultFieldMetrics": {
+      "avg": "平均 {field}",
+      "median": "中位数 {field}",
+      "p90": "P90 {field}",
+      "min": "最小值 {field}",
+      "max": "最大值 {field}",
+      "count": "{field} 数量"
     },
     "drillDown": {
       "title": "详细记录",

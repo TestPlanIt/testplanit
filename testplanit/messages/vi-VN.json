@@ -8703,6 +8703,12 @@
       "passRate": "## Tỷ lệ đậu\nTỷ lệ kết quả trong nhóm này đạt trạng thái đậu.",
       "avgElapsed": "## Thời gian trung bình đã trôi qua\nThời gian trung bình đã trôi qua cho các kết quả trong nhóm này.",
       "sumElapsed": "## Tổng thời gian đã trôi qua\nTổng thời gian đã trôi qua cho các kết quả trong nhóm này.",
+      "resultFieldAvg": "## Trung bình\nTrung bình của trường kết quả này trên các kết quả trong nhóm này có giá trị. Kết quả tự động không có trường kết quả và không được tính.",
+      "resultFieldMedian": "## Trung vị\nGiá trị ở giữa của trường kết quả này trên các kết quả trong nhóm này có giá trị. Nửa trong số chúng thấp hơn và nửa cao hơn.",
+      "resultFieldP90": "## Phần trăm thứ 90\nGiá trị mà 90% các kết quả trong nhóm này bằng hoặc thấp hơn, trong số các kết quả có giá trị trong trường kết quả này.",
+      "resultFieldMin": "## Giá trị tối thiểu\nGiá trị thấp nhất của trường kết quả này trong các kết quả của nhóm này.",
+      "resultFieldMax": "## Giá trị tối đa\nGiá trị cao nhất của trường kết quả này trong các kết quả của nhóm này.",
+      "resultFieldCount": "## Kết quả có giá trị\nSố lượng kết quả trong nhóm này có số trong trường kết quả này. Các hình vẽ khác của trường được tính từ các kết quả này.",
       "executionCount": "## Số lần thực thi kiểm thử\nTổng số lần thực thi kiểm thử đã thực hiện.",
       "testCaseCount": "## Số lượng trường hợp kiểm thử\nTổng số trường hợp kiểm thử trong nhóm này.",
       "testRunCount": "## Số lần chạy thử nghiệm\nTổng số lần chạy thử nghiệm trong nhóm này.",
@@ -9785,6 +9791,14 @@
       "impactAnalysisCount": "Số Phân tích Tác động",
       "affectedCasesSelected": "Trường hợp Bị ảnh hưởng Được chọn",
       "selectionPrecision": "Độ chính xác Lựa chọn (%)"
+    },
+    "resultFieldMetrics": {
+      "avg": "Trung bình {field}",
+      "median": "Trung vị {field}",
+      "p90": "P90 {field}",
+      "min": "Tối thiểu {field}",
+      "max": "Tối đa {field}",
+      "count": "Số lượng {field}"
     },
     "drillDown": {
       "title": "Hồ sơ chi tiết",

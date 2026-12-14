@@ -8703,6 +8703,12 @@
       "passRate": "## Bestehensquote\nAnteil der Ergebnisse in dieser Gruppe mit Bestehensstatus.",
       "avgElapsed": "## Durchschnittliche verstrichene Zeit\nDurchschnittliche verstrichene Zeit für Ergebnisse in dieser Gruppe.",
       "sumElapsed": "## Gesamte verstrichene Zeit\nSumme der verstrichenen Zeit für Ergebnisse in dieser Gruppe.",
+      "resultFieldAvg": "## Durchschnitt\nDurchschnitt dieses Ergebnisfelds über die Ergebnisse in dieser Gruppe, die einen Wert haben. Automatisierte Ergebnisse haben keine Ergebnisfelder und werden nicht gezählt.",
+      "resultFieldMedian": "## Median\nMittelwert dieses Ergebnisfelds über die Ergebnisse in dieser Gruppe, die einen Wert haben. Die Hälfte liegt darunter und die Hälfte liegt darüber.",
+      "resultFieldP90": "## 90. Perzentil\nDer Wert, bei dem 90% der Ergebnisse in dieser Gruppe auf oder darunter liegen, unter den Ergebnissen, die einen Wert in diesem Ergebnisfeld haben.",
+      "resultFieldMin": "## Minimum\nNiedrigster Wert dieses Ergebnisfelds unter den Ergebnissen in dieser Gruppe.",
+      "resultFieldMax": "## Maximum\nHöchster Wert dieses Ergebnisfelds unter den Ergebnissen in dieser Gruppe.",
+      "resultFieldCount": "## Ergebnisse mit einem Wert\nAnzahl der Ergebnisse in dieser Gruppe, die eine Zahl in diesem Ergebnisfeld haben. Die anderen Werte des Felds werden aus diesen Ergebnissen berechnet.",
       "executionCount": "## Testausführungen\nGesamtzahl der durchgeführten Testausführungen.",
       "testCaseCount": "## Anzahl der Testfälle\nGesamtzahl der Testfälle in dieser Gruppe.",
       "testRunCount": "## Anzahl der Testläufe\nGesamtzahl der Testläufe in dieser Gruppe.",
@@ -9785,6 +9791,14 @@
       "impactAnalysisCount": "Impact-Analyse-Anzahl",
       "affectedCasesSelected": "Betroffene Fälle ausgewählt",
       "selectionPrecision": "Auswahlgenauigkeit (%)"
+    },
+    "resultFieldMetrics": {
+      "avg": "Durchschn. {field}",
+      "median": "Median {field}",
+      "p90": "P90 {field}",
+      "min": "Min. {field}",
+      "max": "Max. {field}",
+      "count": "{field}-Anzahl"
     },
     "drillDown": {
       "title": "Detaillierte Aufzeichnungen",

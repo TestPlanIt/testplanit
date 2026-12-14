@@ -8703,6 +8703,12 @@
       "passRate": "## Tasa de paso\nFracción de resultados en este grupo con un estado pasando.",
       "avgElapsed": "## Tiempo promedio transcurrido\nTiempo promedio transcurrido para los resultados de este grupo.",
       "sumElapsed": "## Tiempo total transcurrido\nSuma del tiempo transcurrido para obtener resultados en este grupo.",
+      "resultFieldAvg": "## Promedio\nPromedio de este campo de resultado en los resultados de este grupo que tienen un valor. Los resultados automatizados no tienen campos de resultado y no se cuentan.",
+      "resultFieldMedian": "## Mediana\nValor medio de este campo de resultado en los resultados de este grupo que tienen un valor. La mitad de ellos son menores y la mitad son mayores.",
+      "resultFieldP90": "## Percentil 90\nEl valor que el 90 % de los resultados de este grupo están en o por debajo, entre los resultados que tienen un valor en este campo de resultado.",
+      "resultFieldMin": "## Mínimo\nValor más bajo de este campo de resultado entre los resultados de este grupo.",
+      "resultFieldMax": "## Máximo\nValor más alto de este campo de resultado entre los resultados de este grupo.",
+      "resultFieldCount": "## Resultados con un valor\nNúmero de resultados en este grupo que tienen un número en este campo de resultado. Las otras cifras del campo se calculan a partir de estos resultados.",
       "executionCount": "## Ejecuciones de prueba\nNúmero total de ejecuciones de pruebas realizadas.",
       "testCaseCount": "## Los casos de prueba cuentan\nNúmero total de casos de prueba en este grupo.",
       "testRunCount": "## Cuenta de Ejecuciones de Prueba\nNúmero total de ejecuciones de prueba en este grupo.",
@@ -9785,6 +9791,14 @@
       "impactAnalysisCount": "Número de análisis de impacto",
       "affectedCasesSelected": "Casos afectados seleccionados",
       "selectionPrecision": "Precisión de selección (%)"
+    },
+    "resultFieldMetrics": {
+      "avg": "Prom. {field}",
+      "median": "Mediana {field}",
+      "p90": "P90 {field}",
+      "min": "Mín. {field}",
+      "max": "Máx. {field}",
+      "count": "Cantidad de {field}"
     },
     "drillDown": {
       "title": "Registros detallados",

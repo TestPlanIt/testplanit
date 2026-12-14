@@ -8703,6 +8703,12 @@
       "passRate": "## Geçme Oranı\nBu gruptaki sonuçların geçme durumuna sahip olanlarının oranı.",
       "avgElapsed": "## Ortalama Geçen Süre\nBu gruptaki sonuçlar için ortalama geçen süre.",
       "sumElapsed": "## Toplam Geçen Süre\nBu gruptaki sonuçlar için geçen sürelerin toplamı.",
+      "resultFieldAvg": "## Ortalama\nBu sonuç alanının, değeri olan bu gruptaki sonuçlar üzerindeki ortalaması. Otomatik sonuçların hiç sonuç alanı yoktur ve sayılmaz.",
+      "resultFieldMedian": "## Medyan\nBu sonuç alanının, değeri olan bu gruptaki sonuçlar üzerindeki orta değeri. Bunların yarısı daha düşük ve yarısı daha yüksektir.",
+      "resultFieldP90": "## 90. Yüzdelik\nBu gruptaki sonuçların %90'ının bu sonuç alanında bir değeri olan sonuçlar arasında eşit veya altında olduğu değer.",
+      "resultFieldMin": "## Minimum\nBu gruptaki sonuçlar arasında bu sonuç alanının en düşük değeri.",
+      "resultFieldMax": "## Maksimum\nBu gruptaki sonuçlar arasında bu sonuç alanının en yüksek değeri.",
+      "resultFieldCount": "## Değeri Olan Sonuçlar\nBu gruptaki bu sonuç alanında bir sayı bulunan sonuç sayısı. Alanın diğer rakamları bu sonuçlardan hesaplanır.",
       "executionCount": "## Test Çalıştırmaları\nGerçekleştirilen toplam test çalıştırma sayısı.",
       "testCaseCount": "## Test Vakaları Sayısı\nBu gruptaki toplam test vakası sayısı.",
       "testRunCount": "## Test Çalıştırma Sayısı\nBu gruptaki toplam test çalıştırma sayısı.",
@@ -9785,6 +9791,14 @@
       "impactAnalysisCount": "Etki Analizi Sayısı",
       "affectedCasesSelected": "Seçilen Etkilenen Senaryolar",
       "selectionPrecision": "Seçim Hassasiyeti (%)"
+    },
+    "resultFieldMetrics": {
+      "avg": "Ort. {field}",
+      "median": "Medyan {field}",
+      "p90": "P90 {field}",
+      "min": "En Az {field}",
+      "max": "En Fazla {field}",
+      "count": "{field} sayısı"
     },
     "drillDown": {
       "title": "Ayrıntılı Kayıtlar",
