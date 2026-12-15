@@ -194,6 +194,39 @@ describe("MultiAsyncCombobox selection toolbar", () => {
     ).not.toBeInTheDocument();
   });
 
+  it.each([
+    ["clicking a row", (row: HTMLElement) => fireEvent.click(row)],
+    [
+      "pressing Enter",
+      (_row: HTMLElement, input: HTMLElement) =>
+        fireEvent.keyDown(input, { key: "Enter" }),
+    ],
+  ])(
+    "returns to the search box with its text selected after %s",
+    async (_name, pick) => {
+      const onValueChange = vi.fn();
+      renderCombobox({ onValueChange });
+
+      fireEvent.click(screen.getByRole("combobox"));
+      const input =
+        await screen.findByPlaceholderText<HTMLInputElement>("Search");
+      fireEvent.change(input, { target: { value: "item" } });
+      input.setSelectionRange(4, 4);
+      const row = await screen.findByRole("option", { name: "Item 1" });
+      await waitFor(() => expect(row).toHaveAttribute("aria-selected", "true"));
+      // A real click moves focus off the input; fireEvent does not.
+      if (_name === "clicking a row") input.blur();
+
+      pick(row, input);
+
+      expect(onValueChange).toHaveBeenCalledWith([{ id: 1, label: "Item 1" }]);
+      expect(input).toHaveFocus();
+      expect(input).toHaveValue("item");
+      expect([input.selectionStart, input.selectionEnd]).toEqual([0, 4]);
+      expect(screen.getByText("Item 2")).toBeInTheDocument();
+    }
+  );
+
   it("appends further pages as the sentinel comes into view", async () => {
     const all = makeOptions(25);
     renderCombobox({

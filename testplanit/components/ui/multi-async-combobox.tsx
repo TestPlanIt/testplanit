@@ -90,6 +90,7 @@ export function MultiAsyncCombobox<T>({
   const tCommon = useTranslations("common");
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const [width, setWidth] = useState<number>(200);
 
   const {
@@ -161,6 +162,11 @@ export function MultiAsyncCombobox<T>({
     } else {
       onValueChange([...value, option]);
     }
+    // Clicking a row takes focus off the search box. Return it with the text
+    // selected: typing starts the next search, while the current matches stay
+    // listed for picking several.
+    searchInputRef.current?.focus();
+    searchInputRef.current?.select();
   };
 
   const removeOption = (option: T, e: React.MouseEvent) => {
@@ -314,6 +320,7 @@ export function MultiAsyncCombobox<T>({
       >
         <Command className="min-h-0 w-full flex-1" shouldFilter={false}>
           <CommandInput
+            ref={searchInputRef}
             placeholder={placeholder || tCommon("search")}
             value={search}
             onValueChange={setSearch}
