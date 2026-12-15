@@ -1,3 +1,9 @@
+## [1.3.0-beta.52](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.51...v1.3.0-beta.52) (2026-12-15)
+
+### Bug Fixes
+
+* **issues:** recognize a GitLab issue under its work item URL when reconnecting ([#850](https://github.com/TestPlanIt/testplanit/issues/850)) ([3094e48](https://github.com/TestPlanIt/testplanit/commit/3094e488fc6e3e66068c106f6b0a78c2f5cca424))
+
 ## [1.3.0-beta.51](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.50...v1.3.0-beta.51) (2026-12-14)
 
 ### Bug Fixes
