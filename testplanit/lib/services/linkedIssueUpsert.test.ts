@@ -190,6 +190,7 @@ function makeReconnectDb(candidate: unknown, updateCount = 1) {
 }
 
 const URL_12 = "https://gitlab.example.com/group/app/-/issues/12";
+const WORK_ITEM_URL_12 = "https://gitlab.example.com/group/app/-/work_items/12";
 
 describe("reconnectUnlinkedIssue", () => {
   it("attaches the record with no integration that holds the same URL and id", async () => {
@@ -206,7 +207,7 @@ describe("reconnectUnlinkedIssue", () => {
     expect(db.issue.findFirst).toHaveBeenCalledWith({
       where: {
         integrationId: null,
-        externalUrl: URL_12,
+        externalUrl: { in: [URL_12, WORK_ITEM_URL_12] },
         OR: [
           { externalId: { in: ["12", "group/app#12"] } },
           { externalKey: { in: ["12", "group/app#12"] } },
@@ -242,6 +243,36 @@ describe("reconnectUnlinkedIssue", () => {
     expect(db.issue.updateMany).toHaveBeenCalledWith({
       where: { id: 41, integrationId: null },
       data: { integrationId: 9, externalId: "group/app#12" },
+    });
+  });
+
+  it("finds a record stored under GitLab's issue address from its work item address", async () => {
+    const db = makeReconnectDb({ id: 42 });
+
+    const id = await reconnectUnlinkedIssue(db, {
+      integrationId: 9,
+      externalId: "group/app#12",
+      externalUrl: WORK_ITEM_URL_12,
+    });
+
+    expect(id).toBe(42);
+    expect(db.issue.findFirst.mock.calls[0][0].where.externalUrl).toEqual({
+      in: [WORK_ITEM_URL_12, URL_12],
+    });
+  });
+
+  it("looks for the one address of a tracker that has a single form", async () => {
+    const db = makeReconnectDb(null);
+    const url = "https://github.com/owner/repo/issues/12";
+
+    await reconnectUnlinkedIssue(db, {
+      integrationId: 9,
+      externalId: "owner/repo#12",
+      externalUrl: url,
+    });
+
+    expect(db.issue.findFirst.mock.calls[0][0].where.externalUrl).toEqual({
+      in: [url],
     });
   });
 

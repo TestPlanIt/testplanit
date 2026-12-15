@@ -681,7 +681,7 @@ Limitations:
 
 - **Project settings are not restored.** Link the external projects again and set up milestone sync, requirement sync and result comments again in **Project Settings → Issue Integrations**.
 - **Tracker values replace local edits.** A reconnected requirement or milestone follows the tracker again. Its title, description, status, priority and parent (for a milestone: name, dates and state) are overwritten with the tracker's values, including edits made while it had no integration. A requirement that was [detached](projects/requirements.md#provenance-manual-synced-and-detached) keeps its local content.
-- **An issue is recognized by its tracker URL.** If the URL changed after the integration was deleted (the tracker project or repository was renamed or moved, or the tracker has a new address), the issue is not recognized and importing it creates a new record.
+- **An issue is recognized by its tracker URL.** If the URL changed after the integration was deleted (the tracker project or repository was renamed or moved, or the tracker has a new address), the issue is not recognized and importing it creates a new record. GitLab's two addresses of an issue, `/-/issues/<number>` and `/-/work_items/<number>`, count as the same URL.
 - **The background check only reconnects issues the integration can read.** An issue the new credentials cannot read stays without an integration until it is imported or linked again.
 - **Existing duplicates are not merged.** If the new integration already has its own record of a tracker issue, the older record stays without an integration.
 - **Simple URL integrations are not reconnected.** Their issues store an ID only, with no tracker URL to recognize them by.

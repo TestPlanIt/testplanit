@@ -3790,7 +3790,9 @@ describe("ZenStack chokepoint reconnects an unlinked issue before an upsert", ()
     const where = issue.findFirst.mock.calls[0][0].where;
     expect(where).toMatchObject({
       integrationId: null,
-      externalUrl: URL_12,
+      externalUrl: {
+        in: [URL_12, "https://gitlab.example.com/group/app/-/work_items/12"],
+      },
       projectVisibility: { some: { projectId: 3 } },
     });
     expect(issue.updateMany).toHaveBeenCalledWith({

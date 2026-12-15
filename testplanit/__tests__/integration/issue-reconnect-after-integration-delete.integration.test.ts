@@ -14,6 +14,8 @@
 //   - the background check queued when an integration is assigned
 //   - the milestone import
 // and that a different tracker issue with the same number is NOT taken for it.
+// GitLab's two addresses of one issue (`/-/issues/N` and `/-/work_items/N`)
+// count as the same issue on the import path and in the background check.
 //
 // Run (never against the default .env DATABASE_URL):
 //   cd testplanit && DATABASE_URL=<scratch tpi_* URL> RUN_DB_INTEGRATION=1 \
@@ -46,6 +48,11 @@ const OTHER_TRACKER = `https://${STAMP}.other.example.com`;
 
 function issueUrl(repo: string, number: number | string) {
   return `${TRACKER}/${STAMP}/${repo}/-/issues/${number}`;
+}
+
+/** The other address GitLab serves the same issue at. */
+function workItemUrl(repo: string, number: number | string) {
+  return `${TRACKER}/${STAMP}/${repo}/-/work_items/${number}`;
 }
 
 /** What a tracker that numbers issues per repository returns for an issue. */
@@ -249,6 +256,37 @@ describeIntegration(
           externalId: `${STAMP}/app#12`,
           title: "as the tracker has it now",
           projectId: projectAId,
+        }),
+      ]);
+    });
+
+    it("re-importing a GitLab issue under its work item address reconnects the record stored under its issue address", async () => {
+      const first = await createIntegration("work-item-1");
+      const original = await importIssue(
+        first,
+        projectAId,
+        trackerIssue("app", 13)
+      );
+      await deleteIntegration(first);
+
+      const second = await createIntegration("work-item-2");
+      const again = await importIssue(
+        second,
+        projectAId,
+        trackerIssue("app", 13, {
+          title: "after the GitLab upgrade",
+          url: workItemUrl("app", 13),
+        })
+      );
+
+      expect(again).toMatchObject({ id: original.id, created: false });
+      expect(await recordsFor(issueUrl("app", 13))).toEqual([]);
+      expect(await recordsFor(workItemUrl("app", 13))).toEqual([
+        expect.objectContaining({
+          id: original.id,
+          integrationId: second,
+          externalId: `${STAMP}/app#13`,
+          title: "after the GitLab upgrade",
         }),
       ]);
     });
@@ -477,6 +515,8 @@ describeIntegration(
       let matchIds: number[];
       let movedId: number;
       let duplicateOldId: number;
+      let issueAddressId: number;
+      let workItemAddressId: number;
       let otherTrackerIds: number[];
       let syncIssue: ReturnType<typeof vi.fn>;
 
@@ -495,6 +535,18 @@ describeIntegration(
         ).id;
         duplicateOldId = (
           await importIssue(first, projectAId, trackerIssue("app", 73))
+        ).id;
+        // Stored under one of GitLab's two addresses of an issue; the
+        // tracker answers under the other.
+        issueAddressId = (
+          await importIssue(first, projectAId, trackerIssue("app", 74))
+        ).id;
+        workItemAddressId = (
+          await importIssue(
+            first,
+            projectAId,
+            trackerIssue("app", 75, { url: workItemUrl("app", 75) })
+          )
         ).id;
         await deleteIntegration(first);
 
@@ -540,6 +592,15 @@ describeIntegration(
           if ([70, 71, 73].includes(number)) {
             return trackerIssue("app", number, { title: "refreshed" });
           }
+          if (number === 74) {
+            return trackerIssue("app", 74, {
+              title: "refreshed",
+              url: workItemUrl("app", 74),
+            });
+          }
+          if (number === 75) {
+            return trackerIssue("app", 75, { title: "refreshed" });
+          }
           throw new Error("404 Not Found");
         });
         const { integrationManager } =
@@ -567,7 +628,7 @@ describeIntegration(
           },
         });
         expect(count).toBe(expected);
-        expect(count).toBeGreaterThanOrEqual(4 + UNREADABLE);
+        expect(count).toBeGreaterThanOrEqual(6 + UNREADABLE);
       });
 
       it("reconnects what the tracker returns under the same URL and nothing else", async () => {
@@ -583,24 +644,50 @@ describeIntegration(
         );
 
         expect(result.errors).toEqual([]);
-        expect(result.reconnected).toBe(2);
+        expect(result.reconnected).toBe(4);
 
         const rows = await db.issue.findMany({
           where: {
             id: {
-              in: [...matchIds, movedId, duplicateOldId, ...otherTrackerIds],
+              in: [
+                ...matchIds,
+                movedId,
+                duplicateOldId,
+                issueAddressId,
+                workItemAddressId,
+                ...otherTrackerIds,
+              ],
             },
           },
-          select: { id: true, integrationId: true, title: true },
+          select: {
+            id: true,
+            integrationId: true,
+            title: true,
+            externalUrl: true,
+          },
         });
         const byId = new Map(rows.map((row) => [row.id, row]));
         for (const id of matchIds) {
-          expect(byId.get(id)).toEqual({
+          expect(byId.get(id)).toMatchObject({
             id,
             integrationId: secondIntegrationId,
             title: "refreshed",
           });
         }
+        // GitLab's other address of the same issue: reconnected, and the
+        // record takes the address the tracker returns now.
+        expect(byId.get(issueAddressId)).toEqual({
+          id: issueAddressId,
+          integrationId: secondIntegrationId,
+          title: "refreshed",
+          externalUrl: workItemUrl("app", 74),
+        });
+        expect(byId.get(workItemAddressId)).toEqual({
+          id: workItemAddressId,
+          integrationId: secondIntegrationId,
+          title: "refreshed",
+          externalUrl: issueUrl("app", 75),
+        });
         // Answered under another URL: not the same issue as far as we know.
         expect(byId.get(movedId)?.integrationId).toBeNull();
         // The integration has its own record of #73: the older one is left.

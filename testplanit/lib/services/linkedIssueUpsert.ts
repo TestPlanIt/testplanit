@@ -20,6 +20,7 @@
  * one outside the reviewed allowlist.
  */
 
+import { issueUrlForms } from "~/lib/integrations/issueUrlForms";
 import { parseRepositoryIssueId } from "~/lib/integrations/repositoryIssueId";
 import { issueInProjectWhere } from "~/lib/issues/projectMembershipWhere";
 import { isUniqueConstraintError } from "~/lib/utils/errors";
@@ -90,11 +91,12 @@ interface ReconnectUnlinkedIssueArgs {
  * tracker issue.
  *
  * Call this when that key finds nothing. It looks for a record with no
- * integration whose URL is exactly `externalUrl` and whose id or key is one
- * of the two given, and attaches it to `integrationId` under `externalId`,
- * so the caller's upsert lands on it. The URL is what tells trackers and
- * repositories apart: several providers number issues per repository, and
- * the id column has held the key for some writers.
+ * integration whose URL is an address of the issue at `externalUrl` and
+ * whose id or key is one of the two given, and attaches it to
+ * `integrationId` under `externalId`, so the caller's upsert lands on it.
+ * The URL is what tells trackers and repositories apart: several providers
+ * number issues per repository, and the id column has held the key for some
+ * writers.
  *
  * Returns the id of the reconnected record, or null when there was none or
  * another writer got there first.
@@ -130,7 +132,7 @@ export async function reconnectUnlinkedIssue(
   const candidate = await db.issue.findFirst({
     where: {
       integrationId: null,
-      externalUrl,
+      externalUrl: { in: issueUrlForms(externalUrl) },
       OR: [{ externalId: { in: refs } }, { externalKey: { in: refs } }],
       ...(projectId != null ? issueInProjectWhere(projectId) : {}),
     },

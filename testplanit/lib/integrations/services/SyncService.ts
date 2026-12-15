@@ -20,6 +20,7 @@ import { issueCache } from "../cache/IssueCache";
 import { AuthenticationService } from "../AuthenticationService";
 import { usesIntegrationCredentials } from "../authTypes";
 import { integrationManager } from "../IntegrationManager";
+import { isSameIssueUrl } from "../issueUrlForms";
 import {
   canonicalRepositoryIssueId,
   hasRepositoryScopedIssueIds,
@@ -2447,7 +2448,7 @@ export class SyncService {
         for (const ref of unlinkedIssueRefs(candidate)) {
           try {
             const fetched = await adapter.syncIssue(ref);
-            if (fetched.url === candidate.externalUrl) {
+            if (isSameIssueUrl(fetched.url, candidate.externalUrl)) {
               issueData = fetched;
               break;
             }
