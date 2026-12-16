@@ -79,7 +79,8 @@ import {
 } from "~/utils/failureStatusFlip";
 import { fetchSignedUrl } from "~/utils/fetchSignedUrl";
 import { editorMinHeightStyle } from "~/utils/editorHeight";
-import { ExtendedCases } from "./columns";
+import type { SelectedRunCase } from "~/lib/runs/fetchSelectedRunCases";
+import { settleWithLimit } from "~/utils/settleWithLimit";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -261,7 +262,7 @@ interface AddResultModalProps {
   currentAttempt?: number;
   defaultStatusId?: string;
   isBulkResult?: boolean;
-  selectedCases?: ExtendedCases[];
+  selectedCases?: SelectedRunCase[];
   steps?: EnrichedStep[]; // Updated to EnrichedStep
   configuration?: { id: number; name: string } | null;
   /**
@@ -303,6 +304,12 @@ interface AddResultModalProps {
    */
   issueOnFailureError?: boolean;
 }
+
+/** Cases of a bulk result submitted at the same time. */
+const BULK_RESULT_REQUESTS = 8;
+
+/** Refused cases named in the message after a bulk result. */
+const FAILED_NAMES_SHOWN = 10;
 
 export function AddResultModal({
   isOpen,
@@ -426,11 +433,6 @@ export function AddResultModal({
   // A bulk result has no single run case: each selected case keeps its own
   // template and attempt history.
   const isSingleCase = !isBulkResult && testRunCaseId != null;
-  const bulkRunCaseIds = isBulkResult
-    ? selectedCases
-        .map((selectedCase) => selectedCase.testRunCaseId)
-        .filter((id): id is number => id != null)
-    : [];
   const bulkTemplateIds = isBulkResult
     ? Array.from(
         new Set(selectedCases.map((selectedCase) => selectedCase.templateId))
@@ -452,16 +454,6 @@ export function AddResultModal({
     },
     { enabled: isSingleCase }
   );
-
-  const { data: bulkLatestAttempts, isLoading: isLoadingBulkAttempts } =
-    useClientQueries(schema).testRunResults.useGroupBy(
-      {
-        by: ["testRunCaseId"],
-        where: { testRunCaseId: { in: bulkRunCaseIds } },
-        _max: { attempt: true },
-      },
-      { enabled: bulkRunCaseIds.length > 0 }
-    );
 
   // Find the repository case to get its template ID
   const { data: repositoryCase, isLoading: isLoadingCase } = useClientQueries(
@@ -1202,28 +1194,22 @@ export function AddResultModal({
 
       if (isBulkResult && selectedCases.length > 0) {
         // Handle bulk result submission
-        const latestAttemptByRunCase = new Map(
-          (bulkLatestAttempts ?? []).map((group) => [
-            group.testRunCaseId,
-            group._max?.attempt ?? 0,
-          ])
-        );
-        const bulkPromises = selectedCases.map(async (selectedCase) => {
+        const submitForCase = async (selectedCase: SelectedRunCase) => {
           if (!selectedCase.testRunCaseId) return;
           const bulkRunCaseId = selectedCase.testRunCaseId;
 
           const templateFieldIds = resultFieldIdsByTemplate.get(
             selectedCase.templateId
           );
+          // The server numbers each case's attempt.
           const result = await submitTestRunResult({
-            testRunId,
+            // A several-configuration view lists cases of sibling runs.
+            testRunId: selectedCase.testRunId ?? testRunId,
             testRunCaseId: selectedCase.testRunCaseId,
             statusId: parseInt(values.statusId as string),
             notes: values.resultData || emptyEditorContent,
             evidence: values.evidence as any,
             elapsed: elapsedInSeconds,
-            attempt:
-              (latestAttemptByRunCase.get(selectedCase.testRunCaseId) ?? 0) + 1,
             testRunCaseVersion: selectedCase.currentVersion,
             issueIds: issueIdsToConnect,
             stepResults,
@@ -1242,11 +1228,15 @@ export function AddResultModal({
           ) {
             await uploadFiles(result.id);
           }
-        });
+        };
 
         // Each case is its own submission: report the ones the server refused
         // rather than dropping them behind a success toast.
-        const settled = await Promise.allSettled(bulkPromises);
+        const settled = await settleWithLimit(
+          selectedCases,
+          BULK_RESULT_REQUESTS,
+          submitForCase
+        );
         const failures = settled.flatMap((outcome, index) =>
           outcome.status === "rejected"
             ? [{ name: selectedCases[index].name, reason: outcome.reason }]
@@ -1338,7 +1328,11 @@ export function AddResultModal({
             failedCount: bulkFailedCaseNames.length,
             totalCount: selectedCases.length,
           }),
-          { description: bulkFailedCaseNames.join(", ") }
+          {
+            description:
+              bulkFailedCaseNames.slice(0, FAILED_NAMES_SHOWN).join(", ") +
+              (bulkFailedCaseNames.length > FAILED_NAMES_SHOWN ? ", …" : ""),
+          }
         );
       } else {
         toast.success(
@@ -1427,7 +1421,6 @@ export function AddResultModal({
     !session ||
     !statuses ||
     isLoadingCase ||
-    isLoadingBulkAttempts ||
     isLoadingTemplateFields ||
     isLoadingProject;
 

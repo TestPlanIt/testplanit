@@ -182,7 +182,7 @@ The lock is enforced everywhere — in the interface, through the API, and at th
 
 This table lists all the test cases included in the current test run:
 
-- **Checkbox**: For selecting multiple cases for bulk actions (e.g., assigning testers).
+- **Checkbox**: For selecting multiple cases for bulk actions (e.g., assigning testers). Shift+click a second checkbox to select every case in between. The checkbox in the header selects the cases that are loaded; Shift+click it, or use **Select all** in the notice that appears beside **Columns**, to select every case that matches the current view and filters. Bulk actions then apply to all of them, including cases that are not loaded.
 - **Order (#)**: The execution order within the run. Drag a row to change it, unless the run's [composition is locked](#composition-lock).
 - **Test Case Name**: Opens the [Test Case Execution](./test-case-execution.md) sidebar for that specific case.
 - **Configuration**: The configuration each row belongs to, shown when several configurations are selected.

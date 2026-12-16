@@ -134,6 +134,11 @@ import {
   EMPTY_RUN_CASE_SELECTION,
   type RunCaseSelection,
 } from "~/lib/execution/selection";
+import {
+  fetchSelectedRunCases,
+  type SelectedRunCase,
+} from "~/lib/runs/fetchSelectedRunCases";
+import { withBusyCursor } from "~/utils/busyCursor";
 import { BulkEditModal } from "./BulkEditModal";
 import { CopyMoveDialog } from "@/components/copy-move/CopyMoveDialog";
 import { ExtendedCases, getColumns, SelectedCaseCountContext } from "./columns";
@@ -788,7 +793,7 @@ export default function Cases({
     projectId?: number;
     defaultStatusId?: string;
     isBulkResult?: boolean;
-    selectedCases?: any[];
+    selectedCases?: SelectedRunCase[];
     steps?: any[];
     configuration?: { id: number; name: string } | null;
   }>({ isOpen: false });
@@ -804,7 +809,7 @@ export default function Cases({
     projectId?: number;
     currentAssigneeId?: string | null;
     isBulkAssign?: boolean;
-    selectedCases?: ExtendedCases[];
+    selectedCases?: SelectedRunCase[];
   }>({ isOpen: false });
 
   // State for bulk edit selection
@@ -905,6 +910,10 @@ export default function Cases({
       : runId
         ? [runId]
         : [];
+  // Several configurations list a case once per run, so a row is identified by
+  // its run case there and by its case everywhere else.
+  const isMultiConfigMode =
+    isRunMode && selectedRunIds && selectedRunIds.length > 1;
 
   // Run mode: which cases are blocked by an unpassed dependency, per listed
   // run — a row is blocked by the state of its own run, not the page's.
@@ -1570,7 +1579,10 @@ export default function Cases({
   // prev/next. `idsOnly` is enough unless text/link/steps matchers have to run
   // in memory — those need the rows the matchers read, so the same request
   // carries the select-all select instead.
-  const allIdsNeedRows = postFetchFilters.length > 0;
+  //
+  // Run mode asks the same of the run's rows. Its list applies no in-memory
+  // matchers, so neither does this.
+  const allIdsNeedRows = !isRunMode && postFetchFilters.length > 0;
   const allIdsWanted =
     fetchAllIdsForSelection ||
     checkEveryMatchSelected ||
@@ -1578,15 +1590,25 @@ export default function Cases({
   const postQueryAllIdsResult = useRepositoryCasesQuery(
     {
       projectId,
-      where: repositoryCaseWhereClause,
-      orderBy: useRelevanceOrder ? undefined : orderBy,
+      testRunIds: isRunMode ? effectiveRunIds : undefined,
+      where: isRunMode ? testRunCasesWhere : repositoryCaseWhereClause,
+      repositoryCaseWhere: isRunMode ? repositoryCaseWhereClause : undefined,
+      orderBy: isRunMode
+        ? testRunCasesOrderBy
+        : useRelevanceOrder
+          ? undefined
+          : orderBy,
       select: allIdsNeedRows ? selectAllIdsSelect : undefined,
-      selectKey: selectAllIdsSelectKey,
+      selectKey: isRunMode ? "runIds" : selectAllIdsSelectKey,
       idsOnly: !allIdsNeedRows,
       searchCaseIds: searchResultIds ?? undefined,
       searchKey,
       enabled: Boolean(
-        allIdsWanted && !isRunMode && !searchUnresolved && !!session?.user
+        allIdsWanted &&
+        (!isRunMode || effectiveRunIds.length > 0) &&
+        !searchUnresolved &&
+        !inReviewUnresolved &&
+        !!session?.user
       ),
       // The ids are consumed as soon as they arrive; a previous view's set must
       // never be applied to the cases now on screen.
@@ -1599,8 +1621,17 @@ export default function Cases({
     if (allIdsNeedRows) {
       return postQueryAllIdsResult.data?.map((row: { id: number }) => row.id);
     }
-    return postQueryAllIdsResult.ids;
-  }, [allIdsNeedRows, postQueryAllIdsResult.data, postQueryAllIdsResult.ids]);
+    return isRunMode && !isMultiConfigMode
+      ? postQueryAllIdsResult.caseIds
+      : postQueryAllIdsResult.ids;
+  }, [
+    allIdsNeedRows,
+    isRunMode,
+    isMultiConfigMode,
+    postQueryAllIdsResult.data,
+    postQueryAllIdsResult.ids,
+    postQueryAllIdsResult.caseIds,
+  ]);
 
   // Memoized: it keys the select-all effect below, and an unstable identity
   // would re-run that effect on every render. `idsOnly` returns bare ids; the
@@ -1660,6 +1691,17 @@ export default function Cases({
     selectedTestCases,
     t,
   ]);
+
+  // A failed id request ends the select-all it was for. Left waiting, it would
+  // look like a click that did nothing.
+  const allIdsFailed =
+    !!postQueryAllIdsResult.error && !postQueryAllIdsResult.isFetching;
+  useEffect(() => {
+    if (!allIdsFailed || !selectAllAction) return;
+    setFetchAllIdsForSelection(false);
+    setSelectAllAction(null);
+    toast.error(t("common.errors.fetchFailed"));
+  }, [allIdsFailed, selectAllAction, t]);
 
   // The id-resolved sorts run during a search too, by AND'ing the resolved
   // Elasticsearch ids into the where they resolve against. Skipping them
@@ -2308,10 +2350,6 @@ export default function Cases({
     setSelectAllAction(null);
   }, [folderId, viewType, predicatesKey, searchText]);
 
-  // Check if we're in multi-config mode (multiple test runs selected)
-  const isMultiConfigMode =
-    isRunMode && selectedRunIds && selectedRunIds.length > 1;
-
   // A case has one row per configuration there, all sharing its id, so the
   // highlight follows the run of the row opened in the details sheet.
   const sheetCaseParam = searchParams.get("selectedCase");
@@ -2803,7 +2841,7 @@ export default function Cases({
   );
   // How far the selection reaches: the header checkbox selects the rows that
   // are loaded, and a notice in the header's bottom row offers every match
-  // when more exist. Run mode has no "every match" id list, so it gets neither.
+  // when more exist.
   const selectionIdSet = useMemo(
     () =>
       new Set<number>(
@@ -2818,15 +2856,20 @@ export default function Cases({
   const allLoadedSelected = useMemo(
     () =>
       loadedSelectableCount > 0 &&
-      (cases ?? []).every((tc) => tc.isDeleted || selectionIdSet.has(tc.id)),
-    [cases, loadedSelectableCount, selectionIdSet]
+      (cases ?? []).every((tc) => {
+        if (tc.isDeleted) return true;
+        const runCaseId = (tc as MaybeRunModeCase).testRunCaseId;
+        return selectionIdSet.has(
+          isMultiConfigMode && runCaseId ? runCaseId : tc.id
+        );
+      }),
+    [cases, isMultiConfigMode, loadedSelectableCount, selectionIdSet]
   );
   // Every match can only be selected once the selection is at least that
   // large. Only then is the view's id list read and compared, so a selection
   // that arrived complete (a run being edited, cases carried into a new run)
   // is recognised too, and one from another folder is not mistaken for it.
   const couldBeEveryMatch =
-    !isRunMode &&
     allLoadedSelected &&
     totalItems > loadedSelectableCount &&
     selectionIdSet.size >= totalItems;
@@ -2857,7 +2900,7 @@ export default function Cases({
   // action buttons. That row keeps its height, so the table stays where it is
   // when the notice comes and goes. In a narrow pane the sentence is cut short
   // and the link stays whole.
-  const selectionReachNotice = isRunMode ? null : allMatchesSelected ? (
+  const selectionReachNotice = allMatchesSelected ? (
     <p
       className="min-w-0 truncate rounded-md bg-muted px-3 py-2 text-sm"
       title={allMatchesSelectedText}
@@ -2925,6 +2968,35 @@ export default function Cases({
     }
   }, [copyMoveFolderId, copyMoveFolderName]);
 
+  // Every selected run case, for a bulk result or assignment: the selection can
+  // reach cases the table has not loaded, and a menu item only sees loaded rows.
+  // Read through a ref so a selection change does not rebuild the columns.
+  const readSelectedRunCases = () =>
+    fetchSelectedRunCases({
+      projectId,
+      testRunIds: effectiveRunIds,
+      selection: {
+        ids: selectedCaseIdsForBulkEdit,
+        keyedBy: isMultiConfigMode ? "testRunCaseId" : "repositoryCaseId",
+      },
+      loaded: cases as SelectedRunCase[],
+    });
+  const readSelectedRunCasesRef = useRef(readSelectedRunCases);
+  useEffect(() => {
+    readSelectedRunCasesRef.current = readSelectedRunCases;
+  });
+  const withSelectedRunCases = useCallback(
+    async (open: (selectedCases: SelectedRunCase[]) => void) => {
+      try {
+        open(await withBusyCursor(() => readSelectedRunCasesRef.current()));
+      } catch (error) {
+        console.error("Reading the selected run cases failed:", error);
+        toast.error(t("common.errors.fetchFailed"));
+      }
+    },
+    [t]
+  );
+
   // The checkbox handlers read a ref, but only when a checkbox is clicked —
   // never while rendering.
   // eslint-disable-next-line react-hooks/refs
@@ -2977,14 +3049,18 @@ export default function Cases({
       handleSelectAllClick, // Pass the select all handler
       // Callback to open AddResultModal from StatusCell
       (modalData) => {
-        setAddResultModalState({
-          isOpen: true,
-          ...modalData,
-          configuration:
-            modalData.configuration !== undefined
-              ? modalData.configuration
-              : testRunData?.configuration || null,
-        });
+        const open = (selectedCases?: SelectedRunCase[]) =>
+          setAddResultModalState({
+            isOpen: true,
+            ...modalData,
+            selectedCases,
+            configuration:
+              modalData.configuration !== undefined
+                ? modalData.configuration
+                : testRunData?.configuration || null,
+          });
+        if (modalData.isBulkResult) void withSelectedRunCases(open);
+        else open();
       },
       // Pass isMultiConfigRun flag
       selectedRunIds && selectedRunIds.length > 1,
@@ -3014,7 +3090,10 @@ export default function Cases({
       handleDeleteCase,
       // Callback to open AssignTestCaseModal from TestRunStatusCell
       (modalData) => {
-        setAssignModalState({ isOpen: true, ...modalData });
+        const open = (selectedCases?: SelectedRunCase[]) =>
+          setAssignModalState({ isOpen: true, ...modalData, selectedCases });
+        if (modalData.isBulkAssign) void withSelectedRunCases(open);
+        else open();
       },
       automationAvailable,
       (testcase) =>
@@ -3100,6 +3179,7 @@ export default function Cases({
     renderLatestResults,
     excludeNotStartedFromRuns,
     handleDeleteCase,
+    withSelectedRunCases,
   ]);
 
   // Create lightweight column metadata for ColumnSelection component
@@ -3614,9 +3694,7 @@ export default function Cases({
             </div>
           </div>
           <div
-            className={`-mb-2 flex w-full items-center gap-3 pt-2 ${
-              isRunMode ? "" : "min-h-11"
-            }`}
+            className="-mb-2 flex min-h-11 w-full items-center gap-3 pt-2"
             data-testid="cases-action-row"
           >
             <div className="shrink-0">

@@ -1,5 +1,6 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
 import { useClientQueries } from "@zenstackhq/tanstack-query/react";
 import { schema } from "~/zenstack/schema";
 import { UserNameCell } from "@/components/tables/UserNameCell";
@@ -18,7 +19,8 @@ import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { searchProjectMembers } from "~/app/actions/searchProjectMembers";
-import { ExtendedCases } from "./columns";
+import { invalidateRepositoryCasesQueries } from "~/hooks/useRepositoryCasesQuery";
+import type { SelectedRunCase } from "~/lib/runs/fetchSelectedRunCases";
 
 interface AssignTestCaseModalProps {
   isOpen: boolean;
@@ -30,8 +32,11 @@ interface AssignTestCaseModalProps {
   currentAssigneeId?: string | null;
   projectId: number;
   isBulkAssign?: boolean;
-  selectedCases?: ExtendedCases[];
+  selectedCases?: SelectedRunCase[];
 }
+
+/** Run cases assigned by one request. */
+const RUN_CASES_PER_REQUEST = 2000;
 
 export function AssignTestCaseModal({
   isOpen,
@@ -46,6 +51,7 @@ export function AssignTestCaseModal({
   selectedCases = [],
 }: AssignTestCaseModalProps) {
   const t = useTranslations();
+  const queryClient = useQueryClient();
   const [selectedUser, setSelectedUser] = useState<{
     id: string;
     name: string;
@@ -65,6 +71,8 @@ export function AssignTestCaseModal({
   // Update mutation
   const { mutateAsync: updateTestRunCase } =
     useClientQueries(schema).testRunCases.useUpdate();
+  const { mutateAsync: updateTestRunCases } =
+    useClientQueries(schema).testRunCases.useUpdateMany();
 
   const handleAssign = async () => {
     setIsSubmitting(true);
@@ -73,22 +81,38 @@ export function AssignTestCaseModal({
       const selectedUserId = selectedUser?.id || null;
 
       if (isBulkAssign && selectedCases && selectedCases.length > 0) {
-        // Bulk assignment
-        const updatePromises = selectedCases
-          .filter((c) => c.testRunCaseId) // Ensure testRunCaseId exists
-          .map((c) =>
-            updateTestRunCase({
-              where: {
-                id: c.testRunCaseId!,
+        // Bulk assignment. The server notifies the assignee once per request.
+        const runCaseIds = selectedCases.flatMap((c) => c.testRunCaseId ?? []);
+        let updated = 0;
+        for (
+          let start = 0;
+          start < runCaseIds.length;
+          start += RUN_CASES_PER_REQUEST
+        ) {
+          const result = await updateTestRunCases({
+            where: {
+              id: {
+                in: runCaseIds.slice(start, start + RUN_CASES_PER_REQUEST),
               },
-              data: {
-                assignedToId: selectedUserId,
-              },
+            },
+            data: { assignedToId: selectedUserId },
+          });
+          updated += result?.count ?? 0;
+        }
+        // The save is over for the reader once the list shows the assignee.
+        await invalidateRepositoryCasesQueries(queryClient);
+
+        // A batch skips the cases the caller may not change, without an error.
+        if (updated < runCaseIds.length) {
+          toast.error(
+            t("common.bulk.partialFailure", {
+              failedCount: runCaseIds.length - updated,
+              totalCount: runCaseIds.length,
             })
           );
-
-        // The server notifies the assignee.
-        await Promise.all(updatePromises);
+          onClose();
+          return;
+        }
 
         toast.success(
           selectedUserId
@@ -115,6 +139,7 @@ export function AssignTestCaseModal({
             assignedToId: selectedUserId,
           },
         });
+        await invalidateRepositoryCasesQueries(queryClient);
 
         toast.success(
           selectedUserId
@@ -177,7 +202,10 @@ export function AssignTestCaseModal({
   }, [isOpen]);
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+    <Dialog
+      open={isOpen}
+      onOpenChange={(open) => !open && !isSubmitting && onClose()}
+    >
       <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
           <DialogTitle>

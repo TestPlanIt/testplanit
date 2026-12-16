@@ -2,9 +2,10 @@ import {
   useInfiniteQuery,
   useQuery,
   useQueryClient,
+  type Query,
   type QueryClient,
 } from "@tanstack/react-query";
-import { useCallback, useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { serializeWhereForTransport } from "~/lib/repository/whereTransport";
 import {
   filterOrphanedFieldValues,
@@ -127,6 +128,47 @@ export function repositoryCasesQueryKey(
   ];
 }
 
+/** Whether a batched list is fetching its next batch, not re-reading old ones. */
+function isLoadingNextBatch(query: Query<any, any, any, any>): boolean {
+  const meta = query.state.fetchMeta as {
+    fetchMore?: { direction?: string };
+  } | null;
+  return (
+    query.state.fetchStatus === "fetching" &&
+    meta?.fetchMore?.direction === "forward"
+  );
+}
+
+/** Batched lists whose refresh waits for the batch now on its way. */
+const refreshAfterBatch = new WeakMap<object, Promise<void>>();
+
+/**
+ * Refresh a batched list once the batch on its way is in. Refreshing at once
+ * would cancel that batch, and on a run that takes live results the next
+ * refresh can arrive before every batch does. Refreshes that come in while one
+ * waits are covered by it.
+ */
+function refreshOnceBatchLoads(
+  queryClient: QueryClient,
+  query: Query<any, any, any, any>
+): Promise<void> {
+  const waiting = refreshAfterBatch.get(query);
+  if (waiting) return waiting;
+  const refresh = query
+    // Joins the request in flight; it does not start another.
+    .fetch()
+    .catch(() => undefined)
+    .then(() => {
+      refreshAfterBatch.delete(query);
+      return queryClient.invalidateQueries({
+        queryKey: query.queryKey,
+        exact: true,
+      });
+    });
+  refreshAfterBatch.set(query, refresh);
+  return refresh;
+}
+
 /**
  * Mark every case-list query stale and refetch the active ones — including the
  * id pages an id-resolved sort feeds into the list. This is the single entry
@@ -135,8 +177,18 @@ export function repositoryCasesQueryKey(
 export async function invalidateRepositoryCasesQueries(
   queryClient: QueryClient
 ): Promise<void> {
+  const loadingNextBatch = queryClient
+    .getQueryCache()
+    .findAll({ queryKey: [REPOSITORY_CASES_QUERY_ROOT] })
+    .filter(isLoadingNextBatch);
   await Promise.all([
-    queryClient.invalidateQueries({ queryKey: [REPOSITORY_CASES_QUERY_ROOT] }),
+    ...loadingNextBatch.map((query) =>
+      refreshOnceBatchLoads(queryClient, query)
+    ),
+    queryClient.invalidateQueries({
+      queryKey: [REPOSITORY_CASES_QUERY_ROOT],
+      predicate: (query) => !loadingNextBatch.includes(query),
+    }),
     queryClient.invalidateQueries({
       queryKey: [CASE_IDS_BY_LATEST_STATUS_QUERY_ROOT],
     }),
@@ -486,6 +538,7 @@ export function useRepositoryCasesChunkedQuery(
   } = params;
 
   const runMode = testRunIds !== undefined;
+  const queryClient = useQueryClient();
 
   // The id list itself stays out of the key (it can hold every case in the
   // project); a fingerprint that moves whenever the list does stands in.
@@ -498,19 +551,24 @@ export function useRepositoryCasesChunkedQuery(
     return `${orderedIds.length}:${sum}`;
   }, [orderedIds]);
 
+  const queryKey = [
+    ...repositoryCasesQueryKey({
+      projectId,
+      testRunIds,
+      where,
+      repositoryCaseWhere,
+      orderBy,
+      selectKey: `${selectKey ?? ""}:chunks:${chunkSize}`,
+      searchKey,
+    }),
+    orderedIdsKey,
+  ];
+  const queryKeyRef = useRef(queryKey);
+  useEffect(() => {
+    queryKeyRef.current = queryKey;
+  });
   const query = useInfiniteQuery({
-    queryKey: [
-      ...repositoryCasesQueryKey({
-        projectId,
-        testRunIds,
-        where,
-        repositoryCaseWhere,
-        orderBy,
-        selectKey: `${selectKey ?? ""}:chunks:${chunkSize}`,
-        searchKey,
-      }),
-      orderedIdsKey,
-    ],
+    queryKey,
     enabled,
     initialPageParam: 0,
     queryFn: async ({ pageParam }): Promise<ChunkPage> => {
@@ -596,10 +654,30 @@ export function useRepositoryCasesChunkedQuery(
   // for more whenever more exists, and would repeat a failing request without
   // end. The next refresh of the list clears the error.
   const failed = query.isError;
+  //
+  // The next batch goes ahead of a refresh of the loaded ones, which is started
+  // again once the batch is in. The table asks when the reader gets near the
+  // end and has no reason to ask twice: a request turned away because a
+  // refresh was running would leave the list stopped at what it holds.
   const loadMore = useCallback(() => {
-    if (!hasNextPage || isFetching || isPlaceholderData || failed) return;
-    void fetchNextPage();
-  }, [hasNextPage, isFetching, isPlaceholderData, failed, fetchNextPage]);
+    if (!hasNextPage || isFetchingNextPage || isPlaceholderData || failed) {
+      return;
+    }
+    const key = queryKeyRef.current;
+    const refreshing =
+      queryClient.getQueryState(key)?.fetchStatus === "fetching";
+    void fetchNextPage().then(() => {
+      if (!refreshing) return;
+      void queryClient.invalidateQueries({ queryKey: key, exact: true });
+    });
+  }, [
+    hasNextPage,
+    isFetchingNextPage,
+    isPlaceholderData,
+    failed,
+    fetchNextPage,
+    queryClient,
+  ]);
 
   return {
     data,

@@ -898,7 +898,14 @@ const TestRunRowActionsCell = React.memo(function TestRunRowActionsCell({
   const isResultDisabled = isDisabled || isBlocked;
 
   const rowSelection = table?.store?.state.rowSelection;
-  const selectedCount = rowSelection ? Object.keys(rowSelection).length : 0;
+  const loadedSelectedCount = rowSelection
+    ? Object.keys(rowSelection).length
+    : 0;
+  // The selection can reach further than the rows the table has loaded.
+  const selectedCount = Math.max(
+    useContext(SelectedCaseCountContext),
+    loadedSelectedCount
+  );
 
   const isRowSelected =
     selectedCount > 0 && rowSelection
@@ -912,7 +919,7 @@ const TestRunRowActionsCell = React.memo(function TestRunRowActionsCell({
   const isMenuDisabled = selectedCount > 0 && !isRowSelected;
 
   const getSelectedCases = () => {
-    if (!table || selectedCount === 0) return [];
+    if (!table || loadedSelectedCount === 0) return [];
     return Object.keys(rowSelection || {}).map(
       (rowId) => table.getRow(rowId).original
     );

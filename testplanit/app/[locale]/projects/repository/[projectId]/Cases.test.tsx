@@ -2293,6 +2293,160 @@ describe("Selecting every match", () => {
   });
 });
 
+describe("Selecting every match of a run", () => {
+  const runRow = (id: number, caseId: number, testRunId = 31) => ({
+    id,
+    order: 1,
+    repositoryCaseId: caseId,
+    repositoryCase: { ...mockCase, id: caseId, name: `Case ${caseId}` },
+    testRun: { id: testRunId, configuration: null },
+  });
+
+  /** Two rows loaded out of three; the ids arrive once they are asked for. */
+  function setupRun(
+    rows: any[],
+    answer: { ids: number[]; caseIds: number[] } | { error: Error }
+  ) {
+    setupMocks({
+      data: rows,
+      paginationOverrides: { pageSize: 25, totalItems: 3 },
+    });
+    (useRepositoryCasesQuery as any).mockImplementation((args: any) => {
+      const wanted = args?.selectKey === "runIds" && args?.enabled;
+      return {
+        data: rows,
+        ids: wanted && "ids" in answer ? answer.ids : undefined,
+        caseIds: wanted && "ids" in answer ? answer.caseIds : undefined,
+        isLoading: false,
+        isFetching: false,
+        error: wanted && "error" in answer ? answer.error : null,
+        totalCount: 3,
+        refetch: vi.fn(),
+      };
+    });
+  }
+  const selectAll = async (shiftKey: boolean) => {
+    const click = (getColumns as any).mock.calls.at(-1)[15];
+    await act(async () => click({ shiftKey }));
+  };
+  const lastSelection = (spy: any) => spy.mock.calls.at(-1)?.[0];
+
+  it("selects every case of the run on Shift+click, not only the loaded ones", async () => {
+    setupRun([runRow(501, 1), runRow(502, 2)], {
+      ids: [501, 502, 503],
+      caseIds: [1, 2, 3],
+    });
+    const onRunSelectionChange = vi.fn();
+    render(
+      <Cases
+        {...defaultProps}
+        isRunMode
+        selectedRunIds={[31]}
+        viewType="all"
+        onRunSelectionChange={onRunSelectionChange}
+      />
+    );
+    await screen.findByTestId("data-table");
+
+    await selectAll(true);
+
+    await waitFor(() =>
+      expect(lastSelection(onRunSelectionChange)).toEqual({
+        ids: [1, 2, 3],
+        keyedBy: "repositoryCaseId",
+      })
+    );
+    await screen.findByTestId("all-matches-selected");
+    // The ids answer the run's own list, filters included.
+    const idsCall = (useRepositoryCasesQuery as any).mock.calls
+      .map(([args]: any[]) => args)
+      .find((args: any) => args?.selectKey === "runIds" && args.enabled);
+    expect(idsCall.testRunIds).toEqual([31]);
+    expect(idsCall.where.isDeleted).toBe(false);
+    expect(JSON.stringify(idsCall.repositoryCaseWhere)).toContain("projectId");
+  });
+
+  it("offers every match once the loaded cases are selected", async () => {
+    setupRun([runRow(501, 1), runRow(502, 2)], {
+      ids: [501, 502, 503],
+      caseIds: [1, 2, 3],
+    });
+    const onRunSelectionChange = vi.fn();
+    render(
+      <Cases
+        {...defaultProps}
+        isRunMode
+        selectedRunIds={[31]}
+        viewType="all"
+        onRunSelectionChange={onRunSelectionChange}
+      />
+    );
+    await screen.findByTestId("data-table");
+
+    await selectAll(false);
+    expect(lastSelection(onRunSelectionChange).ids).toEqual([1, 2]);
+    fireEvent.click(await screen.findByTestId("select-all-matches"));
+
+    await waitFor(() =>
+      expect(lastSelection(onRunSelectionChange).ids).toEqual([1, 2, 3])
+    );
+  });
+
+  it("selects by run case when several configurations are listed", async () => {
+    // The same case in two runs: one id would not tell its rows apart.
+    setupRun([runRow(501, 1, 31), runRow(601, 1, 32)], {
+      ids: [501, 601, 602],
+      caseIds: [1, 1, 2],
+    });
+    const onRunSelectionChange = vi.fn();
+    render(
+      <Cases
+        {...defaultProps}
+        isRunMode
+        selectedRunIds={[31, 32]}
+        viewType="all"
+        onRunSelectionChange={onRunSelectionChange}
+      />
+    );
+    await screen.findByTestId("data-table");
+
+    await selectAll(false);
+    // The notice compares run cases too, so it appears here as well.
+    fireEvent.click(await screen.findByTestId("select-all-matches"));
+
+    await waitFor(() =>
+      expect(lastSelection(onRunSelectionChange)).toEqual({
+        ids: [501, 601, 602],
+        keyedBy: "testRunCaseId",
+      })
+    );
+  });
+
+  it("says so when the ids cannot be read, and can be tried again", async () => {
+    setupRun([runRow(501, 1), runRow(502, 2)], {
+      error: new Error("status 500"),
+    });
+    const onRunSelectionChange = vi.fn();
+    render(
+      <Cases
+        {...defaultProps}
+        isRunMode
+        selectedRunIds={[31]}
+        viewType="all"
+        onRunSelectionChange={onRunSelectionChange}
+      />
+    );
+    await screen.findByTestId("data-table");
+    await selectAll(false);
+    fireEvent.click(await screen.findByTestId("select-all-matches"));
+
+    await waitFor(() =>
+      expect(screen.getByTestId("select-all-matches")).toBeEnabled()
+    );
+    expect(lastSelection(onRunSelectionChange).ids).toEqual([1, 2]);
+  });
+});
+
 describe("Drag-reorder", () => {
   const ordered = [1, 2, 3, 4].map((id) => ({
     ...mockCase,
