@@ -10,6 +10,11 @@ import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
+import {
+  CollapsibleFilters,
+  COLLAPSE_FILTERS_BELOW_PX,
+} from "@/components/filters/CollapsibleFilters";
+import { useIsNarrow } from "~/hooks/useIsNarrow";
 import { DateFormatter } from "@/components/DateFormatter";
 import { useDebounce } from "@/components/Debounce";
 import { ProjectIcon } from "@/components/ProjectIcon";
@@ -202,6 +207,9 @@ export default function AdminAttachmentsPage() {
   const router = useRouter();
   const isAdmin = session?.user?.access === "ADMIN";
 
+  const [filterRowRef, isFilterRowNarrow] = useIsNarrow(
+    COLLAPSE_FILTERS_BELOW_PX
+  );
   const [parentTypes, setParentTypes] = useState<AttachmentParentType[]>([]);
   const [statuses, setStatuses] = useState<AttachmentStatus[]>([]);
   // The tab lives in the URL so the Storage view can be linked to.
@@ -485,122 +493,143 @@ export default function AdminAttachmentsPage() {
               />
             </TabsContent>
             <TabsContent value="attachments" className="mt-4 space-y-4">
-              <Filter
-                key="admin-attachments-filter"
-                placeholder={t("filterPlaceholder")}
-                initialSearchString={searchString}
-                onSearchChange={setSearchString}
-              />
               <div
-                className="grid grid-cols-1 items-start gap-2 sm:grid-cols-2 lg:grid-cols-5"
+                ref={filterRowRef}
+                className={
+                  isFilterRowNarrow ? "flex items-center gap-2" : "space-y-4"
+                }
                 data-testid="attachments-filters"
               >
-                <div
-                  className="min-w-0"
-                  data-testid="attachments-status-filter"
+                <Filter
+                  key="admin-attachments-filter"
+                  placeholder={t("filterPlaceholder")}
+                  initialSearchString={searchString}
+                  onSearchChange={setSearchString}
+                />
+                <CollapsibleFilters
+                  collapsed={isFilterRowNarrow}
+                  active={[
+                    statuses.length > 0,
+                    parentTypes.length > 0,
+                    projects.length > 0,
+                    mimeTypes.length > 0,
+                    creators.length > 0,
+                  ]}
+                  inlineClassName="grid grid-cols-1 items-start gap-2 sm:grid-cols-2 lg:grid-cols-5"
+                  testIdPrefix="attachments"
                 >
-                  <MultiAsyncCombobox<AttachmentStatus>
-                    value={statuses}
-                    onValueChange={setStatuses}
-                    fetchOptions={fetchStatuses}
-                    getOptionValue={(status) => status}
-                    getOptionLabel={labels.status}
-                    renderOption={(status) => (
-                      <span className="truncate">{labels.status(status)}</span>
-                    )}
-                    placeholder={tCommon("filters.allStatuses")}
-                    ariaLabel={tCommon("actions.status")}
-                  />
-                </div>
-                <div
-                  className="min-w-0"
-                  data-testid="attachments-parent-filter"
-                >
-                  <MultiAsyncCombobox<AttachmentParentType>
-                    value={parentTypes}
-                    onValueChange={setParentTypes}
-                    fetchOptions={fetchParentTypes}
-                    getOptionValue={(type) => type}
-                    getOptionLabel={labels.parent}
-                    renderOption={(type) => (
-                      <span className="truncate">{labels.parent(type)}</span>
-                    )}
-                    placeholder={`${t("attachedTo.label")}: ${tCommon("filters.all")}`}
-                    ariaLabel={t("attachedTo.label")}
-                  />
-                </div>
-                <div
-                  className="min-w-0"
-                  data-testid="attachments-project-filter"
-                >
-                  <MultiAsyncCombobox<ProjectOption>
-                    value={projects}
-                    onValueChange={setProjects}
-                    fetchOptions={fetchProjects}
-                    getOptionValue={(project) => project.id}
-                    getOptionLabel={(project) => project.name}
-                    renderOption={(project) => (
-                      <span className="flex min-w-0 items-center gap-2">
-                        <ProjectIcon
-                          iconUrl={project.iconUrl}
-                          width={16}
-                          height={16}
-                        />
-                        <span className="truncate">{project.name}</span>
-                      </span>
-                    )}
-                    renderSelectedOption={(project) => (
-                      <span>{project.name}</span>
-                    )}
-                    placeholder={tGlobal("admin.auditLogs.allProjects")}
-                    ariaLabel={tCommon("fields.projects")}
-                  />
-                </div>
-                <div className="min-w-0" data-testid="attachments-type-filter">
-                  <MultiAsyncCombobox<AttachmentMimeType>
-                    value={mimeTypes}
-                    onValueChange={setMimeTypes}
-                    fetchOptions={fetchMimeTypes}
-                    getOptionValue={(type) => type.mimeType || NO_MIME_TYPE}
-                    getOptionLabel={(type) => labels.mimeType(type.mimeType)}
-                    renderOption={(type) => (
-                      <span className="flex w-full min-w-0 items-center justify-between gap-2">
-                        <span className="truncate" title={type.mimeType}>
-                          {labels.mimeType(type.mimeType)}
+                  <div
+                    className="min-w-0"
+                    data-testid="attachments-status-filter"
+                  >
+                    <MultiAsyncCombobox<AttachmentStatus>
+                      value={statuses}
+                      onValueChange={setStatuses}
+                      fetchOptions={fetchStatuses}
+                      getOptionValue={(status) => status}
+                      getOptionLabel={labels.status}
+                      renderOption={(status) => (
+                        <span className="truncate">
+                          {labels.status(status)}
                         </span>
-                        <span className="shrink-0 text-xs text-muted-foreground">
-                          {type.count.toLocaleString(locale)}
+                      )}
+                      placeholder={tCommon("filters.allStatuses")}
+                      ariaLabel={tCommon("actions.status")}
+                    />
+                  </div>
+                  <div
+                    className="min-w-0"
+                    data-testid="attachments-parent-filter"
+                  >
+                    <MultiAsyncCombobox<AttachmentParentType>
+                      value={parentTypes}
+                      onValueChange={setParentTypes}
+                      fetchOptions={fetchParentTypes}
+                      getOptionValue={(type) => type}
+                      getOptionLabel={labels.parent}
+                      renderOption={(type) => (
+                        <span className="truncate">{labels.parent(type)}</span>
+                      )}
+                      placeholder={`${t("attachedTo.label")}: ${tCommon("filters.all")}`}
+                      ariaLabel={t("attachedTo.label")}
+                    />
+                  </div>
+                  <div
+                    className="min-w-0"
+                    data-testid="attachments-project-filter"
+                  >
+                    <MultiAsyncCombobox<ProjectOption>
+                      value={projects}
+                      onValueChange={setProjects}
+                      fetchOptions={fetchProjects}
+                      getOptionValue={(project) => project.id}
+                      getOptionLabel={(project) => project.name}
+                      renderOption={(project) => (
+                        <span className="flex min-w-0 items-center gap-2">
+                          <ProjectIcon
+                            iconUrl={project.iconUrl}
+                            width={16}
+                            height={16}
+                          />
+                          <span className="truncate">{project.name}</span>
                         </span>
-                      </span>
-                    )}
-                    placeholder={tGlobal("search.allTypes")}
-                    ariaLabel={tCommon("fields.type")}
-                  />
-                </div>
-                <div
-                  className="min-w-0"
-                  data-testid="attachments-creator-filter"
-                >
-                  <MultiAsyncCombobox<UserOption>
-                    value={creators}
-                    onValueChange={setCreators}
-                    fetchOptions={fetchCreators}
-                    getOptionValue={(user) => user.id}
-                    getOptionLabel={(user) => user.name}
-                    renderOption={(user) => (
-                      <span className="flex min-w-0 flex-col">
-                        <span className="truncate text-sm font-medium">
-                          {user.name}
+                      )}
+                      renderSelectedOption={(project) => (
+                        <span>{project.name}</span>
+                      )}
+                      placeholder={tGlobal("admin.auditLogs.allProjects")}
+                      ariaLabel={tCommon("fields.projects")}
+                    />
+                  </div>
+                  <div
+                    className="min-w-0"
+                    data-testid="attachments-type-filter"
+                  >
+                    <MultiAsyncCombobox<AttachmentMimeType>
+                      value={mimeTypes}
+                      onValueChange={setMimeTypes}
+                      fetchOptions={fetchMimeTypes}
+                      getOptionValue={(type) => type.mimeType || NO_MIME_TYPE}
+                      getOptionLabel={(type) => labels.mimeType(type.mimeType)}
+                      renderOption={(type) => (
+                        <span className="flex w-full min-w-0 items-center justify-between gap-2">
+                          <span className="truncate" title={type.mimeType}>
+                            {labels.mimeType(type.mimeType)}
+                          </span>
+                          <span className="shrink-0 text-xs text-muted-foreground">
+                            {type.count.toLocaleString(locale)}
+                          </span>
                         </span>
-                        <span className="truncate text-xs text-muted-foreground">
-                          {user.email}
+                      )}
+                      placeholder={tGlobal("search.allTypes")}
+                      ariaLabel={tCommon("fields.type")}
+                    />
+                  </div>
+                  <div
+                    className="min-w-0"
+                    data-testid="attachments-creator-filter"
+                  >
+                    <MultiAsyncCombobox<UserOption>
+                      value={creators}
+                      onValueChange={setCreators}
+                      fetchOptions={fetchCreators}
+                      getOptionValue={(user) => user.id}
+                      getOptionLabel={(user) => user.name}
+                      renderOption={(user) => (
+                        <span className="flex min-w-0 flex-col">
+                          <span className="truncate text-sm font-medium">
+                            {user.name}
+                          </span>
+                          <span className="truncate text-xs text-muted-foreground">
+                            {user.email}
+                          </span>
                         </span>
-                      </span>
-                    )}
-                    placeholder={tGlobal("repository.views.allCreators")}
-                    ariaLabel={tCommon("fields.createdBy")}
-                  />
-                </div>
+                      )}
+                      placeholder={tGlobal("repository.views.allCreators")}
+                      ariaLabel={tCommon("fields.createdBy")}
+                    />
+                  </div>
+                </CollapsibleFilters>
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-2">

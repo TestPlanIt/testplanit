@@ -3,6 +3,11 @@
 import { useClientQueries } from "@zenstackhq/tanstack-query/react";
 import { schema } from "~/zenstack/schema";
 import {
+  CollapsibleFilters,
+  COLLAPSE_FILTERS_BELOW_PX,
+} from "@/components/filters/CollapsibleFilters";
+import { useIsNarrow } from "~/hooks/useIsNarrow";
+import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -146,6 +151,9 @@ function WebhookDeliveriesTabContent({ projectId }: WebhookDeliveriesTabProps) {
   );
 
   // ─── DataTable sort + visibility state ──────────────────────────────
+  const [filterRowRef, isFilterRowNarrow] = useIsNarrow(
+    COLLAPSE_FILTERS_BELOW_PX
+  );
   const [sortConfig, setSortConfig] = useState<{
     column: string;
     direction: "asc" | "desc";
@@ -412,7 +420,14 @@ function WebhookDeliveriesTabContent({ projectId }: WebhookDeliveriesTabProps) {
   function renderFilterBar() {
     return (
       <div className="space-y-3">
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div
+          ref={filterRowRef}
+          className={
+            isFilterRowNarrow
+              ? "flex items-center gap-2 [&>:first-child]:min-w-0 [&>:first-child]:flex-1"
+              : "grid grid-cols-2 gap-3 sm:grid-cols-4"
+          }
+        >
           <DateRangePicker
             className="w-full"
             buttonTestId="webhook-deliveries-filter-date-range-trigger"
@@ -432,87 +447,99 @@ function WebhookDeliveriesTabContent({ projectId }: WebhookDeliveriesTabProps) {
             }
           />
 
-          <Select
-            value={filter.configIds[0] ?? ""}
-            onValueChange={(v: string) =>
-              updateFilter({
-                configIds: v === "__all__" || v === "" ? null : v,
-              })
-            }
+          <CollapsibleFilters
+            collapsed={isFilterRowNarrow}
+            active={[
+              filter.configIds.length > 0,
+              Boolean(filter.eventType),
+              filter.status !== "all",
+            ]}
+            testIdPrefix="webhook-deliveries"
           >
-            <SelectTrigger
-              data-testid="webhook-deliveries-filter-config"
-              className="w-full"
+            <Select
+              value={filter.configIds[0] ?? ""}
+              onValueChange={(v: string) =>
+                updateFilter({
+                  configIds: v === "__all__" || v === "" ? null : v,
+                })
+              }
             >
-              <SelectValue placeholder={t("filterConfigPlaceholder")} />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="__all__">
-                {t("filterConfigPlaceholder")}
-              </SelectItem>
-              {configList.map((c) => {
-                const fallbackKey = adapterLabelKey(c.adapterType);
-                const fallback = fallbackKey ? t(fallbackKey) : c.adapterType;
-                return (
-                  <SelectItem key={c.id} value={c.id}>
-                    <span className="inline-flex items-center gap-2">
-                      {c.direction === "INBOUND" ? (
-                        <Inbox className="h-3.5 w-3.5" aria-hidden="true" />
-                      ) : (
-                        <Send className="h-3.5 w-3.5" aria-hidden="true" />
-                      )}
-                      <span>{c.name ?? fallback}</span>
-                    </span>
-                  </SelectItem>
-                );
-              })}
-            </SelectContent>
-          </Select>
-
-          <Select
-            value={filter.eventType ?? ""}
-            onValueChange={(v: string) =>
-              updateFilter({ eventType: v === "__all__" ? null : v })
-            }
-          >
-            <SelectTrigger
-              data-testid="webhook-deliveries-filter-event"
-              className="w-full"
-            >
-              <SelectValue placeholder={t("filterEventPlaceholder")} />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="__all__">
-                {t("filterEventPlaceholder")}
-              </SelectItem>
-              {eventOptions.map((option) => (
-                <SelectItem key={option.value} value={option.value}>
-                  {option.label}
+              <SelectTrigger
+                data-testid="webhook-deliveries-filter-config"
+                className="w-full"
+              >
+                <SelectValue placeholder={t("filterConfigPlaceholder")} />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="__all__">
+                  {t("filterConfigPlaceholder")}
                 </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+                {configList.map((c) => {
+                  const fallbackKey = adapterLabelKey(c.adapterType);
+                  const fallback = fallbackKey ? t(fallbackKey) : c.adapterType;
+                  return (
+                    <SelectItem key={c.id} value={c.id}>
+                      <span className="inline-flex items-center gap-2">
+                        {c.direction === "INBOUND" ? (
+                          <Inbox className="h-3.5 w-3.5" aria-hidden="true" />
+                        ) : (
+                          <Send className="h-3.5 w-3.5" aria-hidden="true" />
+                        )}
+                        <span>{c.name ?? fallback}</span>
+                      </span>
+                    </SelectItem>
+                  );
+                })}
+              </SelectContent>
+            </Select>
 
-          <Select
-            value={filter.status}
-            onValueChange={(v: string) =>
-              updateFilter({ status: v === "all" ? null : v })
-            }
-          >
-            <SelectTrigger
-              data-testid="webhook-deliveries-filter-status"
-              className="w-full"
+            <Select
+              value={filter.eventType ?? ""}
+              onValueChange={(v: string) =>
+                updateFilter({ eventType: v === "__all__" ? null : v })
+              }
             >
-              <SelectValue placeholder={tCommon("filters.all")} />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">{tCommon("filters.all")}</SelectItem>
-              <SelectItem value="failed">{t("filterStatusFailed")}</SelectItem>
-              <SelectItem value="success">
-                {tCommon("fields.success")}
-              </SelectItem>
-            </SelectContent>
-          </Select>
+              <SelectTrigger
+                data-testid="webhook-deliveries-filter-event"
+                className="w-full"
+              >
+                <SelectValue placeholder={t("filterEventPlaceholder")} />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="__all__">
+                  {t("filterEventPlaceholder")}
+                </SelectItem>
+                {eventOptions.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <Select
+              value={filter.status}
+              onValueChange={(v: string) =>
+                updateFilter({ status: v === "all" ? null : v })
+              }
+            >
+              <SelectTrigger
+                data-testid="webhook-deliveries-filter-status"
+                className="w-full"
+              >
+                <SelectValue placeholder={tCommon("filters.all")} />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">{tCommon("filters.all")}</SelectItem>
+                <SelectItem value="failed">
+                  {t("filterStatusFailed")}
+                </SelectItem>
+                <SelectItem value="success">
+                  {tCommon("fields.success")}
+                </SelectItem>
+              </SelectContent>
+            </Select>
+          </CollapsibleFilters>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">

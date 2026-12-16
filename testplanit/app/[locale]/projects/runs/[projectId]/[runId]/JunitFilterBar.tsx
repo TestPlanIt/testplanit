@@ -1,3 +1,8 @@
+import {
+  CollapsibleFilters,
+  COLLAPSE_FILTERS_BELOW_PX,
+} from "@/components/filters/CollapsibleFilters";
+import { useIsNarrow } from "~/hooks/useIsNarrow";
 import { Button } from "@/components/ui/button";
 import {
   Tooltip,
@@ -139,76 +144,96 @@ export default function JunitFilterBar({
   quarantinedCaseCount,
 }: JunitFilterBarProps) {
   const t = useTranslations();
+  const [filterRowRef, isFilterRowNarrow] = useIsNarrow(
+    COLLAPSE_FILTERS_BELOW_PX
+  );
   return (
     <div
+      ref={filterRowRef}
       className="flex flex-wrap items-center gap-2"
       data-testid="junit-filter-bar"
     >
-      <FacetCombobox
-        label={t("common.fields.resultStatus")}
-        options={statusOptions}
-        selected={facets.statuses}
-        onChange={(statuses) => onFacetsChange({ ...facets, statuses })}
-      />
-      <FacetCombobox
-        label={t("common.fields.suiteName")}
-        options={suiteOptions}
-        selected={facets.suites}
-        onChange={(suites) => onFacetsChange({ ...facets, suites })}
-      />
-      {flakyCaseCount > 0 && (
-        <Button
-          type="button"
-          variant={facets.flakyOnly ? "secondary" : "outline"}
-          size="sm"
-          className="h-8"
-          aria-pressed={facets.flakyOnly}
-          onClick={() =>
-            onFacetsChange({ ...facets, flakyOnly: !facets.flakyOnly })
-          }
-          data-testid="junit-filter-flaky"
-        >
-          <Zap
-            className={cn("h-3.5 w-3.5", facets.flakyOnly && "text-amber-500")}
-          />
-          {t("common.fields.flakyTests")}
-        </Button>
-      )}
-      {retriedCaseCount > 0 && (
-        <Button
-          type="button"
-          variant={facets.retriedOnly ? "secondary" : "outline"}
-          size="sm"
-          className="h-8"
-          aria-pressed={facets.retriedOnly}
-          onClick={() =>
-            onFacetsChange({ ...facets, retriedOnly: !facets.retriedOnly })
-          }
-          data-testid="junit-filter-retried"
-        >
-          <RotateCcw className="h-3.5 w-3.5" />
-          {t("runs.junitFilters.retried")}
-        </Button>
-      )}
-      {quarantinedCaseCount > 0 && (
-        <Button
-          type="button"
-          variant={facets.quarantinedOnly ? "secondary" : "outline"}
-          size="sm"
-          className="h-8"
-          aria-pressed={facets.quarantinedOnly}
-          onClick={() =>
-            onFacetsChange({
-              ...facets,
-              quarantinedOnly: !facets.quarantinedOnly,
-            })
-          }
-          data-testid="junit-filter-quarantined"
-        >
-          <ShieldAlert className="h-3.5 w-3.5" />
-          {t("triage.quarantine.label")}
-        </Button>
-      )}
+      <CollapsibleFilters
+        collapsed={isFilterRowNarrow}
+        active={[
+          facets.statuses.length > 0,
+          facets.suites.length > 0,
+          facets.flakyOnly,
+          facets.retriedOnly,
+          facets.quarantinedOnly,
+        ]}
+        testIdPrefix="junit"
+        align="start"
+      >
+        <FacetCombobox
+          label={t("common.fields.resultStatus")}
+          options={statusOptions}
+          selected={facets.statuses}
+          onChange={(statuses) => onFacetsChange({ ...facets, statuses })}
+        />
+        <FacetCombobox
+          label={t("common.fields.suiteName")}
+          options={suiteOptions}
+          selected={facets.suites}
+          onChange={(suites) => onFacetsChange({ ...facets, suites })}
+        />
+        {flakyCaseCount > 0 && (
+          <Button
+            type="button"
+            variant={facets.flakyOnly ? "secondary" : "outline"}
+            size="sm"
+            className="h-8"
+            aria-pressed={facets.flakyOnly}
+            onClick={() =>
+              onFacetsChange({ ...facets, flakyOnly: !facets.flakyOnly })
+            }
+            data-testid="junit-filter-flaky"
+          >
+            <Zap
+              className={cn(
+                "h-3.5 w-3.5",
+                facets.flakyOnly && "text-amber-500"
+              )}
+            />
+            {t("common.fields.flakyTests")}
+          </Button>
+        )}
+        {retriedCaseCount > 0 && (
+          <Button
+            type="button"
+            variant={facets.retriedOnly ? "secondary" : "outline"}
+            size="sm"
+            className="h-8"
+            aria-pressed={facets.retriedOnly}
+            onClick={() =>
+              onFacetsChange({ ...facets, retriedOnly: !facets.retriedOnly })
+            }
+            data-testid="junit-filter-retried"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            {t("runs.junitFilters.retried")}
+          </Button>
+        )}
+        {quarantinedCaseCount > 0 && (
+          <Button
+            type="button"
+            variant={facets.quarantinedOnly ? "secondary" : "outline"}
+            size="sm"
+            className="h-8"
+            aria-pressed={facets.quarantinedOnly}
+            onClick={() =>
+              onFacetsChange({
+                ...facets,
+                quarantinedOnly: !facets.quarantinedOnly,
+              })
+            }
+            data-testid="junit-filter-quarantined"
+          >
+            <ShieldAlert className="h-3.5 w-3.5" />
+            {t("triage.quarantine.label")}
+          </Button>
+        )}
+      </CollapsibleFilters>
       {facets.signatureIds.length > 0 && (
         <Tooltip>
           <TooltipTrigger asChild>

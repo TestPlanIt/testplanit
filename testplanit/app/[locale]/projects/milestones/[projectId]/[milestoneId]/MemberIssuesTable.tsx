@@ -3,6 +3,11 @@
 import { useClientQueries } from "@zenstackhq/tanstack-query/react";
 import { schema } from "~/zenstack/schema";
 import { ApplicationArea } from "~/zenstack/models";
+import {
+  CollapsibleFilters,
+  COLLAPSE_FILTERS_BELOW_PX,
+} from "@/components/filters/CollapsibleFilters";
+import { useIsNarrow } from "~/hooks/useIsNarrow";
 import { useDebounce } from "@/components/Debounce";
 import { Filter } from "@/components/tables/Filter";
 import { IssueLabelFilter } from "@/components/issues/IssueLabelFilter";
@@ -172,6 +177,9 @@ export function MemberIssuesTable({
 
   const [searchString, setSearchString] = useState("");
   const debouncedSearchString = useDebounce(searchString, 300);
+  const [filterRowRef, isFilterRowNarrow] = useIsNarrow(
+    COLLAPSE_FILTERS_BELOW_PX
+  );
   const [coverageFilter, setCoverageFilter] = useState<CoverageStateFilter>("");
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>("");
   const [issueTypeFilter, setIssueTypeFilter] = useState<string>("");
@@ -872,7 +880,10 @@ export function MemberIssuesTable({
         <CollapsibleContent className="overflow-hidden data-[state=closed]:animate-slide-up data-[state=open]:animate-slide-down">
           <CardContent className="pt-1">
             {rows.length > 0 && (
-              <div className="mb-4 flex w-full flex-wrap items-center gap-2 text-muted-foreground">
+              <div
+                ref={filterRowRef}
+                className="mb-4 flex w-full flex-wrap items-center gap-2 text-muted-foreground"
+              >
                 <Filter
                   key="member-issues-filter"
                   placeholder={tGlobal("admin.issues.filterPlaceholder")}
@@ -881,93 +892,108 @@ export function MemberIssuesTable({
                   dataTestId="member-issues-search"
                   className="max-w-lg min-w-[120px] shrink grow basis-[120px]"
                 />
-                <Select
-                  value={issueTypeFilter || "all"}
-                  onValueChange={(value) =>
-                    setIssueTypeFilter(value === "all" ? "" : value)
-                  }
-                >
-                  <SelectTrigger
-                    className="w-[140px] shrink-0"
-                    data-testid="member-issues-type-filter"
-                  >
-                    <SelectValue placeholder={t("filterAllTypes")} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">{t("filterAllTypes")}</SelectItem>
-                    {issueTypes.map((typeName) => (
-                      <SelectItem key={typeName} value={typeName}>
-                        {typeName}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <Select
-                  value={coverageFilter || "all"}
-                  onValueChange={(value) =>
-                    setCoverageFilter(
-                      value === "all" ? "" : (value as CoverageStateFilter)
-                    )
-                  }
-                >
-                  <SelectTrigger
-                    className="w-[160px] shrink-0"
-                    data-testid="member-issues-coverage-filter"
-                  >
-                    <SelectValue placeholder={t("filterAllCoverage")} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">
-                      {t("filterAllCoverage")}
-                    </SelectItem>
-                    <SelectItem value="UNCOVERED">
-                      {t("coverageUncovered")}
-                    </SelectItem>
-                    <SelectItem value="UNTESTED">
-                      {t("filterHasUntested")}
-                    </SelectItem>
-                    {coverageTotals.statuses.map((entry) => (
-                      <SelectItem
-                        key={`filter-status-${entry.statusId}`}
-                        value={`status:${entry.statusId}`}
-                      >
-                        {entry.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <Select
-                  value={sourceFilter || "all"}
-                  onValueChange={(value) =>
-                    setSourceFilter(
-                      value === "all" ? "" : (value as SourceFilter)
-                    )
-                  }
-                >
-                  <SelectTrigger
-                    className="w-[140px] shrink-0"
-                    data-testid="member-issues-source-filter"
-                  >
-                    <SelectValue placeholder={t("filterAllSources")} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">{t("filterAllSources")}</SelectItem>
-                    <SelectItem value="SYNCED">{t("sourceSynced")}</SelectItem>
-                    <SelectItem value="MANUAL">
-                      {tCommon("fields.manual")}
-                    </SelectItem>
-                  </SelectContent>
-                </Select>
-                <IssueLabelFilter
-                  labels={labelOptions}
-                  colors={labelColors}
-                  selected={labelFilter}
-                  onChange={setLabelFilter}
-                  match={labelMatch}
-                  onMatchChange={setLabelMatch}
-                  compact
+                <CollapsibleFilters
+                  collapsed={isFilterRowNarrow}
+                  active={[
+                    issueTypeFilter !== "",
+                    coverageFilter !== "",
+                    sourceFilter !== "",
+                    labelFilter.length > 0,
+                  ]}
                   testIdPrefix="member-issues"
-                />
+                >
+                  <Select
+                    value={issueTypeFilter || "all"}
+                    onValueChange={(value) =>
+                      setIssueTypeFilter(value === "all" ? "" : value)
+                    }
+                  >
+                    <SelectTrigger
+                      className="w-[140px] shrink-0"
+                      data-testid="member-issues-type-filter"
+                    >
+                      <SelectValue placeholder={t("filterAllTypes")} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">{t("filterAllTypes")}</SelectItem>
+                      {issueTypes.map((typeName) => (
+                        <SelectItem key={typeName} value={typeName}>
+                          {typeName}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Select
+                    value={coverageFilter || "all"}
+                    onValueChange={(value) =>
+                      setCoverageFilter(
+                        value === "all" ? "" : (value as CoverageStateFilter)
+                      )
+                    }
+                  >
+                    <SelectTrigger
+                      className="w-[160px] shrink-0"
+                      data-testid="member-issues-coverage-filter"
+                    >
+                      <SelectValue placeholder={t("filterAllCoverage")} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">
+                        {t("filterAllCoverage")}
+                      </SelectItem>
+                      <SelectItem value="UNCOVERED">
+                        {t("coverageUncovered")}
+                      </SelectItem>
+                      <SelectItem value="UNTESTED">
+                        {t("filterHasUntested")}
+                      </SelectItem>
+                      {coverageTotals.statuses.map((entry) => (
+                        <SelectItem
+                          key={`filter-status-${entry.statusId}`}
+                          value={`status:${entry.statusId}`}
+                        >
+                          {entry.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Select
+                    value={sourceFilter || "all"}
+                    onValueChange={(value) =>
+                      setSourceFilter(
+                        value === "all" ? "" : (value as SourceFilter)
+                      )
+                    }
+                  >
+                    <SelectTrigger
+                      className="w-[140px] shrink-0"
+                      data-testid="member-issues-source-filter"
+                    >
+                      <SelectValue placeholder={t("filterAllSources")} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">
+                        {t("filterAllSources")}
+                      </SelectItem>
+                      <SelectItem value="SYNCED">
+                        {t("sourceSynced")}
+                      </SelectItem>
+                      <SelectItem value="MANUAL">
+                        {tCommon("fields.manual")}
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <IssueLabelFilter
+                    labels={labelOptions}
+                    colors={labelColors}
+                    selected={labelFilter}
+                    onChange={setLabelFilter}
+                    match={labelMatch}
+                    onMatchChange={setLabelMatch}
+                    compact
+                    testIdPrefix="member-issues"
+                  />
+                </CollapsibleFilters>
               </div>
             )}
 

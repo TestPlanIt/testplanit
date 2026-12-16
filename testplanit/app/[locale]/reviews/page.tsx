@@ -3,6 +3,11 @@
 import { useClientQueries } from "@zenstackhq/tanstack-query/react";
 import { schema } from "~/zenstack/schema";
 import {
+  CollapsibleFilters,
+  COLLAPSE_FILTERS_BELOW_PX,
+} from "@/components/filters/CollapsibleFilters";
+import { useIsNarrow } from "~/hooks/useIsNarrow";
+import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -255,6 +260,9 @@ function ReviewsInboxContent({
 
   // Multi-select filters — empty array = "All". Each holds option objects
   // so the combobox chips render without a lookup.
+  const [filterRowRef, isFilterRowNarrow] = useIsNarrow(
+    COLLAPSE_FILTERS_BELOW_PX
+  );
   const [entityTypeFilter, setEntityTypeFilter] = useState<EntityTypeOption[]>(
     []
   );
@@ -1065,153 +1073,167 @@ function ReviewsInboxContent({
                 current tab's scope, so nothing offered can zero the table.
                 Wrapper divs carry the test ids because the combobox
                 trigger is an internal button. */}
-              <div className="flex flex-wrap items-end gap-4">
-                <div
-                  className="w-[200px]"
-                  data-testid="reviews-inbox-entity-type-filter"
+              <div ref={filterRowRef}>
+                <CollapsibleFilters
+                  collapsed={isFilterRowNarrow}
+                  active={[
+                    entityTypeFilter.length > 0,
+                    projectFilter.length > 0,
+                    requesterFilter.length > 0,
+                    view === "decided" && decidedByFilter.length > 0,
+                    view === "decided" && decidedStatusFilter.length > 0,
+                  ]}
+                  inlineClassName="flex flex-wrap items-end gap-4"
+                  testIdPrefix="reviews-inbox"
+                  align="start"
                 >
-                  <Label className="text-xs text-muted-foreground">
-                    {t("reviews.inbox.filterEntityType")}
-                  </Label>
-                  <MultiAsyncCombobox<EntityTypeOption>
-                    value={entityTypeFilter}
-                    onValueChange={setEntityTypeFilter}
-                    fetchOptions={fetchEntityTypeOptions}
-                    renderOption={(o) => {
-                      const Icon = ENTITY_TYPE_ICONS[o.value];
-                      return (
-                        <span className="flex min-w-0 items-center gap-2">
-                          <Icon className="h-4 w-4 shrink-0 text-muted-foreground" />
-                          <span className="truncate">{o.label}</span>
-                        </span>
-                      );
-                    }}
-                    getOptionValue={(o) => o.value}
-                    getOptionLabel={(o) => o.label}
-                    placeholder={t("reviews.inbox.filterAllEntityTypes")}
-                    ariaLabel={t("reviews.inbox.filterEntityType")}
-                    className="mt-1"
-                    pageSize={FILTER_PAGE_SIZE}
-                  />
-                </div>
+                  <div
+                    className="w-[200px]"
+                    data-testid="reviews-inbox-entity-type-filter"
+                  >
+                    <Label className="text-xs text-muted-foreground">
+                      {t("reviews.inbox.filterEntityType")}
+                    </Label>
+                    <MultiAsyncCombobox<EntityTypeOption>
+                      value={entityTypeFilter}
+                      onValueChange={setEntityTypeFilter}
+                      fetchOptions={fetchEntityTypeOptions}
+                      renderOption={(o) => {
+                        const Icon = ENTITY_TYPE_ICONS[o.value];
+                        return (
+                          <span className="flex min-w-0 items-center gap-2">
+                            <Icon className="h-4 w-4 shrink-0 text-muted-foreground" />
+                            <span className="truncate">{o.label}</span>
+                          </span>
+                        );
+                      }}
+                      getOptionValue={(o) => o.value}
+                      getOptionLabel={(o) => o.label}
+                      placeholder={t("reviews.inbox.filterAllEntityTypes")}
+                      ariaLabel={t("reviews.inbox.filterEntityType")}
+                      className="mt-1"
+                      pageSize={FILTER_PAGE_SIZE}
+                    />
+                  </div>
 
-                <div
-                  className="w-[240px]"
-                  data-testid="reviews-inbox-project-filter"
-                >
-                  <Label className="text-xs text-muted-foreground">
-                    {t("common.fields.project")}
-                  </Label>
-                  <MultiAsyncCombobox<ProjectOption>
-                    value={projectFilter}
-                    onValueChange={setProjectFilter}
-                    fetchOptions={fetchProjectOptions}
-                    renderOption={(p) => (
-                      <ProjectNameDisplay
-                        projectName={p.name}
-                        projectId={p.id}
-                        iconUrl={p.iconUrl}
-                        fitContainer
-                      />
-                    )}
-                    getOptionValue={(p) => p.id}
-                    getOptionLabel={(p) => p.name}
-                    placeholder={t("reviews.inbox.filterAllProjects")}
-                    ariaLabel={t("common.fields.project")}
-                    className="mt-1"
-                    pageSize={FILTER_PAGE_SIZE}
-                  />
-                </div>
+                  <div
+                    className="w-[240px]"
+                    data-testid="reviews-inbox-project-filter"
+                  >
+                    <Label className="text-xs text-muted-foreground">
+                      {t("common.fields.project")}
+                    </Label>
+                    <MultiAsyncCombobox<ProjectOption>
+                      value={projectFilter}
+                      onValueChange={setProjectFilter}
+                      fetchOptions={fetchProjectOptions}
+                      renderOption={(p) => (
+                        <ProjectNameDisplay
+                          projectName={p.name}
+                          projectId={p.id}
+                          iconUrl={p.iconUrl}
+                          fitContainer
+                        />
+                      )}
+                      getOptionValue={(p) => p.id}
+                      getOptionLabel={(p) => p.name}
+                      placeholder={t("reviews.inbox.filterAllProjects")}
+                      ariaLabel={t("common.fields.project")}
+                      className="mt-1"
+                      pageSize={FILTER_PAGE_SIZE}
+                    />
+                  </div>
 
-                <div
-                  className="w-[240px]"
-                  data-testid="reviews-inbox-requester-filter"
-                >
-                  <Label className="text-xs text-muted-foreground">
-                    {t("reviews.inbox.filterRequester")}
-                  </Label>
-                  <MultiAsyncCombobox<UserOption>
-                    value={requesterFilter}
-                    onValueChange={setRequesterFilter}
-                    fetchOptions={fetchRequesterOptions}
-                    renderOption={(u) => (
-                      <UserNameCell userId={u.id} hideLink />
-                    )}
-                    renderSelectedOption={(u) => <span>{userLabel(u)}</span>}
-                    getOptionValue={(u) => u.id}
-                    getOptionLabel={userLabel}
-                    placeholder={t("reviews.inbox.filterAllRequesters")}
-                    ariaLabel={t("reviews.inbox.filterRequester")}
-                    className="mt-1"
-                    pageSize={FILTER_PAGE_SIZE}
-                  />
-                </div>
+                  <div
+                    className="w-[240px]"
+                    data-testid="reviews-inbox-requester-filter"
+                  >
+                    <Label className="text-xs text-muted-foreground">
+                      {t("reviews.inbox.filterRequester")}
+                    </Label>
+                    <MultiAsyncCombobox<UserOption>
+                      value={requesterFilter}
+                      onValueChange={setRequesterFilter}
+                      fetchOptions={fetchRequesterOptions}
+                      renderOption={(u) => (
+                        <UserNameCell userId={u.id} hideLink />
+                      )}
+                      renderSelectedOption={(u) => <span>{userLabel(u)}</span>}
+                      getOptionValue={(u) => u.id}
+                      getOptionLabel={userLabel}
+                      placeholder={t("reviews.inbox.filterAllRequesters")}
+                      ariaLabel={t("reviews.inbox.filterRequester")}
+                      className="mt-1"
+                      pageSize={FILTER_PAGE_SIZE}
+                    />
+                  </div>
 
-                {/* Decider + outcome filters — Decided tab only; the Pending
+                  {/* Decider + outcome filters — Decided tab only; the Pending
                   queue is all PENDING and undecided, so neither applies.
                   Ordered to mirror the Decided tab's column order
                   (… Decided by → … → Status). */}
-                {view === "decided" && (
-                  <>
-                    <div
-                      className="w-[240px]"
-                      data-testid="reviews-inbox-decided-by-filter"
-                    >
-                      <Label className="text-xs text-muted-foreground">
-                        {t("reviews.inbox.filterDecidedBy")}
-                      </Label>
-                      <MultiAsyncCombobox<UserOption>
-                        value={decidedByFilter}
-                        onValueChange={setDecidedByFilter}
-                        fetchOptions={fetchDeciderOptions}
-                        renderOption={(u) => (
-                          <UserNameCell userId={u.id} hideLink />
-                        )}
-                        renderSelectedOption={(u) => (
-                          <span>{userLabel(u)}</span>
-                        )}
-                        getOptionValue={(u) => u.id}
-                        getOptionLabel={userLabel}
-                        placeholder={t("reviews.inbox.filterAllDeciders")}
-                        ariaLabel={t("reviews.inbox.filterDecidedBy")}
-                        className="mt-1"
-                        pageSize={FILTER_PAGE_SIZE}
-                      />
-                    </div>
+                  {view === "decided" && (
+                    <>
+                      <div
+                        className="w-[240px]"
+                        data-testid="reviews-inbox-decided-by-filter"
+                      >
+                        <Label className="text-xs text-muted-foreground">
+                          {t("reviews.inbox.filterDecidedBy")}
+                        </Label>
+                        <MultiAsyncCombobox<UserOption>
+                          value={decidedByFilter}
+                          onValueChange={setDecidedByFilter}
+                          fetchOptions={fetchDeciderOptions}
+                          renderOption={(u) => (
+                            <UserNameCell userId={u.id} hideLink />
+                          )}
+                          renderSelectedOption={(u) => (
+                            <span>{userLabel(u)}</span>
+                          )}
+                          getOptionValue={(u) => u.id}
+                          getOptionLabel={userLabel}
+                          placeholder={t("reviews.inbox.filterAllDeciders")}
+                          ariaLabel={t("reviews.inbox.filterDecidedBy")}
+                          className="mt-1"
+                          pageSize={FILTER_PAGE_SIZE}
+                        />
+                      </div>
 
-                    <div
-                      className="w-[200px]"
-                      data-testid="reviews-inbox-status-filter"
-                    >
-                      <Label className="text-xs text-muted-foreground">
-                        {t("common.actions.status")}
-                      </Label>
-                      <MultiAsyncCombobox<StatusOption>
-                        value={decidedStatusFilter}
-                        onValueChange={setDecidedStatusFilter}
-                        fetchOptions={fetchStatusOptions}
-                        renderOption={(o) => {
-                          const { icon: Icon, className } =
-                            STATUS_ICONS[o.value];
-                          return (
-                            <span className="flex min-w-0 items-center gap-2">
-                              <Icon
-                                className={cn("h-4 w-4 shrink-0", className)}
-                              />
-                              <span className="truncate">{o.label}</span>
-                            </span>
-                          );
-                        }}
-                        getOptionValue={(o) => o.value}
-                        getOptionLabel={(o) => o.label}
-                        placeholder={t("reviews.inbox.filterAllStatuses")}
-                        ariaLabel={t("common.actions.status")}
-                        className="mt-1"
-                        pageSize={FILTER_PAGE_SIZE}
-                      />
-                    </div>
-                  </>
-                )}
+                      <div
+                        className="w-[200px]"
+                        data-testid="reviews-inbox-status-filter"
+                      >
+                        <Label className="text-xs text-muted-foreground">
+                          {t("common.actions.status")}
+                        </Label>
+                        <MultiAsyncCombobox<StatusOption>
+                          value={decidedStatusFilter}
+                          onValueChange={setDecidedStatusFilter}
+                          fetchOptions={fetchStatusOptions}
+                          renderOption={(o) => {
+                            const { icon: Icon, className } =
+                              STATUS_ICONS[o.value];
+                            return (
+                              <span className="flex min-w-0 items-center gap-2">
+                                <Icon
+                                  className={cn("h-4 w-4 shrink-0", className)}
+                                />
+                                <span className="truncate">{o.label}</span>
+                              </span>
+                            );
+                          }}
+                          getOptionValue={(o) => o.value}
+                          getOptionLabel={(o) => o.label}
+                          placeholder={t("reviews.inbox.filterAllStatuses")}
+                          ariaLabel={t("common.actions.status")}
+                          className="mt-1"
+                          pageSize={FILTER_PAGE_SIZE}
+                        />
+                      </div>
+                    </>
+                  )}
+                </CollapsibleFilters>
               </div>
 
               {/* Row count, matching the other virtualized list pages. The
