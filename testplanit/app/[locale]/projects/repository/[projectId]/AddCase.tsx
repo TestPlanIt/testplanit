@@ -10,6 +10,7 @@ import {
   type InlineParameter,
 } from "@/components/parameters/InlineDatasetEditor";
 import {
+  inlineParameterChips,
   pickInlinePayload,
   templateHasStepsField,
 } from "~/lib/services/inlineParamsGate";
@@ -104,6 +105,7 @@ import { importGeneratedTestCases } from "~/app/actions/importGeneratedTestCases
 import { IconName } from "~/types/globals";
 import { fetchSignedUrl } from "~/utils/fetchSignedUrl";
 import { randomUuid } from "~/utils/randomUuid";
+import type { ParameterChipMeta } from "~/lib/tiptap/parameterMentionExtension";
 import RenderField from "./RenderField";
 import { apiFetch } from "~/lib/basePath";
 
@@ -689,6 +691,18 @@ export function AddCase({
       ),
     [templates, selectedTemplateId]
   );
+
+  // What the step editors offer for `@`. It follows the sheet only once that is
+  // closed: each change creates every step editor again, and the sheet changes
+  // its parameters on every keystroke in a name.
+  const [stepParameters, setStepParameters] = useState<ParameterChipMeta[]>([]);
+  useEffect(() => {
+    if (inlineParamsSheetOpen) return;
+    const next = inlineParameterChips(inlineParameters);
+    setStepParameters((previous) =>
+      JSON.stringify(previous) === JSON.stringify(next) ? previous : next
+    );
+  }, [inlineParameters, inlineParamsSheetOpen]);
 
   useEffect(() => {
     if (!templateHasSteps) {
@@ -1655,6 +1669,10 @@ export function AddCase({
                                   control={control}
                                   canEditRestricted={canEditRestrictedPerm}
                                   projectId={Number(projectId)}
+                                  parameters={stepParameters}
+                                  onOpenParametersSheet={() =>
+                                    setInlineParamsSheetOpen(true)
+                                  }
                                 />
                               </React.Fragment>
                             );

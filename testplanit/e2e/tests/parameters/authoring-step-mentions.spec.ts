@@ -163,4 +163,52 @@ test.describe("Parameters - authoring + step mentions @parameters", () => {
       ).toBeVisible();
     });
   });
+
+  test("adding a parameter keeps step text that is not saved yet (#902)", async ({
+    api,
+    page,
+  }) => {
+    const projectId = await api.createProject(`E2E Param Keep ${Date.now()}`);
+    const folderId = await api.createFolder(projectId, "Keep");
+    const caseId = await api.createTestCase(
+      projectId,
+      folderId,
+      "Param Keep Case"
+    );
+    const stepEditor = page
+      .locator('[data-testid="step-editor-0"] [contenteditable="true"]')
+      .first();
+
+    await test.step("Type a step without saving it", async () => {
+      await page.goto(`/en-US/projects/repository/${projectId}/${caseId}`);
+      await page.getByTestId("edit-test-case-button").click();
+      await page.getByTestId("add-step-button").click();
+      await stepEditor.click();
+      await stepEditor.pressSequentially("Sign in as the buyer");
+    });
+
+    await test.step("Declare a parameter", async () => {
+      await page.getByTestId("configure-parameters-button").click();
+      const nameInput = page.getByTestId("parameter-form-name");
+      await nameInput.fill("username");
+      await page.getByTestId("parameter-form-submit").click();
+      await expect(nameInput).toHaveValue("", { timeout: 10_000 });
+      await page.getByTestId("configure-parameters-sheet-close").click();
+      await expect(
+        page.getByTestId("configure-parameters-sheet")
+      ).not.toBeVisible();
+    });
+
+    await test.step("The text is still there and the editor offers the parameter", async () => {
+      // The toolbar button appears with the first parameter, so the editor has
+      // taken the new list by then.
+      await expect(
+        page
+          .getByTestId("step-editor-0")
+          .getByTestId("tiptap-insert-parameter-button")
+          .first()
+      ).toBeVisible();
+      await expect(stepEditor).toHaveText("Sign in as the buyer");
+    });
+  });
 });

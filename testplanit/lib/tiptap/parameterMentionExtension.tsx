@@ -9,6 +9,7 @@ import {
 import { suggestionPopupRenderer } from "./suggestionPopup";
 
 export interface ParameterChipMeta {
+  /** Negative for a parameter that is not saved yet; see `parameterMentionAttrs`. */
   id: number;
   name: string;
   type: "STRING" | "INTEGER" | "BOOLEAN" | "SELECT";
@@ -158,6 +159,20 @@ function installChipHandler() {
     },
     /* useCapture */ true
   );
+}
+
+/**
+ * The attributes of a reference to `parameter`. A reference is matched by its
+ * name, and the id is informative, so a parameter that has none yet leaves it
+ * out of the stored step.
+ */
+export function parameterMentionAttrs(parameter: ParameterChipMeta) {
+  return {
+    id: parameter.name,
+    label: parameter.name,
+    paramId: parameter.id > 0 ? parameter.id : null,
+    paramType: parameter.type,
+  };
 }
 
 export interface CreateParameterMentionExtensionOptions {
@@ -354,12 +369,7 @@ export function createParameterMentionExtension(
                 .insertContent([
                   {
                     type: "parameterMention",
-                    attrs: {
-                      id: props.name,
-                      label: props.name,
-                      paramId: props.id,
-                      paramType: props.type,
-                    },
+                    attrs: parameterMentionAttrs(props),
                   },
                   { type: "text", text: " " },
                 ] as Array<unknown>)

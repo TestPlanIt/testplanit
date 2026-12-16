@@ -1,3 +1,5 @@
+import { createRawDbClient } from "~/lib/rawDbClient";
+import { materializeIterations } from "~/lib/services/iterationFanOut";
 import { expect, test } from "../../fixtures";
 import { RepositoryPage } from "../../page-objects/repository/repository.page";
 import { clickOverflowAction } from "../../utils/action-overflow";
@@ -290,6 +292,154 @@ test.describe("Add Case — Inline Parameters & Dataset", () => {
       expect(snapshot.datasetRowCount).toBe(1);
       expect(snapshot.firstRowLabel).toBe("happy path");
       expect(snapshot.firstRowValues).toEqual({ user: "alice" });
+    });
+  });
+
+  test("A parameter can be referenced in a step before the case is saved, and a run shows its value (#902)", async ({
+    api,
+    page,
+  }) => {
+    test.slow();
+    const { projectId, folderId } = await setupProjectAndFolder(api);
+    const caseName = `Inline Step Params ${Date.now()}`;
+
+    const dialog = page.getByTestId("add-case-dialog");
+    const stepEditor = dialog
+      .locator('[data-testid="step-editor-0"] [contenteditable="true"]')
+      .first();
+
+    await test.step("Write part of a step before there is any parameter", async () => {
+      await repositoryPage.goto(projectId);
+      await repositoryPage.selectFolder(folderId);
+      await clickOverflowAction(
+        page,
+        "add-case-button",
+        "repository-actions-menu"
+      );
+      await expect(dialog).toBeVisible({ timeout: 10000 });
+      await dialog.getByTestId("case-name-input").fill(caseName);
+
+      await dialog.getByTestId("add-step-button").click();
+      await expect(stepEditor).toBeVisible();
+      await stepEditor.click();
+      await stepEditor.pressSequentially("Launch the app and close ");
+    });
+
+    await test.step("Author the parameter and a dataset row", async () => {
+      await dialog
+        .getByRole("button", { name: /^configure parameters$/i })
+        .first()
+        .click();
+      await page.getByTestId("addcase-inline-dataset-add-parameter").click();
+      await page
+        .getByTestId("addcase-inline-dataset-parameter-name-0")
+        .fill("count");
+      await page.getByTestId("addcase-inline-dataset-add-row").click();
+      await page.getByTestId("addcase-inline-dataset-row-label-0").fill("Soak");
+      await page.getByTestId("addcase-inline-dataset-row-0-col-0").fill("100");
+      await page.keyboard.press("Escape");
+      await expect(
+        page.getByTestId("addcase-inline-dataset-root")
+      ).not.toBeVisible({ timeout: 5000 });
+    });
+
+    await test.step("The step keeps its text and offers the parameter on @", async () => {
+      await expect(stepEditor).toContainText("Launch the app and close");
+      await stepEditor.click();
+      await page.keyboard.press("End");
+      await stepEditor.pressSequentially("@cou");
+      await expect(
+        page.getByTestId("parameter-mention-item-count")
+      ).toBeVisible();
+      await page.keyboard.press("Enter");
+      await expect(stepEditor.locator(".parameter-ref-chip")).toHaveText(
+        "@count"
+      );
+    });
+
+    await test.step("Save the case", async () => {
+      await page.getByTestId("case-submit-button").click();
+      await expect(dialog).not.toBeVisible({ timeout: 15000 });
+      await expect(repositoryPage.getTestCaseByName(caseName)).toBeVisible({
+        timeout: 15000,
+      });
+    });
+
+    await test.step("The run shows the dataset value in the step", async () => {
+      const caseId = await findCaseIdByName(api, folderId, caseName);
+      expect(caseId).not.toBeNull();
+      const runId = await api.createTestRun(projectId, `Run ${caseName}`);
+      await api.addTestCaseToTestRun(runId, caseId!);
+      const db = createRawDbClient();
+      try {
+        await materializeIterations(runId, db);
+      } finally {
+        await db.$disconnect();
+      }
+
+      await page.goto(
+        `/en-US/projects/runs/${projectId}/${runId}?selectedCase=${caseId}`
+      );
+      const chip = page.locator(
+        '.parameter-ref-chip[data-label="count"][data-value="100"]'
+      );
+      await expect(chip.first()).toBeVisible({ timeout: 30000 });
+      await expect(chip.first()).toContainText("@count: 100");
+    });
+  });
+
+  test("Saving a new case keeps the heading level and link address in a step (#902)", async ({
+    api,
+    page,
+  }) => {
+    const { projectId, folderId } = await setupProjectAndFolder(api);
+    const caseName = `Formatted Step ${Date.now()}`;
+    const dialog = page.getByTestId("add-case-dialog");
+
+    await test.step("Write a step with a heading and a link", async () => {
+      await repositoryPage.goto(projectId);
+      await repositoryPage.selectFolder(folderId);
+      await clickOverflowAction(
+        page,
+        "add-case-button",
+        "repository-actions-menu"
+      );
+      await expect(dialog).toBeVisible({ timeout: 10000 });
+      await dialog.getByTestId("case-name-input").fill(caseName);
+      await dialog.getByTestId("add-step-button").click();
+      const stepEditor = dialog
+        .locator('[data-testid="step-editor-0"] [contenteditable="true"]')
+        .first();
+      await stepEditor.click();
+      await stepEditor.pressSequentially("## Open the shop");
+      await page.keyboard.press("Enter");
+      await stepEditor.pressSequentially("https://shop.example.com ");
+      await expect(stepEditor.locator("h2")).toHaveText("Open the shop");
+      await expect(stepEditor.locator("a")).toHaveAttribute(
+        "href",
+        "https://shop.example.com"
+      );
+    });
+
+    await test.step("Save and read the stored step", async () => {
+      await page.getByTestId("case-submit-button").click();
+      await expect(dialog).not.toBeVisible({ timeout: 15000 });
+      await expect(repositoryPage.getTestCaseByName(caseName)).toBeVisible({
+        timeout: 15000,
+      });
+      const caseId = await findCaseIdByName(api, folderId, caseName);
+      const db = createRawDbClient();
+      try {
+        const step = await db.steps.findFirstOrThrow({
+          where: { testCaseId: caseId! },
+          select: { step: true },
+        });
+        const stored = JSON.stringify(step.step);
+        expect(stored).toContain('"level":2');
+        expect(stored).toContain('"href":"https://shop.example.com"');
+      } finally {
+        await db.$disconnect();
+      }
     });
   });
 

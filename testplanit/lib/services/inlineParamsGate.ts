@@ -4,7 +4,7 @@
  * Parameters button, what to forward on submit) has unit-test coverage
  * without having to mock react-hook-form, ZenStack hooks, and next-intl.
  *
- * Two concerns live here:
+ * Three concerns live here:
  *   1. `templateHasStepsField` — drives whether the AddCase form renders
  *      the Configure Parameters button at all. Parameters reference each
  *      other via `@chip` tokens inside TipTap step content; without a
@@ -16,12 +16,16 @@
  *      `undefined` for both arrays when no parameters were authored so
  *      the import action's non-parameterized branch fires and we don't
  *      ship orphan dataset rows or empty-name parameters.
+ *
+ *   3. `inlineParameterChips` — what the step editors offer for `@` while
+ *      the case, and so its parameters, are not saved yet.
  */
 
 import type {
   InlineDatasetRow,
   InlineParameter,
 } from "@/components/parameters/InlineDatasetEditor";
+import type { ParameterChipMeta } from "~/lib/tiptap/parameterMentionExtension";
 
 interface TemplateCaseFieldLike {
   caseField?: {
@@ -81,4 +85,27 @@ export function pickInlinePayload(
     return { parameters: undefined, datasetRows: undefined };
   }
   return { parameters: trimmed, datasetRows: rows };
+}
+
+/**
+ * The authored parameters as the step editors take them. Unnamed drafts and
+ * repeated names are left out, as a reference could not tell them apart. The
+ * ids are negative because the parameters have none until the case is saved.
+ */
+export function inlineParameterChips(
+  parameters: InlineParameter[]
+): ParameterChipMeta[] {
+  const chips = new Map<string, ParameterChipMeta>();
+  parameters.forEach((parameter, index) => {
+    const name = parameter.name.trim();
+    if (!name || chips.has(name)) return;
+    chips.set(name, {
+      id: -(index + 1),
+      name,
+      type: parameter.type,
+      defaultValue: null,
+      sensitive: parameter.sensitive,
+    });
+  });
+  return Array.from(chips.values());
 }
