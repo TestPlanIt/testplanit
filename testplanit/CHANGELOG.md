@@ -1,3 +1,10 @@
+## [1.3.0-beta.55](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.54...v1.3.0-beta.55) (2026-12-16)
+
+### Bug Fixes
+
+* **previews:** show the logo on link preview cards ([24978e9](https://github.com/TestPlanIt/testplanit/commit/24978e940bb04920ace98cba10f4a207fa08a33e))
+* **reports:** count every record in date reports, and weigh rates by group ([80f8798](https://github.com/TestPlanIt/testplanit/commit/80f879803a3d49d1ae85561a17eb1a26a5883137))
+
 ## [1.3.0-beta.54](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.53...v1.3.0-beta.54) (2026-12-16)
 
 ### Bug Fixes
