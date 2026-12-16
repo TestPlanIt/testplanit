@@ -1,3 +1,9 @@
+## [1.2.44](https://github.com/TestPlanIt/testplanit/compare/v1.2.43...v1.2.44) (2026-12-16)
+
+### Bug Fixes
+
+* **repository:** keep links, headings and parameters in the steps of a new case ([#902](https://github.com/TestPlanIt/testplanit/issues/902)) ([2cf45f6](https://github.com/TestPlanIt/testplanit/commit/2cf45f6d7623dc85a27933f4880b3480087f4295))
+
 ## [1.2.43](https://github.com/TestPlanIt/testplanit/compare/v1.2.42...v1.2.43) (2026-12-09)
 
 ### Bug Fixes
