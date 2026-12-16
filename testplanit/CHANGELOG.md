@@ -1,3 +1,10 @@
+## [1.3.0-beta.57](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.56...v1.3.0-beta.57) (2026-12-16)
+
+### Bug Fixes
+
+* **repository:** keep links, headings and parameters in the steps of a new case ([#902](https://github.com/TestPlanIt/testplanit/issues/902)) ([186d0d7](https://github.com/TestPlanIt/testplanit/commit/186d0d73af763d9dd41bac85e868f9bf6b893f83))
+* **tables:** draw the drop line over pinned columns when reordering rows ([0eb11f5](https://github.com/TestPlanIt/testplanit/commit/0eb11f50f74f83639066c97c8e409066b8cc1876))
+
 ## [1.3.0-beta.56](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.55...v1.3.0-beta.56) (2026-12-16)
 
 ### Features
