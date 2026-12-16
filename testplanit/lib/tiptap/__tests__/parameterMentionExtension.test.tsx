@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   createParameterMentionExtension,
+  parameterMentionAttrs,
   type ParameterChipMeta,
 } from "~/lib/tiptap/parameterMentionExtension";
 
@@ -168,5 +169,20 @@ describe("createParameterMentionExtension", () => {
     ).items;
     const result = await items({ query: "anything" });
     expect(result).toEqual([]);
+  });
+});
+
+describe("parameterMentionAttrs", () => {
+  it("stores the id of a saved parameter", () => {
+    expect(parameterMentionAttrs(PARAMS[0])).toEqual({
+      id: "username",
+      label: "username",
+      paramId: 1,
+      paramType: "STRING",
+    });
+  });
+
+  it("stores no id for a parameter that is not saved yet", () => {
+    expect(parameterMentionAttrs({ ...PARAMS[0], id: -1 }).paramId).toBeNull();
   });
 });

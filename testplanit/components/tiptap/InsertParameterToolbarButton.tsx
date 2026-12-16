@@ -8,7 +8,10 @@ import { SquareStack } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCallback } from "react";
 
-import type { ParameterChipMeta } from "~/lib/tiptap/parameterMentionExtension";
+import {
+  parameterMentionAttrs,
+  type ParameterChipMeta,
+} from "~/lib/tiptap/parameterMentionExtension";
 
 const useParameterTranslations = useTranslations as (
   ns: string
@@ -35,12 +38,7 @@ export function InsertParameterToolbarButton({
         .focus()
         .insertContent({
           type: "parameterMention",
-          attrs: {
-            id: p.name,
-            label: p.name,
-            paramId: p.id,
-            paramType: p.type,
-          },
+          attrs: parameterMentionAttrs(p),
         })
         .insertContent(" ")
         .run();

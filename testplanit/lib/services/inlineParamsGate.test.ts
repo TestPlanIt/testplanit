@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { pickInlinePayload, templateHasStepsField } from "./inlineParamsGate";
+import {
+  inlineParameterChips,
+  pickInlinePayload,
+  templateHasStepsField,
+} from "./inlineParamsGate";
 
 describe("templateHasStepsField", () => {
   it("returns true when caseFields contains a field with displayName 'Steps'", () => {
@@ -105,5 +109,24 @@ describe("pickInlinePayload", () => {
     const out = pickInlinePayload(params, []);
     expect(out.parameters).toEqual([{ name: "a", type: "STRING" }]);
     expect(out.datasetRows).toEqual([]);
+  });
+});
+
+describe("inlineParameterChips", () => {
+  it("offers each named parameter once, with an id that cannot be a saved one", () => {
+    const chips = inlineParameterChips([
+      { name: " count ", type: "INTEGER" },
+      { name: "", type: "STRING" },
+      { name: "count", type: "STRING" },
+      { name: "token", type: "STRING", sensitive: true },
+    ]);
+
+    expect(chips.map(({ name, type }) => [name, type])).toEqual([
+      ["count", "INTEGER"],
+      ["token", "STRING"],
+    ]);
+    expect(chips.every((chip) => chip.id < 0)).toBe(true);
+    expect(new Set(chips.map((chip) => chip.id)).size).toBe(2);
+    expect(chips[1].sensitive).toBe(true);
   });
 });
