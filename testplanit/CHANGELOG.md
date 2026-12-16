@@ -1,3 +1,13 @@
+## [1.3.0-beta.53](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.52...v1.3.0-beta.53) (2026-12-16)
+
+### Bug Fixes
+
+* **runs:** reach every case of a large run when scrolling, selecting and assigning ([b16dd3c](https://github.com/TestPlanIt/testplanit/commit/b16dd3c37e9f21d745f78d7cea04dff3dcd8a920))
+
+### Enhancements
+
+* **ui:** return to the search box after picking in a multi-select ([4e51e65](https://github.com/TestPlanIt/testplanit/commit/4e51e650aab3ddf9255c2a7a16945c76c7526f1f))
+
 ## [1.3.0-beta.52](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.51...v1.3.0-beta.52) (2026-12-15)
 
 ### Bug Fixes
