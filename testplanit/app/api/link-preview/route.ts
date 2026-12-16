@@ -1,7 +1,11 @@
 import { getTranslations } from "next-intl/server";
 import { NextResponse, type NextRequest } from "next/server";
 import { baseDb } from "~/lib/db";
-import { getLinkPreviewMode, type PreviewEntity } from "~/lib/linkPreview";
+import {
+  getLinkPreviewMode,
+  PREVIEW_IMAGE,
+  type PreviewEntity,
+} from "~/lib/linkPreview";
 import { loadEntityPreview } from "~/lib/linkPreviewData";
 import { defaultLocale, locales, type Locale } from "~/i18n/navigation";
 import { getAppUrl } from "~/lib/appUrl";
@@ -52,8 +56,8 @@ function escapeHtml(value: string): string {
 }
 
 /**
- * Absolute origin for the URLs baked into the card. `og:url` and the sign-in
- * link are resolved by a fetcher sitting at a different network position than
+ * Absolute origin for the URLs baked into the card. `og:url`, `og:image` and
+ * the sign-in link are resolved by a fetcher sitting at a different network position than
  * the visitor, so relative URLs are not an option.
  */
 function resolveBaseUrl(req: NextRequest): string {
@@ -140,6 +144,7 @@ async function handleGET(req: NextRequest) {
 
   const canonicalUrl = `${baseUrl}${path}`;
   const signInUrl = `${baseUrl}/${locale}/signin`;
+  const imageUrl = `${baseUrl}${PREVIEW_IMAGE.url}`;
   const siteName = t("siteName");
   const e = escapeHtml;
 
@@ -158,9 +163,15 @@ async function handleGET(req: NextRequest) {
 <meta property="og:title" content="${e(title)}">
 <meta property="og:description" content="${e(description)}">
 <meta property="og:locale" content="${e(locale.replace("-", "_"))}">
+<meta property="og:image" content="${e(imageUrl)}">
+<meta property="og:image:type" content="${e(PREVIEW_IMAGE.type)}">
+<meta property="og:image:width" content="${PREVIEW_IMAGE.width}">
+<meta property="og:image:height" content="${PREVIEW_IMAGE.height}">
+<meta property="og:image:alt" content="${e(PREVIEW_IMAGE.alt)}">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="${e(title)}">
 <meta name="twitter:description" content="${e(description)}">
+<meta name="twitter:image" content="${e(imageUrl)}">
 <meta http-equiv="refresh" content="0; url=${e(signInUrl)}">
 </head>
 <body>
