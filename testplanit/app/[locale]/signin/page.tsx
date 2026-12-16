@@ -59,6 +59,7 @@ import { clientCookie } from "~/lib/auth/cookieScope";
 import { clearSessionCookies } from "~/lib/auth/clearSessionCookies";
 import { PasswordlessEmailFlow } from "@/components/auth/PasswordlessEmailFlow";
 import { LdapSignInDialog } from "./LdapSignInDialog";
+import { LdapSignInForm } from "./LdapSignInForm";
 
 const GoogleIcon = ({ className }: { className?: string }) => (
   <svg viewBox="0 0 24 24" className={className} fill="currentColor">
@@ -264,6 +265,15 @@ const Signin: NextPage = () => {
       provider.type !== SsoProviderType.MAGIC_LINK ||
       (passwordlessConfig !== null && !selfRegistration)
   );
+
+  // Under Force SSO, a directory that is the only way to sign in has its
+  // username and password fields in the card instead of behind a button.
+  const onlyLdapProvider =
+    forceSsoEnabled &&
+    configuredProviders.length === 1 &&
+    configuredProviders[0].type === SsoProviderType.LDAP
+      ? configuredProviders[0]
+      : null;
 
   // Shown only once the settings have answered, so the button never flashes
   // on installs that switched passkeys off.
@@ -705,6 +715,27 @@ const Signin: NextPage = () => {
                 )}
               </form>
             </Form>
+          ) : onlyLdapProvider ? (
+            <div className="w-1/2 space-y-6">
+              <p
+                className="text-center text-sm text-muted-foreground"
+                data-testid="ldap-signin-directory"
+              >
+                {t("auth.signin.ldap.description", {
+                  name: onlyLdapProvider.name,
+                })}
+              </p>
+              <LdapSignInForm
+                key={onlyLdapProvider.id}
+                layout="inline"
+                providerId={onlyLdapProvider.id}
+                onSignedIn={completeSignedInRedirect}
+                beforeSignIn={() => {
+                  setSubmissionError("");
+                  clearSessionCookies();
+                }}
+              />
+            </div>
           ) : (
             <div className="w-1/2 space-y-6">
               {forceSsoButtonProviders.length > 0 && (

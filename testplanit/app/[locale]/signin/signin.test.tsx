@@ -697,6 +697,106 @@ describe("Signin Page", () => {
     });
   });
 
+  describe("with an LDAP directory under Force SSO", () => {
+    const directory = {
+      id: "ldap-1",
+      name: "Corp Directory",
+      type: "LDAP",
+      enabled: true,
+      forceSso: true,
+    };
+    const buttonFor = (name: string) =>
+      screen.queryByRole("button", {
+        name: new RegExp(`auth.signin.sso.samlProvider|${name}`),
+      });
+
+    async function renderWith(providers: Record<string, unknown>[]) {
+      mockUseFindManySsoProvider.mockReturnValue({
+        data: providers,
+        isLoading: false,
+      });
+      render(<Signin />);
+      await waitForFormToRender();
+    }
+
+    it("puts the only directory's form on the page, ready to type in", async () => {
+      await renderWith([directory]);
+
+      expect(screen.getByTestId("ldap-signin-directory")).toBeInTheDocument();
+      expect(screen.getByTestId("ldap-username-input")).toHaveFocus();
+      expect(screen.getByTestId("ldap-password-input")).toBeInTheDocument();
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(buttonFor("Corp Directory")).not.toBeInTheDocument();
+      expect(screen.queryByText("common.cancel")).not.toBeInTheDocument();
+    });
+
+    it("ignores providers that are switched off", async () => {
+      await renderWith([
+        directory,
+        { id: "g", name: "Google", type: "GOOGLE", enabled: false },
+        { ...directory, id: "ldap-2", name: "Old", enabled: false },
+      ]);
+
+      expect(screen.getByTestId("ldap-username-input")).toBeInTheDocument();
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+
+    it("signs in through the directory and goes to the app", async () => {
+      mockSignIn.mockResolvedValue({ ok: true, error: null });
+      const user = userEvent.setup();
+      await renderWith([directory]);
+
+      await user.keyboard("alice");
+      await user.type(screen.getByTestId("ldap-password-input"), "secret");
+      await user.click(screen.getByTestId("ldap-signin-submit"));
+
+      await waitFor(() => expect(mockRouterPush).toHaveBeenCalledWith("/"));
+      expect(mockSignIn).toHaveBeenCalledWith("ldap", {
+        redirect: false,
+        providerId: "ldap-1",
+        username: "alice",
+        password: "secret",
+      });
+    });
+
+    it.each([
+      [
+        "a second directory",
+        [directory, { ...directory, id: "ldap-2", name: "Other Directory" }],
+      ],
+      [
+        "another sign-in method",
+        [directory, { id: "g", name: "Google", type: "GOOGLE", enabled: true }],
+      ],
+      [
+        "Magic Link",
+        [
+          directory,
+          { id: "m", name: "Magic Link", type: "MAGIC_LINK", enabled: true },
+        ],
+      ],
+    ])("keeps the buttons when there is %s", async (_label, providers) => {
+      await renderWith(providers);
+
+      expect(
+        screen.queryByTestId("ldap-username-input")
+      ).not.toBeInTheDocument();
+      expect(
+        screen.getAllByRole("button", { name: /samlProvider|Directory/ }).length
+      ).toBeGreaterThan(0);
+    });
+
+    it("keeps the directory's button beside the email form without Force SSO", async () => {
+      await renderWith([{ ...directory, forceSso: false }]);
+
+      expect(screen.getByTestId("email-input")).toBeInTheDocument();
+      expect(
+        screen.queryByTestId("ldap-username-input")
+      ).not.toBeInTheDocument();
+      expect(buttonFor("Corp Directory")).toBeInTheDocument();
+    });
+  });
+
   describe("with Magic Link registration on", () => {
     const CONFIG_URL = "/api/auth/passwordless/config";
     const REQUEST_URL = "/api/auth/passwordless/request";

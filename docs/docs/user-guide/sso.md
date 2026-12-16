@@ -503,7 +503,7 @@ There is no limit on the number of directories. Each is configured, enabled and 
 
 ### Connection
 
-- **Name**: Shown on the sign-in button as "Sign in with [Name]".
+- **Name**: Shown on the sign-in button as "Sign in with [Name]", or above the sign-in form when the directory is the only way to sign in.
 - **Server URL**: `ldaps://host:636`, or `ldap://host:389` together with **Use StartTLS**. An `ldap://` server without StartTLS is refused: a password is never sent over an unencrypted connection.
 - **Use StartTLS**: Shown for an `ldap://` URL. The connection is encrypted before anything is sent.
 - **CA Certificate**: The PEM certificate of the authority that signed the server's certificate. Leave it empty when a public authority signed it. The server's certificate must be valid for the host name in the Server URL; certificate checks cannot be turned off.
@@ -545,7 +545,7 @@ A new account gets the default role, and system administrators are notified. Whe
 
 ### LDAP Authentication Flow
 
-1. The user clicks "Sign in with [Directory Name]" and enters their directory username and password
+1. The user clicks "Sign in with [Directory Name]" and enters their directory username and password. When [Force SSO](./security-settings.md#sign-in-enforcement) is on and the directory is the only enabled provider, the username and password fields are on the sign-in page itself
 2. TestPlanIt searches the directory for the one entry with that username
 3. TestPlanIt asks the directory to check the password, by binding as that entry
 4. The entry's email is matched to a TestPlanIt user; if there is none and auto-provisioning is on, the account is created
@@ -555,7 +555,7 @@ A sign-in is refused when the password is wrong, when no entry or more than one 
 
 Signing in through a directory is treated like signing in through any other SSO provider:
 
-- The directory button stays available when [Force SSO](./security-settings.md#sign-in-enforcement) is on.
+- Signing in through the directory stays available when [Force SSO](./security-settings.md#sign-in-enforcement) is on.
 - **Require 2FA for All Logins** applies; **Require 2FA for Password Logins** does not.
 - A user who signed in with a TestPlanIt password before can use either method afterwards.
 - The email counts as verified.
