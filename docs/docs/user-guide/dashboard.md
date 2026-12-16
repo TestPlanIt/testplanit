@@ -147,14 +147,6 @@ The content displayed on the dashboard respects your user access level:
   - Group memberships with project access
   - Projects with global role access
 
-## Responsive Design
-
-The dashboard adapts to different screen sizes:
-
-- **Desktop**: Full two-panel layout with resizable panels
-- **Tablet**: Panels stack or resize based on available space
-- **Mobile**: Single column layout with scrolling
-
 ## Tips for Using the Dashboard
 
 1. **Customize Your View**: Adjust the panel sizes to focus on what's most important to you
