@@ -66,75 +66,79 @@ export function RequirementDebtOverview({
   const formatCount = (value: number) => value.toLocaleString(locale);
 
   return (
+    // Laid out by the panel's own width, as RequirementCoverageOverview is.
+    // Medium: the numbers form a row above the two bar lists.
     <div
-      className="flex h-full min-h-0 flex-col gap-4 xl:flex-row"
+      className="@container h-full min-h-0"
       data-testid="requirement-debt-overview"
     >
-      <div className="w-[210px] shrink-0 space-y-1">
-        <DebtTile
-          label={tReports("totalDebt")}
-          value={formatCount(counts.total)}
-          testId="debt-summary-total"
-        />
-        <DebtTile
-          label={t("uncovered")}
-          value={formatCount(counts.uncovered)}
-          dotColor={REQUIREMENT_COVERAGE_CHART_COLORS.UNCOVERED}
-          testId="debt-summary-uncovered"
-        />
-        <DebtTile
-          label={t("statusNotRun")}
-          value={formatCount(counts.notRun)}
-          dotColor={REQUIREMENT_COVERAGE_CHART_COLORS.NOT_RUN}
-          testId="debt-summary-not_run"
-        />
-        {/* The prunable slice: debt on requirements that are already
+      <div className="flex h-full min-h-0 flex-col gap-4 @2xl:grid @2xl:grid-cols-2 @2xl:grid-rows-[auto_minmax(0,1fr)] @4xl:flex @4xl:flex-row">
+        <div className="grid w-[210px] shrink-0 content-start gap-1 @2xl:col-span-2 @2xl:w-full @2xl:grid-cols-4 @2xl:gap-2 @4xl:w-[210px] @4xl:grid-cols-1 @4xl:gap-1">
+          <DebtTile
+            label={tReports("totalDebt")}
+            value={formatCount(counts.total)}
+            testId="debt-summary-total"
+          />
+          <DebtTile
+            label={t("uncovered")}
+            value={formatCount(counts.uncovered)}
+            dotColor={REQUIREMENT_COVERAGE_CHART_COLORS.UNCOVERED}
+            testId="debt-summary-uncovered"
+          />
+          <DebtTile
+            label={t("statusNotRun")}
+            value={formatCount(counts.notRun)}
+            dotColor={REQUIREMENT_COVERAGE_CHART_COLORS.NOT_RUN}
+            testId="debt-summary-not_run"
+          />
+          {/* The prunable slice: debt on requirements that are already
             closed is usually a cleanup list, not a testing backlog. */}
-        <DebtTile
-          label={tReports("onClosedRequirements")}
-          value={formatCount(counts.onClosed)}
-          testId="debt-summary-on-closed"
+          <DebtTile
+            label={tReports("onClosedRequirements")}
+            value={formatCount(counts.onClosed)}
+            testId="debt-summary-on-closed"
+          />
+        </div>
+
+        <Separator orientation="vertical" className="hidden @4xl:block" />
+        <Separator className="@2xl:hidden" />
+
+        <RequirementHierarchyBars
+          heading={tReports("debtByHierarchy")}
+          groups={hierarchyGroups}
+          states={DEBT_STATE_ORDER}
+          otherLabel={
+            foldedCount > 0
+              ? tReports("otherRoots", { count: foldedCount })
+              : null
+          }
+          otherTotal={foldedCount > 0 ? otherTotal : null}
+          // Equal halves with the aging chart: zero basis + equal grow
+          // splits the space after the fixed tiles column 50/50.
+          className="min-h-0 min-w-0 flex-1 basis-0 overflow-auto"
+          containerTestId="requirement-debt-hierarchies"
+          barTestIdPrefix="debt-hierarchy-bar"
+          segmentTestIdPrefix="debt-hierarchy-segment"
+          otherTestId="requirement-debt-hierarchy-other"
+        />
+
+        <Separator orientation="vertical" className="hidden @4xl:block" />
+        <Separator className="@2xl:hidden" />
+
+        <RequirementHierarchyBars
+          heading={tReports("debtAging")}
+          groups={ageBuckets.map((bucket) => ({
+            ...bucket,
+            label: tReports(bucket.label),
+          }))}
+          states={DEBT_STATE_ORDER}
+          className="min-h-0 min-w-0 flex-1 basis-0 overflow-auto"
+          containerTestId="requirement-debt-aging"
+          barTestIdPrefix="debt-aging-bar"
+          segmentTestIdPrefix="debt-aging-segment"
+          otherTestId="requirement-debt-aging-other"
         />
       </div>
-
-      <Separator orientation="vertical" className="hidden xl:block" />
-      <Separator className="xl:hidden" />
-
-      <RequirementHierarchyBars
-        heading={tReports("debtByHierarchy")}
-        groups={hierarchyGroups}
-        states={DEBT_STATE_ORDER}
-        otherLabel={
-          foldedCount > 0
-            ? tReports("otherRoots", { count: foldedCount })
-            : null
-        }
-        otherTotal={foldedCount > 0 ? otherTotal : null}
-        // Equal halves with the aging chart: zero basis + equal grow
-        // splits the space after the fixed tiles column 50/50.
-        className="min-h-0 min-w-0 flex-1 basis-0 overflow-auto"
-        containerTestId="requirement-debt-hierarchies"
-        barTestIdPrefix="debt-hierarchy-bar"
-        segmentTestIdPrefix="debt-hierarchy-segment"
-        otherTestId="requirement-debt-hierarchy-other"
-      />
-
-      <Separator orientation="vertical" className="hidden xl:block" />
-      <Separator className="xl:hidden" />
-
-      <RequirementHierarchyBars
-        heading={tReports("debtAging")}
-        groups={ageBuckets.map((bucket) => ({
-          ...bucket,
-          label: tReports(bucket.label),
-        }))}
-        states={DEBT_STATE_ORDER}
-        className="min-h-0 min-w-0 flex-1 basis-0 overflow-auto"
-        containerTestId="requirement-debt-aging"
-        barTestIdPrefix="debt-aging-bar"
-        segmentTestIdPrefix="debt-aging-segment"
-        otherTestId="requirement-debt-aging-other"
-      />
     </div>
   );
 }

@@ -62,7 +62,7 @@ The available columns:
 Above the table:
 
 * A **Search requirements...** box narrows the tree to requirements whose name matches. Matches keep their ancestors visible (and, while only the text filter is active, their descendants too), so you always see where a match sits in the tree.
-* Three filter dropdowns — **All coverage** (Uncovered, Has untested cases, or a specific result status), **All statuses**, and **All sources** (**Manual**, **Synced**, **Detached**). Active filters intersect with each other and with the search text.
+* Three filter dropdowns — **All coverage** (Uncovered, Has untested cases, or a specific result status), **All statuses**, and **All sources** (**Manual**, **Synced**, **Detached**). Active filters intersect with each other and with the search text. When the list is narrow, all its filters open from one **Filters** button, which shows how many are set.
 * The **Columns** control chooses which columns are visible; your choice is remembered.
 
 Column headers sort the list; the default order is by name.

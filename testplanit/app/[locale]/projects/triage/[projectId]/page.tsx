@@ -1,5 +1,10 @@
 "use client";
 
+import {
+  CollapsibleFilters,
+  COLLAPSE_FILTERS_BELOW_PX,
+} from "@/components/filters/CollapsibleFilters";
+import { useIsNarrow } from "~/hooks/useIsNarrow";
 import { useDebounce } from "@/components/Debounce";
 import { DataTable } from "@/components/tables/DataTable";
 import { Filter } from "@/components/tables/Filter";
@@ -81,6 +86,9 @@ export default function TriagePage() {
 
   const [searchString, setSearchString] = useState("");
   const debouncedSearch = useDebounce(searchString, 400);
+  const [filterRowRef, isFilterRowNarrow] = useIsNarrow(
+    COLLAPSE_FILTERS_BELOW_PX
+  );
   const [statusFilter, setStatusFilter] = useState<string>(
     FailureSignatureStatus.OPEN
   );
@@ -309,7 +317,10 @@ export default function TriagePage() {
         <CardContent>
           <div className="flex flex-row items-start justify-between gap-4">
             <div className="flex w-full min-w-[250px] grow flex-col">
-              <div className="flex w-full flex-wrap items-center gap-2 text-muted-foreground">
+              <div
+                ref={filterRowRef}
+                className="flex w-full flex-wrap items-center gap-2 text-muted-foreground"
+              >
                 <Filter
                   key="triage-filter"
                   placeholder={t("triage.filters.searchPlaceholder")}
@@ -317,82 +328,95 @@ export default function TriagePage() {
                   onSearchChange={setSearchString}
                   className="max-w-lg min-w-[160px] shrink grow basis-[160px]"
                 />
-                <Select value={statusFilter} onValueChange={setStatusFilter}>
-                  <SelectTrigger
-                    className="h-8 w-[140px]"
-                    data-testid="triage-status-filter"
-                  >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={STATUS_FILTER_ALL}>
-                      {t("common.filters.all")}
-                    </SelectItem>
-                    {Object.values(FailureSignatureStatus).map((status) => (
-                      <SelectItem key={status} value={status}>
-                        {t(`triage.status.${status}`)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <Select
-                  value={classificationFilter}
-                  onValueChange={setClassificationFilter}
+                <CollapsibleFilters
+                  collapsed={isFilterRowNarrow}
+                  active={[
+                    statusFilter !== STATUS_FILTER_ALL,
+                    classificationFilter !== CLASSIFICATION_FILTER_ALL,
+                    sourceFilter !== SOURCE_FILTER_ALL,
+                    flakyOnly,
+                  ]}
+                  testIdPrefix="triage"
                 >
-                  <SelectTrigger
-                    className="h-8 w-[170px]"
-                    data-testid="triage-classification-filter"
-                  >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={CLASSIFICATION_FILTER_ALL}>
-                      {t("common.filters.all")}
-                    </SelectItem>
-                    <SelectItem value={CLASSIFICATION_FILTER_NONE}>
-                      {t("triage.unclassified")}
-                    </SelectItem>
-                    {(classifications ?? []).map((classification) => (
-                      <SelectItem
-                        key={classification.id}
-                        value={String(classification.id)}
-                      >
-                        <ClassificationOption classification={classification} />
+                  <Select value={statusFilter} onValueChange={setStatusFilter}>
+                    <SelectTrigger
+                      className="h-8 w-[140px]"
+                      data-testid="triage-status-filter"
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={STATUS_FILTER_ALL}>
+                        {t("common.filters.all")}
                       </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <Select value={sourceFilter} onValueChange={setSourceFilter}>
-                  <SelectTrigger
-                    className="h-8 w-[150px]"
-                    data-testid="triage-source-filter"
+                      {Object.values(FailureSignatureStatus).map((status) => (
+                        <SelectItem key={status} value={status}>
+                          {t(`triage.status.${status}`)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Select
+                    value={classificationFilter}
+                    onValueChange={setClassificationFilter}
                   >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={SOURCE_FILTER_ALL}>
-                      {t("triage.filters.sourceAll")}
-                    </SelectItem>
-                    <SelectItem value={FailureClassificationSource.AI}>
-                      {t("triage.filters.sourceAi")}
-                    </SelectItem>
-                    <SelectItem value={FailureClassificationSource.MANUAL}>
-                      {t("triage.filters.sourceManual")}
-                    </SelectItem>
-                    <SelectItem value={SOURCE_FILTER_NONE}>
-                      {t("triage.filters.sourceNone")}
-                    </SelectItem>
-                  </SelectContent>
-                </Select>
-                <Label className="flex items-center gap-2 text-sm font-normal">
-                  <Switch
-                    id="triage-flaky-only"
-                    checked={flakyOnly}
-                    onCheckedChange={setFlakyOnly}
-                    data-testid="triage-flaky-filter"
-                  />
-                  {t("triage.filters.flakyOnly")}
-                </Label>
+                    <SelectTrigger
+                      className="h-8 w-[170px]"
+                      data-testid="triage-classification-filter"
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={CLASSIFICATION_FILTER_ALL}>
+                        {t("common.filters.all")}
+                      </SelectItem>
+                      <SelectItem value={CLASSIFICATION_FILTER_NONE}>
+                        {t("triage.unclassified")}
+                      </SelectItem>
+                      {(classifications ?? []).map((classification) => (
+                        <SelectItem
+                          key={classification.id}
+                          value={String(classification.id)}
+                        >
+                          <ClassificationOption
+                            classification={classification}
+                          />
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Select value={sourceFilter} onValueChange={setSourceFilter}>
+                    <SelectTrigger
+                      className="h-8 w-[150px]"
+                      data-testid="triage-source-filter"
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={SOURCE_FILTER_ALL}>
+                        {t("triage.filters.sourceAll")}
+                      </SelectItem>
+                      <SelectItem value={FailureClassificationSource.AI}>
+                        {t("triage.filters.sourceAi")}
+                      </SelectItem>
+                      <SelectItem value={FailureClassificationSource.MANUAL}>
+                        {t("triage.filters.sourceManual")}
+                      </SelectItem>
+                      <SelectItem value={SOURCE_FILTER_NONE}>
+                        {t("triage.filters.sourceNone")}
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <Label className="flex items-center gap-2 text-sm font-normal">
+                    <Switch
+                      id="triage-flaky-only"
+                      checked={flakyOnly}
+                      onCheckedChange={setFlakyOnly}
+                      data-testid="triage-flaky-filter"
+                    />
+                    {t("triage.filters.flakyOnly")}
+                  </Label>
+                </CollapsibleFilters>
               </div>
             </div>
             {rows.length > 0 && (

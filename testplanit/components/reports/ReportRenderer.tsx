@@ -683,7 +683,9 @@ export function ReportRenderer({
   return (
     <ResizablePanelGroup
       direction="vertical"
-      className="h-full min-h-[calc(100vh-14rem)]"
+      // Half of 56rem is the least height that shows a chart whole. On a
+      // shorter window the page scrolls to the results table instead.
+      className="h-full min-h-[max(calc(100vh-14rem),56rem)]"
       autoSaveId={
         readOnly ? "shared-report-panels" : "report-builder-results-panels"
       }
@@ -697,8 +699,8 @@ export function ReportRenderer({
         collapsedSize={0}
         collapsible
       >
-        <Card className="h-full overflow-hidden rounded-none border-0">
-          <CardHeader className="pt-2 pb-2">
+        <Card className="flex h-full flex-col overflow-hidden rounded-none border-0">
+          <CardHeader className="shrink-0 pt-2 pb-2">
             <div className="flex items-start justify-between">
               <div className="flex-1">
                 <CardTitle>{tCommon("visualization")}</CardTitle>
@@ -728,7 +730,7 @@ export function ReportRenderer({
               {headerActions}
             </div>
           </CardHeader>
-          <CardContent className="flex h-[calc(100%-4rem)] flex-col p-6">
+          <CardContent className="flex min-h-0 flex-1 flex-col px-6 pt-2 pb-4">
             {/* Focusable so keyboard users can scroll a report whose content
                 has nothing else to focus (WCAG 2.1.1). */}
             <div className="min-h-0 w-full flex-1 overflow-auto" tabIndex={0}>

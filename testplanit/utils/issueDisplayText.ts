@@ -39,6 +39,22 @@ export function formatIssueDisplayText(issue: {
 }
 
 /**
+ * `formatIssueDisplayText` without the repository or project that some
+ * trackers put in front of the number: "acme/shop#12: Title" reads
+ * "#12: Title". For narrow lists, where that prefix repeats on every row and
+ * pushes the title out of view; show the full text on hover.
+ */
+export function shortIssueDisplayText(issue: {
+  name: string;
+  title?: string | null;
+  externalUrl?: string | null;
+}): string {
+  if (!hasDistinctIssueTitle(issue)) return issue.name;
+  const number = /^\S.*(#\d+)$/.exec(issue.name)?.[1];
+  return `${number ?? issue.name}: ${issue.title}`;
+}
+
+/**
  * `formatIssueDisplayText`'s convention, specialized for the requirement
  * report row shapes (`RequirementCoverageGapReportRow` /
  * `RequirementTraceabilityReportRow`), which carry a `requirementKey`/

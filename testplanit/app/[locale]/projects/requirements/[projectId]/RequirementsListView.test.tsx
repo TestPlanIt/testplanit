@@ -1945,6 +1945,116 @@ describe("RequirementsListView", () => {
     });
   });
 
+  describe("narrow list", () => {
+    const listWidth = (width: number) =>
+      vi
+        .spyOn(HTMLElement.prototype, "offsetWidth", "get")
+        .mockImplementation(function (this: HTMLElement) {
+          return this.dataset.testid === "requirements-list-container"
+            ? width
+            : 0;
+        });
+
+    const seedSynced = () =>
+      useFindManyIssueMock.mockReturnValue({
+        data: [
+          makeRequirement({
+            id: 1,
+            name: "acme/shop#12",
+            title: "Add a wishlist",
+            externalUrl: "https://tracker.example.com/12",
+          }),
+        ],
+        isLoading: false,
+        error: null,
+        refetch: vi.fn(),
+      });
+
+    it("opens the filters from one button and counts the active ones", async () => {
+      const width = listWidth(284);
+      try {
+        seedSynced();
+        renderView();
+        await waitForTree();
+
+        expect(
+          screen.queryByTestId("requirements-source-filter")
+        ).not.toBeInTheDocument();
+        expect(
+          screen.queryByTestId("requirements-filters-count")
+        ).not.toBeInTheDocument();
+
+        fireEvent.click(screen.getByTestId("requirements-filters-button"));
+        fireEvent.click(filterTrigger("requirements-source-filter"));
+        const [option] = await screen.findAllByRole("option");
+        await act(async () => {
+          fireEvent.click(option);
+        });
+
+        expect(
+          screen.getByTestId("requirements-filters-count")
+        ).toHaveTextContent("1");
+      } finally {
+        width.mockRestore();
+      }
+    });
+
+    it("drops the repository from each key and keeps the full text on hover", async () => {
+      const width = listWidth(284);
+      try {
+        seedSynced();
+        renderView();
+        await waitForTree();
+
+        expect(screen.getByText("#12: Add a wishlist")).toHaveAttribute(
+          "title",
+          "acme/shop#12: Add a wishlist"
+        );
+      } finally {
+        width.mockRestore();
+      }
+    });
+
+    it("shows the full key while the filters are still behind the button", async () => {
+      const width = listWidth(480);
+      try {
+        seedSynced();
+        renderView();
+        await waitForTree();
+
+        expect(
+          screen.getByTestId("requirements-filters-button")
+        ).toBeInTheDocument();
+        expect(
+          screen.getByText("acme/shop#12: Add a wishlist")
+        ).toBeInTheDocument();
+      } finally {
+        width.mockRestore();
+      }
+    });
+
+    it("shows every filter when there is room", async () => {
+      const width = listWidth(700);
+      try {
+        seedSynced();
+        renderView();
+        await waitForTree();
+
+        expect(
+          screen.queryByTestId("requirements-filters-button")
+        ).not.toBeInTheDocument();
+        expect(
+          screen.getByTestId("requirements-source-filter")
+        ).toBeInTheDocument();
+        expect(
+          screen.getByText("acme/shop#12: Add a wishlist")
+        ).toBeInTheDocument();
+      } finally {
+        width.mockRestore();
+      }
+    });
+  });
+
   // The detail panel's own route to this list's existing delete dialog.
   // `openDeleteDialog` must reuse `handleRequestDelete` (not a second
   // `setDeleteDialogState` call), so the panel path and the row-action path

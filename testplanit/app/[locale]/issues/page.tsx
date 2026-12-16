@@ -3,6 +3,11 @@
 import { useClientQueries } from "@zenstackhq/tanstack-query/react";
 import { schema } from "~/zenstack/schema";
 import { DEFECT_SCOPE_WHERE } from "~/lib/services/issueRoleScope";
+import {
+  CollapsibleFilters,
+  COLLAPSE_FILTERS_BELOW_PX,
+} from "@/components/filters/CollapsibleFilters";
+import { useIsNarrow } from "~/hooks/useIsNarrow";
 import { useDebounce } from "@/components/Debounce";
 import { Filter } from "@/components/tables/Filter";
 import { DataTable } from "@/components/tables/DataTable";
@@ -57,6 +62,9 @@ function Issues() {
   const [searchString, setSearchString] = useState("");
   const debouncedSearchString = useDebounce(searchString, 500);
 
+  const [filterRowRef, isFilterRowNarrow] = useIsNarrow(
+    COLLAPSE_FILTERS_BELOW_PX
+  );
   const [statusFilter, setStatusFilter] = useState<IssueFacetValue[]>([]);
   const [priorityFilter, setPriorityFilter] = useState<IssueFacetValue[]>([]);
   const [issueTypeFilter, setIssueTypeFilter] = useState<IssueFacetValue[]>([]);
@@ -390,7 +398,10 @@ function Issues() {
         <CardContent>
           <div className="flex flex-row items-start justify-between gap-4">
             <div className="flex w-full min-w-[250px] grow flex-col">
-              <div className="flex w-full flex-wrap items-center gap-2 text-muted-foreground">
+              <div
+                ref={filterRowRef}
+                className="flex w-full flex-wrap items-center gap-2 text-muted-foreground"
+              >
                 <Filter
                   key="issue-filter"
                   placeholder={t("Pages.Issues.filterPlaceholder")}
@@ -398,17 +409,27 @@ function Issues() {
                   onSearchChange={setSearchString}
                   className="max-w-lg min-w-[160px] shrink grow basis-[160px]"
                 />
-                <IssueListFilters
-                  statuses={statuses}
-                  priorities={priorities}
-                  issueTypes={issueTypes}
-                  statusFilter={statusFilter}
-                  priorityFilter={priorityFilter}
-                  issueTypeFilter={issueTypeFilter}
-                  onStatusChange={setStatusFilter}
-                  onPriorityChange={setPriorityFilter}
-                  onIssueTypeChange={setIssueTypeFilter}
-                />
+                <CollapsibleFilters
+                  collapsed={isFilterRowNarrow}
+                  active={[
+                    statusFilter.length > 0,
+                    priorityFilter.length > 0,
+                    issueTypeFilter.length > 0,
+                  ]}
+                  testIdPrefix="issues"
+                >
+                  <IssueListFilters
+                    statuses={statuses}
+                    priorities={priorities}
+                    issueTypes={issueTypes}
+                    statusFilter={statusFilter}
+                    priorityFilter={priorityFilter}
+                    issueTypeFilter={issueTypeFilter}
+                    onStatusChange={setStatusFilter}
+                    onPriorityChange={setPriorityFilter}
+                    onIssueTypeChange={setIssueTypeFilter}
+                  />
+                </CollapsibleFilters>
               </div>
             </div>
 

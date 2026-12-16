@@ -37,9 +37,9 @@ export const ReportMultiLineChart: React.FC<ReportMultiLineChartProps> = ({
 }) => {
   const locale = useLocale();
   const svgRef = useRef<SVGSVGElement | null>(null);
-  const containerRef = useRef<HTMLDivElement | null>(null);
+  const plotRef = useRef<HTMLDivElement | null>(null);
   const tooltipRef = useRef<HTMLDivElement | null>(null);
-  const { width, height } = useResponsiveSVG(containerRef);
+  const { width, height } = useResponsiveSVG(plotRef);
 
   useEffect(() => {
     const tooltipElement = document.createElement("div");
@@ -78,11 +78,9 @@ export const ReportMultiLineChart: React.FC<ReportMultiLineChartProps> = ({
     const svg = d3.select(svgRef.current);
     svg.selectAll("*").remove();
 
-    // Fixed legend height - legend will be in a separate scrollable container
-    const legendHeight = 120; // Fixed height for legend area
     const margin = { top: 20, right: 20, bottom: 70, left: 60 };
     const chartWidth = width - margin.left - margin.right;
-    const chartHeight = height - margin.top - margin.bottom - legendHeight;
+    const chartHeight = height - margin.top - margin.bottom;
 
     // A short container (e.g. mid-resize) makes chartHeight go negative, which
     // SVG rejects; skip rendering until there's room instead of erroring.
@@ -234,23 +232,31 @@ export const ReportMultiLineChart: React.FC<ReportMultiLineChartProps> = ({
 
   return (
     <div
-      ref={containerRef}
       style={{
         width: "100%",
         height: "100%",
-        minHeight: "200px",
         display: "flex",
         flexDirection: "column",
       }}
     >
-      <svg
-        ref={svgRef}
-        width={width}
-        height={Math.max(0, height - 120)}
-        style={{ flexShrink: 0 }}
-      ></svg>
+      {/* The svg is taken out of the flow so that its own height never holds
+          the plot area open when the panel gets shorter. */}
       <div
+        ref={plotRef}
+        data-testid="multi-line-chart-plot"
+        style={{ position: "relative", flex: "1 0 220px", minWidth: 0 }}
+      >
+        <svg
+          ref={svgRef}
+          width={width}
+          height={height}
+          style={{ position: "absolute", inset: 0 }}
+        ></svg>
+      </div>
+      <div
+        data-testid="multi-line-chart-legend"
         style={{
+          flexShrink: 0,
           maxHeight: "120px",
           overflowY: "auto",
           overflowX: "hidden",

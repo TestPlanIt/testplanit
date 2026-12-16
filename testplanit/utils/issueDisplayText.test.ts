@@ -6,6 +6,7 @@ import {
   hasDistinctIssueTitle,
   resolveRequirementDisplayPriority,
   resolveRequirementDisplayStatus,
+  shortIssueDisplayText,
 } from "./issueDisplayText";
 
 describe("formatIssueDisplayText", () => {
@@ -37,6 +38,28 @@ describe("formatIssueDisplayText", () => {
         externalUrl: "https://tracker.example.com/ADM-1",
       })
     ).toBe("ADM-1");
+  });
+});
+
+describe("shortIssueDisplayText", () => {
+  const externalUrl = "https://tracker.example.com/1";
+
+  it.each([
+    ["acme/shop#12", "#12: Add a wishlist"],
+    ["group/sub/shop#7", "#7: Add a wishlist"],
+    ["Contoso Web#31", "#31: Add a wishlist"],
+    ["#15", "#15: Add a wishlist"],
+    ["ADM-3176", "ADM-3176: Add a wishlist"],
+  ])("shortens the key %s", (name, expected) => {
+    expect(
+      shortIssueDisplayText({ name, title: "Add a wishlist", externalUrl })
+    ).toBe(expected);
+  });
+
+  it("leaves the name of an issue without a tracker alone", () => {
+    expect(
+      shortIssueDisplayText({ name: "See acme/shop#12", title: "Other" })
+    ).toBe("See acme/shop#12");
   });
 });
 

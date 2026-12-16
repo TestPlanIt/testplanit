@@ -158,6 +158,7 @@ import {
   pickerOwnedIssueIds,
   planCaseIssueLinkWrite,
 } from "~/utils/caseIssueLinkWrite";
+import { cn } from "~/utils";
 import { shouldResetCaseForm } from "~/utils/caseFormReset";
 import { fetchSignedUrl } from "~/utils/fetchSignedUrl";
 import { isAutomatedCaseSource } from "~/utils/testResultTypes";
@@ -391,6 +392,9 @@ const createFormSchema = (fields: any[], t: (key: any) => string) => {
   return fullSchema;
 };
 
+/** Below this pane width a docked case shows one column instead of two. */
+const STACK_COLUMNS_BELOW_PX = 640;
+
 interface TestCaseDetailsViewProps {
   /** Case id when rendered in the repository list Sheet; overrides the route param. */
   caseIdOverride?: string;
@@ -503,18 +507,25 @@ export function TestCaseDetailsView({
   // action buttons collapse into a kebab menu. Measured via ResizeObserver on
   // the form root so it reflects the actual pane width in any context.
   const [headerCompact, setHeaderCompact] = useState(false);
+  // A docked panel too narrow for two readable columns shows the properties
+  // below the steps instead of beside them.
+  const [isNarrowPane, setIsNarrowPane] = useState(false);
+  const stackColumns = inSheet && isNarrowPane;
   const headerResizeObserverRef = useRef<ResizeObserver | null>(null);
   const setRootRef = useCallback((node: HTMLFormElement | null) => {
     headerResizeObserverRef.current?.disconnect();
     if (node && typeof ResizeObserver !== "undefined") {
+      const applyWidth = (width: number) => {
+        setHeaderCompact(width > 0 && width < 768);
+        setIsNarrowPane(width > 0 && width < STACK_COLUMNS_BELOW_PX);
+      };
       // Measure synchronously as the node attaches (commit phase, before paint)
       // so a remount — e.g. navigating to the next case — paints the collapsed
       // layout directly instead of flashing the expanded buttons before the
       // async ResizeObserver collapses them.
-      setHeaderCompact(node.offsetWidth > 0 && node.offsetWidth < 768);
+      applyWidth(node.offsetWidth);
       const ro = new ResizeObserver((entries) => {
-        const width = entries[0]?.contentRect.width ?? 0;
-        setHeaderCompact(width > 0 && width < 768);
+        applyWidth(entries[0]?.contentRect.width ?? 0);
       });
       ro.observe(node);
       headerResizeObserverRef.current = ro;
@@ -3253,6 +3264,8 @@ export function TestCaseDetailsView({
               autoSaveId={
                 inSheet ? "case-detail-panels-docked" : "case-detail-panels"
               }
+              // `!`: the library sets `display: flex` inline on the group.
+              className={cn(stackColumns && "block!")}
             >
               <ResizablePanel
                 id="case-detail-left"
@@ -3329,7 +3342,7 @@ export function TestCaseDetailsView({
                             // the old text — the restore looks like it dropped
                             // every rich-text field.
                             key={`case-field-${field.caseField.id}-${fieldIndex}-${draftRestoreNonce}`}
-                            className="me-6 mb-2"
+                            className={cn("mb-2", !stackColumns && "me-6")}
                           >
                             {field.caseField.type.type !== "Steps" && (
                               <div className="flex items-center font-bold">
@@ -3428,7 +3441,7 @@ export function TestCaseDetailsView({
                     !displayedTemplate?.caseFields?.some(
                       (f) => f.caseField.type.type === "Steps"
                     ) && (
-                      <div className="me-6 mb-4">
+                      <div className={cn("mb-4", !stackColumns && "me-6")}>
                         <Alert className="mb-2 border-warning/50 bg-warning/10">
                           <AlertCircle className="h-4 w-4 text-warning" />
                           <AlertDescription className="text-sm text-warning-text">
@@ -3468,7 +3481,7 @@ export function TestCaseDetailsView({
                     if (orphanedFieldValues.length === 0) return null;
 
                     return (
-                      <div className="me-6 mb-4">
+                      <div className={cn("mb-4", !stackColumns && "me-6")}>
                         <Alert className="mb-2 border-warning/50 bg-warning/10">
                           <AlertCircle className="h-4 w-4 text-warning" />
                           <AlertDescription className="text-sm text-warning-text">
@@ -3577,7 +3590,7 @@ export function TestCaseDetailsView({
                   )}
                 </div>
               </ResizablePanel>
-              <div>
+              <div className={cn(stackColumns && "hidden")}>
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <div>
@@ -3607,8 +3620,11 @@ export function TestCaseDetailsView({
                   </TooltipContent>
                 </Tooltip>
               </div>
-              <ResizableHandle withHandle className="w-1" />
-              <div>
+              <ResizableHandle
+                withHandle
+                className={cn("w-1", stackColumns && "hidden")}
+              />
+              <div className={cn(stackColumns && "hidden")}>
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <div>

@@ -30,12 +30,17 @@ import {
   type CustomColumnDef,
 } from "@/components/tables/ColumnSelection";
 import { DataTable } from "@/components/tables/DataTable";
+import {
+  CollapsibleFilters,
+  COLLAPSE_FILTERS_BELOW_PX,
+} from "@/components/filters/CollapsibleFilters";
 import type { CustomColumnMeta } from "@/components/tables/dataTableShared";
 import { useDebounce } from "@/components/Debounce";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useDetailsDisplayMode } from "~/hooks/useDetailsDisplayMode";
+import { useIsNarrow } from "~/hooks/useIsNarrow";
 import { useProjectPermissions } from "~/hooks/useProjectPermissions";
 import {
   invalidateRequirementCoverage,
@@ -96,6 +101,9 @@ interface RequirementDragItem {
   requirementId: number;
   name: string;
 }
+
+/** Below this width a name wraps to two lines and drops its repository. */
+const NARROW_LIST_BELOW_PX = 400;
 
 interface RequirementsListViewProps extends RequirementSelection {
   projectId: string;
@@ -265,7 +273,19 @@ const RequirementsListView = forwardRef<
   // .tsx) only ever CALLS these two, never touches the DOM itself. Plain
   // functions, never a state setter: no React re-render can occur on the
   // dragstart/dragend path.
-  const containerRef = useRef<HTMLDivElement>(null);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const [narrowListRef, isNarrowList] = useIsNarrow(NARROW_LIST_BELOW_PX);
+  const [filtersRef, areFiltersCollapsed] = useIsNarrow(
+    COLLAPSE_FILTERS_BELOW_PX
+  );
+  const setContainerRef = useCallback(
+    (node: HTMLDivElement | null) => {
+      containerRef.current = node;
+      narrowListRef(node);
+      filtersRef(node);
+    },
+    [narrowListRef, filtersRef]
+  );
   const markDragActive = useCallback((draggedId: number) => {
     const container = containerRef.current;
     if (!container) return;
@@ -1162,6 +1182,7 @@ const RequirementsListView = forwardRef<
     projectId: Number(projectId),
     canAddEdit,
     isFiltering,
+    isNarrow: isNarrowList,
     normalizedFilter,
     coverage,
     expandedByIssueId,
@@ -1367,8 +1388,8 @@ const RequirementsListView = forwardRef<
         </div>
       ) : (
         <div
-          ref={containerRef}
-          className="flex h-full min-w-[220px] flex-col"
+          ref={setContainerRef}
+          className="@container flex h-full min-w-[220px] flex-col"
           data-testid="requirements-list-container"
         >
           <div className="my-1 ms-1 me-2 flex flex-wrap items-center justify-between gap-2">
@@ -1404,8 +1425,21 @@ const RequirementsListView = forwardRef<
             </div>
             {/* Filters live in their own group so the row can justify the
                 search input left and the whole filter set right
-                (operator UAT). */}
-            <div className="flex flex-wrap items-center gap-2">
+                (operator UAT). A pane too narrow for them beside each other
+                keeps its height for rows and opens them from one button. */}
+            <CollapsibleFilters
+              collapsed={areFiltersCollapsed}
+              active={[
+                filters.coverage.length > 0,
+                filters.status.length > 0,
+                filters.source.length > 0,
+                (executionScope?.milestoneIds.length ?? 0) > 0,
+                (executionScope?.configIds.length ?? 0) > 0,
+              ]}
+              inlineClassName="flex flex-wrap items-center gap-2"
+              testIdPrefix="requirements"
+              buttonClassName="h-7"
+            >
               <RequirementsFilterCombobox
                 testId="requirements-coverage-filter"
                 label={t("milestones.members.filterAllCoverage")}
@@ -1453,7 +1487,14 @@ const RequirementsListView = forwardRef<
                   so a scope-less harness mount stays unchanged. */}
               {onExecutionScopeChange && (
                 <>
-                  <div aria-hidden className="h-5 w-px bg-border" />
+                  <div
+                    aria-hidden
+                    className={
+                      areFiltersCollapsed
+                        ? "h-px w-full bg-border"
+                        : "h-5 w-px bg-border"
+                    }
+                  />
                   <RequirementsFilterCombobox<MilestoneScopeOption>
                     testId="requirements-scope-milestone"
                     label={t("milestones.browser.kindAll")}
@@ -1501,7 +1542,7 @@ const RequirementsListView = forwardRef<
                   />
                 </>
               )}
-            </div>
+            </CollapsibleFilters>
           </div>
           {/* Its own row beneath the filters (operator UAT): the column
               picker on the left, the count on the right, and the count

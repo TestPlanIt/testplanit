@@ -82,6 +82,7 @@ export function IssueLabelFilter({
           <SelectTrigger
             aria-label={t("filters.labelMatch")}
             className="h-auto w-auto shrink-0 gap-1.5 rounded-s-[calc(var(--radius-md)-1px)] rounded-e-none border-0 border-e border-input bg-muted/40 px-3 text-xs shadow-none"
+            data-keep-width
             data-testid={`${testIdPrefix}-label-match`}
           >
             <SelectValue />
