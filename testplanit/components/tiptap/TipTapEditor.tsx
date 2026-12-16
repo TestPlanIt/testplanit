@@ -246,6 +246,8 @@ const TipTapEditor: React.FC<TipTapEditorProps> = ({
   const [loading, setLoading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const editorContainerRef = useRef<HTMLDivElement>(null);
+  // The document as last edited here, which `content` may not have.
+  const editedContentRef = useRef<object | null>(null);
   const [color, setColor] = useState("#000000");
   const [isAiDialogOpen, setIsAiDialogOpen] = useState(false);
   const [aiResponse, setAiResponse] = useState("");
@@ -373,10 +375,21 @@ const TipTapEditor: React.FC<TipTapEditorProps> = ({
       immediatelyRender: false,
       extensions,
       content: validateContent(content),
+      // A change of `parameters` creates the editor again. `content` is often
+      // only what the caller started from, so edits made since are carried over.
+      onBeforeCreate: ({ editor }) => {
+        if (editor.options.editable && editedContentRef.current) {
+          editor.options.content = editedContentRef.current;
+        }
+      },
       onUpdate: ({ editor }) => {
+        editedContentRef.current = editor.getJSON();
         if (onUpdate && editor) {
           try {
-            const json = editor.getJSON();
+            // ProseMirror's attribute objects have no prototype, and a server
+            // action drops such objects without an error. A plain copy keeps
+            // link addresses, image sources, heading levels and the like.
+            const json = JSON.parse(JSON.stringify(editor.getJSON()));
             onUpdate(json);
           } catch (error) {
             console.warn(
