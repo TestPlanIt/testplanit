@@ -26,6 +26,7 @@
  * own query shapes — any semantic change here must be mirrored there.
  */
 
+import { keepRowRecords } from "~/utils/reportGroupTotals";
 import { bucketDateIso, type DateGrouping } from "~/lib/reports/dateGrouping";
 import type { DbClient } from "~/lib/zenstack";
 
@@ -361,6 +362,16 @@ export function groupEngagementRows(
   dateGrouping?: DateGrouping
 ) {
   const grouped = new Map<string, any>();
+  // A user in two groups puts the same row in two buckets.
+  const recordsByBucket =
+    groupBy.length > 1 && groupBy.includes("groupId")
+      ? new Map<any, any[]>()
+      : null;
+  const totalOf = (records: Iterable<any>) => {
+    const bucket = makeBucket();
+    for (const record of records) accumulate(bucket, record);
+    return bucket;
+  };
   const add = (row: any, groupId: number | null) => {
     const keyFor = (field: string) => {
       if (field === "executedAt") {
@@ -376,8 +387,15 @@ export function groupEngagementRows(
         bucket[field] = keyFor(field);
       });
       grouped.set(key, bucket);
+      if (recordsByBucket) {
+        const records: any[] = [];
+        recordsByBucket.set(bucket, records);
+        keepRowRecords(bucket, records, totalOf);
+      }
     }
-    accumulate(grouped.get(key), row);
+    const bucket = grouped.get(key);
+    accumulate(bucket, row);
+    recordsByBucket?.get(bucket)?.push(row);
   };
 
   rows.forEach((row) => {

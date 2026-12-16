@@ -1038,6 +1038,18 @@ export const ReportChart: React.FC<ReportChartProps> = ({
             sums.set(time, (sums.get(time) ?? 0) + value);
           })
         );
+        // Where series share records (a test run in two statuses), the
+        // server sends the date's own total.
+        const totalsProperty =
+          dimensions[0] === dateDimension ? "groupTotals" : "dateTotals";
+        results.forEach((row) => {
+          const total = row[totalsProperty]?.[metric.apiLabel ?? metric.label];
+          if (typeof total !== "number") return;
+          const time = new Date(
+            getDimensionValue(row, dateDimension)
+          ).getTime();
+          if (sums.has(time)) sums.set(time, total);
+        });
         transformedData.push({
           name: t("common.labels.total"),
           color: TOTAL_SERIES_COLOR,

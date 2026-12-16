@@ -68,6 +68,12 @@ vi.mock("~/components/WorkflowStateDisplay", () => ({
   ),
 }));
 
+vi.mock("~/components/RelativeTimeTooltip", () => ({
+  RelativeTimeTooltip: ({ date }: { date: string }) => (
+    <span>Date: {date}</span>
+  ),
+}));
+
 // Mock HelpPopover component
 vi.mock("~/components/ui/help-popover", () => ({
   HelpPopover: ({ helpKey }: { helpKey: string }) => (
@@ -591,6 +597,103 @@ describe("useReportColumns", () => {
       expect(container.textContent).toContain("6 minutes");
       expect(queryByTestId("grouped-duration-total")).toBeNull();
       expect(container.textContent).not.toContain("Σ");
+    });
+  });
+
+  describe("Dimensions of the LLM usage report", () => {
+    const row = {
+      integration: { id: 7, name: "OpenAI Prod" },
+      feature: { id: "test_case_generation", name: "Test Case Generation" },
+      model: { id: "m-1", name: "Model One" },
+      outcome: { id: "false", name: "Failed" },
+    } as Record<string, any>;
+    const texts = (dimensionId: string, original: Record<string, any>) => {
+      const { result } = renderHook(() =>
+        useReportColumns([dimensionId], ["llmCallCount"])
+      );
+      const column = result.current.find((c: any) => c.id === dimensionId);
+      const value = original[dimensionId]?.id;
+      const leaf = render(
+        column.cell({ getValue: () => value, row: { original } })
+      ).container.textContent;
+      const group = render(
+        column.aggregatedCell({
+          row: { subRows: [{ original, getValue: () => value }] },
+        })
+      ).container.textContent;
+      return [leaf, group];
+    };
+
+    it.each([
+      ["integration", "OpenAI Prod"],
+      ["feature", "Test Case Generation"],
+      ["model", "Model One"],
+      ["outcome", "reports.metrics.failed"],
+    ])("shows the name of %s, not its id", (dimensionId, name) => {
+      expect(texts(dimensionId, row)).toEqual([name, name]);
+    });
+
+    it("shows a call with no integration as None", () => {
+      const none = { integration: { id: null, name: "None" } };
+      expect(texts("integration", none)).toEqual([
+        "access.none",
+        "access.none",
+      ]);
+    });
+  });
+
+  describe("Group rows whose children do not add up", () => {
+    const groupText = (
+      metricId: string,
+      apiLabel: string,
+      values: unknown[],
+      groupTotals?: Record<string, number>
+    ) => {
+      const { result } = renderHook(() =>
+        useReportColumns(["template", "creator"], [metricId], undefined, [
+          { value: metricId, label: apiLabel, apiLabel },
+        ])
+      );
+      const column = result.current.find((c: any) => c.id === metricId);
+      return render(
+        column.aggregatedCell({
+          getValue: () => 0,
+          row: {
+            subRows: values.map((value) => ({
+              original: groupTotals ? { groupTotals } : {},
+              getValue: () => value,
+            })),
+          },
+        })
+      ).container.textContent;
+    };
+
+    it("shows the server's total, and the sum when it sent none", () => {
+      const label = "Test Runs Count";
+      expect(groupText("testRunCount", label, [3, 2], { [label]: 4 })).toBe(
+        "4"
+      );
+      expect(groupText("testRunCount", label, [3, 2])).toBe("5");
+      expect(groupText("testRunCount", label, [3, 2], { Other: 1 })).toBe("5");
+    });
+
+    it("shows the earliest first case and the latest last case", () => {
+      const days = ["2026-01-05T00:00:00.000Z", "2026-02-07T00:00:00.000Z"];
+      expect(groupText("firstCaseCreated", "First", [days[1], days[0]])).toBe(
+        `Date: ${days[0]}`
+      );
+      expect(
+        groupText("lastCaseCreated", "Last", [days[1], null, days[0]])
+      ).toBe(`Date: ${days[1]}`);
+      expect(groupText("lastCaseCreated", "Last", [null])).toBe("-");
+    });
+
+    it("shows the group's own creation span, never the sum of its rows", () => {
+      const label = "Span";
+      const id = "caseCreationSpan";
+      expect(groupText(id, label, [10, 10], { [label]: 11 })).toBe("11");
+      expect(groupText(id, label, [10, 10])).toBe("\u2014");
+      expect(groupText(id, label, [10])).toBe("10");
     });
   });
 

@@ -98,6 +98,29 @@ export function metricUnit(metricId: string): MetricUnit | undefined {
   return METRIC_UNITS[metricId];
 }
 
+const AVERAGE_METRICS = new Set([
+  "avgElapsed",
+  "avgElapsedTime",
+  "averageElapsed",
+  "averageSteps",
+  "avgStepsPerCase",
+  "averageDuration",
+  "avgLatency",
+]);
+
+/** Days between two moments: the spans of a group's rows do not add up. */
+export const SPAN_METRICS = new Set(["caseCreationSpan"]);
+
+/** Whether a group's value is the total of its records: counts and sums. */
+export function isTotalMetric(metricId: string): boolean {
+  const unit = metricUnit(metricId);
+  return (
+    (unit === "count" || unit === "seconds" || unit === "currency") &&
+    !AVERAGE_METRICS.has(metricId) &&
+    !SPAN_METRICS.has(metricId)
+  );
+}
+
 /** How many decimals a "number" metric shows on screen. */
 export const NUMBER_METRIC_MAX_FRACTION_DIGITS = 3;
 

@@ -8,6 +8,7 @@ import {
   groupResults,
   type GroupingOptions,
 } from "~/utils/reportGrouping";
+import { copyRowRecords, keepRowRecords } from "~/utils/reportGroupTotals";
 import {
   NUMERIC_RESULT_FIELD_TYPES,
   parseResultFieldMetricId,
@@ -1426,7 +1427,11 @@ export function createTestExecutionMetricRegistry(
         );
         return results.map((result: any) => {
           const { testResults, ...rest } = result;
-          return { ...rest, testResultCount: testResults };
+          const row = { ...rest, testResultCount: testResults };
+          copyRowRecords(result, row, (total) => ({
+            testResultCount: total.testResults,
+          }));
+          return row;
         });
       },
     },
@@ -1523,6 +1528,7 @@ export function createTestExecutionMetricRegistry(
               finalize: (acc: { runs: Set<number> }) => ({
                 testRunCount: acc.runs.size,
               }),
+              distinct: true,
             },
             options
           );
@@ -1779,6 +1785,7 @@ export function createTestExecutionMetricRegistry(
             finalize: (acc: { cases: Set<number> }) => ({
               testCaseCount: acc.cases.size,
             }),
+            distinct: true,
           },
           options
         );
@@ -1957,13 +1964,20 @@ export function createResultFieldMetricSource(isProjectSpecific: boolean) {
         );
         return (
           groups
-            .map(({ resultFieldValues, ...dims }) => ({
-              ...dims,
-              [id]: summarizeResultFieldValues(
-                resultFieldValues as number[],
-                figure
-              ),
-            }))
+            .map((group) => {
+              const { resultFieldValues, ...dims } = group;
+              const figureOf = (values: unknown) => ({
+                [id]: summarizeResultFieldValues(values as number[], figure),
+              });
+              const row: Record<string, unknown> = {
+                ...dims,
+                ...figureOf(resultFieldValues),
+              };
+              copyRowRecords(group, row, (total) =>
+                figureOf(total.resultFieldValues)
+              );
+              return row;
+            })
             // Results whose value is not a number form no figure.
             .filter((row) =>
               figure === "count" ? row[id] !== 0 : row[id] !== null
@@ -2782,6 +2796,7 @@ function createCaseCreationWindowAggregate(
           if (!acc.max || created > acc.max) acc.max = created;
         },
         finalize,
+        distinct: true,
       },
       options
     );
@@ -3234,6 +3249,7 @@ export function createUserEngagementMetricRegistry(
         });
 
         const grouped = new Map<string, any>();
+        const recordsByGroup = new Map<string, any[]>();
         results.forEach((result: any) => {
           // Handle groupId specially - a user can be in multiple groups
           if (groupBy.includes("groupId")) {
@@ -3272,9 +3288,16 @@ export function createUserEngagementMetricRegistry(
                 });
                 groupData.createdCaseCount = 0;
                 grouped.set(key, groupData);
+                recordsByGroup.set(key, []);
+                keepRowRecords(
+                  groupData,
+                  recordsByGroup.get(key)!,
+                  (records) => ({ createdCaseCount: [...records].length })
+                );
               }
 
               grouped.get(key).createdCaseCount++;
+              recordsByGroup.get(key)!.push(result);
             });
           } else {
             // Normal grouping without groups
@@ -3438,6 +3461,7 @@ export function createUserEngagementMetricRegistry(
         });
 
         const grouped = new Map<string, any>();
+        const recordsByGroup = new Map<string, any[]>();
         results.forEach((result: any) => {
           // Handle groupId specially - a user can be in multiple groups
           if (groupBy.includes("groupId")) {
@@ -3476,9 +3500,16 @@ export function createUserEngagementMetricRegistry(
                 });
                 groupData.sessionResultCount = 0;
                 grouped.set(key, groupData);
+                recordsByGroup.set(key, []);
+                keepRowRecords(
+                  groupData,
+                  recordsByGroup.get(key)!,
+                  (records) => ({ sessionResultCount: [...records].length })
+                );
               }
 
               grouped.get(key).sessionResultCount++;
+              recordsByGroup.get(key)!.push(result);
             });
           } else {
             // Normal grouping without groups
@@ -4594,10 +4625,16 @@ export function createIssueTrackingMetricRegistry(
           issue.caseIssues.forEach((ci: any) => group!.cases.add(ci.caseId));
         });
 
-        return Array.from(grouped.values()).map(({ cases, ...dims }) => ({
-          ...dims,
-          linkedCaseCount: cases.size,
-        }));
+        return Array.from(grouped.values()).map(({ cases, ...dims }) => {
+          const row = { ...dims, linkedCaseCount: cases.size };
+          // A case linked to issues in two rows is in both.
+          if (groupBy.length > 1) {
+            keepRowRecords(row, cases, (caseIds) => ({
+              linkedCaseCount: new Set(caseIds).size,
+            }));
+          }
+          return row;
+        });
       },
     },
   };

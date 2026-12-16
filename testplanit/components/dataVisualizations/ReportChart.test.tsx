@@ -550,6 +550,36 @@ describe("ReportChart", () => {
     expect(series[0].emphasis).toBe(false);
   });
 
+  it.each([
+    ["groupTotals", ["date", "status"]],
+    ["dateTotals", ["status", "date"]],
+  ])(
+    "draws the total line through the server's %s where series share records",
+    (property, dimensionIds) => {
+      const row = (status: string, runs: number) => ({
+        date: { executedAt: "2026-07-01T00:00:00.000Z" },
+        status: { id: status, name: status },
+        "Test Runs Count": runs,
+        [property]: { "Test Runs Count": 4 },
+      });
+      render(
+        <ReportChart
+          results={[row("Passed", 3), row("Failed", 2)]}
+          showTotals
+          dimensions={dimensionIds.map((value) => ({ value, label: value }))}
+          metrics={[
+            {
+              value: "testRunCount",
+              label: "Runs (translated)",
+              apiLabel: "Test Runs Count",
+            },
+          ]}
+        />
+      );
+      expect(readSeries().at(-1)!.values).toEqual([4]);
+    }
+  );
+
   it("plots no total series when the option is off", () => {
     render(
       <ReportChart

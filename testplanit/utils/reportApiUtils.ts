@@ -15,6 +15,8 @@ import {
   type DateGrouping,
 } from "~/lib/reports/dateGrouping";
 import { authOptions } from "~/server/auth";
+import { isTotalMetric, SPAN_METRICS } from "~/utils/metricUnits";
+import { distinctTotal } from "~/utils/reportGroupTotals";
 import { sortReportRows } from "~/utils/reportRowSort";
 
 // Type for Prisma client
@@ -705,6 +707,97 @@ async function handleDimensionValueLookupPOST(
   );
 }
 
+/** The key of an aggregated row on one dimension. */
+function dimensionKeyOf(
+  config: DimensionConfig,
+  result: Record<string, unknown>,
+  dateGrouping: DateGrouping
+): string {
+  const value = result[config.groupBy];
+  if (config.groupBy === "executedAt" || config.groupBy === "createdAt") {
+    return value ? bucketDateIso(value as string, dateGrouping) : "unknown";
+  }
+  return String(value ?? "unknown");
+}
+
+/**
+ * Puts a group's exact totals on its rows where adding the rows up gives
+ * another number, keyed by metric label like the row's own values:
+ * `groupTotals` for the first dimension, which the table groups by, and
+ * `dateTotals` for a date dimension in a later position, which the chart's
+ * total line runs along. A metric with no entry is the sum of the rows.
+ */
+function attachGroupTotals({
+  dimensionConfigs,
+  metricConfigs,
+  metricResults,
+  resultMap,
+  dateGrouping,
+}: {
+  dimensionConfigs: DimensionConfig[];
+  metricConfigs: MetricConfig[];
+  metricResults: Record<string, unknown>[][];
+  resultMap: Map<string, ReportRow>;
+  dateGrouping: DateGrouping;
+}) {
+  if (dimensionConfigs.length < 2) return;
+
+  const attach = (grouping: DimensionConfig, property: string) => {
+    const groups = new Map<
+      string,
+      { rows: Set<ReportRow>; totals: Record<string, number> }
+    >();
+    metricResults.forEach((results, metricIndex) => {
+      const metric = metricConfigs[metricIndex];
+      const resultsByGroup = new Map<string, Record<string, unknown>[]>();
+      for (const result of results) {
+        const rowKey = dimensionConfigs
+          .map((config) => dimensionKeyOf(config, result, dateGrouping))
+          .join("|");
+        const row = resultMap.get(rowKey);
+        // The table groups rows by the id they carry, and two values can
+        // share one: issue types of different trackers, for instance.
+        const shown = row?.[grouping.id] as { id?: unknown } | undefined;
+        const groupKey = String(
+          shown?.id ?? dimensionKeyOf(grouping, result, dateGrouping)
+        );
+        let group = groups.get(groupKey);
+        if (!group) {
+          group = { rows: new Set(), totals: {} };
+          groups.set(groupKey, group);
+        }
+        if (row) group.rows.add(row);
+        const members = resultsByGroup.get(groupKey);
+        if (members) members.push(result);
+        else resultsByGroup.set(groupKey, [result]);
+      }
+
+      const isSpan = SPAN_METRICS.has(metric.id);
+      if (!isSpan && !isTotalMetric(metric.id)) return;
+      for (const [groupKey, members] of resultsByGroup) {
+        const total = distinctTotal(members, metric.id);
+        if (total === undefined) continue;
+        const sum = members.reduce(
+          (acc, member) => acc + (Number(member[metric.id]) || 0),
+          0
+        );
+        if (isSpan || total !== sum) {
+          groups.get(groupKey)!.totals[metric.label] = total;
+        }
+      }
+    });
+
+    for (const { rows, totals } of groups.values()) {
+      if (Object.keys(totals).length === 0) continue;
+      for (const row of rows) row[property] = totals;
+    }
+  };
+
+  attach(dimensionConfigs[0], "groupTotals");
+  const date = dimensionConfigs.slice(1).find((config) => config.id === "date");
+  if (date) attach(date, "dateTotals");
+}
+
 async function handleCrossProjectAggregation({
   dimensions,
   metrics,
@@ -828,21 +921,9 @@ async function handleCrossProjectAggregation({
     typedResults.forEach((result: Record<string, unknown>) => {
       // Create a key for this result
       const resultKey = dimensionConfigs
-        .map((config: DimensionConfig) => {
-          const resultObj = result as Record<string, unknown>;
-          if (config.groupBy === "executedAt") {
-            if (!resultObj.executedAt) {
-              return "unknown";
-            }
-            return bucketDateIso(resultObj.executedAt as string, dateGrouping);
-          } else if (config.groupBy === "createdAt") {
-            if (!resultObj.createdAt) {
-              return "unknown";
-            }
-            return bucketDateIso(resultObj.createdAt as string, dateGrouping);
-          }
-          return String(resultObj[config.groupBy] ?? "unknown");
-        })
+        .map((config: DimensionConfig) =>
+          dimensionKeyOf(config, result, dateGrouping)
+        )
         .join("|");
 
       // Get or create the row for this key
@@ -932,6 +1013,14 @@ async function handleCrossProjectAggregation({
     });
     return Response.json({ results: [defaultResult] });
   }
+
+  attachGroupTotals({
+    dimensionConfigs,
+    metricConfigs,
+    metricResults,
+    resultMap,
+    dateGrouping,
+  });
 
   // Convert result map to array
   const results = Array.from(resultMap.values());
@@ -1115,21 +1204,9 @@ async function handleProjectSpecificAggregation({
     typedResults.forEach((result: Record<string, unknown>) => {
       // Create a key for this result
       const resultKey = dimensionConfigs
-        .map((config: DimensionConfig) => {
-          const resultObj = result as Record<string, unknown>;
-          if (config.groupBy === "executedAt") {
-            if (!resultObj.executedAt) {
-              return "unknown";
-            }
-            return bucketDateIso(resultObj.executedAt as string, dateGrouping);
-          } else if (config.groupBy === "createdAt") {
-            if (!resultObj.createdAt) {
-              return "unknown";
-            }
-            return bucketDateIso(resultObj.createdAt as string, dateGrouping);
-          }
-          return String(resultObj[config.groupBy] ?? "unknown");
-        })
+        .map((config: DimensionConfig) =>
+          dimensionKeyOf(config, result, dateGrouping)
+        )
         .join("|");
 
       // Get or create the row for this key
@@ -1219,6 +1296,14 @@ async function handleProjectSpecificAggregation({
     });
     return Response.json({ results: [defaultResult] });
   }
+
+  attachGroupTotals({
+    dimensionConfigs,
+    metricConfigs,
+    metricResults,
+    resultMap,
+    dateGrouping,
+  });
 
   // Convert result map to array
   const results = Array.from(resultMap.values());

@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { formatNumberMetric, METRIC_UNITS, metricUnit } from "./metricUnits";
+import {
+  formatNumberMetric,
+  isTotalMetric,
+  METRIC_UNITS,
+  metricUnit,
+} from "./metricUnits";
 
 describe("metricUnits", () => {
   it("maps durations to seconds, rates to percent, dates to date", () => {
@@ -47,5 +52,17 @@ describe("metricUnits", () => {
     for (const id of ["passed", "failed", "inProgress", "notRun"]) {
       expect(METRIC_UNITS[id]).toBe("count");
     }
+  });
+
+  it("tells totals from averages, rates, dates and spans", () => {
+    const totals = Object.keys(METRIC_UNITS).filter(isTotalMetric);
+    expect(totals).toEqual(
+      expect.arrayContaining(["testRunCount", "totalElapsedTime", "totalCost"])
+    );
+    expect(
+      totals.filter((id) => /avg|average|rate|date|span/i.test(id))
+    ).toEqual([]);
+    expect(isTotalMetric("resultField_7_count")).toBe(true);
+    expect(isTotalMetric("resultField_7_avg")).toBe(false);
   });
 });

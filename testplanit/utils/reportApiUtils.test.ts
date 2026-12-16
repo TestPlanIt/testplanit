@@ -658,4 +658,146 @@ describe("reportApiUtils", () => {
       expect(json.error).toBe("Unsupported metric: resultField_7_avg");
     });
   });
+
+  describe("group totals", () => {
+    const day = "2026-05-04T00:00:00.000Z";
+    const executions = [
+      { statusId: 1, testRunId: 7, executedAt: day },
+      { statusId: 2, testRunId: 7, executedAt: day },
+      { statusId: 2, testRunId: 8, executedAt: day },
+    ];
+    const dimension = (id: string, groupBy: string, values: any[] = []) => ({
+      id,
+      label: id,
+      groupBy,
+      join: {},
+      getValues: async () => values,
+      display: (value: any) => ({ id: value.id, name: value.name }),
+    });
+    const config = (crossProject: boolean) =>
+      ({
+        reportType: crossProject
+          ? "cross-project-test-execution"
+          : "test-execution",
+        requiresProjectId: !crossProject,
+        requiresAdmin: crossProject,
+        createDimensionRegistry: () => ({
+          date: dimension("date", "executedAt"),
+          status: dimension("status", "statusId", [
+            { id: 1, name: "Passed" },
+            { id: 2, name: "Failed" },
+          ]),
+          // Two values with one id, as issue types of two trackers have.
+          sharedId: {
+            ...dimension("sharedId", "statusId", [
+              { id: 1, name: "Bug" },
+              { id: 2, name: "Task" },
+            ]),
+            display: (value: any) => ({ id: "10001", name: value.name }),
+          },
+        }),
+        createMetricRegistry: () => ({
+          testRunCount: {
+            id: "testRunCount",
+            label: "Test Runs Count",
+            aggregate: async (_db: any, _p: any, groupBy: string[]) =>
+              groupResults(executions, groupBy, {
+                create: () => new Set<number>(),
+                add: (acc, result) => {
+                  acc.add(result.testRunId);
+                },
+                finalize: (acc) => ({ testRunCount: acc.size }),
+                distinct: true,
+              }),
+          },
+          testResults: {
+            id: "testResults",
+            label: "Test Results Count",
+            aggregate: async (_db: any, _p: any, groupBy: string[]) =>
+              groupResults(executions, groupBy, {
+                create: () => ({ n: 0 }),
+                add: (acc) => {
+                  acc.n++;
+                },
+                finalize: (acc) => ({ testResults: acc.n }),
+              }),
+          },
+        }),
+      }) as any;
+
+    const run = async (
+      crossProject: boolean,
+      dimensions: string[],
+      body: Record<string, unknown> = {}
+    ) => {
+      vi.mocked(reportRequestSchema.safeParse).mockReturnValue({
+        success: true,
+        data: {},
+      } as any);
+      const res = await handleReportPOST(
+        new NextRequest("http://localhost/api/report-builder/test-execution", {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            "x-shared-report-bypass": internalReportBypassToken(),
+          },
+          body: JSON.stringify({
+            projectId: 1,
+            dimensions,
+            metrics: ["testRunCount", "testResults"],
+            ...body,
+          }),
+        }),
+        config(crossProject)
+      );
+      expect(res.status).toBe(200);
+      return (await res.json()).results as any[];
+    };
+
+    it.each([true, false])(
+      "puts a total on the group's rows only where the rows do not add up to it (cross-project: %s)",
+      async (crossProject) => {
+        const rows = await run(crossProject, ["date", "status"]);
+        expect(rows.map((row) => row["Test Runs Count"])).toEqual([1, 2]);
+        for (const row of rows) {
+          expect(row.groupTotals).toEqual({ "Test Runs Count": 2 });
+          expect(row).not.toHaveProperty("dateTotals");
+        }
+      }
+    );
+
+    it("sends the date's totals when the date is a later dimension", async () => {
+      const rows = await run(true, ["status", "date"]);
+      for (const row of rows) {
+        // One date per status, so each status row is already exact.
+        expect(row).not.toHaveProperty("groupTotals");
+        expect(row.dateTotals).toEqual({ "Test Runs Count": 2 });
+      }
+    });
+
+    it.each([true, false])(
+      "totals values that share an id as the one group the table shows (cross-project: %s)",
+      async (crossProject) => {
+        const rows = await run(crossProject, ["sharedId", "date"]);
+        expect(rows.map((row) => row["Test Runs Count"])).toEqual([1, 2]);
+        for (const row of rows) {
+          expect(row.groupTotals).toEqual({ "Test Runs Count": 2 });
+        }
+      }
+    );
+
+    it("counts only the rows the value filters keep", async () => {
+      const rows = await run(true, ["date", "status"], {
+        dimensionFilters: { status: [1] },
+      });
+      expect(rows).toHaveLength(1);
+      expect(rows[0]["Test Runs Count"]).toBe(1);
+      expect(rows[0]).not.toHaveProperty("groupTotals");
+    });
+
+    it("sends none on a single-dimension report", async () => {
+      const rows = await run(true, ["status"]);
+      for (const row of rows) expect(row).not.toHaveProperty("groupTotals");
+    });
+  });
 });

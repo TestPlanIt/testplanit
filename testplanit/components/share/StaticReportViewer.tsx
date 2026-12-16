@@ -27,6 +27,7 @@ import {
   resolveRequestDateRange,
 } from "~/lib/reports/dateRangePresets";
 import { formatDateRange } from "~/utils/dateFormat";
+import { getBaseReportType } from "~/utils/reportCsvUtils";
 import { apiFetch, withBasePath } from "~/lib/basePath";
 
 interface StaticReportViewerProps {
@@ -50,7 +51,14 @@ export function StaticReportViewer({
     direction: "asc" | "desc";
   } | null>(null);
   const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
-  const [grouping, setGrouping] = useState<string[]>([]);
+  // Issue test coverage is always grouped by issue: its Test Results and Pass
+  // Rate columns have a value only on the issue rows.
+  const [grouping, setGrouping] = useState<string[]>(() =>
+    getBaseReportType(shareData.entityConfig?.reportType ?? "") ===
+    "issue-test-coverage"
+      ? ["issueId"]
+      : []
+  );
   const [expanded, setExpanded] = useState<ExpandedState>({});
 
   const t = useTranslations("reports.sharedReport");

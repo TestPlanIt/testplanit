@@ -15,7 +15,11 @@ import {
 import { hasMessage, metricLabelKey } from "~/lib/constants/reportLabelKeys";
 import { toHumanReadable } from "~/utils/duration";
 import { getDateFnsLocale } from "~/utils/locales";
-import { formatNumberMetric, metricUnit } from "~/utils/metricUnits";
+import {
+  formatNumberMetric,
+  metricUnit,
+  SPAN_METRICS,
+} from "~/utils/metricUnits";
 import { parseResultFieldMetricId } from "~/utils/resultFieldMetrics";
 import { getUserIdFromRow } from "~/utils/reportUtils";
 import { formatReportPeriod } from "~/utils/reportPeriodFormat";
@@ -179,6 +183,31 @@ export function useReportColumns(
           }}
         />
       );
+    };
+
+    const renderOutcomeValue = (value: any) => (
+      <span>
+        {value?.id === "true"
+          ? t("common.fields.success")
+          : value?.id === "false"
+            ? t("reports.metrics.failed")
+            : value?.name || tCommon("labels.unknown")}
+      </span>
+    );
+    // Dimensions with no display of their own show the name on the row; the
+    // accessor only exposes the id.
+    const renderNamedValue = (value: any) => {
+      if (value && typeof value === "object") {
+        const isNone = value.id === null && value.name === "None";
+        return (
+          <span>
+            {isNone
+              ? tCommon("access.none")
+              : value.name || value.title || tCommon("labels.unknown")}
+          </span>
+        );
+      }
+      return <span>{value || tCommon("labels.unknown")}</span>;
     };
 
     const columns: any[] = [];
@@ -562,16 +591,10 @@ export function useReportColumns(
                   <span>{repoData?.name || tCommon("labels.unknown")}</span>
                 );
               }
+              case "outcome":
+                return renderOutcomeValue(info.row.original[dimensionId]);
               default:
-                // Generic display for other dimension types
-                return (
-                  <span>
-                    {value?.name ||
-                      value?.title ||
-                      value ||
-                      tCommon("labels.unknown")}
-                  </span>
-                );
+                return renderNamedValue(info.row.original[dimensionId]);
             }
           },
           aggregatedCell: (info) => {
@@ -736,6 +759,14 @@ export function useReportColumns(
                 multipleValuesLabel
               );
             }
+            if (dimensionId === "outcome") {
+              return getAggregatedDimensionDisplay(
+                info.row.subRows,
+                (subRow) => subRow.original[dimensionId],
+                renderOutcomeValue,
+                multipleValuesLabel
+              );
+            }
             if (dimensionId === "rootCause") {
               return getAggregatedDimensionDisplay(
                 info.row.subRows,
@@ -862,17 +893,7 @@ export function useReportColumns(
             return getAggregatedDimensionDisplay(
               info.row.subRows,
               (subRow) => subRow.original[dimensionId],
-              (value) => {
-                // Generic display for other dimension types
-                return (
-                  <span>
-                    {value?.name ||
-                      value?.title ||
-                      value ||
-                      tCommon("labels.unknown")}
-                  </span>
-                );
-              },
+              renderNamedValue,
               multipleValuesLabel
             );
           },
@@ -1005,16 +1026,56 @@ export function useReportColumns(
           enableGrouping: false, // Metrics should not be groupable
           aggregationFn: "sum", // Default to sum for metrics
           aggregatedCell: (info) => {
-            // For aggregated rows, sum up the values from subRows
             const subRows = info.row.subRows;
             if (!subRows || subRows.length === 0) {
               return info.getValue();
             }
 
-            const total = subRows.reduce((sum: number, subRow: any) => {
-              const value = subRow.getValue(metricId);
-              return sum + (typeof value === "number" ? value : 0);
-            }, 0);
+            // The server sends a group's total where its rows do not add up
+            // to it, such as a test run counted in two of them. Otherwise
+            // the total is their sum.
+            const exactTotal =
+              subRows[0].original?.groupTotals?.[metricAccessor];
+            const total: number =
+              typeof exactTotal === "number"
+                ? exactTotal
+                : subRows.reduce((sum: number, subRow: any) => {
+                    const value = subRow.getValue(metricId);
+                    return sum + (typeof value === "number" ? value : 0);
+                  }, 0);
+
+            // The earliest "first" and the latest "last" of the group.
+            if (isDateMetric) {
+              const times = subRows
+                .map((subRow: any) => subRow.getValue(metricId))
+                .filter(Boolean)
+                .map((value: any) => new Date(value).getTime());
+              if (times.length === 0) return <span>-</span>;
+              const time =
+                metricId === "firstCaseCreated"
+                  ? Math.min(...times)
+                  : Math.max(...times);
+              return (
+                <RelativeTimeTooltip
+                  date={new Date(time).toISOString()}
+                  dateFnsLocale={dateFnsLocale}
+                />
+              );
+            }
+
+            // Spans overlap, so only the server can tell the group's span.
+            // A report saved without it shows "—".
+            if (SPAN_METRICS.has(metricId)) {
+              const spans = subRows
+                .map((subRow: any) => subRow.getValue(metricId))
+                .filter((v: unknown): v is number => typeof v === "number");
+              const span = exactTotal ?? (spans.length === 1 ? spans[0] : null);
+              return (
+                <span className="inline-flex items-center rounded-full px-2 py-1 text-xs font-bold">
+                  {span ?? "\u2014"}
+                </span>
+              );
+            }
 
             // A group's minimum and maximum follow from its rows. Its
             // average, median and percentile do not (the rows rest on
