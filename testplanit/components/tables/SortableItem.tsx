@@ -6,6 +6,7 @@ import { DropTargetMonitor, useDrag, useDrop, XYCoord } from "react-dnd";
 import { getEmptyImage } from "react-dnd-html5-backend";
 import { useDragTargetKind } from "~/hooks/useDragTargetKind";
 import { ItemTypes } from "~/types/dndTypes";
+import { PINNED_CELL_Z_INDEX } from "./dataTableShared";
 import { tableStyles } from "./tableStyles";
 
 // Structure for individual items within draggedItems array
@@ -342,10 +343,9 @@ function SortableItem({
             isFirstColumn &&
             (hoverPosition === "top" || hoverPosition === "bottom")
           ) {
-            // Ensure this cell's stacking context is above sibling cells.
-            // Sticky cells might have zIndex: 1, non-sticky zIndex: 0.
-            // zIndex: 2 should be sufficient.
-            cellStyle = { ...cellStyle, zIndex: 2 };
+            // One above the pinned cells' z-index (getCommonPinningStyles), so
+            // the line also paints over the other pinned columns.
+            cellStyle = { ...cellStyle, zIndex: PINNED_CELL_Z_INDEX + 1 };
           }
 
           return (

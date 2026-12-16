@@ -152,6 +152,9 @@ export function reconcileColumnOrder(
   return result;
 }
 
+/** Stacking level of pinned cells in the paged `<table>` engine. */
+export const PINNED_CELL_Z_INDEX = 21;
+
 /**
  * Sticky-column CSS for the paged `<table>` engine. Carries the column's
  * width/min/max (a `<td>` needs them inline under `table-fixed`) and a z-index
@@ -185,7 +188,7 @@ export const getCommonPinningStyles = <TData extends RowData>(
     width: column.getSize(),
     maxWidth: column.columnDef.maxSize,
     minWidth: column.columnDef.minSize,
-    zIndex: isPinned ? 21 : 0,
+    zIndex: isPinned ? PINNED_CELL_Z_INDEX : 0,
   };
 };
 
