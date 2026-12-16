@@ -1,3 +1,9 @@
+## [1.3.0-beta.54](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.53...v1.3.0-beta.54) (2026-12-16)
+
+### Bug Fixes
+
+* **reports:** show correct values and totals on grouped report rows ([a36e568](https://github.com/TestPlanIt/testplanit/commit/a36e56851821fcf6c2a21973f654d943393559b1))
+
 ## [1.3.0-beta.53](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.52...v1.3.0-beta.53) (2026-12-16)
 
 ### Bug Fixes
