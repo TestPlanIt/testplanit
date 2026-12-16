@@ -1,3 +1,9 @@
+## [1.3.0-beta.56](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.55...v1.3.0-beta.56) (2026-12-16)
+
+### Features
+
+* **auth:** show the LDAP form on the sign-in page when it is the only option ([#865](https://github.com/TestPlanIt/testplanit/issues/865)) ([631e3c8](https://github.com/TestPlanIt/testplanit/commit/631e3c8ac8f46ebdead049934c4af37f9768696e))
+
 ## [1.3.0-beta.55](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.54...v1.3.0-beta.55) (2026-12-16)
 
 ### Bug Fixes
