@@ -728,7 +728,8 @@ describe("reportApiUtils", () => {
     const run = async (
       crossProject: boolean,
       dimensions: string[],
-      body: Record<string, unknown> = {}
+      body: Record<string, unknown> = {},
+      reportConfig = config(crossProject)
     ) => {
       vi.mocked(reportRequestSchema.safeParse).mockReturnValue({
         success: true,
@@ -748,7 +749,7 @@ describe("reportApiUtils", () => {
             ...body,
           }),
         }),
-        config(crossProject)
+        reportConfig
       );
       expect(res.status).toBe(200);
       return (await res.json()).results as any[];
@@ -798,6 +799,66 @@ describe("reportApiUtils", () => {
     it("sends none on a single-dimension report", async () => {
       const rows = await run(true, ["status"]);
       for (const row of rows) expect(row).not.toHaveProperty("groupTotals");
+    });
+
+    it.each([
+      [true, ["status"]],
+      [false, ["status"]],
+      [true, ["status", "date"]],
+    ])(
+      "sends the whole report's total for one metric (cross-project: %s, by %s)",
+      async (crossProject, dimensions) => {
+        const rows = await run(crossProject, dimensions, {
+          metrics: ["testRunCount"],
+        });
+        expect(rows.map((row) => row["Test Runs Count"])).toEqual([1, 2]);
+        for (const row of rows) {
+          expect(row.reportTotals).toEqual({ "Test Runs Count": 2 });
+        }
+      }
+    );
+
+    it("always sends a rate, even when it equals the sum of the rows", async () => {
+      const passRateConfig = config(true);
+      const { createMetricRegistry } = passRateConfig;
+      passRateConfig.createMetricRegistry = () => ({
+        ...createMetricRegistry(),
+        passRate: {
+          id: "passRate",
+          label: "Pass Rate (%)",
+          aggregate: async (_db: any, _p: any, groupBy: string[]) =>
+            groupResults(executions, groupBy, {
+              create: () => ({ n: 0, passed: 0 }),
+              add: (acc, result) => {
+                acc.n++;
+                if (result.statusId === 1) acc.passed++;
+              },
+              finalize: (acc) => ({ passRate: (acc.passed / acc.n) * 100 }),
+              distinct: true,
+            }),
+        },
+      });
+      const rows = await run(
+        true,
+        ["date", "status"],
+        { metrics: ["passRate"] },
+        passRateConfig
+      );
+      expect(rows.map((row) => row["Pass Rate (%)"])).toEqual([100, 0]);
+      for (const row of rows) {
+        expect(row.groupTotals["Pass Rate (%)"]).toBeCloseTo(100 / 3);
+        expect(row.reportTotals["Pass Rate (%)"]).toBeCloseTo(100 / 3);
+      }
+    });
+
+    it("sends no report total where the rows add up, or for several metrics", async () => {
+      const additive = await run(true, ["status"], {
+        metrics: ["testResults"],
+      });
+      const several = await run(true, ["status"]);
+      for (const row of [...additive, ...several]) {
+        expect(row).not.toHaveProperty("reportTotals");
+      }
     });
   });
 });

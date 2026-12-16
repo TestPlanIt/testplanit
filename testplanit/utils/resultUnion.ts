@@ -348,6 +348,71 @@ export async function fetchEngagementExecutionRows(
   ];
 }
 
+/** Session results as engagement rows, dated by when they were recorded. */
+export async function fetchEngagementSessionRows(
+  db: DbClient,
+  projectId: number | undefined,
+  isProjectSpecific: boolean,
+  filters?: { startDate?: string; endDate?: string }
+) {
+  const rows = await db.sessionResults.findMany({
+    where: {
+      isDeleted: false,
+      session: {
+        ...(isProjectSpecific && projectId
+          ? { projectId: Number(projectId) }
+          : {}),
+        isDeleted: false,
+      },
+      ...buildDateFilter(filters, "createdAt"),
+    },
+    select: {
+      createdAt: true,
+      createdById: true,
+      createdBy: engagementUserSelect,
+      session: { select: { projectId: true } },
+    },
+  });
+  return rows.map((r: any) => ({
+    executedAt: r.createdAt,
+    userId: r.createdById,
+    roleId: r.createdBy?.roleId ?? null,
+    groupIds: (r.createdBy?.groups ?? []).map((g: any) => g.groupId),
+    projectId: r.session?.projectId,
+  }));
+}
+
+/** Created test cases as engagement rows, dated by their creation. */
+export async function fetchEngagementCaseRows(
+  db: DbClient,
+  projectId: number | undefined,
+  isProjectSpecific: boolean,
+  filters?: { startDate?: string; endDate?: string }
+) {
+  const rows = await db.repositoryCases.findMany({
+    where: {
+      ...(isProjectSpecific && projectId
+        ? { projectId: Number(projectId) }
+        : {}),
+      isDeleted: false,
+      ...buildDateFilter(filters, "createdAt"),
+    },
+    select: {
+      createdAt: true,
+      creatorId: true,
+      creator: engagementUserSelect,
+      projectId: true,
+    },
+  });
+  return rows.map((r: any) => ({
+    executedAt: r.createdAt,
+    userId: r.creatorId,
+    roleId: r.creator?.roleId ?? null,
+    groupIds: (r.creator?.groups ?? []).map((g: any) => g.groupId),
+    projectId: r.projectId,
+  }));
+}
+
 /**
  * Groups engagement rows on any combination of the engagement dimensions.
  * Group membership fans out (a user in two groups counts in both; users in
@@ -363,10 +428,9 @@ export function groupEngagementRows(
 ) {
   const grouped = new Map<string, any>();
   // A user in two groups puts the same row in two buckets.
-  const recordsByBucket =
-    groupBy.length > 1 && groupBy.includes("groupId")
-      ? new Map<any, any[]>()
-      : null;
+  const recordsByBucket = groupBy.includes("groupId")
+    ? new Map<any, any[]>()
+    : null;
   const totalOf = (records: Iterable<any>) => {
     const bucket = makeBucket();
     for (const record of records) accumulate(bucket, record);

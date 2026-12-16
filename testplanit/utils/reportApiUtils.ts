@@ -15,7 +15,12 @@ import {
   type DateGrouping,
 } from "~/lib/reports/dateGrouping";
 import { authOptions } from "~/server/auth";
-import { isTotalMetric, SPAN_METRICS } from "~/utils/metricUnits";
+import {
+  isRatioMetric,
+  isTotalMetric,
+  metricUnit,
+  SPAN_METRICS,
+} from "~/utils/metricUnits";
 import { distinctTotal } from "~/utils/reportGroupTotals";
 import { sortReportRows } from "~/utils/reportRowSort";
 
@@ -723,9 +728,11 @@ function dimensionKeyOf(
 /**
  * Puts a group's exact totals on its rows where adding the rows up gives
  * another number, keyed by metric label like the row's own values:
- * `groupTotals` for the first dimension, which the table groups by, and
+ * `groupTotals` for the first dimension, which the table groups by,
  * `dateTotals` for a date dimension in a later position, which the chart's
- * total line runs along. A metric with no entry is the sum of the rows.
+ * total line runs along, and `reportTotals` for the whole report, which the
+ * chart of a single metric shows at its centre. A count or sum with no entry
+ * is the sum of the rows.
  */
 function attachGroupTotals({
   dimensionConfigs,
@@ -740,9 +747,7 @@ function attachGroupTotals({
   resultMap: Map<string, ReportRow>;
   dateGrouping: DateGrouping;
 }) {
-  if (dimensionConfigs.length < 2) return;
-
-  const attach = (grouping: DimensionConfig, property: string) => {
+  const attach = (grouping: DimensionConfig | null, property: string) => {
     const groups = new Map<
       string,
       { rows: Set<ReportRow>; totals: Record<string, number> }
@@ -757,10 +762,12 @@ function attachGroupTotals({
         const row = resultMap.get(rowKey);
         // The table groups rows by the id they carry, and two values can
         // share one: issue types of different trackers, for instance.
-        const shown = row?.[grouping.id] as { id?: unknown } | undefined;
-        const groupKey = String(
-          shown?.id ?? dimensionKeyOf(grouping, result, dateGrouping)
-        );
+        const shown = grouping
+          ? (row?.[grouping.id] as { id?: unknown } | undefined)
+          : undefined;
+        const groupKey = grouping
+          ? String(shown?.id ?? dimensionKeyOf(grouping, result, dateGrouping))
+          : "";
         let group = groups.get(groupKey);
         if (!group) {
           group = { rows: new Set(), totals: {} };
@@ -772,8 +779,10 @@ function attachGroupTotals({
         else resultsByGroup.set(groupKey, [result]);
       }
 
-      const isSpan = SPAN_METRICS.has(metric.id);
-      if (!isSpan && !isTotalMetric(metric.id)) return;
+      // Neither a span nor a rate is ever the sum of the rows.
+      const neverAddsUp =
+        SPAN_METRICS.has(metric.id) || isRatioMetric(metric.id);
+      if (!neverAddsUp && !isTotalMetric(metric.id)) return;
       for (const [groupKey, members] of resultsByGroup) {
         const total = distinctTotal(members, metric.id);
         if (total === undefined) continue;
@@ -781,7 +790,7 @@ function attachGroupTotals({
           (acc, member) => acc + (Number(member[metric.id]) || 0),
           0
         );
-        if (isSpan || total !== sum) {
+        if (neverAddsUp || total !== sum) {
           groups.get(groupKey)!.totals[metric.label] = total;
         }
       }
@@ -793,6 +802,12 @@ function attachGroupTotals({
     }
   };
 
+  if (dimensionConfigs.length === 0) return;
+  const charted = metricConfigs.filter(
+    (metric) => metricUnit(metric.id) !== "date"
+  );
+  if (charted.length === 1) attach(null, "reportTotals");
+  if (dimensionConfigs.length === 1) return;
   attach(dimensionConfigs[0], "groupTotals");
   const date = dimensionConfigs.slice(1).find((config) => config.id === "date");
   if (date) attach(date, "dateTotals");

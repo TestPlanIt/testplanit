@@ -22,7 +22,7 @@ interface ReportSunburstChartProps {
   isZoomed?: boolean;
   isTimeBased?: boolean;
   totalLabel?: string;
-  totalValue?: number;
+  formattedTotal?: string;
 }
 
 export const ReportSunburstChart: React.FC<ReportSunburstChartProps> = ({
@@ -30,7 +30,7 @@ export const ReportSunburstChart: React.FC<ReportSunburstChartProps> = ({
   isZoomed: _isZoomed = false,
   isTimeBased = false,
   totalLabel,
-  totalValue,
+  formattedTotal,
 }) => {
   const svgRef = useRef<SVGSVGElement | null>(null);
   const tooltipRef = useRef<HTMLDivElement | null>(null);
@@ -164,7 +164,7 @@ export const ReportSunburstChart: React.FC<ReportSunburstChartProps> = ({
       .style("opacity", 1);
 
     // Add center total if provided
-    if (totalValue !== undefined && totalLabel) {
+    if (formattedTotal !== undefined && totalLabel) {
       const centerTextFontSize = Math.max(12, Math.min(24, holeRadius * 0.6));
       const centerLabelFontSize = Math.max(10, Math.min(16, holeRadius * 0.4));
 
@@ -175,24 +175,13 @@ export const ReportSunburstChart: React.FC<ReportSunburstChartProps> = ({
         .style("fill", "#333")
         .style("opacity", 0); // Start invisible
 
-      // Format the total value
-      let formattedValue: string;
-      if (isTimeBased) {
-        formattedValue = toHumanReadable(totalValue, {
-          isSeconds: true,
-          locale,
-        });
-      } else {
-        formattedValue = totalValue.toLocaleString(locale);
-      }
-
       centerText
         .append("tspan")
         .attr("x", 0)
         .attr("dy", "-0.3em")
         .style("font-size", `${centerTextFontSize}px`)
         .style("font-weight", "bold")
-        .text(formattedValue);
+        .text(formattedTotal);
 
       centerText
         .append("tspan")
@@ -209,7 +198,7 @@ export const ReportSunburstChart: React.FC<ReportSunburstChartProps> = ({
         .ease(d3.easeQuadOut)
         .style("opacity", 1);
     }
-  }, [data, width, height, t, isTimeBased, locale, totalLabel, totalValue]);
+  }, [data, width, height, t, isTimeBased, locale, totalLabel, formattedTotal]);
 
   return (
     <div

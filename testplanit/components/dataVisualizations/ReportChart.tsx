@@ -3,7 +3,12 @@ import { useLocale, useTranslations } from "next-intl";
 import React from "react";
 import { useIssueColors } from "~/hooks/useIssueColors";
 import { toHumanReadable } from "~/utils/duration";
-import { metricUnit } from "~/utils/metricUnits";
+import {
+  AVERAGE_METRICS,
+  isRatioMetric,
+  metricUnit,
+  SPAN_METRICS,
+} from "~/utils/metricUnits";
 import { stringToColorCode } from "~/utils/stringToColorCode";
 import { formatReportPeriod } from "~/utils/reportPeriodFormat";
 import type { DateGrouping } from "~/lib/reports/dateGrouping";
@@ -697,6 +702,53 @@ export const ReportChart: React.FC<ReportChartProps> = ({
     return value.toLocaleString(locale);
   };
 
+  // The figure at the centre of a donut or sunburst. A rate, or an average
+  // per case, is the one the server sent for the whole report; without it,
+  // and for durations and result field figures, it is the average of the rows
+  // that have one. A total is the sum of the rows unless the server sent
+  // another: rows can share records (a test run in two statuses), and a span
+  // never adds up.
+  const centerOf = (
+    rows: any[],
+    metric: { value: string; label: string; apiLabel?: string }
+  ): { label: string; formattedTotal: string } => {
+    const values = rows
+      .filter((row) => getRawMetricValue(row, metric) != null)
+      .map((row) => getMetricValue(row, metric));
+    const sum = values.reduce((acc, value) => acc + value, 0);
+    const exact = rows[0]?.reportTotals?.[metric.apiLabel ?? metric.label];
+    if (
+      isPercentageMetric(metric) ||
+      isElapsedTimeMetric(metric) ||
+      isNumberMetric(metric) ||
+      AVERAGE_METRICS.has(metric.value)
+    ) {
+      return {
+        label: t("charts.average"),
+        formattedTotal:
+          values.length === 0
+            ? "\u2014"
+            : formatMetricValue(
+                isRatioMetric(metric.value) && typeof exact === "number"
+                  ? exact
+                  : sum / values.length,
+                metric
+              ),
+      };
+    }
+    const total =
+      typeof exact === "number"
+        ? exact
+        : SPAN_METRICS.has(metric.value) && values.length > 1
+          ? null
+          : sum;
+    return {
+      label: t("common.labels.total"),
+      formattedTotal:
+        total === null ? "\u2014" : formatMetricValue(total, metric),
+    };
+  };
+
   switch (chartType) {
     case ChartType.Donut:
     case ChartType.Bar:
@@ -727,44 +779,21 @@ export const ReportChart: React.FC<ReportChartProps> = ({
       }
 
       if (chartType === ChartType.Donut) {
-        let formattedTotal: string;
-
-        if (
-          isPercentageMetric(metric) ||
-          isElapsedTimeMetric(metric) ||
-          isNumberMetric(metric)
-        ) {
-          // For percentages and elapsed time metrics, calculate the average instead of sum
-          const averageValue =
-            transformedData.reduce((sum, item) => sum + item.value, 0) /
-            transformedData.length;
-          formattedTotal = formatMetricValue(averageValue, metric);
-        } else {
-          // For non-percentages and non-elapsed time, sum as usual
-          const totalValue = transformedData.reduce(
-            (sum, item) => sum + item.value,
-            0
-          );
-          formattedTotal = formatMetricValue(totalValue, metric);
-        }
-
         const dataWithColors = transformedData.map((item) => ({
           ...item,
           color: item.color || stringToColorCode(item.name).colorCode,
         }));
 
-        const centerLabel =
-          isPercentageMetric(metric) ||
-          isElapsedTimeMetric(metric) ||
-          isNumberMetric(metric)
-            ? t("charts.average")
-            : undefined;
+        const center = centerOf(
+          results.filter((row) => hasPlottableValue(row, metric)),
+          metric
+        );
 
         return (
           <RecentResultsDonut
             data={dataWithColors}
-            formattedTotal={formattedTotal}
-            centerLabel={centerLabel}
+            formattedTotal={center.formattedTotal}
+            centerLabel={center.label}
           />
         );
       }
@@ -836,30 +865,14 @@ export const ReportChart: React.FC<ReportChartProps> = ({
         });
       });
 
-      // Calculate center total - use average for elapsed time metrics
-      let centerTotal: number;
-      let centerLabel: string;
-      if (isElapsedTimeMetric(metric) || isNumberMetric(metric)) {
-        centerTotal =
-          sunburstRows.reduce(
-            (sum, row) => sum + getMetricValue(row, metric),
-            0
-          ) / sunburstRows.length;
-        centerLabel = t("charts.average");
-      } else {
-        centerTotal = sunburstRows.reduce(
-          (sum, row) => sum + getMetricValue(row, metric),
-          0
-        );
-        centerLabel = t("common.labels.total");
-      }
+      const center = centerOf(sunburstRows, metric);
 
       return (
         <ReportSunburstChart
           data={root}
           isTimeBased={isElapsedTimeMetric(metric)}
-          totalValue={centerTotal}
-          totalLabel={centerLabel}
+          formattedTotal={center.formattedTotal}
+          totalLabel={center.label}
         />
       );
     }

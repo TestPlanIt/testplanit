@@ -230,4 +230,58 @@ describe("metrics whose rows share records", () => {
     expect(sum(rows, "linkedCaseCount")).toBe(3);
     expect(distinctTotal(rows, "linkedCaseCount")).toBe(2);
   });
+
+  it("a pass rate, weighted by the results behind each row", async () => {
+    const result = (configId: number, isSuccess: boolean) => ({
+      statusId: isSuccess ? 1 : 2,
+      status: { isSuccess },
+      testRunId: 1,
+      testRun: { projectId: 1, configId, milestoneId: 3 },
+    });
+    const db = {
+      testRunResults: {
+        findMany: async () => [
+          ...Array.from({ length: 9 }, () => result(1, true)),
+          result(2, false),
+        ],
+      },
+      jUnitTestResult: { findMany: async () => [] },
+    } as any;
+    const rows = (await createTestExecutionMetricRegistry(
+      true
+    ).passRate.aggregate(db, 1, ["milestoneId", "configId"], {})) as any[];
+    expect(rows.map((row) => row.passRate)).toEqual([100, 0]);
+    expect(distinctTotal(rows, "passRate")).toBe(90);
+  });
+
+  it("automation rate and average steps, with a case in two tags once", async () => {
+    const testCase = (tagIds: number[], automated: boolean, steps: number) => ({
+      templateId: 1,
+      automated,
+      steps: Array.from({ length: steps }, (_, id) => ({ id })),
+      caseTags: tagIds.map((tagId) => ({ tagId })),
+    });
+    const db = {
+      repositoryCases: {
+        findMany: async () => [
+          testCase([1, 2], true, 6),
+          testCase([1], false, 2),
+          testCase([1], false, 1),
+        ],
+      },
+    } as any;
+    const registry = createRepositoryStatsMetricRegistry(true);
+    const total = async (id: "automationRate" | "averageSteps") =>
+      distinctTotal(
+        (await registry[id].aggregate(
+          db,
+          1,
+          ["templateId", "tagId"],
+          {}
+        )) as any[],
+        id
+      );
+    expect(await total("automationRate")).toBeCloseTo(100 / 3);
+    expect(await total("averageSteps")).toBe(3);
+  });
 });

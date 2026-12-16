@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   formatNumberMetric,
+  isRatioMetric,
   isTotalMetric,
   METRIC_UNITS,
   metricUnit,
@@ -64,5 +65,18 @@ describe("metricUnits", () => {
     ).toEqual([]);
     expect(isTotalMetric("resultField_7_count")).toBe(true);
     expect(isTotalMetric("resultField_7_avg")).toBe(false);
+  });
+
+  it("tells rates and averages per case from everything else", () => {
+    expect(Object.keys(METRIC_UNITS).filter(isRatioMetric).sort()).toEqual([
+      "automationRate",
+      "averageSteps",
+      "avgStepsPerCase",
+      "milestoneCompletion",
+      "passRate",
+      "percentReady",
+      "selectionPrecision",
+      "successRate",
+    ]);
   });
 });

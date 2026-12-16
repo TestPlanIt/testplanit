@@ -3,6 +3,7 @@ import {
   createLlmUsageDimensionRegistry,
   createLlmUsageMetricRegistry,
 } from "./llmUsageReportUtils";
+import { distinctTotal } from "./reportGroupTotals";
 
 type UsageOverrides = Partial<{
   feature: string;
@@ -248,6 +249,23 @@ describe("llmUsageReportUtils", () => {
           { feature: "auto_tag", errorCount: 1 },
         ])
       );
+    });
+
+    it("weighs a group's success rate by the calls behind each row", async () => {
+      const db = mockDb([
+        usageRow({ model: "a" }),
+        usageRow({ model: "a" }),
+        usageRow({ model: "a" }),
+        usageRow({ model: "b", success: false }),
+      ]);
+      const rows = await registry.successRate.aggregate(
+        db,
+        undefined,
+        ["feature", "model"],
+        undefined
+      );
+      expect(rows.map((row) => row.successRate)).toEqual([100, 0]);
+      expect(distinctTotal(rows, "successRate")).toBe(75);
     });
 
     it("ignores group fields that are not LlmUsage columns", async () => {

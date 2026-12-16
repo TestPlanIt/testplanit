@@ -45,7 +45,19 @@ vi.mock("./ReportGroupedBarChart", () => ({
 }));
 
 vi.mock("./ReportSunburstChart", () => ({
-  ReportSunburstChart: () => <div data-testid="ReportSunburstChart" />,
+  ReportSunburstChart: ({
+    formattedTotal,
+    totalLabel,
+  }: {
+    formattedTotal?: string;
+    totalLabel?: string;
+  }) => (
+    <div
+      data-testid="ReportSunburstChart"
+      data-total={formattedTotal}
+      data-label={totalLabel}
+    />
+  ),
 }));
 
 vi.mock("./ReportMultiLineChart", () => ({
@@ -120,14 +132,17 @@ vi.mock("./RecentResultsDonut", () => ({
   default: ({
     data,
     formattedTotal,
+    centerLabel,
   }: {
     data?: Array<{ name: string }>;
     formattedTotal?: string;
+    centerLabel?: string;
   }) => (
     <div
       data-testid="RecentResultsDonut"
       data-names={JSON.stringify(data?.map((d) => d.name))}
       data-total={formattedTotal}
+      data-label={centerLabel}
     />
   ),
 }));
@@ -306,6 +321,79 @@ describe("ReportChart", () => {
       />
     );
     expect(screen.getByTestId("ReportSunburstChart")).toBeInTheDocument();
+  });
+
+  describe.each([
+    ["donut", "RecentResultsDonut", ["status"]],
+    ["sunburst", "ReportSunburstChart", ["testCase", "folder"]],
+  ])("the figure at the centre of a %s", (_name, testId, dimensionIds) => {
+    const centre = (
+      metric: string,
+      values: Array<number | null>,
+      extra: Record<string, unknown> = {}
+    ) => {
+      render(
+        <ReportChart
+          results={values.map((value, index) => ({
+            status: { id: index, name: `Status ${index}` },
+            testCase: { id: index, name: `Case ${index}` },
+            folder: { id: index, name: `Folder ${index}` },
+            Metric: value,
+            ...extra,
+          }))}
+          dimensions={dimensionIds.map((id) => ({ value: id, label: id }))}
+          metrics={[{ value: metric, label: "Metric" }]}
+        />
+      );
+      const chart = screen.getByTestId(testId);
+      return [
+        chart.getAttribute("data-total"),
+        chart.getAttribute("data-label"),
+      ];
+    };
+    const TOTAL = "common.labels.total";
+    const AVERAGE = "charts.average";
+
+    it("adds the rows up when they share no records", () => {
+      expect(centre("testResults", [3, 4])).toEqual(["7", TOTAL]);
+    });
+
+    it("shows the server's total when rows share records", () => {
+      expect(
+        centre("testRunCount", [3, 4], { reportTotals: { Metric: 5 } })
+      ).toEqual(["5", TOTAL]);
+    });
+
+    it("averages rates, leaving out rows that have none", () => {
+      expect(centre("passRate", [50, 100, null])).toEqual(["75.00%", AVERAGE]);
+    });
+
+    it("shows the server's rate, which weighs the rows", () => {
+      expect(
+        centre("passRate", [0, 100], { reportTotals: { Metric: 90 } })
+      ).toEqual(["90.00%", AVERAGE]);
+    });
+
+    it("keeps the average of the rows for a duration", () => {
+      // toHumanReadable is mocked, so only the label tells them apart.
+      expect(
+        centre("totalElapsedTime", [60, 120], { reportTotals: { Metric: 150 } })
+      ).toEqual(["1m", AVERAGE]);
+    });
+
+    it("averages an average", () => {
+      expect(centre("averageSteps", [2, 4])).toEqual(["3", AVERAGE]);
+    });
+
+    it("never adds up time spans", () => {
+      expect(
+        centre("caseCreationSpan", [10, 20], { reportTotals: { Metric: 25 } })
+      ).toEqual(["25", TOTAL]);
+    });
+
+    it("shows no time span when a saved report has none", () => {
+      expect(centre("caseCreationSpan", [10, 20])).toEqual(["\u2014", TOTAL]);
+    });
   });
 
   it("renders FlakyTestsBubbleChart when reportType is 'flaky-tests'", () => {

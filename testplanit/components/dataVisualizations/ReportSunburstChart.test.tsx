@@ -1,4 +1,5 @@
 import { render } from "@testing-library/react";
+import * as d3 from "d3";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   ReportSunburstChart,
@@ -200,15 +201,21 @@ describe("ReportSunburstChart", () => {
     expect(container.querySelector("svg")).toBeInTheDocument();
   });
 
-  it("renders with totalValue and totalLabel props", () => {
-    const { container } = render(
+  it("shows the total and its label at the centre", () => {
+    vi.mocked(d3.select).mockClear();
+    render(
       <ReportSunburstChart
         data={mockHierarchyData}
-        totalValue={30}
-        totalLabel="Total"
+        formattedTotal="75.00%"
+        totalLabel="Average"
       />
     );
-    expect(container.querySelector("svg")).toBeInTheDocument();
+    const written = vi
+      .mocked(d3.select)
+      .mock.results.flatMap((result) =>
+        vi.mocked(result.value.text).mock.calls.flat()
+      );
+    expect(written).toEqual(["75.00%", "Average"]);
   });
 
   it("renders with isTimeBased flag", () => {
@@ -216,7 +223,7 @@ describe("ReportSunburstChart", () => {
       <ReportSunburstChart
         data={mockHierarchyData}
         isTimeBased={true}
-        totalValue={3600}
+        formattedTotal="1h"
         totalLabel="Average"
       />
     );

@@ -1,5 +1,6 @@
 import { bucketDateIso, type DateGrouping } from "~/lib/reports/dateGrouping";
 import type { DbClient } from "~/lib/zenstack";
+import { keepRowRecords } from "~/utils/reportGroupTotals";
 import { buildDateFilter } from "~/utils/resultUnion";
 
 /**
@@ -404,10 +405,22 @@ export function createLlmUsageMetricRegistry(
             bucket.calls++;
           }
         );
-        return buckets.map(({ succeeded, calls, ...groupKeys }) => ({
-          ...groupKeys,
-          successRate: calls > 0 ? (succeeded / calls) * 100 : null,
-        }));
+        type Calls = { succeeded: number; calls: number };
+        const rateOf = (counts: Iterable<Calls>) => {
+          let succeeded = 0;
+          let calls = 0;
+          for (const count of counts) {
+            succeeded += count.succeeded;
+            calls += count.calls;
+          }
+          return { successRate: calls > 0 ? (succeeded / calls) * 100 : null };
+        };
+        return buckets.map(({ succeeded, calls, ...groupKeys }) => {
+          const counts = [{ succeeded, calls }];
+          const row = { ...groupKeys, ...rateOf(counts) };
+          keepRowRecords(row, counts, rateOf);
+          return row;
+        });
       },
     },
     errorCount: {

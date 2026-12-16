@@ -98,7 +98,8 @@ export function metricUnit(metricId: string): MetricUnit | undefined {
   return METRIC_UNITS[metricId];
 }
 
-const AVERAGE_METRICS = new Set([
+/** Metrics whose values are averages, so they do not add up. */
+export const AVERAGE_METRICS = new Set([
   "avgElapsed",
   "avgElapsedTime",
   "averageElapsed",
@@ -110,6 +111,18 @@ const AVERAGE_METRICS = new Set([
 
 /** Days between two moments: the spans of a group's rows do not add up. */
 export const SPAN_METRICS = new Set(["caseCreationSpan"]);
+
+/**
+ * Rates, and averages per case. The rows of a group rest on different numbers
+ * of records, so the group's value is counted again from its records.
+ */
+export function isRatioMetric(metricId: string): boolean {
+  return (
+    metricUnit(metricId) === "percent" ||
+    metricId === "averageSteps" ||
+    metricId === "avgStepsPerCase"
+  );
+}
 
 /** Whether a group's value is the total of its records: counts and sums. */
 export function isTotalMetric(metricId: string): boolean {

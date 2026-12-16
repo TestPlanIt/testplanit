@@ -1100,9 +1100,10 @@ export function useReportColumns(
               );
             }
 
-            // For percentages, average the sub-rows that have a rate; a
-            // null rate means "no population", so it neither counts as 0%
-            // nor dilutes the average, and an all-null group shows "—".
+            // The server sends a group's own rate. A report saved without it
+            // averages the sub-rows that have one; a null rate means "no
+            // population", so it neither counts as 0% nor dilutes the
+            // average, and an all-null group shows "—".
             if (isPercentMetric) {
               const rates = subRows
                 .map((subRow: any) => subRow.getValue(metricId))
@@ -1115,8 +1116,10 @@ export function useReportColumns(
                 );
               }
               const avg =
-                rates.reduce((sum: number, v: number) => sum + v, 0) /
-                rates.length;
+                typeof exactTotal === "number"
+                  ? exactTotal
+                  : rates.reduce((sum: number, v: number) => sum + v, 0) /
+                    rates.length;
               return (
                 <span className="inline-flex items-center rounded-full px-2 py-1 text-xs font-bold">
                   {avg.toFixed(1)}
@@ -1176,14 +1179,18 @@ export function useReportColumns(
               );
             }
 
-            // Format averageSteps to 2 decimal places (calculate average for aggregated rows)
+            // Average steps, to 2 decimal places: the group's own average, or
+            // the average of its rows for a report saved without one.
             if (
               metricId === "averageSteps" ||
               metricId === "avgStepsPerCase" ||
               metricLabel.includes("Average Steps per Case") ||
               metricLabel.includes("Avg. Steps per Case")
             ) {
-              const avg = subRows.length > 0 ? total / subRows.length : 0;
+              const avg =
+                typeof exactTotal === "number"
+                  ? exactTotal
+                  : total / subRows.length;
               return (
                 <span className="inline-flex items-center rounded-full px-2 py-1 text-xs font-bold">
                   {avg.toFixed(2)}

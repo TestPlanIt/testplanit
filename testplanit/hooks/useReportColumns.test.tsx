@@ -668,6 +668,19 @@ describe("useReportColumns", () => {
       ).container.textContent;
     };
 
+    it.each([
+      ["passRate", "Pass Rate (%)", "90.0%", "50.0%"],
+      ["automationRate", "Automation Rate (%)", "90.0%", "50.0%"],
+      ["successRate", "Success Rate (%)", "90.0%", "50.0%"],
+      ["averageSteps", "Average Steps per Case", "90.00", "50.00"],
+    ])(
+      "shows the group's own %s, and the rows' average when none was sent",
+      (metricId, label, own, average) => {
+        expect(groupText(metricId, label, [0, 100], { [label]: 90 })).toBe(own);
+        expect(groupText(metricId, label, [0, 100])).toBe(average);
+      }
+    );
+
     it("shows the server's total, and the sum when it sent none", () => {
       const label = "Test Runs Count";
       expect(groupText("testRunCount", label, [3, 2], { [label]: 4 })).toBe(

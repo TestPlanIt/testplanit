@@ -48,8 +48,8 @@ export interface GroupAccumulator<A> {
   add: (acc: A, result: RawResult) => void;
   finalize: (acc: A) => Record<string, unknown>;
   /**
-   * The value is not a sum over results (unique runs, a time span), so the
-   * rows of a group do not add up to the group's value.
+   * The value is not a sum over results (unique runs, a time span, a rate),
+   * so the rows of a group do not add up to the group's value.
    */
   distinct?: boolean;
 }
@@ -179,11 +179,10 @@ export function groupResults<A>(
   // A result can be in two rows of one group only through a multi-valued
   // dimension, or when the metric counts something results share.
   const keepRecords =
-    groupBy.length > 1 &&
-    (accumulator.distinct === true ||
-      groupBy.includes("tagId") ||
-      groupBy.includes("issueId") ||
-      (groupBy.includes("folderId") && options.folderAncestors !== undefined));
+    accumulator.distinct === true ||
+    groupBy.includes("tagId") ||
+    groupBy.includes("issueId") ||
+    (groupBy.includes("folderId") && options.folderAncestors !== undefined);
 
   for (const result of results) {
     const valueLists = groupBy.map((field) =>

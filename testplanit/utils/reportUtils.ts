@@ -21,8 +21,9 @@ import {
 } from "~/utils/resultFieldMetrics";
 import {
   buildDateFilter,
-  engagementUserSelect,
+  fetchEngagementCaseRows,
   fetchEngagementExecutionRows,
+  fetchEngagementSessionRows,
   fetchJunitResultRows,
   groupEngagementRows,
   junitResultWhere,
@@ -1204,6 +1205,7 @@ export function createTestExecutionMetricRegistry(
             finalize: (acc: { total: number; passed: number }) => ({
               passRate: acc.total > 0 ? (acc.passed / acc.total) * 100 : null,
             }),
+            distinct: true,
           },
           options
         );
@@ -1567,13 +1569,18 @@ export function createTestExecutionMetricRegistry(
           },
         }));
 
-        return groupResults(runRows, groupBy, {
-          create: () => ({ count: 0 }),
-          add: (acc: { count: number }) => {
-            acc.count++;
+        return groupResults(
+          runRows,
+          groupBy,
+          {
+            create: () => ({ count: 0 }),
+            add: (acc: { count: number }) => {
+              acc.count++;
+            },
+            finalize: (acc: { count: number }) => ({ testRunCount: acc.count }),
           },
-          finalize: (acc: { count: number }) => ({ testRunCount: acc.count }),
-        });
+          { dateGrouping: filters?.dateGrouping }
+        );
       },
     },
     impactAnalysisCount: {
@@ -1596,15 +1603,20 @@ export function createTestExecutionMetricRegistry(
         if (groupBy.length === 0) {
           return [{ impactAnalysisCount: rows.length }];
         }
-        return groupResults(rows, groupBy, {
-          create: () => ({ count: 0 }),
-          add: (acc: { count: number }) => {
-            acc.count++;
+        return groupResults(
+          rows,
+          groupBy,
+          {
+            create: () => ({ count: 0 }),
+            add: (acc: { count: number }) => {
+              acc.count++;
+            },
+            finalize: (acc: { count: number }) => ({
+              impactAnalysisCount: acc.count,
+            }),
           },
-          finalize: (acc: { count: number }) => ({
-            impactAnalysisCount: acc.count,
-          }),
-        });
+          { dateGrouping: filters?.dateGrouping }
+        );
       },
     },
     affectedCasesSelected: {
@@ -1634,15 +1646,20 @@ export function createTestExecutionMetricRegistry(
             },
           ];
         }
-        return groupResults(rows, groupBy, {
-          create: () => ({ sum: 0 }),
-          add: (acc: { sum: number }, row: any) => {
-            acc.sum += row.selectedCount;
+        return groupResults(
+          rows,
+          groupBy,
+          {
+            create: () => ({ sum: 0 }),
+            add: (acc: { sum: number }, row: any) => {
+              acc.sum += row.selectedCount;
+            },
+            finalize: (acc: { sum: number }) => ({
+              affectedCasesSelected: acc.sum,
+            }),
           },
-          finalize: (acc: { sum: number }) => ({
-            affectedCasesSelected: acc.sum,
-          }),
-        });
+          { dateGrouping: filters?.dateGrouping }
+        );
       },
     },
     selectionPrecision: {
@@ -1678,16 +1695,22 @@ export function createTestExecutionMetricRegistry(
           );
           return [{ selectionPrecision: precision(executed, failed) }];
         }
-        return groupResults(rows, groupBy, {
-          create: () => ({ executed: 0, failed: 0 }),
-          add: (acc: { executed: number; failed: number }, row: any) => {
-            acc.executed += row.selectedExecuted;
-            acc.failed += row.selectedFailed;
+        return groupResults(
+          rows,
+          groupBy,
+          {
+            create: () => ({ executed: 0, failed: 0 }),
+            add: (acc: { executed: number; failed: number }, row: any) => {
+              acc.executed += row.selectedExecuted;
+              acc.failed += row.selectedFailed;
+            },
+            finalize: (acc: { executed: number; failed: number }) => ({
+              selectionPrecision: precision(acc.executed, acc.failed),
+            }),
+            distinct: true,
           },
-          finalize: (acc: { executed: number; failed: number }) => ({
-            selectionPrecision: precision(acc.executed, acc.failed),
-          }),
-        });
+          { dateGrouping: filters?.dateGrouping }
+        );
       },
     },
     testCaseCount: {
@@ -2437,6 +2460,7 @@ export function createRepositoryStatsMetricRegistry(
               automationRate:
                 acc.total > 0 ? (acc.automated / acc.total) * 100 : 0,
             }),
+            distinct: true,
           },
           options
         );
@@ -2619,6 +2643,7 @@ export function createRepositoryStatsMetricRegistry(
             finalize: (acc: { cases: number; steps: number }) => ({
               averageSteps: acc.cases > 0 ? acc.steps / acc.cases : 0,
             }),
+            distinct: true,
           },
           options
         );
@@ -3150,66 +3175,6 @@ export function createUserEngagementMetricRegistry(
         filters?: any,
         _dims?: string[]
       ) => {
-        // Check for both createdAt (Repository Stats) and executedAt (User Engagement)
-        const hasDateDimension =
-          groupBy.includes("createdAt") || groupBy.includes("executedAt");
-        const _dateField = groupBy.includes("createdAt")
-          ? "createdAt"
-          : "executedAt";
-
-        if (hasDateDimension) {
-          const results = await db.repositoryCases.findMany({
-            where: {
-              ...(isProjectSpecific && projectId
-                ? { projectId: Number(projectId) }
-                : {}),
-              isDeleted: false,
-              ...buildDateFilter(filters, "createdAt"),
-            },
-            select: {
-              createdAt: true,
-              creatorId: true,
-              projectId: true,
-            },
-          });
-
-          const groupedResults = results.reduce((acc: any, result: any) => {
-            const key = groupBy
-              .map((field) => {
-                if (field === "createdAt" || field === "executedAt") {
-                  return bucketDateIso(result.createdAt, filters?.dateGrouping);
-                } else if (field === "userId") {
-                  return result.creatorId;
-                }
-                return result[field];
-              })
-              .join("|");
-
-            if (!acc[key]) {
-              acc[key] = {
-                ...groupBy.reduce((obj: any, field) => {
-                  if (field === "createdAt" || field === "executedAt") {
-                    obj[field] = bucketDateIso(
-                      result.createdAt,
-                      filters?.dateGrouping
-                    );
-                  } else if (field === "userId") {
-                    obj[field] = result.creatorId;
-                  } else {
-                    obj[field] = result[field];
-                  }
-                  return obj;
-                }, {}),
-                createdCaseCount: 0,
-              };
-            }
-            acc[key].createdCaseCount++;
-            return acc;
-          }, {});
-
-          return Object.values(groupedResults);
-        }
-
         if (groupBy.length === 0) {
           const count = await db.repositoryCases.count({
             where: {
@@ -3223,114 +3188,21 @@ export function createUserEngagementMetricRegistry(
           return [{ createdCaseCount: count }];
         }
 
-        // Manual grouping for other cases
-        const results = await db.repositoryCases.findMany({
-          where: {
-            ...(isProjectSpecific && projectId
-              ? { projectId: Number(projectId) }
-              : {}),
-            isDeleted: false,
-            ...buildDateFilter(filters, "createdAt"),
+        const rows = await fetchEngagementCaseRows(
+          db,
+          projectId,
+          isProjectSpecific,
+          filters
+        );
+        const grouped = groupEngagementRows(
+          rows,
+          groupBy,
+          () => ({ createdCaseCount: 0 }),
+          (bucket) => {
+            bucket.createdCaseCount++;
           },
-          select: {
-            creatorId: true,
-            projectId: true,
-            creator: {
-              select: {
-                roleId: true,
-                groups: {
-                  select: {
-                    groupId: true,
-                  },
-                },
-              },
-            },
-          },
-        });
-
-        const grouped = new Map<string, any>();
-        const recordsByGroup = new Map<string, any[]>();
-        results.forEach((result: any) => {
-          // Handle groupId specially - a user can be in multiple groups
-          if (groupBy.includes("groupId")) {
-            const userGroups = result.creator.groups || [];
-            if (userGroups.length === 0) {
-              // User is not in any group, skip this result for group dimension
-              return;
-            }
-
-            // Create a separate entry for each group the user belongs to
-            userGroups.forEach((groupAssignment: any) => {
-              const key = groupBy
-                .map((field) => {
-                  if (field === "userId") return result.creatorId;
-                  if (field === "projectId") return result.projectId;
-                  if (field === "roleId") return result.creator.roleId;
-                  if (field === "groupId") return groupAssignment.groupId;
-                  return result[field];
-                })
-                .join("|");
-
-              if (!grouped.has(key)) {
-                const groupData: any = {};
-                groupBy.forEach((field) => {
-                  if (field === "userId") {
-                    groupData.userId = result.creatorId;
-                  } else if (field === "projectId") {
-                    groupData.projectId = result.projectId;
-                  } else if (field === "roleId") {
-                    groupData.roleId = result.creator.roleId;
-                  } else if (field === "groupId") {
-                    groupData.groupId = groupAssignment.groupId;
-                  } else {
-                    groupData[field] = result[field];
-                  }
-                });
-                groupData.createdCaseCount = 0;
-                grouped.set(key, groupData);
-                recordsByGroup.set(key, []);
-                keepRowRecords(
-                  groupData,
-                  recordsByGroup.get(key)!,
-                  (records) => ({ createdCaseCount: [...records].length })
-                );
-              }
-
-              grouped.get(key).createdCaseCount++;
-              recordsByGroup.get(key)!.push(result);
-            });
-          } else {
-            // Normal grouping without groups
-            const key = groupBy
-              .map((field) => {
-                if (field === "userId") return result.creatorId;
-                if (field === "projectId") return result.projectId;
-                if (field === "roleId") return result.creator.roleId;
-                return result[field];
-              })
-              .join("|");
-
-            if (!grouped.has(key)) {
-              const groupData: any = {};
-              groupBy.forEach((field) => {
-                if (field === "userId") {
-                  groupData.userId = result.creatorId;
-                } else if (field === "projectId") {
-                  groupData.projectId = result.projectId;
-                } else if (field === "roleId") {
-                  groupData.roleId = result.creator.roleId;
-                } else {
-                  groupData[field] = result[field];
-                }
-              });
-              groupData.createdCaseCount = 0;
-              grouped.set(key, groupData);
-            }
-
-            grouped.get(key).createdCaseCount++;
-          }
-        });
-
+          filters?.dateGrouping
+        );
         return Array.from(grouped.values());
       },
     },
@@ -3344,74 +3216,6 @@ export function createUserEngagementMetricRegistry(
         filters?: any,
         _dims?: string[]
       ) => {
-        // Check for both createdAt and executedAt (User Engagement uses executedAt)
-        const hasDateDimension =
-          groupBy.includes("createdAt") || groupBy.includes("executedAt");
-
-        if (hasDateDimension) {
-          const results = await db.sessionResults.findMany({
-            where: {
-              isDeleted: false,
-              session: {
-                ...(isProjectSpecific && projectId
-                  ? { projectId: Number(projectId) }
-                  : {}),
-                isDeleted: false,
-              },
-              ...buildDateFilter(filters, "createdAt"),
-            },
-            select: {
-              createdAt: true,
-              createdById: true,
-              session: {
-                select: {
-                  projectId: true,
-                },
-              },
-            },
-          });
-
-          const groupedResults = results.reduce((acc: any, result: any) => {
-            const key = groupBy
-              .map((field) => {
-                if (field === "createdAt" || field === "executedAt") {
-                  return bucketDateIso(result.createdAt, filters?.dateGrouping);
-                } else if (field === "userId") {
-                  return result.createdById;
-                } else if (field === "projectId") {
-                  return result.session.projectId;
-                }
-                return result[field];
-              })
-              .join("|");
-
-            if (!acc[key]) {
-              acc[key] = {
-                ...groupBy.reduce((obj: any, field) => {
-                  if (field === "createdAt" || field === "executedAt") {
-                    obj[field] = bucketDateIso(
-                      result.createdAt,
-                      filters?.dateGrouping
-                    );
-                  } else if (field === "userId") {
-                    obj[field] = result.createdById;
-                  } else if (field === "projectId") {
-                    obj[field] = result.session.projectId;
-                  } else {
-                    obj[field] = result[field];
-                  }
-                  return obj;
-                }, {}),
-                sessionResultCount: 0,
-              };
-            }
-            acc[key].sessionResultCount++;
-            return acc;
-          }, {});
-
-          return Object.values(groupedResults);
-        }
-
         if (groupBy.length === 0) {
           const count = await db.sessionResults.count({
             where: {
@@ -3428,121 +3232,21 @@ export function createUserEngagementMetricRegistry(
           return [{ sessionResultCount: count }];
         }
 
-        // Manual grouping for other cases
-        const results = await db.sessionResults.findMany({
-          where: {
-            isDeleted: false,
-            session: {
-              ...(isProjectSpecific && projectId
-                ? { projectId: Number(projectId) }
-                : {}),
-              isDeleted: false,
-            },
-            ...buildDateFilter(filters, "createdAt"),
+        const rows = await fetchEngagementSessionRows(
+          db,
+          projectId,
+          isProjectSpecific,
+          filters
+        );
+        const grouped = groupEngagementRows(
+          rows,
+          groupBy,
+          () => ({ sessionResultCount: 0 }),
+          (bucket) => {
+            bucket.sessionResultCount++;
           },
-          select: {
-            createdById: true,
-            createdBy: {
-              select: {
-                roleId: true,
-                groups: {
-                  select: {
-                    groupId: true,
-                  },
-                },
-              },
-            },
-            session: {
-              select: {
-                projectId: true,
-              },
-            },
-          },
-        });
-
-        const grouped = new Map<string, any>();
-        const recordsByGroup = new Map<string, any[]>();
-        results.forEach((result: any) => {
-          // Handle groupId specially - a user can be in multiple groups
-          if (groupBy.includes("groupId")) {
-            const userGroups = result.createdBy.groups || [];
-            if (userGroups.length === 0) {
-              // User is not in any group, skip this result for group dimension
-              return;
-            }
-
-            // Create a separate entry for each group the user belongs to
-            userGroups.forEach((groupAssignment: any) => {
-              const key = groupBy
-                .map((field) => {
-                  if (field === "userId") return result.createdById;
-                  if (field === "projectId") return result.session.projectId;
-                  if (field === "roleId") return result.createdBy.roleId;
-                  if (field === "groupId") return groupAssignment.groupId;
-                  return result[field];
-                })
-                .join("|");
-
-              if (!grouped.has(key)) {
-                const groupData: any = {};
-                groupBy.forEach((field) => {
-                  if (field === "userId") {
-                    groupData.userId = result.createdById;
-                  } else if (field === "projectId") {
-                    groupData.projectId = result.session.projectId;
-                  } else if (field === "roleId") {
-                    groupData.roleId = result.createdBy.roleId;
-                  } else if (field === "groupId") {
-                    groupData.groupId = groupAssignment.groupId;
-                  } else {
-                    groupData[field] = result[field];
-                  }
-                });
-                groupData.sessionResultCount = 0;
-                grouped.set(key, groupData);
-                recordsByGroup.set(key, []);
-                keepRowRecords(
-                  groupData,
-                  recordsByGroup.get(key)!,
-                  (records) => ({ sessionResultCount: [...records].length })
-                );
-              }
-
-              grouped.get(key).sessionResultCount++;
-              recordsByGroup.get(key)!.push(result);
-            });
-          } else {
-            // Normal grouping without groups
-            const key = groupBy
-              .map((field) => {
-                if (field === "userId") return result.createdById;
-                if (field === "projectId") return result.session.projectId;
-                if (field === "roleId") return result.createdBy.roleId;
-                return result[field];
-              })
-              .join("|");
-
-            if (!grouped.has(key)) {
-              const groupData: any = {};
-              groupBy.forEach((field) => {
-                if (field === "userId") {
-                  groupData.userId = result.createdById;
-                } else if (field === "projectId") {
-                  groupData.projectId = result.session.projectId;
-                } else if (field === "roleId") {
-                  groupData.roleId = result.createdBy.roleId;
-                } else {
-                  groupData[field] = result[field];
-                }
-              });
-              groupData.sessionResultCount = 0;
-              grouped.set(key, groupData);
-            }
-
-            grouped.get(key).sessionResultCount++;
-          }
-        });
-
+          filters?.dateGrouping
+        );
         return Array.from(grouped.values());
       },
     },
@@ -3671,54 +3375,8 @@ export function createUserEngagementMetricRegistry(
             groupBy,
             filters
           ),
-          db.sessionResults
-            .findMany({
-              where: {
-                isDeleted: false,
-                session: { ...projectScope, isDeleted: false },
-                ...buildDateFilter(filters, "createdAt"),
-              },
-              select: {
-                createdAt: true,
-                createdById: true,
-                createdBy: engagementUserSelect,
-                session: { select: { projectId: true } },
-              },
-            })
-            .then((rows: any[]) =>
-              rows.map((r: any) => ({
-                executedAt: r.createdAt,
-                userId: r.createdById,
-                roleId: r.createdBy?.roleId ?? null,
-                groupIds: (r.createdBy?.groups ?? []).map(
-                  (g: any) => g.groupId
-                ),
-                projectId: r.session.projectId,
-              }))
-            ),
-          db.repositoryCases
-            .findMany({
-              where: {
-                ...projectScope,
-                isDeleted: false,
-                ...buildDateFilter(filters, "createdAt"),
-              },
-              select: {
-                createdAt: true,
-                creatorId: true,
-                creator: engagementUserSelect,
-                projectId: true,
-              },
-            })
-            .then((rows: any[]) =>
-              rows.map((r: any) => ({
-                executedAt: r.createdAt,
-                userId: r.creatorId,
-                roleId: r.creator?.roleId ?? null,
-                groupIds: (r.creator?.groups ?? []).map((g: any) => g.groupId),
-                projectId: r.projectId,
-              }))
-            ),
+          fetchEngagementSessionRows(db, projectId, isProjectSpecific, filters),
+          fetchEngagementCaseRows(db, projectId, isProjectSpecific, filters),
         ]);
 
         const grouped = groupEngagementRows(
@@ -4224,85 +3882,32 @@ export function createIssueTrackingMetricRegistry(
             return [{ issueCount: issues.length }];
           }
 
-          // Handle date grouping specially
-          if (groupBy.includes("createdAt")) {
-            // Group manually by date and other dimensions
-            const grouped = new Map<string, any>();
-            issues.forEach((issue: any) => {
-              const key = groupBy
-                .map((field) => {
-                  if (field === "createdAt") {
-                    return bucketDateIso(
-                      issue.createdAt,
-                      filters?.dateGrouping
-                    );
-                  } else if (field === "priority") {
-                    // Normalize priority for case-insensitive grouping
-                    return normalizePriority(issue[field]);
-                  }
-                  return issue[field] || "unknown";
-                })
-                .join("|");
+          const keyValue = (issue: any, field: string) => {
+            if (field === "createdAt") {
+              return bucketDateIso(issue.createdAt, filters?.dateGrouping);
+            }
+            // Priorities group case-insensitively.
+            if (field === "priority") return normalizePriority(issue.priority);
+            return issue[field];
+          };
 
-              if (!grouped.has(key)) {
-                const groupData: any = {};
-                groupBy.forEach((field) => {
-                  if (field === "createdAt") {
-                    groupData.createdAt = bucketDateIso(
-                      issue.createdAt,
-                      filters?.dateGrouping
-                    );
-                  } else if (field === "createdById") {
-                    groupData.createdById = issue.createdById;
-                  } else if (field === "integrationId") {
-                    groupData.integrationId = issue.integrationId;
-                  } else if (field === "priority") {
-                    // Normalize priority for case-insensitive grouping
-                    groupData.priority = normalizePriority(issue.priority);
-                  }
-                });
-
-                groupData.issueCount = 0;
-                grouped.set(key, groupData);
+          const grouped = new Map<string, any>();
+          issues.forEach((issue: any) => {
+            const key = groupBy
+              .map((field) => keyValue(issue, field) || "unknown")
+              .join("|");
+            let group = grouped.get(key);
+            if (!group) {
+              group = { issueCount: 0 };
+              for (const field of groupBy) {
+                group[field] = keyValue(issue, field);
               }
+              grouped.set(key, group);
+            }
+            group.issueCount++;
+          });
 
-              grouped.get(key).issueCount++;
-            });
-
-            return Array.from(grouped.values());
-          } else {
-            // Use manual grouping for non-date fields
-            const grouped = new Map<string, any>();
-            issues.forEach((issue: any) => {
-              const key = groupBy
-                .map((field) => {
-                  // Normalize priority for case-insensitive grouping
-                  if (field === "priority") {
-                    return normalizePriority(issue[field]);
-                  }
-                  return issue[field] || "unknown";
-                })
-                .join("|");
-
-              if (!grouped.has(key)) {
-                const groupData: any = {};
-                groupBy.forEach((field) => {
-                  // Normalize priority for case-insensitive grouping
-                  if (field === "priority") {
-                    groupData[field] = normalizePriority(issue[field]);
-                  } else {
-                    groupData[field] = issue[field];
-                  }
-                });
-                groupData.issueCount = 0;
-                grouped.set(key, groupData);
-              }
-
-              grouped.get(key).issueCount++;
-            });
-
-            return Array.from(grouped.values());
-          }
+          return Array.from(grouped.values());
         } else {
           // Cross-project implementation
           const dateWhere = buildDateFilter(filters, "createdAt");
@@ -4628,11 +4233,9 @@ export function createIssueTrackingMetricRegistry(
         return Array.from(grouped.values()).map(({ cases, ...dims }) => {
           const row = { ...dims, linkedCaseCount: cases.size };
           // A case linked to issues in two rows is in both.
-          if (groupBy.length > 1) {
-            keepRowRecords(row, cases, (caseIds) => ({
-              linkedCaseCount: new Set(caseIds).size,
-            }));
-          }
+          keepRowRecords(row, cases, (caseIds) => ({
+            linkedCaseCount: new Set(caseIds).size,
+          }));
           return row;
         });
       },
