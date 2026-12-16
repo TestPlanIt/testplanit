@@ -1,3 +1,9 @@
+## [1.3.0-beta.58](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.57...v1.3.0-beta.58) (2026-12-16)
+
+### Bug Fixes
+
+* **ui:** keep charts, test steps and lists readable on laptop screens ([#881](https://github.com/TestPlanIt/testplanit/issues/881), [#885](https://github.com/TestPlanIt/testplanit/issues/885), [#898](https://github.com/TestPlanIt/testplanit/issues/898), [#899](https://github.com/TestPlanIt/testplanit/issues/899)) ([7fd67ff](https://github.com/TestPlanIt/testplanit/commit/7fd67ffa5b6bd83d09fe8047ccb1b3c7033f6f9b))
+
 ## [1.3.0-beta.57](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.56...v1.3.0-beta.57) (2026-12-16)
 
 ### Bug Fixes
