@@ -7800,6 +7800,7 @@
       "templateMismatch": "Sjabloon komt niet overeen",
       "autoAssignTemplates": "Ontbrekende sjablonen automatisch toewijzen aan het doelproject",
       "templatesMayNotDisplay": "Ontbrekende sjablonen zijn niet beschikbaar in het doelproject. Casussen worden wel gekopieerd, maar velden uit die sjablonen worden mogelijk niet correct weergegeven.",
+      "parametersNotCopied": "{count, plural, one {# van de cases heeft parameters. De stappen ervan worden overgedragen, maar de parameters en dataset niet.} other {# van de cases hebben parameters. Hun stappen worden overgedragen, maar hun parameters en datasets niet.}}",
       "workflowFallback": "Sommige workflowstatussen zijn niet beschikbaar in het doelproject. In deze gevallen wordt de standaardstatus van het doelproject gebruikt.",
       "default": "(standaard)",
       "conflicts": "Van toepassing op alle conflicten:",

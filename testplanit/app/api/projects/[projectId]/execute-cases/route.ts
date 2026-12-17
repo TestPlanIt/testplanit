@@ -1,3 +1,5 @@
+import { getCurrentTenantId } from "~/lib/multiTenantDb";
+import { generateRunIterations } from "~/lib/services/generateRunIterations";
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { ApplicationArea } from "~/zenstack/models";
@@ -225,6 +227,14 @@ const handlePOST = withAuditContext(
       runId = run.id;
       createdRun = true;
     }
+
+    await generateRunIterations(
+      { id: runId, projectId },
+      { id: auth.user.userId },
+      { tenantId: getCurrentTenantId() }
+    ).catch((error) =>
+      console.error(`[execute-cases] iterations for run ${runId} failed`, error)
+    );
 
     const result = await requestExecution({
       runId,

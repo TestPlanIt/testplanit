@@ -23,17 +23,25 @@ function columnsOf(dataset: LookupDatasetShape): string[] {
 }
 
 /**
- * The values a lookup dataset offers a SELECT parameter: those of the column
- * named like the parameter when there is one, else of the first column.
+ * The column of a lookup dataset that gives a SELECT parameter its options:
+ * the one named like the parameter when there is one, else the first.
  */
+export function lookupColumn(
+  parameterName: string,
+  dataset: LookupDatasetShape | null | undefined
+): string | undefined {
+  if (!dataset) return undefined;
+  const columns = columnsOf(dataset);
+  return columns.includes(parameterName) ? parameterName : columns[0];
+}
+
+/** The values a lookup dataset offers a SELECT parameter. */
 export function lookupOptions(
   parameterName: string,
   dataset: LookupDatasetShape | null | undefined
 ): string[] {
-  if (!dataset) return [];
-  const columns = columnsOf(dataset);
-  const column = columns.includes(parameterName) ? parameterName : columns[0];
-  if (column === undefined) return [];
+  const column = lookupColumn(parameterName, dataset);
+  if (!dataset || column === undefined) return [];
   const options = new Set<string>();
   for (const row of dataset.rows ?? []) {
     const value = (row.valuesJson as Record<string, unknown> | null)?.[column];

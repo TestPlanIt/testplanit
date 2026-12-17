@@ -50,6 +50,7 @@ vi.mock("@zenstackhq/tanstack-query/react", () => ({
     workflows: { useFindFirst: mockUseFindFirstWorkflows },
     status: { useFindMany: mockUseFindManyStatus },
     templateResultAssignment: { useFindMany: () => ({ data: [] }) },
+    testCaseParameter: { useFindMany: () => ({ data: [] }) },
     testRunCases: { useUpdate: mockUseUpdateTestRunCases },
     testRuns: { useUpdate: mockUseUpdateTestRuns },
     templates: { useFindMany: mockUseFindManyTemplates },
@@ -908,7 +909,11 @@ describe("TestRunCaseDetails", () => {
 
     it("leaves an iteration to its own result panel", () => {
       renderWithQueryClient(
-        <TestRunCaseDetails {...defaultProps} activeIterationId={5} />
+        <TestRunCaseDetails
+          {...defaultProps}
+          hasIterations
+          activeIterationId={5}
+        />
       );
       expect(screen.queryByTestId("time-tracker")).not.toBeInTheDocument();
     });

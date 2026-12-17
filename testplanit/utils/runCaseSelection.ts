@@ -19,6 +19,8 @@ import { isUntestedStatus } from "./untestedStatus";
 export const SELECTED_CASE_PARAM = "selectedCase";
 export const SELECTED_RUN_PARAM = "selectedRun";
 export const SHOW_RESULT_PARAM = "showResult";
+/** The iteration shown of the open case. It means nothing for another case. */
+export const ITERATION_PARAM = "iteration";
 
 /**
  * Open `caseId` in the details sheet, in `runId` when the row names a run,
@@ -31,6 +33,7 @@ export function setSelectedRunCase(
   showResult = false
 ): void {
   params.set(SELECTED_CASE_PARAM, String(caseId));
+  params.delete(ITERATION_PARAM);
   if (typeof runId === "number" && Number.isInteger(runId) && runId > 0) {
     params.set(SELECTED_RUN_PARAM, String(runId));
   } else {
@@ -48,6 +51,7 @@ export function clearSelectedRunCase(params: URLSearchParams): void {
   params.delete(SELECTED_CASE_PARAM);
   params.delete(SELECTED_RUN_PARAM);
   params.delete(SHOW_RESULT_PARAM);
+  params.delete(ITERATION_PARAM);
 }
 
 /** Whether `showResult` asks for a result of the open case. */

@@ -578,6 +578,7 @@ function StepsForm<T extends FieldValues = FieldValues>({
   const tRepoSteps = useTranslations("repository.steps");
   const { data: session } = useSession();
   const { layout, isSideBySide } = useStepLayout();
+  const { getValues } = useFormContext();
   const {
     fields,
     append,
@@ -822,8 +823,10 @@ function StepsForm<T extends FieldValues = FieldValues>({
     }
     const userId = session.user.id;
 
-    const stepsToShare: StepFormField[] = selectedStepIndices.map(
-      (index) => fields[index]
+    // Read from the form: `fields` does not follow what is typed in a step.
+    const currentSteps = (getValues(name as string) ?? []) as StepFormField[];
+    const stepsToShare = selectedStepIndices.map(
+      (index) => currentSteps[index]
     );
 
     try {

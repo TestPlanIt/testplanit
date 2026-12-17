@@ -1,3 +1,11 @@
+import type {
+  InlineDatasetRow,
+  InlineParameter,
+} from "@/components/parameters/InlineDatasetEditor";
+import {
+  pickInlinePayload,
+  type InlinePayloadPick,
+} from "~/lib/services/inlineParamsGate";
 import parseDuration from "parse-duration";
 import type { z } from "zod/v4";
 import { emptyEditorContent } from "~/app/constants/backend";
@@ -140,6 +148,8 @@ export interface BulkCreateCase {
     sharedStepGroupId?: number;
   }[];
   customFields?: Record<string, unknown>;
+  parameters?: InlinePayloadPick["parameters"];
+  datasetRows?: InlinePayloadPick["datasetRows"];
 }
 
 interface DraftStep {
@@ -191,7 +201,8 @@ export function richTextToPlain(value: unknown): string {
 export function draftToBulkCreateCase(
   check: DraftCheck & { template: DraftTemplate },
   draft: { folderId: number; payload: CaseDraftPayload },
-  workflows: DraftWorkflow[]
+  workflows: DraftWorkflow[],
+  canEditDatasets = true
 ): BulkCreateCase {
   const { values, template } = check;
   const workflow = workflows.find((w) => w.id === values.workflowId);
@@ -268,6 +279,14 @@ export function draftToBulkCreateCase(
     }
   }
   if (Object.keys(customFields).length > 0) out.customFields = customFields;
+  const { parameters, datasetRows } = pickInlinePayload(
+    (draft.payload.extras.inlineParameters ?? []) as InlineParameter[],
+    (draft.payload.extras.inlineDatasetRows ?? []) as InlineDatasetRow[]
+  );
+  if (parameters) {
+    out.parameters = parameters;
+    if (canEditDatasets && datasetRows?.length) out.datasetRows = datasetRows;
+  }
   return out;
 }
 

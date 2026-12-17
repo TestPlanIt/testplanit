@@ -7800,6 +7800,7 @@
       "templateMismatch": "模板不匹配",
       "autoAssignTemplates": "自动将缺失的模板分配给目标项目",
       "templatesMayNotDisplay": "目标项目中将无法使用缺失的模板。案例将被复制，但模板中的字段可能无法正确显示。",
+      "parametersNotCopied": "{count, plural, one {# 个用例有参数。其步骤已转移，但其参数和数据集未转移。} other {# 个用例有参数。其步骤已转移，但其参数和数据集未转移。}}",
       "workflowFallback": "目标项目中某些工作流状态不可用。这些用例将使用目标项目的默认状态。",
       "default": "（默认）",
       "conflicts": "适用于所有冲突：",

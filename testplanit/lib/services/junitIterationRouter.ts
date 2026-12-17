@@ -292,6 +292,8 @@ export async function routeToIteration(
       // Fall back to the imported status if the rollup returns null
       // (defensive — should never happen with at least one recorded row).
       statusId: rollupStatusId ?? statusId,
+      // The import may have added this row to those of the dataset.
+      totalIterations: iterations.length,
       passedIterations: passedCount,
       failedIterations: failedCount,
       skippedIterations: skippedCount,

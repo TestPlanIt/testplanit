@@ -7800,6 +7800,7 @@
       "templateMismatch": "Niedopasowanie szablonu",
       "autoAssignTemplates": "Automatyczne przypisywanie brakujących szablonów do projektu docelowego",
       "templatesMayNotDisplay": "Brakujące szablony nie będą dostępne w projekcie docelowym. Przypadki zostaną skopiowane, ale pola z tych szablonów mogą nie wyświetlać się poprawnie.",
+      "parametersNotCopied": "{count, plural, one {# ze spraw ma parametry. Jego kroki są przeniesione, ale jego parametry i zestaw danych nie.} few {# ze spraw mają parametry. Ich kroki są przeniesione, ale ich parametry i zestawy danych nie.} many {# ze spraw ma parametry. Ich kroki są przeniesione, ale ich parametry i zestawy danych nie.} other {# ze spraw ma parametry. Ich kroki są przeniesione, ale ich parametry i zestawy danych nie.}}",
       "workflowFallback": "Niektóre stany przepływu pracy nie są dostępne w projekcie docelowym. W takich przypadkach zostanie użyty domyślny stan projektu docelowego.",
       "default": "(domyślny)",
       "conflicts": "Zastosuj do wszystkich konfliktów:",

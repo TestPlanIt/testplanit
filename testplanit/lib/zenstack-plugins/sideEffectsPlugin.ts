@@ -34,6 +34,10 @@
 // by the Phase 7 E2E pass: GUC attribution lands in the mutation's tx via the
 // before-hook client; onEntityMutation fires once per affected entity, so we
 // iterate (v2 only hooked single-row operations).
+import {
+  linkStepReferencesOnWrite,
+  type StepReferenceReader,
+} from "~/lib/services/stepReferenceWrites";
 import { definePlugin } from "@zenstackhq/orm";
 import { schema } from "~/zenstack/schema";
 import {
@@ -634,6 +638,12 @@ export const sideEffectsPlugin = definePlugin(schema, {
     // every writer that goes through the ORM instead of trusting each call
     // site. See lib/richTextColumns.ts.
     if (RICH_TEXT_WRITE_OPERATIONS.has(operation)) {
+      if (model === "Steps") {
+        await linkStepReferencesOnWrite(
+          args,
+          client.$unuseAll() as unknown as StepReferenceReader
+        );
+      }
       normalizeRichTextWrite(model, args);
       if (model === "CaseFieldValues") {
         await assertRestrictedFieldWrite(

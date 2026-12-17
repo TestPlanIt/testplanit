@@ -188,12 +188,14 @@ async function handleGET(
           }
           row.Status = status?.name ?? "Not run";
           row["Recorded at"] = cell?.mostRecentCompletedAt ?? "";
-          // One run per cell column means the first iteration's run metadata
-          // is the canonical run identity for the row. When the cell is
-          // empty (no iterations yet), leave run name + id blank.
-          const firstIter = cell?.iterations[0];
-          row["Run name"] = firstIter?.runName ?? "";
-          row["Run id"] = firstIter?.runId ?? "";
+          // The run that "Recorded at" belongs to.
+          const latest = cell?.iterations.reduce((newest, iteration) =>
+            (iteration.completedAt ?? "") >= (newest.completedAt ?? "")
+              ? iteration
+              : newest
+          );
+          row["Run name"] = latest?.runName ?? "";
+          row["Run id"] = latest?.runId ?? "";
           rows.push(row);
         }
       }

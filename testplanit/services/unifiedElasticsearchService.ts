@@ -1,3 +1,4 @@
+import { parameterReferenceText } from "~/lib/tiptap/parameterReferenceText";
 import { rawDb as defaultDb } from "~/lib/rawDb";
 import { CustomFieldDocument, SearchableEntityType } from "~/types/search";
 import { getElasticsearchClient } from "./elasticsearchService";
@@ -569,8 +570,9 @@ function extractTextFromTipTap(content: any): string {
   let text = "";
 
   function extractFromNode(node: any) {
-    if (node.text) {
-      text += node.text + " ";
+    const part = node.text || parameterReferenceText(node);
+    if (part) {
+      text += part + " ";
     }
     if (node.content) {
       node.content.forEach(extractFromNode);

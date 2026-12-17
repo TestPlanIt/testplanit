@@ -69,6 +69,12 @@ function renderInline(nodes: PMNode[] | undefined): string {
         const alt = typeof n.attrs?.alt === "string" ? n.attrs.alt : "";
         return src ? `![${alt}](${src})` : "";
       }
+      // A reference to a parameter of the case. Written back, the host turns
+      // it into one again.
+      if (n.type === "parameterMention") {
+        const name = n.attrs?.label ?? n.attrs?.id;
+        return name ? `@${name}` : "";
+      }
       return renderInline(n.content);
     })
     .join("");

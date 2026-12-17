@@ -16,6 +16,78 @@ import {
   preloadImages,
 } from "./pdfHelpers";
 
+const STATUS = {
+  select: {
+    name: true,
+    systemName: true,
+    color: { select: { value: true } },
+  },
+} as const;
+
+const LATEST_RESULT = {
+  orderBy: { executedAt: "desc" as const },
+  take: 1,
+  select: {
+    id: true,
+    executedAt: true,
+    elapsed: true,
+    notes: true,
+    executedBy: { select: { name: true } },
+    status: {
+      select: {
+        name: true,
+        systemName: true,
+        color: { select: { value: true } },
+      },
+    },
+    attachments: true,
+    stepResults: {
+      where: { isDeleted: false },
+      select: {
+        id: true,
+        stepId: true,
+        sharedStepItemId: true,
+        notes: true,
+        elapsed: true,
+        // Read through the result's own to-one relations so a result
+        // whose step was soft-deleted still has content to render.
+        step: {
+          select: {
+            step: true,
+            expectedResult: true,
+            order: true,
+            testCaseId: true,
+          },
+        },
+        sharedStepItem: {
+          select: { step: true, expectedResult: true },
+        },
+        stepStatus: {
+          select: { name: true, color: { select: { value: true } } },
+        },
+        attachments: true,
+        issues: {
+          select: {
+            name: true,
+            title: true,
+            externalId: true,
+            externalKey: true,
+          },
+        },
+      },
+    },
+    resultFieldValues: {
+      select: {
+        fieldId: true,
+        value: true,
+        field: {
+          select: { displayName: true, type: { select: { type: true } } },
+        },
+      },
+    },
+  },
+} as const;
+
 /**
  * Relations fetched for the PDF export. This is heavier than the run page's
  * own query (it pulls each case's authored steps plus the latest result and
@@ -83,68 +155,17 @@ const EXPORT_INCLUDE = {
           },
         },
       },
-      results: {
+      totalIterations: true,
+      results: { where: { isDeleted: false }, ...LATEST_RESULT },
+      iterations: {
         where: { isDeleted: false },
-        orderBy: { executedAt: "desc" as const },
-        take: 1,
+        orderBy: { rowIndex: "asc" as const },
         select: {
-          id: true,
-          executedAt: true,
-          elapsed: true,
-          notes: true,
-          executedBy: { select: { name: true } },
-          status: {
-            select: {
-              name: true,
-              systemName: true,
-              color: { select: { value: true } },
-            },
-          },
-          attachments: true,
-          stepResults: {
-            where: { isDeleted: false },
-            select: {
-              id: true,
-              stepId: true,
-              sharedStepItemId: true,
-              notes: true,
-              elapsed: true,
-              // Read through the result's own to-one relations so a result
-              // whose step was soft-deleted still has content to render.
-              step: {
-                select: {
-                  step: true,
-                  expectedResult: true,
-                  order: true,
-                  testCaseId: true,
-                },
-              },
-              sharedStepItem: {
-                select: { step: true, expectedResult: true },
-              },
-              stepStatus: {
-                select: { name: true, color: { select: { value: true } } },
-              },
-              attachments: true,
-              issues: {
-                select: {
-                  name: true,
-                  title: true,
-                  externalId: true,
-                  externalKey: true,
-                },
-              },
-            },
-          },
-          resultFieldValues: {
-            select: {
-              fieldId: true,
-              value: true,
-              field: {
-                select: { displayName: true, type: { select: { type: true } } },
-              },
-            },
-          },
+          rowIndex: true,
+          label: true,
+          valuesJson: true,
+          status: STATUS,
+          results: { where: { isDeleted: false }, ...LATEST_RESULT },
         },
       },
     },
@@ -299,6 +320,117 @@ export function useExportTestRunPdf({
         }
       }
 
+      /** One result: who, when, its steps, fields and files. */
+      const renderResult = async (latestResult: any, repositoryCase: any) => {
+        if (latestResult) {
+          if (latestResult.executedBy?.name) {
+            pdf.renderField("Executed By", latestResult.executedBy.name);
+          }
+          if (latestResult.executedAt) {
+            pdf.renderField(
+              "Executed",
+              new Date(latestResult.executedAt).toLocaleString()
+            );
+          }
+          if (latestResult.elapsed) {
+            pdf.renderField(
+              "Elapsed",
+              toHumanReadable(latestResult.elapsed, {
+                isSeconds: true,
+                locale,
+              })
+            );
+          }
+          const resultNotes = extractJsonText(latestResult.notes);
+          if (resultNotes) {
+            pdf.renderTextBlock("Comment", resultNotes);
+          }
+        }
+
+        // Steps: every authored step (shared groups expanded), with the
+        // recorded result overlaid when the step has one.
+        const stepRows = buildStepRows(
+          repositoryCase?.steps,
+          latestResult?.stepResults,
+          repositoryCase?.id
+        );
+        if (stepRows.length > 0) {
+          pdf.addSpace(2);
+          pdf.renderField("Steps", `${stepRows.length}`);
+          for (const row of stepRows) {
+            pdf.ensureSpace(18);
+            pdf.renderStepHeading(row.num, row.stepText || "");
+            if (row.removed) {
+              pdf.renderDetail("Note", "Removed from test case");
+            }
+            if (row.sharedGroup) {
+              pdf.renderDetail("Shared step", row.sharedGroup);
+            }
+            if (row.expectedText) {
+              pdf.renderDetail("Expected", row.expectedText);
+            }
+
+            const sr = row.result;
+            if (sr) {
+              if (sr.stepStatus?.name) {
+                pdf.renderDetail("Result", sr.stepStatus.name, {
+                  color: hexToRgb(sr.stepStatus?.color?.value),
+                });
+              }
+              if (sr.elapsed) {
+                pdf.renderDetail(
+                  "Time",
+                  toHumanReadable(sr.elapsed, { isSeconds: true, locale })
+                );
+              }
+              const stepNotes = extractJsonText(sr.notes);
+              if (stepNotes) {
+                pdf.renderDetail("Notes", stepNotes);
+              }
+              if (sr.issues && sr.issues.length > 0) {
+                pdf.renderDetail("Issues", formatIssues(sr.issues));
+              }
+              if (embedImages && sr.attachments && sr.attachments.length > 0) {
+                const { images, nonImageNames } = await preloadImages(
+                  sr.attachments
+                );
+                pdf.renderImages(images);
+                pdf.renderAttachmentNames(nonImageNames);
+              }
+            }
+          }
+        }
+
+        // Result custom fields
+        if (latestResult?.resultFieldValues?.length) {
+          for (const rfv of latestResult.resultFieldValues) {
+            if (rfv.value === null || rfv.value === undefined) continue;
+            const displayName =
+              rfv.field?.displayName || `Field ${rfv.fieldId}`;
+            const formatted = formatFieldValue(
+              rfv.value,
+              rfv.field?.type?.type
+            );
+            if (formatted) {
+              pdf.renderField(displayName, formatted);
+            }
+          }
+        }
+
+        // Result attachments
+        if (
+          embedImages &&
+          latestResult?.attachments &&
+          latestResult.attachments.length > 0
+        ) {
+          const { images, nonImageNames } = await preloadImages(
+            latestResult.attachments
+          );
+          pdf.renderImages(images);
+          pdf.renderAttachmentNames(nonImageNames);
+        }
+      };
+
       // --- Test Cases ---
       const testCases = [...(testRunData.testCases || [])].sort(
         (a: any, b: any) => (a.order ?? 0) - (b.order ?? 0)
@@ -316,12 +448,17 @@ export function useExportTestRunPdf({
             ? status.name
             : unexecutedStatusName(testRunData.isCompleted);
 
+        // A case with iterations has the roll-up of theirs; the newest result
+        // is that of one iteration.
+        const caseStatus = (tc: any) =>
+          (tc.totalIterations > 0
+            ? tc.status
+            : tc.results?.[0]?.status || tc.status) ?? null;
+
         // Summary stats from the latest result (or case-level) status.
         const statusCounts: Record<string, number> = {};
         testCases.forEach((tc: any) => {
-          const statusName = statusLabel(
-            tc.results?.[0]?.status || tc.status || null
-          );
+          const statusName = statusLabel(caseStatus(tc));
           statusCounts[statusName] = (statusCounts[statusName] || 0) + 1;
         });
         const summaryParts = Object.entries(statusCounts)
@@ -334,9 +471,8 @@ export function useExportTestRunPdf({
 
         for (const tc of testCases) {
           const caseName = tc.repositoryCase?.name || `Test Case #${tc.id}`;
-          const latestResult = tc.results?.[0];
-          const statusObj = latestResult?.status || tc.status;
-          const statusName = statusLabel(statusObj || null);
+          const statusObj = caseStatus(tc);
+          const statusName = statusLabel(statusObj);
 
           pdf.ensureSpace(20);
           pdf.renderSubHeader(caseName);
@@ -357,117 +493,29 @@ export function useExportTestRunPdf({
             pdf.renderField("Assigned To", tc.assignedTo.name);
           }
 
-          // Case-level result details
-          if (latestResult) {
-            if (latestResult.executedBy?.name) {
-              pdf.renderField("Executed By", latestResult.executedBy.name);
-            }
-            if (latestResult.executedAt) {
-              pdf.renderField(
-                "Executed",
-                new Date(latestResult.executedAt).toLocaleString()
-              );
-            }
-            if (latestResult.elapsed) {
-              pdf.renderField(
-                "Elapsed",
-                toHumanReadable(latestResult.elapsed, {
-                  isSeconds: true,
-                  locale,
-                })
-              );
-            }
-            const resultNotes = extractJsonText(latestResult.notes);
-            if (resultNotes) {
-              pdf.renderTextBlock("Comment", resultNotes);
-            }
-          }
-
-          // Steps: every authored step (shared groups expanded), with the
-          // recorded result overlaid when the step has one.
-          const stepRows = buildStepRows(
-            tc.repositoryCase?.steps,
-            latestResult?.stepResults,
-            tc.repositoryCase?.id
-          );
-          if (stepRows.length > 0) {
-            pdf.addSpace(2);
-            pdf.renderField("Steps", `${stepRows.length}`);
-            for (const row of stepRows) {
+          if (tc.totalIterations > 0) {
+            // One result per dataset row, each with the values it ran with.
+            for (const iteration of tc.iterations ?? []) {
+              pdf.addSpace(2);
               pdf.ensureSpace(18);
-              pdf.renderStepHeading(row.num, row.stepText || "");
-              if (row.removed) {
-                pdf.renderDetail("Note", "Removed from test case");
-              }
-              if (row.sharedGroup) {
-                pdf.renderDetail("Shared step", row.sharedGroup);
-              }
-              if (row.expectedText) {
-                pdf.renderDetail("Expected", row.expectedText);
-              }
-
-              const sr = row.result;
-              if (sr) {
-                if (sr.stepStatus?.name) {
-                  pdf.renderDetail("Result", sr.stepStatus.name, {
-                    color: hexToRgb(sr.stepStatus?.color?.value),
-                  });
-                }
-                if (sr.elapsed) {
-                  pdf.renderDetail(
-                    "Time",
-                    toHumanReadable(sr.elapsed, { isSeconds: true, locale })
-                  );
-                }
-                const stepNotes = extractJsonText(sr.notes);
-                if (stepNotes) {
-                  pdf.renderDetail("Notes", stepNotes);
-                }
-                if (sr.issues && sr.issues.length > 0) {
-                  pdf.renderDetail("Issues", formatIssues(sr.issues));
-                }
-                if (
-                  embedImages &&
-                  sr.attachments &&
-                  sr.attachments.length > 0
-                ) {
-                  const { images, nonImageNames } = await preloadImages(
-                    sr.attachments
-                  );
-                  pdf.renderImages(images);
-                  pdf.renderAttachmentNames(nonImageNames);
-                }
-              }
-            }
-          }
-
-          // Result custom fields
-          if (latestResult?.resultFieldValues?.length) {
-            for (const rfv of latestResult.resultFieldValues) {
-              if (rfv.value === null || rfv.value === undefined) continue;
-              const displayName =
-                rfv.field?.displayName || `Field ${rfv.fieldId}`;
-              const formatted = formatFieldValue(
-                rfv.value,
-                rfv.field?.type?.type
+              pdf.renderField(
+                `Iteration ${iteration.rowIndex + 1}`,
+                [iteration.label, statusLabel(iteration.status)]
+                  .filter(Boolean)
+                  .join(": "),
+                { color: hexToRgb(iteration.status?.color?.value) }
               );
-              if (formatted) {
-                pdf.renderField(displayName, formatted);
+              const values = Object.entries(iteration.valuesJson ?? {})
+                .filter(([, value]) => value !== null && value !== undefined)
+                .map(([name, value]) => `@${name} = ${value}`);
+              if (values.length > 0) {
+                pdf.renderField("Values", values.join(", "));
               }
+              const result = iteration.results?.[0];
+              if (result) await renderResult(result, tc.repositoryCase);
             }
-          }
-
-          // Result attachments
-          if (
-            embedImages &&
-            latestResult?.attachments &&
-            latestResult.attachments.length > 0
-          ) {
-            const { images, nonImageNames } = await preloadImages(
-              latestResult.attachments
-            );
-            pdf.renderImages(images);
-            pdf.renderAttachmentNames(nonImageNames);
+          } else {
+            await renderResult(tc.results?.[0], tc.repositoryCase);
           }
 
           pdf.renderSeparator();

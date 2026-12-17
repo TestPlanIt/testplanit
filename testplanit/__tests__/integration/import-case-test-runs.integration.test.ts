@@ -194,6 +194,32 @@ describeIntegration("case import, test runs column (live DB)", () => {
     ).id;
   }
 
+  /** One `username` parameter, and a row for each value. */
+  async function addDataset(caseId: number, usernames: string[]) {
+    await db.repositoryCases.update({
+      where: { id: caseId },
+      data: { hasParameters: true },
+    });
+    await db.testCaseParameter.create({
+      data: { testCaseId: caseId, name: "username", type: "STRING", order: 0 },
+    });
+    const dataSet = await db.dataSet.create({
+      data: {
+        name: `${STAMP}-dataset-${caseId}`,
+        ownerCaseId: caseId,
+        projectId,
+        createdById: users.admin.id,
+      },
+    });
+    await db.dataSetRow.createMany({
+      data: usernames.map((username, rowIndex) => ({
+        dataSetId: dataSet.id,
+        rowIndex,
+        valuesJson: { username },
+      })),
+    });
+  }
+
   async function createRun(name: string) {
     return (
       await db.testRuns.create({
@@ -425,6 +451,43 @@ describeIntegration("case import, test runs column (live DB)", () => {
       expect(await readRunCase(caseId, runId)).toEqual({
         ...kept(executed),
         statusId: null,
+      });
+    });
+
+    it("gives a data-driven case its iterations in a run it is added to", async () => {
+      const name = `${STAMP}-${caller}-data`;
+      const caseId = await createCase(name);
+      await addDataset(caseId, ["alice", "bob"]);
+      const newRunId = await createRun(`${name}-new`);
+      const removedRunId = await createRun(`${name}-removed`);
+      const executed = await execute(caseId, removedRunId);
+      await db.testRunCases.update({
+        where: { id: executed.runCaseId },
+        data: { isDeleted: true },
+      });
+
+      await importCase({
+        ID: caseId,
+        Name: name,
+        "Test Runs": `${name}-new, ${name}-removed`,
+      });
+
+      const iterations = await db.testRunCaseIteration.findMany({
+        where: {
+          testRunCase: { repositoryCaseId: caseId, testRunId: newRunId },
+        },
+        orderBy: { rowIndex: "asc" },
+        select: { rowIndex: true, valuesJson: true },
+      });
+      expect(iterations).toEqual([
+        { rowIndex: 0, valuesJson: { username: "alice" } },
+        { rowIndex: 1, valuesJson: { username: "bob" } },
+      ]);
+      // The one it had in the run it was removed from is still the only one.
+      expect(await readRunCase(caseId, removedRunId)).toMatchObject({
+        isDeleted: false,
+        iterationIds: [executed.iterationId],
+        resultIds: [executed.resultId],
       });
     });
 

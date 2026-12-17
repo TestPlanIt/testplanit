@@ -12,7 +12,8 @@ import React, {
   useState,
 } from "react";
 import { toast } from "sonner";
-import { getMaxOrderInTestRun } from "~/app/actions/test-run";
+import { useGenerateRunIterations } from "~/hooks/useGenerateRunIterations";
+import { addCasesToRun } from "~/lib/runs/addCasesToRun";
 import { useUrlParamWriter } from "~/hooks/useUrlParamWriter";
 import { cn } from "~/utils";
 
@@ -1128,8 +1129,7 @@ const AddToTestRunDropdown = React.memo(function AddToTestRunDropdown({
   projectId: number;
 }) {
   const t = useTranslations();
-  const { mutateAsync: upsertTestRunCase } =
-    useClientQueries(schema).testRunCases.useUpsert();
+  const generateRunIterations = useGenerateRunIterations();
 
   const {
     data: testRuns,
@@ -1165,26 +1165,14 @@ const AddToTestRunDropdown = React.memo(function AddToTestRunDropdown({
       return;
     }
     try {
-      // Get the current maximum order for the selected test run
-      const maxOrder = await getMaxOrderInTestRun(testRunId);
-      const newOrder = maxOrder.data + 1;
-
-      await upsertTestRunCase({
-        where: {
-          testRunId_repositoryCaseId: {
-            testRunId,
-            repositoryCaseId: caseId,
-          },
-        },
-        create: {
-          testRunId,
-          repositoryCaseId: caseId,
-          order: newOrder,
-        },
-        update: {
-          isDeleted: false,
-          order: newOrder,
-        },
+      const { skipped } = await addCasesToRun(testRunId, [caseId]);
+      if (skipped > 0) {
+        toast.error(t("repository.cases.addToRunDraftBlocked"));
+        return;
+      }
+      await generateRunIterations({
+        id: testRunId,
+        name: testRuns?.find((run) => run.id === testRunId)?.name ?? "",
       });
 
       await refetchTestRuns();

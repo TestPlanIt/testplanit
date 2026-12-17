@@ -17,7 +17,10 @@ import {
   resolveIssueKeys,
   type IssueKeyResolution,
 } from "~/lib/services/resolveIssueKeys";
+import { MAX_DATASET_ROWS } from "~/lib/schemas/datasetRowSchema";
 import {
+  InlineDatasetRowSchema,
+  InlineParameterSchema,
   persistGeneratedTestCases,
   type ImportCaseResult,
   type ImportInput,
@@ -73,6 +76,9 @@ const caseSchema = z.object({
   // The importer records when the case was staged and retires the staged
   // case; an id that is not the caller's own live staged case fails the case.
   stagedDraftId: z.string().min(1).max(64).optional(),
+  // A data-driven case: its parameters, and one dataset row per iteration.
+  parameters: z.array(InlineParameterSchema).max(100).optional(),
+  datasetRows: z.array(InlineDatasetRowSchema).max(MAX_DATASET_ROWS).optional(),
 });
 
 const bulkCreateSchema = z.object({
@@ -136,6 +142,25 @@ const handlePOST = withAuditContext(
       // ── Parse + validate body ─────────────────────────────────────────────
       const body = await request.json();
       const data: BulkCreateRequest = bulkCreateSchema.parse(body);
+
+      // Data rows sent with a new case become a dataset.
+      if (
+        data.cases.some((c) => c.datasetRows?.length) &&
+        !(await userCanAddEditArea(
+          userId,
+          projectId,
+          ApplicationArea.Datasets,
+          auth.actor.access
+        ))
+      ) {
+        return NextResponse.json(
+          {
+            error:
+              "You do not have permission to add dataset rows in this project.",
+          },
+          { status: 403 }
+        );
+      }
 
       // ── Resolve template once ─────────────────────────────────────────────
       let templateId = data.templateId;
@@ -489,6 +514,9 @@ const handlePOST = withAuditContext(
             ...(c.automated !== undefined ? { automated: c.automated } : {}),
             ...(c.estimate !== undefined ? { estimate: c.estimate } : {}),
             ...(c.stagedDraftId ? { stagedDraftId: c.stagedDraftId } : {}),
+            ...(c.parameters?.length
+              ? { parameters: c.parameters, datasetRows: c.datasetRows }
+              : {}),
           };
         });
 

@@ -7800,6 +7800,7 @@
       "templateMismatch": "Şablon Uyumsuzluğu",
       "autoAssignTemplates": "Eksik şablonları hedef projeye otomatik olarak atayın.",
       "templatesMayNotDisplay": "Eksik şablonlar hedef projede kullanılamayacaktır. Vakalar kopyalanacak ancak bu şablonlardaki alanlar doğru şekilde görüntülenmeyebilir.",
+      "parametersNotCopied": "{count, plural, one {# vakas parametrelere sahip. Adımları aktarılıyor, ancak parametreleri ve veri seti aktarılmıyor.} other {# vakas parametrelere sahip. Adımları aktarılıyor, ancak parametreleri ve veri setleri aktarılmıyor.}}",
       "workflowFallback": "Hedef projede bazı iş akışı durumları mevcut değildir. Bu durumlarda hedef projenin varsayılan durumu kullanılacaktır.",
       "default": "(varsayılan)",
       "conflicts": "Tüm çatışmalara uygulanır:",

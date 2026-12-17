@@ -7800,6 +7800,7 @@
       "templateMismatch": "Modelo incompatível",
       "autoAssignTemplates": "Atribua automaticamente modelos ausentes ao projeto de destino.",
       "templatesMayNotDisplay": "Os modelos ausentes não estarão disponíveis no projeto de destino. Os casos serão copiados, mas os campos desses modelos podem não ser exibidos corretamente.",
+      "parametersNotCopied": "{count, plural, one {# dos casos tem parâmetros. Suas etapas são transferidas, mas seus parâmetros e dataset não são.} other {# dos casos têm parâmetros. Suas etapas são transferidas, mas seus parâmetros e datasets não são.}}",
       "workflowFallback": "Alguns estados de fluxo de trabalho não estão disponíveis no projeto de destino. Nesses casos, será utilizado o estado padrão do projeto de destino.",
       "default": "(padrão)",
       "conflicts": "Aplica-se a todos os conflitos:",

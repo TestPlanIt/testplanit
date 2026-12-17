@@ -7800,6 +7800,7 @@
       "templateMismatch": "模板不匹配",
       "autoAssignTemplates": "自動將缺少的模板分配給目標項目",
       "templatesMayNotDisplay": "目標項目中將無法使用缺少的模板。案例將被複製，但模板中的欄位可能無法正確顯示。",
+      "parametersNotCopied": "{count, plural, one {# 個案例具有參數。其步驟已轉移，但其參數和資料集未轉移。} other {# 個案例具有參數。其步驟已轉移，但其參數和資料集未轉移。}}",
       "workflowFallback": "目標項目中某些工作流程狀態不可用。這些案例將使用目標項目的預設狀態。",
       "default": "(預設)",
       "conflicts": "適用於所有衝突：",

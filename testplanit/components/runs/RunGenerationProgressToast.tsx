@@ -101,6 +101,10 @@ export function RunGenerationProgressToast() {
               runName: job.runName,
             })
           );
+          // An open run page reads the number of iterations with its run.
+          void queryClient.invalidateQueries({
+            queryKey: ["zenstack", "TestRuns"],
+          });
           void queryClient.invalidateQueries({
             queryKey: ["zenstack", "TestRunCases"],
           });

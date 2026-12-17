@@ -77,7 +77,7 @@ describeIntegration("execution-start composition lock (live DB)", () => {
 
   /**
    * Seed a project + repository + two cases + a run with the FIRST case added.
-   * `locked` controls whether the run starts composition-locked.
+   * `locked` controls whether the run is composition-locked afterwards.
    */
   async function seedFixture(tx: any, locked: boolean) {
     const creator = await tx.user.findFirst({ select: { id: true } });
@@ -134,7 +134,6 @@ describeIntegration("execution-start composition lock (live DB)", () => {
         stateId: state.id,
         createdById: creator.id,
         testRunType: "REGULAR",
-        compositionLockedAt: locked ? new Date() : null,
       },
       select: { id: true },
     });
@@ -142,6 +141,13 @@ describeIntegration("execution-start composition lock (live DB)", () => {
       data: { testRunId: testRun.id, repositoryCaseId: caseInRunId, order: 0 },
       select: { id: true },
     });
+    // Locked after the case is in: the guard refuses adding one to a locked run.
+    if (locked) {
+      await tx.testRuns.update({
+        where: { id: testRun.id },
+        data: { compositionLockedAt: new Date() },
+      });
+    }
 
     return {
       creatorId: creator.id,

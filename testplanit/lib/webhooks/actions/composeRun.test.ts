@@ -26,6 +26,9 @@ vi.mock("./caseFilter", () => ({
 vi.mock("~/lib/webhooks/event-emitters/testRunEvents", () => ({
   emitTestRunCreated: (...a: unknown[]) => mockEmit(...a),
 }));
+vi.mock("~/lib/services/generateRunIterations", () => ({
+  generateRunIterations: vi.fn(async () => undefined),
+}));
 vi.mock("~/services/forecastService", () => ({
   updateTestRunForecast: (...a: unknown[]) => mockForecast(...a),
 }));

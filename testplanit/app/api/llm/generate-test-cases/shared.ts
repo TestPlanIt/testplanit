@@ -1368,6 +1368,9 @@ Parameter object shape (per entry in parameters[]):
 - Mark "sensitive": true ONLY if the parameter carries credentials, tokens,
   PII, or similar — sensitive values render as [REDACTED] in audit logs.
 
+- Use every parameter in the steps: write "@" and its name where its value goes,
+  in "step" or "expectedResult" (e.g., "Log in as @user_role").
+
 Starter dataset row shape (per entry in starterDataset[]):
 {
   "label": "optional human-readable label",

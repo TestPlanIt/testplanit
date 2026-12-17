@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   runCasesCreateMany: vi.fn(),
   runCasesUpdateMany: vi.fn(),
   executeRaw: vi.fn(),
+  refreshIterations: vi.fn(),
 }));
 
 vi.mock("next-auth", () => ({ getServerSession: vi.fn(async () => null) }));
@@ -48,6 +49,10 @@ vi.mock("~/lib/audit/auditedTransaction", () => ({
       },
       $executeRaw: mocks.executeRaw,
     }),
+  auditedTransaction: async (fn: (tx: unknown) => unknown) => fn({}),
+}));
+vi.mock("~/lib/services/iterationFanOut", () => ({
+  refreshIterations: mocks.refreshIterations,
 }));
 
 import { MAX_RUN_CASES_PER_REQUEST } from "~/lib/runs/addCasesToRun";
@@ -200,6 +205,7 @@ describe("POST /api/test-runs/[testRunId]/cases", () => {
     // The restored row takes the next position after the created one.
     const rawValues = mocks.executeRaw.mock.calls[0].slice(1);
     expect(rawValues).toEqual([[501], [11], 12]);
+    expect(mocks.refreshIterations).toHaveBeenCalledWith(12, [501], {});
   });
 
   it("skips cases the caller cannot read or that belong to another project", async () => {

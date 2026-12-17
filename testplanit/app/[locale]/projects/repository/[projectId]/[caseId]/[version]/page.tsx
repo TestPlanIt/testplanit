@@ -73,6 +73,23 @@ interface CaseVersionExtended extends RepositoryCaseVersions {
   // steps here is likely JsonValue based on RepositoryCaseVersions
 }
 
+const recordsParameters = (version: object | undefined) =>
+  Array.isArray((version as { parameters?: unknown } | undefined)?.parameters);
+
+/** A version's parameters as `@name (TYPE)`, in their order. */
+function describeParameters(version: object | undefined): string[] {
+  if (!recordsParameters(version)) return [];
+  return [
+    ...(
+      version as {
+        parameters: { name: string; type: string; order?: number }[];
+      }
+    ).parameters,
+  ]
+    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
+    .map(({ name, type }) => `@${name} (${type})`);
+}
+
 export default function TestCaseVersions() {
   const { data: session, status } = useSession();
   const router = useRouter();
@@ -591,7 +608,13 @@ export default function TestCaseVersions() {
   const { addedIssues, removedIssues, commonIssues } =
     determineIssueDifferences(currentIssues, previousIssues);
 
+  const versionParameters = describeParameters(testcase);
+  const previousParameters = describeParameters(previousTestcase);
   if (testcase && previousTestcase) {
+    // A version from before parameters were recorded says nothing about them.
+    if (recordsParameters(testcase) && recordsParameters(previousTestcase)) {
+      hasDifference("parameters", versionParameters, previousParameters);
+    }
     hasDifference("name", testcase.name, previousTestcase.name);
     hasDifference("workflowState", testcase.stateId, previousTestcase.stateId);
     hasDifference(
@@ -891,6 +914,22 @@ export default function TestCaseVersions() {
                 aria-label={t("repository.version.detailsRegion")}
               >
                 <ul className="list-none" role="list">
+                  {(versionParameters.length > 0 ||
+                    previousParameters.length > 0) && (
+                    <li
+                      className="me-6 mb-2"
+                      data-testid="case-version-parameters"
+                    >
+                      <div className="font-bold">
+                        {t("parameters.tabParameters")}
+                      </div>
+                      {renderFieldValue(
+                        "parameters",
+                        versionParameters.join(", "),
+                        previousParameters.join(", ") || null
+                      )}
+                    </li>
+                  )}
                   {(
                     templates?.find(
                       (template) => template.id === testcase.templateId

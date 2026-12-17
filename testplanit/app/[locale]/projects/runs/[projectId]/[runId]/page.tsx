@@ -135,6 +135,7 @@ import {
 } from "~/utils/modelApiErrorCode";
 import {
   clearSelectedRunCase,
+  ITERATION_PARAM,
   parseShowResultParam,
   parseShowResultRef,
   resolveSheetRunId,
@@ -197,6 +198,7 @@ import {
 import { type LinkAttachmentInput } from "@/components/UploadAttachments";
 import TestRunFormControls from "./TestRunFormControls";
 import { apiFetch } from "~/lib/basePath";
+import { useGenerateRunIterations } from "~/hooks/useGenerateRunIterations";
 import { addCasesToRun } from "~/lib/runs/addCasesToRun";
 import { notifyRepositoryCasesChanged } from "~/hooks/useRepositoryCasesQuery";
 import { useCanEditIssues } from "~/hooks/useIssuePermission";
@@ -487,6 +489,7 @@ export default function TestRunPage() {
 
   // Extract permissions
   const canAddEditRun = testRunPermissions?.canAddEdit ?? false;
+  const generateRunIterations = useGenerateRunIterations();
   const canDeleteRun = testRunPermissions?.canDelete ?? false;
   const canCloseRun = testRunPermissions?.canClose ?? false;
   const canAddEditTags = tagsPermissions?.canAddEdit ?? false;
@@ -1504,10 +1507,9 @@ export default function TestRunPage() {
 
         // Data-driven cases added here need their iterations, as on a new
         // run. The route skips cases that already have them.
-        await apiFetch(`/api/test-runs/${runId}/generate-iterations`, {
-          method: "POST",
-        }).catch((fanOutErr) => {
-          console.error("[generate-iterations]", fanOutErr);
+        await generateRunIterations({
+          id: Number(runId),
+          name: testRunData?.name ?? "",
         });
       } else {
         // No test case changes, just update the basic info
@@ -3151,6 +3153,7 @@ export default function TestRunPage() {
                   setIsTransitioning(true);
                   replaceUrlParams((params) => {
                     params.set("selectedCase", nextCaseId.toString());
+                    params.delete(ITERATION_PARAM);
                     // Stepping opens the next case from the top, not at its
                     // result.
                     params.delete(SHOW_RESULT_PARAM);
@@ -3223,6 +3226,15 @@ export default function TestRunPage() {
                   <TestRunCaseDetails
                     key={`${sheetRun.id}-${selectedTestCaseId}`}
                     {...innerProps}
+                    onGenerateIterations={
+                      canAddEditRun && !sheetRun.isCompleted && !trc.status
+                        ? () =>
+                            generateRunIterations({
+                              id: sheetRun.id,
+                              name: testRunData?.name ?? "",
+                            })
+                        : undefined
+                    }
                   />
                 );
               }

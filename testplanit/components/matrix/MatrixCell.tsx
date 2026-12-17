@@ -88,6 +88,18 @@ export function MatrixCell({
           <CountPip color={PIP_COLORS.passed} count={cell.pass} />
           <CountPip color={PIP_COLORS.failed} count={cell.fail} />
           <CountPip color={PIP_COLORS.untested} count={cell.notRun} />
+          {cell.other > 0 && (
+            <CountPip
+              color={
+                // The colour of the first such status in the cell.
+                cell.iterations
+                  .map((it) => (it.statusId ? statusMap[it.statusId] : null))
+                  .find((status) => status && isOtherStatus(status))
+                  ?.colorValue ?? PIP_COLORS.untested
+              }
+              count={cell.other}
+            />
+          )}
         </button>
       </PopoverTrigger>
       <PopoverContent side="bottom" align="start" className="w-[28rem] p-0">
@@ -101,6 +113,10 @@ export function MatrixCell({
     </Popover>
   );
 }
+
+/** Neither passed, failed nor untested: Blocked or Skipped, for example. */
+const isOtherStatus = (status: StatusMapEntry) =>
+  !status.isSuccess && !status.isFailure && status.isCompleted;
 
 function CountPip({ color, count }: { color: string; count: number }) {
   return (

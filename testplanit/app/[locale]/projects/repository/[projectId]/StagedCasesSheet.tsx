@@ -1,5 +1,7 @@
 "use client";
 
+import { useProjectPermissions } from "~/hooks/useProjectPermissions";
+import { ApplicationArea } from "~/zenstack/models";
 import { SaveDraftDialog } from "@/components/caseDrafts/SaveDraftDialog";
 import { ProjectNameDisplay } from "@/components/search/ProjectNameDisplay";
 import {
@@ -108,6 +110,11 @@ export function StagedCasesSheet({
   const tGlobal = useTranslations();
   const locale = useLocale();
   const { data: session } = useSession();
+  const { permissions: datasetPermissions } = useProjectPermissions(
+    projectId,
+    ApplicationArea.Datasets
+  );
+  const canEditDatasets = datasetPermissions?.canAddEdit ?? false;
   const { drafts, isLoading, update, remove, refresh } = useSavedCaseDrafts(
     projectId,
     session?.user?.id
@@ -236,7 +243,8 @@ export function StagedCasesSheet({
               ...draftToBulkCreateCase(
                 { ...check, template: check.template },
                 { folderId: draft.folderId, payload: draft.payload },
-                workflows
+                workflows,
+                canEditDatasets
               ),
               stagedDraftId: draft.id,
             },

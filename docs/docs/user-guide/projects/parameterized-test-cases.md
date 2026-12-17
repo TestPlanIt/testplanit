@@ -43,7 +43,7 @@ Declare the parameters your case needs. Each parameter has:
 | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Name**      | The chip name you'll use in steps (e.g. `username`). Lowercase + numbers + underscore is conventional.                                                                |
 | **Type**      | `STRING`, `INTEGER`, `BOOLEAN`, or `SELECT` (see [SELECT availability](#select-parameter-availability)). Controls cell editing and per-row validation.                |
-| **Default**   | Value to use when no row supplies one.                                                                                                                                |
+| **Default**   | Value a run uses for a row that has none.                                                                                                                                |
 | **Required**  | When set, rows with no value for this parameter fail validation on save.                                                                                              |
 | **Sensitive** | When set, values are masked as `••••••` in the UI for users without the right role permission (see [Permissions & Sensitive Values](#permissions--sensitive-values)). |
 
@@ -51,7 +51,7 @@ Two parameters of a case cannot have the same name. Names that differ only in up
 
 A default value has to fit the parameter's type: a whole number for `INTEGER`, one of the allowed values for `SELECT`.
 
-Renaming a parameter also updates this case's steps, its dataset rows, and its mapping to a shared dataset. It does not change shared steps, as other cases may use them; edit a reference there by hand.
+Renaming a parameter also updates this case's steps, its dataset rows, its mapping to a shared dataset, and the iterations of its runs. It does not change shared steps, as other cases may use them; edit a reference there by hand.
 
 #### SELECT parameter availability
 
@@ -79,6 +79,8 @@ Both treat the first line as the column names and match them without regard to u
 ### @param chips in step text
 
 Inside any step or expected-result field, type `@` to open the parameter picker, or click the **Insert Parameter** toolbar button. The inserted chip displays as `@username` and renders the iteration's value when the step is shown during execution. Sensitive parameter chips render as `••••••` unless the viewer has the right permission.
+
+Where a step leaves the app as text, in a CSV or PDF export, in a prompt to an AI model, or through the API, a chip is written as `@username`. When a step of the case is written back as text, by a CSV import that updates the case, by AI case upkeep, or through the API, `@username` becomes a chip again if the case has a parameter of that name.
 
 A chip that references a parameter name not declared on the case shows a warning underline — fix it by either adding the parameter or removing the chip before saving the case.
 
@@ -146,7 +148,7 @@ The mask is applied by the server, not only by the screens. A user without the p
 A user without the permission can still edit a dataset that has sensitive columns:
 
 - Editing another cell of a row leaves its sensitive values as they are stored.
-- Typing a new value into a sensitive cell replaces the stored one. It is masked again once saved.
+- Click a masked cell to enter a new value. It replaces the stored one and is masked again once saved. Leave the cell empty to keep the stored value.
 - A shared dataset cannot be saved while any of its cells still shows the mask, because a saved version takes every value from the editor. The save is refused with a message; a user who can read the values makes the change, or the masked cells are given values.
 
 An automation that leases a dataset row receives the real values. The lease is how a test gets its data.
@@ -158,6 +160,12 @@ A test case may not have more than **5000** iterations in a single run. The cap 
 ## Iteration Execution
 
 When a test run is created from a parameterized case, TestPlanIt generates one `TestRunCaseIteration` row per dataset row. Each iteration gets its own per-row status; the case row in the run summarises the worst-of status across iterations.
+
+The same happens for a case that is added to a run later, wherever it is added: in the run, from the case's menu or result history, by a CSV import, by a webhook action, for an automated execution, or through the API. A case that is removed from a run and added again gets the rows its dataset has at that moment.
+
+If a case had no rows when it was added to the run, add the rows to its dataset, open the case in the run, and click **Generate iterations**. The button shows until the case has a result.
+
+Results are recorded on the iterations. A result for the case as a whole is refused when the case has iterations.
 
 ### The iteration drill-down
 
@@ -173,7 +181,17 @@ The **Add Result** form on the iteration row is the same form used for non-param
 
 The **Pass & Next iteration** button is a convenience that records Pass on the current iteration and advances to the next one in the same run — useful for happy-path tables where most rows pass.
 
-The count at the top of the iteration list (for example **2/3**) is the number of completed iterations. An iteration is completed when it holds a recorded result, whether a tester recorded it or a [CI import](#ci-imports) did. An iteration recorded as **Untested** is not completed. **Reset iteration result** removes the results recorded on the iteration: it returns to **Pending** and leaves the count. The removed results go to the trash, where they can be restored. A result a [CI import](#ci-imports) reported for the iteration is not removed, so the iteration then shows that result.
+The count at the top of the iteration list (for example **2/3**) is the number of completed iterations. An iteration is completed when it holds a recorded result, whether a tester recorded it or a [CI import](#ci-imports) did. An iteration recorded as **Untested** is not completed. **Reset iteration result** removes the results recorded on the iteration: it returns to **Pending** and leaves the count. The removed results go to the trash, where they can be restored. A result a [CI import](#ci-imports) reported for the iteration is not removed, so the iteration then shows that result. Resetting takes **Delete** on **Test Run Results**.
+
+### Overriding values
+
+**Override values** in an iteration's menu changes the values of that one iteration in this run. It takes the same permission as recording a result. The dataset and other runs are not affected.
+
+An iteration that has a result cannot be overridden, as the result was recorded with its values. Reset the result first.
+
+### Marking with a status
+
+**Mark with status** records a result on one or more iterations at once. The project's rules for results apply: a reason is needed when the outcome changes and the project requires one. Where a result field or a linked issue is required, add the results one by one.
 
 ### Worst-of rollup
 
@@ -195,7 +213,7 @@ Open the **Test Result History** panel on a case to see every result it has ever
 
 ## Iteration Matrix Report
 
-The **Parameterized Test Iteration Matrix** is a pre-built [report](./reports/iteration-matrix.md) that lays iteration results out in a 3-axis grid: **case × configuration × parameter row**. Each cell is colored by the iteration's worst-of status across the filtered runs.
+The **Parameterized Test Iteration Matrix** is a pre-built [report](./reports/iteration-matrix.md) that lays iteration results out in a 3-axis grid: **case × configuration × parameter row**. Rows of a case's own dataset are matched across runs by the dataset row, so adding, deleting or moving other rows does not shift their results. Rows that only older runs had are listed after the current ones. Each cell is colored by the iteration's worst-of status across the filtered runs.
 
 Open the project's **Reports** page and choose **Parameterized Test Iteration Matrix** from the Report Type dropdown. The matrix loads aggregated cells server-side and refuses requests over **10,000 cells** (e.g. 200 cases × 50 configurations × 1 parameter row) — narrow the filters when the cap is hit.
 

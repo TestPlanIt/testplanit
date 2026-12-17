@@ -197,7 +197,7 @@ export function SharedDatasetEditor({
 
   // ----- Latest version (used to derive parameters when current view
   //       has no live row schema yet — e.g., first save not done). -----
-  const { data: latestVersion } = useClientQueries(
+  const { data: latestVersion, isLoading: latestLoading } = useClientQueries(
     schema
   ).dataSetVersion.useFindFirst({
     where: { dataSetId },
@@ -553,6 +553,8 @@ export function SharedDatasetEditor({
                 disabled={
                   (!isDirty && !hasNoCommittedVersion && !canRestore) ||
                   saving ||
+                  latestLoading ||
+                  isLoadingRows ||
                   !canEditDataset
                 }
                 data-testid="shared-dataset-editor-save"

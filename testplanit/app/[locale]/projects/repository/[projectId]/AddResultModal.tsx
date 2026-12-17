@@ -1265,7 +1265,10 @@ export function AddResultModal({
           fieldValues: resultFieldValues,
         });
 
-        if (result) await failRunCaseFromSteps(testRunCaseId);
+        // An iteration's case takes the roll-up of all its iterations.
+        if (result && iterationId === undefined) {
+          await failRunCaseFromSteps(testRunCaseId);
+        }
 
         // Upload attachments if there are any (files OR external links)
         if ((selectedFiles.length > 0 || selectedLinks.length > 0) && result) {

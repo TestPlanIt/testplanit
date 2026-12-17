@@ -91,6 +91,23 @@ export function IterationBulkConfirmDialog({
     orderBy: { order: "asc" },
   });
 
+  const { data: inProgressWorkflow } = useClientQueries(
+    schema
+  ).workflows.useFindFirst(
+    {
+      where: {
+        projects: { some: { projectId: Number(projectId) } },
+        scope: "RUNS",
+        workflowType: "IN_PROGRESS",
+        isEnabled: true,
+        isDeleted: false,
+      },
+      orderBy: { order: "asc" },
+      select: { id: true },
+    },
+    { enabled: open }
+  );
+
   // Reset transient UI state on open and default the picker to the first
   // status in the project's configured order. The user can change it before
   // confirming; Confirm stays disabled until a status is selected.
@@ -121,6 +138,7 @@ export function IterationBulkConfirmDialog({
             iterationIds,
             statusId: chosenStatus.id,
             reason: reason.trim() ? reason.trim() : undefined,
+            inProgressStateId: inProgressWorkflow?.id ?? null,
           }),
         }
       );

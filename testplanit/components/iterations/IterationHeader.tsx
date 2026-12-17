@@ -38,6 +38,8 @@ export interface IterationHeaderProps {
   isRunCompleted: boolean;
   /** Add/Edit on Test Run Results; skip and reset record results. */
   canRecordResults: boolean;
+  /** Resetting removes results, which takes Delete as well. */
+  canResetResults: boolean;
   /** Move to the iteration before this one. Omit to disable the button. */
   onPrevIteration?: () => void;
   /** Move to the iteration after this one. Omit to disable the button. */
@@ -56,6 +58,7 @@ export function IterationHeader({
   hasResult,
   isRunCompleted,
   canRecordResults,
+  canResetResults,
   onPrevIteration,
   onNextIteration,
   onMenuAction,
@@ -139,7 +142,7 @@ export function IterationHeader({
           <DropdownMenuContent align="end">
             <DropdownMenuItem
               onSelect={() => onMenuAction("override")}
-              disabled={isRunCompleted}
+              disabled={isRunCompleted || !canRecordResults || hasResult}
               data-testid="iteration-header-menu-override-values"
             >
               <Pencil className="me-2 h-4 w-4" />
@@ -158,7 +161,7 @@ export function IterationHeader({
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
                   onSelect={() => onMenuAction("reset")}
-                  disabled={isRunCompleted || !canRecordResults}
+                  disabled={isRunCompleted || !canResetResults}
                   className="text-destructive focus:text-destructive-text"
                   data-testid="iteration-header-menu-reset"
                 >

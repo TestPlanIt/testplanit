@@ -5,7 +5,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod/v4";
 
 import { authenticateRequest } from "~/lib/api-token-auth";
-import { auditedEnhancedTransaction } from "~/lib/audit/auditedTransaction";
+import {
+  auditedEnhancedTransaction,
+  auditedTransaction,
+} from "~/lib/audit/auditedTransaction";
+import { refreshIterations } from "~/lib/services/iterationFanOut";
 import { withAuditContext } from "~/lib/auditContextWrappers";
 import { getEnhancedDb } from "~/lib/auth/utils";
 import { withRequestRouting } from "~/lib/db/requestRouting";
@@ -215,11 +219,20 @@ const handlePOST = withAuditContext(
             restored,
             alreadyInRun,
             skipped: caseIds.length - added - restored - alreadyInRun,
+            restoreIds,
           };
         }
       );
 
-      return NextResponse.json(result);
+      // A restored case takes the rows its dataset has now.
+      const { restoreIds, ...counts } = result;
+      if (restoreIds.length > 0) {
+        await auditedTransaction((tx) =>
+          refreshIterations(testRunId, restoreIds, tx)
+        );
+      }
+
+      return NextResponse.json(counts);
     } catch (err) {
       // The access-controlled client refuses a write the caller's role or the
       // run's state does not allow.

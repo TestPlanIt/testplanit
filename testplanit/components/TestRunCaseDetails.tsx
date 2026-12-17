@@ -1,3 +1,4 @@
+import { useParameterDefaults } from "~/hooks/useParameterDefaults";
 import { useClientQueries } from "@zenstackhq/tanstack-query/react";
 import { schema } from "~/zenstack/schema";
 import {
@@ -133,6 +134,10 @@ interface TestRunCaseDetailsProps {
    * behavior is unchanged (PARAM-07 invariant).
    */
   stepParameters?: ParameterChipMeta[];
+  /** Results go on the iterations, not on the case as a whole. */
+  hasIterations?: boolean;
+  /** Offered for a data-driven case that has none yet. */
+  onGenerateIterations?: () => Promise<unknown>;
   /**
    * Phase 3 — when set, every result submitted from this surface is recorded
    * against the given iteration (server runs worst-of rollup + counter
@@ -177,7 +182,9 @@ export function TestRunCaseDetails({
   isCompleted = false,
   pagingFilter,
   dependencyState,
-  stepParameters,
+  stepParameters: iterationParameters,
+  hasIterations = false,
+  onGenerateIterations,
   activeIterationId,
   activeIterationLabel,
   onEditCase,
@@ -205,6 +212,12 @@ export function TestRunCaseDetails({
     []
   );
   const [showAddResultModal, setShowAddResultModal] = useState(false);
+  const [isGenerating, setIsGenerating] = useState(false);
+  const parameterDefaults = useParameterDefaults(
+    caseId,
+    iterationParameters === undefined
+  );
+  const stepParameters = iterationParameters ?? parameterDefaults;
   const [selectedStatusId, setSelectedStatusId] = useState<string>();
   // True when the modal was opened by a required-field escalation, so it can
   // validate on open and surface the required field.
@@ -250,7 +263,7 @@ export function TestRunCaseDetails({
   const timerKey =
     testRunId &&
     testRunCaseId &&
-    !activeIterationId &&
+    !hasIterations &&
     canAddEditResults &&
     !isCompleted &&
     !isBlockedByDependencies(dependencyState)
@@ -489,7 +502,7 @@ export function TestRunCaseDetails({
   })();
   const statusIsLatestResult =
     !unexecuted &&
-    !activeIterationId &&
+    !hasIterations &&
     latestRunResultStatusId != null &&
     displayStatus.id === latestRunResultStatusId;
 
@@ -971,11 +984,27 @@ export function TestRunCaseDetails({
         </div>
         {/* Recording a result gets its own row, as it does for an iteration
             (IterationResultPanel), so the bar above stays short. */}
-        {testRunId && canAddEditResults && !activeIterationId && (
+        {testRunId && canAddEditResults && !hasIterations && (
           <div
             className="flex items-center gap-2 border-b bg-muted px-4 py-2"
             data-testid="case-result-bar"
           >
+            {testcase?.hasParameters && onGenerateIterations && (
+              <Button
+                type="button"
+                size="sm"
+                disabled={isGenerating}
+                onClick={async () => {
+                  setIsGenerating(true);
+                  await onGenerateIterations();
+                  setIsGenerating(false);
+                }}
+                data-testid="generate-iterations-button"
+              >
+                <SquareStack className="h-4 w-4" />
+                {tGlobal("parameters.softConfirmGo")}
+              </Button>
+            )}
             <Button
               type="button"
               variant="outline"

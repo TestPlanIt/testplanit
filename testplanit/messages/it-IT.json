@@ -7800,6 +7800,7 @@
       "templateMismatch": "Mancata corrispondenza del modello",
       "autoAssignTemplates": "Assegna automaticamente i modelli mancanti al progetto di destinazione",
       "templatesMayNotDisplay": "I modelli mancanti non saranno disponibili nel progetto di destinazione. I casi verranno copiati, ma i campi di tali modelli potrebbero non essere visualizzati correttamente.",
+      "parametersNotCopied": "{count, plural, one {# dei casi ha parametri. I suoi step vengono trasferiti, ma i suoi parametri e dataset non vengono trasferiti.} other {# dei casi hanno parametri. I loro step vengono trasferiti, ma i loro parametri e dataset non vengono trasferiti.}}",
       "workflowFallback": "Alcuni stati del flusso di lavoro non sono disponibili nel progetto di destinazione. In questi casi verrà utilizzato lo stato predefinito del progetto di destinazione.",
       "default": "(predefinito)",
       "conflicts": "Applicabile a tutti i conflitti:",

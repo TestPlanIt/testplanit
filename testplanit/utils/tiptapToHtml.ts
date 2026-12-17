@@ -1,3 +1,4 @@
+import { parameterReferenceText } from "~/lib/tiptap/parameterReferenceText";
 // Extensions that are safe for email rendering - defined as a plain object to avoid importing extensions on client
 const _extensionConfig = {
   starterKit: {
@@ -131,6 +132,9 @@ export function generateHTMLFallback(content: any): string {
         const src = node.attrs?.src || "";
         const alt = node.attrs?.alt || "";
         return `<img src="${src}" alt="${alt}" style="max-width: 100%; height: auto;" />`;
+
+      case "parameterMention":
+        return parameterReferenceText(node) ?? "";
 
       default:
         return node.content?.map(processNode).join("") || "";

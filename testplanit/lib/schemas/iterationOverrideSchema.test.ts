@@ -37,12 +37,35 @@ describe("buildIterationOverrideSchema", () => {
     expect(schema.safeParse({ n: "abc" }).success).toBe(false);
   });
 
-  it("BOOLEAN coerces truthy/falsy", () => {
+  it("an emptied whole number is empty, not 0", () => {
+    const entry = { name: "n", type: "INTEGER" as const };
+    expect(
+      buildIterationOverrideSchema([{ ...entry, required: true }]).safeParse({
+        n: "",
+      }).success
+    ).toBe(false);
+    expect(
+      buildIterationOverrideSchema([{ ...entry, required: false }]).safeParse({
+        n: "",
+      }).data
+    ).toEqual({ n: null });
+  });
+
+  it("accepts a change of one value without the others", () => {
+    const schema = buildIterationOverrideSchema([
+      { name: "a", type: "STRING", required: true },
+      { name: "b", type: "BOOLEAN", required: true },
+    ]);
+    expect(schema.safeParse({ a: "x" }).data).toEqual({ a: "x" });
+  });
+
+  it("BOOLEAN reads true and false, also as text", () => {
     const schema = buildIterationOverrideSchema([
       { name: "flag", type: "BOOLEAN", required: true },
     ]);
     expect(schema.safeParse({ flag: "true" }).data?.flag).toBe(true);
-    expect(schema.safeParse({ flag: "" }).data?.flag).toBe(false);
+    expect(schema.safeParse({ flag: "false" }).data?.flag).toBe(false);
+    expect(schema.safeParse({ flag: false }).data?.flag).toBe(false);
   });
 
   it("SELECT rejects values not in allowedValues", () => {

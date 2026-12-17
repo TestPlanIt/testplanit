@@ -48,6 +48,13 @@ vi.mock("@zenstackhq/tanstack-query/react", () => ({
       useFindMany: (...args: any[]) =>
         mockUseFindManyTestRunCaseIteration(...args),
     },
+    testRunCaseDataSetSnapshot: {
+      // The mocked iterations name no run case, so this one is theirs. It
+      // was made from the two sample rows.
+      useFindMany: () => ({
+        data: [{ rowsJson: [{ sourceRowId: 200 }, { sourceRowId: 201 }] }],
+      }),
+    },
     caseSharedDataSetAssignment: {
       useFindUnique: (...args: any[]) =>
         mockUseFindUniqueCaseSharedDataSetAssignment(...args),

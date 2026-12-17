@@ -142,8 +142,13 @@ export function DatasetCell({
         return (
           <Tooltip>
             <TooltipTrigger asChild>
+              {/* A new value can be entered without seeing the stored one. */}
               <span
-                className="cursor-not-allowed font-mono text-muted-foreground"
+                className={cn(
+                  "font-mono text-muted-foreground",
+                  readOnly ? "cursor-not-allowed" : "cursor-pointer"
+                )}
+                onClick={readOnly ? undefined : onEdit}
                 data-testid="dataset-cell-sensitive-masked"
               >
                 {"••••••"}

@@ -275,6 +275,27 @@ interface GeneratedTestCase {
   }>;
 }
 
+/**
+ * The parameters and starter rows a generated case was shown with, as the
+ * importer takes them. Rows are left out for a user who may not edit datasets.
+ */
+function generatedParameters(
+  testCase: Pick<GeneratedTestCase, "parameters" | "starterDataset">,
+  canEditDatasets: boolean
+) {
+  if (!testCase.parameters?.length) return {};
+  return {
+    parameters: testCase.parameters,
+    datasetRows: canEditDatasets
+      ? (testCase.starterDataset ?? []).map((row, rowIndex) => ({
+          rowIndex,
+          label: row.label,
+          values: row.values,
+        }))
+      : [],
+  };
+}
+
 /** Derive folder name from a URL — mirrors the logic in importGeneratedTestCases.ts */
 /** Whole-number KB/MB label for the context-image picker. */
 function formatBytes(bytes: number): string {
@@ -1970,6 +1991,12 @@ export function GenerateTestCasesWizard({
   // Restricted case fields are only offered to users who can add/edit them.
   // Super admins always qualify; everyone else needs explicit add/edit on the
   // TestCaseRestrictedFields area.
+  // A new case's data rows are a dataset, which takes the Datasets permission.
+  const { permissions: datasetPermissions } = useProjectPermissions(
+    projectId,
+    ApplicationArea.Datasets
+  );
+  const canEditDatasets = datasetPermissions?.canAddEdit ?? false;
   const { permissions: restrictedFieldsPermissions } = useProjectPermissions(
     projectId,
     ApplicationArea.TestCaseRestrictedFields
@@ -3902,6 +3929,7 @@ export function GenerateTestCasesWizard({
                 : undefined,
             fieldValues: tc.fieldValues,
             tags: tc.tags,
+            ...generatedParameters(tc, canEditDatasets),
           };
         }),
         fieldMappings: selectedFieldMappingsFor(selectedTemplate),
@@ -4024,6 +4052,7 @@ export function GenerateTestCasesWizard({
                 : undefined,
             fieldValues: tc.fieldValues,
             tags: tc.tags,
+            ...generatedParameters(tc, canEditDatasets),
             sourceUrl: tc.sourceUrl,
           };
         }),

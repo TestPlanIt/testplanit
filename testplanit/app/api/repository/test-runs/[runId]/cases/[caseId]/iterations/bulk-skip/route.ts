@@ -18,9 +18,16 @@ import {
   type RollupStatus,
 } from "~/lib/services/iterationRollup";
 import { captureAuditEvent } from "~/lib/services/auditLog";
-import { userCanMutateResults } from "~/lib/services/resultGuards";
+import {
+  failsIssueOnFailureGate,
+  hasMissingRequiredResultField,
+  isOutcomeFlip,
+  userCanMutateResults,
+} from "~/lib/services/resultGuards";
+import { moveRunInProgress } from "~/lib/services/runInProgress";
+import { emitIterationResultRecorded } from "~/lib/webhooks/event-emitters/iterationEvents";
 import { assertDependencyGateOpen } from "~/lib/services/dependencyGate";
-import { isDependencyGateError } from "~/lib/utils/errors";
+import { isDependencyGateError, isReviewGateError } from "~/lib/utils/errors";
 import {
   redactValues,
   type ParameterSchemaEntry,
@@ -57,6 +64,8 @@ const bodySchema = z.object({
   iterationIds: z.array(z.number().int().positive()).min(1).max(5000),
   statusId: z.number().int().positive(),
   reason: z.string().max(500).optional(),
+  /** The state a run moves to with its first result. */
+  inProgressStateId: z.number().int().positive().nullish(),
 });
 
 function parseAuditSchema(value: unknown): ParameterSchemaEntry[] {
@@ -134,10 +143,23 @@ const handlePOST = withAuditContext(
               projectId: true,
               createdById: true,
               isCompleted: true,
-              project: { select: { enforceCaseDependencies: true } },
+              project: {
+                select: {
+                  enforceCaseDependencies: true,
+                  requireResultFlipJustification: true,
+                  requireIssueOnFailure: true,
+                  projectIntegrations: {
+                    where: { isActive: true },
+                    select: { id: true },
+                    take: 1,
+                  },
+                },
+              },
             },
           },
-          repositoryCase: { select: { currentVersion: true } },
+          repositoryCase: {
+            select: { currentVersion: true, templateId: true },
+          },
         },
       });
       if (!runCase) {
@@ -184,7 +206,13 @@ const handlePOST = withAuditContext(
           projects: { some: { projectId: runCase.testRun.projectId } },
           scope: { some: { scope: { name: "Test Run" } } },
         },
-        select: { id: true, systemName: true },
+        select: {
+          id: true,
+          systemName: true,
+          isSuccess: true,
+          isFailure: true,
+          isCompleted: true,
+        },
       });
       if (!chosenStatus) {
         return NextResponse.json(
@@ -193,6 +221,75 @@ const handlePOST = withAuditContext(
         );
       }
       const appliedStatusId = chosenStatus.id;
+
+      // The project's rules for results hold here too. This form has no
+      // result fields and no issue picker, so where those are required the
+      // results have to be added one by one.
+      const { project } = runCase.testRun;
+      if (
+        await hasMissingRequiredResultField(
+          baseDb,
+          runCase.repositoryCase.templateId,
+          undefined
+        )
+      ) {
+        return NextResponse.json(
+          {
+            error:
+              "This case's template has required result fields. Add the results one by one to fill them in.",
+            code: "REQUIRED_FIELDS_MISSING",
+          },
+          { status: 400 }
+        );
+      }
+      if (
+        failsIssueOnFailureGate({
+          requireIssueOnFailure: project.requireIssueOnFailure,
+          hasIssueIntegration: project.projectIntegrations.length > 0,
+          statusIsFailure: chosenStatus.isFailure,
+          linkedIssueCount: 0,
+        })
+      ) {
+        return NextResponse.json(
+          {
+            error:
+              "A failed result needs a linked issue. Add the results one by one to link it.",
+            code: "ISSUE_REQUIRED",
+          },
+          { status: 400 }
+        );
+      }
+      if (
+        project.requireResultFlipJustification &&
+        !parsed.data.reason?.trim()
+      ) {
+        const current = await baseDb.testRunCaseIteration.findMany({
+          where: {
+            id: { in: parsed.data.iterationIds },
+            testRunCaseId: caseId,
+            isDeleted: false,
+          },
+          select: {
+            status: {
+              select: { isSuccess: true, isFailure: true, isCompleted: true },
+            },
+          },
+        });
+        if (
+          current.some(
+            ({ status }) => status && isOutcomeFlip(status, chosenStatus)
+          )
+        ) {
+          return NextResponse.json(
+            {
+              error:
+                "A justification is required when changing the result outcome",
+              code: "JUSTIFICATION_REQUIRED",
+            },
+            { status: 400 }
+          );
+        }
+      }
 
       // Pull the snapshot's parameter schema once so the audit metadata can
       // mask the sensitive values.
@@ -247,8 +344,9 @@ const handlePOST = withAuditContext(
 
         // 1. Per-iteration writes.
         const completion = completionStamp(chosenStatus);
+        const newResultIds: number[] = [];
         for (const iter of iterations) {
-          await tx.testRunResults.create({
+          const created = await tx.testRunResults.create({
             data: {
               testRunId: runId,
               testRunCaseId: caseId,
@@ -262,7 +360,9 @@ const handlePOST = withAuditContext(
               attempt: 1,
               testRunCaseVersion: runCase.repositoryCase.currentVersion,
             },
+            select: { id: true },
           });
+          newResultIds.push(created.id);
 
           await tx.testRunCaseIteration.update({
             where: { id: iter.id },
@@ -279,6 +379,28 @@ const handlePOST = withAuditContext(
               auditSchema,
               false
             ),
+          });
+          await emitIterationResultRecorded(
+            {
+              iterationId: iter.id,
+              testRunCaseId: caseId,
+              testRunId: runId,
+              statusId: appliedStatusId,
+              projectId: runCase.testRun.projectId,
+              rowIndex: iter.rowIndex,
+              redactedValues:
+                auditPayloads[auditPayloads.length - 1].redactedValues,
+            },
+            tx,
+            { actorUserId: session.user.id }
+          );
+        }
+        if (parsed.data.inProgressStateId) {
+          await moveRunInProgress(tx, {
+            testRunId: runId,
+            stateId: parsed.data.inProgressStateId,
+            newResultIds,
+            userAccess: session.user.access,
           });
         }
 
@@ -333,6 +455,10 @@ const handlePOST = withAuditContext(
         const failedCount = allIterations.filter(
           (it) => it.status?.isFailure === true
         ).length;
+        const skipped = allIterations.filter(
+          ({ status }) =>
+            status?.isCompleted && !status.isSuccess && !status.isFailure
+        ).length;
 
         await tx.testRunCases.update({
           where: { id: caseId },
@@ -340,6 +466,7 @@ const handlePOST = withAuditContext(
             statusId: rollupStatusId ?? appliedStatusId,
             passedIterations: passedCount,
             failedIterations: failedCount,
+            skippedIterations: skipped,
           },
         });
 
@@ -378,6 +505,15 @@ const handlePOST = withAuditContext(
             blockedBy: err.blockedBy,
           },
           { status: 409 }
+        );
+      }
+      if (isReviewGateError(err)) {
+        return NextResponse.json(
+          {
+            error: "The run needs an approved review before it can start",
+            code: err.code,
+          },
+          { status: 403 }
         );
       }
       console.error("[iteration bulk-skip POST]", err);

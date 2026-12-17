@@ -1,3 +1,5 @@
+import { linkParameterReferences } from "~/lib/tiptap/parameterReferenceText";
+import { generateRunIterations } from "~/lib/services/generateRunIterations";
 import type { DbClient } from "~/lib/zenstack";
 import { RepositoryCaseSource, WorkflowScope } from "~/zenstack/models";
 import type { CaseFields, CaseFieldTypes } from "~/zenstack/models";
@@ -631,6 +633,8 @@ const handlePOST = withAuditContext(async (request: NextRequest) => {
 
         // Import cases with progress updates
         let importedCount = 0;
+        // Runs that a case was added to, to give it its iterations there.
+        const runsWithNewCases = new Set<number>();
         const totalCases = casesToImport.length;
 
         // Get unique folder IDs and find max order for each folder
@@ -964,13 +968,30 @@ const handlePOST = withAuditContext(async (request: NextRequest) => {
                 }
               }
 
+              // An export writes a reference to a parameter as `@name`.
+              const parameterNames = isUpdate
+                ? (
+                    await enhancedDb.testCaseParameter.findMany({
+                      where: { testCaseId: newCase.id, isDeleted: false },
+                      select: { name: true },
+                    })
+                  ).map((parameter) => parameter.name)
+                : [];
               for (const stepData of caseData.steps) {
                 await enhancedDb.steps.create({
                   data: {
                     testCaseId: newCase.id,
-                    step: stepData.step,
+                    step: linkParameterReferences(
+                      stepData.step,
+                      parameterNames
+                    ),
                     // v3 rejects raw `null` for nullable Json columns on create.
-                    expectedResult: stepData.expectedResult ?? DbNull,
+                    expectedResult: stepData.expectedResult
+                      ? linkParameterReferences(
+                          stepData.expectedResult,
+                          parameterNames
+                        )
+                      : DbNull,
                     order: stepData.order,
                   },
                 });
@@ -1268,6 +1289,7 @@ const handlePOST = withAuditContext(async (request: NextRequest) => {
                         },
                       });
                     }
+                    runsWithNewCases.add(testRun.id);
                   } catch {
                     // Continue with other test runs even if one fails
                   }
@@ -1372,6 +1394,16 @@ const handlePOST = withAuditContext(async (request: NextRequest) => {
         }
 
         // Send completion (with advisory duplicate warnings)
+        for (const runId of runsWithNewCases) {
+          await generateRunIterations(
+            { id: runId, projectId: body.projectId },
+            { id: session.user.id },
+            { tenantId: getCurrentTenantId() }
+          ).catch((error) =>
+            console.error(`Iterations for run ${runId} failed:`, error)
+          );
+        }
+
         const completeData = {
           complete: true as const,
           importedCount,

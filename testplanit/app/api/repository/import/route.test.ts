@@ -85,6 +85,12 @@ vi.mock("~/services/repositoryCaseSync", () => ({
   syncRepositoryCaseToElasticsearch: vi.fn().mockResolvedValue(undefined),
 }));
 
+const generateRunIterations = vi.hoisted(() => vi.fn());
+vi.mock("~/lib/services/generateRunIterations", () => ({
+  generateRunIterations: async (...args: unknown[]) =>
+    generateRunIterations(...args),
+}));
+
 vi.mock("~/lib/services/auditLog", () => ({
   auditBulkCreate: vi.fn().mockResolvedValue(undefined),
 }));
@@ -1749,6 +1755,7 @@ describe("CSV Import API Route", () => {
         expect(mockEnhancedDb.testRunCases.deleteMany).not.toHaveBeenCalled();
         expect(mockEnhancedDb.testRunCases.update).not.toHaveBeenCalled();
         expect(mockEnhancedDb.testRunCases.create).not.toHaveBeenCalled();
+        expect(generateRunIterations).not.toHaveBeenCalled();
       });
 
       it("puts a case that was removed from the run back in its own row", async () => {
@@ -1763,6 +1770,11 @@ describe("CSV Import API Route", () => {
           data: { isDeleted: false },
         });
         expect(mockEnhancedDb.testRunCases.create).not.toHaveBeenCalled();
+        expect(generateRunIterations).toHaveBeenCalledTimes(1);
+        expect(generateRunIterations.mock.calls[0][0]).toEqual({
+          id: 1,
+          projectId: 1,
+        });
       });
     });
 

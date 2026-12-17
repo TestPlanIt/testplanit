@@ -1,3 +1,4 @@
+import { parameterReferenceText } from "~/lib/tiptap/parameterReferenceText";
 // TipTap-doc → GitHub-flavored markdown serializer for INT-05.
 //
 // Hand-rolled per W5 investigation (06-03-PLAN.md interfaces block):
@@ -151,6 +152,8 @@ function serializeInline(
       parts.push(serializeText(n, cellContext));
     } else if (n.type === "hardBreak") {
       parts.push(cellContext ? " " : "  \n");
+    } else if (n.type === "parameterMention") {
+      parts.push(parameterReferenceText(n) ?? "");
     } else {
       // Inline children should be text nodes or hardBreaks. Anything else
       // is a structural error.

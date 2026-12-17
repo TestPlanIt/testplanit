@@ -20,10 +20,12 @@ vi.mock("~/lib/api-token-auth", () => ({
 vi.mock("~/lib/services/projectPermissions", () => ({
   userCanAddEditArea: mocks.userCanAddEditArea,
 }));
+vi.mock("~/lib/db", () => ({
+  baseDb: { testRunCases: { findMany: mocks.runCasesFindMany } },
+}));
 vi.mock("~/lib/auth/utils", () => ({
   getEnhancedDb: vi.fn(async () => ({
     testRuns: { findFirst: mocks.runFindFirst },
-    testRunCases: { findMany: mocks.runCasesFindMany },
   })),
 }));
 vi.mock("~/lib/audit/auditedTransaction", () => ({
@@ -31,6 +33,7 @@ vi.mock("~/lib/audit/auditedTransaction", () => ({
 }));
 vi.mock("~/lib/services/iterationFanOut", () => ({
   materializeIterations: mocks.materializeIterations,
+  WITHOUT_ITERATIONS: { iterations: { none: {} } },
 }));
 vi.mock("~/lib/services/preflightCaseInputs", () => ({
   resolvePreflightCaseInputs: mocks.resolveInputs,
@@ -86,7 +89,8 @@ describe("POST /api/test-runs/[testRunId]/generate-iterations", () => {
     expect(mocks.runCasesFindMany.mock.calls[0][0].where).toEqual({
       testRunId: 42,
       isDeleted: false,
-      dataSetSnapshot: { is: null },
+      repositoryCase: { hasParameters: true, isDeleted: false },
+      iterations: { none: {} },
     });
   });
 

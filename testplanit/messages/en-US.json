@@ -7800,6 +7800,7 @@
       "templateMismatch": "Template Mismatch",
       "autoAssignTemplates": "Auto-assign missing templates to target project",
       "templatesMayNotDisplay": "Missing templates will not be available in the target project. Cases will be copied but fields from those templates may not display correctly.",
+      "parametersNotCopied": "{count, plural, one {# of the cases has parameters. Its steps are transferred, but its parameters and dataset are not.} other {# of the cases have parameters. Their steps are transferred, but their parameters and datasets are not.}}",
       "workflowFallback": "Some workflow states are not available in the target project. These cases will use the target project’s default state.",
       "default": "(default)",
       "conflicts": "Apply to all conflicts:",

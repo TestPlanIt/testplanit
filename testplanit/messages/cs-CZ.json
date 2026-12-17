@@ -7800,6 +7800,7 @@
       "templateMismatch": "Neshoda šablon",
       "autoAssignTemplates": "Automaticky přiřadit chybějící šablony k cílovému projektu",
       "templatesMayNotDisplay": "Chybějící šablony nebudou v cílovém projektu k dispozici. Případy budou zkopírovány, ale pole z těchto šablon se nemusí zobrazit správně.",
+      "parametersNotCopied": "{count, plural, one {# případu má parametry. Jeho kroky jsou přeneseny, ale jeho parametry a datová sada nejsou.} few {# případů mají parametry. Jejich kroky jsou přeneseny, ale jejich parametry a datové sady nejsou.} many {# případu má parametry. Jejich kroky jsou přeneseny, ale jejich parametry a datové sady nejsou.} other {# případů má parametry. Jejich kroky jsou přeneseny, ale jejich parametry a datové sady nejsou.}}",
       "workflowFallback": "Některé stavy pracovního postupu nejsou v cílovém projektu k dispozici. Tyto případy použijí výchozí stav cílového projektu.",
       "default": "(výchozí)",
       "conflicts": "Použít na všechny konflikty:",

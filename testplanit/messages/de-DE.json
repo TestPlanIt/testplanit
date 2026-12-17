@@ -7800,6 +7800,7 @@
       "templateMismatch": "Vorlagenkonflikt",
       "autoAssignTemplates": "Fehlende Vorlagen automatisch dem Zielprojekt zuweisen",
       "templatesMayNotDisplay": "Fehlende Vorlagen stehen im Zielprojekt nicht zur Verfügung. Fälle werden zwar kopiert, aber die Felder aus diesen Vorlagen werden möglicherweise nicht korrekt angezeigt.",
+      "parametersNotCopied": "{count, plural, one {# der Fälle hat Parameter. Seine Schritte werden übertragen, aber seine Parameter und der Datensatz werden nicht übertragen.} other {# der Fälle haben Parameter. Ihre Schritte werden übertragen, aber ihre Parameter und Datensätze werden nicht übertragen.}}",
       "workflowFallback": "Einige Workflow-Zustände sind im Zielprojekt nicht verfügbar. In diesen Fällen wird der Standardzustand des Zielprojekts verwendet.",
       "default": "(Standard)",
       "conflicts": "Gilt für alle Konflikte:",

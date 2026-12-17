@@ -129,6 +129,8 @@ async function handlePOST(request: Request) {
         workflowMappings: [],
         unmappedStates: [],
         collisions: [],
+        // The case itself is relocated, with everything that belongs to it.
+        parameterizedCaseCount: 0,
       };
       return NextResponse.json(response);
     }
@@ -146,6 +148,7 @@ async function handlePOST(request: Request) {
         source: true,
         templateId: true,
         stateId: true,
+        hasParameters: true,
       },
     });
 
@@ -333,6 +336,9 @@ async function handlePOST(request: Request) {
       workflowMappings,
       unmappedStates,
       collisions,
+      parameterizedCaseCount: sourceCases.filter(
+        (c: { hasParameters: boolean }) => c.hasParameters
+      ).length,
       targetRepositoryId,
       targetDefaultWorkflowStateId,
       targetTemplateId,

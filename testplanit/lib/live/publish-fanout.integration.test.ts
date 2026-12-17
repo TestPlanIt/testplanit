@@ -33,18 +33,12 @@ import { testRunChannel, testRunProjectChannel } from "./channels";
 const VALKEY_URL = process.env.TEST_VALKEY_URL ?? process.env.VALKEY_URL;
 const describeMaybe = VALKEY_URL ? describe : describe.skip;
 
-// Tenant must be set BEFORE publish.ts is imported because the mock
-// captures it via getCurrentTenantId().
+// The publisher takes it from INSTANCE_TENANT_ID, as a tenant's web app does.
 const TENANT_ID = `tenant-fanout-${randomUUID().slice(0, 8)}`;
 
-// Mock the publisher's two real-world dependencies with a real IORedis
-// client. The test fires the production publishTestRunWakeUp function;
+// Replace the publisher's connection with a real IORedis client of our own. The test fires the production publishTestRunWakeUp function;
 // the only thing diverging from prod is who owns the pub client.
 let publisher: IORedis;
-
-vi.mock("~/lib/multiTenantDb", () => ({
-  getCurrentTenantId: () => TENANT_ID,
-}));
 
 vi.mock("~/lib/valkey", () => ({
   get default() {
@@ -70,6 +64,7 @@ describeMaybe("publishTestRunWakeUp fan-out (real Valkey)", () => {
   const projectChannelKey = testRunProjectChannel(TENANT_ID, PROJECT_ID);
 
   beforeAll(async () => {
+    vi.stubEnv("INSTANCE_TENANT_ID", TENANT_ID);
     const opts = { maxRetriesPerRequest: null, enableReadyCheck: false };
     const url = VALKEY_URL!.replace(/^valkey:\/\//, "redis://");
     publisher = new IORedis(url, opts);
@@ -82,6 +77,7 @@ describeMaybe("publishTestRunWakeUp fan-out (real Valkey)", () => {
   });
 
   afterAll(async () => {
+    vi.unstubAllEnvs();
     for (const client of [publisher, runSub, projectSub]) {
       try {
         await client?.quit();

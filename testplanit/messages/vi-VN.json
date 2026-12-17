@@ -7800,6 +7800,7 @@
       "templateMismatch": "Mẫu không khớp",
       "autoAssignTemplates": "Tự động gán các mẫu bị thiếu cho dự án mục tiêu",
       "templatesMayNotDisplay": "Các mẫu bị thiếu sẽ không có sẵn trong dự án đích. Các trường hợp sẽ được sao chép nhưng các trường từ các mẫu đó có thể không hiển thị chính xác.",
+      "parametersNotCopied": "{count, plural, one {# trong các trường hợp có tham số. Các bước của nó được chuyển, nhưng các tham số và tập dữ liệu của nó không được chuyển.} other {# trong các trường hợp có tham số. Các bước của chúng được chuyển, nhưng các tham số và tập dữ liệu của chúng không được chuyển.}}",
       "workflowFallback": "Một số trạng thái quy trình làm việc không khả dụng trong dự án đích. Trong những trường hợp này, hệ thống sẽ sử dụng trạng thái mặc định của dự án đích.",
       "default": "(mặc định)",
       "conflicts": "Áp dụng cho mọi xung đột:",

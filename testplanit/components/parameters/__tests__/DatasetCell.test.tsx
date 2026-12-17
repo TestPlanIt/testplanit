@@ -168,10 +168,11 @@ describe("DatasetCell — read mode", () => {
     expect(onEdit).toHaveBeenCalled();
   });
 
-  it("Test 6: Sensitive parameter without permission renders masked + denied tooltip; no edit on click", () => {
+  it("Test 6: Sensitive parameter without permission is masked; a new value can be entered only where the grid can be edited", () => {
     const onEdit = vi.fn();
-    render(
+    const cell = (readOnly: boolean) => (
       <DatasetCell
+        readOnly={readOnly}
         rowId={1}
         columnId="param-5"
         value="[REDACTED]"
@@ -188,10 +189,14 @@ describe("DatasetCell — read mode", () => {
         onMoveDown={noop}
       />
     );
+    const { rerender } = render(cell(true));
     const masked = screen.getByTestId("dataset-cell-sensitive-masked");
     expect(masked).toHaveTextContent("••••••");
     fireEvent.click(masked);
     expect(onEdit).not.toHaveBeenCalled();
+    rerender(cell(false));
+    fireEvent.click(screen.getByTestId("dataset-cell-sensitive-masked"));
+    expect(onEdit).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId("tooltip-content")).toHaveTextContent(
       "You don't have permission to reveal sensitive values."
     );

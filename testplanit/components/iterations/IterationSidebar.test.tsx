@@ -89,6 +89,7 @@ describe("IterationSidebar", () => {
         projectId={1}
         isRunCompleted={false}
         canRecordResults
+        canResetResults
         onIterationMenuAction={vi.fn()}
         onBulkSkip={vi.fn()}
       />
@@ -116,6 +117,7 @@ describe("IterationSidebar", () => {
         projectId={1}
         isRunCompleted={false}
         canRecordResults
+        canResetResults
         onIterationMenuAction={vi.fn()}
         onBulkSkip={vi.fn()}
       />
@@ -137,6 +139,7 @@ describe("IterationSidebar", () => {
         projectId={1}
         isRunCompleted={false}
         canRecordResults
+        canResetResults
         onIterationMenuAction={vi.fn()}
         onBulkSkip={vi.fn()}
       />
@@ -158,6 +161,7 @@ describe("IterationSidebar", () => {
         projectId={1}
         isRunCompleted={false}
         canRecordResults
+        canResetResults
         onIterationMenuAction={vi.fn()}
         onBulkSkip={vi.fn()}
       />
@@ -191,6 +195,7 @@ describe("IterationSidebar", () => {
         projectId={1}
         isRunCompleted={false}
         canRecordResults
+        canResetResults
         onIterationMenuAction={vi.fn()}
         onBulkSkip={vi.fn()}
       />
@@ -225,6 +230,7 @@ describe("IterationSidebar", () => {
         projectId={1}
         isRunCompleted={false}
         canRecordResults
+        canResetResults
         onIterationMenuAction={vi.fn()}
         onBulkSkip={vi.fn()}
       />
@@ -249,6 +255,7 @@ describe("IterationSidebar", () => {
         projectId={1}
         isRunCompleted={false}
         canRecordResults
+        canResetResults
         onIterationMenuAction={vi.fn()}
         onBulkSkip={vi.fn()}
       />
@@ -280,6 +287,7 @@ describe("IterationSidebar", () => {
         projectId={1}
         isRunCompleted={false}
         canRecordResults
+        canResetResults
         onIterationMenuAction={vi.fn()}
         onBulkSkip={vi.fn()}
       />
@@ -303,6 +311,7 @@ describe("IterationSidebar", () => {
         projectId={1}
         isRunCompleted={false}
         canRecordResults={false}
+        canResetResults={false}
         onIterationMenuAction={vi.fn()}
         onBulkSkip={vi.fn()}
       />

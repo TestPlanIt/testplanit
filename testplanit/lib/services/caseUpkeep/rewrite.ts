@@ -1,3 +1,4 @@
+import { linkParameterReferences } from "~/lib/tiptap/parameterReferenceText";
 import { coerceCaseFieldValue } from "~/lib/services/caseFieldValueCoercion";
 import type { FieldMapping } from "~/lib/services/jira-panel-generation";
 import { convertStepToTipTap } from "~/lib/services/testCaseImport";
@@ -119,6 +120,16 @@ export async function rewriteCase(
   }
 
   if (!current.stepsFixed) {
+    // The model read references as `@name` and wrote them back as that.
+    const parameters = await tx.testCaseParameter.findMany({
+      where: { testCaseId: caseId, isDeleted: false },
+      select: { name: true },
+    });
+    const toStepDocument = (value: string) =>
+      linkParameterReferences(
+        convertStepToTipTap(value),
+        parameters.map((parameter: { name: string }) => parameter.name)
+      );
     const lastOrder = row.steps.reduce(
       (max: number, step: { order: number }) => Math.max(max, step.order),
       -1
@@ -129,8 +140,8 @@ export async function rewriteCase(
         await tx.steps.create({
           data: {
             testCaseId: caseId,
-            step: convertStepToTipTap(wanted.step),
-            expectedResult: convertStepToTipTap(wanted.expectedResult),
+            step: toStepDocument(wanted.step),
+            expectedResult: toStepDocument(wanted.expectedResult),
             order: lastOrder + 1 + index - row.steps.length,
           },
         });
@@ -140,8 +151,8 @@ export async function rewriteCase(
       await tx.steps.update({
         where: { id: existing.id },
         data: {
-          step: convertStepToTipTap(wanted.step),
-          expectedResult: convertStepToTipTap(wanted.expectedResult),
+          step: toStepDocument(wanted.step),
+          expectedResult: toStepDocument(wanted.expectedResult),
         },
       });
     }

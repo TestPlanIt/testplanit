@@ -36,6 +36,7 @@ function makeTx(
     row?: Record<string, unknown> | null;
     claimed?: number;
     shared?: boolean;
+    parameters?: { name: string }[];
   } = {}
 ) {
   const row =
@@ -67,6 +68,9 @@ function makeTx(
         }
       : opts.row;
   return {
+    testCaseParameter: {
+      findMany: vi.fn(async () => opts.parameters ?? []),
+    },
     repositoryCases: {
       findFirst: vi.fn().mockResolvedValue(row),
       updateMany: vi.fn().mockResolvedValue({ count: opts.claimed ?? 1 }),

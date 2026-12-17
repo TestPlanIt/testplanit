@@ -65,7 +65,8 @@ vi.mock("~/lib/services/projectPermissions", () => ({
   userCanAddEditArea: vi.fn(),
 }));
 
-vi.mock("~/lib/services/testCaseImport", () => ({
+vi.mock("~/lib/services/testCaseImport", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   persistGeneratedTestCases: vi.fn(),
 }));
 

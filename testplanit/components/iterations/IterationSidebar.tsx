@@ -36,6 +36,7 @@ export interface IterationSidebarProps {
   isRunCompleted: boolean;
   /** Add/Edit on Test Run Results; skip and reset record results. */
   canRecordResults: boolean;
+  canResetResults: boolean;
   onIterationMenuAction: (
     iterationId: number,
     action: IterationMenuAction
@@ -53,6 +54,7 @@ export function IterationSidebar({
   parametersSchema,
   isRunCompleted,
   canRecordResults,
+  canResetResults,
   onIterationMenuAction,
   onBulkSkip,
   initialGeneratingJob,
@@ -191,6 +193,7 @@ export function IterationSidebar({
                     isActive={iteration.rowIndex === activeRowIndex}
                     isSelected={isSelected(iteration.id)}
                     isRunCompleted={isRunCompleted}
+                    canResetResults={canResetResults}
                     canRecordResults={canRecordResults}
                     hasSelection={selectedIds.size > 0}
                     onActivate={() => setActiveRowIndex(iteration.rowIndex)}

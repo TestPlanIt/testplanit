@@ -7800,6 +7800,7 @@
       "templateMismatch": "Discrepancia en la plantilla",
       "autoAssignTemplates": "Asignar automáticamente las plantillas faltantes al proyecto de destino.",
       "templatesMayNotDisplay": "Las plantillas que falten no estarán disponibles en el proyecto de destino. Los casos se copiarán, pero es posible que los campos de esas plantillas no se muestren correctamente.",
+      "parametersNotCopied": "{count, plural, one {# de los casos tiene parámetros. Sus pasos se transfieren, pero sus parámetros y conjunto de datos no.} other {# de los casos tienen parámetros. Sus pasos se transfieren, pero sus parámetros y conjuntos de datos no.}}",
       "workflowFallback": "Algunos estados del flujo de trabajo no están disponibles en el proyecto de destino. En estos casos, se utilizará el estado predeterminado del proyecto de destino.",
       "default": "(por defecto)",
       "conflicts": "Aplicar a todos los conflictos:",

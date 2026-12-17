@@ -36,6 +36,8 @@ export interface IterationRowProps {
   isRunCompleted: boolean;
   /** Add/Edit on Test Run Results; skip and reset record results. */
   canRecordResults: boolean;
+  /** Resetting removes results, which takes Delete as well. */
+  canResetResults: boolean;
   /** Whether the bulk-selection band is open anywhere in the sidebar. */
   hasSelection: boolean;
   onActivate: () => void;
@@ -50,6 +52,7 @@ export function IterationRow({
   isSelected,
   isRunCompleted,
   canRecordResults,
+  canResetResults,
   hasSelection,
   onActivate,
   onToggleSelect,
@@ -196,7 +199,11 @@ export function IterationRow({
             <DropdownMenuContent align="end" data-testid="iteration-row-menu">
               <DropdownMenuItem
                 onSelect={() => onMenuAction("override")}
-                disabled={isRunCompleted}
+                disabled={
+                  isRunCompleted ||
+                  !canRecordResults ||
+                  iteration.status != null
+                }
                 data-testid="iteration-menu-override-values"
               >
                 <Pencil className="me-2 h-4 w-4" />
@@ -215,7 +222,7 @@ export function IterationRow({
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
                     onSelect={() => onMenuAction("reset")}
-                    disabled={isRunCompleted || !canRecordResults}
+                    disabled={isRunCompleted || !canResetResults}
                     className="text-destructive focus:text-destructive-text"
                     data-testid="iteration-menu-reset"
                   >

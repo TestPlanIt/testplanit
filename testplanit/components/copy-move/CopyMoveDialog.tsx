@@ -813,6 +813,19 @@ export function CopyMoveDialog({
                 </Alert>
               )}
 
+              {!!preflight?.parameterizedCaseCount && (
+                <Alert
+                  className="border-yellow-400 bg-yellow-50 dark:bg-yellow-950/20"
+                  data-testid="copy-move-parameters-warning"
+                >
+                  <AlertTitle>
+                    {t("parametersNotCopied", {
+                      count: preflight.parameterizedCaseCount,
+                    })}
+                  </AlertTitle>
+                </Alert>
+              )}
+
               {/* Workflow warnings */}
               {workflowFallbacks.length > 0 && (
                 <Alert className="border-yellow-400 bg-yellow-50 dark:bg-yellow-950/20">

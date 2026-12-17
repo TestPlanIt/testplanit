@@ -60,6 +60,7 @@ export function SharedDatasetMappingFields({
 }: SharedDatasetMappingFieldsProps) {
   const t = useTranslations("parameters");
   const tCommon = useTranslations("common");
+  const tMappings = useTranslations("importMappings");
   const autoMappedRef = useRef(false);
   const [showAll, setShowAll] = useState(false);
   // Per-row "expanded" override — once a user clicks "Change" on an
@@ -223,7 +224,9 @@ export function SharedDatasetMappingFields({
                       <div className="mt-1 flex items-start gap-1 text-xs text-destructive">
                         <AlertCircleIcon className="mt-0.5 h-3 w-3 shrink-0" />
                         <span>
-                          {t("mappingRequiredUnmapped", { name: column })}
+                          {tMappings("unavailableFields", {
+                            columns: mapping[column],
+                          })}
                         </span>
                       </div>
                     )}

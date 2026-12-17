@@ -84,6 +84,7 @@ export function IterationAwareTestRunCaseDetails({
   const { activeRowIndex, setActiveRowIndex } = useActiveIterationFromUrl();
   const { data: session } = useSession();
   const t = useTranslations("parameters");
+  const tCommon = useTranslations("common");
   const queryClient = useQueryClient();
 
   // Dialog state: Override (Task 12), BulkConfirm (Task 13).
@@ -223,10 +224,18 @@ export function IterationAwareTestRunCaseDetails({
     });
   }, [snapshot]);
 
+  // A link to an iteration that is not there opens the first one. Without any
+  // the case's own toolbar would show, which records on the case as a whole.
   const activeIteration = useMemo(
-    () => iterations.find((it) => it.rowIndex === activeRowIndex) ?? null,
+    () =>
+      iterations.find((it) => it.rowIndex === activeRowIndex) ??
+      iterations[0] ??
+      null,
     [iterations, activeRowIndex]
   );
+  const position = activeIteration ? iterations.indexOf(activeIteration) : -1;
+  const previousIteration = iterations[position - 1];
+  const nextIteration = position < 0 ? undefined : iterations[position + 1];
 
   const activeSnapshotRow = useMemo(
     () => (activeIteration ? snapshotRows[activeIteration.rowIndex] : null),
@@ -291,6 +300,8 @@ export function IterationAwareTestRunCaseDetails({
     "TestRunResults"
   );
   const canAddEditResults = testRunResultsPermissions?.canAddEdit ?? false;
+  const canResetResults =
+    canAddEditResults && (testRunResultsPermissions?.canDelete ?? false);
 
   /**
    * Iteration-aware advance after any result submission from the result
@@ -301,15 +312,13 @@ export function IterationAwareTestRunCaseDetails({
    * status dropdown) is a deliberate user action to record + move on, so
    * we don't gate on success-only.
    *
-   * Uses `totalIterations` (the schema counter on TestRunCases) rather than
-   * inspecting the local `iterations` array so the post-submit advance is
-   * not blocked by closure-stale data after `await invalidateQueries`.
+   * The iterations of a case do not change while results are recorded, so
+   * the list at hand says which one is next.
    */
   const handleAdvanceAfterResult = (_args: { wasSuccess: boolean }) => {
     if (!activeIteration) return;
-    const nextRowIndex = activeIteration.rowIndex + 1;
-    if (nextRowIndex < totalIterations) {
-      setActiveRowIndex(nextRowIndex);
+    if (nextIteration) {
+      setActiveRowIndex(nextIteration.rowIndex);
       return;
     }
     // Past the last iteration → fall through to the case-level "next case"
@@ -340,12 +349,17 @@ export function IterationAwareTestRunCaseDetails({
         body: JSON.stringify({ iterationId }),
       });
       if (!res.ok) {
-        toast.error(t("overrideError"));
+        const refusal = await res.json().catch(() => null);
+        toast.error(tCommon("errors.error"), {
+          description: refusal?.error ?? tCommon("errors.somethingWentWrong"),
+        });
         return;
       }
       await invalidateAfterResultSubmit(queryClient);
     } catch {
-      toast.error(t("overrideError"));
+      toast.error(tCommon("errors.error"), {
+        description: tCommon("errors.somethingWentWrong"),
+      });
     }
   };
 
@@ -403,6 +417,7 @@ export function IterationAwareTestRunCaseDetails({
         parametersSchema={parametersSchema}
         isRunCompleted={isRunCompleted}
         canRecordResults={canAddEditResults}
+        canResetResults={canResetResults}
         onIterationMenuAction={handleIterationMenuAction}
         onBulkSkip={handleBulkSkip}
       />
@@ -416,14 +431,15 @@ export function IterationAwareTestRunCaseDetails({
               hasResult={activeIteration.status != null}
               isRunCompleted={isRunCompleted}
               canRecordResults={canAddEditResults}
+              canResetResults={canResetResults}
               onPrevIteration={
-                activeIteration.rowIndex > 0
-                  ? () => setActiveRowIndex(activeIteration.rowIndex - 1)
+                previousIteration
+                  ? () => setActiveRowIndex(previousIteration.rowIndex)
                   : undefined
               }
               onNextIteration={
-                activeIteration.rowIndex < totalIterations - 1
-                  ? () => setActiveRowIndex(activeIteration.rowIndex + 1)
+                nextIteration
+                  ? () => setActiveRowIndex(nextIteration.rowIndex)
                   : undefined
               }
               onMenuAction={(action) =>
@@ -457,6 +473,7 @@ export function IterationAwareTestRunCaseDetails({
         <div className="min-h-0 flex-1 overflow-auto">
           <TestRunCaseDetails
             {...innerProps}
+            hasIterations
             stepParameters={stepParameters}
             activeIterationId={activeIteration?.id}
             activeIterationLabel={

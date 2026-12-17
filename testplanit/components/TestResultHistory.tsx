@@ -1,3 +1,5 @@
+import { useGenerateRunIterations } from "~/hooks/useGenerateRunIterations";
+import { addCasesToRun } from "~/lib/runs/addCasesToRun";
 import { useClientQueries } from "@zenstackhq/tanstack-query/react";
 import { schema } from "~/zenstack/schema";
 import {
@@ -306,6 +308,7 @@ const AddToTestRunDropdown = React.memo(function AddToTestRunDropdown({
 }) {
   const tCommon = useTranslations("common");
   const tRunComposition = useTranslations("runs.composition");
+  const tCases = useTranslations("repository.cases");
   const queryClient = useQueryClient();
   const { data: testRuns } = useClientQueries(schema).testRuns.useFindMany({
     where: {
@@ -336,8 +339,7 @@ const AddToTestRunDropdown = React.memo(function AddToTestRunDropdown({
     orderBy: { name: "asc" },
   });
 
-  const { mutateAsync: createTestRunCase } =
-    useClientQueries(schema).testRunCases.useCreate();
+  const generateRunIterations = useGenerateRunIterations();
 
   const handleAddToTestRun = async (testRunId: number, isLocked: boolean) => {
     // A composition-locked run's case set is frozen — the create would be
@@ -347,13 +349,14 @@ const AddToTestRunDropdown = React.memo(function AddToTestRunDropdown({
       return;
     }
     try {
-      // Just add the test case to the end
-      await createTestRunCase({
-        data: {
-          testRunId,
-          repositoryCaseId: caseId,
-          order: 999, // High number to ensure it's at the end
-        },
+      const { skipped } = await addCasesToRun(testRunId, [caseId]);
+      if (skipped > 0) {
+        toast.error(tCases("addToRunDraftBlocked"));
+        return;
+      }
+      await generateRunIterations({
+        id: testRunId,
+        name: testRuns?.find((run) => run.id === testRunId)?.name ?? "",
       });
 
       // Invalidate the queries to refresh the data

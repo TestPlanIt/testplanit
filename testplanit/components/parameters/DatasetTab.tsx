@@ -1,5 +1,6 @@
 "use client";
 
+import { REDACTION_SENTINEL } from "~/lib/services/parameterRedaction";
 import { useClientQueries } from "@zenstackhq/tanstack-query/react";
 import { schema } from "~/zenstack/schema";
 import { AssignSharedDatasetDialog } from "@/components/parameters/AssignSharedDatasetDialog";
@@ -239,6 +240,8 @@ interface EditCellState {
   columnId: string;
 }
 
+/** How many runs back the "Last result" column looks. */
+const RECENT_RUNS = 20;
 const DRAG_COLUMN_ID = "__drag";
 const SELECT_COLUMN_ID = "__select";
 const LABEL_COLUMN_ID = "__label";
@@ -334,20 +337,44 @@ export function DatasetTab({
     { enabled: caseHasRunHistory }
   );
 
-  // Build a map of rowIndex → most-recent iteration result. Query is ordered
-  // desc by completedAt, so the first occurrence of any rowIndex wins.
-  const lastResultByRowIndex = useMemo(() => {
+  // Which dataset row each iteration of the recent runs was made from. Its
+  // index says nothing about the row: rows are added, deleted and moved.
+  const { data: recentSnapshots } = useClientQueries(
+    schema
+  ).testRunCaseDataSetSnapshot.useFindMany(
+    {
+      where: {
+        testRunCase: { repositoryCaseId: caseId },
+        sourceVersionId: null,
+      },
+      select: { testRunCaseId: true, rowsJson: true },
+      orderBy: { id: "desc" },
+      take: RECENT_RUNS,
+    },
+    { enabled: caseHasRunHistory }
+  );
+
+  // The newest result of each dataset row: the query is ordered by completion.
+  const lastResultByRowId = useMemo(() => {
+    const sources = new Map(
+      (recentSnapshots ?? []).map((snapshot) => [
+        snapshot.testRunCaseId,
+        snapshot.rowsJson as { sourceRowId?: number }[] | null,
+      ])
+    );
     const map = new Map<number, LastResultEntry>();
     const list = (lastResultsRaw ?? []) as Array<{
       id: number;
+      testRunCaseId: number;
       rowIndex: number;
       status: LastResultEntry["status"] | null;
       testRunCase: { testRunId: number };
     }>;
     for (const it of list) {
       if (!it.status) continue;
-      if (map.has(it.rowIndex)) continue;
-      map.set(it.rowIndex, {
+      const rowId = sources.get(it.testRunCaseId)?.[it.rowIndex]?.sourceRowId;
+      if (rowId === undefined || map.has(rowId)) continue;
+      map.set(rowId, {
         iterationId: it.id,
         rowIndex: it.rowIndex,
         runId: it.testRunCase.testRunId,
@@ -355,7 +382,7 @@ export function DatasetTab({
       });
     }
     return map;
-  }, [lastResultsRaw]);
+  }, [lastResultsRaw, recentSnapshots]);
 
   const [dataset, setDataset] = useState<DatasetRecord | null>(null);
   const [isLoadingDataset, setIsLoadingDataset] = useState(true);
@@ -750,6 +777,16 @@ export function DatasetTab({
       paramName: string | null,
       rawValue: unknown
     ) => {
+      // The mask was shown and nothing entered in its place.
+      const shown = rows.find((r) => r.id === rowId);
+      if (
+        paramName !== null &&
+        shown?.valuesJson?.[paramName] === REDACTION_SENTINEL &&
+        (rawValue === undefined || rawValue === null || rawValue === "")
+      ) {
+        clearCellErrors();
+        return;
+      }
       let newValue = rawValue;
       const parameter =
         paramName === null
@@ -1216,7 +1253,7 @@ export function DatasetTab({
           }
         : () => {
             setEditCell({ rowId, columnId });
-            setDraftValue(currentValue);
+            setDraftValue(unmasked(currentValue));
           },
       onChange: (v: unknown) => setDraftValue(v),
       onCommit: () => {
@@ -1468,7 +1505,7 @@ export function DatasetTab({
         minSize: 128,
         header: () => t("datasetRowResultsHeader"),
         cell: ({ row }: { row: { original: DatasetRowRecord } }) => {
-          const entry = lastResultByRowIndex.get(row.original.rowIndex);
+          const entry = lastResultByRowId.get(row.original.id);
           if (!entry) {
             return (
               <span
@@ -1519,7 +1556,7 @@ export function DatasetTab({
     moveCell,
     moveDown,
     caseHasRunHistory,
-    lastResultByRowIndex,
+    lastResultByRowId,
     caseId,
     projectId,
     router,
@@ -2547,6 +2584,10 @@ export function DatasetTab({
   );
 }
 
+/** What an editor starts with: never the mask, which would be saved as text. */
+const unmasked = (value: unknown) =>
+  value === REDACTION_SENTINEL ? undefined : value;
+
 function seedValueFor(
   row: DatasetRowRecord,
   columnId: string,
@@ -2555,5 +2596,7 @@ function seedValueFor(
   if (columnId === LABEL_COLUMN_ID) return row.label ?? "";
   const p = parameters.find((pp) => `param-${pp.id}` === columnId);
   if (!p) return "";
-  return (row.valuesJson as Record<string, unknown> | null)?.[p.name] ?? "";
+  return unmasked(
+    (row.valuesJson as Record<string, unknown> | null)?.[p.name] ?? ""
+  );
 }

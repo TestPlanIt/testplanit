@@ -1,3 +1,4 @@
+import { moveRunInProgress } from "~/lib/services/runInProgress";
 import { ApplicationArea } from "~/zenstack/models";
 import { JsonNull } from "@zenstackhq/orm";
 import type { JsonValue } from "@zenstackhq/orm";
@@ -35,7 +36,6 @@ import {
   computeWorstOfStatus,
   type RollupStatus,
 } from "~/lib/services/iterationRollup";
-import { assertReviewGatePasses } from "~/lib/services/reviewGate";
 import { evaluateRunReadiness } from "~/lib/services/runReadyCheck";
 import {
   assertDependencyGateOpen,
@@ -54,7 +54,6 @@ import {
   isDependencyGateError,
   isNotFoundError,
   isReviewGateError,
-  ReviewGateError,
 } from "~/lib/utils/errors";
 import {
   createStepResults,
@@ -177,6 +176,7 @@ const handlePOST = withAuditContext(async (req: NextRequest) => {
       },
       select: {
         id: true,
+        totalIterations: true,
         assignedToId: true,
         repositoryCaseId: true,
         // Pre-write state: isSuccess so the handoff below fires only on a
@@ -244,6 +244,19 @@ const handlePOST = withAuditContext(async (req: NextRequest) => {
           code: "RUN_COMPLETED",
         },
         { status: 409 }
+      );
+    }
+
+    // A case with iterations takes its results on them; its own status is the
+    // roll-up of theirs.
+    if (input.iterationId === undefined && runCase.totalIterations > 0) {
+      return NextResponse.json(
+        {
+          error:
+            "This test case runs once per dataset row. Record the result on one of its iterations.",
+          code: "ITERATION_REQUIRED",
+        },
+        { status: 422 }
       );
     }
 
@@ -700,66 +713,12 @@ const handlePOST = withAuditContext(async (req: NextRequest) => {
       }
 
       if (input.inProgressStateId) {
-        const previousResult = await tx.testRunResults.findFirst({
-          where: {
-            testRunId: input.testRunId,
-            isDeleted: false,
-            id: {
-              not: createdResult.id,
-            },
-          },
-          select: {
-            id: true,
-          },
+        await moveRunInProgress(tx, {
+          testRunId: input.testRunId,
+          stateId: input.inProgressStateId,
+          newResultIds: [createdResult.id],
+          userAccess: user?.access,
         });
-
-        if (!previousResult) {
-          // Review & Approval preflight (Plan 01-04). The auto-flip to
-          // in-progress on first result submission is a stateId update
-          // path; the schema @@deny rule from Plan 01 covers it via the
-          // ZenStack runtime, but this route uses raw baseDb so we call
-          // the app preflight explicitly. System admins bypass the gate, so
-          // an admin's first result never stalls the auto-flip.
-          const gateApprovals = await assertReviewGatePasses(
-            tx,
-            "RUN",
-            input.testRunId,
-            input.inProgressStateId,
-            user?.access
-          );
-
-          await tx.testRuns.update({
-            where: {
-              id: input.testRunId,
-            },
-            data: {
-              stateId: input.inProgressStateId,
-            },
-          });
-
-          // Stamp consumedAt on every approval the gate consumed. Strict
-          // transitive gates can return multiple ids when one transition
-          // crosses several gated states; a short stamp count means another
-          // caller raced us — surface as REVIEW_REQUIRED so the whole
-          // transaction rolls back.
-          if (gateApprovals && gateApprovals.approvedRequestIds.length > 0) {
-            const stamp = await tx.reviewRequest.updateMany({
-              where: {
-                id: { in: gateApprovals.approvedRequestIds },
-                consumedAt: null,
-              },
-              data: { consumedAt: new Date() },
-            });
-            if (stamp.count !== gateApprovals.approvedRequestIds.length) {
-              throw new ReviewGateError(
-                "REVIEW_REQUIRED",
-                "RUN",
-                input.testRunId,
-                input.inProgressStateId
-              );
-            }
-          }
-        }
       }
 
       // Handoff: when this result moves the case from not-passed to passed,

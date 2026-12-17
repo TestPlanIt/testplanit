@@ -1,3 +1,4 @@
+import { linkParameterReferences } from "~/lib/tiptap/parameterReferenceText";
 import { issueInProjectWhere } from "~/lib/issues/projectMembershipWhere";
 import type { TxClient } from "~/lib/zenstack";
 import {
@@ -79,7 +80,7 @@ const FieldMappingSchema = z.object({
 // at the boundary so the modal can author a fully parameterized case in a
 // single round-trip instead of "create case → open Configure Parameters sheet
 // → save params → save dataset".
-const InlineParameterSchema = z.object({
+export const InlineParameterSchema = z.object({
   name: z.string().trim().min(1).max(64),
   type: z.enum(ParameterType),
   required: z.boolean().optional(),
@@ -88,7 +89,7 @@ const InlineParameterSchema = z.object({
   allowedValuesJson: z.any().optional(),
 });
 
-const InlineDatasetRowSchema = z.object({
+export const InlineDatasetRowSchema = z.object({
   rowIndex: z.number().int().nonnegative(),
   label: z.string().optional(),
   values: z.record(z.string(), z.any()),
@@ -940,10 +941,18 @@ export async function persistGeneratedTestCases(
 
           // 6. Batch create steps
           if (testCase.steps && testCase.steps.length > 0) {
+            const parameterNames = (testCase.parameters ?? []).map(
+              (parameter) => parameter.name
+            );
+            const toStepDocument = (value: unknown) =>
+              linkParameterReferences(
+                convertStepToTipTap(value),
+                parameterNames
+              );
             const stepData = testCase.steps.map((step, stepIndex) => ({
               testCaseId: newCase.id,
-              step: convertStepToTipTap(step.step),
-              expectedResult: convertStepToTipTap(step.expectedResult),
+              step: toStepDocument(step.step),
+              expectedResult: toStepDocument(step.expectedResult),
               order: stepIndex,
               sharedStepGroupId: step.sharedStepGroupId ?? null,
             }));
