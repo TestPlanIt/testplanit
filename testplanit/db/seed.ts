@@ -14,6 +14,7 @@ import {
   SYSTEM_AUTOMATION_USER_EMAIL,
   SYSTEM_AUTOMATION_USER_ID,
 } from "../lib/automationUser";
+import { moveCounterPast } from "./moveCounterPast";
 import { seedDemoProject } from "./seedDemoProject";
 import { seedFieldIcons } from "./seedFieldIcons";
 import { seedDefaultPromptConfig } from "./seedPromptConfig";
@@ -1506,6 +1507,9 @@ async function seedWorkflows() {
       });
     }
   }
+
+  // A workflow that an admin adds takes the next position.
+  await moveCounterPast(db, "Workflows", "order");
 }
 
 async function assignWorkflowsToAllProjects() {
@@ -1598,6 +1602,7 @@ async function seedMilestoneTypes() {
   );
 
   await Promise.all(milestoneTypePromises);
+  await moveCounterPast(db, "MilestoneTypes", "id");
 }
 
 // --- Failure classifications (failure triage catalogue) ---
