@@ -1314,8 +1314,8 @@ export const sideEffectsPlugin = definePlugin(schema, {
             // Hard deletes arrive with neither `after` nor a before-image
             // (TestRunCases is deliberately not in BEFORE_IMAGE_MODELS — a
             // before-load on the hottest table in the app is not worth it).
-            // The only hard-delete callers re-create the row immediately
-            // afterwards, which re-enqueues.
+            // Nothing is enqueued for them: taking a case out of a run is an
+            // `isDeleted` update.
             const runIds = new Set<number>();
             for (const row of after) {
               if (typeof row?.testRunId === "number") runIds.add(row.testRunId);

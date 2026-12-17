@@ -1213,13 +1213,28 @@ const handlePOST = withAuditContext(async (request: NextRequest) => {
             if (caseData.testRuns) {
               const testRunNames = parseTestRuns(caseData.testRuns);
 
-              if (isUpdate) {
-                await enhancedDb.testRunCases.deleteMany({
-                  where: { repositoryCaseId: newCase.id },
-                });
-              }
-
+              // The column only ever ADDS the case to runs. Clearing the
+              // existing rows first would take their results, iterations and
+              // dataset snapshots with them (`onDelete: Cascade`), in every
+              // run of the project.
               for (const testRunName of testRunNames) {
+                // Runs of one configuration group share a name, and the file
+                // holds nothing else: being in any of them is being in the
+                // named run.
+                const alreadyInRun = await enhancedDb.testRunCases.findFirst({
+                  where: {
+                    repositoryCaseId: newCase.id,
+                    isDeleted: false,
+                    testRun: {
+                      name: testRunName,
+                      projectId: body.projectId,
+                      isDeleted: false,
+                    },
+                  },
+                  select: { id: true },
+                });
+                if (alreadyInRun) continue;
+
                 const testRun = await enhancedDb.testRuns.findFirst({
                   where: {
                     name: testRunName,
@@ -1230,13 +1245,29 @@ const handlePOST = withAuditContext(async (request: NextRequest) => {
 
                 if (testRun) {
                   try {
-                    await enhancedDb.testRunCases.create({
-                      data: {
+                    // A case that was removed from the run still has its row
+                    // there, and the run takes no second one.
+                    const removed = await enhancedDb.testRunCases.findFirst({
+                      where: {
                         testRunId: testRun.id,
                         repositoryCaseId: newCase.id,
-                        order: 0,
                       },
+                      select: { id: true },
                     });
+                    if (removed) {
+                      await enhancedDb.testRunCases.update({
+                        where: { id: removed.id },
+                        data: { isDeleted: false },
+                      });
+                    } else {
+                      await enhancedDb.testRunCases.create({
+                        data: {
+                          testRunId: testRun.id,
+                          repositoryCaseId: newCase.id,
+                          order: 0,
+                        },
+                      });
+                    }
                   } catch {
                     // Continue with other test runs even if one fails
                   }

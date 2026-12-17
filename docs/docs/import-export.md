@@ -254,6 +254,7 @@ row and test case they came from. The test cases still import.
 - **Tags**: Comma-separated values are split into individual tags; existing tags are reused, new ones are created
 - **Auto-matching**: Column names are automatically matched to similar field names; you can override any auto-match
 - **ID column**: If you map an `ID` column and a value matches a test case in the project you are importing into, that case is updated in place. Every other row creates a new case, and the new case gets the next available ID, not the ID from the file. IDs exported from another tool, another project, or another TestPlanIt instance are therefore not kept.
+- **Test Runs**: Comma-separated test run names. The test case is added to each named run it is not already in. Updating a test case never removes it from a run, and the results it has there are kept. Names that match no run in the project are skipped, and so are completed runs and runs whose test cases are locked.
 
 #### Saved Column Mappings
 
