@@ -98,12 +98,11 @@ import {
 function resetMocks() {
   vi.clearAllMocks();
 
-  // Default: survivor is in runs [10, 20]; victim is in runs [20, 30]
-  // Run 20 is the conflict
-  mockTx.testRunCases.findMany.mockResolvedValue([
-    { testRunId: 10 },
-    { testRunId: 20 },
-  ]);
+  // Default: both cases are in run 20, where the victim has a result
+  mockTx.testRunCases.findMany
+    .mockReset()
+    .mockResolvedValueOnce([{ id: 200, testRunId: 20, isDeleted: false }])
+    .mockResolvedValue([]);
   mockTx.testRunCases.deleteMany.mockResolvedValue({ count: 1 });
   mockTx.testRunCases.updateMany.mockResolvedValue({ count: 1 });
 
@@ -260,40 +259,32 @@ describe("mergeService", () => {
   });
 
   // ----------------------------------------------------------------
-  // 2. TestRunCases conflict handling
+  // 2. Runs. What happens to the rows is proven against a database in
+  //    __tests__/integration/duplicate-merge-runs.integration.test.ts
   // ----------------------------------------------------------------
-  describe("mergeCases - TestRunCases conflict", () => {
-    it("deletes conflicting victim rows before rerouting", async () => {
-      // Survivor is in run 10 and 20. Victim will have both conflict (20) and non-conflict (30).
-      // findMany for survivorId=1 returns [10, 20] (set up in resetMocks)
-      await mergeCases(1, 2, "user-123");
-
-      // deleteMany should be called with the conflict run IDs
-      expect(mockTx.testRunCases.deleteMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: expect.objectContaining({
-            repositoryCaseId: 2,
-            testRunId: { in: expect.arrayContaining([10, 20]) },
-          }),
-        })
-      );
-    });
-
-    it("reroutes non-conflicting TestRunCases to survivorId after delete", async () => {
-      await mergeCases(1, 2, "user-123");
-      expect(mockTx.testRunCases.updateMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: { repositoryCaseId: 2 },
-          data: { repositoryCaseId: 1 },
-        })
-      );
-    });
-
-    it("skips deleteMany when survivor has no test runs", async () => {
-      // Survivor has no runs → no conflicts possible
-      mockTx.testRunCases.findMany.mockResolvedValue([]);
+  describe("mergeCases - test runs", () => {
+    it("never deletes a run case, which would take its results with it", async () => {
       await mergeCases(1, 2, "user-123");
       expect(mockTx.testRunCases.deleteMany).not.toHaveBeenCalled();
+    });
+
+    it("reroutes the runs that do not have the survivor", async () => {
+      await mergeCases(1, 2, "user-123");
+      expect(mockTx.testRunCases.updateMany).toHaveBeenCalledWith({
+        where: { repositoryCaseId: 2, testRunId: { notIn: [20] } },
+        data: { repositoryCaseId: 1 },
+      });
+    });
+
+    it("leaves automated results in a shared run with the victim", async () => {
+      await mergeCases(1, 2, "user-123");
+      expect(mockTx.jUnitTestResult.updateMany).toHaveBeenCalledWith({
+        where: {
+          repositoryCaseId: 2,
+          testSuite: { testRunId: { notIn: [20] } },
+        },
+        data: { repositoryCaseId: 1 },
+      });
     });
   });
 
