@@ -228,4 +228,83 @@ test.describe("Duplicate Scan Workflow", () => {
       await expect(toast).toBeVisible({ timeout: 10000 });
     });
   });
+
+  test("Keeping the primary case keeps the results of the other one in its run", async ({
+    api,
+    page,
+  }) => {
+    const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const projectId = await api.createProject(
+      `E2E Duplicates Project ${suffix}`
+    );
+    const folderId = await api.createFolder(projectId, "Merge");
+    const primaryId = await api.createTestCase(
+      projectId,
+      folderId,
+      "Primary case"
+    );
+    const otherId = await api.createTestCase(projectId, folderId, "Other case");
+    const runId = await api.createTestRun(projectId, `Shared run ${suffix}`);
+    await api.addTestCaseToTestRun(runId, primaryId, { order: 1 });
+    const otherRunCaseId = await api.addTestCaseToTestRun(runId, otherId, {
+      order: 2,
+    });
+    const failedId = await api.getStatusId("failed");
+    const failedName = (
+      await (
+        await page.request.get(
+          `/api/model/status/findUnique?q=${encodeURIComponent(JSON.stringify({ where: { id: failedId } }))}`
+        )
+      ).json()
+    ).data.name as string;
+    await api.createTestResult(runId, otherRunCaseId, failedId, {
+      notes: "Found a problem",
+    });
+    await api.setTestRunCaseStatus(otherRunCaseId, failedId);
+    await api.createDuplicateScanResult(projectId, primaryId, otherId, 0.9, [
+      "name",
+    ]);
+
+    await test.step("Merge the pair into the primary case", async () => {
+      await page.goto(`/en-US/projects/repository/${projectId}/duplicates`);
+      await page.locator('[data-testid^="case-row-"]').first().click();
+      const dialog = page.getByTestId("comparison-dialog");
+      await expect(dialog).toBeVisible();
+      await dialog.getByText("Primary case", { exact: true }).first().click();
+      await page.getByTestId("merge-button").click();
+      await expect(dialog).not.toBeVisible();
+    });
+
+    await test.step("The result is still recorded, and counted in the run", async () => {
+      expect(await api.getTestRunResults(runId)).toHaveLength(1);
+      const response = await page.request.get(
+        `/api/test-runs/${runId}/summary`
+      );
+      const { totalCases, statusCounts } = await response.json();
+      expect(totalCases).toBe(2);
+      expect(
+        statusCounts.find(
+          (entry: { statusId: number | null }) => entry.statusId === failedId
+        )?.count
+      ).toBe(1);
+    });
+
+    await test.step("The run lists the primary case", async () => {
+      await page.goto(`/en-US/projects/runs/${projectId}/${runId}`);
+      await expect(page.getByTestId(`case-row-${primaryId}`)).toBeVisible();
+      await expect(page.getByTestId(`case-row-${otherId}`)).toHaveCount(0);
+    });
+
+    await test.step("Restoring the other case brings it back with its status", async () => {
+      const response = await page.request.patch(
+        "/api/model/repositoryCases/update",
+        { data: { where: { id: otherId }, data: { isDeleted: false } } }
+      );
+      expect(response.ok()).toBe(true);
+      await page.reload();
+      const otherRow = page.getByTestId(`case-row-${otherId}`);
+      await expect(otherRow).toBeVisible();
+      await expect(otherRow).toContainText(failedName);
+    });
+  });
 });

@@ -15,6 +15,12 @@ import { LinkType } from "~/zenstack/models";
 import { getCurrentTenantId } from "~/lib/multiTenantDb";
 import { rawDb } from "~/lib/rawDb";
 import { withAuditGuc, buildGucPayload } from "~/lib/audit/gucContext";
+import {
+  prepareRunCaseRestore,
+  type RunCaseRestoreClient,
+} from "~/lib/runCaseRestoreReset";
+import { refreshIterations } from "~/lib/services/iterationFanOut";
+import type { TxClient } from "~/lib/zenstack";
 import { syncRepositoryCaseToElasticsearch } from "~/services/repositoryCaseSync";
 
 // ---------------------------------------------------------------------------
@@ -31,6 +37,79 @@ export interface MergeResult {
     /** Victim RepositoryCaseVersions re-parented to survivor */
     versionsReparented: number;
   };
+}
+
+/**
+ * Settles the runs that have a row for both cases, removed ones included, and
+ * returns their ids.
+ *
+ * The victim's row stays in the run, as the row of any deleted case does. Only
+ * in a run that is still being worked on, a row with nothing recorded is
+ * removed: the survivor is there to be executed. When the survivor had been
+ * removed from that run, it is put back in the victim's place.
+ */
+async function settleSharedRuns(
+  tx: TxClient,
+  survivorId: number,
+  victimId: number
+): Promise<number[]> {
+  const survivorRows = await tx.testRunCases.findMany({
+    where: {
+      repositoryCaseId: survivorId,
+      testRun: { testCases: { some: { repositoryCaseId: victimId } } },
+    },
+    select: { id: true, testRunId: true, isDeleted: true },
+  });
+  const sharedRunIds = survivorRows.map((row) => row.testRunId);
+  if (sharedRunIds.length === 0) return [];
+
+  const unexecuted = await tx.testRunCases.findMany({
+    where: {
+      repositoryCaseId: victimId,
+      testRunId: { in: sharedRunIds },
+      isDeleted: false,
+      statusId: null,
+      results: { none: {} },
+      testRun: {
+        isCompleted: false,
+        compositionLockedAt: null,
+        junitTestSuites: {
+          none: { results: { some: { repositoryCaseId: victimId } } },
+        },
+      },
+    },
+    select: { id: true, testRunId: true, order: true, assignedToId: true },
+  });
+  if (unexecuted.length === 0) return sharedRunIds;
+
+  await tx.testRunCases.updateMany({
+    where: { id: { in: unexecuted.map((row) => row.id) } },
+    data: { isDeleted: true },
+  });
+
+  const removedSurvivors = new Map(
+    survivorRows
+      .filter((row) => row.isDeleted)
+      .map((row) => [row.testRunId, row.id])
+  );
+  for (const { testRunId, order, assignedToId } of unexecuted) {
+    const id = removedSurvivors.get(testRunId);
+    if (id === undefined) continue;
+    const restore = {
+      where: { id },
+      data: { isDeleted: false, order, assignedToId },
+    };
+    const restoreIterations = await prepareRunCaseRestore(
+      "TestRunCases",
+      "update",
+      restore,
+      tx as unknown as RunCaseRestoreClient
+    );
+    await tx.testRunCases.update(restore);
+    await restoreIterations?.();
+    await refreshIterations(testRunId, [id], tx);
+  }
+  return sharedRunIds;
 }
 
 // ---------------------------------------------------------------------------
@@ -53,34 +132,20 @@ export async function mergeCases(
     buildGucPayload(userId),
     async (tx) => {
       // -----------------------------------------------------------------------
-      // Step 1: Find conflicting TestRunCases rows
-      // (same testRunId on both survivor and victim)
+      // Step 1: Runs that have both cases. The victim's row stays there: it can
+      // not be rerouted, as a run has one row per case, and deleting it would
+      // take its results and iterations with it.
       // -----------------------------------------------------------------------
-      const survivorRuns = await tx.testRunCases.findMany({
-        where: { repositoryCaseId: survivorId, isDeleted: false },
-        select: { testRunId: true },
-      });
-      const conflictRunIds = survivorRuns.map(
-        (r: { testRunId: number }) => r.testRunId
-      );
+      const sharedRunIds = await settleSharedRuns(tx, survivorId, victimId);
 
       // -----------------------------------------------------------------------
-      // Step 2: Delete conflicting victim rows (keep survivor's existing result)
-      // -----------------------------------------------------------------------
-      if (conflictRunIds.length > 0) {
-        await tx.testRunCases.deleteMany({
-          where: {
-            repositoryCaseId: victimId,
-            testRunId: { in: conflictRunIds },
-          },
-        });
-      }
-
-      // -----------------------------------------------------------------------
-      // Step 3: Reroute remaining non-conflicting TestRunCases to survivor
+      // Step 2: Reroute the victim's other runs to survivor
       // -----------------------------------------------------------------------
       const { count: runsTransferred } = await tx.testRunCases.updateMany({
-        where: { repositoryCaseId: victimId },
+        where: {
+          repositoryCaseId: victimId,
+          testRunId: { notIn: sharedRunIds },
+        },
         data: { repositoryCaseId: survivorId },
       });
 
@@ -91,9 +156,15 @@ export async function mergeCases(
 
       // -----------------------------------------------------------------------
       // Step 5: Reroute result field values (test run result data, not case fields)
+      // Those of a result that stays with the victim stay with it.
       // -----------------------------------------------------------------------
       await tx.resultFieldValues.updateMany({
-        where: { testCaseId: victimId },
+        where: {
+          testCaseId: victimId,
+          NOT: {
+            testRunResults: { testRunCase: { repositoryCaseId: victimId } },
+          },
+        },
         data: { testCaseId: survivorId },
       });
       await tx.attachments.updateMany({
@@ -138,10 +209,14 @@ export async function mergeCases(
       });
 
       // -----------------------------------------------------------------------
-      // Step 10: JUnit records
+      // Step 10: JUnit records. A result counts for the run case of its
+      // repository case, so it stays with the victim where its row does.
       // -----------------------------------------------------------------------
       await tx.jUnitTestResult.updateMany({
-        where: { repositoryCaseId: victimId },
+        where: {
+          repositoryCaseId: victimId,
+          testSuite: { testRunId: { notIn: sharedRunIds } },
+        },
         data: { repositoryCaseId: survivorId },
       });
       await tx.jUnitProperty.updateMany({
