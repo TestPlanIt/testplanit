@@ -6,8 +6,8 @@
 // mask, the matrix, webhooks, audit entries, issue bodies and the lease API.
 //
 // A name is sensitive for a DATASET when the test case that owns the dataset
-// flags that parameter, or when the dataset's newest version flags that
-// column.
+// flags that parameter, or when the newest version of the dataset that has the
+// column flags it.
 //
 // A name is sensitive for a RUN CASE when any of these says so:
 //   - the snapshot taken when the run was created (its `parametersJson`);
@@ -50,7 +50,11 @@ export function sensitiveNames(parametersJson: unknown): string[] {
     .map((entry) => String((entry as Row).name));
 }
 
-/** The sensitive parameters of each test case, as they are now. */
+/**
+ * The sensitive parameters of each test case, as they are now. Deleted ones
+ * count: their values are still in the dataset rows, for when the parameter is
+ * restored. No other parameter of the case can have the name meanwhile.
+ */
 export async function sensitiveParametersByCase(
   db: Pick<SensitiveColumnsReader, "testCaseParameter">,
   caseIds: number[]
@@ -58,7 +62,7 @@ export async function sensitiveParametersByCase(
   const byCase = new Map<number, string[]>();
   if (caseIds.length === 0) return byCase;
   const parameters = await db.testCaseParameter.findMany({
-    where: { testCaseId: { in: caseIds }, sensitive: true, isDeleted: false },
+    where: { testCaseId: { in: caseIds }, sensitive: true },
     select: { testCaseId: true, name: true },
   });
   for (const parameter of parameters) {
@@ -71,8 +75,9 @@ export async function sensitiveParametersByCase(
 
 /**
  * The sensitive columns of each dataset: the sensitive parameters of the test
- * case that owns it, and the columns its newest version flags. Every dataset
- * asked for has an entry, empty when nothing is flagged.
+ * case that owns it, and the columns flagged by the newest version that has
+ * them. A column deleted since keeps its flag, as rows may still hold its
+ * values. Every dataset asked for has an entry, empty when nothing is flagged.
  */
 export async function sensitiveColumnsByDataSet(
   db: Pick<
@@ -104,14 +109,22 @@ export async function sensitiveColumnsByDataSet(
       new Set(byCase.get(dataSet.ownerCaseId as number) ?? [])
     );
   }
-  // Ascending order: the newest version of each dataset is applied last.
-  const newest = new Map<number, unknown>();
+  // Ascending order: the newest version that has a column is applied last.
+  const flags = new Map<number, Map<string, boolean>>();
   for (const version of versions) {
-    newest.set(version.dataSetId as number, version.parametersJson);
+    const dataSetId = version.dataSetId as number;
+    const byName = flags.get(dataSetId) ?? new Map<string, boolean>();
+    flags.set(dataSetId, byName);
+    if (!Array.isArray(version.parametersJson)) continue;
+    for (const column of version.parametersJson) {
+      if (isRow(column) && column.name != null) {
+        byName.set(String(column.name), column.sensitive === true);
+      }
+    }
   }
-  for (const [dataSetId, parametersJson] of newest) {
+  for (const [dataSetId, byName] of flags) {
     const names = byDataSet.get(dataSetId) ?? new Set<string>();
-    for (const name of sensitiveNames(parametersJson)) names.add(name);
+    for (const [name, sensitive] of byName) if (sensitive) names.add(name);
     byDataSet.set(dataSetId, names);
   }
   return byDataSet;

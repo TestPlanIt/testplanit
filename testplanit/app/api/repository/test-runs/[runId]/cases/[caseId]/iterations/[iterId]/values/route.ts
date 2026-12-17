@@ -17,6 +17,7 @@ import {
   type OverrideParameterSchemaEntry,
 } from "~/lib/schemas/iterationOverrideSchema";
 import { captureAuditEvent } from "~/lib/services/auditLog";
+import { userCanMutateResults } from "~/lib/services/resultGuards";
 import {
   redactValues,
   withoutMaskedValues,
@@ -175,11 +176,17 @@ const handlePATCH = withAuditContext(
           id: true,
           rowIndex: true,
           valuesJson: true,
+          statusId: true,
           dataSetSnapshotId: true,
           testRunCase: {
             select: {
+              assignedToId: true,
               testRun: {
-                select: { projectId: true, isCompleted: true },
+                select: {
+                  projectId: true,
+                  createdById: true,
+                  isCompleted: true,
+                },
               },
             },
           },
@@ -187,6 +194,21 @@ const handlePATCH = withAuditContext(
       });
       if (!iteration) {
         return NextResponse.json({ error: "Not found" }, { status: 404 });
+      }
+
+      // The values decide what a result stands for, so changing them takes
+      // what recording one takes.
+      const { testRun, assignedToId } = iteration.testRunCase;
+      if (
+        !(await userCanMutateResults(session.user.id, testRun.projectId, {
+          testRunCreatedById: testRun.createdById,
+          assignedToId,
+        }))
+      ) {
+        return NextResponse.json(
+          { error: "Permission denied", code: "PERMISSION_DENIED" },
+          { status: 403 }
+        );
       }
 
       // A completed run is frozen: the values a row was executed with are
@@ -197,6 +219,19 @@ const handlePATCH = withAuditContext(
           {
             error: "This test run is completed and can no longer be modified",
             code: "RUN_COMPLETED",
+          },
+          { status: 409 }
+        );
+      }
+
+      // The same goes for a row that has a result: its history shows these
+      // values as the ones the result was recorded with.
+      if (iteration.statusId !== null) {
+        return NextResponse.json(
+          {
+            error:
+              "This iteration has a result. Reset the result before overriding its values.",
+            code: "ITERATION_HAS_RESULT",
           },
           { status: 409 }
         );

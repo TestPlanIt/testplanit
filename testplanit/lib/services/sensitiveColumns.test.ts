@@ -91,10 +91,19 @@ describe("sensitiveColumnsByDataSet", () => {
           { id: 2, ownerCaseId: null },
         ],
         versions: [
-          { dataSetId: 2, parametersJson: [{ name: "old", sensitive: true }] },
           {
             dataSetId: 2,
-            parametersJson: [{ name: "token", sensitive: true }],
+            parametersJson: [
+              { name: "deleted", sensitive: true },
+              { name: "opened", sensitive: true },
+            ],
+          },
+          {
+            dataSetId: 2,
+            parametersJson: [
+              { name: "token", sensitive: true },
+              { name: "opened", sensitive: false },
+            ],
           },
         ],
         parameters: [{ testCaseId: 10, name: "password" }],
@@ -103,8 +112,9 @@ describe("sensitiveColumnsByDataSet", () => {
     );
 
     expect(result.get(1)).toEqual(new Set(["password"]));
-    // Only the newest version's flags count for the dataset as it is now.
-    expect(result.get(2)).toEqual(new Set(["token"]));
+    // The newest version that has a column decides: a deleted one keeps its
+    // flag, one that is no longer flagged does not.
+    expect(result.get(2)).toEqual(new Set(["deleted", "token"]));
   });
 
   it("asks nothing for an empty list", async () => {
