@@ -1,3 +1,14 @@
+## [1.3.0-beta.59](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.58...v1.3.0-beta.59) (2026-12-17)
+
+### Bug Fixes
+
+* **import:** keep test run results when an import updates a case ([88bd156](https://github.com/TestPlanIt/testplanit/commit/88bd156b62a8ed46d8ae22ad455ed9815511b6da))
+* **parameters:** apply masking and result permissions consistently ([7ff319b](https://github.com/TestPlanIt/testplanit/commit/7ff319b7b11d112ed7cc385e8e7964d40a185785))
+* **parameters:** keep parameters and dataset rows in runs, imports and generated cases ([18fc328](https://github.com/TestPlanIt/testplanit/commit/18fc32818b97d7f9ea9b406ecb4eb2458d16e9a9))
+* **parameters:** keep what is edited in a shared dataset, and use its rows in runs ([2776c89](https://github.com/TestPlanIt/testplanit/commit/2776c894fbf911238a817a1411513050431b3dbf))
+* **parameters:** save what is entered in a dataset and in parameter settings ([#905](https://github.com/TestPlanIt/testplanit/issues/905), [#906](https://github.com/TestPlanIt/testplanit/issues/906)) ([8648e79](https://github.com/TestPlanIt/testplanit/commit/8648e7904d68f08cff37810a3a05a3b402859259))
+* **seed:** number new milestone types and workflow states after the seeded ones ([73dc3e6](https://github.com/TestPlanIt/testplanit/commit/73dc3e6f75ca6d6dab087809ff3f9a175260b2fd))
+
 ## [1.3.0-beta.58](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.57...v1.3.0-beta.58) (2026-12-16)
 
 ### Bug Fixes
