@@ -5,9 +5,11 @@ import { ZodError } from "zod/v4";
 import { auditedEnhancedTransaction } from "~/lib/audit/auditedTransaction";
 import { parameterUpdateSchema } from "~/lib/schemas/parameterSchema";
 import {
+  ParameterNameInUseError,
   softDeleteParameterInTransaction,
   updateParameterInTransaction,
 } from "~/lib/services/parameterMutations";
+import { isAccessPolicyError, isNotFoundError } from "~/lib/utils/errors";
 import { authOptions } from "~/server/auth";
 import { withRequestRouting } from "~/lib/db/requestRouting";
 
@@ -55,6 +57,21 @@ async function handlePATCH(
         { status: 400 }
       );
     }
+    if (err instanceof ParameterNameInUseError) {
+      return NextResponse.json(
+        { error: err.message, code: "NAME_IN_USE" },
+        { status: 409 }
+      );
+    }
+    if (isAccessPolicyError(err) || isNotFoundError(err)) {
+      return NextResponse.json(
+        {
+          error: "You do not have permission to edit this test case.",
+          code: "FORBIDDEN",
+        },
+        { status: 403 }
+      );
+    }
     console.error("[parameters PATCH]", err);
     return NextResponse.json({ error: "Internal error" }, { status: 500 });
   }
@@ -96,6 +113,15 @@ async function handleDELETE(
 
     return NextResponse.json({ success: true });
   } catch (err) {
+    if (isAccessPolicyError(err) || isNotFoundError(err)) {
+      return NextResponse.json(
+        {
+          error: "You do not have permission to edit this test case.",
+          code: "FORBIDDEN",
+        },
+        { status: 403 }
+      );
+    }
     console.error("[parameters DELETE]", err);
     return NextResponse.json({ error: "Internal error" }, { status: 500 });
   }

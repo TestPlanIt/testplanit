@@ -11,8 +11,10 @@ const mocks = vi.hoisted(() => ({
       update: vi.fn(),
       create: vi.fn(),
       updateMany: vi.fn(),
+      count: vi.fn(async () => 0),
     },
     $transaction: vi.fn(),
+    $queryRaw: vi.fn(),
   },
   storedRow: vi.fn(),
 }));
@@ -44,9 +46,6 @@ vi.mock("~/lib/services/sensitiveValuesAccess", () => ({
 }));
 vi.mock("~/lib/auth/utils", () => ({
   getEnhancedDb: vi.fn(async () => mocks.enhanced),
-}));
-vi.mock("~/lib/db", () => ({
-  baseDb: { dataSetRow: { findUnique: mocks.storedRow } },
 }));
 
 import { ORMError, ORMErrorReason } from "@zenstackhq/orm";
@@ -91,6 +90,13 @@ describe("dataset rows: a viewer shown masked values", () => {
     mocks.storedRow.mockResolvedValue({
       valuesJson: { username: "alice", password: "s3cret" },
     });
+    mocks.enhanced.$transaction.mockImplementation(async (run) =>
+      run(mocks.enhanced)
+    );
+    // The row as stored, read with a lock and without the mask.
+    mocks.enhanced.$queryRaw.mockImplementation(async () => [
+      await mocks.storedRow(),
+    ]);
     mocks.enhanced.dataSetRow.update.mockImplementation(async (args) => args);
     mocks.enhanced.dataSetRow.create.mockImplementation(async (args) => args);
   });
@@ -157,8 +163,11 @@ describe("dataset rows: a user who may not edit the dataset", () => {
     });
     mocks.storedRow.mockResolvedValue({ valuesJson: { username: "alice" } });
     mocks.enhanced.$transaction.mockImplementation(async (cb) =>
-      cb({ dataSetRow: mocks.enhanced.dataSetRow })
+      cb(mocks.enhanced)
     );
+    mocks.enhanced.$queryRaw.mockImplementation(async () => [
+      await mocks.storedRow(),
+    ]);
   });
 
   it("is told so when the change to a row is refused", async () => {

@@ -73,7 +73,8 @@ function makeTx(opts: FakeTxOptions = {}) {
     // The rewrite is raw SQL as well: a rename keeps every value, so it does
     // not ask for the right to edit datasets.
     $executeRaw: vi.fn(
-      async (_strings: TemplateStringsArray, json: string, id: number) => {
+      async (strings: TemplateStringsArray, json: string, id: number) => {
+        if (!strings[0].includes('"DataSetRow"')) return 0;
         rowUpdates.push({ id, data: { valuesJson: JSON.parse(json) } });
         return 1;
       }

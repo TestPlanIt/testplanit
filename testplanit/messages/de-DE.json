@@ -10671,6 +10671,7 @@
     "importSuccess": "{count, plural, =1 {# Zeile} other {# Zeilen}} importiert",
     "addSuccess": "Parameter \"{name}\" hinzugefügt",
     "addError": "Parameter konnte nicht hinzugefügt werden",
+    "nameInUse": "Ein Parameter mit dem Namen \"{name}\" existiert bereits.",
     "updateSuccess": "Parameter gespeichert",
     "deleteSuccess": "Parameter \"{name}\" gelöscht",
     "toastVersionBumped": "Gespeichert · erstellte Version {version}",

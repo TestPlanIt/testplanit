@@ -10671,6 +10671,7 @@
     "importSuccess": "Geïmporteerd {count, plural, =1 {# rij} other {# rijen}}",
     "addSuccess": "Parameter \"{name}\" toegevoegd",
     "addError": "Kon parameter niet toevoegen",
+    "nameInUse": "Een parameter met de naam \"{name}\" bestaat al.",
     "updateSuccess": "Parameter opgeslagen",
     "deleteSuccess": "Parameter \"{name}\" verwijderd",
     "toastVersionBumped": "Opgeslagen · gemaakte versie {version}",

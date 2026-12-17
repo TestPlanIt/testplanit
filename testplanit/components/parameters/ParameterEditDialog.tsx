@@ -29,23 +29,22 @@ import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { apiFetch } from "~/lib/basePath";
+import { LookupDatasetSelect } from "./LookupDatasetSelect";
+import { ParameterDefaultInput } from "./ParameterDefaultInput";
+import {
+  parameterDefinitionPayload,
+  type ParameterDefinitionValues,
+} from "./parameterDefinition";
 
 export interface ParameterEditDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   caseId: number;
+  projectId: number;
   parameter: TestCaseParameter;
 }
 
-type FormValues = {
-  type: "STRING" | "INTEGER" | "BOOLEAN" | "SELECT";
-  defaultValue: string;
-  required: boolean;
-  sensitive: boolean;
-  selectSource: "inline" | "lookup";
-  allowedValuesText: string;
-  lookupDataSetId: number | null;
-};
+type FormValues = ParameterDefinitionValues;
 
 function defaultsFromParameter(p: TestCaseParameter): FormValues {
   const isInline =
@@ -77,42 +76,16 @@ function defaultsFromParameter(p: TestCaseParameter): FormValues {
   };
 }
 
-function buildPatchPayload(values: FormValues): Record<string, unknown> {
-  const payload: Record<string, unknown> = {
-    type: values.type,
-    required: values.required,
-    sensitive: values.sensitive,
-    defaultValue: values.defaultValue === "" ? null : values.defaultValue,
-  };
-
-  if (values.type === "SELECT") {
-    if (values.selectSource === "inline") {
-      const lines = values.allowedValuesText
-        .split("\n")
-        .map((s) => s.trim())
-        .filter(Boolean);
-      payload.allowedValuesJson = lines;
-      payload.lookupDataSetId = null;
-    } else {
-      payload.allowedValuesJson = null;
-      payload.lookupDataSetId = values.lookupDataSetId;
-    }
-  } else {
-    payload.allowedValuesJson = null;
-    payload.lookupDataSetId = null;
-  }
-
-  return payload;
-}
-
 export function ParameterEditDialog({
   open,
   onOpenChange,
   caseId,
+  projectId,
   parameter,
 }: ParameterEditDialogProps) {
   const t = useTranslations("parameters");
   const tCommon = useTranslations("common");
+  const tGlobal = useTranslations();
   const queryClient = useQueryClient();
   const [submitting, setSubmitting] = useState(false);
 
@@ -129,17 +102,25 @@ export function ParameterEditDialog({
 
   const type = form.watch("type");
   const selectSource = form.watch("selectSource");
+  const allowedValuesText = form.watch("allowedValuesText");
+
+  const [error, setError] = useState<string | null>(null);
 
   const onSubmit = async (values: FormValues) => {
+    const definition = parameterDefinitionPayload(values);
+    if (!definition.ok) {
+      setError(tGlobal(definition.error));
+      return;
+    }
+    setError(null);
     setSubmitting(true);
     try {
-      const body = buildPatchPayload(values);
       const res = await apiFetch(
         `/api/repository/cases/${caseId}/parameters/${parameter.id}`,
         {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body),
+          body: JSON.stringify(definition.payload),
         }
       );
       if (!res.ok) {
@@ -238,11 +219,19 @@ export function ParameterEditDialog({
               >
                 {tCommon("fields.default")}
               </label>
-              <Input
-                id="parameter-edit-default"
-                data-testid="parameter-edit-default"
-                type={type === "INTEGER" ? "number" : "text"}
-                {...form.register("defaultValue")}
+              <Controller
+                control={form.control}
+                name="defaultValue"
+                render={({ field }) => (
+                  <ParameterDefaultInput
+                    id="parameter-edit-default"
+                    type={type}
+                    selectSource={selectSource}
+                    allowedValuesText={allowedValuesText}
+                    value={field.value}
+                    onChange={field.onChange}
+                  />
+                )}
               />
             </div>
           </div>
@@ -364,24 +353,27 @@ export function ParameterEditDialog({
                     control={form.control}
                     name="lookupDataSetId"
                     render={({ field }) => (
-                      <Input
+                      <LookupDatasetSelect
                         id="parameter-edit-lookup-dataset"
-                        data-testid="parameter-edit-lookup-dataset"
-                        type="number"
-                        value={field.value ?? ""}
-                        onChange={(e) =>
-                          field.onChange(
-                            e.target.value === ""
-                              ? null
-                              : Number(e.target.value)
-                          )
-                        }
+                        projectId={projectId}
+                        value={field.value}
+                        onChange={field.onChange}
                       />
                     )}
                   />
                 </div>
               )}
             </div>
+          )}
+
+          {error && (
+            <p
+              role="alert"
+              className="text-xs text-destructive"
+              data-testid="parameter-edit-error"
+            >
+              {error}
+            </p>
           )}
 
           <DialogFooter>

@@ -25,6 +25,7 @@ import type {
   InlineDatasetRow,
   InlineParameter,
 } from "@/components/parameters/InlineDatasetEditor";
+import { allowedValuesFromText } from "@/components/parameters/parameterDefinition";
 import type { ParameterChipMeta } from "~/lib/tiptap/parameterMentionExtension";
 
 interface TemplateCaseFieldLike {
@@ -55,7 +56,11 @@ export function templateHasStepsField(
 }
 
 export interface InlinePayloadPick {
-  parameters: InlineParameter[] | undefined;
+  parameters:
+    | (Omit<InlineParameter, "allowedValuesText"> & {
+        allowedValuesJson?: string[];
+      })[]
+    | undefined;
   datasetRows: InlineDatasetRow[] | undefined;
 }
 
@@ -66,7 +71,7 @@ export interface InlinePayloadPick {
  *   - When no parameters were authored, both fields are `undefined` so the
  *     import action's non-parameterized branch fires.
  *   - When at least one parameter has a non-empty trimmed name, the
- *     trimmed parameter list is forwarded alongside the rows. Empty-name
+ *     named parameters, their names trimmed as in the step references, is forwarded alongside the rows. Empty-name
  *     drafts are silently dropped — the user added a row to the table
  *     and hasn't named it yet; the server-side Zod schema would reject
  *     it with a less-actionable error.
@@ -80,11 +85,36 @@ export function pickInlinePayload(
   if (!parameters.length) {
     return { parameters: undefined, datasetRows: undefined };
   }
-  const trimmed = parameters.filter((p) => p.name.trim().length > 0);
-  if (!trimmed.length) {
+  const named = parameters
+    .filter((p) => p.name.trim().length > 0)
+    .map(({ allowedValuesText, ...p }) => ({
+      ...p,
+      name: p.name.trim(),
+      ...(p.type === "SELECT"
+        ? { allowedValuesJson: allowedValuesFromText(allowedValuesText ?? "") }
+        : {}),
+    }));
+  if (!named.length) {
     return { parameters: undefined, datasetRows: undefined };
   }
-  return { parameters: trimmed, datasetRows: rows };
+  return {
+    parameters: named,
+    datasetRows: rows.map((row) => ({
+      ...row,
+      values: Object.fromEntries(
+        Object.entries(row.values).map(([name, value]) => [name.trim(), value])
+      ),
+    })),
+  };
+}
+
+/** Whether a named SELECT has no values to choose from yet. */
+export function lacksAllowedValues(parameter: InlineParameter): boolean {
+  return (
+    parameter.type === "SELECT" &&
+    parameter.name.trim() !== "" &&
+    allowedValuesFromText(parameter.allowedValuesText ?? "").length === 0
+  );
 }
 
 /**

@@ -10671,6 +10671,7 @@
     "importSuccess": "{count, plural, =1 {# ligne importée} other {# lignes importées}}",
     "addSuccess": "Paramètre «{name}» ajouté",
     "addError": "Impossible d'ajouter le paramètre",
+    "nameInUse": "Un paramètre nommé \"{name}\" existe déjà.",
     "updateSuccess": "Paramètre enregistré",
     "deleteSuccess": "Paramètre «{name}» supprimé",
     "toastVersionBumped": "Enregistré · version créée {version}",

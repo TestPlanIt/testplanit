@@ -6,8 +6,14 @@ import {
   SaveImportMappingPrompt,
   type LoadedImportMapping,
 } from "@/components/import/SavedImportMappings";
+import { CsvProblemList } from "@/components/parameters/CsvProblemList";
 import {
-  autoMapDatasetColumns,
+  autoMapCsvHeaders,
+  csvProblemsFromResponse,
+  parseCsvText,
+  type CsvProblem,
+} from "@/components/parameters/csvRows";
+import {
   MapColumnsStep,
   SKIP_VALUE,
 } from "@/components/parameters/wizard/MapColumnsStep";
@@ -35,10 +41,12 @@ import {
 import { WizardStepIndicator } from "@/components/ui/WizardStepIndicator";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
-import Papa from "papaparse";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import type { ParameterShape } from "~/lib/schemas/datasetRowSchema";
+import {
+  CSV_LABEL_TARGET,
+  type ParameterShape,
+} from "~/lib/schemas/datasetRowSchema";
 import {
   applySavedImportMapping,
   type ImportColumnMapping,
@@ -58,6 +66,8 @@ interface ParameterRecord {
 export interface DatasetImportWizardProps {
   open: boolean;
   onClose: () => void;
+  /** Called once the rows are stored, so that the grid can show them. */
+  onImported?: () => void;
   caseId: number;
   projectId: number;
   parameters: ParameterRecord[];
@@ -81,6 +91,7 @@ export interface DatasetImportWizardProps {
 export function DatasetImportWizard({
   open,
   onClose,
+  onImported,
   caseId,
   projectId,
   parameters,
@@ -101,6 +112,7 @@ export function DatasetImportWizard({
   const [mode, setMode] = useState<"replace" | "append">("replace");
   const [showCancelConfirm, setShowCancelConfirm] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [serverProblems, setServerProblems] = useState<CsvProblem[]>([]);
 
   const stepLabels = useMemo(
     () => [
@@ -123,6 +135,7 @@ export function DatasetImportWizard({
     setMapValid(false);
     setErrorRowCount(0);
     setMode("replace");
+    setServerProblems([]);
   };
 
   const parameterShapes = useMemo<ParameterShape[]>(
@@ -148,14 +161,14 @@ export function DatasetImportWizard({
   }));
 
   const handleApplySavedMapping = (saved: LoadedImportMapping) => {
-    const auto = autoMapDatasetColumns(csvHeaders, mapStepParameters);
+    const auto = autoMapCsvHeaders(csvHeaders, mapStepParameters);
     const applied = applySavedImportMapping(
       csvHeaders.map((h) => ({
         column: h,
         field: auto[h] === SKIP_VALUE ? null : auto[h],
       })),
       saved.config.columns,
-      parameters.map((p) => p.name)
+      [...parameters.map((p) => p.name), CSV_LABEL_TARGET]
     );
     setMapping(
       Object.fromEntries(
@@ -167,17 +180,12 @@ export function DatasetImportWizard({
 
   const handleFileSelected = (_file: File, text: string) => {
     setCsvText(text);
-    Papa.parse<Record<string, unknown>>(text, {
-      header: true,
-      skipEmptyLines: true,
-      complete: (results) => {
-        const rows = (results.data as Record<string, unknown>[]) ?? [];
-        setCsvRows(rows);
-        setCsvHeaders(Object.keys(rows[0] ?? {}));
-        setMapping({});
-        setCurrentStep(2);
-      },
-    });
+    const { headers, rows } = parseCsvText(text);
+    setCsvRows(rows);
+    setCsvHeaders(headers);
+    setMapping({});
+    setServerProblems([]);
+    setCurrentStep(2);
   };
 
   const handleAttemptClose = () => {
@@ -198,6 +206,7 @@ export function DatasetImportWizard({
   const handleSubmit = async () => {
     if (errorRowCount > 0) return;
     setSubmitting(true);
+    setServerProblems([]);
     try {
       const res = await apiFetch(
         `/api/repository/cases/${caseId}/dataset/import-csv`,
@@ -208,12 +217,9 @@ export function DatasetImportWizard({
         }
       );
       if (!res.ok) {
-        const j = await res.json().catch(() => ({}) as Record<string, unknown>);
-        const errCount = Array.isArray((j as any).errors)
-          ? (j as any).errors.length
-          : 1;
-        toast.error(t("datasetSaveBlocked", { count: errCount }));
-        setSubmitting(false);
+        const refusal = await res.json().catch(() => null);
+        setServerProblems(csvProblemsFromResponse(refusal));
+        toast.error(t("datasetSaveError"), { description: refusal?.error });
         return;
       }
       const json = (await res.json().catch(() => ({}))) as {
@@ -228,8 +234,11 @@ export function DatasetImportWizard({
         queryKey: ["zenstack", "DataSetRow"],
       });
       void queryClient.invalidateQueries({ queryKey: ["zenstack", "DataSet"] });
+      onImported?.();
       reset();
       onClose();
+    } catch {
+      toast.error(t("datasetSaveError"));
     } finally {
       setSubmitting(false);
     }
@@ -285,6 +294,12 @@ export function DatasetImportWizard({
               mode={mode}
               onModeChange={setMode}
             />
+            <div className="px-6 pb-6 text-destructive">
+              <CsvProblemList
+                problems={serverProblems}
+                parameters={parameterShapes}
+              />
+            </div>
           </>
         );
       default:

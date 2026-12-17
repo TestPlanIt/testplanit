@@ -197,12 +197,14 @@ export function SharedDatasetMappingFields({
                         </SelectItem>
                         {parameters.map((p) => (
                           <SelectItem key={p.name} value={p.name}>
-                            {p.name}
-                            {p.required && (
-                              <sup>
-                                <Asterisk className="h-3 w-3 text-destructive" />
-                              </sup>
-                            )}
+                            <span className="flex items-center">
+                              {p.name}
+                              {p.required && (
+                                <sup>
+                                  <Asterisk className="h-3 w-3 text-destructive" />
+                                </sup>
+                              )}
+                            </span>
                           </SelectItem>
                         ))}
                       </SelectContent>

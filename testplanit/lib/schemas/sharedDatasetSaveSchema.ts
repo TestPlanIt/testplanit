@@ -1,4 +1,5 @@
 import { z } from "zod/v4";
+import { MAX_DATASET_ROWS } from "./datasetRowSchema";
 
 /**
  * Zod schemas for the shared-dataset Save payload.
@@ -33,7 +34,7 @@ export const sharedDatasetParameterSchema = z.object({
 
 export const sharedDatasetSaveSchema = z.object({
   parametersJson: z.array(sharedDatasetParameterSchema).optional(),
-  rowsJson: z.array(sharedDatasetRowSchema).max(5000),
+  rowsJson: z.array(sharedDatasetRowSchema).max(MAX_DATASET_ROWS),
   branchedFromVersionId: z.number().int().positive().optional(),
 });
 

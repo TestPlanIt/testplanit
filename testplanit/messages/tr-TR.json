@@ -10671,6 +10671,7 @@
     "importSuccess": "İçe aktarılan {count, plural, =1 {# satır} other {# satır}}",
     "addSuccess": "\"{name}\" parametresi eklendi",
     "addError": "Parametre eklenemedi.",
+    "nameInUse": "\"{name}\" adında bir parametre zaten var.",
     "updateSuccess": "Parametre kaydedildi.",
     "deleteSuccess": "Parametre \"{name}\" silindi",
     "toastVersionBumped": "Kaydedildi · oluşturulan sürüm {version}",

@@ -8,6 +8,7 @@ import { DatasetRowActions } from "@/components/parameters/DatasetRowActions";
 import { PasteCsvDialog } from "@/components/parameters/PasteCsvDialog";
 import { SheetEditingContext } from "@/components/parameters/ConfigureParametersSheet";
 import { SortableDatasetRow } from "@/components/parameters/SortableDatasetRow";
+import { useCellProblemMessage } from "@/components/parameters/useCellProblemMessage";
 import StatusDisplay from "@/components/StatusDisplay";
 import {
   AlertDialog,
@@ -65,7 +66,6 @@ import {
   type ColumnDef as TanStackColumnDef,
   columnSizingFeature,
   columnVisibilityFeature,
-  flexRender,
   tableFeatures,
   useTable,
 } from "@tanstack/react-table";
@@ -96,10 +96,7 @@ import {
 } from "react";
 import { toast } from "sonner";
 import { Link, useRouter } from "~/lib/navigation";
-import {
-  buildRowSchemaFromParameters,
-  type ParameterShape,
-} from "~/lib/schemas/datasetRowSchema";
+import { parseDatasetCell } from "~/lib/schemas/datasetRowSchema";
 import { applyMapping } from "~/lib/utils/datasetMapping";
 import { apiFetch } from "~/lib/basePath";
 
@@ -123,6 +120,21 @@ interface DatasetRowRecord {
 interface DatasetRecord {
   id: number;
   rows: DatasetRowRecord[];
+}
+
+/**
+ * `flexRender` mounts a column's render function as a component. The columns
+ * are built again on every keystroke in a cell, each time with new functions,
+ * so every cell would be mounted again and the caret lost. Called as a plain
+ * function, what it returns keeps its place in the tree.
+ */
+function renderColumnDef<Context>(
+  render: string | ((context: Context) => unknown) | undefined,
+  context: Context
+): React.ReactNode {
+  return (
+    typeof render === "function" ? render(context) : render
+  ) as React.ReactNode;
 }
 
 const datasetTableFeatures = tableFeatures({
@@ -176,6 +188,8 @@ export interface DatasetTabProps {
    * button is rendered but a no-op until 02-05 lands.
    */
   onOpenImportWizard?: () => void;
+  /** A change of this value loads the rows again, after an import elsewhere. */
+  reloadKey?: number;
   /**
    * Optional operating mode. When omitted the per-case (owner-dataset)
    * code path is used — see `DatasetTabMode` for the alternatives.
@@ -250,12 +264,14 @@ export function DatasetTab({
   onRowsChange,
   onParametersChange,
   canEdit = true,
+  reloadKey = 0,
 }: DatasetTabProps) {
   const isShared = mode === "shared-editor" || mode === "shared-readonly";
   const isReadOnly = mode === "shared-readonly" || !canEdit;
   const t = useTranslations("parameters");
   const tCommon = useTranslations("common");
   const tSearchResults = useTranslations("search.results");
+  const tDatasets = useTranslations("projects.settings.datasets");
   const queryClient = useQueryClient();
   const router = useRouter();
   const { setEditingCell } = useContext(SheetEditingContext);
@@ -328,6 +344,7 @@ export function DatasetTab({
   const [dataset, setDataset] = useState<DatasetRecord | null>(null);
   const [isLoadingDataset, setIsLoadingDataset] = useState(true);
   const [showLoading, setShowLoading] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [page, setPage] = useState(1);
   const pageSize = 50;
   const [totalRows, setTotalRows] = useState(0);
@@ -557,10 +574,14 @@ export function DatasetTab({
       return;
     }
     setIsLoadingDataset(true);
+    setLoadFailed(false);
     try {
       const url = `/api/repository/cases/${caseId}/dataset?page=${page}&pageSize=${pageSize}`;
       const res = await apiFetch(url);
-      if (!res.ok) return;
+      if (!res.ok) {
+        setLoadFailed(true);
+        return;
+      }
       const json = await res.json();
       if (typeof json?.totalRows === "number") setTotalRows(json.totalRows);
       if (json?.dataset) {
@@ -592,7 +613,7 @@ export function DatasetTab({
 
   useEffect(() => {
     void loadDataset();
-  }, [loadDataset]);
+  }, [loadDataset, reloadKey]);
 
   // Shared-mode total comes from the parent-controlled rows length.
   useEffect(() => {
@@ -654,20 +675,7 @@ export function DatasetTab({
     );
   }, [rows]);
 
-  // ---------- Pre-flight Zod schema ----------
-  const rowSchema = useMemo(
-    () =>
-      buildRowSchemaFromParameters(
-        parameters.map((p): ParameterShape => ({
-          name: p.name,
-          type: p.type,
-          required: p.required,
-          allowedValuesJson: p.allowedValuesJson,
-          lookupAllowedValues: p.lookupAllowedValues,
-        }))
-      ),
-    [parameters]
-  );
+  const cellProblemMessage = useCellProblemMessage();
 
   // ---------- Mutations ----------
   const patchRow = useCallback(
@@ -692,39 +700,47 @@ export function DatasetTab({
     [caseId, queryClient, t]
   );
 
+  // A refused value is not kept, so its message goes with the next edit.
+  const clearCellErrors = useCallback(
+    () => setCellErrors((prev) => (prev.size === 0 ? prev : new Map())),
+    []
+  );
+
   const commitCell = useCallback(
     async (
       rowId: number,
       columnId: string,
       paramName: string | null,
-      newValue: unknown
+      rawValue: unknown
     ) => {
-      // Per-cell Zod validation when this is a parameter column
-      if (paramName !== null) {
-        const partial = (rowSchema as any).pick({ [paramName]: true });
-        const result = partial.safeParse({ [paramName]: newValue });
-        if (!result.success) {
-          setCellErrors((prev) => {
-            const next = new Map(prev);
-            next.set(
-              `${rowId}.${columnId}`,
-              result.error.issues[0]?.message ?? "Invalid value"
-            );
-            return next;
-          });
+      let newValue = rawValue;
+      const parameter =
+        paramName === null
+          ? undefined
+          : parameters.find((p) => p.name === paramName);
+      if (parameter) {
+        const parsed = parseDatasetCell(parameter, rawValue);
+        if (!parsed.ok) {
+          setCellErrors(
+            new Map([
+              [
+                `${rowId}.${columnId}`,
+                cellProblemMessage(parameter, parsed.problem),
+              ],
+            ])
+          );
           return;
         }
+        newValue = parsed.value;
       }
-      // Clear any prior error for this cell
-      setCellErrors((prev) => {
-        if (!prev.has(`${rowId}.${columnId}`)) return prev;
-        const next = new Map(prev);
-        next.delete(`${rowId}.${columnId}`);
-        return next;
-      });
+      clearCellErrors();
 
       const row = rows.find((r) => r.id === rowId);
       if (!row) return;
+      // Leaving a cell as it was saves nothing.
+      const stored =
+        paramName === null ? row.label : row.valuesJson?.[paramName];
+      if ((stored ?? null) === (newValue ?? null)) return;
 
       if (isShared) {
         // Shared-editor mode: push the change into the parent's buffered
@@ -750,10 +766,9 @@ export function DatasetTab({
       const body =
         paramName === null
           ? { rowId, label: newValue }
-          : {
-              rowId,
-              valuesJson: { ...(row.valuesJson ?? {}), [paramName]: newValue },
-            };
+          : // Only this cell: the server adds it to what the row holds by then,
+            // which may be newer than what is shown here.
+            { rowId, valuesJson: { [paramName]: newValue } };
       const ok = await patchRow(body);
       if (ok) {
         // Optimistic local update so the cell shows the new value
@@ -778,12 +793,25 @@ export function DatasetTab({
         });
       }
     },
-    [patchRow, rowSchema, rows, isShared, onRowsChange]
+    [
+      patchRow,
+      parameters,
+      cellProblemMessage,
+      clearCellErrors,
+      rows,
+      isShared,
+      onRowsChange,
+    ]
   );
 
   // ---------- Add row ----------
-  const handleAddRow = useCallback(async () => {
+  const addRow = useCallback(async () => {
     const nextIndex = totalRows;
+    const usedLabels = new Set(rows.map((r) => r.label));
+    let number = totalRows + 1;
+    while (usedLabels.has(t("datasetRowDefaultLabel", { number: `${number}` })))
+      number++;
+    const label = t("datasetRowDefaultLabel", { number: `${number}` });
     if (isShared) {
       if (!onRowsChange) return;
       // Synthetic negative ids prevent collisions with any positive
@@ -792,7 +820,7 @@ export function DatasetTab({
       const synthId = -(Date.now() + Math.floor(Math.random() * 1000));
       const newRow: DatasetTabRow = {
         id: synthId,
-        label: t("datasetRowDefaultLabel", { number: String(nextIndex + 1) }),
+        label,
         rowIndex: nextIndex,
         valuesJson: {},
       };
@@ -805,14 +833,16 @@ export function DatasetTab({
     const res = await apiFetch(`/api/repository/cases/${caseId}/dataset/rows`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
+      // The server picks the position: deleted rows keep theirs, so the
+      // number of rows does not say which one is free.
       body: JSON.stringify({
-        rowIndex: nextIndex,
-        label: t("datasetRowDefaultLabel", { number: String(nextIndex + 1) }),
+        label,
         valuesJson: {},
       }),
     });
     if (!res.ok) {
-      toast.error(t("datasetSaveError"));
+      const refusal = await res.json().catch(() => null);
+      toast.error(t("datasetSaveError"), { description: refusal?.error });
       return;
     }
     void queryClient.invalidateQueries({
@@ -835,6 +865,19 @@ export function DatasetTab({
     onRowsChange,
     rows,
   ]);
+
+  // One at a time: the next row's label depends on the rows shown.
+  const [isAddingRow, setIsAddingRow] = useState(false);
+  const handleAddRow = useCallback(async () => {
+    setIsAddingRow(true);
+    try {
+      await addRow();
+    } catch {
+      toast.error(t("datasetSaveError"));
+    } finally {
+      setIsAddingRow(false);
+    }
+  }, [addRow, t]);
 
   // ---------- Move helpers (UI-SPEC D.2) ----------
   const moveCell = useCallback(
@@ -911,22 +954,17 @@ export function DatasetTab({
       prev
         ? {
             ...prev,
-            rows: reordered.map((r, idx) => ({
-              ...r,
-              rowIndex: pageStart + idx,
-            })),
+            rows: reordered,
           }
         : prev
     );
-    await Promise.all(
-      reordered.map((r, idx) =>
-        apiFetch(`/api/repository/cases/${caseId}/dataset/rows`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ rowId: r.id, rowIndex: pageStart + idx }),
-        })
-      )
-    );
+    const res = await apiFetch(`/api/repository/cases/${caseId}/dataset/rows`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ rowIds: reordered.map((r) => r.id) }),
+    }).catch(() => null);
+    if (!res?.ok) toast.error(t("datasetSaveError"));
+    await loadDataset();
     void queryClient.invalidateQueries({
       queryKey: ["zenstack", "DataSetRow"],
     });
@@ -1091,6 +1129,7 @@ export function DatasetTab({
         setDraftValue(undefined);
       },
       onCancel: () => {
+        clearCellErrors();
         setEditCell(null);
         setDraftValue(undefined);
       },
@@ -1365,6 +1404,7 @@ export function DatasetTab({
     viewerCanReadSensitive,
     t,
     commitCell,
+    clearCellErrors,
     moveCell,
     moveDown,
     caseHasRunHistory,
@@ -1392,7 +1432,17 @@ export function DatasetTab({
   // and renders immediately against the supplied rows.
   // A user who may not edit datasets gets no dataset created on open, so
   // none loaded is their empty state, not a tab still waiting for one.
-  if (!isShared && !dataset && (!isReadOnly || isLoadingDataset)) return null;
+  if (!isShared && !dataset && (!isReadOnly || isLoadingDataset)) {
+    return loadFailed ? (
+      <p
+        role="alert"
+        className="p-8 text-center text-sm text-destructive"
+        data-testid="dataset-tab-load-error"
+      >
+        {tDatasets("loadError")}
+      </p>
+    ) : null;
+  }
 
   const hasSelection = selectedRowIds.size > 0;
 
@@ -1655,6 +1705,7 @@ export function DatasetTab({
                     variant="default"
                     size="sm"
                     onClick={handleAddRow}
+                    disabled={isAddingRow}
                     data-testid="dataset-add-row-button"
                   >
                     <Plus className="h-4 w-4" />
@@ -1720,7 +1771,12 @@ export function DatasetTab({
           )}
           {!renderReadOnly && (
             <div className="flex gap-2">
-              <Button variant="default" size="sm" onClick={handleAddRow}>
+              <Button
+                variant="default"
+                size="sm"
+                onClick={handleAddRow}
+                disabled={isAddingRow}
+              >
                 {t("datasetAddRow")}
               </Button>
               {!isShared && (
@@ -1793,7 +1849,7 @@ export function DatasetTab({
                                   : undefined
                             }
                           >
-                            {flexRender(
+                            {renderColumnDef(
                               h.column.columnDef.header,
                               h.getContext()
                             )}
@@ -1888,7 +1944,7 @@ export function DatasetTab({
                                         : undefined
                                   }
                                 >
-                                  {flexRender(
+                                  {renderColumnDef(
                                     cell.column.columnDef.cell,
                                     cell.getContext()
                                   )}
@@ -1983,6 +2039,11 @@ export function DatasetTab({
           onOpenChange={setShowPasteDialog}
           caseId={caseId}
           parameters={parameters}
+          onImported={() => {
+            setSelectedRowIds(new Set());
+            if (page !== 1) setPage(1);
+            else void loadDataset();
+          }}
         />
       )}
 
@@ -2014,7 +2075,7 @@ export function DatasetTab({
                 onParametersChange([
                   ...parameters,
                   {
-                    id: -(parameters.length + 1),
+                    id: Math.min(0, ...parameters.map((p) => p.id)) - 1,
                     name,
                     type: newColumnType,
                     sensitive: newColumnSensitive,
@@ -2141,7 +2202,7 @@ export function DatasetTab({
                   onParametersChange([
                     ...parameters,
                     {
-                      id: -(parameters.length + 1),
+                      id: Math.min(0, ...parameters.map((p) => p.id)) - 1,
                       name,
                       type: newColumnType,
                       sensitive: newColumnSensitive,

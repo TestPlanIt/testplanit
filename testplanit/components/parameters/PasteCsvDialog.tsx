@@ -14,14 +14,22 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Textarea } from "@/components/ui/textarea";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
-import Papa from "papaparse";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
-  buildRowSchemaFromParameters,
+  CSV_SKIP_TARGET,
   type ParameterShape,
 } from "~/lib/schemas/datasetRowSchema";
 import { apiFetch } from "~/lib/basePath";
+import { CsvProblemList } from "./CsvProblemList";
+import {
+  autoMapCsvHeaders,
+  csvProblems,
+  csvProblemsFromResponse,
+  parseCsvText,
+  type CsvProblem,
+  type CsvRow,
+} from "./csvRows";
 
 interface ParameterRecord {
   id: number;
@@ -38,72 +46,61 @@ export interface PasteCsvDialogProps {
   onOpenChange: (open: boolean) => void;
   caseId: number;
   parameters: ParameterRecord[];
+  /** Called once the rows are stored, so that the grid can show them. */
+  onImported?: () => void;
 }
 
 interface ParsedState {
-  rows: Record<string, unknown>[];
-  errors: { rowIndex: number; message: string }[];
+  rows: CsvRow[];
+  mapping: Record<string, string>;
+  problems: CsvProblem[];
 }
 
+const NOTHING_PARSED: ParsedState = { rows: [], mapping: {}, problems: [] };
+
 /**
- * Surface D.5 — inline "Paste CSV" dialog. Opens from the dataset toolbar
- * and accepts pasted CSV rows. Uses papaparse with the canonical Phase 2
- * config (RESEARCH HOW Q10 lock); UTF-8 BOM is stripped automatically by
- * papaparse (Pitfall 4).
- *
- * Submits to the same import-csv endpoint as the multi-step wizard
- * (Plan 02-05) — atomicity is enforced server-side per the Plan 02-02
- * endpoint contract.
+ * Adds rows pasted as CSV or tab-separated text to the dataset, through the
+ * same endpoint as the import wizard. Columns go to the parameters of the same
+ * name.
  */
 export function PasteCsvDialog({
   open,
   onOpenChange,
   caseId,
   parameters,
+  onImported,
 }: PasteCsvDialogProps) {
   const tCommon = useTranslations("common");
   const t = useTranslations("parameters");
   const tActions = useTranslations("common.actions");
+  const tMappings = useTranslations("importMappings");
   const queryClient = useQueryClient();
   const [csvText, setCsvText] = useState("");
   const [mode, setMode] = useState<"replace" | "append">("replace");
-  const [parsed, setParsed] = useState<ParsedState>({ rows: [], errors: [] });
+  const [parsed, setParsed] = useState<ParsedState>(NOTHING_PARSED);
   const [submitting, setSubmitting] = useState(false);
 
+  const shapes = useMemo<ParameterShape[]>(
+    () =>
+      parameters.map((p) => ({
+        name: p.name,
+        type: p.type,
+        required: p.required,
+        allowedValuesJson: p.allowedValuesJson,
+        lookupAllowedValues: p.lookupAllowedValues,
+      })),
+    [parameters]
+  );
+
   const handleParse = () => {
-    Papa.parse<Record<string, unknown>>(csvText, {
-      header: true,
-      skipEmptyLines: true,
-      complete: (results) => {
-        const paramShapes: ParameterShape[] = parameters.map((p) => ({
-          name: p.name,
-          type: p.type,
-          required: p.required,
-          allowedValuesJson: p.allowedValuesJson,
-          lookupAllowedValues: p.lookupAllowedValues,
-        }));
-        const rowSchema = buildRowSchemaFromParameters(paramShapes);
-        const rowErrors: { rowIndex: number; message: string }[] = [];
-        (results.data as Record<string, unknown>[]).forEach((row, idx) => {
-          const result = (rowSchema as any).safeParse(row);
-          if (!result.success) {
-            rowErrors.push({
-              rowIndex: idx,
-              message: result.error?.issues?.[0]?.message ?? "Invalid value",
-            });
-          }
-        });
-        setParsed({
-          rows: results.data as Record<string, unknown>[],
-          errors: rowErrors,
-        });
-      },
-    });
+    const { headers, rows } = parseCsvText(csvText);
+    const mapping = autoMapCsvHeaders(headers, parameters);
+    setParsed({ rows, mapping, problems: csvProblems(rows, mapping, shapes) });
   };
 
   const reset = () => {
     setCsvText("");
-    setParsed({ rows: [], errors: [] });
+    setParsed(NOTHING_PARSED);
     setMode("replace");
   };
 
@@ -111,15 +108,6 @@ export function PasteCsvDialog({
     if (parsed.rows.length === 0) return;
     setSubmitting(true);
     try {
-      // Auto-map CSV header → parameter name. Headers that match a parameter
-      // name 1:1 are mapped through; everything else is skipped.
-      const headers = Object.keys(parsed.rows[0] ?? {});
-      const mapping: Record<string, string> = {};
-      const paramNames = new Set(parameters.map((p) => p.name));
-      headers.forEach((h) => {
-        mapping[h] = paramNames.has(h) ? h : "__skip__";
-      });
-
       const res = await apiFetch(
         `/api/repository/cases/${caseId}/dataset/import-csv`,
         {
@@ -127,13 +115,18 @@ export function PasteCsvDialog({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             mode,
-            mapping,
+            mapping: parsed.mapping,
             rows: parsed.rows,
           }),
         }
       );
       if (!res.ok) {
-        toast.error(t("datasetSaveError"));
+        const refusal = await res.json().catch(() => null);
+        setParsed((prev) => ({
+          ...prev,
+          problems: csvProblemsFromResponse(refusal),
+        }));
+        toast.error(t("datasetSaveError"), { description: refusal?.error });
         return;
       }
       const json = (await res.json().catch(() => ({}))) as {
@@ -150,8 +143,11 @@ export function PasteCsvDialog({
       void queryClient.invalidateQueries({
         queryKey: ["zenstack", "DataSet"],
       });
+      onImported?.();
       reset();
       onOpenChange(false);
+    } catch {
+      toast.error(t("datasetSaveError"));
     } finally {
       setSubmitting(false);
     }
@@ -162,13 +158,23 @@ export function PasteCsvDialog({
     onOpenChange(next);
   };
 
+  const errorCount = new Set(parsed.problems.map((p) => p.row)).size;
   const summaryText =
-    parsed.errors.length === 0
+    errorCount === 0
       ? t("importStep3SummaryOk", { totalRows: parsed.rows.length })
       : t("importStep3SummaryErrors", {
           totalRows: parsed.rows.length,
-          errorCount: parsed.errors.length,
+          errorCount,
         });
+  const targets = new Set(Object.values(parsed.mapping));
+  const unmatched = Object.keys(parsed.mapping).filter(
+    (header) => parsed.mapping[header] === CSV_SKIP_TARGET
+  );
+  const missing = parameters.filter((p) => p.required && !targets.has(p.name));
+  const blocked =
+    errorCount > 0 ||
+    missing.length > 0 ||
+    !parameters.some((p) => targets.has(p.name));
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
@@ -180,7 +186,10 @@ export function PasteCsvDialog({
 
         <Textarea
           value={csvText}
-          onChange={(e) => setCsvText(e.target.value)}
+          onChange={(e) => {
+            setCsvText(e.target.value);
+            setParsed(NOTHING_PARSED);
+          }}
           placeholder={t("pasteCsvPlaceholder")}
           rows={6}
           data-testid="paste-csv-textarea"
@@ -202,10 +211,32 @@ export function PasteCsvDialog({
         {parsed.rows.length > 0 ? (
           <>
             <Alert
-              variant={parsed.errors.length > 0 ? "destructive" : "default"}
+              variant={blocked ? "destructive" : "default"}
+              className="space-y-2"
               data-testid="paste-csv-summary"
             >
-              {summaryText}
+              <p>{summaryText}</p>
+              {unmatched.length > 0 && (
+                <p className="text-xs" data-testid="paste-csv-unmatched">
+                  {tMappings("unavailableFields", {
+                    columns: unmatched.join(", "),
+                  })}
+                </p>
+              )}
+              {missing.map((p) => (
+                <p key={p.name} className="text-xs">
+                  {t("importStep2RequiredUnmapped", { name: p.name })}
+                </p>
+              ))}
+              <CsvProblemList
+                problems={
+                  // A missing column is named once, not for every row.
+                  parsed.problems.filter(
+                    ({ field }) => !missing.some((p) => field === `@${p.name}`)
+                  )
+                }
+                parameters={shapes}
+              />
             </Alert>
 
             <RadioGroup
@@ -249,9 +280,7 @@ export function PasteCsvDialog({
             type="button"
             variant="default"
             onClick={handleSubmit}
-            disabled={
-              submitting || parsed.rows.length === 0 || parsed.errors.length > 0
-            }
+            disabled={submitting || parsed.rows.length === 0 || blocked}
             data-testid="paste-csv-submit"
           >
             {tActions("junit.import.import")}

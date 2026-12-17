@@ -231,6 +231,24 @@ export async function rewriteParameterReferences(
     await tx.steps.update({ where: { id: s.id }, data });
   }
 
+  // The columns of an assigned shared dataset are mapped to parameter names.
+  await tx.$executeRaw`
+    UPDATE "CaseSharedDataSetAssignment"
+       SET "mappingJson" = (
+             SELECT jsonb_object_agg(
+                      key,
+                      CASE WHEN value = to_jsonb(${oldName}::text)
+                           THEN to_jsonb(${newName}::text)
+                           ELSE value END)
+               FROM jsonb_each("mappingJson")),
+           "updatedAt" = now()
+     WHERE "caseId" = ${caseId}
+       AND jsonb_typeof("mappingJson") = 'object'
+       AND EXISTS (
+             SELECT 1 FROM jsonb_each("mappingJson")
+              WHERE value = to_jsonb(${oldName}::text))
+  `;
+
   const dataset = await tx.dataSet.findFirst({
     where: { ownerCaseId: caseId, isDeleted: false },
     select: { id: true },
@@ -267,4 +285,23 @@ export async function rewriteParameterReferences(
        WHERE id = ${row.id}
     `;
   }
+}
+
+/**
+ * Drops `paramName` from the rows of the case's own dataset. Used when the
+ * name passes to another parameter, which must not take over the old values.
+ */
+export async function removeParameterValues(
+  tx: TxClient,
+  caseId: number,
+  paramName: string
+): Promise<void> {
+  await tx.$executeRaw`
+    UPDATE "DataSetRow" AS r
+       SET "valuesJson" = r."valuesJson" - ${paramName}::text
+      FROM "DataSet" AS d
+     WHERE d.id = r."dataSetId"
+       AND d."ownerCaseId" = ${caseId}
+       AND jsonb_exists(r."valuesJson", ${paramName}::text)
+  `;
 }

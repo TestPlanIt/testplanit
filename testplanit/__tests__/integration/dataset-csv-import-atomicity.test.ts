@@ -22,11 +22,13 @@ const { mockDb, mockTx, auditedTxSpy, sessionRef, txCalls } = vi.hoisted(() => {
         calls.push({ op: "dataSetRow.updateMany", args: [args] });
         return { count: 0 };
       }),
-      create: vi.fn(async (args: { data: Record<string, unknown> }) => {
-        calls.push({ op: "dataSetRow.create", args: [args] });
-        return { id: Math.floor(Math.random() * 10000), ...args.data };
+      createMany: vi.fn(async (args: { data: Record<string, unknown>[] }) => {
+        calls.push({ op: "dataSetRow.createMany", args: [args] });
+        return { count: args.data.length };
       }),
-      aggregate: vi.fn(async () => ({ _max: { rowIndex: null } })),
+      count: vi.fn(async () => 0),
+      // The last position used, read to place the new rows after it.
+      findFirst: vi.fn(async (): Promise<{ rowIndex: number } | null> => null),
     },
     dataSet: {
       findFirst: vi.fn(async () => ({
@@ -120,10 +122,14 @@ beforeEach(() => {
   }));
   // Reset tx mocks
   mockTx.dataSetRow.updateMany.mockClear();
-  mockTx.dataSetRow.create.mockClear();
-  mockTx.dataSetRow.aggregate.mockClear();
+  mockTx.dataSetRow.createMany.mockClear();
   mockTx.dataSet.findFirst.mockClear();
 });
+
+const insertedRows = (): Record<string, unknown>[] =>
+  mockTx.dataSetRow.createMany.mock.calls.flatMap(
+    ([args]: [{ data: Record<string, unknown>[] }]) => args.data
+  );
 
 describe("CSV import atomicity", () => {
   it("rejects with 400 if any row fails Zod validation; NO DB writes happen", async () => {
@@ -159,13 +165,15 @@ describe("CSV import atomicity", () => {
     expect(mockTx.dataSetRow.updateMany).toHaveBeenCalledTimes(1);
     const updateArgs = mockTx.dataSetRow.updateMany.mock.calls[0][0];
     expect(updateArgs.data).toMatchObject({ isDeleted: true });
-    expect(mockTx.dataSetRow.create).toHaveBeenCalledTimes(2);
+    expect(txCalls.map((call) => call.op)).toEqual([
+      "dataSetRow.updateMany",
+      "dataSetRow.createMany",
+    ]);
+    expect(insertedRows()).toHaveLength(2);
   });
 
   it("append mode preserves existing rows; new rows start at max+1", async () => {
-    mockTx.dataSetRow.aggregate = vi.fn(async () => ({
-      _max: { rowIndex: 4 },
-    }));
+    mockTx.dataSetRow.findFirst.mockResolvedValueOnce({ rowIndex: 4 });
 
     const res = await importCsvPost(
       jsonRequest({
@@ -180,11 +188,21 @@ describe("CSV import atomicity", () => {
     );
     expect(res.status).toBe(200);
     expect(mockTx.dataSetRow.updateMany).not.toHaveBeenCalled();
-    expect(mockTx.dataSetRow.create).toHaveBeenCalledTimes(2);
-    const firstRow = mockTx.dataSetRow.create.mock.calls[0][0];
-    const secondRow = mockTx.dataSetRow.create.mock.calls[1][0];
-    expect(firstRow.data.rowIndex).toBe(5);
-    expect(secondRow.data.rowIndex).toBe(6);
+    expect(insertedRows().map((row) => row.rowIndex)).toEqual([5, 6]);
+  });
+
+  it("refuses rows that take the dataset over its limit, and inserts none", async () => {
+    mockTx.dataSetRow.count.mockResolvedValueOnce(5000);
+    const res = await importCsvPost(
+      jsonRequest({
+        mode: "append",
+        mapping: { Username: "username", Count: "count" },
+        rows: [{ Username: "erin", Count: "1" }],
+      }),
+      { params: Promise.resolve({ caseId: "5" }) }
+    );
+    expect(res.status).toBe(422);
+    expect(mockTx.dataSetRow.createMany).not.toHaveBeenCalled();
   });
 
   it("rejects when body is larger than 5 MB", async () => {
@@ -211,13 +229,13 @@ describe("CSV import atomicity", () => {
       { params: Promise.resolve({ caseId: "5" }) }
     );
     expect(res.status).toBe(200);
-    const created = mockTx.dataSetRow.create.mock.calls[0][0];
-    expect(created.data.valuesJson).toMatchObject({
+    const [created] = insertedRows();
+    expect(created.valuesJson).toMatchObject({
       username: "alice",
       count: 10,
     });
     // Comment should NOT be in the persisted values
-    expect(created.data.valuesJson.Comment).toBeUndefined();
+    expect(created.valuesJson).not.toHaveProperty("Comment");
   });
 
   it("rejects with 400 if a required parameter is missing from mapping", async () => {

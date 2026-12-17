@@ -32,7 +32,7 @@ Datasets are **versioned**: every save creates a new immutable version. A run ca
 
 There are two entry points:
 
-- **Inline on Add Case** — when you create a new case from the repository, a **Configure parameters** button appears above the Steps field in the Add Case form, in the same spot it lives on the case details page. The button shows on templates that include a **Steps** field (parameter `@chip` references need a step to live in) and is hidden otherwise. Clicking opens a sheet from the right with a slimmed-down editor — parameter columns, dataset rows, type and required/sensitive flags. The button label updates to `Parameters (N)` once columns are authored. When you save the case, its parameters, and its dataset rows all land in one atomic write. The full editor (CSV import, allowed-values authoring for SELECT, per-cell sensitive masking) is still available on the created case.
+- **Inline on Add Case** — when you create a new case from the repository, a **Configure parameters** button appears above the Steps field in the Add Case form, in the same spot it lives on the case details page. The button shows on templates that include a **Steps** field (parameter `@chip` references need a step to live in) and is hidden otherwise. Clicking opens a sheet from the right with a slimmed-down editor — parameter columns, dataset rows, type, required/sensitive flags, and the allowed values of a `SELECT`. The button label updates to `Parameters (N)` once columns are authored. When you save the case, its parameters, and its dataset rows all land in one atomic write. The full editor (CSV import, lookup datasets for `SELECT`, per-cell sensitive masking) is available on the created case.
 - **Full editor on an existing case** — open the test case, then click **Configure Parameters** at the top of the case editor. The sheet that opens has two tabs:
 
 ### Parameters tab
@@ -47,9 +47,15 @@ Declare the parameters your case needs. Each parameter has:
 | **Required**  | When set, rows with no value for this parameter fail validation on save.                                                                                              |
 | **Sensitive** | When set, values are masked as `••••••` in the UI for users without the right role permission (see [Permissions & Sensitive Values](#permissions--sensitive-values)). |
 
+Two parameters of a case cannot have the same name. Names that differ only in upper and lower case are different names.
+
+A default value has to fit the parameter's type: a whole number for `INTEGER`, one of the allowed values for `SELECT`.
+
+Renaming a parameter also updates this case's steps, its dataset rows, and its mapping to a shared dataset. It does not change shared steps, as other cases may use them; edit a reference there by hand.
+
 #### SELECT parameter availability
 
-`SELECT` parameters have two sources for their allowed values: an **inline list** typed into the dialog one-per-line, or a **lookup dataset** — another shared dataset whose first column is treated as the option list (useful when the same dropdown values are reused across many cases).
+`SELECT` parameters have two sources for their allowed values: an **inline list** typed into the dialog one-per-line, or a **lookup dataset** — a shared dataset of the project, picked by name (useful when the same dropdown values are reused across many cases). The options are the values of the column with the same name as the parameter or, when there is no such column, of the first column.
 
 `SELECT` is offered when adding or editing a parameter through the **Configure Parameters → Parameters tab** on a test case (the owner-bound editing surface). It is intentionally **not** offered in the standalone Shared Dataset Editor's **Add column** dialog because a `SELECT` column needs a secondary list (allowed values or a lookup dataset) that doesn't fit a quick-add inline flow. If you need a SELECT-typed column on a shared dataset today, declare it on a case via Configure Parameters and assign the shared dataset to that case; the cell editor in the shared dataset grid recognizes the SELECT type and renders it as a dropdown driven by the configured options.
 
@@ -58,12 +64,15 @@ Declare the parameters your case needs. Each parameter has:
 Each row in this tab becomes one iteration when the case runs. The grid is a spreadsheet-style editor:
 
 - Click a cell to edit it. Tab moves right; Enter moves down; Esc cancels.
-- `BOOLEAN` cells are direct-toggle checkboxes — no edit mode.
-- `INTEGER` cells reject non-numeric input on commit.
-- Required cells with no value show a red border and refuse the save.
+- Drag a row by its handle to move it.
+- `BOOLEAN` cells are direct-toggle checkboxes.
+- A value that does not fit is not saved, and the reason shows under the cell: text in an `INTEGER` cell, or an emptied cell of a required parameter.
 - Sensitive cells render as `••••••`; click to reveal (for permitted viewers) before editing.
 - The **Label** column is free-text — surfaces on the iteration row in execution so testers can scan the table at a glance ("Good username", "Empty password", etc.).
+- **Paste CSV** takes comma- or tab-separated text and matches its columns to the parameters by name.
 - **Import CSV** opens a wizard that maps the file's columns to the case's parameters. You can save that mapping and apply it to later imports. See [Saved Column Mappings](../../import-export.md#saved-column-mappings).
+
+Both treat the first line as the column names and match them without regard to upper and lower case. A column named `label` fills the **Label** column. Cells of parameters that are not required can be empty. If any cell does not fit its parameter, nothing is imported, and each problem is listed with its row, parameter and reason. The new rows replace the existing ones or are added after them, as you choose.
 
 ![The Configure Parameters sheet open on the Dataset tab, showing a five-row dataset with a Label column and one column per declared parameter](/img/screenshots/user-guide/projects/parameterized/dataset-tab.png)
 
@@ -128,7 +137,7 @@ An automation that leases a dataset row receives the real values. The lease is h
 
 ### Iteration cap
 
-A test case may not have more than **5000** iterations in a single run. The cap protects against runaway imports and oversized datasets. The editor will not save a dataset with more than 5000 rows, and the [CI import path](#ci-imports) refuses the entire upload if any case requests an iteration index above the cap.
+A test case may not have more than **5000** iterations in a single run. The cap protects against runaway imports and oversized datasets. A dataset cannot have more than 5000 rows, whether they are added in the editor or imported, and the [CI import path](#ci-imports) refuses the entire upload if any case requests an iteration index above the cap.
 
 ## Iteration Execution
 

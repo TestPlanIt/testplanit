@@ -4,6 +4,8 @@ import {
   dataSetRowCreateSchema,
   csvImportRowSchema,
   buildRowSchemaFromParameters,
+  cleanRowValues,
+  parseDatasetCell,
 } from "~/lib/schemas/datasetRowSchema";
 
 describe("dataSetRowCreateSchema", () => {
@@ -151,5 +153,78 @@ describe("buildRowSchemaFromParameters", () => {
     expect(ok.success).toBe(true);
     const bad = schema.safeParse({ user: "carol" });
     expect(bad.success).toBe(false);
+  });
+});
+
+describe("parseDatasetCell", () => {
+  const cell = (
+    type: "STRING" | "INTEGER" | "BOOLEAN" | "SELECT",
+    value: unknown,
+    required = false
+  ) =>
+    parseDatasetCell(
+      { name: "p", type, required, allowedValuesJson: ["a", "b"] },
+      value
+    );
+
+  it.each([
+    ["INTEGER", "42", 42],
+    ["INTEGER", "", null],
+    ["INTEGER", 0, 0],
+    ["BOOLEAN", "true", true],
+    ["BOOLEAN", "", null],
+    ["BOOLEAN", false, false],
+    ["SELECT", "b", "b"],
+    ["SELECT", "", null],
+    ["STRING", "", ""],
+    ["STRING", undefined, null],
+  ] as const)("stores a %s cell holding %j as %j", (type, value, stored) => {
+    expect(cell(type, value)).toEqual({ ok: true, value: stored });
+  });
+
+  it.each([
+    ["INTEGER", "", true, "required"],
+    ["BOOLEAN", null, true, "required"],
+    ["STRING", "", true, "required"],
+    ["INTEGER", "1.5", false, "integer"],
+    ["INTEGER", "abc", false, "integer"],
+    ["SELECT", "c", false, "select"],
+  ] as const)(
+    "refuses a %s cell holding %j (required: %s)",
+    (type, value, required, problem) => {
+      expect(cell(type, value, required)).toEqual({ ok: false, problem });
+    }
+  );
+});
+
+describe("cleanRowValues", () => {
+  const parameters = [
+    { name: "user", type: "STRING" as const, required: true },
+    { name: "count", type: "INTEGER" as const, required: true },
+    {
+      name: "mode",
+      type: "SELECT" as const,
+      required: false,
+      allowedValuesJson: ["a"],
+    },
+  ];
+
+  it("stores each value in its type, and an empty one as no value", () => {
+    expect(
+      cleanRowValues(parameters, {
+        " user ": "x",
+        count: "",
+        mode: "a",
+        gone: 1,
+      })
+    ).toEqual({ ok: true, values: { user: "x", count: null, mode: "a" } });
+  });
+
+  it("names the first value that does not fit", () => {
+    expect(cleanRowValues(parameters, { user: "x", mode: "z" })).toEqual({
+      ok: false,
+      parameter: "mode",
+      problem: "select",
+    });
   });
 });

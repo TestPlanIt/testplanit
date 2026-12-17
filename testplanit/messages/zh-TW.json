@@ -10671,6 +10671,7 @@
     "importSuccess": "導入 {count, plural, =1 {# 行} other {# 行數}}",
     "addSuccess": "已新增參數「{name}」。",
     "addError": "無法新增參數",
+    "nameInUse": "已存在名為 \"{name}\" 的參數。",
     "updateSuccess": "參數已儲存",
     "deleteSuccess": "參數「{name}」已刪除",
     "toastVersionBumped": "已儲存 · 建立版本 {version}",

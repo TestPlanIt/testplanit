@@ -10671,6 +10671,7 @@
     "importSuccess": "{count, plural, =1 {Importada # linha} other {Importadas # linhas}}",
     "addSuccess": "Parâmetro \"{name}\" adicionado",
     "addError": "Não foi possível adicionar o parâmetro.",
+    "nameInUse": "Um parâmetro chamado \"{name}\" já existe.",
     "updateSuccess": "Parâmetro salvo",
     "deleteSuccess": "Parâmetro \"{name}\" excluído",
     "toastVersionBumped": "Salvo · versão criada {version}",

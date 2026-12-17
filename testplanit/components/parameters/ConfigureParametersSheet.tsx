@@ -5,6 +5,7 @@ import { schema } from "~/zenstack/schema";
 import { DatasetImportWizard } from "@/components/parameters/DatasetImportWizard";
 import { DatasetTab } from "@/components/parameters/DatasetTab";
 import { ParametersTab } from "@/components/parameters/ParametersTab";
+import { useParametersWithLookup } from "@/components/parameters/useParametersWithLookup";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -24,7 +25,7 @@ import { useTranslations } from "next-intl";
 import { createContext, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useProjectPermissions } from "~/hooks/useProjectPermissions";
-import { ApplicationArea } from "~/zenstack/models";
+import { ApplicationArea, type TestCaseParameter } from "~/zenstack/models";
 
 /**
  * Context exposed to descendants of the Sheet so the dataset-cell editor
@@ -53,6 +54,8 @@ export interface ConfigureParametersSheetProps {
   onOpenImportWizard?: () => void;
 }
 
+const NO_PARAMETERS: TestCaseParameter[] = [];
+
 export function ConfigureParametersSheet({
   isOpen,
   onClose,
@@ -64,6 +67,7 @@ export function ConfigureParametersSheet({
   const tCommon = useTranslations("common.actions");
   const [editingCell, setEditingCell] = useState(false);
   const [showImportWizard, setShowImportWizard] = useState(false);
+  const [importCount, setImportCount] = useState(0);
 
   // Dataset rows take the Datasets permission. A viewer without Add/Edit
   // there gets a read-only grid, not cells whose saves are refused.
@@ -72,13 +76,26 @@ export function ConfigureParametersSheet({
   const canEditDataset =
     datasetPermsLoading || datasetPermissions?.canAddEdit === true;
 
-  const { data: parameters = [] } = useClientQueries(
+  const { data: storedParameters } = useClientQueries(
     schema
   ).testCaseParameter.useFindMany(
     {
       where: { testCaseId: caseId, isDeleted: false },
       orderBy: { order: "asc" },
     },
+    { enabled: isOpen }
+  );
+
+  const parameters = useParametersWithLookup(
+    storedParameters ?? NO_PARAMETERS,
+    isOpen
+  );
+
+  // The rename and delete dialogs name the version their change creates.
+  const { data: caseVersion } = useClientQueries(
+    schema
+  ).repositoryCases.useFindFirst(
+    { where: { id: caseId }, select: { currentVersion: true } },
     { enabled: isOpen }
   );
 
@@ -186,6 +203,7 @@ export function ConfigureParametersSheet({
                 caseId={caseId}
                 projectId={projectId}
                 parameters={parameters}
+                currentCaseVersion={caseVersion?.currentVersion ?? 1}
               />
             </TabsContent>
 
@@ -196,6 +214,7 @@ export function ConfigureParametersSheet({
                   projectId={projectId}
                   parameters={parameters}
                   canEdit={canEditDataset}
+                  reloadKey={importCount}
                   onOpenImportWizard={() => {
                     setShowImportWizard(true);
                     onOpenImportWizard?.();
@@ -221,6 +240,7 @@ export function ConfigureParametersSheet({
       <DatasetImportWizard
         open={showImportWizard}
         onClose={() => setShowImportWizard(false)}
+        onImported={() => setImportCount((count) => count + 1)}
         caseId={caseId}
         projectId={projectId}
         parameters={parameters as never}

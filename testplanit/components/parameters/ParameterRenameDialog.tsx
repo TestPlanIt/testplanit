@@ -51,19 +51,29 @@ export function ParameterRenameDialog({
   const [submitting, setSubmitting] = useState(false);
   const silentPatchFiredRef = useRef(false);
 
+  /** Stores the new name; says why when it was refused. */
+  const rename = async (): Promise<Response | null> => {
+    const res = await apiFetch(
+      `/api/repository/cases/${caseId}/parameters/${paramId}`,
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: newName }),
+      }
+    ).catch(() => null);
+    if (res?.ok) return res;
+    toast.error(
+      res?.status === 409 ? t("nameInUse", { name: newName }) : t("editError")
+    );
+    return null;
+  };
+
   const handlePatch = async () => {
     setSubmitting(true);
     try {
-      const res = await apiFetch(
-        `/api/repository/cases/${caseId}/parameters/${paramId}`,
-        {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ name: newName }),
-        }
-      );
-      if (!res.ok) {
-        toast.error(t("datasetSaveError"));
+      const res = await rename();
+      if (!res) {
+        onOpenChange(false);
         return;
       }
       const result = await res.json();
@@ -110,15 +120,12 @@ export function ParameterRenameDialog({
         if (total === 0 && !silentPatchFiredRef.current) {
           silentPatchFiredRef.current = true;
           // Silent rename: zero-refs path bypasses dialog body entirely.
-          await apiFetch(
-            `/api/repository/cases/${caseId}/parameters/${paramId}`,
-            {
-              method: "PATCH",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ name: newName }),
-            }
-          );
+          const res = await rename();
           if (cancelled) return;
+          if (!res) {
+            onOpenChange(false);
+            return;
+          }
           toast.message(t("renameNoRefsToast"));
           void queryClient.invalidateQueries({
             queryKey: ["zenstack", "TestCaseParameter"],

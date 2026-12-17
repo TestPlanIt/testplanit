@@ -93,7 +93,32 @@ describe("pickInlinePayload", () => {
     const rows = [{ rowIndex: 0, label: "happy", values: { user: "alice" } }];
     const out = pickInlinePayload(params, rows);
     expect(out.parameters).toEqual([{ name: "user", type: "STRING" }]);
-    expect(out.datasetRows).toBe(rows);
+    expect(out.datasetRows).toEqual(rows);
+  });
+
+  it("trims names in the parameters and in the rows alike", () => {
+    const out = pickInlinePayload(
+      [{ name: " user ", type: "STRING" as const }],
+      [{ rowIndex: 0, values: { " user ": "alice" } }]
+    );
+    expect(out.parameters).toEqual([{ name: "user", type: "STRING" }]);
+    expect(out.datasetRows).toEqual([
+      { rowIndex: 0, values: { user: "alice" } },
+    ]);
+  });
+
+  it("sends the values of a SELECT as a list, and of no other type", () => {
+    const out = pickInlinePayload(
+      [
+        { name: "a", type: "SELECT", allowedValuesText: "x\n\n y \nx" },
+        { name: "b", type: "STRING", allowedValuesText: "left over" },
+      ],
+      []
+    );
+    expect(out.parameters).toEqual([
+      { name: "a", type: "SELECT", allowedValuesJson: ["x", "y"] },
+      { name: "b", type: "STRING" },
+    ]);
   });
 
   it("does not mutate the input arrays", () => {

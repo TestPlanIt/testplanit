@@ -49,7 +49,7 @@ export const parameterValueSchema = z.union([
 export const parameterCreateSchema = z
   .object({
     testCaseId: z.number().int().positive(),
-    name: z.string().min(1),
+    name: z.string().trim().min(1),
     description: z.string().nullish(),
     type: parameterTypeSchema,
     defaultValue: z.json().nullish(),
@@ -102,7 +102,7 @@ export const parameterCreateSchema = z
  */
 export const parameterUpdateSchema = z
   .object({
-    name: z.string().min(1).optional(),
+    name: z.string().trim().min(1).optional(),
     description: z.string().nullish(),
     type: parameterTypeSchema.optional(),
     defaultValue: z.json().nullish(),

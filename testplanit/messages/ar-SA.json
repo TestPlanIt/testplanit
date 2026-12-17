@@ -10671,6 +10671,7 @@
     "importSuccess": "تم استيراد {count, plural, =1 {# صف} two {صفين} few {# صفوف} many {# صفًا} other {# صف}}",
     "addSuccess": "تمت إضافة المعامل \"{name}\"",
     "addError": "تعذر إضافة المعامل",
+    "nameInUse": "معامل باسم \"{name}\" موجود بالفعل.",
     "updateSuccess": "تم حفظ المعامل",
     "deleteSuccess": "تم حذف المعامل \"{name}\"",
     "toastVersionBumped": "تم الحفظ · تم إنشاء الإصدار {version}",

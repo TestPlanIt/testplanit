@@ -19,6 +19,13 @@ export const csvImportRowSchema = z.object({
   values: z.record(z.string(), z.unknown()),
 });
 
+/** The most rows a dataset holds, as a run takes one iteration per row. */
+export const MAX_DATASET_ROWS = 5000;
+
+/** CSV columns are mapped to a parameter's name or to one of these. */
+export const CSV_SKIP_TARGET = "__skip__";
+export const CSV_LABEL_TARGET = "__label__";
+
 export interface ParameterShape {
   name: string;
   type: "STRING" | "INTEGER" | "BOOLEAN" | "SELECT";
@@ -36,6 +43,14 @@ export interface ParameterShape {
   lookupAllowedValues?: string[];
 }
 
+/** An empty cell of any type but STRING is no value, not a value of that type. */
+const emptyToNull = (value: unknown) =>
+  typeof value === "string" && value.trim() === "" ? null : value;
+
+/** Cells of a CSV file and of a number input arrive as strings. */
+const toNumber = (value: unknown) =>
+  typeof value === "string" ? Number(value) : value;
+
 function cellSchemaFor(p: ParameterShape): z.ZodType {
   switch (p.type) {
     case "STRING": {
@@ -43,8 +58,7 @@ function cellSchemaFor(p: ParameterShape): z.ZodType {
       return base;
     }
     case "INTEGER": {
-      // Coerce strings to integers (CSV cells arrive as strings).
-      return z.coerce.number().int();
+      return z.preprocess(toNumber, z.number().int());
     }
     case "BOOLEAN": {
       // Accept literal booleans and the string forms 'true'/'false'
@@ -111,11 +125,65 @@ export function buildRowSchemaFromParameters(
   const shape: Record<string, z.ZodType> = {};
   for (const p of parameters) {
     const cell = cellSchemaFor(p);
-    if (p.required) {
-      shape[p.name] = cell;
-    } else {
-      shape[p.name] = cell.optional().nullable();
-    }
+    const accepted = p.required ? cell : cell.nullable().optional();
+    shape[p.name] =
+      p.type === "STRING" ? accepted : z.preprocess(emptyToNull, accepted);
   }
   return z.object(shape);
+}
+
+export type DatasetCellProblem = "required" | "integer" | "select" | "invalid";
+
+/**
+ * One cell's value in the type its parameter declares, or why it cannot be
+ * stored. A cell without a value is stored as `null`.
+ */
+export function parseDatasetCell(
+  parameter: ParameterShape,
+  value: unknown
+): { ok: true; value: unknown } | { ok: false; problem: DatasetCellProblem } {
+  const schema = buildRowSchemaFromParameters([parameter]);
+  const result = schema.safeParse({ [parameter.name]: value });
+  if (result.success) {
+    const parsed = (result.data as Record<string, unknown>)[parameter.name];
+    return { ok: true, value: parsed ?? null };
+  }
+  const isEmpty = value === undefined || emptyToNull(value) === null;
+  if (parameter.required && isEmpty) return { ok: false, problem: "required" };
+  if (parameter.type === "INTEGER") return { ok: false, problem: "integer" };
+  if (parameter.type === "SELECT") return { ok: false, problem: "select" };
+  return { ok: false, problem: "invalid" };
+}
+
+/** The values a SELECT parameter takes; empty when none could be resolved. */
+export function allowedValuesOf(p: ParameterShape): string[] {
+  return inferAllowedValues(p);
+}
+
+/**
+ * A row's values as they are stored: under the parameters' names, each in its
+ * parameter's type. An empty cell is allowed, required or not, as the row can
+ * still be filled in later. Names the first value that does not fit.
+ */
+export function cleanRowValues(
+  parameters: ParameterShape[],
+  values: Record<string, unknown>
+):
+  | { ok: true; values: Record<string, unknown> }
+  | { ok: false; parameter: string; problem: DatasetCellProblem } {
+  const byName = new Map(
+    Object.entries(values).map(([name, value]) => [name.trim(), value])
+  );
+  const cleaned: Record<string, unknown> = {};
+  for (const parameter of parameters) {
+    if (!byName.has(parameter.name)) continue;
+    const result = parseDatasetCell(
+      { ...parameter, required: false },
+      byName.get(parameter.name)
+    );
+    if (!result.ok)
+      return { ok: false, parameter: parameter.name, problem: result.problem };
+    cleaned[parameter.name] = result.value;
+  }
+  return { ok: true, values: cleaned };
 }

@@ -18,25 +18,38 @@ import {
   sortableKeyboardCoordinates,
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
-import type { TestCaseParameter } from "~/zenstack/models";
+import type { ParameterWithLookup } from "@/components/parameters/useParametersWithLookup";
 import { useQueryClient } from "@tanstack/react-query";
 import { SquareStack } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { useMemo, useState } from "react";
+import { toast } from "sonner";
 import { apiFetch } from "~/lib/basePath";
 
 export interface ParametersTabProps {
   caseId: number;
   projectId: number;
-  parameters: TestCaseParameter[];
+  parameters: ParameterWithLookup[];
+  currentCaseVersion?: number;
 }
 
 export function ParametersTab({
   caseId,
   projectId,
-  parameters,
+  parameters: storedParameters,
+  currentCaseVersion = 1,
 }: ParametersTabProps) {
   const t = useTranslations("parameters");
   const queryClient = useQueryClient();
+  // The order just dragged to, shown until the stored one is read again.
+  const [draggedOrder, setDraggedOrder] = useState<number[] | null>(null);
+  const parameters = useMemo(() => {
+    if (!draggedOrder) return storedParameters;
+    const place = new Map(draggedOrder.map((id, index) => [id, index]));
+    return [...storedParameters].sort(
+      (a, b) => (place.get(a.id) ?? 0) - (place.get(b.id) ?? 0)
+    );
+  }, [draggedOrder, storedParameters]);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -52,18 +65,18 @@ export function ParametersTab({
     if (oldIndex === -1 || newIndex === -1) return;
     const reordered = arrayMove(parameters, oldIndex, newIndex);
 
-    await Promise.all(
-      reordered.map((p, idx) =>
-        apiFetch(`/api/repository/cases/${caseId}/parameters/${p.id}`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ order: idx }),
-        })
-      )
-    );
-    void queryClient.invalidateQueries({
+    const parameterIds = reordered.map((p) => p.id);
+    setDraggedOrder(parameterIds);
+    const res = await apiFetch(`/api/repository/cases/${caseId}/parameters`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ parameterIds }),
+    }).catch(() => null);
+    if (!res?.ok) toast.error(t("editError"));
+    await queryClient.invalidateQueries({
       queryKey: ["zenstack", "TestCaseParameter"],
     });
+    setDraggedOrder(null);
     void queryClient.invalidateQueries({
       queryKey: ["zenstack", "RepositoryCases"],
     });
@@ -107,6 +120,7 @@ export function ParametersTab({
                     parameter={p}
                     caseId={caseId}
                     projectId={projectId}
+                    currentCaseVersion={currentCaseVersion}
                   />
                 ))}
               </div>

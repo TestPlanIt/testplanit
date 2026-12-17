@@ -7,6 +7,7 @@ import {
 } from "~/zenstack/models";
 import { z } from "zod/v4";
 import { auditedTransaction } from "~/lib/audit/auditedTransaction";
+import { cleanRowValues } from "~/lib/schemas/datasetRowSchema";
 import {
   coerceCaseFieldValue,
   defaultCaseFieldValue,
@@ -79,7 +80,7 @@ const FieldMappingSchema = z.object({
 // single round-trip instead of "create case → open Configure Parameters sheet
 // → save params → save dataset".
 const InlineParameterSchema = z.object({
-  name: z.string().min(1).max(64),
+  name: z.string().trim().min(1).max(64),
   type: z.enum(ParameterType),
   required: z.boolean().optional(),
   sensitive: z.boolean().optional(),
@@ -959,6 +960,17 @@ export async function persistGeneratedTestCases(
                 );
               }
               seen.add(p.name);
+              if (
+                p.type === "SELECT" &&
+                !(
+                  Array.isArray(p.allowedValuesJson) &&
+                  p.allowedValuesJson.length > 0
+                )
+              ) {
+                throw new Error(
+                  `Parameter "${p.name}" on "${testCase.name}" is a SELECT and needs at least one allowed value`
+                );
+              }
             }
             await tx.testCaseParameter.createMany({
               data: testCase.parameters.map((p, order) => {
@@ -985,9 +997,23 @@ export async function persistGeneratedTestCases(
             });
 
             if (testCase.datasetRows?.length) {
-              const sortedRows = [...testCase.datasetRows].sort(
-                (a, b) => a.rowIndex - b.rowIndex
-              );
+              const shapes = testCase.parameters.map((p) => ({
+                name: p.name,
+                type: p.type,
+                required: p.required ?? false,
+                allowedValuesJson: p.allowedValuesJson,
+              }));
+              const sortedRows = [...testCase.datasetRows]
+                .sort((a, b) => a.rowIndex - b.rowIndex)
+                .map((row, index) => {
+                  const cleaned = cleanRowValues(shapes, row.values);
+                  if (!cleaned.ok) {
+                    throw new Error(
+                      `Row ${index + 1} of "${testCase.name}" has a value that parameter "${cleaned.parameter}" does not accept`
+                    );
+                  }
+                  return { ...row, values: cleaned.values };
+                });
               const dataset = await tx.dataSet.create({
                 data: {
                   projectId: data.projectId,
@@ -1011,7 +1037,7 @@ export async function persistGeneratedTestCases(
                   rowsJson: sortedRows.map((r) => ({
                     rowIndex: r.rowIndex,
                     label: r.label ?? null,
-                    values: r.values,
+                    values: r.values as never,
                   })),
                   rowCount: sortedRows.length,
                   createdById: userId,
@@ -1022,7 +1048,7 @@ export async function persistGeneratedTestCases(
                   dataSetId: dataset.id,
                   rowIndex: r.rowIndex,
                   label: r.label ?? null,
-                  valuesJson: r.values,
+                  valuesJson: r.values as never,
                 })),
               });
             }

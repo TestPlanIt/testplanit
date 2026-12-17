@@ -41,6 +41,7 @@ export function ParameterDeleteDialog({
 }: ParameterDeleteDialogProps) {
   const t = useTranslations("parameters");
   const tCommon = useTranslations("common");
+  const tShare = useTranslations("reports.shareDialog.shareList.toast");
   const queryClient = useQueryClient();
   const [counts, setCounts] = useState<ScanCounts | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -76,9 +77,9 @@ export function ParameterDeleteDialog({
       const res = await apiFetch(
         `/api/repository/cases/${caseId}/parameters/${paramId}`,
         { method: "DELETE" }
-      );
-      if (!res.ok) {
-        toast.error(t("addError"));
+      ).catch(() => null);
+      if (!res?.ok) {
+        toast.error(tShare("deleteFailed"));
         return;
       }
       toast.success(t("deleteSuccess", { name: paramName }));

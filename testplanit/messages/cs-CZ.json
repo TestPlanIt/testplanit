@@ -10671,6 +10671,7 @@
     "importSuccess": "{count, plural, =1 {Importován # řádek} few {Importovány # řádky} many {Importováno # řádku} other {Importováno # řádků}}",
     "addSuccess": "Parametr „{name}“ byl přidán",
     "addError": "Nepodařilo se přidat parametr",
+    "nameInUse": "Parametr s názvem \"{name}\" již existuje.",
     "updateSuccess": "Parametr byl uložen",
     "deleteSuccess": "Parametr „{name}“ byl odstraněn",
     "toastVersionBumped": "Uloženo · vytvořena verze {version}",

@@ -19,8 +19,13 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { toast } from "sonner";
-import { parameterCreateSchema } from "~/lib/schemas/parameterSchema";
 import { apiFetch } from "~/lib/basePath";
+import { LookupDatasetSelect } from "./LookupDatasetSelect";
+import { ParameterDefaultInput } from "./ParameterDefaultInput";
+import {
+  parameterDefinitionPayload,
+  type ParameterDefinitionValues,
+} from "./parameterDefinition";
 
 export interface ParameterAddFormProps {
   caseId: number;
@@ -29,16 +34,7 @@ export interface ParameterAddFormProps {
   existingCount?: number;
 }
 
-type FormValues = {
-  name: string;
-  type: "STRING" | "INTEGER" | "BOOLEAN" | "SELECT";
-  defaultValue: string;
-  required: boolean;
-  sensitive: boolean;
-  selectSource: "inline" | "lookup";
-  allowedValuesText: string;
-  lookupDataSetId: number | null;
-};
+type FormValues = ParameterDefinitionValues & { name: string };
 
 const DEFAULTS: FormValues = {
   name: "",
@@ -51,94 +47,55 @@ const DEFAULTS: FormValues = {
   lookupDataSetId: null,
 };
 
-function buildPayload(
-  values: FormValues,
-  caseId: number,
-  nextOrder: number
-): Record<string, unknown> {
-  const payload: Record<string, unknown> = {
-    testCaseId: caseId,
-    name: values.name,
-    type: values.type,
-    order: nextOrder,
-    required: values.required,
-    sensitive: values.sensitive,
-  };
-
-  if (values.defaultValue !== "") {
-    payload.defaultValue = values.defaultValue;
-  }
-
-  if (values.type === "SELECT") {
-    if (values.selectSource === "inline") {
-      const lines = values.allowedValuesText
-        .split("\n")
-        .map((s) => s.trim())
-        .filter(Boolean);
-      payload.allowedValuesJson = lines;
-      payload.lookupDataSetId = null;
-    } else {
-      payload.allowedValuesJson = null;
-      payload.lookupDataSetId = values.lookupDataSetId;
-    }
-  } else {
-    payload.allowedValuesJson = null;
-    payload.lookupDataSetId = null;
-  }
-
-  return payload;
-}
-
 export function ParameterAddForm({
   caseId,
+  projectId,
   existingCount = 0,
 }: ParameterAddFormProps) {
   const t = useTranslations("parameters");
   const tCommon = useTranslations("common");
+  const tGlobal = useTranslations();
   const queryClient = useQueryClient();
   const [submitting, setSubmitting] = useState(false);
 
   const form = useForm<FormValues>({
     defaultValues: DEFAULTS,
     mode: "onSubmit",
-    // Resolve via the Phase 1 Zod schema after re-shaping the form values
-    // into the shape parameterCreateSchema expects.
-    resolver: async (values) => {
-      const payload = buildPayload(values as FormValues, caseId, existingCount);
-      const result = parameterCreateSchema.safeParse(payload);
-      if (result.success) {
-        return { values: values, errors: {} };
-      }
-      const errors: Record<string, { message: string; type: string }> = {};
-      for (const issue of result.error.issues) {
-        const key = (issue.path[0] as string) ?? "name";
-        // Map server-side schema field names back to form field names.
-        const formField =
-          key === "allowedValuesJson"
-            ? "allowedValuesText"
-            : key === "lookupDataSetId"
-              ? "lookupDataSetId"
-              : key;
-        if (!errors[formField]) {
-          errors[formField] = { message: issue.message, type: "validate" };
-        }
-      }
-      return { values: {}, errors: errors as never };
-    },
   });
 
   const type = form.watch("type");
   const selectSource = form.watch("selectSource");
+  const allowedValuesText = form.watch("allowedValuesText");
+
+  const [error, setError] = useState<string | null>(null);
 
   const onSubmit = async (values: FormValues) => {
+    const name = values.name.trim();
+    const definition = parameterDefinitionPayload(values);
+    if (!name) {
+      setError(tCommon("fields.validation.nameRequired"));
+      return;
+    }
+    if (!definition.ok) {
+      setError(tGlobal(definition.error));
+      return;
+    }
+    setError(null);
     setSubmitting(true);
     try {
-      const body = buildPayload(values, caseId, existingCount);
       const res = await apiFetch(`/api/repository/cases/${caseId}/parameters`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
+        body: JSON.stringify({
+          ...definition.payload,
+          name,
+          order: existingCount,
+        }),
       });
+      if (res.status === 409) {
+        setError(t("nameInUse", { name }));
+        return;
+      }
       if (!res.ok) {
         let message: string | undefined;
         try {
@@ -151,7 +108,7 @@ export function ParameterAddForm({
         return;
       }
       const result = await res.json();
-      toast.success(t("addSuccess", { name: values.name }));
+      toast.success(t("addSuccess", { name }));
       const version = result?.parameter?.testCase?.currentVersion;
       if (typeof version === "number") {
         toast.message(t("toastVersionBumped", { version: String(version) }));
@@ -191,7 +148,7 @@ export function ParameterAddForm({
             id="parameter-form-name"
             data-testid="parameter-form-name"
             placeholder="e.g. username"
-            {...form.register("name", { required: true })}
+            {...form.register("name", { onChange: () => setError(null) })}
           />
         </div>
 
@@ -237,11 +194,19 @@ export function ParameterAddForm({
           >
             {tCommon("fields.default")}
           </label>
-          <Input
-            id="parameter-form-default"
-            data-testid="parameter-form-default"
-            type={type === "INTEGER" ? "number" : "text"}
-            {...form.register("defaultValue")}
+          <Controller
+            control={form.control}
+            name="defaultValue"
+            render={({ field }) => (
+              <ParameterDefaultInput
+                id="parameter-form-default"
+                type={type}
+                selectSource={selectSource}
+                allowedValuesText={allowedValuesText}
+                value={field.value}
+                onChange={field.onChange}
+              />
+            )}
           />
         </div>
 
@@ -365,22 +330,27 @@ export function ParameterAddForm({
                 control={form.control}
                 name="lookupDataSetId"
                 render={({ field }) => (
-                  <Input
+                  <LookupDatasetSelect
                     id="parameter-form-lookup-dataset"
-                    data-testid="parameter-form-lookup-dataset"
-                    type="number"
-                    value={field.value ?? ""}
-                    onChange={(e) =>
-                      field.onChange(
-                        e.target.value === "" ? null : Number(e.target.value)
-                      )
-                    }
+                    projectId={projectId}
+                    value={field.value}
+                    onChange={field.onChange}
                   />
                 )}
               />
             </div>
           )}
         </div>
+      )}
+
+      {error && (
+        <p
+          role="alert"
+          className="text-xs text-destructive"
+          data-testid="parameter-form-error"
+        >
+          {error}
+        </p>
       )}
 
       <div className="flex justify-end">

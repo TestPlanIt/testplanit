@@ -6,6 +6,7 @@ import { withAuditContext } from "~/lib/auditContextWrappers";
 import { DELETED_USER_ID } from "~/lib/deletedUser";
 import { getCurrentTenantId } from "~/lib/multiTenantDb";
 import { captureAuditEvent } from "~/lib/services/auditLog";
+import { updateHasParameters } from "~/lib/services/parameterMaintenance";
 import { syncRunCaseStatusAfterResultRemoval } from "~/lib/services/runCaseStatusSync";
 import {
   purgeUser,
@@ -164,6 +165,13 @@ const handlePATCH = withAuditContext(
             iterationId: restored.iterationId ?? null,
           });
         }
+      }
+
+      if (entry.modelName === "TestCaseParameter") {
+        await updateHasParameters(
+          (restoredItem as unknown as { testCaseId: number }).testCaseId,
+          db as any
+        );
       }
 
       // Audit the restore operation

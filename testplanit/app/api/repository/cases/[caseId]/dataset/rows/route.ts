@@ -5,10 +5,16 @@ import { z, ZodError } from "zod/v4";
 
 import { getEnhancedDb } from "~/lib/auth/utils";
 import { isAccessPolicyError, isNotFoundError } from "~/lib/utils/errors";
-import { baseDb } from "~/lib/db";
 import { withoutMaskedValues } from "~/lib/services/parameterRedaction";
 import { userCanReadSensitiveInProject } from "~/lib/services/sensitiveValuesAccess";
 import { isUniqueConstraintError } from "~/lib/utils/errors";
+import {
+  assertRowsFit,
+  nextRowIndex,
+  reorderRows,
+  TooManyDatasetRowsError,
+  UnknownDatasetRowsError,
+} from "~/lib/services/datasetRows";
 import { authOptions } from "~/server/auth";
 import { withRequestRouting } from "~/lib/db/requestRouting";
 
@@ -51,6 +57,10 @@ const rowPatchBodySchema = z.object({
   label: z.string().nullable().optional(),
   rowIndex: z.number().int().optional(),
   valuesJson: z.record(z.string(), z.unknown()).optional(),
+});
+
+const rowReorderBodySchema = z.object({
+  rowIds: z.array(z.number().int()).min(1),
 });
 
 const rowDeleteBodySchema = z.object({
@@ -118,6 +128,8 @@ async function handlePOST(
       area: "TestCaseRestrictedFields",
     });
 
+    await assertRowsFit(db, dataset.id, 1);
+
     // Compute-then-insert with retry. Aggregate + create is not atomic,
     // so two concurrent POSTs (e.g. a rapid double-click on "Add row")
     // both observe the same `max.rowIndex` and race the unique
@@ -132,16 +144,7 @@ async function handlePOST(
     for (let attempt = 0; attempt < RETRY_BUDGET; attempt++) {
       let rowIndex = data.rowIndex;
       if (rowIndex === undefined) {
-        // findFirst sorted desc, not aggregate({_max}), so we include
-        // soft-deleted rows — the unique constraint covers ALL rows
-        // regardless of `isDeleted`, so reusing a soft-deleted index
-        // would also race the constraint.
-        const max = await db.dataSetRow.findFirst({
-          where: { dataSetId: dataset.id },
-          orderBy: { rowIndex: "desc" },
-          select: { rowIndex: true },
-        });
-        rowIndex = (max?.rowIndex ?? -1) + 1 + attempt;
+        rowIndex = (await nextRowIndex(db, dataset.id)) + attempt;
       }
 
       try {
@@ -172,6 +175,9 @@ async function handlePOST(
     }
     return NextResponse.json({ row: created });
   } catch (err) {
+    if (err instanceof TooManyDatasetRowsError) {
+      return NextResponse.json({ error: err.message }, { status: 422 });
+    }
     if (err instanceof ZodError) {
       return NextResponse.json(
         { error: "Validation failed", details: err.issues },
@@ -228,35 +234,41 @@ async function handlePATCH(
       return NextResponse.json({ error: "Row not found" }, { status: 404 });
     }
 
-    const updateData: Record<string, unknown> = {};
-    if (data.label !== undefined) updateData.label = data.label;
-    if (data.rowIndex !== undefined) updateData.rowIndex = data.rowIndex;
-    if (data.valuesJson !== undefined) {
-      // Partial-merge so editing one cell does not erase the others. The
-      // stored values are read without the mask this viewer's own read of
-      // the row may carry, and a mask sent back for a cell the viewer did not
-      // change leaves that cell as stored.
-      const stored = await baseDb.dataSetRow.findUnique({
-        where: { id: existing.id },
-        select: { valuesJson: true },
-      });
-      const current = (stored?.valuesJson ?? {}) as Record<string, unknown>;
-      const maySeeSensitive = await userCanReadSensitiveInProject({
+    const maySeeSensitive =
+      data.valuesJson !== undefined &&
+      (await userCanReadSensitiveInProject({
         userId: session.user.id,
         projectId: dataset.projectId,
         area: "TestCaseRestrictedFields",
-      });
-      updateData.valuesJson = {
-        ...current,
-        ...(maySeeSensitive
-          ? data.valuesJson
-          : withoutMaskedValues(data.valuesJson)),
-      };
-    }
+      }));
 
-    const updated = await db.dataSetRow.update({
-      where: { id: data.rowId },
-      data: updateData,
+    const updated = await db.$transaction(async (tx: TxClient) => {
+      const updateData: Record<string, unknown> = {};
+      if (data.label !== undefined) updateData.label = data.label;
+      if (data.rowIndex !== undefined) updateData.rowIndex = data.rowIndex;
+      if (data.valuesJson !== undefined) {
+        // Partial-merge so editing one cell does not erase the others. The
+        // row is locked for it: two cells saved at the same moment would
+        // otherwise both start from the values without the other's change.
+        // Raw SQL also reads the stored values without the mask this viewer's
+        // own read of the row may carry, and a mask sent back for a cell the
+        // viewer did not change leaves that cell as stored.
+        const [stored] = await tx.$queryRaw<Array<{ valuesJson: unknown }>>`
+          SELECT "valuesJson" FROM "DataSetRow"
+           WHERE id = ${existing.id}
+             FOR UPDATE
+        `;
+        updateData.valuesJson = {
+          ...((stored?.valuesJson ?? {}) as Record<string, unknown>),
+          ...(maySeeSensitive
+            ? data.valuesJson
+            : withoutMaskedValues(data.valuesJson)),
+        };
+      }
+      return tx.dataSetRow.update({
+        where: { id: data.rowId },
+        data: updateData,
+      });
     });
     return NextResponse.json({ row: updated });
   } catch (err) {
@@ -278,6 +290,58 @@ async function handlePATCH(
 }
 
 export const PATCH = withRequestRouting(handlePATCH);
+
+/** Puts the rows sent in the order sent, in one transaction. */
+async function handlePUT(
+  request: NextRequest,
+  { params }: { params: Promise<{ caseId: string }> }
+) {
+  try {
+    const session = await getServerSession(authOptions);
+    if (!session?.user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const { caseId: caseIdParam } = await params;
+    const caseId = parseInt(caseIdParam, 10);
+    if (isNaN(caseId)) {
+      return NextResponse.json({ error: "Invalid case id" }, { status: 400 });
+    }
+
+    const { rowIds } = rowReorderBodySchema.parse(await request.json());
+
+    const db = await getEnhancedDb(session);
+    const { testCase, dataset } = await resolveCaseAndDataset(db, caseId);
+    if (!testCase || !dataset) {
+      return NextResponse.json({ error: "Not found" }, { status: 404 });
+    }
+
+    await db.$transaction((tx: TxClient) =>
+      reorderRows(tx, dataset.id, rowIds)
+    );
+    return NextResponse.json({ success: true });
+  } catch (err) {
+    if (err instanceof ZodError) {
+      return NextResponse.json(
+        { error: "Validation failed", details: err.issues },
+        { status: 400 }
+      );
+    }
+    if (err instanceof UnknownDatasetRowsError) {
+      return NextResponse.json({ error: "Row not found" }, { status: 404 });
+    }
+    if (isWriteRefused(err)) {
+      return NextResponse.json(
+        { error: DATASET_EDIT_FORBIDDEN, code: "FORBIDDEN" },
+        { status: 403 }
+      );
+    }
+    console.error("[dataset rows PUT]", err);
+    return NextResponse.json({ error: "Internal error" }, { status: 500 });
+  }
+}
+
+export const PUT = withRequestRouting(handlePUT);
 
 async function handleDELETE(
   request: NextRequest,

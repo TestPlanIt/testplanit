@@ -11,13 +11,16 @@ import { AlertCircle } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo } from "react";
 import {
-  buildRowSchemaFromParameters,
+  CSV_LABEL_TARGET,
+  CSV_SKIP_TARGET as SKIP_VALUE,
   type ParameterShape,
 } from "~/lib/schemas/datasetRowSchema";
 import { cn } from "~/utils";
+import { CsvProblemList } from "../CsvProblemList";
+import { csvProblems, type CsvProblem } from "../csvRows";
+import { useCellProblemMessage } from "../useCellProblemMessage";
 
 const PREVIEW_LIMIT = 50;
-const SKIP_VALUE = "__skip__";
 
 export interface PreviewStepProps {
   rows: Record<string, unknown>[];
@@ -29,6 +32,7 @@ export interface PreviewStepProps {
 }
 
 interface ValidationOutput {
+  problems: CsvProblem[];
   cellErrors: Map<string, string>;
   errorRowCount: number;
 }
@@ -36,11 +40,8 @@ interface ValidationOutput {
 /**
  * Surface E.4 — Step 3 (Preview + validate).
  *
- * Validates every row up-front via `buildRowSchemaFromParameters` (the
- * SAME factory the server uses in the import-csv endpoint, per Plan
- * 02-02 SUMMARY). Cells that fail coercion render a red border + an
- * AlertCircle with a tooltip showing the issue message. Only the first
- * 50 rows are shown; all rows are validated.
+ * Validates every row and names each cell that is refused. Only the first
+ * 50 rows are shown in the table.
  */
 export function PreviewStep({
   rows,
@@ -49,29 +50,26 @@ export function PreviewStep({
   onValidityChange,
 }: PreviewStepProps) {
   const t = useTranslations("parameters");
+  const tCommon = useTranslations("common");
 
+  const problemMessage = useCellProblemMessage();
   const validation = useMemo<ValidationOutput>(() => {
-    const schema = buildRowSchemaFromParameters(parameters);
+    const problems = csvProblems(rows, mapping, parameters);
     const cellErrors = new Map<string, string>();
-    let errorRowCount = 0;
-    rows.forEach((csvRow, rowIdx) => {
-      const mapped: Record<string, unknown> = {};
-      for (const [csvHeader, paramName] of Object.entries(mapping)) {
-        if (paramName === SKIP_VALUE) continue;
-        mapped[paramName] = csvRow[csvHeader];
-      }
-      const result = (schema as any).safeParse(mapped);
-      if (!result.success) {
-        errorRowCount += 1;
-        const issues = result.error?.issues ?? [];
-        for (const issue of issues) {
-          const path = (issue.path ?? []).join(".");
-          cellErrors.set(`${rowIdx}.${path}`, issue.message ?? "Invalid value");
-        }
-      }
-    });
-    return { cellErrors, errorRowCount };
-  }, [rows, mapping, parameters]);
+    for (const { row, field, problem } of problems) {
+      const parameter = parameters.find((p) => `@${p.name}` === field);
+      if (parameter && problem)
+        cellErrors.set(
+          `${row - 1}.${parameter.name}`,
+          problemMessage(parameter, problem)
+        );
+    }
+    return {
+      problems,
+      cellErrors,
+      errorRowCount: new Set(problems.map((p) => p.row)).size,
+    };
+  }, [rows, mapping, parameters, problemMessage]);
 
   useEffect(() => {
     onValidityChange(validation.errorRowCount);
@@ -104,6 +102,8 @@ export function PreviewStep({
             })}
       </Alert>
 
+      <CsvProblemList problems={validation.problems} parameters={parameters} />
+
       <p className="text-xs text-muted-foreground">
         {t("importStep3PreviewLimit", { limit: String(PREVIEW_LIMIT) })}
       </p>
@@ -114,7 +114,9 @@ export function PreviewStep({
             <tr>
               {mappedHeaders.map(({ paramName }) => (
                 <th key={paramName} className="px-2 py-1 text-start font-mono">
-                  {`@${paramName}`}
+                  {paramName === CSV_LABEL_TARGET
+                    ? tCommon("fields.options.label")
+                    : `@${paramName}`}
                 </th>
               ))}
             </tr>

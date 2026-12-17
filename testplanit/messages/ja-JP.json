@@ -10671,6 +10671,7 @@
     "importSuccess": "インポート済み {count, plural, =1 {#行} other {#行}}",
     "addSuccess": "パラメータ \"{name}\" が追加されました",
     "addError": "パラメータを追加できませんでした",
+    "nameInUse": "\"{name}\" という名前のパラメータは既に存在します。",
     "updateSuccess": "パラメータが保存されました",
     "deleteSuccess": "パラメータ \"{name}\" が削除されました",
     "toastVersionBumped": "保存済み · 作成済みバージョン {version}",

@@ -10671,6 +10671,7 @@
     "importSuccess": "Zaimportowano {count, plural, =1 {# wiersz} few {# wiersze} other {# wierszy}}",
     "addSuccess": "Dodano parametr „{name}”",
     "addError": "Nie można dodać parametru",
+    "nameInUse": "Parametr o nazwie \"{name}\" już istnieje.",
     "updateSuccess": "Parametr zapisany",
     "deleteSuccess": "Usunięto parametr „{name}”",
     "toastVersionBumped": "Zapisano · utworzono wersję {version}",

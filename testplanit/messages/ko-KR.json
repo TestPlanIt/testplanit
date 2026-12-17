@@ -10671,6 +10671,7 @@
     "importSuccess": "가져온 행 수 {count, plural, =1 {# 행 수} other {# 행 수}}",
     "addSuccess": "매개변수 \"{name}\"가 추가되었습니다",
     "addError": "매개변수를 추가할 수 없습니다.",
+    "nameInUse": "\"{name}\"이라는 이름의 매개변수가 이미 존재합니다.",
     "updateSuccess": "매개변수가 저장되었습니다",
     "deleteSuccess": "매개변수 \"{name}\"가 삭제되었습니다",
     "toastVersionBumped": "저장됨 · 생성된 버전 {version}",

@@ -11,6 +11,7 @@ import {
 } from "@/components/parameters/InlineDatasetEditor";
 import {
   inlineParameterChips,
+  lacksAllowedValues,
   pickInlinePayload,
   templateHasStepsField,
 } from "~/lib/services/inlineParamsGate";
@@ -1072,6 +1073,14 @@ export function AddCase({
   };
 
   async function onSubmit(data: FormValues) {
+    if (inlineParameters.some(lacksAllowedValues)) {
+      form.setError("root", {
+        type: "custom",
+        message: t("automation.settings.errors.paramValuesRequired"),
+      });
+      setInlineParamsSheetOpen(true);
+      return;
+    }
     setIsSubmitting(true);
 
     // Manual validation for required date fields (since we excluded them from Zod schema)

@@ -73,6 +73,7 @@ describe("DatasetCell — read mode", () => {
         onEdit={noop}
         onChange={noop}
         onCommit={noop}
+        onCommitValue={() => {}}
         onCancel={noop}
         onTab={noop}
         onMoveDown={noop}
@@ -99,6 +100,7 @@ describe("DatasetCell — read mode", () => {
         onEdit={noop}
         onChange={noop}
         onCommit={noop}
+        onCommitValue={() => {}}
         onCancel={noop}
         onTab={noop}
         onMoveDown={noop}
@@ -114,8 +116,7 @@ describe("DatasetCell — read mode", () => {
   });
 
   it("Test 3: BOOLEAN renders as a Checkbox in display mode (no edit boundary)", () => {
-    const onChange = vi.fn();
-    const onCommit = vi.fn();
+    const onCommitValue = vi.fn();
     render(
       <DatasetCell
         rowId={1}
@@ -126,8 +127,9 @@ describe("DatasetCell — read mode", () => {
         draftValue={false}
         viewerCanReadSensitive={true}
         onEdit={noop}
-        onChange={onChange}
-        onCommit={onCommit}
+        onChange={noop}
+        onCommit={noop}
+        onCommitValue={onCommitValue}
         onCancel={noop}
         onTab={noop}
         onMoveDown={noop}
@@ -137,8 +139,7 @@ describe("DatasetCell — read mode", () => {
     const checkbox = screen.getByRole("checkbox");
     expect(checkbox).toBeInTheDocument();
     fireEvent.click(checkbox);
-    expect(onChange).toHaveBeenCalled();
-    expect(onCommit).toHaveBeenCalled();
+    expect(onCommitValue).toHaveBeenCalledWith(false);
   });
 
   it("Test 5: Sensitive parameter (with permission) shows masked clickable", () => {
@@ -155,6 +156,7 @@ describe("DatasetCell — read mode", () => {
         onEdit={onEdit}
         onChange={noop}
         onCommit={noop}
+        onCommitValue={() => {}}
         onCancel={noop}
         onTab={noop}
         onMoveDown={noop}
@@ -180,6 +182,7 @@ describe("DatasetCell — read mode", () => {
         onEdit={onEdit}
         onChange={noop}
         onCommit={noop}
+        onCommitValue={() => {}}
         onCancel={noop}
         onTab={noop}
         onMoveDown={noop}
@@ -209,6 +212,7 @@ describe("DatasetCell — read mode", () => {
         onEdit={onEdit}
         onChange={noop}
         onCommit={noop}
+        onCommitValue={() => {}}
         onCancel={noop}
         onTab={noop}
         onMoveDown={noop}
@@ -237,6 +241,7 @@ describe("DatasetCell — read mode", () => {
         onEdit={noop}
         onChange={noop}
         onCommit={noop}
+        onCommitValue={() => {}}
         onCancel={noop}
         onTab={noop}
         onMoveDown={noop}
@@ -263,6 +268,7 @@ describe("DatasetCell — edit mode", () => {
         onEdit={noop}
         onChange={noop}
         onCommit={noop}
+        onCommitValue={() => {}}
         onCancel={noop}
         onTab={noop}
         onMoveDown={noop}
@@ -287,6 +293,7 @@ describe("DatasetCell — edit mode", () => {
         onEdit={noop}
         onChange={noop}
         onCommit={noop}
+        onCommitValue={() => {}}
         onCancel={noop}
         onTab={noop}
         onMoveDown={noop}
@@ -316,12 +323,65 @@ describe("DatasetCell — edit mode", () => {
         onEdit={noop}
         onChange={noop}
         onCommit={noop}
+        onCommitValue={() => {}}
         onCancel={noop}
         onTab={noop}
         onMoveDown={noop}
       />
     );
     expect(screen.getByTestId("dataset-cell-input-select")).toBeInTheDocument();
+  });
+
+  it("commits the option that was picked, not the draft from before", () => {
+    const onCommitValue = vi.fn();
+    render(
+      <DatasetCell
+        rowId={1}
+        columnId="param-3"
+        value="USD"
+        parameter={mkParam({
+          type: "SELECT",
+          allowedValuesJson: ["USD", "EUR"],
+        })}
+        isEditing={true}
+        draftValue="USD"
+        viewerCanReadSensitive={true}
+        onEdit={noop}
+        onChange={noop}
+        onCommit={noop}
+        onCommitValue={onCommitValue}
+        onCancel={noop}
+        onTab={noop}
+        onMoveDown={noop}
+      />
+    );
+    fireEvent.click(screen.getByRole("option", { name: "EUR" }));
+    expect(onCommitValue).toHaveBeenCalledExactlyOnceWith("EUR");
+  });
+
+  it("shows why an edit was refused after the cell is left", () => {
+    render(
+      <DatasetCell
+        rowId={1}
+        columnId="param-2"
+        value={5}
+        parameter={mkParam({ type: "INTEGER" })}
+        isEditing={false}
+        draftValue=""
+        error="Must be a whole number."
+        viewerCanReadSensitive={true}
+        onEdit={noop}
+        onChange={noop}
+        onCommit={noop}
+        onCommitValue={noop}
+        onCancel={noop}
+        onTab={noop}
+        onMoveDown={noop}
+      />
+    );
+    expect(screen.getByTestId("dataset-cell-error")).toHaveTextContent(
+      "Must be a whole number."
+    );
   });
 
   it("Test 11: SELECT lookup edit uses lookupAllowedValues", () => {
@@ -340,6 +400,7 @@ describe("DatasetCell — edit mode", () => {
         onEdit={noop}
         onChange={noop}
         onCommit={noop}
+        onCommitValue={() => {}}
         onCancel={noop}
         onTab={noop}
         onMoveDown={noop}
@@ -363,6 +424,7 @@ describe("DatasetCell — edit mode", () => {
         onEdit={noop}
         onChange={noop}
         onCommit={onCommit}
+        onCommitValue={() => {}}
         onCancel={noop}
         onTab={onTab}
         onMoveDown={noop}
@@ -391,6 +453,7 @@ describe("DatasetCell — edit mode", () => {
         onEdit={noop}
         onChange={noop}
         onCommit={onCommit}
+        onCommitValue={() => {}}
         onCancel={noop}
         onTab={noop}
         onMoveDown={onMoveDown}
@@ -417,6 +480,7 @@ describe("DatasetCell — edit mode", () => {
         onEdit={noop}
         onChange={noop}
         onCommit={noop}
+        onCommitValue={() => {}}
         onCancel={onCancel}
         onTab={noop}
         onMoveDown={noop}
@@ -448,6 +512,7 @@ describe("DatasetCell — edit mode", () => {
         onEdit={noop}
         onChange={noop}
         onCommit={onCommit}
+        onCommitValue={() => {}}
         onCancel={noop}
         onTab={onTab}
         onMoveDown={noop}
@@ -463,7 +528,7 @@ describe("DatasetCell — edit mode", () => {
     expect(onTab).toHaveBeenCalledWith("right");
   });
 
-  it("Test 16: cell error renders red border + AlertCircle indicator", () => {
+  it("Test 16: a cell error shows its message", () => {
     render(
       <DatasetCell
         rowId={1}
@@ -477,16 +542,15 @@ describe("DatasetCell — edit mode", () => {
         onEdit={noop}
         onChange={noop}
         onCommit={noop}
+        onCommitValue={() => {}}
         onCancel={noop}
         onTab={noop}
         onMoveDown={noop}
       />
     );
-    const wrapper = screen.getByTestId(
-      "dataset-cell-input-integer"
-    ).parentElement!;
-    expect(wrapper.className).toContain("border-destructive");
-    expect(screen.getByTestId("dataset-cell-error")).toBeInTheDocument();
+    expect(screen.getByTestId("dataset-cell-error")).toHaveTextContent(
+      "Must be a whole number."
+    );
   });
 });
 
@@ -505,6 +569,7 @@ describe("DatasetCell — label cell (isLabel)", () => {
         onEdit={noop}
         onChange={noop}
         onCommit={noop}
+        onCommitValue={() => {}}
         onCancel={noop}
         onTab={noop}
         onMoveDown={noop}

@@ -35,7 +35,8 @@ const helperSpies = vi.hoisted(() => ({
   softDeleteParameterInTransaction: vi.fn(),
 }));
 
-vi.mock("~/lib/services/parameterMutations", () => ({
+vi.mock("~/lib/services/parameterMutations", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   createParameterInTransaction: helperSpies.createParameterInTransaction,
   updateParameterInTransaction: helperSpies.updateParameterInTransaction,
   softDeleteParameterInTransaction:

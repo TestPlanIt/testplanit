@@ -10671,6 +10671,7 @@
     "importSuccess": "导入 {count, plural, =1 {# 行} other {# 行数}}",
     "addSuccess": "已添加参数“{name}”。",
     "addError": "无法添加参数",
+    "nameInUse": "已存在名为\"{name}\"的参数。",
     "updateSuccess": "参数已保存",
     "deleteSuccess": "参数“{name}”已删除",
     "toastVersionBumped": "已保存 · 创建版本 {version}",

@@ -10671,6 +10671,7 @@
     "importSuccess": "Imported {count, plural, =1 {# row} other {# rows}}",
     "addSuccess": "Parameter \"{name}\" added",
     "addError": "Could not add parameter",
+    "nameInUse": "A parameter named \"{name}\" already exists.",
     "updateSuccess": "Parameter saved",
     "deleteSuccess": "Parameter \"{name}\" deleted",
     "toastVersionBumped": "Saved · created version {version}",

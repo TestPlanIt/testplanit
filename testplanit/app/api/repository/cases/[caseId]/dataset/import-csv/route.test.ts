@@ -8,7 +8,10 @@ vi.mock("~/lib/db/requestRouting", () => ({
 }));
 vi.mock("~/lib/auth/utils", () => ({ getEnhancedDb: vi.fn() }));
 vi.mock("~/lib/db", () => ({
-  baseDb: { dataSetRow: { findMany: vi.fn() } },
+  baseDb: {
+    dataSetRow: { findMany: vi.fn() },
+    dataSetVersion: { findMany: vi.fn(async () => []) },
+  },
 }));
 vi.mock("~/lib/audit/auditedTransaction", () => ({
   auditedEnhancedTransaction: vi.fn(),

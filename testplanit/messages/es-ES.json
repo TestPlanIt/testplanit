@@ -10671,6 +10671,7 @@
     "importSuccess": "{count, plural, =1 {Se importó # fila} other {Se importaron # filas}}",
     "addSuccess": "Se agregó el parámetro \"{name}\"",
     "addError": "No se pudo agregar el parámetro",
+    "nameInUse": "Ya existe un parámetro denominado \"{name}\".",
     "updateSuccess": "Parámetro guardado",
     "deleteSuccess": "Parámetro \"{name}\" eliminado",
     "toastVersionBumped": "Guardado · versión creada {version}",

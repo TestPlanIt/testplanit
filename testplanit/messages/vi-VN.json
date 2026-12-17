@@ -10671,6 +10671,7 @@
     "importSuccess": "Đã nhập {count, plural, =1 {# hàng} other {# hàng}}",
     "addSuccess": "Tham số \"{name}\" đã được thêm",
     "addError": "Không thể thêm tham số",
+    "nameInUse": "Một tham số có tên \"{name}\" đã tồn tại.",
     "updateSuccess": "Tham số đã được lưu",
     "deleteSuccess": "Tham số \"{name}\" đã bị xóa",
     "toastVersionBumped": "Đã lưu · phiên bản đã tạo {version}",

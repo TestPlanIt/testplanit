@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import type { ParameterWithLookup } from "@/components/parameters/useParametersWithLookup";
 import type { TestCaseParameter } from "~/zenstack/models";
 import { GripVertical, Lock, Pencil, Trash } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -15,15 +16,16 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 export interface ParameterRowProps {
-  parameter: TestCaseParameter;
+  parameter: ParameterWithLookup;
   caseId: number;
   projectId: number;
+  currentCaseVersion?: number;
 }
 
-function typeChipLabel(parameter: TestCaseParameter): string {
+function typeChipLabel(parameter: ParameterWithLookup): string {
   if (parameter.type !== "SELECT") return parameter.type;
   if (parameter.lookupDataSetId != null) {
-    return `SELECT (lookup: ${parameter.lookupDataSetId})`;
+    return `SELECT (lookup: ${parameter.lookupDataSetName ?? parameter.lookupDataSetId})`;
   }
   return "SELECT (inline)";
 }
@@ -34,7 +36,12 @@ function defaultValueDisplay(parameter: TestCaseParameter): string {
   return JSON.stringify(parameter.defaultValue);
 }
 
-export function ParameterRow({ parameter, caseId }: ParameterRowProps) {
+export function ParameterRow({
+  parameter,
+  caseId,
+  projectId,
+  currentCaseVersion = 1,
+}: ParameterRowProps) {
   const t = useTranslations("parameters");
   const tCommon = useTranslations("common");
   const {
@@ -60,12 +67,12 @@ export function ParameterRow({ parameter, caseId }: ParameterRowProps) {
   };
 
   const commitNameChange = () => {
-    if (draftName === parameter.name) {
+    if (draftName.trim() === parameter.name) {
       setRenaming(false);
       return;
     }
     if (!draftName.trim()) {
-      toast.error(t("addError"));
+      toast.error(tCommon("fields.validation.nameRequired"));
       setDraftName(parameter.name);
       setRenaming(false);
       return;
@@ -182,6 +189,7 @@ export function ParameterRow({ parameter, caseId }: ParameterRowProps) {
         open={editOpen}
         onOpenChange={setEditOpen}
         caseId={caseId}
+        projectId={projectId}
         parameter={parameter}
       />
 
@@ -191,7 +199,7 @@ export function ParameterRow({ parameter, caseId }: ParameterRowProps) {
         caseId={caseId}
         paramId={parameter.id}
         paramName={parameter.name}
-        currentCaseVersion={1}
+        currentCaseVersion={currentCaseVersion}
       />
 
       <ParameterRenameDialog
@@ -203,8 +211,8 @@ export function ParameterRow({ parameter, caseId }: ParameterRowProps) {
         caseId={caseId}
         paramId={parameter.id}
         oldName={parameter.name}
-        newName={draftName}
-        currentCaseVersion={1}
+        newName={draftName.trim()}
+        currentCaseVersion={currentCaseVersion}
         onComplete={() => setRenaming(false)}
       />
     </>

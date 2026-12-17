@@ -10671,6 +10671,7 @@
     "importSuccess": "{count, plural, =1 {Importata # riga} other {Importate # righe}}",
     "addSuccess": "Parametro \"{name}\" aggiunto",
     "addError": "Impossibile aggiungere il parametro",
+    "nameInUse": "Un parametro denominato \"{name}\" esiste già.",
     "updateSuccess": "Parametro salvato",
     "deleteSuccess": "Parametro \"{name}\" eliminato",
     "toastVersionBumped": "Versione salvata e creata {version}",
