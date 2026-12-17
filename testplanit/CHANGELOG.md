@@ -1,3 +1,9 @@
+## [1.2.45](https://github.com/TestPlanIt/testplanit/compare/v1.2.44...v1.2.45) (2026-12-17)
+
+### Bug Fixes
+
+* **import:** keep test run results when an import updates a case ([2ce6cd4](https://github.com/TestPlanIt/testplanit/commit/2ce6cd4c57e52d69f502fa969787e87abad8728b))
+
 ## [1.2.44](https://github.com/TestPlanIt/testplanit/compare/v1.2.43...v1.2.44) (2026-12-16)
 
 ### Bug Fixes
