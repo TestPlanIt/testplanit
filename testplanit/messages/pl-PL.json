@@ -2065,7 +2065,8 @@
           "historicalReadOnlyBanner": "Przeglądasz wersję {version, number}. Edycja spowoduje utworzenie nowej wersji rozgałęzionej od tej.",
           "branchingBanner": "Zapisanie spowoduje utworzenie nowej wersji rozgałęzionej z v{version, number}.",
           "saveError": "Nie można zapisać zestawu danych",
-          "validationError": "Niektóre wiersze są nieprawidłowe. Sprawdź przed zapisaniem."
+          "validationError": "Niektóre wiersze są nieprawidłowe. Sprawdź przed zapisaniem.",
+          "conflict": "Wersja {version, number} tego zestawu danych została zapisana podczas edycji. Możesz odrzucić zmiany i załadować tę wersję lub ją zastąpić swoją. Pozostaje w historii wersji."
         },
         "saveSuccess": "Zapisana wersja {version, number}",
         "saveSuccessBranched": "Zapisana wersja {newVersion, number} (rozgałęzienie z v{fromVersion, number})",

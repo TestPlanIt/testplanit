@@ -1,4 +1,5 @@
 import Papa from "papaparse";
+import { autoMapColumns } from "~/lib/utils/datasetMapping";
 import {
   buildRowSchemaFromParameters,
   CSV_LABEL_TARGET,
@@ -40,30 +41,14 @@ export function autoMapCsvHeaders(
   headers: string[],
   parameters: { name: string }[]
 ): Record<string, string> {
-  const taken = new Set<string>();
-  const mapping: Record<string, string> = {};
-  const claim = (header: string, name: string | undefined) => {
-    if (!name || taken.has(name) || mapping[header]) return;
-    mapping[header] = name;
-    taken.add(name);
-  };
-  // An exact match comes first: names may differ in case only.
-  for (const header of headers)
-    claim(header, parameters.find((p) => p.name === header)?.name);
-  for (const header of headers)
-    claim(
-      header,
-      parameters.find(
-        (p) =>
-          !taken.has(p.name) && p.name.toLowerCase() === header.toLowerCase()
-      )?.name
-    );
-  for (const header of headers)
-    if (header.toLowerCase() === "label") claim(header, CSV_LABEL_TARGET);
-  // In the order of the file.
-  return Object.fromEntries(
-    headers.map((header) => [header, mapping[header] ?? CSV_SKIP_TARGET])
+  const mapping = autoMapColumns(headers, parameters);
+  const label = headers.find(
+    (header) =>
+      header.toLowerCase() === "label" && mapping[header] === CSV_SKIP_TARGET
   );
+  return label === undefined
+    ? mapping
+    : { ...mapping, [label]: CSV_LABEL_TARGET };
 }
 
 /** Every cell that the parameters do not accept. */
@@ -115,4 +100,36 @@ export function csvProblemsFromResponse(body: unknown): CsvProblem[] {
       })
     )
   );
+}
+
+/** A row read from CSV, with its values in the types of the parameters. */
+export interface ImportedRow {
+  label: string | null;
+  valuesJson: Record<string, unknown>;
+}
+
+/** The rows of a CSV text that `csvProblems` found nothing wrong with. */
+export function importedRows(
+  rows: CsvRow[],
+  mapping: Record<string, string>,
+  parameters: ParameterShape[]
+): ImportedRow[] {
+  const targets = Object.entries(mapping);
+  const labelHeader = targets.find(([, to]) => to === CSV_LABEL_TARGET)?.[0];
+  const columns = targets.flatMap(([header, to]) => {
+    const parameter = parameters.find((p) => p.name === to);
+    return parameter ? [{ header, parameter }] : [];
+  });
+  return rows.map((row) => ({
+    label:
+      labelHeader === undefined
+        ? null
+        : String(row[labelHeader] ?? "").trim() || null,
+    valuesJson: Object.fromEntries(
+      columns.map(({ header, parameter }) => {
+        const result = parseDatasetCell(parameter, row[header]);
+        return [parameter.name, result.ok ? result.value : null];
+      })
+    ),
+  }));
 }

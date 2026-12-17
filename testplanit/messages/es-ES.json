@@ -2065,7 +2065,8 @@
           "historicalReadOnlyBanner": "Estás viendo la versión {version, number}. Al editarla, se creará una nueva versión derivada de esta.",
           "branchingBanner": "Al guardar se creará una nueva versión ramificada desde v{version, number}.",
           "saveError": "No se pudo guardar el conjunto de datos.",
-          "validationError": "Algunas filas no son válidas. Por favor, revíselas antes de guardar."
+          "validationError": "Algunas filas no son válidas. Por favor, revíselas antes de guardar.",
+          "conflict": "La versión {version, number} de este conjunto de datos se guardó mientras lo estabas editando. Puedes descartar tus cambios y cargar esa versión, o sobrescribirla con la tuya. Se mantiene en el historial de versiones."
         },
         "saveSuccess": "Versión guardada {version, number}",
         "saveSuccessBranched": "Versión guardada {newVersion, number} (ramificada desde v{fromVersion, number})",

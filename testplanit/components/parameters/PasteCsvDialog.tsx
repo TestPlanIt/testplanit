@@ -26,9 +26,11 @@ import {
   autoMapCsvHeaders,
   csvProblems,
   csvProblemsFromResponse,
+  importedRows,
   parseCsvText,
   type CsvProblem,
   type CsvRow,
+  type ImportedRow,
 } from "./csvRows";
 
 interface ParameterRecord {
@@ -48,6 +50,8 @@ export interface PasteCsvDialogProps {
   parameters: ParameterRecord[];
   /** Called once the rows are stored, so that the grid can show them. */
   onImported?: () => void;
+  /** Takes the rows instead of the case's own dataset. */
+  onRows?: (rows: ImportedRow[], mode: "replace" | "append") => void;
 }
 
 interface ParsedState {
@@ -69,6 +73,7 @@ export function PasteCsvDialog({
   caseId,
   parameters,
   onImported,
+  onRows,
 }: PasteCsvDialogProps) {
   const tCommon = useTranslations("common");
   const t = useTranslations("parameters");
@@ -106,6 +111,12 @@ export function PasteCsvDialog({
 
   const handleSubmit = async () => {
     if (parsed.rows.length === 0) return;
+    if (onRows) {
+      onRows(importedRows(parsed.rows, parsed.mapping, shapes), mode);
+      reset();
+      onOpenChange(false);
+      return;
+    }
     setSubmitting(true);
     try {
       const res = await apiFetch(

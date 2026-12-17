@@ -67,7 +67,6 @@ export function SharedDatasetVersionPicker({
   ).dataSetVersion.useFindMany({
     where: { dataSetId },
     orderBy: { version: "desc" },
-    take: 50,
     select: {
       id: true,
       version: true,

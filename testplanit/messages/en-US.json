@@ -2065,7 +2065,8 @@
           "historicalReadOnlyBanner": "You are viewing version {version, number}. Editing will create a new version branched from this one.",
           "branchingBanner": "Saving will create a new version branched from v{version, number}.",
           "saveError": "Could not save dataset",
-          "validationError": "Some rows are invalid. Please review before saving."
+          "validationError": "Some rows are invalid. Please review before saving.",
+          "conflict": "Version {version, number} of this dataset was saved while you were editing it. You can discard your changes and load that version, or overwrite it with yours. It stays in the version history."
         },
         "saveSuccess": "Saved version {version, number}",
         "saveSuccessBranched": "Saved version {newVersion, number} (branched from v{fromVersion, number})",

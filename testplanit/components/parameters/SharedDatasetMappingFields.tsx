@@ -183,7 +183,17 @@ export function SharedDatasetMappingFields({
                     <Select
                       value={value}
                       onValueChange={(v) =>
-                        onMappingChange({ ...mapping, [column]: v })
+                        // A parameter takes one column: picking it again
+                        // moves it.
+                        onMappingChange({
+                          ...Object.fromEntries(
+                            Object.entries(mapping).map(([other, target]) => [
+                              other,
+                              target === v ? SKIP_SENTINEL : target,
+                            ])
+                          ),
+                          [column]: v,
+                        })
                       }
                     >
                       <SelectTrigger

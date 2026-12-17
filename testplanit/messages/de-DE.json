@@ -2065,7 +2065,8 @@
           "historicalReadOnlyBanner": "Sie sehen Version {version, number}. Durch Bearbeiten wird eine neue Version erstellt, die von dieser abgeleitet ist.",
           "branchingBanner": "Beim Speichern wird eine neue Version erstellt, die von v{version, number} abgeleitet ist.",
           "saveError": "Datensatz konnte nicht gespeichert werden",
-          "validationError": "Einige Zeilen sind ungültig. Bitte überprüfen Sie diese vor dem Speichern."
+          "validationError": "Einige Zeilen sind ungültig. Bitte überprüfen Sie diese vor dem Speichern.",
+          "conflict": "Version {version, number} dieses Datensatzes wurde gespeichert, während Sie ihn bearbeitet haben. Sie können Ihre Änderungen verwerfen und diese Version laden oder diese mit Ihrer Version überschreiben. Sie bleibt in der Versionsverlauf."
         },
         "saveSuccess": "Gespeicherte Version {version, number}",
         "saveSuccessBranched": "Gespeicherte Version {newVersion, number} (abgeleitet von v{fromVersion, number})",

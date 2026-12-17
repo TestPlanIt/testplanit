@@ -219,11 +219,10 @@ export async function materializeForOneCase(
     },
   });
 
-  // Resolve the iteration source. Owner-wins: if the case has an owner
-  // dataset we use it and never look at the shared assignment, even when
-  // both exist. The owner-only path stays bit-for-bit identical to the
-  // pre-Shared-Datasets behavior (the new sourceVersionId column is
-  // additive and nullable; for owner-only it is always null).
+  // Resolve the iteration source. The case's own dataset wins over an
+  // assigned shared one when it has rows. An empty one does not: it is
+  // created when the Dataset tab is opened. `resolvePreflightCaseInputs`
+  // counts by the same rule.
   //
   // Step A: explicit projectId filter on DataSet read. The DataSet @@deny
   // only enforces same-project on create/update, not read.
@@ -268,6 +267,7 @@ export async function materializeForOneCase(
   let sensitiveFromSource: string[] = [];
 
   if (ownerDataset) {
+    // Kept when no shared dataset takes its place below.
     resolvedSource = {
       id: ownerDataset.id,
       name: ownerDataset.name,
@@ -279,8 +279,9 @@ export async function materializeForOneCase(
       })),
       pinnedVersionId: null,
     };
-  } else {
-    // Step B: no owner dataset — see if the case has a shared-dataset
+  }
+  if (!ownerDataset?.rows.length) {
+    // Step B: no rows of its own — see if the case has a shared-dataset
     // assignment. The schema enforces at most one assignment per case
     // (CaseSharedDataSetAssignment.caseId is @unique).
     const assignment = await tx.caseSharedDataSetAssignment.findUnique({
@@ -290,7 +291,13 @@ export async function materializeForOneCase(
         pinnedVersionId: true,
         mappingJson: true,
         sharedDataSet: {
-          select: { id: true, name: true, projectId: true, version: true },
+          select: {
+            id: true,
+            name: true,
+            projectId: true,
+            version: true,
+            isDeleted: true,
+          },
         },
       },
     });
@@ -299,7 +306,11 @@ export async function materializeForOneCase(
     // creating an assignment whose dataset lives in another project, but
     // this resolver runs against the unenhanced client (orchestration
     // path) so we re-check at read time.
-    if (assignment && assignment.sharedDataSet.projectId === projectId) {
+    if (
+      assignment &&
+      assignment.sharedDataSet.projectId === projectId &&
+      !assignment.sharedDataSet.isDeleted
+    ) {
       const targetVersion = assignment.pinnedVersionId
         ? await tx.dataSetVersion.findUnique({
             where: { id: assignment.pinnedVersionId },

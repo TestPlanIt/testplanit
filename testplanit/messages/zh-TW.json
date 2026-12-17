@@ -2065,7 +2065,8 @@
           "historicalReadOnlyBanner": "您正在查看版本 {version, number}。編輯此版本將建立一個基於此版本的新分支。",
           "branchingBanner": "儲存作業將會建立一個從 v{version, number} 分支出來的新版本。",
           "saveError": "無法保存資料集",
-          "validationError": "部分資料無效，請在儲存前檢查。"
+          "validationError": "部分資料無效，請在儲存前檢查。",
+          "conflict": "此資料集的版本 {version, number} 在您編輯時已被保存。您可以放棄您的更改並載入該版本，或使用您的版本覆蓋它。它將保留在版本歷史記錄中。"
         },
         "saveSuccess": "已儲存版本 {version, number}",
         "saveSuccessBranched": "已儲存版本 {newVersion, number} （分支自 v{fromVersion, number}）",

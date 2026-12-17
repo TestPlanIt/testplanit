@@ -2065,7 +2065,8 @@
           "historicalReadOnlyBanner": "現在表示しているのはバージョン {version, number}です。編集すると、このバージョンから分岐した新しいバージョンが作成されます。",
           "branchingBanner": "保存すると、v{version, number} から分岐した新しいバージョンが作成されます。",
           "saveError": "データセットを保存できませんでした",
-          "validationError": "無効な行がいくつかあります。保存する前に確認してください。"
+          "validationError": "無効な行がいくつかあります。保存する前に確認してください。",
+          "conflict": "このデータセットのバージョン {version, number} は、編集中に保存されました。変更を破棄してそのバージョンを読み込むか、自分のバージョンで上書きすることができます。バージョン履歴に残ります。"
         },
         "saveSuccess": "保存済みバージョン {version, number}",
         "saveSuccessBranched": "保存されたバージョン {newVersion, number} (v{fromVersion, number} から分岐)",

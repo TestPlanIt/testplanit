@@ -2065,7 +2065,8 @@
           "historicalReadOnlyBanner": "Stai visualizzando la versione {version, number}. La modifica creerà una nuova versione derivata da questa.",
           "branchingBanner": "Il salvataggio creerà una nuova versione derivata da v{version, number}.",
           "saveError": "Impossibile salvare il set di dati.",
-          "validationError": "Alcune righe non sono valide. Si prega di controllarle prima di salvare."
+          "validationError": "Alcune righe non sono valide. Si prega di controllarle prima di salvare.",
+          "conflict": "La versione {version, number} di questo dataset è stata salvata mentre lo stavi modificando. Puoi scartare le tue modifiche e caricare quella versione, oppure sovrascriverla con la tua. Rimane nella cronologia delle versioni."
         },
         "saveSuccess": "Versione salvata {version, number}",
         "saveSuccessBranched": "Versione salvata {newVersion, number} (derivata da v{fromVersion, number})",

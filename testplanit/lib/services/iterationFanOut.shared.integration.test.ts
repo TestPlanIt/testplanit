@@ -619,6 +619,59 @@ describeIntegration(
       });
     });
 
+    it("an owner dataset without live rows gives way to the shared one", async () => {
+      const { baseDb, materializeForOneCase } = await importDeps();
+      await withRollback(baseDb, async (tx) => {
+        const fx = await seedBaseFixture(tx);
+        const ownerDs = await tx.dataSet.create({
+          data: {
+            name: `owner-empty-${Date.now()}`,
+            ownerCaseId: fx.repositoryCaseId,
+            projectId: fx.projectId,
+            createdById: fx.creatorId,
+          },
+          select: { id: true },
+        });
+        await tx.dataSetRow.create({
+          data: {
+            dataSetId: ownerDs.id,
+            rowIndex: 0,
+            valuesJson: { email: "deleted@example.com" },
+            isDeleted: true,
+          },
+        });
+        const sharedDs = await createSharedDataset(
+          tx,
+          fx.projectId,
+          fx.creatorId,
+          `shared-over-empty-${Date.now()}`
+        );
+        await createVersion(tx, sharedDs.id, fx.creatorId, 1, [
+          { user_email: "s1@example.com" },
+        ]);
+        await tx.caseSharedDataSetAssignment.create({
+          data: {
+            caseId: fx.repositoryCaseId,
+            sharedDataSetId: sharedDs.id,
+            mappingJson: { user_email: "email" },
+            createdById: fx.creatorId,
+          },
+        });
+
+        const result = await materializeForOneCase(
+          fx.projectId,
+          fx.testRunCaseId,
+          fx.repositoryCaseId,
+          tx
+        );
+        expect(result.iterationCount).toBe(1);
+        const snapshot = await tx.testRunCaseDataSetSnapshot.findUnique({
+          where: { testRunCaseId: fx.testRunCaseId },
+        });
+        expect(snapshot.sourceDataSetId).toBe(sharedDs.id);
+      });
+    });
+
     it("cross-project shared assignment is rejected by the resolver (defense-in-depth)", async () => {
       const { baseDb, materializeForOneCase } = await importDeps();
       await withRollback(baseDb, async (tx) => {

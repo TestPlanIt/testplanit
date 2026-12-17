@@ -7,16 +7,42 @@ import {
   DatasetTab,
   type DatasetTabRow,
 } from "@/components/parameters/DatasetTab";
+import { CsvProblemList } from "@/components/parameters/CsvProblemList";
+import {
+  csvProblems,
+  csvProblemsFromResponse,
+  type CsvProblem,
+} from "@/components/parameters/csvRows";
 import { SharedDatasetVersionPicker } from "@/components/parameters/SharedDatasetVersionPicker";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import { PageTitle } from "@/components/ui/typography";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
   ArrowLeft,
   Loader2,
+  Pencil,
   Save as SaveIcon,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -24,6 +50,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Link } from "~/lib/navigation";
 import { apiFetch } from "~/lib/basePath";
+import { REDACTION_SENTINEL } from "~/lib/services/parameterRedaction";
 import { useProjectPermissions } from "~/hooks/useProjectPermissions";
 import { ApplicationArea } from "~/zenstack/models";
 
@@ -40,6 +67,8 @@ interface ParameterRecord {
   required: boolean;
   allowedValuesJson?: unknown;
   lookupAllowedValues?: string[];
+  /** The column's name in the version loaded; a new column has none. */
+  savedName?: string;
 }
 
 type SelectedVersion = "current" | { id: number; version: number };
@@ -85,10 +114,13 @@ export function SharedDatasetEditor({
   const t = useTranslations("projects.settings.datasets");
   const tEditor = useTranslations("projects.settings.datasets.editor");
   const tCommon = useTranslations("common");
+  const tGlobal = useTranslations();
   const queryClient = useQueryClient();
 
   const [selectedVersion, setSelectedVersion] =
     useState<SelectedVersion>("current");
+  // What was edited since the version was loaded; null while nothing was. A
+  // refetch changes what is shown only then, so it never drops an edit.
   const [pendingRows, setPendingRows] = useState<DatasetTabRow[] | null>(null);
   // Datasets take the Datasets permission. A viewer without Add/Edit there
   // gets a read-only grid and no Save, not a refused save.
@@ -99,10 +131,15 @@ export function SharedDatasetEditor({
   const [pendingParameters, setPendingParameters] = useState<
     ParameterRecord[] | null
   >(null);
-  const [baselineRowsKey, setBaselineRowsKey] = useState<string>("");
-  const [baselineParamsKey, setBaselineParamsKey] = useState<string>("");
+  // The newest version when the editing began; undefined while nothing is.
+  const [baseVersion, setBaseVersion] = useState<number | null | undefined>();
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [problems, setProblems] = useState<CsvProblem[]>([]);
+  const [conflictVersion, setConflictVersion] = useState<number | null>(null);
+  const [versionToLoad, setVersionToLoad] = useState<SelectedVersion | null>(
+    null
+  );
 
   // ----- Dataset metadata -----
   const {
@@ -196,6 +233,7 @@ export function SharedDatasetEditor({
         sensitive: Boolean(obj.sensitive),
         required: Boolean(obj.required),
         allowedValuesJson: obj.allowedValues ?? undefined,
+        savedName: obj.name,
       };
     });
   }, [selectedVersion, historicalVersion, latestVersion]);
@@ -231,143 +269,211 @@ export function SharedDatasetEditor({
     }));
   }, [selectedVersion, liveRowsRaw, historicalVersion]);
 
-  // ----- Reset pending state whenever the source changes -----
-  useEffect(() => {
-    setPendingRows(sourceRows);
-    setBaselineRowsKey(serializeRows(sourceRows));
-    setSaveError(null);
-  }, [sourceRows]);
-
-  useEffect(() => {
-    setPendingParameters(parameters);
-    setBaselineParamsKey(serializeParameters(parameters));
-  }, [parameters]);
-
   const editorRows = pendingRows ?? sourceRows;
   const editorParameters = pendingParameters ?? parameters;
 
-  const isDirty = useMemo(() => {
-    return (
-      serializeRows(editorRows) !== baselineRowsKey ||
-      serializeParameters(editorParameters) !== baselineParamsKey
-    );
-  }, [editorRows, baselineRowsKey, editorParameters, baselineParamsKey]);
+  const isDirty = useMemo(
+    () =>
+      (pendingRows !== null &&
+        serializeRows(pendingRows) !== serializeRows(sourceRows)) ||
+      (pendingParameters !== null &&
+        serializeParameters(pendingParameters) !==
+          serializeParameters(parameters)),
+    [pendingRows, sourceRows, pendingParameters, parameters]
+  );
+
+  const newestVersion = latestVersion?.version ?? null;
+  const beginEdit = useCallback(() => {
+    setBaseVersion((base) => (base === undefined ? newestVersion : base));
+    setProblems([]);
+    setSaveError(null);
+  }, [newestVersion]);
+
+  const discardEdits = useCallback(() => {
+    setPendingRows(null);
+    setPendingParameters(null);
+    setBaseVersion(undefined);
+    setProblems([]);
+    setSaveError(null);
+    setConflictVersion(null);
+  }, []);
+
+  const showVersion = (version: SelectedVersion) => {
+    discardEdits();
+    setSelectedVersion(version);
+  };
+
+  useEffect(() => {
+    if (!isDirty) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [isDirty]);
 
   // Allow first save when no DataSetVersion exists yet — a fresh dataset
   // opens with an empty editor that matches the empty source, so isDirty
   // never flips on its own.
   const hasNoCommittedVersion = !latestVersion;
 
-  const handleRowsChange = useCallback((rows: DatasetTabRow[]) => {
-    setPendingRows(rows);
-  }, []);
-
-  const handleParametersChange = useCallback((params: ParameterRecord[]) => {
-    setPendingParameters(params);
-  }, []);
-
-  const handleSave = useCallback(async () => {
-    setSaving(true);
-    setSaveError(null);
+  const [newName, setNewName] = useState<string | null>(null);
+  const { mutateAsync: updateDataset } =
+    useClientQueries(schema).dataSet.useUpdate();
+  const renameDataset = async () => {
+    const name = newName?.trim();
+    if (!name) return;
     try {
-      // Re-index rows so rowIndex matches the on-screen order — drag
-      // reorders set rowIndex correctly, but adds may leave gaps.
-      const renumbered = editorRows.map((r, idx) => ({
-        label: r.label ?? null,
-        valuesJson: r.valuesJson ?? {},
-        _rowIndex: idx,
-      }));
-
-      // Build parametersJson from the editor's pending state so column
-      // additions / renames / removals are persisted alongside the rows.
-      // Falls back to the source version's shape when the user hasn't
-      // touched parameters this session.
-      const editorParametersJson = editorParameters.map((p, idx) => ({
-        name: p.name,
-        type: p.type,
-        sensitive: p.sensitive,
-        required: p.required,
-        order: idx,
-        ...(Array.isArray(p.allowedValuesJson)
-          ? { allowedValues: p.allowedValuesJson }
-          : {}),
-      }));
-
-      const branchedFromVersionId =
-        selectedVersion === "current" ? undefined : selectedVersion.id;
-
-      const res = await apiFetch(
-        `/api/projects/${projectId}/datasets/${dataSetId}/save`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            parametersJson: editorParametersJson,
-            rowsJson: renumbered.map((r) => ({
-              label: r.label,
-              valuesJson: r.valuesJson,
-            })),
-            branchedFromVersionId,
-          }),
-        }
-      );
-
-      if (res.status === 422) {
-        const json = (await res.json().catch(() => ({}))) as {
-          error?: string;
-        };
-        setSaveError(json.error ?? tEditor("validationError"));
-        return;
-      }
-      if (!res.ok) {
-        setSaveError(tEditor("saveError"));
-        return;
-      }
-
-      const json = (await res.json()) as {
-        ok: boolean;
-        version: number;
-      };
-
-      void queryClient.invalidateQueries({
-        queryKey: ["zenstack", "DataSet"],
-      });
-      void queryClient.invalidateQueries({
-        queryKey: ["zenstack", "DataSetVersion"],
-      });
-      void queryClient.invalidateQueries({
-        queryKey: ["zenstack", "DataSetRow"],
-      });
-
-      if (selectedVersion !== "current") {
-        toast.success(
-          t("saveSuccessBranched", {
-            newVersion: json.version,
-            fromVersion: selectedVersion.version,
-          })
-        );
-      } else {
-        toast.success(t("saveSuccess", { version: json.version }));
-      }
-
-      // Reset to current view after a successful save so the user sees
-      // their freshly-committed state as the live working set.
-      setSelectedVersion("current");
+      await updateDataset({ where: { id: dataSetId }, data: { name } });
+      setNewName(null);
     } catch {
-      setSaveError(tEditor("saveError"));
-    } finally {
-      setSaving(false);
+      toast.error(tEditor("saveError"));
     }
-  }, [
-    editorRows,
-    editorParameters,
-    projectId,
-    dataSetId,
-    selectedVersion,
-    queryClient,
-    t,
-    tEditor,
-  ]);
+  };
+
+  const handleRowsChange = useCallback(
+    (rows: DatasetTabRow[]) => {
+      beginEdit();
+      setPendingRows(rows);
+    },
+    [beginEdit]
+  );
+
+  const handleParametersChange = useCallback(
+    (params: ParameterRecord[]) => {
+      beginEdit();
+      setPendingParameters(params);
+    },
+    [beginEdit]
+  );
+
+  // A masked value cannot be checked here; the server says what to do with it.
+  const findProblems = useCallback(() => {
+    const rows = editorRows.map((row) => row.valuesJson ?? {});
+    const ownNames = Object.fromEntries(
+      editorParameters.map((p) => [p.name, p.name])
+    );
+    return csvProblems(rows, ownNames, editorParameters).filter(
+      ({ row, field }) => rows[row - 1][field.slice(1)] !== REDACTION_SENTINEL
+    );
+  }, [editorRows, editorParameters]);
+
+  const handleSave = useCallback(
+    async (overwriteVersion?: number) => {
+      setSaveError(null);
+      setConflictVersion(null);
+      const found = findProblems();
+      setProblems(found);
+      if (found.length > 0) {
+        setSaveError(tEditor("validationError"));
+        return;
+      }
+      setSaving(true);
+      try {
+        const editorParametersJson = editorParameters.map((p, idx) => ({
+          name: p.name,
+          type: p.type,
+          sensitive: p.sensitive,
+          required: p.required,
+          order: idx,
+          ...(p.savedName !== undefined && p.savedName !== p.name
+            ? { renamedFrom: p.savedName }
+            : {}),
+          ...(Array.isArray(p.allowedValuesJson)
+            ? { allowedValues: p.allowedValuesJson }
+            : {}),
+        }));
+
+        const branchedFromVersionId =
+          selectedVersion === "current" ? undefined : selectedVersion.id;
+
+        const res = await apiFetch(
+          `/api/projects/${projectId}/datasets/${dataSetId}/save`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              parametersJson: editorParametersJson,
+              rowsJson: editorRows.map((r) => ({
+                // Rows new in the editor, or of an older version, have a
+                // negative id of their own.
+                ...(r.id > 0 ? { id: r.id } : {}),
+                label: r.label ?? null,
+                valuesJson: r.valuesJson ?? {},
+              })),
+              branchedFromVersionId,
+              baseVersion:
+                overwriteVersion ??
+                (baseVersion === undefined ? newestVersion : baseVersion),
+            }),
+          }
+        );
+
+        if (res.status === 409) {
+          const json = (await res.json()) as { version: number };
+          setConflictVersion(json.version);
+          return;
+        }
+        if (res.status === 422) {
+          const json = await res.json().catch(() => null);
+          const refused = csvProblemsFromResponse(json);
+          setProblems(refused);
+          setSaveError(
+            refused.length > 0 || !json?.error
+              ? tEditor("validationError")
+              : json.error
+          );
+          return;
+        }
+        if (!res.ok) {
+          setSaveError(tEditor("saveError"));
+          return;
+        }
+
+        const json = (await res.json()) as {
+          ok: boolean;
+          version: number;
+        };
+
+        // The saved rows are read again before the edits are let go of, so the
+        // grid does not go back to the old ones in between.
+        setSelectedVersion("current");
+        await Promise.all(
+          ["DataSet", "DataSetVersion", "DataSetRow"].map((model) =>
+            queryClient.invalidateQueries({ queryKey: ["zenstack", model] })
+          )
+        );
+        discardEdits();
+
+        if (selectedVersion !== "current") {
+          toast.success(
+            t("saveSuccessBranched", {
+              newVersion: json.version,
+              fromVersion: selectedVersion.version,
+            })
+          );
+        } else {
+          toast.success(t("saveSuccess", { version: json.version }));
+        }
+      } catch {
+        setSaveError(tEditor("saveError"));
+      } finally {
+        setSaving(false);
+      }
+    },
+    [
+      editorRows,
+      editorParameters,
+      projectId,
+      dataSetId,
+      selectedVersion,
+      baseVersion,
+      newestVersion,
+      findProblems,
+      discardEdits,
+      queryClient,
+      t,
+      tEditor,
+    ]
+  );
 
   if (datasetLoading) {
     return <Loading />;
@@ -392,7 +498,11 @@ export function SharedDatasetEditor({
     );
   }
 
-  const _isReadOnly = selectedVersion !== "current";
+  // An older version can be brought back as it is.
+  const canRestore =
+    selectedVersion !== "current" &&
+    historicalVersion !== undefined &&
+    selectedVersion.version !== newestVersion;
   const isLoadingRows =
     (isCurrentView && liveRowsLoading) || (!isCurrentView && historicalLoading);
 
@@ -413,21 +523,35 @@ export function SharedDatasetEditor({
                   <ArrowLeft className="h-4 w-4" />
                 </Button>
               </Link>
-              <CardTitle className="min-w-0 grow truncate text-xl md:text-2xl">
+              <CardTitle className="min-w-0 truncate text-xl md:text-2xl">
                 {dataset.name}
               </CardTitle>
+              {canEditDataset && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label={tGlobal("parameters.renameConfirm")}
+                  onClick={() => setNewName(dataset.name)}
+                  data-testid="shared-dataset-editor-rename"
+                >
+                  <Pencil className="h-4 w-4" />
+                </Button>
+              )}
             </div>
             <div className="flex items-center gap-2">
               <SharedDatasetVersionPicker
                 dataSetId={dataSetId}
                 value={selectedVersion}
-                onChange={setSelectedVersion}
+                onChange={(version) =>
+                  isDirty ? setVersionToLoad(version) : showVersion(version)
+                }
                 mode="editor"
               />
               <Button
-                onClick={handleSave}
+                onClick={() => void handleSave()}
                 disabled={
-                  (!isDirty && !hasNoCommittedVersion) ||
+                  (!isDirty && !hasNoCommittedVersion && !canRestore) ||
                   saving ||
                   !canEditDataset
                 }
@@ -438,7 +562,9 @@ export function SharedDatasetEditor({
                 ) : (
                   <SaveIcon className="h-4 w-4" />
                 )}
-                {tCommon("actions.save")}
+                {canRestore && !isDirty
+                  ? tCommon("actions.restore")
+                  : tCommon("actions.save")}
               </Button>
             </div>
           </div>
@@ -470,7 +596,43 @@ export function SharedDatasetEditor({
               data-testid="shared-dataset-editor-save-error"
             >
               <AlertTriangle className="h-4 w-4" />
-              <AlertDescription>{saveError}</AlertDescription>
+              <AlertDescription className="space-y-2">
+                <p>{saveError}</p>
+                <CsvProblemList
+                  problems={problems}
+                  parameters={editorParameters}
+                />
+              </AlertDescription>
+            </Alert>
+          )}
+
+          {conflictVersion !== null && (
+            <Alert
+              variant="destructive"
+              data-testid="shared-dataset-editor-conflict"
+            >
+              <AlertTriangle className="h-4 w-4" />
+              <AlertDescription className="space-y-2">
+                <p>{tEditor("conflict", { version: conflictVersion })}</p>
+                <div className="flex gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => showVersion("current")}
+                    data-testid="shared-dataset-editor-conflict-reload"
+                  >
+                    {tGlobal("repository.caseChanged.reload")}
+                  </Button>
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    onClick={() => void handleSave(conflictVersion)}
+                    data-testid="shared-dataset-editor-conflict-overwrite"
+                  >
+                    {tGlobal("repository.caseChanged.overwrite")}
+                  </Button>
+                </div>
+              </AlertDescription>
             </Alert>
           )}
 
@@ -499,6 +661,87 @@ export function SharedDatasetEditor({
           )}
         </CardContent>
       </Card>
+
+      <AlertDialog
+        open={versionToLoad !== null}
+        onOpenChange={(open) => {
+          if (!open) setVersionToLoad(null);
+        }}
+      >
+        <AlertDialogContent data-testid="shared-dataset-editor-discard-dialog">
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {tGlobal("parameters.overrideUnsavedTitle")}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {tGlobal("repository.version.loadConfirmDescription", {
+                version:
+                  versionToLoad === null || versionToLoad === "current"
+                    ? (newestVersion ?? 1)
+                    : versionToLoad.version,
+              })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{tCommon("cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (versionToLoad !== null) showVersion(versionToLoad);
+                setVersionToLoad(null);
+              }}
+              data-testid="shared-dataset-editor-discard-confirm"
+            >
+              {tGlobal("parameters.overrideUnsavedDiscard")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <Dialog
+        open={newName !== null}
+        onOpenChange={(open) => {
+          if (!open) setNewName(null);
+        }}
+      >
+        <DialogContent data-testid="shared-dataset-editor-rename-dialog">
+          <DialogHeader>
+            <DialogTitle>{tGlobal("parameters.renameConfirm")}</DialogTitle>
+            <DialogDescription>{dataset.name}</DialogDescription>
+          </DialogHeader>
+          <form
+            className="space-y-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void renameDataset();
+            }}
+          >
+            <Input
+              autoFocus
+              maxLength={120}
+              aria-label={tCommon("name")}
+              value={newName ?? ""}
+              onChange={(e) => setNewName(e.target.value)}
+              data-testid="shared-dataset-editor-rename-input"
+            />
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => setNewName(null)}
+              >
+                {tCommon("cancel")}
+              </Button>
+              <Button
+                type="submit"
+                disabled={!newName?.trim()}
+                data-testid="shared-dataset-editor-rename-confirm"
+              >
+                {tGlobal("parameters.renameConfirm")}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </main>
   );
 }

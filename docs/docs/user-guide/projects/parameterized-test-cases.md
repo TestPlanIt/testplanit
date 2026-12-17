@@ -88,38 +88,54 @@ A chip that references a parameter name not declared on the case shows a warning
 
 The toggle at the top of the Dataset tab switches between **Local** (owner-bound, edited inline on this case) and **Shared** (a project-scoped dataset assigned to this case). At any time a case has at most one of each: zero or one owner-bound dataset, zero or one shared-dataset assignment.
 
+A run uses the local rows when the case has any, and otherwise the rows of the assigned shared dataset. To let the shared dataset take over, delete the local rows. To go back to local rows only, choose **Remove shared assignment** in the Shared view.
+
 In **Shared** mode you don't edit the dataset rows directly here — you pick a shared dataset and map its columns to this case's parameter names. Click **Manage shared dataset** to open the assignment dialog.
 
 ### Mapping columns to parameters
 
-A shared dataset is just a named table; the column names in the dataset don't have to match the parameter names on the case. The **mapping** is a per-case translation: for each column you either point it at a parameter on the case, or mark it **Skip** to ignore it. The mapping is stored on the assignment and used at iteration-generation time.
+A shared dataset is just a named table; the column names in the dataset don't have to match the parameter names on the case. The **mapping** is a per-case translation: for each column you either point it at a parameter on the case, or mark it **Skip** to ignore it. The mapping is stored on the assignment and used at iteration-generation time. A parameter takes one column. Choosing another shared dataset starts a new mapping.
 
 ### Pinning a version
 
-By default a case follows the **current** version of its shared dataset — every new save of the dataset becomes the source of truth for subsequent runs. Pin to a specific version when you want the case to stay on a known shape (e.g. while a wider migration is in flight). Test runs that have already snapshotted the dataset are unaffected either way.
+The assignment dialog offers three choices:
+
+- **Pin to current version** keeps the case on the version that is the newest now. This is the default.
+- **Follow latest** uses the newest version at the time each run is created.
+- **Pin to a specific version** keeps the case on an earlier version.
+
+Test runs that have already snapshotted the dataset are unaffected either way.
 
 ## The Standalone Shared Dataset Editor
 
-Shared datasets get their own full-page editor under **Project Settings → Test Case Parameters → Shared Datasets → Open editor**. This is the surface you use to author the dataset itself, independent of any one case.
+Shared datasets get their own full-page editor under **Project Settings → Test Case Parameters → Shared Datasets → Open editor**. This is the surface you use to author the dataset itself, independent of any one case. The pencil next to the dataset's name renames it.
 
 ### Column actions
 
 **Add column** opens a dialog with Name + Type (STRING / INTEGER / BOOLEAN) + Required + Sensitive. The new column is appended to the right with empty values across every row.
 
-**Delete column** is in the three-dot menu on each column header. The delete is **blocked** while any case maps a parameter to that column — the dialog lists the referencing cases as links so you can clear those mappings first. Newly-added unsaved columns skip the check (nothing can reference them yet).
+**Rename** is in the three-dot menu on each column header. The column keeps its values. Cases that follow the latest version stay mapped to it; a case pinned to an earlier version keeps that version's column names.
+
+**Delete column** is in the same menu. It removes the column's values from every row. The delete is **blocked** while any case maps a parameter to that column — the dialog lists the referencing cases as links so you can clear those mappings first. Newly-added unsaved columns skip the check (nothing can reference them yet).
 
 ### Importing data
 
-The **Paste CSV** button accepts a clipboard paste of comma- or tab-separated text and maps it to the existing columns by header. **Import CSV** opens the full wizard (file upload, column-mapping preview, validation report) and handles larger imports.
+**Paste CSV** and **Import CSV** work as they do on the [Dataset tab](#dataset-tab) of a case, and fill the columns the dataset has. Add the columns first. The imported rows are part of the draft until you click **Save**.
 
 ### Versioning & save semantics
 
 The editor edits a **draft** of the next version. Save is gated on dirty state (no changes → button is disabled). When you click **Save**:
 
-1. Per-cell validation runs (types, required, allowed values).
+1. Per-cell validation runs (types, required, allowed values). If a value does not fit, nothing is saved, and each problem is listed with its row, column and reason.
 2. A new immutable `DataSetVersion` is written.
 3. The dataset's `version` counter is incremented.
-4. Earlier versions remain available in the **Version history** picker for restore.
+4. Earlier versions remain available in the version picker.
+
+To bring back an earlier version, choose it in the version picker and click **Restore**. You can also edit it first and then save. Either way a new version is written. If you have unsaved changes, you are asked before another version replaces them.
+
+If someone else saved the dataset while you were editing it, your save is held back. You can discard your changes and load their version, or overwrite it with yours. Their version stays in the version picker.
+
+A save keeps the leases that running tests hold on rows you did not remove.
 
 ### Sensitive cells
 

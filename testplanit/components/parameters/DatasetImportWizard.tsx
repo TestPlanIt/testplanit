@@ -10,8 +10,10 @@ import { CsvProblemList } from "@/components/parameters/CsvProblemList";
 import {
   autoMapCsvHeaders,
   csvProblemsFromResponse,
+  importedRows,
   parseCsvText,
   type CsvProblem,
+  type ImportedRow,
 } from "@/components/parameters/csvRows";
 import {
   MapColumnsStep,
@@ -68,6 +70,8 @@ export interface DatasetImportWizardProps {
   onClose: () => void;
   /** Called once the rows are stored, so that the grid can show them. */
   onImported?: () => void;
+  /** Takes the rows instead of the case's own dataset. */
+  onRows?: (rows: ImportedRow[], mode: "replace" | "append") => void;
   caseId: number;
   projectId: number;
   parameters: ParameterRecord[];
@@ -92,6 +96,7 @@ export function DatasetImportWizard({
   open,
   onClose,
   onImported,
+  onRows,
   caseId,
   projectId,
   parameters,
@@ -205,6 +210,12 @@ export function DatasetImportWizard({
 
   const handleSubmit = async () => {
     if (errorRowCount > 0) return;
+    if (onRows) {
+      onRows(importedRows(csvRows, mapping, parameterShapes), mode);
+      reset();
+      onClose();
+      return;
+    }
     setSubmitting(true);
     setServerProblems([]);
     try {

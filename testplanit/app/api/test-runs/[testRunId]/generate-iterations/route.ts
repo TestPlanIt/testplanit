@@ -12,9 +12,9 @@ import {
   classifyBand,
   computePreflight,
   readCardinalityThresholds,
-  type PreflightCaseInput,
 } from "~/lib/services/iterationCardinality";
 import { materializeIterations } from "~/lib/services/iterationFanOut";
+import { resolvePreflightCaseInputs } from "~/lib/services/preflightCaseInputs";
 import { captureAuditEvent } from "~/lib/services/auditLog";
 import { userCanAddEditArea } from "~/lib/services/projectPermissions";
 import { ApplicationArea } from "~/zenstack/models";
@@ -110,52 +110,19 @@ const handlePOST = withAuditContext(
         return NextResponse.json({ error: "Forbidden" }, { status: 403 });
       }
 
-      // Resolve the run's cases. We need RepositoryCase.id, name, and
-      // hasParameters; plus the dataset row count per case to compute the
-      // preflight contribution. configCount for THIS run is exactly 1 (each
-      // configId in the modal already creates a separate TestRun row, so
-      // fan-out per run is rowCount × 1).
-      const runCases: Array<{
-        repositoryCaseId: number;
-        repositoryCase: {
-          id: number;
-          name: string;
-          hasParameters: boolean;
-          ownedDataSets: Array<{
-            _count: { rows: number };
-          }>;
-        };
-      }> = await db.testRunCases.findMany({
-        // Cases that already have iterations are left alone, so calling this
-        // again after adding cases to the run only fans out the new ones.
-        where: { testRunId, isDeleted: false, dataSetSnapshot: { is: null } },
-        select: {
-          repositoryCaseId: true,
-          repositoryCase: {
-            select: {
-              id: true,
-              name: true,
-              hasParameters: true,
-              ownedDataSets: {
-                where: { isDeleted: false, projectId: run.projectId },
-                select: {
-                  _count: {
-                    select: { rows: { where: { isDeleted: false } } },
-                  },
-                },
-                take: 1,
-              },
-            },
-          },
-        },
+      // Cases that already have iterations are left alone, so calling this
+      // again after adding cases to the run only fans out the new ones. Each
+      // configuration is a run of its own, so the fan-out here is one
+      // iteration per dataset row.
+      const runCases: Array<{ repositoryCaseId: number }> =
+        await db.testRunCases.findMany({
+          where: { testRunId, isDeleted: false, dataSetSnapshot: { is: null } },
+          select: { repositoryCaseId: true },
+        });
+      const inputs = await resolvePreflightCaseInputs(db, {
+        caseIds: runCases.map((rc) => rc.repositoryCaseId),
+        projectId: run.projectId,
       });
-
-      const inputs: PreflightCaseInput[] = runCases.map((rc) => ({
-        caseId: rc.repositoryCase.id,
-        caseTitle: rc.repositoryCase.name,
-        hasParameters: rc.repositoryCase.hasParameters,
-        rowCount: rc.repositoryCase.ownedDataSets[0]?._count.rows ?? 0,
-      }));
 
       const thresholds = readCardinalityThresholds();
       const preflight = computePreflight(inputs, 1, thresholds);

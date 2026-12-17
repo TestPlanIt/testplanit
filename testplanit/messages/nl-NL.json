@@ -2065,7 +2065,8 @@
           "historicalReadOnlyBanner": "Je bekijkt versie {version, number}. Bewerken zal een nieuwe versie creëren die van deze is afgeleid.",
           "branchingBanner": "Opslaan zal een nieuwe versie creëren die is afgeleid van v{version, number}.",
           "saveError": "Kon de dataset niet opslaan.",
-          "validationError": "Sommige rijen zijn ongeldig. Controleer deze voordat u opslaat."
+          "validationError": "Sommige rijen zijn ongeldig. Controleer deze voordat u opslaat.",
+          "conflict": "Versie {version, number} van deze dataset is opgeslagen terwijl u deze bewerkte. U kunt uw wijzigingen verwijderen en die versie laden, of deze overschrijven met de uwe. Het blijft in de versiegeschiedenis."
         },
         "saveSuccess": "Opgeslagen versie {version, number}",
         "saveSuccessBranched": "Opgeslagen versie {newVersion, number} (afgeleid van v{fromVersion, number})",

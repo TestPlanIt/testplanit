@@ -2065,7 +2065,8 @@
           "historicalReadOnlyBanner": "Vous consultez la version {version, number}. Toute modification créera une nouvelle version dérivée de celle-ci.",
           "branchingBanner": "L'enregistrement créera une nouvelle version dérivée de v{version, number}.",
           "saveError": "Impossible d'enregistrer l'ensemble de données",
-          "validationError": "Certaines lignes sont invalides. Veuillez vérifier avant d'enregistrer."
+          "validationError": "Certaines lignes sont invalides. Veuillez vérifier avant d'enregistrer.",
+          "conflict": "La version {version, number} de ce dataset a été enregistrée pendant que vous la modifiiez. Vous pouvez abandonner vos modifications et charger cette version, ou la remplacer par la vôtre. Elle reste dans l'historique des versions."
         },
         "saveSuccess": "Version enregistrée {version, number}",
         "saveSuccessBranched": "Version enregistrée {newVersion, number} (issue de v{fromVersion, number})",

@@ -2065,7 +2065,8 @@
           "historicalReadOnlyBanner": "Şu anda {version, number}sürümünü görüntülüyorsunuz. Düzenleme, bu sürümden dallanmış yeni bir sürüm oluşturacaktır.",
           "branchingBanner": "Kaydetme işlemi, v{version, number}'den dallanmış yeni bir sürüm oluşturacaktır.",
           "saveError": "Veri seti kaydedilemedi.",
-          "validationError": "Bazı satırlar geçersiz. Lütfen kaydetmeden önce gözden geçirin."
+          "validationError": "Bazı satırlar geçersiz. Lütfen kaydetmeden önce gözden geçirin.",
+          "conflict": "Bu veri setinin {version, number} sürümü düzenleme sırasında kaydedildi. Değişikliklerinizi iptal edip bu sürümü yükleyebilir veya bunu sizinkiyle üzerine yazabilirsiniz. Sürüm geçmişinde kalır."
         },
         "saveSuccess": "Kaydedilen sürüm {version, number}",
         "saveSuccessBranched": "Kaydedilen sürüm {newVersion, number} (v{fromVersion, number}'den dallandı)",

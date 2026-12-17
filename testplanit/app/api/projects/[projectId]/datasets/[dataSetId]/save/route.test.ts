@@ -20,7 +20,10 @@ const mocks = vi.hoisted(() => ({
   txDataSetRowFindMany: vi.fn(),
   txDataSetRowFindFirst: vi.fn(async () => null),
   txDataSetRowUpdateMany: vi.fn(),
-  txDataSetRowCreate: vi.fn(),
+  txDataSetRowCreateMany: vi.fn(),
+  txDataSetVersionFindFirst: vi.fn(async () => null as unknown),
+  // The only rows read with raw SQL are the live ones.
+  txQueryRaw: vi.fn(async () => [] as unknown[]),
   // The signed-in user the route's client is bound to.
   viewer: { current: undefined as unknown },
   captureAuditEvent: vi.fn(async () => undefined) as unknown as ReturnType<
@@ -62,13 +65,16 @@ vi.mock("~/lib/auth/utils", () => ({
         dataSetVersion: {
           aggregate: mocks.txDataSetVersionAggregate,
           create: mocks.txDataSetVersionCreate,
+          findFirst: mocks.txDataSetVersionFindFirst,
         },
+        $queryRaw: mocks.txQueryRaw,
+        $executeRaw: vi.fn(),
         dataSet: { update: mocks.txDataSetUpdate },
         dataSetRow: {
           findFirst: mocks.txDataSetRowFindFirst,
           findMany: mocks.txDataSetRowFindMany,
           updateMany: mocks.txDataSetRowUpdateMany,
-          create: mocks.txDataSetRowCreate,
+          createMany: mocks.txDataSetRowCreateMany,
         },
       }),
   })),
@@ -119,6 +125,7 @@ const sharedDataset = (
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.txQueryRaw.mockResolvedValue([]);
   mocks.viewer.current = { access: "ADMIN" };
 });
 
@@ -190,6 +197,10 @@ describe("POST /api/projects/[projectId]/datasets/[dataSetId]/save", () => {
         valuesJson: { email: "bob@x", password: "pb" },
       },
     ]);
+    mocks.txQueryRaw.mockResolvedValue([
+      { id: 31, rowIndex: 0 },
+      { id: 32, rowIndex: 1 },
+    ]);
     mocks.txDataSetVersionCreate
       // v1 (baseline)
       .mockResolvedValueOnce({ id: 100, version: 1, rowCount: 2 })
@@ -234,12 +245,12 @@ describe("POST /api/projects/[projectId]/datasets/[dataSetId]/save", () => {
       data: { version: 2 },
     });
 
-    // Live rows soft-deleted then recreated (NEVER deleteMany).
+    // Live rows that are not in the save are soft-deleted, the new ones added.
     expect(mocks.txDataSetRowUpdateMany).toHaveBeenCalledWith({
-      where: { dataSetId: 7, isDeleted: false },
+      where: { id: { in: [31, 32] } },
       data: { isDeleted: true },
     });
-    expect(mocks.txDataSetRowCreate).toHaveBeenCalledTimes(1);
+    expect(mocks.txDataSetRowCreateMany).toHaveBeenCalledTimes(1);
   });
 
   it("first save with EMPTY pre-edit dataset still backfills v1 with empty parametersJson (NOT null)", async () => {
@@ -326,6 +337,57 @@ describe("POST /api/projects/[projectId]/datasets/[dataSetId]/save", () => {
       where: { id: 7 },
       data: { version: 6 },
     });
+  });
+
+  it("refuses a save based on a version that is not the newest", async () => {
+    (getServerSession as any).mockResolvedValue(session);
+    mocks.dataSetFindFirst.mockResolvedValue(sharedDataset());
+    mocks.txDataSetVersionAggregate.mockResolvedValue({ _max: { version: 5 } });
+    const [req, ctx] = buildPost("1", "7", { baseVersion: 4, rowsJson: [] });
+    const res = await POST(req, ctx);
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({
+      code: "VERSION_CONFLICT",
+      version: 5,
+    });
+    expect(mocks.txDataSetVersionCreate).not.toHaveBeenCalled();
+  });
+
+  it("names the cells that do not fit their column, and saves nothing", async () => {
+    (getServerSession as any).mockResolvedValue(session);
+    mocks.dataSetFindFirst.mockResolvedValue(sharedDataset());
+    const [req, ctx] = buildPost("1", "7", {
+      parametersJson: [
+        { name: "user", type: "STRING", required: true, order: 0 },
+        { name: "n", type: "INTEGER", order: 1 },
+      ],
+      rowsJson: [
+        { valuesJson: { user: "a", n: "3" } },
+        { valuesJson: { user: "", n: "x" } },
+      ],
+    });
+    const res = await POST(req, ctx);
+    expect(res.status).toBe(422);
+    const { errors } = await res.json();
+    expect(errors).toHaveLength(1);
+    expect(errors[0].rowIndex).toBe(1);
+    expect(errors[0].issues.map((i: any) => i.path)).toEqual([["user"], ["n"]]);
+    expect(mocks.txDataSetVersionAggregate).not.toHaveBeenCalled();
+  });
+
+  it("stores typed values of declared columns only", async () => {
+    (getServerSession as any).mockResolvedValue(session);
+    mocks.dataSetFindFirst.mockResolvedValue(sharedDataset());
+    mocks.txDataSetVersionAggregate.mockResolvedValue({ _max: { version: 1 } });
+    mocks.txDataSetVersionCreate.mockResolvedValueOnce({ id: 9, version: 2 });
+    const [req, ctx] = buildPost("1", "7", {
+      parametersJson: [{ name: "n", type: "INTEGER", order: 0 }],
+      rowsJson: [{ valuesJson: { n: "3", deleted: "left over" } }],
+    });
+    expect((await POST(req, ctx)).status).toBe(200);
+    expect(mocks.txDataSetVersionCreate.mock.calls[0][0].data.rowsJson).toEqual(
+      [{ label: null, valuesJson: { n: 3 } }]
+    );
   });
 
   it("emits an audit event with newVersion + branchedFromVersionId in metadata", async () => {

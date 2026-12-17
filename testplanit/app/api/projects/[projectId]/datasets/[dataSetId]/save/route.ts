@@ -1,4 +1,3 @@
-import { DbNull } from "@zenstackhq/orm";
 import type { TxClient } from "~/lib/zenstack";
 import { getServerSession } from "next-auth";
 import { NextRequest, NextResponse } from "next/server";
@@ -14,26 +13,26 @@ import {
   type SharedDatasetParameter,
 } from "~/lib/schemas/sharedDatasetSaveSchema";
 import { captureAuditEvent } from "~/lib/services/auditLog";
+import {
+  cleanSharedRows,
+  columnsFromRows,
+  DatasetChangedError,
+  lockForSave,
+  renameMappedColumns,
+  replaceLiveRows,
+} from "~/lib/services/sharedDatasetSave";
 import { authOptions } from "~/server/auth";
 import { withRequestRouting } from "~/lib/db/requestRouting";
 
 /**
- * Shared-dataset Save endpoint — the explicit commit boundary that
- * inserts a new immutable `DataSetVersion` row, bumps the parent
- * `DataSet.version` pointer, and replaces the live `DataSetRow[]`
- * (soft-delete-then-create) so existing UI surfaces continue to render
- * the latest version.
+ * Saves a shared dataset: writes an immutable `DataSetVersion`, points the
+ * dataset at it, and makes the live rows match it.
  *
- * Lazy v1 backfill: on the very first save of a previously-unversioned
- * shared dataset (zero `DataSetVersion` rows), the same transaction
- * inserts a v1 baseline row capturing the *pre-edit* `DataSetRow[]` and
- * a v2 row capturing the post-edit payload. The v1 `parametersJson` is
- * derived from the column names of the first live row (or `[]` when the
- * dataset is empty) — never `null` — so downstream mapping validation
- * always has a parameter list to validate against.
+ * A dataset without versions first gets a version 1 that holds its rows as
+ * they were, so the first save writes versions 1 and 2. A save based on a
+ * version that is no longer the newest is refused with 409.
  *
- * Owner datasets (`isShared === false`) are NOT versioned through this
- * endpoint; they keep the inline-edit `DataSetRow.update` path.
+ * The dataset of a single case is not versioned; its rows are edited in place.
  */
 
 async function handlePOST(
@@ -110,126 +109,94 @@ async function handlePOST(
       );
     }
 
+    const { rows: cleanedRows, errors } = cleanSharedRows(
+      payload.parametersJson ?? [],
+      payload.rowsJson
+    );
+    if (payload.parametersJson && errors.length > 0) {
+      return NextResponse.json(
+        { error: "Validation failed", code: "INVALID_ROWS", errors },
+        { status: 422 }
+      );
+    }
+
     const result = await db.$transaction(async (tx: TxClient) => {
-      // Determine the current max version.
-      const cur = await tx.dataSetVersion.aggregate({
-        where: { dataSetId },
-        _max: { version: true },
-      });
+      const current = await lockForSave(tx, dataSetId, payload.baseVersion);
+      const latest =
+        current === null
+          ? null
+          : await tx.dataSetVersion.findFirst({
+              where: { dataSetId, version: current },
+              select: { parametersJson: true },
+            });
+      const latestColumns = Array.isArray(latest?.parametersJson)
+        ? (latest.parametersJson as unknown as SharedDatasetParameter[])
+        : null;
 
-      let nextVersion: number;
-      let backfilledV1 = false;
-
-      if (cur._max.version === null || cur._max.version === undefined) {
-        // Lazy v1 backfill: capture the pre-edit baseline.
-        // Read without the mask: the baseline has to hold the real values
-        // whoever makes the first save.
+      if (current === null) {
+        // The state before the first save becomes version 1. Read without the
+        // mask: it has to hold the real values whoever saves first.
         const liveRows = await baseDb.dataSetRow.findMany({
           where: { dataSetId, isDeleted: false },
           orderBy: { rowIndex: "asc" },
           select: { label: true, valuesJson: true },
         });
-
-        // W5 lock: derive parametersJson from the column names of the
-        // first live row. Empty dataset -> empty parameter list. Each
-        // derived parameter is { name, type: "STRING", order, required: false }.
-        const firstRowValues =
-          liveRows.length > 0
-            ? ((liveRows[0].valuesJson ?? {}) as Record<string, unknown>)
-            : {};
-        const derivedParameters: SharedDatasetParameter[] = Object.keys(
-          firstRowValues
-        ).map((columnName, idx) => ({
-          name: columnName,
-          type: "STRING" as const,
-          order: idx,
-          required: false,
-        }));
-
-        const baselineRowsJson = liveRows.map(
-          (r: { label: string | null; valuesJson: unknown }) => ({
-            label: r.label,
-            valuesJson: r.valuesJson ?? {},
-          })
-        );
-
         await tx.dataSetVersion.create({
           data: {
             dataSetId,
             version: 1,
-            parametersJson: derivedParameters as never,
-            rowsJson: baselineRowsJson as never,
+            parametersJson: columnsFromRows(liveRows) as never,
+            rowsJson: liveRows.map((row) => ({
+              label: row.label,
+              valuesJson: row.valuesJson ?? {},
+            })) as never,
             rowCount: liveRows.length,
             createdById: session.user.id,
           },
         });
-
-        nextVersion = 2;
-        backfilledV1 = true;
-      } else {
-        nextVersion = cur._max.version + 1;
       }
+      const nextVersion = (current ?? 1) + 1;
 
-      // Insert the new version row capturing the post-edit payload.
+      const renames = new Map<string, string>();
+      const columns = (
+        payload.parametersJson ??
+        latestColumns ??
+        columnsFromRows(payload.rowsJson)
+      ).map(({ renamedFrom, ...column }) => {
+        if (renamedFrom !== undefined && renamedFrom !== column.name) {
+          renames.set(renamedFrom, column.name);
+        }
+        return column;
+      });
+      const rows = payload.parametersJson ? cleanedRows : payload.rowsJson;
+
       const newVersion = await tx.dataSetVersion.create({
         data: {
           dataSetId,
           version: nextVersion,
-          parametersJson:
-            payload.parametersJson === undefined
-              ? DbNull
-              : (payload.parametersJson as never),
-          rowsJson: payload.rowsJson as never,
-          rowCount: payload.rowsJson.length,
+          parametersJson: columns as never,
+          rowsJson: rows.map((row) => ({
+            label: row.label ?? null,
+            valuesJson: row.valuesJson,
+          })) as never,
+          rowCount: rows.length,
           createdById: session.user.id,
         },
         select: { id: true, version: true, rowCount: true },
       });
 
-      // Bump the parent DataSet pointer.
       await tx.dataSet.update({
         where: { id: dataSetId },
         data: { version: nextVersion },
       });
-
-      // Replace live DataSetRow[] (soft-delete-then-create) so existing
-      // UI surfaces continue to render the latest version. NEVER use
-      // deleteMany — soft-delete preserves audit history.
-      //
-      // The @@unique([dataSetId, rowIndex]) constraint covers ALL rows,
-      // soft-deleted or not, so we cannot reuse rowIndex 0..N for the
-      // new rows. Insert past the existing max instead. The mirror is
-      // ordered by rowIndex asc downstream so any monotonically growing
-      // sequence works; the absolute values don't carry meaning.
-      await tx.dataSetRow.updateMany({
-        where: { dataSetId, isDeleted: false },
-        data: { isDeleted: true },
-      });
-
-      const maxRow = await tx.dataSetRow.findFirst({
-        where: { dataSetId },
-        orderBy: { rowIndex: "desc" },
-        select: { rowIndex: true },
-      });
-      const startIndex = (maxRow?.rowIndex ?? -1) + 1;
-
-      for (let i = 0; i < payload.rowsJson.length; i++) {
-        const row = payload.rowsJson[i];
-        await tx.dataSetRow.create({
-          data: {
-            dataSetId,
-            rowIndex: startIndex + i,
-            label: row.label ?? null,
-            valuesJson: row.valuesJson as never,
-          },
-        });
-      }
+      await replaceLiveRows(tx, dataSetId, rows);
+      await renameMappedColumns(tx, dataSetId, renames);
 
       return {
         dataSetVersionId: newVersion.id,
         version: newVersion.version,
         rowCount: newVersion.rowCount,
-        backfilledV1,
+        backfilledV1: current === null,
       };
     });
 
@@ -256,6 +223,12 @@ async function handlePOST(
       rowCount: result.rowCount,
     });
   } catch (err) {
+    if (err instanceof DatasetChangedError) {
+      return NextResponse.json(
+        { error: err.message, code: "VERSION_CONFLICT", version: err.version },
+        { status: 409 }
+      );
+    }
     if (err instanceof ZodError) {
       return NextResponse.json(
         { error: "Validation failed", details: err.issues },

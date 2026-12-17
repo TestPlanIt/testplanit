@@ -2065,7 +2065,8 @@
           "historicalReadOnlyBanner": "Você está visualizando a versão {version, number}. Editar criará uma nova versão derivada desta.",
           "branchingBanner": "Salvar criará uma nova versão ramificada de v{version, number}.",
           "saveError": "Não foi possível salvar o conjunto de dados.",
-          "validationError": "Algumas linhas são inválidas. Por favor, revise antes de salvar."
+          "validationError": "Algumas linhas são inválidas. Por favor, revise antes de salvar.",
+          "conflict": "A versão {version, number} deste conjunto de dados foi salva enquanto você estava editando-a. Você pode descartar suas alterações e carregar essa versão, ou sobrescrevê-la com a sua. Ela permanece no histórico de versões."
         },
         "saveSuccess": "Versão salva {version, number}",
         "saveSuccessBranched": "Versão salva {newVersion, number} (ramificada de v{fromVersion, number})",

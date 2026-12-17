@@ -2065,7 +2065,8 @@
           "historicalReadOnlyBanner": "Bạn đang xem phiên bản {version, number}. Việc chỉnh sửa sẽ tạo ra một phiên bản mới được phân nhánh từ phiên bản này.",
           "branchingBanner": "Việc lưu sẽ tạo ra một phiên bản mới được phân nhánh từ v{version, number}.",
           "saveError": "Không thể lưu tập dữ liệu",
-          "validationError": "Một số dòng không hợp lệ. Vui lòng kiểm tra lại trước khi lưu."
+          "validationError": "Một số dòng không hợp lệ. Vui lòng kiểm tra lại trước khi lưu.",
+          "conflict": "Phiên bản {version, number} của tập dữ liệu này đã được lưu trong khi bạn đang chỉnh sửa nó. Bạn có thể loại bỏ các thay đổi của mình và tải phiên bản đó, hoặc ghi đè nó bằng phiên bản của bạn. Nó vẫn ở trong lịch sử phiên bản."
         },
         "saveSuccess": "Phiên bản đã lưu {version, number}",
         "saveSuccessBranched": "Phiên bản đã lưu {newVersion, number} (phân nhánh từ v{fromVersion, number})",

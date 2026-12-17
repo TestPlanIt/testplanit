@@ -2065,7 +2065,8 @@
           "historicalReadOnlyBanner": "Prohlížíte verzi {version, number}. Úpravou vytvoříte novou verzi odvětvenou z této.",
           "branchingBanner": "Uložením vytvoříte novou verzi odvětvenou z v{version, number}.",
           "saveError": "Nepodařilo se uložit datovou sadu",
-          "validationError": "Některé řádky jsou neplatné. Před uložením je prosím zkontrolujte."
+          "validationError": "Některé řádky jsou neplatné. Před uložením je prosím zkontrolujte.",
+          "conflict": "Verze {version, number} této datové sady byla uložena, zatímco jste ji upravovali. Můžete zahodit své změny a načíst tuto verzi, nebo ji přepsat svojí verzí. Zůstane v historii verzí."
         },
         "saveSuccess": "Uložena verze {version, number}",
         "saveSuccessBranched": "Uložena verze {newVersion, number} (odvětvena z v{fromVersion, number})",
