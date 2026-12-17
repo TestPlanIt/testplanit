@@ -71,6 +71,12 @@ The comparison dialog offers three resolution options.
 - All version history from both cases
 - All tags, issue links, and attachments from the other case (if not already present)
 
+Test runs keep every result that was recorded:
+
+- A run that only has the other case now has the primary case, with the results of the other case.
+- A run that has both cases keeps the results of both. As with any deleted test case, the run no longer lists the other case, but its totals still count it. Restoring the case from Trash brings it back in the run with its results.
+- If nothing was recorded for the other case in such a run, it is taken out of the run. If the primary case had been removed from that run, it is put back. Completed runs and runs whose test cases are locked are not changed.
+
 The primary case keeps its own steps and custom fields unchanged. The merge runs as a single atomic transaction — either everything succeeds or nothing changes.
 
 :::note
