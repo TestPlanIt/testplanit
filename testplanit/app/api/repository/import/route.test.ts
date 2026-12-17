@@ -279,7 +279,9 @@ describe("CSV Import API Route", () => {
       findFirst: vi.fn(),
     },
     testRunCases: {
+      findFirst: vi.fn(),
       create: vi.fn(),
+      update: vi.fn(),
       deleteMany: vi.fn(),
     },
     user: {
@@ -1396,9 +1398,8 @@ describe("CSV Import API Route", () => {
       expect(mockEnhancedDb.attachments.deleteMany).toHaveBeenCalledWith({
         where: { testCaseId: 1001 },
       });
-      expect(mockEnhancedDb.testRunCases.deleteMany).toHaveBeenCalledWith({
-        where: { repositoryCaseId: 1001 },
-      });
+      // Not the run cases: deleting one takes its results with it.
+      expect(mockEnhancedDb.testRunCases.deleteMany).not.toHaveBeenCalled();
 
       // Verify new relationships were created via the explicit join models
       expect(mockEnhancedDb.repositoryCaseTag.create).toHaveBeenCalledWith({
@@ -1412,6 +1413,64 @@ describe("CSV Import API Route", () => {
       expect(issueCalls.length).toBeGreaterThan(0);
       expect(mockEnhancedDb.attachments.create).toHaveBeenCalled();
       expect(mockEnhancedDb.testRunCases.create).toHaveBeenCalled();
+    });
+
+    describe("test runs column on update", () => {
+      const importNamingSprint1 = async () => {
+        const existingCase = { id: 1001, name: "Test Case" };
+        mockEnhancedDb.repositoryCases.findFirst.mockResolvedValue(
+          existingCase
+        );
+        mockEnhancedDb.repositoryCases.update.mockResolvedValue(existingCase);
+        mockEnhancedDb.testRuns.findFirst.mockResolvedValue({
+          id: 1,
+          name: "Sprint 1",
+        });
+        const response = await POST(
+          createRequest({
+            projectId: 1,
+            file: "ID,Name,Description,Test Runs\n1001,Test Case,Test Description,Sprint 1",
+            delimiter: ",",
+            hasHeaders: true,
+            encoding: "UTF-8",
+            templateId: 1,
+            importLocation: "single_folder",
+            folderId: 1,
+            fieldMappings: [
+              { csvColumn: "ID", templateField: "id" },
+              { csvColumn: "Name", templateField: "name" },
+              { csvColumn: "Description", templateField: "description" },
+              { csvColumn: "Test Runs", templateField: "testRuns" },
+            ],
+          })
+        );
+        const result = await parseSSEResponse(response);
+        expect(result.complete?.importedCount).toBe(1);
+      };
+
+      it("writes nothing for a run the case is already in", async () => {
+        mockEnhancedDb.testRunCases.findFirst.mockResolvedValueOnce({ id: 5 });
+
+        await importNamingSprint1();
+
+        expect(mockEnhancedDb.testRunCases.deleteMany).not.toHaveBeenCalled();
+        expect(mockEnhancedDb.testRunCases.update).not.toHaveBeenCalled();
+        expect(mockEnhancedDb.testRunCases.create).not.toHaveBeenCalled();
+      });
+
+      it("puts a case that was removed from the run back in its own row", async () => {
+        mockEnhancedDb.testRunCases.findFirst
+          .mockResolvedValueOnce(null)
+          .mockResolvedValueOnce({ id: 5 });
+
+        await importNamingSprint1();
+
+        expect(mockEnhancedDb.testRunCases.update).toHaveBeenCalledWith({
+          where: { id: 5 },
+          data: { isDeleted: false },
+        });
+        expect(mockEnhancedDb.testRunCases.create).not.toHaveBeenCalled();
+      });
     });
 
     it("retires executed steps instead of hard-deleting them on update (regression)", async () => {
