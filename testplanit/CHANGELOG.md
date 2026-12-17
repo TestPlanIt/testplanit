@@ -1,3 +1,9 @@
+## [1.3.0-beta.61](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.60...v1.3.0-beta.61) (2026-12-17)
+
+### Enhancements
+
+* **notifications:** announce the 1.3 release in-app ([3a98667](https://github.com/TestPlanIt/testplanit/commit/3a98667cb9535b23b46b210d0f8385646ca1549e))
+
 ## [1.3.0-beta.60](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.59...v1.3.0-beta.60) (2026-12-17)
 
 ### Bug Fixes
