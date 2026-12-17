@@ -1,3 +1,9 @@
+## [1.2.46](https://github.com/TestPlanIt/testplanit/compare/v1.2.45...v1.2.46) (2026-12-17)
+
+### Bug Fixes
+
+* **duplicates:** keep test run results when duplicate cases are merged ([6b5172c](https://github.com/TestPlanIt/testplanit/commit/6b5172c1400158cfb15f4facdb437a378e64403b))
+
 ## [1.2.45](https://github.com/TestPlanIt/testplanit/compare/v1.2.44...v1.2.45) (2026-12-17)
 
 ### Bug Fixes
