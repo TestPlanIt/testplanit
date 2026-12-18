@@ -298,6 +298,28 @@ function generatedParameters(
 
 /** Derive folder name from a URL — mirrors the logic in importGeneratedTestCases.ts */
 /** Whole-number KB/MB label for the context-image picker. */
+/**
+ * The generated cases in the order the review step lists them. The outline
+ * flow expands its cases in parallel and appends each as it finishes, so the
+ * list is in completion order there, while the cards follow the outline.
+ * Cases are created in the order they are sent. Without outlines the list is
+ * already in display order.
+ */
+export function casesInOutlineOrder<T extends { id: string }>(
+  cases: T[],
+  outlines: { caseId?: string }[]
+): T[] {
+  if (outlines.length === 0) return cases;
+  const position = new Map<string, number>();
+  outlines.forEach((outline, index) => {
+    if (outline.caseId) position.set(outline.caseId, index);
+  });
+  const last = outlines.length;
+  return [...cases].sort(
+    (a, b) => (position.get(a.id) ?? last) - (position.get(b.id) ?? last)
+  );
+}
+
 function formatBytes(bytes: number): string {
   if (bytes >= 1024 * 1024) return `${Math.round(bytes / (1024 * 1024))} MB`;
   if (bytes >= 1024) return `${Math.round(bytes / 1024)} KB`;
@@ -1574,11 +1596,14 @@ export function GenerateTestCasesWizard({
     summary: string;
     status: "pending" | "generating" | "done" | "error" | "cancelled";
     errorMessage?: string;
+    /**
+     * The id of the case generated from this outline. The case itself is
+     * read from generatedTestCases, the only copy, so a saved edit shows on
+     * the card.
+     */
+    caseId?: string;
   }
   const [caseOutlines, setCaseOutlines] = useState<CaseOutlineStatus[]>([]);
-  const [expandedCases, setExpandedCases] = useState<
-    (GeneratedTestCase | null)[]
-  >([]);
   const expandAbortControllersRef = useRef<Map<number, AbortController>>(
     new Map()
   );
@@ -2662,7 +2687,6 @@ export function GenerateTestCasesWizard({
     setGeneratedTestCases([]);
     setSelectedTestCases(new Set());
     setCaseOutlines([]);
-    setExpandedCases([]);
     for (const ac of expandAbortControllersRef.current.values()) ac.abort();
     expandAbortControllersRef.current.clear();
     setCrawledPagesResult([]);
@@ -3147,7 +3171,6 @@ export function GenerateTestCasesWizard({
     setContextImagesUsed(null);
     setLlmWarnings([]);
     setCaseOutlines([]);
-    setExpandedCases([]);
     for (const ac of expandAbortControllersRef.current.values()) ac.abort();
     expandAbortControllersRef.current.clear();
     setCurrentStep(WizardStep.REVIEW_GENERATED);
@@ -3345,7 +3368,6 @@ export function GenerateTestCasesWizard({
           status: "pending" as const,
         }))
       );
-      setExpandedCases(new Array(outlines.length).fill(null));
       setGeneratingStatus("streaming");
 
       // Phase 2: Expand each outline in parallel
@@ -3722,16 +3744,11 @@ export function GenerateTestCasesWizard({
                 ...data.testCase,
                 id: `expand_${i}_${data.testCase.id ?? i}`,
               });
-              setExpandedCases((prev) => {
-                const next = [...prev];
-                next[i] = tc;
-                return next;
-              });
               setGeneratedTestCases((prev) => [...prev, tc]);
               setSelectedTestCases((prev) => new Set([...prev, tc.id]));
               setCaseOutlines((prev) => {
                 const next = [...prev];
-                next[i] = { ...next[i], status: "done" };
+                next[i] = { ...next[i], status: "done", caseId: tc.id };
                 return next;
               });
             } else if (data.type === "error") {
@@ -3905,7 +3922,10 @@ export function GenerateTestCasesWizard({
         throw new Error("Selected template not found");
       }
 
-      const testCasesToStage = generatedTestCases
+      const testCasesToStage = casesInOutlineOrder(
+        generatedTestCases,
+        caseOutlines
+      )
         .map((tc) => savedEdits?.get(tc.id) ?? tc)
         .filter((tc) => selectedTestCases.has(tc.id));
 
@@ -4007,7 +4027,10 @@ export function GenerateTestCasesWizard({
     setIsImporting(true);
     setImportProgress(0);
     try {
-      const testCasesToImport = generatedTestCases
+      const testCasesToImport = casesInOutlineOrder(
+        generatedTestCases,
+        caseOutlines
+      )
         .map((tc) => savedEdits?.get(tc.id) ?? tc)
         .filter((tc) => selectedTestCases.has(tc.id));
 
@@ -5893,7 +5916,11 @@ export function GenerateTestCasesWizard({
                           )}
                           {caseOutlines.length > 0
                             ? caseOutlines.map((outline, i) => {
-                                const tc = expandedCases[i];
+                                const tc = outline.caseId
+                                  ? generatedTestCases.find(
+                                      (c) => c.id === outline.caseId
+                                    )
+                                  : undefined;
                                 const cardTemplate = templates?.find(
                                   (t) => t.id === selectedTemplateId
                                 );
