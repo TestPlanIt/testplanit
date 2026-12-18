@@ -35,6 +35,7 @@ vi.mock("@/hooks/useIssueColors", () => ({
 vi.mock("@zenstackhq/tanstack-query/react", () => ({
   useClientQueries: () => ({
     issue: { useFindUnique: () => ({ data: undefined }) },
+    integration: { useFindUnique: () => ({ data: undefined }) },
   }),
 }));
 

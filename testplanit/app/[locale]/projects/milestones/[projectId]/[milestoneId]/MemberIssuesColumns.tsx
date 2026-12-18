@@ -26,7 +26,7 @@ import type {
   Issue,
   MilestoneIssue as MilestoneIssueRow,
 } from "~/zenstack/models";
-import { buildSimpleUrlLink } from "~/lib/integrations/simpleUrl";
+import { resolveIssueExternalUrl } from "~/lib/integrations/simpleUrl";
 import {
   CoverageBreakdown,
   CoverageChip,
@@ -130,27 +130,6 @@ function OtherProjectCasesTotal({
       <TooltipContent>{t("casesOtherProjects", { count })}</TooltipContent>
     </Tooltip>
   );
-}
-
-/**
- * Same external-URL resolution the project Issues page uses: SIMPLE_URL
- * issues build their link from the integration's baseUrl; tracker issues
- * use the stored externalUrl.
- */
-function resolveMemberIssueUrl(
-  issue: ExtendedMemberIssue["issue"]
-): string | null {
-  if (issue.integration?.provider === "SIMPLE_URL") {
-    const settings =
-      issue.integration.settings &&
-      typeof issue.integration.settings === "object"
-        ? (issue.integration.settings as Record<string, unknown>)
-        : null;
-    const baseUrl =
-      typeof settings?.baseUrl === "string" ? settings.baseUrl : undefined;
-    return buildSimpleUrlLink(baseUrl, issue.externalId);
-  }
-  return issue.externalUrl ?? null;
 }
 
 export interface MemberIssuesColumnsTranslations {
@@ -280,7 +259,7 @@ export function useMemberIssueColumns({
                 id={issue.id}
                 name={issue.name}
                 externalId={issue.externalId}
-                externalUrl={resolveMemberIssueUrl(issue)}
+                externalUrl={resolveIssueExternalUrl(issue)}
                 title={issue.title}
                 description={issue.description}
                 status={issue.externalStatus}

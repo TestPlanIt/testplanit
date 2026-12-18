@@ -24,6 +24,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useIssueUpdateStream } from "~/hooks/useIssueUpdateStream";
 import type { ExternalIssueDetails } from "~/lib/integrations/issueDetails";
 import { canonicalRepositoryIssueId } from "~/lib/integrations/repositoryIssueId";
+import { resolveIssueExternalUrl } from "~/lib/integrations/simpleUrl";
 import { PROVIDERS_WITH_ISSUE_DETAILS } from "~/lib/integrations/trackerIssueFields";
 import { Link } from "~/lib/navigation";
 import { schema } from "~/zenstack/schema";
@@ -91,7 +92,7 @@ export const IssuesDisplay: React.FC<IssueDisplayProps> = ({
   id,
   name,
   externalId,
-  externalUrl,
+  externalUrl: storedExternalUrl,
   title,
   description,
   status,
@@ -100,7 +101,7 @@ export const IssuesDisplay: React.FC<IssueDisplayProps> = ({
   size = "small",
   projectIds,
   data: _data,
-  integrationProvider,
+  integrationProvider: givenProvider,
   integrationId,
   issueTypeName,
   issueTypeIconUrl,
@@ -117,6 +118,31 @@ export const IssuesDisplay: React.FC<IssueDisplayProps> = ({
   const [error, setError] = useState<string | null>(null);
   const hoverTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const syncTriggeredRef = useRef(false);
+
+  // A Simple URL issue's link is the integration's URL pattern with the
+  // issue's id filled in. New issues store no URL at all, and a URL an older
+  // one stored predates any change to the pattern. Most callers load neither
+  // the pattern nor, some of them, the provider, so the chip reads them
+  // itself. Every chip of one integration shares the one cached query.
+  const readsLinkIntegration =
+    !!externalId &&
+    !!integrationId &&
+    (!storedExternalUrl || givenProvider === "SIMPLE_URL");
+  const { data: linkIntegration } = useClientQueries(
+    schema
+  ).integration.useFindUnique(
+    {
+      where: { id: integrationId ?? 0 },
+      select: { provider: true, settings: true },
+    },
+    { enabled: readsLinkIntegration, staleTime: 5 * 60_000 }
+  );
+  const isSimpleUrlIssue =
+    readsLinkIntegration && linkIntegration?.provider === "SIMPLE_URL";
+  const externalUrl = isSimpleUrlIssue
+    ? resolveIssueExternalUrl({ externalId, integration: linkIntegration })
+    : storedExternalUrl;
+  const integrationProvider = isSimpleUrlIssue ? "SIMPLE_URL" : givenProvider;
 
   // Subscribe to live updates for this issue's project(s) — webhook → sync
   // events fan out via the singleton SSE manager so any number of

@@ -22,20 +22,7 @@ import DOMPurify from "dompurify";
 import { Activity } from "lucide-react";
 import { useMemo, type ReactNode } from "react";
 import { issueLabelColorsOf, issueLabelsOf } from "~/lib/issues/issueLabels";
-import { buildSimpleUrlLink } from "~/lib/integrations/simpleUrl";
-
-function resolveIssueUrl(row: ExtendedIssues): string | null {
-  if (row.integration?.provider === "SIMPLE_URL") {
-    const settings =
-      row.integration.settings && typeof row.integration.settings === "object"
-        ? (row.integration.settings as Record<string, unknown>)
-        : null;
-    const baseUrl =
-      typeof settings?.baseUrl === "string" ? settings.baseUrl : undefined;
-    return buildSimpleUrlLink(baseUrl, row.externalId);
-  }
-  return row.externalUrl ?? null;
-}
+import { resolveIssueExternalUrl } from "~/lib/integrations/simpleUrl";
 
 export interface ExtendedIssues extends Issue {
   integration?: {
@@ -128,7 +115,7 @@ export function useIssueColumns({
                 id={row.original.id}
                 name={row.original.name}
                 externalId={row.original.externalId}
-                externalUrl={resolveIssueUrl(row.original)}
+                externalUrl={resolveIssueExternalUrl(row.original)}
                 title={row.original.title}
                 description={row.original.description}
                 status={row.original.externalStatus}
@@ -158,7 +145,7 @@ export function useIssueColumns({
         maxSize: 500,
         cell: ({ row, column }) => {
           const title = row.original.title;
-          const externalUrl = resolveIssueUrl(row.original);
+          const externalUrl = resolveIssueExternalUrl(row.original);
           const hasHtml = title && /<[^>]+>/.test(title);
           const plainText = stripHtmlTags(title);
 
