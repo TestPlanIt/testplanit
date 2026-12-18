@@ -1,3 +1,9 @@
+## [1.3.0-beta.63](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.62...v1.3.0-beta.63) (2026-12-18)
+
+### Bug Fixes
+
+* **issues:** show a Simple URL issue's title and link on every issue chip ([0fad6d4](https://github.com/TestPlanIt/testplanit/commit/0fad6d40b890ab5b5c54f2a34c22c7bd9b1c6f63))
+
 ## [1.3.0-beta.62](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.61...v1.3.0-beta.62) (2026-12-18)
 
 ### Bug Fixes
