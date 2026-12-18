@@ -1,3 +1,9 @@
+## [1.3.0-beta.62](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.61...v1.3.0-beta.62) (2026-12-18)
+
+### Bug Fixes
+
+* **generate:** show saved edits on the review cards and create cases in card order ([31cbfcc](https://github.com/TestPlanIt/testplanit/commit/31cbfcccdf1405f2167d781e308b0c132ca844b3))
+
 ## [1.3.0-beta.61](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.60...v1.3.0-beta.61) (2026-12-17)
 
 ### Enhancements
