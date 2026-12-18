@@ -205,7 +205,6 @@ const mapFieldToZodType = (
   return z.string().nullable().optional();
 };
 
-// @ts-expect-error - No type definitions for parse-duration locales
 import es from "parse-duration/locale/es.js";
 import { invalidateAfterResultSubmit } from "~/lib/test-run-result-invalidation";
 

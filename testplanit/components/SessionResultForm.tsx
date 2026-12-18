@@ -51,7 +51,6 @@ import { fetchSignedUrl } from "~/utils/fetchSignedUrl";
 import { editorMinHeightStyle } from "~/utils/editorHeight";
 import { Separator } from "@/components/ui/separator";
 // Import Spanish locale for parseDuration
-// @ts-expect-error - No type definitions for parse-duration locales
 import es from "parse-duration/locale/es.js";
 import { useProjectPermissions } from "~/hooks/useProjectPermissions";
 
