@@ -181,7 +181,13 @@ test.describe("Requirement coverage scoping", () => {
       scopedPost(`${requirementsApi}/${requirementId}/covering-cases`, axis),
     ];
     const selectAll = async (pickerTestId: string) => {
-      await page.getByTestId(pickerTestId).getByRole("combobox").click();
+      const picker = page.getByTestId(pickerTestId).getByRole("combobox");
+      // Beside the open detail panel the list is too narrow for its filters,
+      // which then open from one button.
+      if (!(await picker.isVisible())) {
+        await page.getByTestId("requirements-filters-button").click();
+      }
+      await picker.click();
       const selectAllButton = page.getByTestId(
         "multi-async-combobox-select-all"
       );
