@@ -601,7 +601,6 @@
       "selectWorkflowType": "Vyberte typ postupu",
       "addAnOption": "Přidat možnost",
       "optionalDescription": "Volitelný popis...",
-      "projectNotes": "Poznámky k projektu...",
       "filterByName": "Filtrovat podle názvu...",
       "filterByValue": "Filtrovat podle hodnoty...",
       "selectOperator": "Vyberte operátor",
@@ -665,7 +664,6 @@
         "unlinkError": "Chyba při rušení propojení problému",
         "noActiveIntegration": "Pro tento projekt nebyla nalezena žádná aktivní integrace"
       },
-      "invalidRoleId": "Neplatné ID role",
       "workflowStateExists": "Stav postupu již existuje. Zvolte prosím nový název.",
       "failedToLoadCaseData": "Nepodařilo se načíst data případu. Nelze uložit.",
       "atLeastOneTagRequired": "Je vyžadován alespoň jeden štítek",
@@ -698,7 +696,6 @@
       "testRunNameMinLength": "Název musí mít alespoň 2 znaky.",
       "stateRequiredDot": "Stav je povinný.",
       "milestoneTypeNameMinLength": "Název typu milníku musí mít alespoň 2 znaky.",
-      "projectNameRequired": "Název projektu je povinný",
       "workflowScopeRequired": "Zvolte prosím postup pro stav",
       "workflowTypeRequired": "Vyberte prosím typ postupu",
       "newTestCaseAdded": "Nový testovací případ přidán",
@@ -1467,7 +1464,7 @@
           "removeWarning3": "Pro opětovné použití této integrace problémů bude nutná nová konfigurace",
           "removeWarning4": "Odebrat příchozí webhook nakonfigurovaný pro tuto integraci",
           "switchIntegration": "Přepnout integraci",
-          "switchWarningTitle": "Přepnutím na jiný AI model dojde k:",
+          "switchTrackerWarningTitle": "Přechod na jinou integraci problémů bude:",
           "switchWarning1": "Odpojit všechny problémy aktuálně propojené s aktuální integrací problémů",
           "switchWarning2": "Zachovat problémy v databázi (stanou se nepropojenými)",
           "switchWarning3": "Nahradit aktuální konfiguraci integrace problémů novou",
@@ -5866,6 +5863,7 @@
       },
       "edit": {
         "title": "Upravit projekt",
+        "intro": "Otevřete libovolný oddíl, abyste jej změnili. Nic se neuloží, dokud nevyberete Uložit.",
         "labels": {
           "groupPermissions": "Oprávnění skupiny",
           "membersGet": "Členové získají",
@@ -5877,7 +5875,6 @@
           }
         },
         "placeholders": {
-          "selectDefaultAccess": "Vybrat výchozí přístup",
           "selectAccess": "Vyberte přístup..."
         },
         "tableHeaders": {

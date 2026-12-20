@@ -601,7 +601,6 @@
       "selectWorkflowType": "選擇工作流程類型",
       "addAnOption": "新增一個選項",
       "optionalDescription": "可選描述…",
-      "projectNotes": "項目筆記…",
       "filterByName": "按名稱篩選...",
       "filterByValue": "按值篩選...",
       "selectOperator": "選擇運算符",
@@ -665,7 +664,6 @@
         "unlinkError": "取消連結問題出錯",
         "noActiveIntegration": "未找到此項目的活動集成"
       },
-      "invalidRoleId": "無效的角色 ID",
       "workflowStateExists": "工作流程狀態已存在。請選擇一個新名稱。",
       "failedToLoadCaseData": "案例資料載入失敗，無法儲存。",
       "atLeastOneTagRequired": "至少需要一個標籤",
@@ -698,7 +696,6 @@
       "testRunNameMinLength": "名稱必須至少包含 2 個字元。",
       "stateRequiredDot": "必須填寫州名。",
       "milestoneTypeNameMinLength": "里程碑類型名稱必須至少包含 2 個字元。",
-      "projectNameRequired": "項目名稱（必填）",
       "workflowScopeRequired": "請為該州選擇一個工作流程。",
       "workflowTypeRequired": "請選擇工作流程類型",
       "newTestCaseAdded": "新增測試案例",
@@ -1467,7 +1464,7 @@
           "removeWarning3": "如果想再次使用此問題集成，則需要重新配置。",
           "removeWarning4": "移除為此整合配置的入站 Webhook",
           "switchIntegration": "交換器集成",
-          "switchWarningTitle": "切換到不同的AI模型將會帶來以下後果：",
+          "switchTrackerWarningTitle": "切換到不同的問題整合將會：",
           "switchWarning1": "斷開當前與問題整合關聯的所有問題",
           "switchWarning2": "保留資料庫中的問題（它們將不再關聯）",
           "switchWarning3": "將當前問題整合配置替換為新的配置。",
@@ -5866,6 +5863,7 @@
       },
       "edit": {
         "title": "編輯項目",
+        "intro": "開啟任何部分以進行變更。在您選擇保存之前，不會保存任何內容。",
         "labels": {
           "groupPermissions": "群組權限",
           "membersGet": "成員取得",
@@ -5877,7 +5875,6 @@
           }
         },
         "placeholders": {
-          "selectDefaultAccess": "選擇預設存取權限",
           "selectAccess": "選擇存取權限..."
         },
         "tableHeaders": {

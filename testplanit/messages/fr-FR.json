@@ -601,7 +601,6 @@
       "selectWorkflowType": "Sélectionnez le type de flux de travail",
       "addAnOption": "Ajouter une option",
       "optionalDescription": "Description facultative...",
-      "projectNotes": "Notes de projet...",
       "filterByName": "Filtrer par nom...",
       "filterByValue": "Filtrer par valeur...",
       "selectOperator": "Sélectionner l'opérateur",
@@ -665,7 +664,6 @@
         "unlinkError": "Problème de dissociation d'erreur",
         "noActiveIntegration": "Aucune intégration active n'a été trouvée pour ce projet."
       },
-      "invalidRoleId": "ID de rôle invalide",
       "workflowStateExists": "L'état du flux de travail existe déjà. Veuillez choisir un nouveau nom.",
       "failedToLoadCaseData": "Impossible de charger les données du cas. Impossible d'enregistrer.",
       "atLeastOneTagRequired": "Au moins une étiquette est requise",
@@ -698,7 +696,6 @@
       "testRunNameMinLength": "Le nom doit comporter au moins 2 caractères.",
       "stateRequiredDot": "L'État est requis.",
       "milestoneTypeNameMinLength": "Le nom du type de jalon doit comporter au moins 2 caractères.",
-      "projectNameRequired": "Le nom du projet est requis.",
       "workflowScopeRequired": "Veuillez choisir un flux de travail pour l'État",
       "workflowTypeRequired": "Veuillez sélectionner un type de flux de travail",
       "newTestCaseAdded": "Nouveau cas de test ajouté",
@@ -1467,7 +1464,7 @@
           "removeWarning3": "Une reconfiguration est nécessaire si vous souhaitez réutiliser cette intégration.",
           "removeWarning4": "Supprimez le webhook entrant configuré pour cette intégration.",
           "switchIntegration": "Intégration de commutateur",
-          "switchWarningTitle": "Passer à un modèle d'IA différent permettra de :",
+          "switchTrackerWarningTitle": "Le passage à une intégration de problèmes différente :",
           "switchWarning1": "Déconnectez tous les problèmes actuellement liés à l'intégration du problème actuel",
           "switchWarning2": "Conserver les problèmes dans la base de données (ils seront dissociés).",
           "switchWarning3": "Remplacez la configuration d'intégration actuelle par la nouvelle.",
@@ -5866,6 +5863,7 @@
       },
       "edit": {
         "title": "Modifier le projet",
+        "intro": "Ouvrez n'importe quelle section pour la modifier. Rien n'est enregistré jusqu'à ce que vous sélectionniez Enregistrer.",
         "labels": {
           "groupPermissions": "Autorisations de groupe",
           "membersGet": "Les membres obtiennent",
@@ -5877,7 +5875,6 @@
           }
         },
         "placeholders": {
-          "selectDefaultAccess": "Sélectionner l'accès par défaut",
           "selectAccess": "Sélectionnez l'accès..."
         },
         "tableHeaders": {

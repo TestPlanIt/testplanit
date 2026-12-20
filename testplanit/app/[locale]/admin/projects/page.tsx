@@ -22,7 +22,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { HelpPopover } from "@/components/ui/help-popover";
 import { SectionHeader } from "@/components/ui/typography";
 import { DeleteProject } from "./DeleteProject";
-import { EditProjectModal, type EditProjectTab } from "./EditProject";
+import { EditProjectModal, editProjectSectionForTab } from "./EditProject";
 
 import {
   AlertDialog,
@@ -150,17 +150,15 @@ function ProjectAdmin() {
     []
   );
 
-  // `?edit=<projectId>[&tab=users|groups]` opens that project's edit dialog
-  // on arrival, so other pages (the project's Access settings page) can
-  // deep-link straight to it. Closing the dialog drops the params so a reload
-  // does not reopen it.
+  // `?edit=<projectId>[&tab=<section>]` opens that project's edit dialog on
+  // arrival, on the named section when asked (`users` and `groups`, the tabs
+  // the Access section replaced, still lead there). Closing the dialog drops
+  // the params so a reload does not reopen it.
   const searchParams = useSearchParams();
   const deepLinkEditId = Number.parseInt(searchParams.get("edit") ?? "", 10);
   const hasDeepLinkEdit =
     Number.isInteger(deepLinkEditId) && deepLinkEditId > 0;
-  const tabParam = searchParams.get("tab");
-  const deepLinkTab: EditProjectTab =
-    tabParam === "users" || tabParam === "groups" ? tabParam : "details";
+  const deepLinkSection = editProjectSectionForTab(searchParams.get("tab"));
 
   const handleOpenEditModal = useCallback((project: ExtendedProjects) => {
     setEditingProject(project);
@@ -633,9 +631,9 @@ function ProjectAdmin() {
           project={editingProject}
           isOpen={!!editingProject}
           onClose={handleCloseEditModal}
-          initialTab={
+          initialSection={
             hasDeepLinkEdit && editingProject.id === deepLinkEditId
-              ? deepLinkTab
+              ? deepLinkSection
               : "details"
           }
         />

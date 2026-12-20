@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/select";
 import { Text } from "@/components/ui/typography";
 import { useTranslations } from "next-intl";
+import type { ReactNode } from "react";
 import { PromptConfigNameDisplay } from "@/components/PromptConfigNameDisplay";
 
 import type { IntegrationProvider } from "~/zenstack/models";
@@ -40,6 +41,8 @@ interface IntegrationsSectionProps extends WizardSectionProps {
   integrations: WizardIntegration[];
   llmIntegrations: AiModelOption[];
   promptConfigs: { id: string; name: string; isDefault?: boolean }[];
+  /** Shown under the tracker picker, e.g. what changing it will do. */
+  issueTrackerNotice?: ReactNode;
 }
 
 export function IntegrationsSection({
@@ -47,6 +50,7 @@ export function IntegrationsSection({
   integrations,
   llmIntegrations,
   promptConfigs,
+  issueTrackerNotice,
 }: IntegrationsSectionProps) {
   const t = useTranslations("admin.projects.wizard");
   const tAi = useTranslations("projects.settings.aiModels");
@@ -111,6 +115,7 @@ export function IntegrationsSection({
             </SelectContent>
           </Select>
         )}
+        {issueTrackerNotice}
       </SettingsGroup>
 
       <SettingsGroup
@@ -145,6 +150,11 @@ export function IntegrationsSection({
               models={llmIntegrations}
               disabled={!aiEnabled}
             />
+            {selectedLlmIntegration === undefined && (
+              <Text variant="muted" data-testid="wizard-llm-unset">
+                {tAi("noModelChosen")}
+              </Text>
+            )}
           </div>
         )}
 

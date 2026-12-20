@@ -70,7 +70,7 @@ export function DetailsSection({
 
   return (
     <div className="space-y-4">
-      <SectionIntro>{t("intro.details")}</SectionIntro>
+      <SectionIntro createOnly>{t("intro.details")}</SectionIntro>
       <div className="grid grid-cols-1 gap-4 p-1 md:grid-cols-2">
         <div className="space-y-4">
           <FormField
@@ -181,6 +181,7 @@ export function DetailsSection({
                     placeholder={tCommon("fields.description_placeholder")}
                     className="resize-none"
                     maxLength={256}
+                    data-testid="wizard-project-description-input"
                     {...field}
                     value={field.value ?? ""}
                   />

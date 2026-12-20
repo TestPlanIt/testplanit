@@ -344,7 +344,7 @@ export function IntegrationsList({
                 </p>
                 <div className="mt-3 space-y-2 text-sm">
                   <p className="font-medium">
-                    {t("integration.switchWarningTitle")}
+                    {t("integration.switchTrackerWarningTitle")}
                   </p>
                   <ul className="list-disc space-y-1 ps-5 text-destructive">
                     <li>{t("integration.switchWarning1")}</li>

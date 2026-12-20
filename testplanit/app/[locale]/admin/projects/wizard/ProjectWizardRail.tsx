@@ -1,11 +1,31 @@
 "use client";
 
-import { AlertCircle, type LucideIcon } from "lucide-react";
+import {
+  AlertCircle,
+  Boxes,
+  ClipboardCheck,
+  LayoutList,
+  Plug,
+  ToggleRight,
+  Users,
+  Workflow,
+  type LucideIcon,
+} from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import { cn } from "~/utils";
 
 import type { WizardSectionId } from "./projectWizardModel";
+
+export const WIZARD_SECTION_ICONS: Record<WizardSectionId, LucideIcon> = {
+  details: Boxes,
+  templates: LayoutList,
+  workflows: Workflow,
+  integrations: Plug,
+  rules: ClipboardCheck,
+  features: ToggleRight,
+  access: Users,
+};
 
 export interface WizardRailSection {
   id: WizardSectionId;

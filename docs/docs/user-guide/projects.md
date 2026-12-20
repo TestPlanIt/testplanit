@@ -103,13 +103,18 @@ Unless you change **Default Project Access**, a new project uses **Use Global Ro
 
 1. Locate the project you wish to modify in the table.
 2. Click the **Edit** button in the corresponding row.
-3. The **Edit Project** dialog opens with three tabs, pre-filled with the project's current settings:
-   - **Details:** Change the **Icon**, **Name**, **Description**, **Default Project Access**, and **Completed** status (with its **Date**).
-   - **Users:** Add users to the project and set each user's project access.
-   - **Groups:** Set the project access for each group.
-4. Click **Save** to apply the changes.
+3. The **Edit Project** dialog opens with the same seven sections as the **Create New Project** dialog, each filled with the project's current settings and showing a one-line summary of its current choice. Open the sections in any order, or move through them with **Previous** and **Next**. See [Creating a New Project](#creating-a-new-project) for what each section holds.
+4. Click **Save** to apply the changes. Nothing is saved before that, and only what you changed is written. When something still needs an answer, **Save** opens that section and says what.
 
-See [Setting Up Access Control](#setting-up-access-control) for how the three tabs work together.
+When editing a project:
+
+- **Templates, workflow states, statuses, milestone types and configurations:** Clearing one removes it from what the project offers. Records that already use it are not changed. The last template, workflow state or status cannot be cleared.
+- **Items no longer offered:** A template, workflow state, status or export template that was switched off or deleted after it was added to the project is not listed, and saving leaves it as it is.
+- **Issue Trackers:** Choosing a different tracker, or **None**, disconnects the issues linked through the current tracker (the issues themselves are kept) and removes an inbound webhook configured for it. The dialog lists what will happen under the picker before you save.
+
+The same settings can also be changed from the project's own **Settings** pages.
+
+See [Setting Up Access Control](#setting-up-access-control) for how the default access, users and groups work together.
 
 ## Deleting a Project
 
@@ -132,8 +137,8 @@ Every new project starts with **Default Project Access** set to **Use Global Rol
 Adding users or groups to such a project does **not** hide it from anyone else. To restrict a project:
 
 1. Go to **Administration > Projects** and click **Edit** on the project.
-2. On the **Details** tab, set **Default Project Access** to **No Access**.
-3. On the **Users** tab, add the users who should have access, and/or on the **Groups** tab, give the right groups access.
+2. Open the **Access** section and set **Default Project Access** to **No Access**.
+3. Under **Users**, add the users who should have access, and/or under **Groups**, give the right groups access.
 4. Click **Save**.
 
 System administrators (access level `ADMIN`) can always access every project.
@@ -149,7 +154,7 @@ Every project has a default access type that applies to all users unless overrid
 
 - **`SPECIFIC_ROLE`** (shown as the name of a role, such as _Tester_): **Every user with site access can access this project**, with the permissions of the selected role instead of their own global role. Users and groups you add to the project can be given a different role. This setting controls _what_ people can do in the project, not _who_ can see it.
 
-- **`NO_ACCESS`** (shown as **No Access**): **Nobody gets access by default.** Only the project creator, users added on the **Users** tab, members of groups given access on the **Groups** tab, and system administrators can access the project. **This is the only default that restricts who can see a project.**
+- **`NO_ACCESS`** (shown as **No Access**): **Nobody gets access by default.** Only the project creator, users added under **Users**, members of groups given access under **Groups**, and system administrators can access the project. **This is the only default that restricts who can see a project.**
 
 :::tip Choosing a default
 
@@ -192,22 +197,22 @@ The system evaluates access in this priority order:
 
 ### Setting Up Access Control
 
-When creating or editing a project, you can configure access control through three tabs:
+When creating or editing a project, you configure access control in the dialog's **Access** section, which has three parts:
 
-#### Details Tab
+#### Default Project Access
 
-- Set the **Default Project Access** which determines the baseline permission for all users
+- Determines the baseline permission for all users
 - Choose **No Access**, **Use Global Role**, or a role from the dropdown
-- Only **No Access** keeps the project hidden from users who are not added on the **Users** or **Groups** tab
+- Only **No Access** keeps the project hidden from users who are not added under **Users** or **Groups**
 
-#### Users Tab
+#### Users
 
 - View all system users and their current access settings
 - Override default permissions for specific users
 - Assign users directly to the project
 - Each user shows their effective access based on the combination of project defaults and user-specific overrides
 
-#### Groups Tab
+#### Groups
 
 - Configure permissions for entire groups
 - All members of a group inherit the group's permission settings
@@ -232,9 +237,9 @@ Set `Default Project Access` to **No Access**, then add the people who need acce
 **Steps:**
 
 1. Go to **Administration > Projects** and click **Edit** on the project.
-2. On the **Details** tab, set **Default Project Access** to **No Access**.
-3. On the **Users** tab, use **Add User** to add each person, and choose their project access (their global role or a specific role).
-4. On the **Groups** tab, set the project access for each group whose members should have access.
+2. Open the **Access** section and set **Default Project Access** to **No Access**.
+3. Under **Users**, use **Add User** to add each person, and choose their project access (their global role or a specific role).
+4. Under **Groups**, set the project access for each group whose members should have access.
 5. Click **Save**.
 
 **Key points:**

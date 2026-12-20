@@ -601,7 +601,6 @@
       "selectWorkflowType": "Workflow-Typ auswählen",
       "addAnOption": "Option hinzufügen",
       "optionalDescription": "Optionale Beschreibung...",
-      "projectNotes": "Projektnotizen...",
       "filterByName": "Nach Namen filtern...",
       "filterByValue": "Nach Wert filtern...",
       "selectOperator": "Wählen Sie den Operator aus.",
@@ -665,7 +664,6 @@
         "unlinkError": "Fehler beim Aufheben der Verknüpfung",
         "noActiveIntegration": "Keine aktive Integration für das Projekt gefunden"
       },
-      "invalidRoleId": "Ungültige Rollen-ID",
       "workflowStateExists": "Der Workflow-Status existiert bereits. Bitte wählen Sie einen neuen Namen.",
       "failedToLoadCaseData": "Die Falldaten konnten nicht geladen werden. Speichern nicht möglich.",
       "atLeastOneTagRequired": "Mindestens ein Tag ist erforderlich.",
@@ -698,7 +696,6 @@
       "testRunNameMinLength": "Der Name muss mindestens 2 Zeichen lang sein.",
       "stateRequiredDot": "Ein Bundesstaat ist erforderlich.",
       "milestoneTypeNameMinLength": "Der Name des Meilensteintyps muss mindestens 2 Zeichen lang sein.",
-      "projectNameRequired": "Projektname erforderlich",
       "workflowScopeRequired": "Bitte wählen Sie einen Workflow für den Staat aus.",
       "workflowTypeRequired": "Bitte wählen Sie einen Workflow-Typ aus.",
       "newTestCaseAdded": "Neuer Testfall hinzugefügt",
@@ -1467,7 +1464,7 @@
           "removeWarning3": "Eine Neukonfiguration ist erforderlich, wenn Sie diese Ticket-Integration erneut verwenden möchten",
           "removeWarning4": "Entfernen Sie den für diese Integration konfigurierten eingehenden Webhook.",
           "switchIntegration": "Switch-Integration",
-          "switchWarningTitle": "Der Wechsel zu einem anderen KI-Modell wird Folgendes bewirken:",
+          "switchTrackerWarningTitle": "Das Wechseln zu einer anderen Problemintegration führt zu:",
           "switchWarning1": "Trenne alle Tickets, die derzeit mit der aktuellen Ticket-Integration verknüpft sind",
           "switchWarning2": "Die Einträge in der Datenbank bleiben erhalten (sie werden entkoppelt).",
           "switchWarning3": "Ersetze die aktuelle Konfiguration der Ticket-Integration durch die neue",
@@ -5866,6 +5863,7 @@
       },
       "edit": {
         "title": "Projekt bearbeiten",
+        "intro": "Öffnen Sie einen beliebigen Bereich, um ihn zu ändern. Nichts wird gespeichert, bis Sie \"Speichern\" wählen.",
         "labels": {
           "groupPermissions": "Gruppenberechtigungen",
           "membersGet": "Mitglieder erhalten",
@@ -5877,7 +5875,6 @@
           }
         },
         "placeholders": {
-          "selectDefaultAccess": "Standardzugriff auswählen",
           "selectAccess": "Zugriff auswählen..."
         },
         "tableHeaders": {

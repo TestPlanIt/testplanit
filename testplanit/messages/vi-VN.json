@@ -601,7 +601,6 @@
       "selectWorkflowType": "Chọn loại quy trình làm việc",
       "addAnOption": "Thêm một tùy chọn",
       "optionalDescription": "Mô tả tùy chọn...",
-      "projectNotes": "Ghi chú dự án...",
       "filterByName": "Lọc theo tên...",
       "filterByValue": "Lọc theo giá trị...",
       "selectOperator": "Chọn toán tử",
@@ -665,7 +664,6 @@
         "unlinkError": "Lỗi khi hủy liên kết",
         "noActiveIntegration": "Không tìm thấy tích hợp nào đang hoạt động cho dự án này."
       },
-      "invalidRoleId": "ID vai trò không hợp lệ",
       "workflowStateExists": "Trạng thái quy trình công việc đã tồn tại. Vui lòng chọn một tên mới.",
       "failedToLoadCaseData": "Không thể tải dữ liệu trường hợp. Không thể lưu.",
       "atLeastOneTagRequired": "Cần ít nhất một thẻ.",
@@ -698,7 +696,6 @@
       "testRunNameMinLength": "Tên phải có ít nhất 2 ký tự.",
       "stateRequiredDot": "Thông tin tiểu bang là bắt buộc.",
       "milestoneTypeNameMinLength": "Tên loại mốc thời gian phải có ít nhất 2 ký tự.",
-      "projectNameRequired": "Tên dự án là bắt buộc",
       "workflowScopeRequired": "Vui lòng chọn một Quy trình làm việc cho Tiểu bang.",
       "workflowTypeRequired": "Vui lòng chọn loại quy trình làm việc",
       "newTestCaseAdded": "Đã thêm trường hợp kiểm thử mới.",
@@ -1467,7 +1464,7 @@
           "removeWarning3": "Cần cấu hình lại nếu bạn muốn sử dụng lại tính năng tích hợp sự cố này.",
           "removeWarning4": "Xóa webhook đến được cấu hình cho tích hợp này.",
           "switchIntegration": "Tích hợp chuyển mạch",
-          "switchWarningTitle": "Việc chuyển sang mô hình AI khác sẽ:",
+          "switchTrackerWarningTitle": "Chuyển sang tích hợp vấn đề khác sẽ:",
           "switchWarning1": "Ngắt kết nối tất cả các vấn đề hiện đang liên kết với quá trình tích hợp vấn đề hiện tại.",
           "switchWarning2": "Lưu giữ các vấn đề trong cơ sở dữ liệu (chúng sẽ trở nên không liên kết với nhau)",
           "switchWarning3": "Thay thế cấu hình tích hợp sự cố hiện tại bằng cấu hình mới.",
@@ -5866,6 +5863,7 @@
       },
       "edit": {
         "title": "Chỉnh sửa dự án",
+        "intro": "Mở bất kỳ phần nào để thay đổi nó. Không có gì được lưu cho đến khi bạn chọn Lưu.",
         "labels": {
           "groupPermissions": "Quyền nhóm",
           "membersGet": "Thành viên nhận được",
@@ -5877,7 +5875,6 @@
           }
         },
         "placeholders": {
-          "selectDefaultAccess": "Chọn quyền truy cập mặc định",
           "selectAccess": "Chọn quyền truy cập..."
         },
         "tableHeaders": {

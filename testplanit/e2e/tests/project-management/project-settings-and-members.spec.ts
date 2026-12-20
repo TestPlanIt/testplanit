@@ -11,9 +11,10 @@ import { expect, test } from "../../fixtures";
  *
  * PROJ-05: Member management via the admin project edit dialog
  *   - Edit project dialog opens from the admin projects table
- *   - Dialog has 3 tabs: Details, Users, Groups
- *   - Users tab: add user via AsyncCombobox, remove user, change role
- *   - Member changes are saved via form submit
+ *   - Dialog lists the same seven sections as the new project dialog
+ *   - Access section: default access, the users table with its Add User
+ *     combobox, and the groups table
+ *   - Changes are saved with the Save button
  *
  * Notes:
  * - All settings pages require ADMIN or PROJECTADMIN access (test user is ADMIN)
@@ -266,9 +267,16 @@ test.describe("Project Member Management", () => {
     await expect(editButton).toBeVisible({ timeout: 5000 });
     await editButton.click();
 
-    const dialog = page.getByRole("dialog");
+    const dialog = page.getByTestId("edit-project-dialog");
     await expect(dialog).toBeVisible({ timeout: 10000 });
     return dialog;
+  }
+
+  async function openAccessSection(dialog: import("@playwright/test").Locator) {
+    await dialog.getByTestId("project-wizard-section-access").click();
+    await expect(dialog.getByTestId("project-wizard-panel-access")).toBeVisible(
+      { timeout: 5000 }
+    );
   }
 
   test("edit project dialog opens from admin projects table", async ({
@@ -278,60 +286,147 @@ test.describe("Project Member Management", () => {
     await expect(dialog).toBeVisible();
   });
 
-  test("edit project dialog has Details, Users, and Groups tabs", async ({
+  test("edit project dialog lists the same sections as the new project dialog", async ({
     page,
   }) => {
     const dialog = await openEditDialog(page);
 
-    await test.step("Verify the Details, Users, and Groups tabs are present", async () => {
-      // Verify the 3 tabs are present
-      const detailsTab = dialog.getByRole("tab", { name: /details/i });
-      const usersTab = dialog.getByRole("tab", { name: /users/i });
-      const groupsTab = dialog.getByRole("tab", { name: /groups/i });
+    await test.step("Verify it opens on Details, filled from the project", async () => {
+      await expect(
+        dialog.getByTestId("project-wizard-section-details")
+      ).toHaveAttribute("aria-current", "step");
+      await expect(
+        dialog.getByTestId("project-wizard-panel-details")
+      ).toBeVisible();
+      await expect(dialog.getByTestId("wizard-project-name-input")).toHaveValue(
+        testProjectName
+      );
+      await expect(
+        dialog.getByTestId("project-wizard-summary-details")
+      ).toContainText(testProjectName);
+    });
 
-      await expect(detailsTab).toBeVisible({ timeout: 5000 });
-      await expect(usersTab).toBeVisible({ timeout: 5000 });
-      await expect(groupsTab).toBeVisible({ timeout: 5000 });
+    await test.step("Verify every section of the new project dialog is listed", async () => {
+      for (const section of [
+        "details",
+        "templates",
+        "workflows",
+        "integrations",
+        "rules",
+        "features",
+        "access",
+      ]) {
+        await expect(
+          dialog.getByTestId(`project-wizard-section-${section}`)
+        ).toBeVisible();
+      }
+      await expect(
+        dialog.getByTestId("project-wizard-rail").getByRole("button")
+      ).toHaveCount(7);
+    });
+
+    await test.step("Verify Next walks to the following section", async () => {
+      await dialog.getByTestId("project-wizard-next").click();
+      await expect(
+        dialog.getByTestId("project-wizard-panel-templates")
+      ).toBeVisible();
+      await expect(dialog.getByTestId("wizard-templates-list")).toBeVisible();
     });
   });
 
-  test("Users tab shows user permissions table", async ({ page }) => {
+  test("edit project dialog saves a rule and a feature changed in their sections", async ({
+    page,
+  }) => {
     const dialog = await openEditDialog(page);
 
-    await test.step("Open the Users tab", async () => {
-      // Click Users tab
-      const usersTab = dialog.getByRole("tab", { name: /users/i });
-      await expect(usersTab).toBeVisible({ timeout: 5000 });
-      await usersTab.click();
+    await test.step("Switch on the review workflow in Rules", async () => {
+      await dialog.getByTestId("project-wizard-section-rules").click();
+      const toggle = dialog.getByTestId("wizard-review-workflow-toggle");
+      await expect(toggle).toHaveAttribute("aria-checked", "false");
+      await toggle.click();
+      await expect(toggle).toHaveAttribute("aria-checked", "true");
     });
 
-    await test.step("Verify the user permissions table is shown", async () => {
-      // Wait for Users tab content to appear
+    await test.step("Switch on requirements in Features", async () => {
+      await dialog.getByTestId("project-wizard-section-features").click();
+      const toggle = dialog.getByTestId("wizard-requirements-toggle");
+      await expect(toggle).toHaveAttribute("aria-checked", "false");
+      await toggle.click();
+      await expect(toggle).toHaveAttribute("aria-checked", "true");
+    });
+
+    await test.step("Save", async () => {
+      const saveButton = dialog.getByTestId("edit-project-save");
+      await expect(saveButton).toBeEnabled({ timeout: 15000 });
+      await saveButton.click();
+      await expect(dialog).not.toBeVisible({ timeout: 15000 });
+    });
+
+    await test.step("Verify both were stored and the template links were kept", async () => {
+      const response = await page.request.get(`/api/model/projects/findFirst`, {
+        params: {
+          q: JSON.stringify({
+            where: { name: testProjectName },
+            select: {
+              reviewWorkflowEnabled: true,
+              requirementsEnabled: true,
+              assignedTemplates: { select: { templateId: true } },
+            },
+          }),
+        },
+      });
+      expect(response.ok()).toBe(true);
+      const stored = (await response.json()).data;
+      expect(stored.reviewWorkflowEnabled).toBe(true);
+      expect(stored.requirementsEnabled).toBe(true);
+      expect(stored.assignedTemplates.length).toBeGreaterThan(0);
+    });
+
+    await test.step("Verify the dialog reopens with both switched on", async () => {
+      const reopened = await openEditDialog(page);
+      await reopened.getByTestId("project-wizard-section-rules").click();
+      await expect(
+        reopened.getByTestId("wizard-review-workflow-toggle")
+      ).toHaveAttribute("aria-checked", "true");
+      await reopened.getByTestId("project-wizard-section-features").click();
+      await expect(
+        reopened.getByTestId("wizard-requirements-toggle")
+      ).toHaveAttribute("aria-checked", "true");
+    });
+  });
+
+  test("Access section shows user permissions table", async ({ page }) => {
+    const dialog = await openEditDialog(page);
+    await openAccessSection(dialog);
+
+    await test.step("Verify the default access and the user table are shown", async () => {
+      await expect(
+        dialog.getByTestId("wizard-default-access-select")
+      ).toBeVisible();
       // The ProjectUserPermissions renders a table with columns: User, Global Role, Project Access, Remove
-      const userTable = dialog.locator("table").first();
-      await expect(userTable).toBeVisible({ timeout: 10000 });
+      await expect(
+        dialog.getByTestId("wizard-access-users").locator("table")
+      ).toBeVisible({ timeout: 10000 });
     });
   });
 
-  test("Users tab has an Add User combobox", async ({ page }) => {
+  test("Access section has an Add User combobox", async ({ page }) => {
     const dialog = await openEditDialog(page);
-
-    await test.step("Open the Users tab", async () => {
-      const usersTab = dialog.getByRole("tab", { name: /users/i });
-      await usersTab.click();
-    });
+    await openAccessSection(dialog);
 
     await test.step("Verify the Add User combobox is shown", async () => {
-      // Wait for the tab content to render
       // The AsyncCombobox renders as a button[role="combobox"]
-      const addUserCombobox = dialog.getByRole("combobox").first();
+      const addUserCombobox = dialog
+        .getByTestId("wizard-access-users")
+        .getByRole("combobox")
+        .first();
       await expect(addUserCombobox).toBeVisible({ timeout: 10000 });
     });
   });
 
-  test("Groups tab shows group permissions table", async ({ page }) => {
-    await test.step("Create a group so the tab renders its table", async () => {
-      // The Groups tab renders "no groups found" (no <table>) when zero
+  test("Access section shows group permissions table", async ({ page }) => {
+    await test.step("Create a group so the section renders its table", async () => {
+      // The groups table renders "no groups found" (no <table>) when zero
       // groups exist (ProjectGroupPermissions.tsx), and neither the seed nor
       // this spec's setup creates any — the test only passed when unrelated
       // specs happened to have created groups first. Seed one explicitly.
@@ -347,55 +442,80 @@ test.describe("Project Member Management", () => {
     });
 
     const dialog = await openEditDialog(page);
-
-    await test.step("Open the Groups tab", async () => {
-      // Click Groups tab
-      const groupsTab = dialog.getByRole("tab", { name: /groups/i });
-      await expect(groupsTab).toBeVisible({ timeout: 5000 });
-      await groupsTab.click();
-    });
+    await openAccessSection(dialog);
 
     await test.step("Verify the group permissions table is shown", async () => {
-      // Wait for Groups tab content — similar table structure
-      await expect(dialog.locator("table").first()).toBeVisible({
-        timeout: 10000,
-      });
+      await expect(
+        dialog.getByTestId("wizard-access-groups").locator("table")
+      ).toBeVisible({ timeout: 10000 });
     });
   });
 
-  test("edit project dialog can be saved with existing details", async ({
+  test("edit project dialog saves a changed name and description", async ({
     page,
   }) => {
     const dialog = await openEditDialog(page);
+    const renamed = `${testProjectName} renamed`;
 
-    await test.step("Wait for the form and permissions data to load, then save", async () => {
-      // Details tab is active by default — wait for form to fully load
-      // The Members tab data (user/group permissions) must load before Save works
-      const saveButton = dialog.getByRole("button", { name: /save/i });
-      await expect(saveButton).toBeVisible({ timeout: 10000 });
+    await test.step("Change the name and the description", async () => {
+      await dialog.getByTestId("wizard-project-name-input").fill(renamed);
+      await dialog
+        .getByTestId("wizard-project-description-input")
+        .fill("Edited in E2E");
+      await expect(
+        dialog.getByTestId("project-wizard-summary-details")
+      ).toContainText(renamed);
+    });
 
-      // Record every project update response so a failed save reports the
-      // server's status and body instead of just "dialog still open".
-      const updateResponses: string[] = [];
-      page.on("response", async (response) => {
-        if (!response.url().includes("/api/model/projects/update")) return;
-        const body = await response.text().catch(() => "");
-        updateResponses.push(`${response.status()} ${body.slice(0, 500)}`);
+    await test.step("Save", async () => {
+      const saveButton = dialog.getByTestId("edit-project-save");
+      await expect(saveButton).toBeEnabled({ timeout: 15000 });
+      await saveButton.click();
+      await expect(dialog).not.toBeVisible({ timeout: 15000 });
+    });
+
+    await test.step("Verify the project was saved under the new name", async () => {
+      await expect(
+        page.getByRole("row").filter({ hasText: renamed }).first()
+      ).toBeVisible({ timeout: 15000 });
+
+      const response = await page.request.get(`/api/model/projects/findFirst`, {
+        params: {
+          q: JSON.stringify({
+            where: { name: renamed },
+            select: { note: true },
+          }),
+        },
       });
+      expect(response.ok()).toBe(true);
+      expect((await response.json()).data?.note).toBe("Edited in E2E");
+    });
+  });
 
-      // The dialog keeps reflowing while its async data (permissions
-      // queries) lands, so a one-shot click can be swallowed mid-re-render.
-      // Click Save while the dialog is open and retry until it closes — a
-      // persistent validation error would keep it open and still fail here.
-      await expect(async () => {
-        if (await dialog.isVisible()) {
-          await saveButton.click({ timeout: 2000 });
-        }
-        await expect(
-          dialog,
-          `project update responses: ${updateResponses.join(" | ") || "none"}`
-        ).not.toBeVisible({ timeout: 5000 });
-      }).toPass({ timeout: 30000 });
+  test("edit project dialog names the section that still needs an answer", async ({
+    page,
+    api,
+  }) => {
+    const takenName = `${testProjectName} taken`;
+    await api.createProject(takenName);
+    const dialog = await openEditDialog(page);
+
+    await test.step("Take another project's name, then save from Access", async () => {
+      await dialog.getByTestId("wizard-project-name-input").fill(takenName);
+      await openAccessSection(dialog);
+      const saveButton = dialog.getByTestId("edit-project-save");
+      await expect(saveButton).toBeEnabled({ timeout: 15000 });
+      await saveButton.click();
+    });
+
+    await test.step("Verify the dialog returns to Details and says why", async () => {
+      await expect(
+        dialog.getByTestId("project-wizard-panel-details")
+      ).toBeVisible({ timeout: 10000 });
+      await expect(
+        dialog.getByTestId("wizard-project-name-error")
+      ).toBeVisible();
+      await expect(dialog).toBeVisible();
     });
   });
 

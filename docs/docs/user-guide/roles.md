@@ -140,11 +140,11 @@ The specific permissions granted by each role are configured when the role is cr
 
 A user's final permissions within a specific project are determined by a hierarchy, ensuring the most specific assignment takes precedence:
 
-1. **User-Specific Project Role:** If a user has been explicitly assigned a specific role _for that project_ (on the **Users** tab of **Administration -> Projects -> Edit**), that role's permissions are used, overriding all other settings.
+1. **User-Specific Project Role:** If a user has been explicitly assigned a specific role _for that project_ (under **Users** in the **Access** section of **Administration -> Projects -> Edit**), that role's permissions are used, overriding all other settings.
 
-2. **Group-Specific Project Role(s):** If the user hasn't been assigned a specific role directly, the system checks the groups they belong to. If one or more of their groups have been assigned a specific role _for that project_ (on the **Groups** tab of **Administration -> Projects -> Edit**), that role is used. If several groups have one, the first one found is used; the most permissive role is not picked automatically. Otherwise, a group set to **User's Global Role** applies the user's own global role.
+2. **Group-Specific Project Role(s):** If the user hasn't been assigned a specific role directly, the system checks the groups they belong to. If one or more of their groups have been assigned a specific role _for that project_ (under **Groups** in the **Access** section of **Administration -> Projects -> Edit**), that role is used. If several groups have one, the first one found is used; the most permissive role is not picked automatically. Otherwise, a group set to **User's Global Role** applies the user's own global role.
 
-3. **Project Default Role:** If neither the user nor their groups have a specific role assigned for the project, the system checks the project's **Default Project Access** (on the **Details** tab of **Administration -> Projects -> Edit**):
+3. **Project Default Role:** If neither the user nor their groups have a specific role assigned for the project, the system checks the project's **Default Project Access** (in the **Access** section of **Administration -> Projects -> Edit**):
    - If the default access is set to a role, that role is used.
 
 4. **User's Global Role:** If none of the above apply (e.g., the project's default access is set to **"Use Global Role"**, the default for new projects), the user's _global_ role (assigned in **Administration -> Users**) determines their permissions within the project.

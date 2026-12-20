@@ -601,7 +601,6 @@
       "selectWorkflowType": "Wybierz typ przepływu pracy",
       "addAnOption": "Dodaj opcję",
       "optionalDescription": "Opis opcjonalny...",
-      "projectNotes": "Notatki dotyczące projektu...",
       "filterByName": "Filtruj według nazwy...",
       "filterByValue": "Filtruj według wartości...",
       "selectOperator": "Wybierz operatora",
@@ -665,7 +664,6 @@
         "unlinkError": "Błąd podczas rozłączania",
         "noActiveIntegration": "Nie znaleziono aktywnej integracji dla tego projektu"
       },
-      "invalidRoleId": "Nieprawidłowy identyfikator roli",
       "workflowStateExists": "Stan przepływu pracy już istnieje. Wybierz nową nazwę.",
       "failedToLoadCaseData": "Nie udało się załadować danych przypadku. Nie można zapisać.",
       "atLeastOneTagRequired": "Wymagany jest co najmniej jeden tag",
@@ -698,7 +696,6 @@
       "testRunNameMinLength": "Nazwa musi mieć co najmniej 2 znaki.",
       "stateRequiredDot": "Podanie stanu jest wymagane.",
       "milestoneTypeNameMinLength": "Nazwa typu kamienia milowego musi składać się co najmniej z 2 znaków.",
-      "projectNameRequired": "Nazwa projektu jest wymagana",
       "workflowScopeRequired": "Proszę wybrać przepływ pracy dla stanu",
       "workflowTypeRequired": "Proszę wybrać typ przepływu pracy",
       "newTestCaseAdded": "Dodano nowy przypadek testowy",
@@ -1467,7 +1464,7 @@
           "removeWarning3": "Wymagana jest ponowna konfiguracja, jeśli chcesz ponownie skorzystać z integracji tego problemu",
           "removeWarning4": "Usuń przychodzący webhook skonfigurowany dla tej integracji",
           "switchIntegration": "Integracja przełączników",
-          "switchWarningTitle": "Przejście na inny model sztucznej inteligencji spowoduje:",
+          "switchTrackerWarningTitle": "Przełączenie na inną integrację problemu spowoduje:",
           "switchWarning1": "Odłącz wszystkie problemy aktualnie powiązane z integracją bieżącego problemu",
           "switchWarning2": "Zachowaj problemy w bazie danych (staną się niepowiązane)",
           "switchWarning3": "Zastąp obecną konfigurację integracji problemów nową",
@@ -5866,6 +5863,7 @@
       },
       "edit": {
         "title": "Edytuj projekt",
+        "intro": "Otwórz dowolną sekcję, aby ją zmienić. Nic nie zostanie zapisane, dopóki nie wybierzesz opcji Zapisz.",
         "labels": {
           "groupPermissions": "Uprawnienia grupy",
           "membersGet": "Członkowie otrzymują",
@@ -5877,7 +5875,6 @@
           }
         },
         "placeholders": {
-          "selectDefaultAccess": "Wybierz domyślny dostęp",
           "selectAccess": "Wybierz dostęp..."
         },
         "tableHeaders": {

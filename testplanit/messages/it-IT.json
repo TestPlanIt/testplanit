@@ -601,7 +601,6 @@
       "selectWorkflowType": "Seleziona il tipo di flusso di lavoro",
       "addAnOption": "Aggiungi un'opzione",
       "optionalDescription": "Descrizione facoltativa...",
-      "projectNotes": "Note sul progetto...",
       "filterByName": "Filtra per nome...",
       "filterByValue": "Filtra per valore...",
       "selectOperator": "Seleziona l'operatore",
@@ -665,7 +664,6 @@
         "unlinkError": "Errore durante lo scollegamento",
         "noActiveIntegration": "Nessuna integrazione attiva trovata per questo progetto"
       },
-      "invalidRoleId": "ID ruolo non valido",
       "workflowStateExists": "Lo stato del flusso di lavoro esiste già. Scegli un nuovo nome.",
       "failedToLoadCaseData": "Impossibile caricare i dati del caso. Impossibile salvare.",
       "atLeastOneTagRequired": "È richiesto almeno un tag",
@@ -698,7 +696,6 @@
       "testRunNameMinLength": "Il nome deve essere composto da almeno 2 caratteri.",
       "stateRequiredDot": "È richiesto lo stato.",
       "milestoneTypeNameMinLength": "Il nome del tipo di traguardo deve essere di almeno 2 caratteri.",
-      "projectNameRequired": "Il nome del progetto è obbligatorio",
       "workflowScopeRequired": "Seleziona un flusso di lavoro per lo Stato",
       "workflowTypeRequired": "Seleziona un tipo di flusso di lavoro",
       "newTestCaseAdded": "È stato aggiunto un nuovo caso di test.",
@@ -1467,7 +1464,7 @@
           "removeWarning3": "Richiedi una riconfigurazione se vuoi utilizzare nuovamente questa integrazione dei problemi",
           "removeWarning4": "Rimuovi il webhook in entrata configurato per questa integrazione",
           "switchIntegration": "Integrazione degli switch",
-          "switchWarningTitle": "Il passaggio a un modello di IA diverso comporterà:",
+          "switchTrackerWarningTitle": "Il passaggio a un'integrazione di problemi diversa comporterà:",
           "switchWarning1": "Disconnetti tutti i problemi attualmente collegati all'integrazione del problema corrente",
           "switchWarning2": "Conserva i problemi nel database (non vengono più collegati)",
           "switchWarning3": "Sostituisci la configurazione di integrazione del problema corrente con quella nuova",
@@ -5866,6 +5863,7 @@
       },
       "edit": {
         "title": "Modifica progetto",
+        "intro": "Apri qualsiasi sezione per modificarla. Nulla viene salvato fino a quando non selezioni Salva.",
         "labels": {
           "groupPermissions": "Autorizzazioni di gruppo",
           "membersGet": "I membri ottengono",
@@ -5877,7 +5875,6 @@
           }
         },
         "placeholders": {
-          "selectDefaultAccess": "Seleziona Accesso predefinito",
           "selectAccess": "Seleziona l'accesso..."
         },
         "tableHeaders": {

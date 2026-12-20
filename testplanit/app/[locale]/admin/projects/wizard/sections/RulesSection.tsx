@@ -83,7 +83,7 @@ export function RulesSection({
 
   return (
     <div className="space-y-4">
-      <SectionIntro>{tWizard("intro.rules")}</SectionIntro>
+      <SectionIntro createOnly>{tWizard("intro.rules")}</SectionIntro>
 
       <SettingsGroup
         title={t("sections.reviews")}

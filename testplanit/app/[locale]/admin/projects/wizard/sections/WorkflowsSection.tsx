@@ -133,7 +133,7 @@ export function WorkflowsSection({
 
   return (
     <div className="space-y-6">
-      <SectionIntro>{t("intro.workflows")}</SectionIntro>
+      <SectionIntro createOnly>{t("intro.workflows")}</SectionIntro>
 
       {WORKFLOW_GROUPS.map((group, index) => {
         const items = workflows.filter(

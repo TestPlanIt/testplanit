@@ -44,7 +44,9 @@ export function FeaturesSection({
 
   return (
     <div className="space-y-4">
-      <SectionIntro>{t("admin.projects.wizard.intro.features")}</SectionIntro>
+      <SectionIntro createOnly>
+        {t("admin.projects.wizard.intro.features")}
+      </SectionIntro>
 
       <SettingsGroup
         title={t("common.fields.requirements")}

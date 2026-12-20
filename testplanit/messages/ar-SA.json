@@ -601,7 +601,6 @@
       "selectWorkflowType": "حدد نوع سير العمل",
       "addAnOption": "إضافة خيار",
       "optionalDescription": "وصف اختياري...",
-      "projectNotes": "ملاحظات المشروع...",
       "filterByName": "تصفية حسب الاسم...",
       "filterByValue": "تصفية حسب القيمة...",
       "selectOperator": "حدد المعامل",
@@ -665,7 +664,6 @@
         "unlinkError": "خطأ في إلغاء ربط المشكلة",
         "noActiveIntegration": "لم يتم العثور على تكامل نشط لهذا المشروع"
       },
-      "invalidRoleId": "معرف الدور غير صالح",
       "workflowStateExists": "حالة سير العمل موجودة بالفعل. يرجى اختيار اسم جديد.",
       "failedToLoadCaseData": "فشل تحميل بيانات الحالة. لا يمكن الحفظ.",
       "atLeastOneTagRequired": "يجب إضافة علامة واحدة على الأقل",
@@ -698,7 +696,6 @@
       "testRunNameMinLength": "يجب أن يتكون الاسم من 2 حرف على الأقل.",
       "stateRequiredDot": "الحالة مطلوبة.",
       "milestoneTypeNameMinLength": "يجب أن يتكون اسم نوع المعلم من 2 حرف على الأقل.",
-      "projectNameRequired": "اسم المشروع مطلوب",
       "workflowScopeRequired": "يرجى اختيار سير عمل للحالة",
       "workflowTypeRequired": "يرجى تحديد نوع سير العمل",
       "newTestCaseAdded": "تمت إضافة حالة اختبار جديدة",
@@ -1467,7 +1464,7 @@
           "removeWarning3": "يتطلب إعادة التهيئة إذا كنت تريد استخدام تكامل المشكلات هذا مرة أخرى",
           "removeWarning4": "إزالة الخطاف الشبكي الوارد المكوّن لهذا التكامل",
           "switchIntegration": "تبديل التكامل",
-          "switchWarningTitle": "التبديل إلى نموذج ذكاء اصطناعي مختلف سوف:",
+          "switchTrackerWarningTitle": "سيؤدي الالتحاق بتكامل مشكلة مختلفة إلى:",
           "switchWarning1": "قطع الاتصال بجميع المشكلات المرتبطة حاليًا بتكامل المشكلات الحالي",
           "switchWarning2": "الاحتفاظ بالمشكلات في قاعدة البيانات (تصبح غير مرتبطة)",
           "switchWarning3": "استبدال تكوين تكامل المشكلات الحالي بالتكوين الجديد",
@@ -5866,6 +5863,7 @@
       },
       "edit": {
         "title": "تعديل المشروع",
+        "intro": "افتح أي قسم لتغييره. لا يتم حفظ أي شيء حتى تختار الحفظ.",
         "labels": {
           "groupPermissions": "صلاحيات المجموعة",
           "membersGet": "يحصل الأعضاء على",
@@ -5877,7 +5875,6 @@
           }
         },
         "placeholders": {
-          "selectDefaultAccess": "حدد الوصول الافتراضي",
           "selectAccess": "حدد الوصول..."
         },
         "tableHeaders": {

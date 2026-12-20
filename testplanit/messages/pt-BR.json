@@ -601,7 +601,6 @@
       "selectWorkflowType": "Selecione o tipo de fluxo de trabalho",
       "addAnOption": "Adicionar uma opção",
       "optionalDescription": "Descrição opcional...",
-      "projectNotes": "Anotações do projeto...",
       "filterByName": "Filtrar por nome...",
       "filterByValue": "Filtrar por valor...",
       "selectOperator": "Selecione o operador",
@@ -665,7 +664,6 @@
         "unlinkError": "Problema ao desvincular",
         "noActiveIntegration": "Nenhuma integração ativa encontrada para este projeto."
       },
-      "invalidRoleId": "ID de função inválido",
       "workflowStateExists": "O estado do fluxo de trabalho já existe. Por favor, escolha um novo nome.",
       "failedToLoadCaseData": "Falha ao carregar os dados do caso. Não foi possível salvar.",
       "atLeastOneTagRequired": "É necessário pelo menos uma etiqueta.",
@@ -698,7 +696,6 @@
       "testRunNameMinLength": "O nome deve ter pelo menos 2 caracteres.",
       "stateRequiredDot": "É necessário declarar.",
       "milestoneTypeNameMinLength": "O nome do tipo de marco deve ter pelo menos 2 caracteres.",
-      "projectNameRequired": "O nome do projeto é obrigatório.",
       "workflowScopeRequired": "Por favor, selecione um fluxo de trabalho para o estado.",
       "workflowTypeRequired": "Por favor, selecione um tipo de fluxo de trabalho.",
       "newTestCaseAdded": "Novo caso de teste adicionado",
@@ -1467,7 +1464,7 @@
           "removeWarning3": "Será necessário reconfigurar se desejar usar novamente esta integração de problemas.",
           "removeWarning4": "Remova o webhook de entrada configurado para esta integração.",
           "switchIntegration": "Integração de interruptores",
-          "switchWarningTitle": "A mudança para um modelo de IA diferente irá:",
+          "switchTrackerWarningTitle": "Mudar para uma integração de problema diferente irá:",
           "switchWarning1": "Desconecte todos os problemas atualmente vinculados à integração do problema atual.",
           "switchWarning2": "Preserve os problemas no banco de dados (eles serão desvinculados).",
           "switchWarning3": "Substitua a configuração de integração de problemas atual pela nova.",
@@ -5866,6 +5863,7 @@
       },
       "edit": {
         "title": "Editar projeto",
+        "intro": "Abra qualquer seção para alterá-la. Nada é salvo até você selecionar Salvar.",
         "labels": {
           "groupPermissions": "Permissões de grupo",
           "membersGet": "Membros obtêm",
@@ -5877,7 +5875,6 @@
           }
         },
         "placeholders": {
-          "selectDefaultAccess": "Selecione Acesso Padrão",
           "selectAccess": "Selecione o acesso..."
         },
         "tableHeaders": {

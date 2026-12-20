@@ -1,737 +1,608 @@
 "use client";
-/* eslint-disable react-hooks/incompatible-library */
+
+import { AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { WarningAlert } from "@/components/ui/warning-alert";
+import { useQueryClient } from "@tanstack/react-query";
 import { useClientQueries } from "@zenstackhq/tanstack-query/react";
-import { schema } from "~/zenstack/schema";
-import { ProjectAccessType } from "~/zenstack/models";
+import { Check, SquarePen, TriangleAlert } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState } from "react";
-
-import { standardSchemaResolver } from "@hookform/resolvers/standard-schema";
-import { useForm, type UseFormReturn } from "react-hook-form";
-import { z } from "zod/v4";
-import { optionalImageUrlSchema } from "~/lib/schemas/imageUrl";
-
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { HelpPopover } from "@/components/ui/help-popover";
-import { Input } from "@/components/ui/input";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
-
-import { Asterisk, Star } from "lucide-react";
-
-import {
-  Form,
-  FormControl,
-  FormDescription,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form";
-
-import { DatePickerField } from "@/components/forms/DatePickerField";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectSeparator,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Switch } from "@/components/ui/switch";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-
-import UploadProjectIcon from "@/components/UploadProjectIcon";
+import { useForm } from "react-hook-form";
 import { toast } from "sonner";
-import { ExtendedProjects } from "./columns";
-import { ProjectGroupPermissions } from "./ProjectGroupPermissions";
-import { ProjectUserPermissions } from "./ProjectUserPermissions";
-import { isUniqueConstraintError } from "~/lib/utils/errors";
+
+import {
+  removeProjectIntegration,
+  switchProjectIntegration,
+} from "~/app/actions/project-integration";
 import {
   buildProjectAccessFormState,
   useSaveProjectAccess,
-  type ProjectAccessFormData,
-  type ProjectAccessFormEntry,
+  type ProjectAccessFormState,
 } from "~/hooks/useProjectAccessForm";
+import { isUniqueConstraintError } from "~/lib/utils/errors";
+import { schema } from "~/zenstack/schema";
 
-export type EditProjectTab = "details" | "users" | "groups";
+import { ExtendedProjects } from "./columns";
+import {
+  buildProjectEditPlan,
+  buildProjectEditValues,
+  buildProjectWizardDefaults,
+  WIZARD_SECTIONS,
+  type IdChanges,
+  type ProjectWizardValues,
+  type WizardSectionId,
+} from "./wizard/projectWizardModel";
+import { ProjectWizardDialog } from "./wizard/ProjectWizardDialog";
+import { errorText, PROJECT_KEY_CONSTRAINT } from "./wizard/saveErrors";
+import type { WizardIntegration } from "./wizard/sections/IntegrationsSection";
+import { useProjectWizardChecks } from "./wizard/useProjectWizardChecks";
+import { useProjectWizardData } from "./wizard/useProjectWizardData";
+
+export type EditProjectSection = WizardSectionId;
+
+/** The section a `tab` link parameter opens; an unknown one opens Details. */
+export function editProjectSectionForTab(
+  tab: string | null
+): EditProjectSection {
+  if (tab === "users" || tab === "groups") return "access";
+  return (WIZARD_SECTIONS as readonly string[]).includes(tab ?? "")
+    ? (tab as EditProjectSection)
+    : "details";
+}
 
 interface EditProjectModalProps {
   project: ExtendedProjects;
   isOpen: boolean;
   onClose: () => void;
-  initialTab?: EditProjectTab;
+  initialSection?: EditProjectSection;
 }
-
-function buildEditProjectFormSchema(t: (key: any) => string) {
-  return z.object({
-    iconUrl: optionalImageUrlSchema,
-    name: z.string().min(1, {
-      error: t("common.errors.projectNameRequired"),
-    }),
-    note: z.string().optional(),
-    isCompleted: z.boolean(),
-    completedAt: z.date().optional().nullable(),
-    defaultAccessType: z.enum(ProjectAccessType),
-    defaultRoleId: z.string().nullable(),
-    userPermissions: z
-      .record(
-        z.string(),
-        z.object({
-          accessType: z.string(),
-          roleId: z.string().nullable(),
-        })
-      )
-      .optional(),
-    groupPermissions: z
-      .record(
-        z.string(),
-        z.object({
-          accessType: z.string(),
-          roleId: z.string().nullable(),
-        })
-      )
-      .optional(),
-  });
-}
-
-type UserPermissionFormState = ProjectAccessFormEntry;
-type GroupPermissionFormState = ProjectAccessFormEntry;
-
-// Use inferred type from Zod schema directly
-type EditProjectFormData = z.infer<
-  ReturnType<typeof buildEditProjectFormSchema>
->;
-
-// --- Export Types Needed by Child Component ---
-export type {
-  EditProjectFormData,
-  UserPermissionFormState,
-  GroupPermissionFormState,
-};
 
 export function EditProjectModal({
   project,
   isOpen,
   onClose,
-  initialTab = "details",
+  initialSection = "details",
 }: EditProjectModalProps) {
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [activeTab, setActiveTab] = useState<string>(initialTab);
+  const t = useTranslations();
+  const tEdit = useTranslations("admin.projects.edit");
+  const tIntegration = useTranslations(
+    "projects.settings.integrations.integration"
+  );
+  const tCommon = useTranslations("common");
+  const projectId = project.id;
 
-  const { mutateAsync: updateProject } =
-    useClientQueries(schema).projects.useUpdate();
-  const { data: roles, isLoading: rolesLoading } = useClientQueries(
-    schema
-  ).roles.useFindMany(
+  const [currentSection, setCurrentSection] =
+    useState<WizardSectionId>(initialSection);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showErrors, setShowErrors] = useState(false);
+
+  const queryClient = useQueryClient();
+  const queries = useClientQueries(schema);
+  const { mutateAsync: updateProject } = queries.projects.useUpdate();
+  const { mutateAsync: createTemplateLinks } =
+    queries.templateProjectAssignment.useCreateMany();
+  const { mutateAsync: deleteTemplateLinks } =
+    queries.templateProjectAssignment.useDeleteMany();
+  const { mutateAsync: createWorkflowLinks } =
+    queries.projectWorkflowAssignment.useCreateMany();
+  const { mutateAsync: deleteWorkflowLinks } =
+    queries.projectWorkflowAssignment.useDeleteMany();
+  const { mutateAsync: createStatusLinks } =
+    queries.projectStatusAssignment.useCreateMany();
+  const { mutateAsync: deleteStatusLinks } =
+    queries.projectStatusAssignment.useDeleteMany();
+  const { mutateAsync: createMilestoneTypeLinks } =
+    queries.milestoneTypesAssignment.useCreateMany();
+  const { mutateAsync: deleteMilestoneTypeLinks } =
+    queries.milestoneTypesAssignment.useDeleteMany();
+  const { mutateAsync: createConfigurationLinks } =
+    queries.projectConfigurationAssignment.useCreateMany();
+  const { mutateAsync: deleteConfigurationLinks } =
+    queries.projectConfigurationAssignment.useDeleteMany();
+  const { mutateAsync: createExportTemplateLinks } =
+    queries.caseExportTemplateProjectAssignment.useCreateMany();
+  const { mutateAsync: deleteExportTemplateLinks } =
+    queries.caseExportTemplateProjectAssignment.useDeleteMany();
+  const { mutateAsync: createProjectModel } =
+    queries.projectLlmIntegration.useCreate();
+  const { mutateAsync: updateProjectModel } =
+    queries.projectLlmIntegration.useUpdate();
+  const { mutateAsync: deleteProjectModel } =
+    queries.projectLlmIntegration.useDelete();
+  const saveProjectAccess = useSaveProjectAccess(projectId);
+
+  const data = useProjectWizardData(isOpen);
+
+  const { data: stored } = queries.projects.useFindFirst(
     {
-      where: { isDeleted: false },
-      orderBy: { name: "asc" },
+      where: { id: projectId },
+      include: {
+        assignedTemplates: { select: { templateId: true } },
+        assignedWorkflows: { select: { workflowId: true } },
+        assignedStatuses: { select: { statusId: true } },
+        milestoneTypes: { select: { milestoneTypeId: true } },
+        assignedConfigurations: { select: { configurationId: true } },
+        assignedExportTemplates: { select: { templateId: true } },
+        projectIntegrations: {
+          where: { isActive: true },
+          select: {
+            id: true,
+            integration: {
+              select: { id: true, name: true, provider: true, settings: true },
+            },
+          },
+        },
+        projectLlmIntegrations: {
+          where: { isActive: true },
+          select: { id: true, llmIntegrationId: true },
+        },
+      },
     },
+    { enabled: isOpen }
+  );
+
+  const { data: inboundWebhooks } = queries.webhookConfig.useFindMany(
+    { where: { projectId, direction: "INBOUND" }, select: { id: true } },
     { enabled: isOpen }
   );
 
   const { data: userPermissionsData, isLoading: userPermsLoading } =
-    useClientQueries(schema).userProjectPermission.useFindMany(
-      {
-        where: { projectId: project.id },
-      },
+    queries.userProjectPermission.useFindMany(
+      { where: { projectId } },
       { enabled: isOpen }
     );
-  const { data: groupPermissionsData } = useClientQueries(
-    schema
-  ).groupProjectPermission.useFindMany(
-    {
-      where: { projectId: project.id },
-      include: { group: true, role: true },
-    },
-    { enabled: isOpen }
-  );
-
+  const { data: groupPermissionsData } =
+    queries.groupProjectPermission.useFindMany(
+      { where: { projectId } },
+      { enabled: isOpen }
+    );
   const { data: projectAssignments, isLoading: assignmentsLoading } =
-    useClientQueries(schema).projectAssignment.useFindMany(
-      {
-        where: { projectId: project.id },
-        select: { userId: true },
-      },
+    queries.projectAssignment.useFindMany(
+      { where: { projectId }, select: { userId: true } },
       { enabled: isOpen }
     );
 
-  const { data: allUsers, isLoading: allUsersLoading } = useClientQueries(
-    schema
-  ).user.useFindMany(
-    {
-      where: { isActive: true, isDeleted: false },
-      include: { role: true },
-      orderBy: { name: "asc" },
-    },
-    { enabled: isOpen }
-  );
-
-  const { data: allGroups, isLoading: groupsLoading } = useClientQueries(
-    schema
-  ).groups.useFindMany(
-    {
-      where: { isDeleted: false },
-      orderBy: { name: "asc" },
-      include: {
-        assignedUsers: {
-          where: { user: { isActive: true, isDeleted: false } },
-          select: { userId: true },
-        },
-      },
-    },
-    { enabled: isOpen }
-  );
-
-  const saveProjectAccess = useSaveProjectAccess(project.id);
-
-  const handleCancel = () => onClose();
-
-  const t = useTranslations("admin.projects.edit");
-  const tGlobal = useTranslations();
-  const tCommon = useTranslations("common");
-
-  // Use inferred type for useForm
-  const formSchema = useMemo(
-    () => buildEditProjectFormSchema(tGlobal),
-    [tGlobal]
-  );
-  const form = useForm<EditProjectFormData>({
-    resolver: standardSchemaResolver(formSchema),
+  const form = useForm<ProjectWizardValues>({
     defaultValues: {
-      iconUrl: project.iconUrl ?? null,
+      ...buildProjectWizardDefaults({
+        systemDefaultTemplateId: null,
+        workflowIds: [],
+        statusIds: [],
+        milestoneTypeIds: [],
+        groupIds: [],
+        creatorId: undefined,
+      }),
       name: project.name ?? "",
-      note: project.note ?? "",
-      isCompleted: project.isCompleted ?? false,
-      completedAt: project.completedAt ?? null,
-      defaultAccessType:
-        project.defaultAccessType ?? ProjectAccessType.GLOBAL_ROLE,
-      defaultRoleId: project.defaultRoleId?.toString() ?? "NONE",
-      userPermissions: {},
-      groupPermissions: {},
     },
   });
+  const { setValue, reset, getValues } = form;
+
+  // What the dialog opened with; saving writes only what differs from it.
+  const [initial, setInitial] = useState<{
+    values: ProjectWizardValues;
+    access: ProjectAccessFormState;
+    assignedUserIds: string[];
+    projectIntegrationId: string | null;
+    projectModelId: string | null;
+    /** The project's tracker when it is no longer offered to new projects. */
+    keptIntegration: WizardIntegration | null;
+  } | null>(null);
 
   const {
-    watch,
-    setValue,
-    control,
-    formState: { errors },
-    reset,
-    handleSubmit,
-    setError,
-    getValues,
-  } = form;
+    templates,
+    workflows,
+    statuses,
+    milestoneTypes,
+    configurations,
+    exportTemplates,
+    integrations,
+    allGroups,
+  } = data;
 
-  // The access editors read and write only the two permission maps, a slice
-  // of this form.
-  const accessForm = { control, setValue, watch, getValues } as unknown as Pick<
-    UseFormReturn<ProjectAccessFormData>,
-    "control" | "setValue" | "watch" | "getValues"
-  >;
-
-  const isCompleted = watch("isCompleted");
-  const defaultAccessType = watch("defaultAccessType");
-
-  // Store initial permissions to compare against on submit
-  const [initialUserPermissions, setInitialUserPermissions] = useState<Record<
-    string,
-    UserPermissionFormState
-  > | null>(null);
-  const [initialGroupPermissions, setInitialGroupPermissions] = useState<Record<
-    string,
-    GroupPermissionFormState
-  > | null>(null);
-
-  // --- Effect to Reset Form when Project or Permissions Data Changes ---
-  const filledForProjectRef = useRef<number | null>(null);
+  const filledRef = useRef(false);
   useEffect(() => {
     // Filled once: a later refresh of any of these lists must not replace
     // what has been typed or picked.
-    if (filledForProjectRef.current === project?.id) return;
-    // Wait for project, assignments, and initial permissions data to load
+    if (filledRef.current) return;
     if (
-      project &&
-      projectAssignments &&
-      userPermissionsData &&
-      groupPermissionsData &&
-      allGroups
+      !stored ||
+      !projectAssignments ||
+      !userPermissionsData ||
+      !groupPermissionsData ||
+      !allGroups ||
+      !templates ||
+      !workflows ||
+      !statuses ||
+      !milestoneTypes ||
+      !configurations ||
+      !exportTemplates ||
+      !integrations
     ) {
-      const {
-        userPermissions: processedUserPerms,
-        groupPermissions: processedGroupPerms,
-      } = buildProjectAccessFormState({
-        assignments: projectAssignments,
-        userPermissions: userPermissionsData,
-        groupPermissions: groupPermissionsData,
-        groups: allGroups,
-      });
-
-      filledForProjectRef.current = project.id;
-      reset(
-        {
-          iconUrl: project.iconUrl ?? null,
-          name: project.name ?? "",
-          note: project.note ?? "",
-          isCompleted: project.isCompleted ?? false,
-          completedAt: project.completedAt ?? null,
-          defaultAccessType:
-            project.defaultAccessType ?? ProjectAccessType.GLOBAL_ROLE,
-          defaultRoleId: project.defaultRoleId?.toString() ?? "NONE",
-          userPermissions: processedUserPerms,
-          groupPermissions: processedGroupPerms,
-        },
-        { keepDirtyValues: true }
-      );
-
-      // Store the initial state *after* processing and setting defaults
-      setInitialUserPermissions(processedUserPerms);
-      setInitialGroupPermissions(processedGroupPerms);
+      return;
     }
+
+    const access = buildProjectAccessFormState({
+      assignments: projectAssignments,
+      userPermissions: userPermissionsData,
+      groupPermissions: groupPermissionsData,
+      groups: allGroups,
+    });
+    const activeIntegration = stored.projectIntegrations[0] ?? null;
+    const activeModel = stored.projectLlmIntegrations[0] ?? null;
+    const ids = (rows: { id: number }[]) => rows.map((row) => row.id);
+
+    const values = buildProjectEditValues({
+      project: stored,
+      linked: {
+        templateIds: stored.assignedTemplates.map((row) => row.templateId),
+        workflowIds: stored.assignedWorkflows.map((row) => row.workflowId),
+        statusIds: stored.assignedStatuses.map((row) => row.statusId),
+        milestoneTypeIds: stored.milestoneTypes.map(
+          (row) => row.milestoneTypeId
+        ),
+        configurationIds: stored.assignedConfigurations.map(
+          (row) => row.configurationId
+        ),
+        exportTemplateIds: stored.assignedExportTemplates.map(
+          (row) => row.templateId
+        ),
+      },
+      offered: {
+        templateIds: ids(templates),
+        workflowIds: ids(workflows),
+        statusIds: ids(statuses),
+        milestoneTypeIds: ids(milestoneTypes),
+        configurationIds: ids(configurations),
+        exportTemplateIds: ids(exportTemplates),
+      },
+      integrationId: activeIntegration?.integration.id ?? null,
+      llmIntegrationId: activeModel?.llmIntegrationId ?? null,
+      access,
+    });
+
+    filledRef.current = true;
+    reset(values);
+    setInitial({
+      values,
+      access,
+      assignedUserIds: projectAssignments.map(
+        (assignment) => assignment.userId
+      ),
+      projectIntegrationId: activeIntegration?.id ?? null,
+      projectModelId: activeModel?.id ?? null,
+      keptIntegration:
+        activeIntegration &&
+        !integrations.some(
+          (entry) => entry.id === activeIntegration.integration.id
+        )
+          ? activeIntegration.integration
+          : null,
+    });
   }, [
-    project,
-    reset,
-    userPermissionsData,
+    stored,
     projectAssignments,
+    userPermissionsData,
     groupPermissionsData,
     allGroups,
+    templates,
+    workflows,
+    statuses,
+    milestoneTypes,
+    configurations,
+    exportTemplates,
+    integrations,
+    reset,
   ]);
 
-  useEffect(() => {
-    if (defaultAccessType !== ProjectAccessType.SPECIFIC_ROLE) {
-      setValue("defaultRoleId", "NONE");
-    }
-  }, [defaultAccessType, setValue]);
+  const {
+    values,
+    nameError,
+    checkProjectName,
+    handleNameBlur,
+    recordNameCheck,
+    keyStatus,
+    issues,
+    validate,
+  } = useProjectWizardChecks({
+    form,
+    isOpen,
+    policy: data.policy,
+    excludeProjectId: projectId,
+    currentKey: initial ? initial.values.key || null : project.key,
+    initialValues: initial?.values,
+  });
 
   useEffect(() => {
-    if (!isCompleted) {
+    if (!values.isCompleted && values.completedAt !== null) {
       setValue("completedAt", null);
     }
-  }, [isCompleted, setValue]);
+  }, [values.isCompleted, values.completedAt, setValue]);
 
-  // --- onSubmit (use inferred type) ---
-  async function onSubmit(data: EditProjectFormData) {
-    // --- Pre-checks ---
-    if (!initialUserPermissions) {
-      console.error("Initial user permissions not loaded.");
-      toast.error(tCommon("errors.unknown"));
-      return;
-    }
-    if (!initialGroupPermissions) {
-      console.error("Initial group permissions not loaded.");
-      toast.error(tCommon("errors.unknown"));
-      return;
-    }
+  const keptIntegration = initial?.keptIntegration ?? null;
+  const offeredIntegrations = useMemo(
+    () =>
+      keptIntegration
+        ? [...(integrations ?? []), keptIntegration]
+        : (integrations ?? []),
+    [integrations, keptIntegration]
+  );
 
+  const savedIntegrationId = initial?.values.selectedIntegration ?? null;
+  const hasInboundWebhook = (inboundWebhooks?.length ?? 0) > 0;
+  const trackerChange =
+    !initial ||
+    savedIntegrationId === null ||
+    values.selectedIntegration === savedIntegrationId
+      ? null
+      : values.selectedIntegration === null
+        ? "remove"
+        : "switch";
+
+  const issueTrackerNotice = trackerChange && (
+    <WarningAlert data-testid="edit-project-tracker-change-warning">
+      <TriangleAlert className="h-4 w-4" />
+      <AlertTitle>
+        {tIntegration(
+          trackerChange === "remove"
+            ? "removeWarningTitle"
+            : "switchTrackerWarningTitle"
+        )}
+      </AlertTitle>
+      <AlertDescription>
+        <ul className="list-inside list-disc space-y-1">
+          <li>{tIntegration(`${trackerChange}Warning1`)}</li>
+          <li>{tIntegration(`${trackerChange}Warning2`)}</li>
+          <li>{tIntegration(`${trackerChange}Warning3`)}</li>
+          {hasInboundWebhook && (
+            <li>{tIntegration(`${trackerChange}Warning4`)}</li>
+          )}
+        </ul>
+      </AlertDescription>
+    </WarningAlert>
+  );
+
+  const handleSave = async () => {
+    if (isSubmitting || !initial) return;
     setIsSubmitting(true);
+    setShowErrors(true);
+
     try {
-      const roleIdToSend =
-        data.defaultRoleId === "NONE" || data.defaultRoleId === null
-          ? null
-          : parseInt(data.defaultRoleId, 10);
-      if (
-        data.defaultAccessType === ProjectAccessType.SPECIFIC_ROLE &&
-        roleIdToSend === null &&
-        data.defaultRoleId !== "NONE"
-      ) {
-        setError("defaultRoleId", {
-          type: "manual",
-          message: tCommon("errors.invalidRoleId"),
-        });
-        setIsSubmitting(false);
+      const submitted = getValues();
+      const nextNameError = await checkProjectName(submitted.name);
+
+      const blocking = validate(submitted, nextNameError);
+      if (blocking.length > 0) {
+        setCurrentSection(blocking[0].section);
         return;
       }
 
-      await updateProject({
-        where: { id: project.id },
-        data: {
-          iconUrl: data.iconUrl || undefined,
-          name: data.name,
-          note: data.note,
-          isCompleted: data.isCompleted,
-          completedAt: data.isCompleted ? data.completedAt : null,
-          defaultAccessType: data.defaultAccessType,
-          ...(roleIdToSend !== null
-            ? {
-                defaultRole: {
-                  connect: { id: roleIdToSend },
-                },
-              }
-            : {
-                defaultRole: {
-                  disconnect: true,
-                },
-              }),
-        },
-      });
+      const plan = buildProjectEditPlan(initial.values, submitted, data.policy);
+
+      // New links go in before the project columns that may point at them
+      // (its default template, the state abandoned runs move to), and links
+      // are taken away only after those columns no longer do.
+      const added = (
+        changes: IdChanges,
+        create: (rows: number[]) => Promise<unknown>
+      ) => (changes.add.length > 0 ? [create(changes.add)] : []);
+      await Promise.all([
+        ...added(plan.templates, (ids) =>
+          createTemplateLinks({
+            data: ids.map((templateId) => ({ templateId, projectId })),
+            skipDuplicates: true,
+          })
+        ),
+        ...added(plan.workflows, (ids) =>
+          createWorkflowLinks({
+            data: ids.map((workflowId) => ({ workflowId, projectId })),
+            skipDuplicates: true,
+          })
+        ),
+        ...added(plan.statuses, (ids) =>
+          createStatusLinks({
+            data: ids.map((statusId) => ({ statusId, projectId })),
+            skipDuplicates: true,
+          })
+        ),
+        ...added(plan.milestoneTypes, (ids) =>
+          createMilestoneTypeLinks({
+            data: ids.map((milestoneTypeId) => ({
+              milestoneTypeId,
+              projectId,
+            })),
+            skipDuplicates: true,
+          })
+        ),
+        ...added(plan.configurations, (ids) =>
+          createConfigurationLinks({
+            data: ids.map((configurationId) => ({
+              configurationId,
+              projectId,
+            })),
+            skipDuplicates: true,
+          })
+        ),
+        ...added(plan.exportTemplates, (ids) =>
+          createExportTemplateLinks({
+            data: ids.map((templateId) => ({ templateId, projectId })),
+            skipDuplicates: true,
+          })
+        ),
+      ]);
+
+      if (typeof plan.integrationId === "number") {
+        const result = await switchProjectIntegration({
+          projectId,
+          integrationId: plan.integrationId,
+        });
+        if (!result.success) {
+          setCurrentSection("integrations");
+          toast.error(
+            result.error ??
+              t("projects.settings.integrations.integrationAssignError")
+          );
+          return;
+        }
+      }
+
+      if (typeof plan.llmIntegrationId === "number") {
+        if (initial.projectModelId) {
+          await updateProjectModel({
+            where: { id: initial.projectModelId },
+            data: { llmIntegrationId: plan.llmIntegrationId, isActive: true },
+          });
+        } else {
+          await createProjectModel({
+            data: {
+              projectId,
+              llmIntegrationId: plan.llmIntegrationId,
+              isActive: true,
+            },
+          });
+        }
+      }
+
+      if (Object.keys(plan.project).length > 0) {
+        await updateProject({ where: { id: projectId }, data: plan.project });
+      }
+
+      if (plan.llmIntegrationId === null && initial.projectModelId) {
+        await deleteProjectModel({ where: { id: initial.projectModelId } });
+      }
+
+      const removed = (
+        changes: IdChanges,
+        remove: (rows: number[]) => Promise<unknown>
+      ) => (changes.remove.length > 0 ? [remove(changes.remove)] : []);
+      await Promise.all([
+        ...removed(plan.templates, (ids) =>
+          deleteTemplateLinks({
+            where: { projectId, templateId: { in: ids } },
+          })
+        ),
+        ...removed(plan.workflows, (ids) =>
+          deleteWorkflowLinks({
+            where: { projectId, workflowId: { in: ids } },
+          })
+        ),
+        ...removed(plan.statuses, (ids) =>
+          deleteStatusLinks({ where: { projectId, statusId: { in: ids } } })
+        ),
+        ...removed(plan.milestoneTypes, (ids) =>
+          deleteMilestoneTypeLinks({
+            where: { projectId, milestoneTypeId: { in: ids } },
+          })
+        ),
+        ...removed(plan.configurations, (ids) =>
+          deleteConfigurationLinks({
+            where: { projectId, configurationId: { in: ids } },
+          })
+        ),
+        ...removed(plan.exportTemplates, (ids) =>
+          deleteExportTemplateLinks({
+            where: { projectId, templateId: { in: ids } },
+          })
+        ),
+      ]);
+
+      if (plan.integrationId === null && initial.projectIntegrationId) {
+        const result = await removeProjectIntegration(
+          initial.projectIntegrationId
+        );
+        if (!result.success) {
+          setCurrentSection("integrations");
+          toast.error(
+            result.error ??
+              t("projects.settings.integrations.integrationRemoveError")
+          );
+          return;
+        }
+      }
+      if (plan.integrationId !== undefined) {
+        // The server actions write outside the query hooks, which would
+        // otherwise refresh what other screens show of the project's tracker.
+        await queryClient.invalidateQueries({ queryKey: ["zenstack"] });
+      }
 
       const accessSaved = await saveProjectAccess({
-        initial: {
-          userPermissions: initialUserPermissions,
-          groupPermissions: initialGroupPermissions,
-        },
-        submitted: data,
-        assignedUserIds: projectAssignments?.map((a) => a.userId) ?? [],
+        initial: initial.access,
+        submitted,
+        assignedUserIds: initial.assignedUserIds,
       });
-
-      // --- Final Feedback & Closing ---
       if (!accessSaved) {
-        toast.error(tCommon("messages.projectUpdateError")); // Use user's specific error message
-        // Keep dialog open on error
-      } else {
-        toast.success(tCommon("messages.projectUpdated"));
-        setIsSubmitting(false); // Stop loading on success
-        onClose(); // Use props.onClose
+        setCurrentSection("access");
+        toast.error(tCommon("messages.projectUpdateError"));
+        return;
       }
-    } catch (err: any) {
-      console.error("Failed to update project or permissions:", err);
-      if (isUniqueConstraintError(err)) {
-        setError("name", {
-          type: "custom",
-          message: tCommon("errors.projectNameExists"),
-        });
+
+      toast.success(tCommon("messages.projectUpdated"));
+      onClose();
+    } catch (error) {
+      console.error("Failed to update project:", error);
+      const text = errorText(error);
+      if (isUniqueConstraintError(error)) {
+        setCurrentSection("details");
+        if (PROJECT_KEY_CONSTRAINT.test(text)) {
+          toast.error(t("projects.settings.advanced.recordKey.taken"));
+        } else {
+          const message = tCommon("errors.projectNameExists");
+          toast.error(message);
+          recordNameCheck(getValues("name"), message);
+        }
       } else {
-        setError("root", {
-          type: "custom",
-          message: tCommon("errors.unknown"),
-        });
+        toast.error(text.trim() || tCommon("messages.projectUpdateError"));
       }
-      setIsSubmitting(false); // Stop loading on error
-      // Keep dialog open on error
+    } finally {
+      setIsSubmitting(false);
     }
-  }
+  };
 
   return (
-    <Dialog
-      open={isOpen}
-      onOpenChange={(newOpenState) => {
-        // Only allow changing the state (closing via overlay/escape) if NOT submitting
-        // Also check if the new state is actually false (attempting to close)
-        if (!isSubmitting && !newOpenState) {
-          onClose(); // Use props.onClose
-        }
+    <ProjectWizardDialog
+      mode="edit"
+      isOpen={isOpen}
+      onClose={onClose}
+      isSubmitting={isSubmitting}
+      testId="edit-project-dialog"
+      icon={SquarePen}
+      title={tEdit("title")}
+      description={tEdit("intro")}
+      form={form}
+      values={values}
+      data={data}
+      integrations={offeredIntegrations}
+      currentSection={currentSection}
+      onSectionChange={setCurrentSection}
+      loading={!initial}
+      issues={issues}
+      showErrors={showErrors}
+      nameError={nameError}
+      keyTaken={keyStatus.taken}
+      onNameBlur={handleNameBlur}
+      access={{
+        projectId,
+        usersLoading:
+          data.allUsersLoading || assignmentsLoading || userPermsLoading,
+        groupsLoading: data.groupsLoading,
       }}
-    >
-      <DialogContent className="flex h-[90vh] flex-col overflow-hidden sm:max-w-[600px] lg:max-w-[1000px]">
-        <Form {...form}>
-          <form onSubmit={handleSubmit(onSubmit)} className="mt-4 space-y-4">
-            <DialogHeader>
-              <DialogTitle>{t("title")}</DialogTitle>
-              <DialogDescription className="sr-only">
-                {t("title")}
-              </DialogDescription>
-            </DialogHeader>
-
-            <Tabs
-              value={activeTab}
-              onValueChange={setActiveTab}
-              className="w-full"
-            >
-              <TabsList className="grid w-full grid-cols-3">
-                <TabsTrigger value="details">
-                  {tGlobal("admin.imports.testmo.mapping.columnSourceDetails")}
-                </TabsTrigger>
-                <TabsTrigger value="users">
-                  {tGlobal("common.fields.users")}
-                </TabsTrigger>
-                <TabsTrigger value="groups">
-                  {tGlobal("common.fields.groups")}
-                </TabsTrigger>
-              </TabsList>
-
-              <TabsContent value="details" className="space-y-4 pt-4">
-                <FormField
-                  control={control}
-                  name="iconUrl"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel className="flex items-center">
-                        {tCommon("fields.icon")}
-                        <HelpPopover helpKey="project.icon" />
-                      </FormLabel>
-                      <FormControl>
-                        <UploadProjectIcon
-                          onUpload={field.onChange}
-                          initialUrl={field.value ?? undefined}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                <FormField
-                  control={control}
-                  name="name"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel className="flex items-center">
-                        {tCommon("name")}
-                        <sup>
-                          <Asterisk className="h-3 w-3 text-destructive" />
-                        </sup>
-                        <HelpPopover helpKey="project.name" />
-                      </FormLabel>
-                      <FormControl>
-                        <Input {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                <FormField
-                  control={control}
-                  name="note"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel className="flex items-center">
-                        {tCommon("fields.description")}
-                        <HelpPopover helpKey="project.description" />
-                      </FormLabel>
-                      <FormControl>
-                        <Input
-                          placeholder={tCommon("placeholders.projectNotes")}
-                          {...field}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                {/* --- Combined Default Permissions Section --- */}
-                <div className="space-y-4 border-t pt-4">
-                  <FormLabel className="flex items-center">
-                    {tGlobal("common.labels.defaultProjectAccess")}
-                    <sup>
-                      <Asterisk className="h-3 w-3 text-destructive" />
-                    </sup>
-                    <HelpPopover helpKey="project.defaultAccess" />
-                  </FormLabel>{" "}
-                  <FormField
-                    control={control}
-                    name="defaultAccessType"
-                    render={() => {
-                      const currentAccessType =
-                        form.getValues("defaultAccessType");
-                      const currentRoleId = form.getValues("defaultRoleId");
-                      let combinedValue = "";
-                      if (currentAccessType === ProjectAccessType.NO_ACCESS) {
-                        combinedValue = "NO_ACCESS";
-                      } else if (
-                        currentAccessType === ProjectAccessType.GLOBAL_ROLE
-                      ) {
-                        combinedValue = "GLOBAL_ROLE";
-                      } else if (
-                        currentAccessType === ProjectAccessType.SPECIFIC_ROLE &&
-                        currentRoleId &&
-                        currentRoleId !== "NONE"
-                      ) {
-                        combinedValue = `ROLE_${currentRoleId}`;
-                      } else {
-                        combinedValue = "GLOBAL_ROLE";
-                      }
-
-                      const handleAccessChange = (value: string) => {
-                        if (value === "NO_ACCESS") {
-                          setValue(
-                            "defaultAccessType",
-                            ProjectAccessType.NO_ACCESS,
-                            { shouldValidate: true }
-                          );
-                          setValue("defaultRoleId", "NONE", {
-                            shouldValidate: true,
-                          });
-                        } else if (value === "GLOBAL_ROLE") {
-                          setValue(
-                            "defaultAccessType",
-                            ProjectAccessType.GLOBAL_ROLE,
-                            { shouldValidate: true }
-                          );
-                          setValue("defaultRoleId", "NONE", {
-                            shouldValidate: true,
-                          });
-                        } else if (value.startsWith("ROLE_")) {
-                          const roleId = value.substring(5);
-                          setValue(
-                            "defaultAccessType",
-                            ProjectAccessType.SPECIFIC_ROLE,
-                            { shouldValidate: true }
-                          );
-                          setValue("defaultRoleId", roleId, {
-                            shouldValidate: true,
-                          });
-                        }
-                      };
-
-                      // Determine which hint to show based on current access type
-                      const getAccessHintKey = () => {
-                        if (currentAccessType === ProjectAccessType.NO_ACCESS) {
-                          return "labels.accessHints.noAccess";
-                        } else if (
-                          currentAccessType === ProjectAccessType.GLOBAL_ROLE
-                        ) {
-                          return "labels.accessHints.globalRole";
-                        } else {
-                          return "labels.accessHints.specificRole";
-                        }
-                      };
-
-                      return (
-                        <FormItem>
-                          <Select
-                            onValueChange={handleAccessChange}
-                            value={combinedValue}
-                            disabled={rolesLoading}
-                          >
-                            <FormControl>
-                              <SelectTrigger>
-                                <SelectValue
-                                  placeholder={t(
-                                    "placeholders.selectDefaultAccess"
-                                  )}
-                                />
-                              </SelectTrigger>
-                            </FormControl>
-                            <SelectContent>
-                              <SelectItem value="NO_ACCESS">
-                                {tGlobal("common.labels.access.noAccess")}
-                              </SelectItem>
-                              <SelectItem value="GLOBAL_ROLE">
-                                {tGlobal("common.labels.access.globalRole")}
-                              </SelectItem>
-                              <SelectSeparator />
-                              {roles?.map((role) => (
-                                <SelectItem
-                                  key={role.id}
-                                  value={`ROLE_${role.id}`}
-                                >
-                                  {role.name}
-                                  {role.isDefault && (
-                                    <Tooltip>
-                                      <TooltipTrigger className="ms-1" asChild>
-                                        <Badge variant="secondary">
-                                          <Star className="h-3 w-3 fill-current" />
-                                        </Badge>
-                                      </TooltipTrigger>
-                                      <TooltipContent>
-                                        {tCommon("defaultOption")}
-                                      </TooltipContent>
-                                    </Tooltip>
-                                  )}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                          <FormDescription className="text-xs">
-                            {t(getAccessHintKey() as any)}
-                          </FormDescription>
-                          <FormMessage />
-                        </FormItem>
-                      );
-                    }}
-                  />
-                </div>
-
-                {/* isCompleted Switch (Moved Back Here) */}
-                <FormField
-                  control={control}
-                  name="isCompleted"
-                  render={({ field }) => (
-                    <FormItem className="flex flex-row items-center space-y-0 space-x-3">
-                      <FormControl>
-                        <Switch
-                          checked={field.value}
-                          onCheckedChange={field.onChange}
-                        />
-                      </FormControl>
-                      <FormLabel className="flex items-center">
-                        {tCommon("fields.completed")}
-                        <HelpPopover helpKey="project.completed" />
-                      </FormLabel>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                {/* completedAt Date Picker (Moved Back Here) */}
-                {isCompleted && (
-                  <DatePickerField
-                    control={control}
-                    name="completedAt"
-                    label={tCommon("fields.completedOn")}
-                    placeholder={tCommon("placeholders.date")}
-                    helpKey="project.completedAt"
-                  />
-                )}
-              </TabsContent>
-
-              <TabsContent value="users" className="space-y-4 pt-4">
-                <ProjectUserPermissions
-                  projectId={project.id}
-                  allUsers={allUsers}
-                  defaultProjectAccessType={defaultAccessType}
-                  defaultProjectRoleId={form.getValues("defaultRoleId")}
-                  roles={roles}
-                  {...accessForm}
-                  isLoading={
-                    assignmentsLoading ||
-                    allUsersLoading ||
-                    userPermsLoading ||
-                    rolesLoading
-                  }
-                  assignedUsersList={projectAssignments}
-                />
-              </TabsContent>
-
-              <TabsContent value="groups" className="space-y-4 pt-4">
-                <ProjectGroupPermissions
-                  projectId={project.id}
-                  allGroups={allGroups?.map((g) => ({
-                    ...g,
-                    users: g.assignedUsers,
-                  }))}
-                  defaultProjectAccessType={defaultAccessType}
-                  defaultProjectRoleId={form.getValues("defaultRoleId")}
-                  roles={roles}
-                  {...accessForm}
-                  isLoading={groupsLoading || rolesLoading}
-                />
-              </TabsContent>
-            </Tabs>
-
-            <DialogFooter>
-              {errors.root && (
-                <div className="rounded p-2 text-sm text-destructive">
-                  {errors.root.message}
-                </div>
-              )}
-              <Button variant="outline" type="button" onClick={handleCancel}>
-                {tCommon("cancel")}
-              </Button>
-              <Button type="submit" disabled={isSubmitting}>
-                {isSubmitting
-                  ? tCommon("actions.saving")
-                  : tCommon("actions.save")}
-              </Button>
-            </DialogFooter>
-          </form>
-        </Form>
-      </DialogContent>
-    </Dialog>
+      issueTrackerNotice={issueTrackerNotice}
+      cancelTestId="edit-project-cancel"
+      primary={{
+        label: (
+          <>
+            <Check className="h-4 w-4" />
+            {tCommon("actions.save")}
+          </>
+        ),
+        onClick: handleSave,
+        disabled:
+          isSubmitting ||
+          !initial ||
+          data.isLoading ||
+          keyStatus.pending ||
+          values.name.trim() === "",
+        testId: "edit-project-save",
+      }}
+    />
   );
 }

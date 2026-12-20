@@ -30,17 +30,20 @@ describe("workflowIdsForNewProject", () => {
 // its source, the way utils/caseIssueLinkWrite.test.ts does for the case page.
 describe("the project wizard assigns them", () => {
   const WIZARD = "app/[locale]/admin/projects/CreateProjectWizard.tsx";
+  const WIZARD_DATA =
+    "app/[locale]/admin/projects/wizard/useProjectWizardData.ts";
   const source = readFileSync(WIZARD, "utf8");
 
   it("reads the AI-draft test case states that are switched off", () => {
-    expect(source).toMatch(
+    expect(readFileSync(WIZARD_DATA, "utf8")).toMatch(
       /isEnabled: false,\s*isAiDraft: true,\s*scope: WorkflowScope\.CASES/
     );
+    expect(source).toContain("const data = useProjectWizardData(isOpen);");
   });
 
   it("hands them to the create plan and assigns the plan's states, not the picked ones alone", () => {
     expect(source).toMatch(
-      /buildProjectCreatePlan\(submitted, \{[^}]*switchedOffAiDraftStates,/
+      /buildProjectCreatePlan\(submitted, \{[^}]*switchedOffAiDraftStates: data\.switchedOffAiDraftStates,/
     );
     expect(source).toContain("data: plan.workflowIds.map(");
     expect(source).not.toContain("selectedWorkflows.map(");

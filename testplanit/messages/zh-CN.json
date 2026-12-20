@@ -601,7 +601,6 @@
       "selectWorkflowType": "选择工作流程类型",
       "addAnOption": "添加一个选项",
       "optionalDescription": "可选描述……",
-      "projectNotes": "项目笔记……",
       "filterByName": "按名称筛选...",
       "filterByValue": "按值筛选...",
       "selectOperator": "选择运算符",
@@ -665,7 +664,6 @@
         "unlinkError": "取消链接问题出错",
         "noActiveIntegration": "未找到此项目的活动集成"
       },
-      "invalidRoleId": "无效的角色 ID",
       "workflowStateExists": "工作流状态已存在。请选择一个新名称。",
       "failedToLoadCaseData": "案例数据加载失败，无法保存。",
       "atLeastOneTagRequired": "至少需要一个标签",
@@ -698,7 +696,6 @@
       "testRunNameMinLength": "名称必须至少包含 2 个字符。",
       "stateRequiredDot": "必须填写州名。",
       "milestoneTypeNameMinLength": "里程碑类型名称必须至少包含 2 个字符。",
-      "projectNameRequired": "项目名称（必填）",
       "workflowScopeRequired": "请为该州选择一个工作流程。",
       "workflowTypeRequired": "请选择工作流程类型",
       "newTestCaseAdded": "新增测试用例",
@@ -1467,7 +1464,7 @@
           "removeWarning3": "如果想再次使用此问题集成，则需要重新配置。",
           "removeWarning4": "移除为此集成配置的入站 Webhook",
           "switchIntegration": "交换机集成",
-          "switchWarningTitle": "切换到不同的AI模型将：",
+          "switchTrackerWarningTitle": "切换到不同的问题集成将：",
           "switchWarning1": "断开当前与问题集成关联的所有问题",
           "switchWarning2": "保留数据库中的问题（它们将不再关联）",
           "switchWarning3": "将当前问题集成配置替换为新的配置。",
@@ -5866,6 +5863,7 @@
       },
       "edit": {
         "title": "编辑项目",
+        "intro": "打开任何部分进行更改。在您选择保存之前，不会保存任何内容。",
         "labels": {
           "groupPermissions": "群组权限",
           "membersGet": "成员获得",
@@ -5877,7 +5875,6 @@
           }
         },
         "placeholders": {
-          "selectDefaultAccess": "选择默认访问权限",
           "selectAccess": "选择访问权限..."
         },
         "tableHeaders": {

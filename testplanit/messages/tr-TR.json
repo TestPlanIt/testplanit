@@ -601,7 +601,6 @@
       "selectWorkflowType": "İş akışı türünü seçin",
       "addAnOption": "Bir seçenek ekleyin",
       "optionalDescription": "İsteğe bağlı açıklama...",
-      "projectNotes": "Proje notları...",
       "filterByName": "İsime göre filtrele...",
       "filterByValue": "Değere göre filtrele...",
       "selectOperator": "Operatör seçin",
@@ -665,7 +664,6 @@
         "unlinkError": "Bağlantıyı kaldırmada hata oluştu",
         "noActiveIntegration": "Bu proje için aktif bir entegrasyon bulunamadı."
       },
-      "invalidRoleId": "Geçersiz Rol Kimliği",
       "workflowStateExists": "İş akışı durumu zaten mevcut. Lütfen yeni bir ad seçin.",
       "failedToLoadCaseData": "Vaka verileri yüklenemedi. Kaydedilemiyor.",
       "atLeastOneTagRequired": "En az bir etiket gereklidir.",
@@ -698,7 +696,6 @@
       "testRunNameMinLength": "İsim en az 2 karakterden oluşmalıdır.",
       "stateRequiredDot": "Devletin belirtmesi zorunludur.",
       "milestoneTypeNameMinLength": "Dönüm noktası türü adı en az 2 karakterden oluşmalıdır.",
-      "projectNameRequired": "Proje adı zorunludur.",
       "workflowScopeRequired": "Lütfen Eyalet için bir İş Akışı seçin.",
       "workflowTypeRequired": "Lütfen bir iş akışı türü seçin.",
       "newTestCaseAdded": "Yeni Test Durumu Eklendi",
@@ -1467,7 +1464,7 @@
           "removeWarning3": "Bu sorun entegrasyonunu tekrar kullanmak istiyorsanız yeniden yapılandırma gereklidir.",
           "removeWarning4": "Bu entegrasyon için yapılandırılmış gelen web kancasını kaldırın.",
           "switchIntegration": "Anahtar Entegrasyonu",
-          "switchWarningTitle": "Farklı bir yapay zeka modeline geçmek şu sonuçlara yol açacaktır:",
+          "switchTrackerWarningTitle": "Farklı bir sorun entegrasyonuna geçiş yapılması şunları yapacaktır:",
           "switchWarning1": "Mevcut sorun entegrasyonuyla bağlantılı tüm sorunların bağlantısını kesin.",
           "switchWarning2": "Veritabanındaki sorunları saklayın (bağlantıları kesilir).",
           "switchWarning3": "Mevcut entegrasyon yapılandırmasını yenisiyle değiştirin.",
@@ -5866,6 +5863,7 @@
       },
       "edit": {
         "title": "Projeyi Düzenle",
+        "intro": "Değiştirmek için herhangi bir bölümü açın. Kaydet'i seçene kadar hiçbir şey kaydedilmez.",
         "labels": {
           "groupPermissions": "Grup İzinleri",
           "membersGet": "Üyeler alır",
@@ -5877,7 +5875,6 @@
           }
         },
         "placeholders": {
-          "selectDefaultAccess": "Varsayılan Erişimi Seçin",
           "selectAccess": "Erişim seçeneğini belirleyin..."
         },
         "tableHeaders": {

@@ -86,16 +86,18 @@ test.describe("Project Settings - Access", () => {
       await expect(page.getByTestId("project-access-dialog")).toHaveCount(0);
     });
 
-    await test.step("The Edit Project deep link opens on the Users tab", async () => {
-      await page.goto(`/en-US/admin/projects?edit=${projectId}&tab=users`);
-      const dialog = page.getByRole("dialog");
+    await test.step("The Edit Project deep link opens on the Access section", async () => {
+      await page.goto(`/en-US/admin/projects?edit=${projectId}&tab=access`);
+      const dialog = page.getByTestId("edit-project-dialog");
       await expect(dialog).toBeVisible({ timeout: 15000 });
       await expect(
-        dialog.getByRole("tab", { name: "Users", selected: true })
-      ).toBeVisible();
-      // The Users tab lists the project's members, so the assigned member
-      // proves the dialog opened on this project.
-      await expect(dialog).toContainText(member.data.name);
+        dialog.getByTestId("project-wizard-section-access")
+      ).toHaveAttribute("aria-current", "step");
+      // The Access section lists the project's members, so the assigned
+      // member proves the dialog opened on this project.
+      await expect(dialog.getByTestId("wizard-access-users")).toContainText(
+        member.data.name
+      );
     });
 
     await test.step("Closing the dialog drops the deep-link params", async () => {

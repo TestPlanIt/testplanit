@@ -601,7 +601,6 @@
       "selectWorkflowType": "Selecteer het workflowtype",
       "addAnOption": "Een optie toevoegen",
       "optionalDescription": "Optionele beschrijving...",
-      "projectNotes": "Projectnotities...",
       "filterByName": "Filteren op naam...",
       "filterByValue": "Filteren op waarde...",
       "selectOperator": "Selecteer operator",
@@ -665,7 +664,6 @@
         "unlinkError": "Fout bij het loskoppelen",
         "noActiveIntegration": "Er is geen actieve integratie gevonden voor dit project"
       },
-      "invalidRoleId": "Ongeldige rol-ID",
       "workflowStateExists": "Workflowstatus bestaat al. Kies een nieuwe naam.",
       "failedToLoadCaseData": "Het laden van de casusgegevens is mislukt. Kan niet worden opgeslagen.",
       "atLeastOneTagRequired": "Er is minimaal één tag vereist",
@@ -698,7 +696,6 @@
       "testRunNameMinLength": "De naam moet minimaal 2 tekens lang zijn.",
       "stateRequiredDot": "De staat moet vermeld worden.",
       "milestoneTypeNameMinLength": "De naam van het mijlpaaltype moet minimaal 2 tekens lang zijn.",
-      "projectNameRequired": "Projectnaam is verplicht",
       "workflowScopeRequired": "Kies een workflow voor de staat.",
       "workflowTypeRequired": "Selecteer een workflowtype.",
       "newTestCaseAdded": "Nieuwe testcase toegevoegd",
@@ -1467,7 +1464,7 @@
           "removeWarning3": "Herconfiguratie vereist als u deze probleemintegratie opnieuw wilt gebruiken",
           "removeWarning4": "Verwijder de inkomende webhook die voor deze integratie is geconfigureerd.",
           "switchIntegration": "Switch-integratie",
-          "switchWarningTitle": "Overstappen naar een ander AI-model zal:",
+          "switchTrackerWarningTitle": "Overschakelen naar een andere probleemintegratie zal:",
           "switchWarning1": "Koppel alle problemen los die momenteel gekoppeld zijn aan de huidige probleemintegratie",
           "switchWarning2": "Behoud de problemen in de database (ze worden losgekoppeld)",
           "switchWarning3": "Vervang de huidige probleemintegratieconfiguratie door de nieuwe",
@@ -5866,6 +5863,7 @@
       },
       "edit": {
         "title": "Project bewerken",
+        "intro": "Open elke sectie om deze te wijzigen. Niets wordt opgeslagen totdat u Opslaan selecteert.",
         "labels": {
           "groupPermissions": "Groepsrechten",
           "membersGet": "Leden krijgen",
@@ -5877,7 +5875,6 @@
           }
         },
         "placeholders": {
-          "selectDefaultAccess": "Selecteer standaardtoegang",
           "selectAccess": "Selecteer toegang..."
         },
         "tableHeaders": {

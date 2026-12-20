@@ -601,7 +601,6 @@
       "selectWorkflowType": "Select workflow type",
       "addAnOption": "Add an option",
       "optionalDescription": "Optional description...",
-      "projectNotes": "Project notes...",
       "filterByName": "Filter by name...",
       "filterByValue": "Filter by value...",
       "selectOperator": "Select operator",
@@ -665,7 +664,6 @@
         "unlinkError": "Error unlinking issue",
         "noActiveIntegration": "No active integration found for this project"
       },
-      "invalidRoleId": "Invalid Role ID",
       "workflowStateExists": "Workflow State already exists. Please choose a new name.",
       "failedToLoadCaseData": "Failed to load case data. Cannot save.",
       "atLeastOneTagRequired": "At least one tag is required",
@@ -698,7 +696,6 @@
       "testRunNameMinLength": "Name must be at least 2 characters.",
       "stateRequiredDot": "State is required.",
       "milestoneTypeNameMinLength": "Milestone Type name must be at least 2 characters.",
-      "projectNameRequired": "Project Name is required",
       "workflowScopeRequired": "Please choose a Workflow for the State",
       "workflowTypeRequired": "Please select a workflow type",
       "newTestCaseAdded": "New Test Case Added",
@@ -1467,7 +1464,7 @@
           "removeWarning3": "Require reconfiguration if you want to use this issue integration again",
           "removeWarning4": "Remove the inbound webhook configured for this integration",
           "switchIntegration": "Switch Integration",
-          "switchWarningTitle": "Switching to a different AI model will:",
+          "switchTrackerWarningTitle": "Switching to a different issue integration will:",
           "switchWarning1": "Disconnect all issues currently linked to the current issue integration",
           "switchWarning2": "Preserve the issues in the database (they become unlinked)",
           "switchWarning3": "Replace the current issue integration configuration with the new one",
@@ -5866,6 +5863,7 @@
       },
       "edit": {
         "title": "Edit Project",
+        "intro": "Open any section to change it. Nothing is saved until you select Save.",
         "labels": {
           "groupPermissions": "Group Permissions",
           "membersGet": "Members get",
@@ -5877,7 +5875,6 @@
           }
         },
         "placeholders": {
-          "selectDefaultAccess": "Select Default Access",
           "selectAccess": "Select access..."
         },
         "tableHeaders": {

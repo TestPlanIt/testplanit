@@ -39,7 +39,10 @@ interface AccessSectionProps extends WizardSectionProps {
   roles: UserPermissionsProps["roles"];
   allUsers: UserPermissionsProps["allUsers"];
   allGroups: GroupPermissionsProps["allGroups"];
-  creatorId: string | undefined;
+  /** The project being edited; left out while it does not exist yet. */
+  projectId?: number;
+  /** The new project's creator, listed to begin with. */
+  creatorId?: string;
   rolesLoading: boolean;
   usersLoading: boolean;
   groupsLoading: boolean;
@@ -57,6 +60,7 @@ export function AccessSection({
   roles,
   allUsers,
   allGroups,
+  projectId = 0,
   creatorId,
   rolesLoading,
   usersLoading,
@@ -175,7 +179,7 @@ export function AccessSection({
         data-testid="wizard-access-users"
       >
         <ProjectUserPermissions
-          projectId={0}
+          projectId={projectId}
           allUsers={allUsers}
           defaultProjectAccessType={defaultAccessType}
           defaultProjectRoleId={defaultRoleId}
@@ -191,7 +195,7 @@ export function AccessSection({
         data-testid="wizard-access-groups"
       >
         <ProjectGroupPermissions
-          projectId={0}
+          projectId={projectId}
           allGroups={allGroups}
           defaultProjectAccessType={defaultAccessType}
           defaultProjectRoleId={defaultRoleId}

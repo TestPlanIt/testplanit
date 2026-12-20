@@ -136,7 +136,7 @@ Projects can be configured with different access models to control who can view 
 :::warning By default, every project is open to every user
 New projects are created with the default access type **GLOBAL_ROLE** (shown as **Use Global Role**), so every user with access level `USER` or higher can access them with the permissions of their own global role. Adding users or groups to a project does not hide it from anyone else.
 
-To restrict a project to specific people, go to **Administration > Projects**, click **Edit** on the project, set **Default Project Access** to **No Access** on the **Details** tab, then add the people who need access on the **Users** and/or **Groups** tabs. See [Scenario 2: Confidential Project](#scenario-2-confidential-project).
+To restrict a project to specific people, go to **Administration > Projects**, click **Edit** on the project, set **Default Project Access** to **No Access** in the **Access** section, then add the people who need access under **Users** and/or **Groups**. See [Scenario 2: Confidential Project](#scenario-2-confidential-project).
 :::
 
 ### Project Access Types
@@ -198,7 +198,7 @@ Every user except those with access level `NONE` (or an explicit NO_ACCESS permi
 **Setting Default Access Type**:
 
 1. Go to **Administration > Projects** and click **Edit** on the project
-2. On the **Details** tab, select **Default Project Access**:
+2. In the **Access** section, select **Default Project Access**:
    - **Use Global Role** (`GLOBAL_ROLE`, the default — everyone uses their own global role)
    - A role name, such as _Tester_ (`SPECIFIC_ROLE` — everyone uses that role)
    - **No Access** (`NO_ACCESS` — private, explicit grants only)
@@ -207,9 +207,9 @@ Every user except those with access level `NONE` (or an explicit NO_ACCESS permi
 **Managing Project Members**:
 
 1. Go to **Administration > Projects** and click **Edit** on the project
-2. On the **Users** tab, use **Add User** to add users, and set each user's **Project Access** (**Project Default**, **No Access**, **User's Global Role**, or a specific role)
-3. On the **Groups** tab, set each group's **Project Access**
-4. Remove users to revoke access they were given on this tab
+2. Open the **Access** section. Under **Users**, use **Add User** to add users, and set each user's **Project Access** (**Project Default**, **No Access**, **User's Global Role**, or a specific role)
+3. Under **Groups**, set each group's **Project Access**
+4. Remove users to revoke access they were given here
 5. Click **Save**
 
 Adding members only restricts the project when **Default Project Access** is **No Access**. With any other default, everyone else can still access the project.
@@ -398,8 +398,8 @@ Roles you may want to create:
 Roles can be assigned at multiple levels:
 
 1. **Globally** - Every user has a system-wide default role (set in **Administration > Users**)
-2. **Per-Project (User)** - A user can be given a specific role for a project (set on the **Users** tab of **Administration > Projects > Edit**)
-3. **Per-Project (Group)** - A group can be given a specific role for a project (set on the **Groups** tab of **Administration > Projects > Edit**)
+2. **Per-Project (User)** - A user can be given a specific role for a project (set under **Users** in the **Access** section of **Administration > Projects > Edit**)
+3. **Per-Project (Group)** - A group can be given a specific role for a project (set under **Groups** in the **Access** section of **Administration > Projects > Edit**)
 
 **Effective Role Resolution** (highest to lowest priority):
 
@@ -434,7 +434,7 @@ Groups provide an efficient way to manage permissions for teams.
 **Assigning Groups to Projects**:
 
 1. Go to **Administration > Projects** and click **Edit** on the project
-2. Open the **Groups** tab
+2. Open the **Access** section and find the group under **Groups**
 3. Set the group's **Project Access**: **Project Default**, **User's Global Role** (`GLOBAL_ROLE`), or a specific role (`SPECIFIC_ROLE`). A group only grants access; to deny a person, set **No Access** on the user
 4. Click **Save**
 
@@ -448,7 +448,7 @@ Groups provide an efficient way to manage permissions for teams.
 - **Groups with SPECIFIC_ROLE** - All group members share the same assigned role for that project; if a member also belongs to a GLOBAL_ROLE-granted group, the SPECIFIC_ROLE grant decides their role
 
 :::note
-The project permissions described here are assigned **per project** on the **Groups** tab of **Administration > Projects > Edit**. The **Admin > Groups** page can also grant a group access on specific projects — see [Per-project access](./groups.md#per-project-access) — which materializes into the same group permission rows described above and resolves through the same precedence ladder. Separately, a group's **Mapped Access Tier** drives members' _global_ access level (see [Role mapping](./scim.md#role-mapping)) rather than any per-project role.
+The project permissions described here are assigned **per project** under **Groups** in the **Access** section of **Administration > Projects > Edit**. The **Admin > Groups** page can also grant a group access on specific projects — see [Per-project access](./groups.md#per-project-access) — which materializes into the same group permission rows described above and resolves through the same precedence ladder. Separately, a group's **Mapped Access Tier** drives members' _global_ access level (see [Role mapping](./scim.md#role-mapping)) rather than any per-project role.
 :::
 
 ### Use Cases
@@ -628,8 +628,8 @@ Logging out and back in refreshes browser state, but it does not clear this cach
 
 1. Create the project (or open an existing one from **Administration > Projects** and click **Edit**)
 2. Set **Default Project Access** to **No Access** — without this step, every user can still access the project
-3. On the **Users** tab, add team members with the appropriate role
-4. Or, on the **Groups** tab, give a dedicated group access
+3. Under **Users**, add team members with the appropriate role
+4. Or, under **Groups**, give a dedicated group access
 
 **Result**: Only the project creator, assigned users and groups, and administrators can access
 
