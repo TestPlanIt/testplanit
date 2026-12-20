@@ -26,6 +26,7 @@ import type {
   User,
 } from "~/zenstack/models";
 import { ColumnDef } from "@/components/tables/tableFeatures";
+import { actionsColumnSize } from "@/components/tables/tableStyles";
 import { SquarePen, Trash } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useMemo } from "react";
@@ -435,7 +436,7 @@ export const useColumns = (
         enableResizing: true,
         enableHiding: false,
         meta: { isPinned: "right" },
-        size: 80,
+        size: actionsColumnSize(2),
         cell: ({ row }) => (
           <div className="flex justify-end gap-1 bg-primary-foreground whitespace-nowrap">
             <Button

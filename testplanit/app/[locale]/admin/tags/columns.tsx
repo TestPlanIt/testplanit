@@ -9,6 +9,7 @@ import { SquarePen, Trash } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useMemo } from "react";
 import { CountsLoading } from "@/components/tables/CountsLoading";
+import { actionsColumnSize } from "@/components/tables/tableStyles";
 
 export interface ExtendedTags extends Tags {
   repositoryCases: { id: number }[];
@@ -165,7 +166,7 @@ export const useColumns = (
         enableSorting: false,
         enableHiding: false,
         meta: { isPinned: "right" },
-        size: 80,
+        size: actionsColumnSize(2),
         cell: ({ row }) => (
           <div className="flex justify-end gap-1 bg-primary-foreground whitespace-nowrap">
             <Button

@@ -9,6 +9,7 @@ import { UserNameCell } from "@/components/tables/UserNameCell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { RowSelectCheckbox } from "@/components/tables/RowSelectCheckbox";
+import { actionsColumnSize } from "@/components/tables/tableStyles";
 import { Checkbox } from "@/components/ui/checkbox";
 import { filesize } from "filesize";
 import { Copy, File, Info, Link2 } from "lucide-react";
@@ -388,7 +389,7 @@ export const useColumns = (
         enableResizing: false,
         enableHiding: false,
         meta: { isPinned: "right" },
-        size: 140,
+        size: actionsColumnSize(4),
         cell: ({ row }) => (
           <div className="flex justify-end gap-1 bg-primary-foreground whitespace-nowrap">
             <Button

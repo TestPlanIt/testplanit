@@ -9,6 +9,7 @@ import {
 } from "@/components/ui/tooltip";
 import type { Groups } from "~/zenstack/models";
 import { ColumnDef } from "@/components/tables/tableFeatures";
+import { actionsColumnSize } from "@/components/tables/tableStyles";
 import { SquarePen, Trash } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useMemo } from "react";
@@ -121,7 +122,7 @@ export const useColumns = (
         enableSorting: false,
         enableHiding: false,
         meta: { isPinned: "right" },
-        size: 80,
+        size: actionsColumnSize(2),
         cell: ({ row }) => {
           const isScimManaged = row.original.scimDisplayName !== null;
           const deleteButton = (

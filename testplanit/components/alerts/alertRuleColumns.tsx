@@ -16,6 +16,7 @@ import { ProjectNameCell } from "@/components/tables/ProjectNameCell";
 import { UserListDisplay } from "@/components/tables/UserListDisplay";
 import { UserNameCell } from "@/components/tables/UserNameCell";
 import type { ColumnDef } from "@/components/tables/tableFeatures";
+import { actionsColumnSize } from "@/components/tables/tableStyles";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -364,7 +365,7 @@ export function useAlertRuleColumns({
         enableResizing: true,
         enableHiding: false,
         meta: { isPinned: "right" },
-        size: 130,
+        size: actionsColumnSize(3, 36),
         cell: ({ row }) => {
           const rule = row.original;
           const manageable = ctx.manageable(rule);

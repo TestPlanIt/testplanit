@@ -197,7 +197,7 @@ export const useColumns = (
         enableResizing: true,
         enableSorting: false,
         enableHiding: false,
-        size: 120,
+        size: 130,
         meta: { isPinned: "right" },
         cell: ({ row }) => {
           const token = row.original;

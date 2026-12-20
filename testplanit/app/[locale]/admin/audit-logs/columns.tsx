@@ -12,6 +12,7 @@ import type { AuditLog } from "~/zenstack/models";
 import { useRecordKeyConfig } from "~/hooks/useRecordKeyConfig";
 import { parseRecordId, RECORD_TYPES, type RecordType } from "~/lib/recordKey";
 import { ColumnDef } from "@/components/tables/tableFeatures";
+import { actionsColumnSize } from "@/components/tables/tableStyles";
 import { Cog, Eye } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useMemo } from "react";
@@ -316,8 +317,8 @@ export const useColumns = (
         header: "",
         enableSorting: false,
         enableHiding: false,
-        size: 55,
-        minSize: 55,
+        size: actionsColumnSize(1),
+        minSize: actionsColumnSize(1),
         cell: ({ row }) => (
           <Button
             variant="ghost"
