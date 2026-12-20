@@ -1,3 +1,9 @@
+## [1.3.0-beta.64](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.63...v1.3.0-beta.64) (2026-12-20)
+
+### Bug Fixes
+
+* **runs:** put the Attach button of a completed run on its own line ([22d832a](https://github.com/TestPlanIt/testplanit/commit/22d832aa0a0c9c0941e401604acf727c79a96791))
+
 ## [1.3.0-beta.63](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.62...v1.3.0-beta.63) (2026-12-18)
 
 ### Bug Fixes
