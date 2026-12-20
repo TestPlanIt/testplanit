@@ -539,15 +539,16 @@ function TestRunFormControls({
                     onPendingChanges={onAttachmentPendingChanges}
                   />
                   {!isEditMode && liveAttachments.length === 0 && (
-                    <span className="text-sm text-muted-foreground">
+                    <p className="text-sm text-muted-foreground">
                       {t("common.access.none")}
-                    </span>
+                    </p>
                   )}
                   {canAddEvidence && onAttachEvidence && !evidenceOpen && (
                     <Button
                       type="button"
                       variant="outline"
                       size="sm"
+                      className="flex w-fit"
                       data-testid="completed-run-attach-open"
                       onClick={() => setEvidenceOpen(true)}
                     >
