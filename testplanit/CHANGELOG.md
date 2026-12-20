@@ -1,3 +1,14 @@
+## [1.3.0-beta.65](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.64...v1.3.0-beta.65) (2026-12-20)
+
+### Features
+
+* **projects:** edit a project with every section of the new project dialog ([4addb80](https://github.com/TestPlanIt/testplanit/commit/4addb8085edd1a1ba5035050be43e7c811609cc4))
+
+### Bug Fixes
+
+* **integrations:** draw tracker marks smaller inside their icon box ([dead785](https://github.com/TestPlanIt/testplanit/commit/dead7852d556666de59401d93379233fdb48fb9e))
+* **tables:** widen the Actions column where it clipped its buttons ([c73ce4b](https://github.com/TestPlanIt/testplanit/commit/c73ce4be1896081721a0d0718837cae492a65db7))
+
 ## [1.3.0-beta.64](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.63...v1.3.0-beta.64) (2026-12-20)
 
 ### Bug Fixes
