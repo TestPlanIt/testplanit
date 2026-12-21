@@ -63,6 +63,19 @@ const issueDetailsCache = new Map<number, ExternalIssueDetails>();
 // (300s) is authoritative; this only suppresses the redundant round-trips.
 const issueSyncAttempts = new Map<number, number>();
 const SYNC_ATTEMPT_THROTTLE_MS = 30_000;
+// The popover never grows past the room on the side it opened on: details
+// that arrive later scroll inside it instead of moving it to the other side.
+const ISSUE_POPOVER_CLASS =
+  "max-h-[calc(var(--radix-popover-content-available-height)_-_4px)] w-96 overflow-y-auto p-0";
+
+/** The labels a sync stored in an issue's `data`. */
+function storedIssueLabels(data: unknown): string[] {
+  const labels = (data as { labels?: unknown } | null | undefined)?.labels;
+  if (!Array.isArray(labels)) return [];
+  return labels.filter(
+    (label): label is string => typeof label === "string" && label.trim() !== ""
+  );
+}
 // Client mirror of the server's ?trigger=hover freshness window (300s in
 // SyncService.performIssueRefresh): when the row data already says the
 // issue was synced inside the window, skip the POST entirely instead of
@@ -94,7 +107,7 @@ export const IssuesDisplay: React.FC<IssueDisplayProps> = ({
   lastSyncedAt,
   size = "small",
   projectIds,
-  data: _data,
+  data,
   integrationProvider,
   integrationId,
   issueTypeName,
@@ -135,18 +148,18 @@ export const IssuesDisplay: React.FC<IssueDisplayProps> = ({
   );
 
   // Callers on hot paths (the run page's suite query reloads on every live
-  // wake-up) leave `description` unselected to keep their payload small.
-  // `undefined` means "not loaded" — fetch it once the popover opens. A
-  // loaded-but-empty description arrives as null and skips the fetch, and the
+  // wake-up) leave `description` and `data` unselected to keep their payload
+  // small. `undefined` means "not loaded" — fetch it once the popover opens. A
+  // loaded-but-empty value arrives as null and skips the fetch, and the
   // Jira branch skips it too: its popover fetches full details on open.
   const { data: lazyIssueDetails } = useClientQueries(
     schema
   ).issue.useFindUnique(
-    { where: { id }, select: { description: true } },
+    { where: { id }, select: { description: true, data: true } },
     {
       enabled:
         isOpen &&
-        description === undefined &&
+        (description === undefined || data === undefined) &&
         !!id &&
         !(integrationProvider?.toUpperCase() === "JIRA" && integrationId),
     }
@@ -198,6 +211,15 @@ export const IssuesDisplay: React.FC<IssueDisplayProps> = ({
   const hasTrackerDetails =
     ["JIRA", "GITHUB"].includes(integrationProvider?.toUpperCase() ?? "") &&
     !!integrationId;
+
+  // Where the tracker is asked, the labels the last sync stored show as soon
+  // as the popover opens; its answer replaces them and brings their colours.
+  const labels =
+    details?.labels ??
+    (hasTrackerDetails
+      ? storedIssueLabels(data ?? lazyIssueDetails?.data)
+      : []);
+
   useEffect(() => {
     if (isOpen && externalUrl && hasTrackerDetails && !details) {
       setIsLoading(true);
@@ -334,7 +356,7 @@ export const IssuesDisplay: React.FC<IssueDisplayProps> = ({
             <PopoverTrigger asChild>{badgeContent}</PopoverTrigger>
           )}
           <PopoverContent
-            className="w-96 p-0"
+            className={ISSUE_POPOVER_CLASS}
             align="start"
             onOpenAutoFocus={(e) => e.preventDefault()}
             onMouseEnter={() => {
@@ -525,7 +547,7 @@ export const IssuesDisplay: React.FC<IssueDisplayProps> = ({
             </a>
           </PopoverAnchor>
           <PopoverContent
-            className="w-96 p-0"
+            className={ISSUE_POPOVER_CLASS}
             align="start"
             onOpenAutoFocus={(e) => e.preventDefault()}
             onMouseEnter={() => {
@@ -617,7 +639,7 @@ export const IssuesDisplay: React.FC<IssueDisplayProps> = ({
                   </span>
                 </div>
               )}
-              {details && details.labels.length > 0 && (
+              {labels.length > 0 && (
                 <div className="flex flex-wrap items-center gap-1 text-sm">
                   <span className="text-muted-foreground text-xs">
                     {t(
@@ -625,13 +647,13 @@ export const IssuesDisplay: React.FC<IssueDisplayProps> = ({
                     )}
                     :
                   </span>
-                  {details.labels.map((label) => (
+                  {labels.map((label) => (
                     <Badge
                       key={label}
                       variant="outline"
                       className="text-xs"
                       style={trackerLabelStyle(
-                        details.labelColors?.[label],
+                        details?.labelColors?.[label],
                         darkTheme
                       )}
                     >

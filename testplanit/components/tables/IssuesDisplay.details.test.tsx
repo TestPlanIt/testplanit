@@ -183,6 +183,56 @@ describe("IssuesDisplay — tracker details popover", () => {
     expect(screen.queryByText(/boom/)).not.toBeInTheDocument();
   });
 
+  it("shows the labels the last sync stored before the tracker answers", async () => {
+    let answer: (response: unknown) => void = () => {};
+    mockFetch.mockImplementation((url: string) =>
+      String(url).includes("/issue-details")
+        ? new Promise((resolve) => {
+            answer = resolve;
+          })
+        : Promise.resolve({ ok: true, json: async () => ({}) })
+    );
+
+    render(
+      <IssuesDisplay
+        id={9}
+        name="#13"
+        externalUrl="https://github.com/acme/app/issues/13"
+        title="Export is empty"
+        description="Steps"
+        status="open"
+        integrationProvider="GITHUB"
+        integrationId={3}
+        projectIds={[1]}
+        lastSyncedAt={new Date()}
+        data={{ labels: ["bug", "P1"] }}
+      />
+    );
+    hover("#13: Export is empty");
+
+    expect(await screen.findByText("P1")).toBeInTheDocument();
+    expect(screen.getByText("bug")).toBeInTheDocument();
+    await waitFor(() => expect(detailsCalls()).toHaveLength(1));
+
+    answer({
+      ok: true,
+      json: async () => ({
+        ...githubDetails,
+        key: "#13",
+        url: "https://github.com/acme/app/issues/13",
+        labels: ["bug", "regression"],
+        labelColors: { regression: "#00ff00" },
+        milestone: null,
+      }),
+    });
+
+    expect(await screen.findByText("regression")).toHaveStyle({
+      borderColor: "rgb(0, 255, 0)",
+    });
+    expect(screen.getByText("bug")).toBeInTheDocument();
+    expect(screen.queryByText("P1")).not.toBeInTheDocument();
+  });
+
   it("renders a GitLab description's Markdown in the hover preview", async () => {
     render(
       <IssuesDisplay
@@ -213,6 +263,30 @@ describe("IssuesDisplay — tracker details popover", () => {
     expect(preview.textContent).not.toContain("**");
     expect(preview.textContent).not.toContain("##");
     expect(detailsCalls()).toEqual([]);
+  });
+
+  it("lists no stored labels for a tracker that is not asked for details", async () => {
+    render(
+      <IssuesDisplay
+        id={10}
+        name="acme/app#12"
+        externalUrl="https://gitlab.com/acme/app/-/issues/12"
+        title="Printing fails"
+        status="opened"
+        integrationProvider="GITLAB"
+        integrationId={7}
+        projectIds={[1]}
+        lastSyncedAt={new Date()}
+        data={{ labels: ["printer"] }}
+      />
+    );
+    hover("acme/app#12: Printing fails");
+
+    expect(
+      await screen.findByText("common.ui.issues.openInExternalSystem")
+    ).toBeInTheDocument();
+    expect(detailsCalls()).toHaveLength(0);
+    expect(screen.queryByText("printer")).not.toBeInTheDocument();
   });
 
   it("asks nothing of a plain URL link", () => {
