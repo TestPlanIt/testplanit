@@ -135,15 +135,21 @@ test.describe("Add Result - Save and Report Issue", () => {
       await expect(columns.getByRole("textbox").first()).toHaveValue(
         `${failedName}: ${caseName}`
       );
-      const description = await columns
-        .locator("textarea")
-        .first()
-        .inputValue();
-      expect(description).toContain(caseName);
-      expect(description).toContain(runName);
-      expect(description).toContain(
-        `/projects/runs/${projectId}/${runId}?selectedCase=${caseId}`
-      );
+      // GitHub shows formatting, so its description is written in the rich
+      // text editor.
+      const description = columns
+        .getByTestId("issue-description-editor")
+        .locator(".ProseMirror");
+      await expect(description).toContainText(caseName);
+      await expect(description).toContainText(runName);
+      await expect(
+        description
+          .locator(
+            `a[href*="/projects/runs/${projectId}/${runId}?selectedCase=${caseId}"]`
+          )
+          .first()
+      ).toBeVisible();
+      await expect(columns.locator("textarea")).toHaveCount(0);
     });
 
     await test.step("Cancelling keeps the saved result and creates no issue", async () => {

@@ -524,7 +524,10 @@ export function CreateIssueJiraForm({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto lg:max-w-6xl">
+      {/* A fixed height: the form fills most of the window once its fields
+          have loaded, so the dialog does not open small and then grow. The
+          second row takes what the header leaves. */}
+      <DialogContent className="max-h-[90vh] min-h-[90vh] max-w-2xl grid-rows-[auto_1fr] overflow-y-auto lg:max-w-6xl">
         <DialogHeader>
           <DialogTitle>{t("issues.createIssueInJira")}</DialogTitle>
           <DialogDescription>
@@ -533,7 +536,7 @@ export function CreateIssueJiraForm({
         </DialogHeader>
 
         {!selectedProjectKey && !projectsLoading && projects.length === 0 ? (
-          <Alert variant="destructive">
+          <Alert variant="destructive" className="self-start">
             <AlertCircle className="h-4 w-4" />
             <AlertTitle>{t("issues.integrationNotConfigured")}</AlertTitle>
             <AlertDescription>
@@ -541,7 +544,7 @@ export function CreateIssueJiraForm({
             </AlertDescription>
           </Alert>
         ) : error ? (
-          <Alert variant="destructive">
+          <Alert variant="destructive" className="self-start">
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         ) : projectsLoading ||
@@ -550,7 +553,7 @@ export function CreateIssueJiraForm({
           // Cover render gaps between the chained projects → issue-types → fields
           // effects so the spinner stays continuous until the form is ready.
           (projects.length > 0 && fields.length === 0) ? (
-          <div className="flex justify-center p-8">
+          <div className="flex items-center justify-center p-8">
             <Loader2 className="h-8 w-8 animate-spin" />
           </div>
         ) : (
@@ -561,7 +564,7 @@ export function CreateIssueJiraForm({
                 e.stopPropagation();
                 void form.handleSubmit(onSubmit)(e);
               }}
-              className="space-y-4"
+              className="flex flex-col space-y-4"
               autoComplete="off"
             >
               {/* Required fields and what the issue says on one side, the
@@ -650,7 +653,7 @@ export function CreateIssueJiraForm({
                 </div>
               </div>
 
-              <DialogFooter>
+              <DialogFooter sticky data-testid="create-jira-issue-footer">
                 <Button
                   type="button"
                   variant="outline"

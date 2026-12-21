@@ -80,7 +80,7 @@ Connect to Azure DevOps Boards for work item tracking.
 - Support for all work item types defined in your Azure DevOps process
 - Search work items by text or by exact ID (e.g., `42`)
 - Priority field supported (maps to work item priority)
-- Custom fields of the selected work item type are offered on the create form (text, rich text, number, date, boolean, and picklist fields)
+- Custom fields of the selected work item type are offered on the create form (text, rich text, number, date, boolean, and picklist fields). A rich text (HTML) field is written in the rich text editor and sent as HTML; a plain text field is a text box
 - Files added on the create form are uploaded to the created work item as attachments
 - Iterations (sprints) sync as sprint [Milestones](./projects/milestones.md)
 - Personal Access Token authentication
@@ -128,7 +128,7 @@ Connect to GitHub for issue tracking and repository integration.
 - Create GitHub issues from test failures
 - Link test cases to GitHub issues
 - Labels, assignees, a milestone and an issue type can be chosen on the create form; the issue types are those of the repository's owner, whether an organization or a personal account
-- The repository's issue templates and issue forms are offered on the create form. A template presets the start of the title and description and the labels, assignees and type it names; an issue form shows its fields (input, textarea, dropdown and checkboxes) and their answers become the issue body, with any description after them. A repository that turns blank issues off starts on its first template. A repository with no templates of its own uses those of its owner's `.github` repository
+- The repository's issue templates and issue forms are offered on the create form. A template presets the start of the title and description and the labels, assignees and type it names; an issue form shows its fields (input, textarea, dropdown and checkboxes) and their answers become the issue body, with any description after them. A template's body opens in the description editor with its formatting; its HTML comments (`<!-- ... -->`), which GitHub never shows in an issue, are left out. A repository that turns blank issues off starts on its first template. A repository with no templates of its own uses those of its owner's `.github` repository
 - Issue fields of the repository's owner are offered on the create form (text, number, date, single select, and multi select fields) and read back on every synced issue. The form shows the fields pinned to the chosen issue type, or to issues without a type when none is chosen; **Show more fields** adds the rest. GitHub reports the fields pinned to each issue type only to a token that can read the organization (the `read:org` scope on a classic token; an OAuth connection does not request it); without it, the form shows the fields pinned to issues without a type whichever type is chosen
 - The value of the **Priority** issue field is shown as the issue's priority
 - Search issues by text or by exact number format (e.g., `#42`)
@@ -201,7 +201,7 @@ Connect to OpenProject, cloud or self-hosted, for work package tracking. OpenPro
 - Create work packages directly from TestPlanIt, choosing the type and priority
 - Search work packages by text (subject) or by exact reference (e.g., `#42`, or `PROJ-42` on an instance that uses project-based identifiers)
 - Maps OpenProject **types** to issue types; statuses and priorities are discovered from your instance
-- Assignee, version, and the custom fields of the selected type and project are offered on the create form (text, long text, integer, float, date, boolean, list, user, and version fields) and read back on every synced work package
+- Assignee, version, and the custom fields of the selected type and project are offered on the create form (text, long text, integer, float, date, boolean, list, user, and version fields) and read back on every synced work package. A long text field is written in the rich text editor and sent as Markdown
 - Files added on the create form are uploaded to the created work package as attachments
 - Relations surfaced as linked issues
 - Images attached to a work package are offered as context for [AI test case generation](./llm-test-generation.md#images-as-generation-context)
@@ -781,8 +781,10 @@ Every user who has authorized the integration must re-authorize before the new s
    - The default issue type for the selected project is automatically applied
    - The form dynamically loads fields from the external system
    - Required fields are marked with asterisks
-   - Rich text descriptions are automatically converted to the target format
+   - On Azure DevOps, ClickUp, Gitea, GitHub, GitLab, Jira and OpenProject, write the description in the rich text editor. It is converted to the tracker's own format when the issue is created (see [Rich Text and Formatting](#rich-text-and-formatting)). MantisBT and Redmine take the description as plain text, sent as typed
    - On Azure DevOps, ClickUp, GitLab, Gitea, Redmine and MantisBT, add up to 10 files under **Attachments**. They are uploaded to the created issue. If a file cannot be attached, the issue is still created and a message names the file. The Jira form attaches the images and videos embedded in its description instead, and GitHub offers no way to attach files
+   - An image or video added in the description editor is uploaded to the created issue as an attachment and is not shown inside the description. The editor takes no images or videos on GitHub, and none while an issue form is selected
+   - OpenProject long text fields and Azure DevOps rich text (HTML) fields are also written in the rich text editor, without images or videos. Other long text fields, and the text answers of an issue form, are plain text boxes
 4. Submit to create the issue in the external system
 
 To record a failure and report it in one step, use [Save and Report Issue](./projects/test-case-execution.md#save-and-report-issue) in the **Add Result** dialog. It saves the result and opens the form filled in from it.
@@ -885,19 +887,25 @@ TestPlanIt preserves rich text formatting when creating external issues:
 
 **Supported Formatting:**
 
-- **Bold** and *italic* text
-- Bulleted and numbered lists
+- **Bold**, *italic* and ~~strikethrough~~ text
+- Bulleted and numbered lists, including nested lists
+- Task lists on the Markdown trackers: start a list item with `[ ]` or `[x]`
 - Headers and subheaders
+- Block quotes and horizontal rules
 - Code blocks and inline code
 - Tables (when supported by target system)
 - Links and mentions
+
+Underline and text colour have no Markdown equivalent. On the Markdown trackers the text is kept and that styling is dropped.
+
+Text typed in the editor is sent as text: a character that Markdown would read as formatting, such as `*` or `#` before a number, is escaped so that it appears in the tracker as typed. To format text, use the toolbar, or paste Markdown into the editor, which converts it.
 
 **Format Conversion:**
 
 TestPlanIt automatically converts between:
 
 - TipTap Editor JSON → Atlassian Document Format (Jira)
-- TipTap Editor JSON → Markdown (ClickUp, Gitea/Forgejo/Gogs, GitHub, GitLab, MantisBT, OpenProject, Redmine)
+- TipTap Editor JSON → Markdown (ClickUp, Gitea/Forgejo/Gogs, GitHub, GitLab, OpenProject; also MantisBT and Redmine for a description filled in from a test result and left unchanged)
 - TipTap Editor JSON → HTML (Azure DevOps)
 - User references → Account IDs
 - Dates → ISO 8601 format

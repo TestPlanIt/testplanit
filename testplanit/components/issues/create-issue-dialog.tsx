@@ -32,8 +32,17 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import TipTapEditor from "@/components/tiptap/TipTapEditor";
 import UploadAttachments from "@/components/UploadAttachments";
+import type { JSONContent } from "@tiptap/core";
+import { isTiptapEmpty } from "~/lib/tiptap/isTiptapEmpty";
 import { tiptapToMarkdown } from "~/lib/tiptap/tiptapToMarkdown";
+import {
+  markdownToDescriptionDoc,
+  richFieldDoc,
+  withTemplateBlocks,
+  writesRichDescription,
+} from "~/lib/integrations/issueDescriptionDoc";
 import {
   issueFormAttachmentPrefix,
   MAX_ISSUE_FORM_ATTACHMENTS,
@@ -46,6 +55,7 @@ import {
 } from "~/lib/integrations/adapters/IssueAdapter";
 import { isIntegrationAuthCompleteMessage } from "~/lib/integrations/oauthPopup";
 import { trackerLabelStyle } from "~/lib/integrations/trackerLabelStyle";
+import { cn } from "~/utils";
 import { isDarkTheme } from "~/utils/theme";
 import { TrackerLabelBadge } from "@/components/issues/TrackerLabelBadge";
 import { useTheme } from "next-themes";
@@ -70,6 +80,10 @@ import {
 } from "~/lib/integrations/issueTemplates";
 import { IssueTemplateForm } from "./issue-template-form";
 import {
+  DESCRIPTION_EDITOR_HEIGHT,
+  FIELD_EDITOR_HEIGHT,
+} from "./richTextFieldHeights";
+import {
   MultiChoiceField,
   pageOf,
   type ChoiceOption,
@@ -77,9 +91,10 @@ import {
 
 // INT-05: description accepts either a plain string (manual issue create
 // flow) or a TipTap doc (programmatic prefill from a failed iteration).
-// The form's RHF schema continues to use string — the doc shape is held
-// outside the form, serialized to markdown for the textarea preview, and
-// re-attached at submit time if the user did not edit.
+// A tracker that shows formatting gets the rich text editor, which holds the
+// description as a doc outside the form. The others get a text box: the
+// form's RHF schema uses a string, a doc is serialized to markdown to fill
+// the box, and it is re-attached at submit time if the user did not edit.
 const tiptapDocSchema = z.object({
   type: z.literal("doc"),
   content: z.array(z.unknown()),
@@ -197,10 +212,59 @@ interface CreateIssueDialogProps {
   trackerMilestone?: TrackerMilestoneRef;
 }
 
+/**
+ * The rich text editor of the description, or of a tracker field that shows
+ * formatting. It reads its content once, when it mounts, so a change made
+ * from outside it (a template, a reset) remounts it by `key`.
+ */
+function RichTextField({
+  initialDoc,
+  onChange,
+  projectId,
+  allowMedia,
+  label,
+  placeholder,
+  testId,
+  className,
+}: {
+  initialDoc: () => JSONContent;
+  onChange: (doc: JSONContent) => void;
+  projectId: number;
+  allowMedia: boolean;
+  label: string;
+  placeholder?: string;
+  testId: string;
+  /** The editor's height. */
+  className: string;
+}) {
+  const [content, setContent] = useState<JSONContent>(initialDoc);
+  return (
+    <div data-testid={testId}>
+      <TipTapEditor
+        content={content}
+        onUpdate={(next) => {
+          setContent(next as JSONContent);
+          onChange(next as JSONContent);
+        }}
+        readOnly={false}
+        className={className}
+        projectId={String(projectId)}
+        ariaLabel={label}
+        placeholder={placeholder}
+        allowMedia={allowMedia}
+      />
+    </div>
+  );
+}
+
 /** A tracker field shown with the title and description: one that must be
  *  filled in, or one that takes several lines of text. */
 function isLeftField(field: { input?: unknown; required?: unknown }): boolean {
-  return field.required === true || field.input === "textarea";
+  return (
+    field.required === true ||
+    field.input === "textarea" ||
+    field.input === "richtext"
+  );
 }
 
 function isTiptapDocValue(value: unknown): value is TiptapDocValue {
@@ -254,7 +318,11 @@ export function CreateIssueDialog({
   const [templateMissing, setTemplateMissing] = useState<string[]>([]);
   // What the chosen template put at the start of the title and description,
   // so another choice replaces it and keeps what the user wrote after it.
-  const appliedTemplateRef = useRef({ title: "", body: "" });
+  const appliedTemplateRef = useRef<{
+    title: string;
+    body: string;
+    blocks: JSONContent[];
+  }>({ title: "", body: "", blocks: [] });
   // The project a required template was already applied for.
   const autoTemplateKeyRef = useRef<string | null>(null);
   const [attachmentFiles, setAttachmentFiles] = useState<File[]>([]);
@@ -285,6 +353,24 @@ export function CreateIssueDialog({
   const originalDocRef = useRef<TiptapDocValue | null>(
     isInitialDescriptionDoc ? (initialDescription as TiptapDocValue) : null
   );
+
+  // What the rich text editor starts from and, once the user types, holds.
+  const initialDescriptionDoc = useMemo<JSONContent>(
+    () =>
+      isInitialDescriptionDoc
+        ? (initialDescription as JSONContent)
+        : markdownToDescriptionDoc(
+            typeof initialDescription === "string" ? initialDescription : ""
+          ),
+    [initialDescription, isInitialDescriptionDoc]
+  );
+  const descriptionDocRef = useRef<JSONContent>(initialDescriptionDoc);
+  const [descriptionEditorKey, setDescriptionEditorKey] = useState(0);
+  const readDescriptionDoc = useCallback(() => descriptionDocRef.current, []);
+  const replaceDescriptionDoc = useCallback((doc: JSONContent) => {
+    descriptionDocRef.current = doc;
+    setDescriptionEditorKey((key) => key + 1);
+  }, []);
 
   const form = useForm<CreateIssueFormValues>({
     resolver: standardSchemaResolver(createIssueSchema) as any,
@@ -416,6 +502,19 @@ export function CreateIssueDialog({
   const darkTheme = isDarkTheme(resolvedTheme);
   const offersMetadata = useIntegration && METADATA_PROVIDERS.has(provider);
   const offersAttachments = useIntegration && takesIssueAttachments(provider);
+  const richDescription = useIntegration && writesRichDescription(provider);
+
+  // The project's tracker is known a moment after the form opens. Text typed
+  // into the plain box before then moves into the editor.
+  const richDescriptionSeededRef = useRef(false);
+  useEffect(() => {
+    if (!richDescription || richDescriptionSeededRef.current) return;
+    richDescriptionSeededRef.current = true;
+    const typed = form.getValues("description") ?? "";
+    if (typed !== initialMarkdownPreview) {
+      replaceDescriptionDoc(markdownToDescriptionDoc(typed));
+    }
+  }, [richDescription, form, initialMarkdownPreview, replaceDescriptionDoc]);
   const requiresDescription =
     useIntegration && DESCRIPTION_REQUIRED_PROVIDERS.has(provider);
   const sendsPriority = !PRIORITY_LESS_PROVIDERS.has(provider);
@@ -529,17 +628,27 @@ export function CreateIssueDialog({
         ownTitle.startsWith(title) ? ownTitle : title + ownTitle
       );
 
-      const ownText = withoutPrefix(
-        form.getValues("description") ?? "",
-        applied.body
-      );
       const body = (template?.body ?? "").replace(/\n+$/, "");
-      const bodyPrefix = body && ownText ? `${body}\n\n` : body;
-      form.setValue(
-        "description",
-        body && ownText.startsWith(body) ? ownText : bodyPrefix + ownText
-      );
-      appliedTemplateRef.current = { title, body: bodyPrefix };
+      if (richDescription) {
+        const blocks = body
+          ? (markdownToDescriptionDoc(body).content ?? [])
+          : [];
+        replaceDescriptionDoc(
+          withTemplateBlocks(descriptionDocRef.current, applied.blocks, blocks)
+        );
+        appliedTemplateRef.current = { title, body: "", blocks };
+      } else {
+        const ownText = withoutPrefix(
+          form.getValues("description") ?? "",
+          applied.body
+        );
+        const bodyPrefix = body && ownText ? `${body}\n\n` : body;
+        form.setValue(
+          "description",
+          body && ownText.startsWith(body) ? ownText : bodyPrefix + ownText
+        );
+        appliedTemplateRef.current = { title, body: bodyPrefix, blocks: [] };
+      }
 
       if (template) {
         const lower = (names: string[]) =>
@@ -569,7 +678,13 @@ export function CreateIssueDialog({
       );
       setTemplateMissing([]);
     },
-    [form, trackerMetadata, maxAssignees]
+    [
+      form,
+      trackerMetadata,
+      maxAssignees,
+      richDescription,
+      replaceDescriptionDoc,
+    ]
   );
 
   // A project that turns blank issues off starts on its first template.
@@ -1013,7 +1128,20 @@ export function CreateIssueDialog({
         // Use existing external integration logic for other providers (JIRA, GitHub, etc.)
         const endpoint = `/api/integrations/${activeIntegration.integrationId}/create-issue`;
 
-        if (requiresDescription && !(values.description ?? "").trim()) {
+        // The rich text editor's doc goes to the tracker as it is and the
+        // adapter converts it to the tracker's format.
+        const richDoc = richDescription ? descriptionDocRef.current : null;
+        const hasRichText = !!richDoc && !isTiptapEmpty(richDoc);
+        const descriptionText = richDoc
+          ? hasRichText
+            ? tiptapToMarkdown(richDoc)
+            : ""
+          : (values.description ?? "");
+
+        if (
+          requiresDescription &&
+          (richDoc ? !hasRichText : !descriptionText.trim())
+        ) {
           form.setError("description", {
             message: t("common.errors.fieldRequired"),
           });
@@ -1023,7 +1151,7 @@ export function CreateIssueDialog({
         // INT-05: if the dialog was opened with a TipTap doc and the user
         // did NOT edit the textarea (its current value still equals the
         // markdown preview produced from that doc), send the ORIGINAL doc
-        // so Jira/ADO can render their native rich formats. If the user
+        // so the adapter converts what the result built. If the user
         // edited, send the edited string (their changes win).
         // An issue form's answers are the body; what the description box
         // holds follows them.
@@ -1045,13 +1173,15 @@ export function CreateIssueDialog({
 
         const submittedDescription: any =
           formBody !== null
-            ? [formBody, (values.description ?? "").trim()]
-                .filter(Boolean)
-                .join("\n\n")
-            : originalDocRef.current &&
-                values.description === initialMarkdownPreview
-              ? originalDocRef.current
-              : values.description;
+            ? [formBody, descriptionText.trim()].filter(Boolean).join("\n\n")
+            : richDoc
+              ? hasRichText
+                ? richDoc
+                : ""
+              : originalDocRef.current &&
+                  values.description === initialMarkdownPreview
+                ? originalDocRef.current
+                : values.description;
 
         const payload: any = {
           projectId: projectId.toString(),
@@ -1231,6 +1361,8 @@ export function CreateIssueDialog({
       onIssueCreated?.(issue);
       onOpenChange(false);
       form.reset();
+      replaceDescriptionDoc(initialDescriptionDoc);
+      appliedTemplateRef.current = { title: "", body: "", blocks: [] };
       setCustomFieldValues({});
     } catch (error: any) {
       toast.error(t("common.errors.error"), {
@@ -1293,6 +1425,36 @@ export function CreateIssueDialog({
               [field.key]: e.target.value,
             }))
           }
+        />
+      );
+    } else if (field.input === "richtext") {
+      // The value is the editor's doc, which the adapter converts to the
+      // tracker's format. Nothing typed counts as no value.
+      return (
+        <RichTextField
+          testId={`tracker-field-editor-${field.key}`}
+          className={FIELD_EDITOR_HEIGHT}
+          initialDoc={() => richFieldDoc(customFieldValues[field.key])}
+          onChange={(doc) =>
+            setCustomFieldValues((prev) => {
+              const current = prev[field.key];
+              // The editor reports its content once it has loaded it. A
+              // default nobody changed stays the text the tracker gave.
+              if (
+                typeof current === "string" &&
+                tiptapToMarkdown(richFieldDoc(current)) ===
+                  tiptapToMarkdown(doc)
+              ) {
+                return prev;
+              }
+              const empty = isTiptapEmpty(doc);
+              if (empty && !hasFieldValue(current)) return prev;
+              return { ...prev, [field.key]: empty ? "" : doc };
+            })
+          }
+          projectId={projectId}
+          allowMedia={false}
+          label={field.name}
         />
       );
     } else if (field.input === "textarea") {
@@ -1393,7 +1555,16 @@ export function CreateIssueDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[600px] lg:max-w-6xl">
+      {/* With a tracker the form fills most of the window once the tracker's
+          fields have loaded, so the dialog keeps one height and does not
+          open small and then grow; the second row takes what the header
+          leaves. An issue kept in TestPlanIt has a short form. */}
+      <DialogContent
+        className={cn(
+          "sm:max-w-[600px] lg:max-w-6xl",
+          useIntegration && "min-h-[90vh] grid-rows-[auto_1fr]"
+        )}
+      >
         <DialogHeader>
           <DialogTitle>{t("issues.createIssue")}</DialogTitle>
           <DialogDescription>
@@ -1418,7 +1589,7 @@ export function CreateIssueDialog({
               e.stopPropagation();
               void form.handleSubmit(onSubmit as any)(e);
             }}
-            className="space-y-4"
+            className="flex flex-col space-y-4"
           >
             {/* Removed integration status display - was causing rendering issues */}
 
@@ -1524,7 +1695,29 @@ export function CreateIssueDialog({
                         </p>
                       )}
                       <FormControl>
-                        <Textarea {...field} rows={12} />
+                        {richDescription ? (
+                          <RichTextField
+                            key={descriptionEditorKey}
+                            testId="issue-description-editor"
+                            className={DESCRIPTION_EDITOR_HEIGHT}
+                            initialDoc={readDescriptionDoc}
+                            onChange={(doc) => {
+                              descriptionDocRef.current = doc;
+                              form.clearErrors("description");
+                            }}
+                            projectId={projectId}
+                            // A file in the editor reaches the tracker as an
+                            // attachment, which needs the doc itself to be
+                            // sent: an issue form sends its answers as text.
+                            allowMedia={
+                              offersAttachments && !selectedTemplate?.form
+                            }
+                            label={t("common.fields.description")}
+                            placeholder={t("issues.enterDescription")}
+                          />
+                        ) : (
+                          <Textarea {...field} rows={12} />
+                        )}
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -1956,7 +2149,7 @@ export function CreateIssueDialog({
               </div>
             </div>
 
-            <DialogFooter>
+            <DialogFooter sticky data-testid="create-issue-footer">
               <Button
                 type="button"
                 variant="outline"

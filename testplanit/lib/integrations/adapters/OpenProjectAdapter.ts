@@ -1368,7 +1368,8 @@ export class OpenProjectAdapter extends BaseAdapter {
           ...base,
           hasDefaultValue: text !== "",
           schema: { type: "string" },
-          input: "textarea",
+          // Formatted text, which OpenProject shows as Markdown.
+          input: "richtext",
           ...(text !== "" ? { defaultValue: text } : {}),
         };
       }
@@ -1491,7 +1492,8 @@ export class OpenProjectAdapter extends BaseAdapter {
         body[key] = first === true || first === "true" || first === "1";
         return;
       case "Formattable":
-        body[key] = { raw: String(first) };
+        // A doc from the rich text editor becomes Markdown.
+        body[key] = { raw: renderOpenProjectDescription(first) };
         return;
       default:
         body[key] =

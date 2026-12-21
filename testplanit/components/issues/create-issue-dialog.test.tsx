@@ -113,6 +113,34 @@ vi.mock("@/components/ui/textarea", () => ({
   Textarea: (props: any) => <textarea {...props} />,
 }));
 
+// The rich text editor, reduced to a text box: it shows the document it was
+// given as Markdown and reports what is typed as one paragraph.
+vi.mock("@/components/tiptap/TipTapEditor", async () => {
+  const { tiptapToMarkdown } = await import("~/lib/tiptap/tiptapToMarkdown");
+  return {
+    default: ({ content, onUpdate, allowMedia }: any) => (
+      <textarea
+        data-testid="description-editor"
+        data-allow-media={String(allowMedia)}
+        defaultValue={tiptapToMarkdown(content)}
+        onChange={(event) =>
+          onUpdate({
+            type: "doc",
+            content: event.target.value
+              ? [
+                  {
+                    type: "paragraph",
+                    content: [{ type: "text", text: event.target.value }],
+                  },
+                ]
+              : [],
+          })
+        }
+      />
+    ),
+  };
+});
+
 vi.mock("@/components/ui/label", () => ({
   Label: ({ children, ...rest }: any) => <label {...rest}>{children}</label>,
 }));
@@ -177,7 +205,12 @@ vi.mock("@hookform/resolvers/standard-schema", () => ({
   standardSchemaResolver: () => async (values: any) => ({ values, errors: {} }),
 }));
 
+import { tiptapToMarkdown } from "~/lib/tiptap/tiptapToMarkdown";
 import { CreateIssueDialog } from "./create-issue-dialog";
+
+/** A sent description as Markdown, whether it went as a document or text. */
+const markdownOf = (description: unknown) =>
+  typeof description === "string" ? description : tiptapToMarkdown(description);
 
 const defaultProps = {
   open: true,
@@ -1168,11 +1201,14 @@ describe("CreateIssueDialog", () => {
         });
         expect(createBody).toMatchObject({
           title: "[Bug]: Login fails",
-          description: "## What happened\n\nSeen in run 12",
+          description: { type: "doc" },
           labels: ["bug"],
           assigneeIds: ["alice"],
           issueType: "Bug",
         });
+        expect(markdownOf(createBody?.description)).toBe(
+          "## What happened\n\nSeen in run 12"
+        );
       });
 
       it("swaps one template's title and body for another's and keeps what was written", async () => {
@@ -1199,10 +1235,8 @@ describe("CreateIssueDialog", () => {
         await waitFor(() => {
           expect(createBody).toBeDefined();
         });
-        expect(createBody).toMatchObject({
-          title: "Login fails",
-          description: "Seen in run 12",
-        });
+        expect(createBody).toMatchObject({ title: "Login fails" });
+        expect(markdownOf(createBody?.description)).toBe("Seen in run 12");
       });
 
       it("renders an issue form's fields and sends its answers as the body", async () => {
@@ -1279,9 +1313,9 @@ describe("CreateIssueDialog", () => {
         });
         expect(createBody).toMatchObject({
           title: "[Bug]: ",
-          description: "## What happened",
           issueType: "Bug",
         });
+        expect(markdownOf(createBody?.description)).toBe("## What happened");
       });
     });
 
@@ -1621,6 +1655,7 @@ describe("CreateIssueDialog", () => {
       { key: "customField1", name: "Browser", schema: { type: "string" } },
     ];
 
+    let extraFields: any[];
     let requests: string[];
     let createBody: Record<string, any> | undefined;
 
@@ -1656,12 +1691,17 @@ describe("CreateIssueDialog", () => {
       });
       mockUseFindManyIntegrationProject.mockReturnValue({ data: [] });
 
+      extraFields = [];
       requests = [];
       createBody = undefined;
       global.fetch = vi.fn(async (url: string, init?: RequestInit) => {
         requests.push(url);
         if (url.includes("/issue-type-fields")) {
-          return { ok: true, status: 200, json: async () => ({ fields }) };
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({ fields: [...fields, ...extraFields] }),
+          };
         }
         if (url.includes("/create-issue")) {
           createBody = JSON.parse(String(init?.body));
@@ -1680,6 +1720,132 @@ describe("CreateIssueDialog", () => {
         }
         return { ok: true, status: 200, json: async () => ({}) };
       }) as any;
+    });
+
+    it("writes a formatted tracker field in the rich text editor and sends what was written as a document", async () => {
+      extraFields = [
+        {
+          key: "customField8",
+          name: "Acceptance",
+          schema: { type: "string" },
+          input: "richtext",
+          defaultValue: "Given a **cart**",
+        },
+        {
+          key: "customField9",
+          name: "Notes",
+          schema: { type: "string" },
+          input: "richtext",
+        },
+      ];
+      render(<CreateIssueDialog {...defaultProps} />);
+
+      const editorOf = async (key: string) =>
+        (
+          await screen.findByTestId(`tracker-field-editor-${key}`)
+        ).querySelector(
+          '[data-testid="description-editor"]'
+        ) as HTMLTextAreaElement;
+
+      // The tracker's default opens in the editor with its formatting, and
+      // the field takes no images.
+      const acceptance = await editorOf("customField8");
+      expect(acceptance.value).toBe("Given a **cart**");
+      expect(acceptance.dataset.allowMedia).toBe("false");
+      // A formatted field sits with the description, as long text does.
+      const [content] = Array.from(
+        screen.getByTestId("create-issue-columns").children
+      ) as HTMLElement[];
+      expect(content.contains(acceptance)).toBe(true);
+
+      fireEvent.change(await editorOf("customField9"), {
+        target: { value: "Seen on staging" },
+      });
+      fireEvent.change(screen.getAllByRole("textbox")[0], {
+        target: { value: "Checkout fails" },
+      });
+      const form = document.querySelector("form");
+      if (form) {
+        fireEvent.submit(form);
+      }
+
+      await waitFor(() => {
+        expect(createBody).toBeDefined();
+      });
+      // A default left alone goes back as the text the tracker gave.
+      expect(createBody?.customFields.customField8).toBe("Given a **cart**");
+      expect(createBody?.customFields.customField9).toEqual({
+        type: "doc",
+        content: [
+          {
+            type: "paragraph",
+            content: [{ type: "text", text: "Seen on staging" }],
+          },
+        ],
+      });
+    });
+
+    it("keeps a tracker's default as its own text when the editor only reports it back", async () => {
+      extraFields = [
+        {
+          key: "customField8",
+          name: "Acceptance",
+          schema: { type: "string" },
+          input: "richtext",
+          defaultValue: "Given a cart",
+        },
+      ];
+      render(<CreateIssueDialog {...defaultProps} />);
+
+      // The editor reports its content when it has loaded it.
+      fireEvent.change(
+        (
+          await screen.findByTestId("tracker-field-editor-customField8")
+        ).querySelector('[data-testid="description-editor"]') as HTMLElement,
+        { target: { value: "Given a cart" } }
+      );
+      fireEvent.change(screen.getAllByRole("textbox")[0], {
+        target: { value: "Checkout fails" },
+      });
+      const form = document.querySelector("form");
+      if (form) {
+        fireEvent.submit(form);
+      }
+
+      await waitFor(() => {
+        expect(createBody).toBeDefined();
+      });
+      expect(createBody?.customFields.customField8).toBe("Given a cart");
+    });
+
+    it("counts a formatted field emptied again as having no value", async () => {
+      extraFields = [
+        {
+          key: "customField9",
+          name: "Notes",
+          schema: { type: "string" },
+          input: "richtext",
+        },
+      ];
+      render(<CreateIssueDialog {...defaultProps} />);
+
+      const editor = (
+        await screen.findByTestId("tracker-field-editor-customField9")
+      ).querySelector('[data-testid="description-editor"]') as HTMLElement;
+      fireEvent.change(editor, { target: { value: "Seen on staging" } });
+      fireEvent.change(editor, { target: { value: "" } });
+      fireEvent.change(screen.getAllByRole("textbox")[0], {
+        target: { value: "Checkout fails" },
+      });
+      const form = document.querySelector("form");
+      if (form) {
+        fireEvent.submit(form);
+      }
+
+      await waitFor(() => {
+        expect(createBody).toBeDefined();
+      });
+      expect(createBody?.customFields.customField9).toBe("");
     });
 
     it("sends OpenProject's own priority as a tracker field and no generic priority", async () => {
@@ -1891,6 +2057,206 @@ describe("CreateIssueDialog", () => {
       render(<CreateIssueDialog {...defaultProps} />);
 
       expect(screen.queryByTestId("issue-attachments-field")).toBeNull();
+    });
+
+    describe("description editor", () => {
+      const resultDoc = {
+        type: "doc" as const,
+        content: [
+          {
+            type: "heading",
+            attrs: { level: 2 },
+            content: [{ type: "text", text: "Login fails" }],
+          },
+          {
+            type: "paragraph",
+            content: [
+              { type: "text", text: "Seen in " },
+              { type: "text", text: "run 12", marks: [{ type: "bold" }] },
+            ],
+          },
+        ],
+      };
+
+      it.each([
+        "GITHUB",
+        "GITLAB",
+        "GITEA",
+        "CLICKUP",
+        "OPENPROJECT",
+        "AZURE_DEVOPS",
+      ])(
+        "writes a %s description in the rich text editor",
+        async (provider) => {
+          useTracker(provider);
+          render(<CreateIssueDialog {...defaultProps} />);
+
+          expect(await screen.findByTestId("description-editor")).toBeTruthy();
+          expect(
+            screen
+              .getByTestId("issue-description-editor")
+              .querySelector("textarea:not([data-testid])")
+          ).toBeNull();
+        }
+      );
+
+      it.each(["MANTISBT", "REDMINE", "SIMPLE_URL"])(
+        "keeps the plain text box on %s, which stores text as typed",
+        async (provider) => {
+          useTracker(provider);
+          render(<CreateIssueDialog {...defaultProps} />);
+
+          await screen.findByRole("dialog");
+          expect(screen.queryByTestId("description-editor")).toBeNull();
+          expect(document.querySelector("form textarea")).not.toBeNull();
+        }
+      );
+
+      it("keeps the plain text box on an issue kept in TestPlanIt", () => {
+        render(<CreateIssueDialog {...defaultProps} />);
+
+        expect(screen.queryByTestId("description-editor")).toBeNull();
+        expect(document.querySelector("form textarea")).not.toBeNull();
+      });
+
+      it("opens the editor on the description a test result built and sends it as a document", async () => {
+        useTracker("GITLAB");
+        render(
+          <CreateIssueDialog
+            {...defaultProps}
+            defaultValues={{ title: "Login fails", description: resultDoc }}
+          />
+        );
+
+        const editor = (await screen.findByTestId(
+          "description-editor"
+        )) as HTMLTextAreaElement;
+        expect(editor.value).toBe("## Login fails\n\nSeen in **run 12**");
+        submit();
+
+        await waitFor(() => {
+          expect(createBody).toBeDefined();
+        });
+        expect(createBody?.description).toEqual(resultDoc);
+      });
+
+      it("sends what was written in the editor as a document", async () => {
+        useTracker("AZURE_DEVOPS");
+        render(
+          <CreateIssueDialog
+            {...defaultProps}
+            defaultValues={{ title: "Login fails" }}
+          />
+        );
+
+        fireEvent.change(await screen.findByTestId("description-editor"), {
+          target: { value: "Fails after the update" },
+        });
+        submit();
+
+        await waitFor(() => {
+          expect(createBody).toBeDefined();
+        });
+        expect(createBody?.description).toEqual({
+          type: "doc",
+          content: [
+            {
+              type: "paragraph",
+              content: [{ type: "text", text: "Fails after the update" }],
+            },
+          ],
+        });
+      });
+
+      it("sends an empty description as empty text", async () => {
+        useTracker("GITHUB");
+        render(
+          <CreateIssueDialog
+            {...defaultProps}
+            defaultValues={{ title: "Login fails" }}
+          />
+        );
+
+        await screen.findByTestId("description-editor");
+        submit();
+
+        await waitFor(() => {
+          expect(createBody).toBeDefined();
+        });
+        expect(createBody?.description).toBe("");
+      });
+
+      it("opens the editor on a description given as Markdown text", async () => {
+        useTracker("GITHUB");
+        render(
+          <CreateIssueDialog
+            {...defaultProps}
+            defaultValues={{
+              title: "Login fails",
+              description: "Steps:\n\n- [ ] open the page\n- sign in",
+            }}
+          />
+        );
+
+        const editor = (await screen.findByTestId(
+          "description-editor"
+        )) as HTMLTextAreaElement;
+        expect(editor.value).toBe("Steps:\n\n- [ ] open the page\n- sign in");
+      });
+
+      it("takes images in the editor only where the tracker takes files", async () => {
+        useTracker("GITHUB");
+        const { unmount } = render(<CreateIssueDialog {...defaultProps} />);
+        expect(
+          (await screen.findByTestId("description-editor")).dataset.allowMedia
+        ).toBe("false");
+        unmount();
+
+        useTracker("GITLAB");
+        render(<CreateIssueDialog {...defaultProps} />);
+        expect(
+          (await screen.findByTestId("description-editor")).dataset.allowMedia
+        ).toBe("true");
+      });
+
+      it("empties the editor after the issue is created", async () => {
+        useTracker("GITHUB");
+        const { rerender } = render(
+          <CreateIssueDialog
+            {...defaultProps}
+            defaultValues={{ title: "Login fails" }}
+          />
+        );
+
+        fireEvent.change(await screen.findByTestId("description-editor"), {
+          target: { value: "Fails after the update" },
+        });
+        submit();
+        await waitFor(() => {
+          expect(createBody).toBeDefined();
+        });
+
+        rerender(
+          <CreateIssueDialog
+            {...defaultProps}
+            open={false}
+            defaultValues={{ title: "Login fails" }}
+          />
+        );
+        rerender(
+          <CreateIssueDialog
+            {...defaultProps}
+            defaultValues={{ title: "Login fails" }}
+          />
+        );
+        expect(
+          (
+            (await screen.findByTestId(
+              "description-editor"
+            )) as HTMLTextAreaElement
+          ).value
+        ).toBe("");
+      });
     });
   });
 });

@@ -229,11 +229,85 @@ describe("AzureDevOpsAdapter", () => {
       const createCall = mockFetch.mock.calls[1];
       const body = JSON.parse(createCall[1].body);
 
-      // Should extract text from TipTap
       const descriptionField = body.find(
         (f: any) => f.path === "/fields/System.Description"
       );
-      expect(descriptionField.value).toContain("TipTap content");
+      expect(descriptionField.value).toBe("<p>TipTap content</p>");
+    });
+
+    it("sends a rich description as HTML, with its formatting and without its images", async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve(mockWorkItem),
+      });
+
+      await adapter.createIssue({
+        title: "Test",
+        description: {
+          type: "doc",
+          content: [
+            {
+              type: "heading",
+              attrs: { level: 2 },
+              content: [{ type: "text", text: "Steps" }],
+            },
+            {
+              type: "bulletList",
+              content: [
+                {
+                  type: "listItem",
+                  content: [
+                    {
+                      type: "paragraph",
+                      content: [
+                        {
+                          type: "text",
+                          text: "Open <Settings>",
+                          marks: [{ type: "bold" }],
+                        },
+                      ],
+                    },
+                  ],
+                },
+              ],
+            },
+            { type: "image", attrs: { src: "/api/storage/shot.png" } },
+            {
+              type: "codeBlock",
+              content: [{ type: "text", text: "if (a < b) {}" }],
+            },
+          ],
+        } as any,
+        projectId: "TestProject",
+      });
+
+      const body = JSON.parse(mockFetch.mock.calls[1][1].body);
+      const descriptionField = body.find(
+        (f: any) => f.path === "/fields/System.Description"
+      );
+      expect(descriptionField.value).toBe(
+        "<h2>Steps</h2>" +
+          "<ul><li><p><strong>Open &lt;Settings&gt;</strong></p></li></ul>" +
+          "<pre><code>if (a &lt; b) {}</code></pre>"
+      );
+    });
+
+    it("sends no description for an empty document", async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve(mockWorkItem),
+      });
+
+      await adapter.createIssue({
+        title: "Test",
+        description: { type: "doc", content: [] } as any,
+        projectId: "TestProject",
+      });
+
+      const body = JSON.parse(mockFetch.mock.calls[1][1].body);
+      expect(
+        body.find((f: any) => f.path === "/fields/System.Description")
+      ).toBeUndefined();
     });
 
     it("should create work item with priority", async () => {
@@ -343,6 +417,7 @@ describe("AzureDevOpsAdapter", () => {
               { referenceName: "Custom.Retries", type: "integer" },
               { referenceName: "Custom.FoundOn", type: "dateTime" },
               { referenceName: "Custom.Build", type: "string" },
+              { referenceName: "Custom.Notes", type: "html" },
             ],
           }),
       });
@@ -360,6 +435,19 @@ describe("AzureDevOpsAdapter", () => {
           "Custom.FoundOn": "2026-11-23",
           "Custom.Build": "2026.11",
           "Custom.Empty": "",
+          // What the rich text editor of an HTML field holds.
+          "Custom.Notes": {
+            type: "doc",
+            content: [
+              {
+                type: "paragraph",
+                content: [
+                  { type: "text", text: "Fails on " },
+                  { type: "text", text: "a < b", marks: [{ type: "bold" }] },
+                ],
+              },
+            ],
+          },
         },
       });
 
@@ -374,6 +462,7 @@ describe("AzureDevOpsAdapter", () => {
         "/fields/Custom.Retries": 3,
         "/fields/Custom.FoundOn": "2026-11-23T12:00:00Z",
         "/fields/Custom.Build": "2026.11",
+        "/fields/Custom.Notes": "<p>Fails on <strong>a &lt; b</strong></p>",
       });
     });
 
@@ -1872,6 +1961,7 @@ describe("AzureDevOpsAdapter", () => {
           { referenceName: "Custom.Retries", name: "Retries", defaultValue: 2 },
           { referenceName: "Custom.FoundOn", name: "Found on" },
           { referenceName: "Custom.Notes", name: "Notes" },
+          { referenceName: "Custom.Log", name: "Log" },
           { referenceName: "Custom.Area", name: "Area" },
         ],
         [
@@ -1881,6 +1971,7 @@ describe("AzureDevOpsAdapter", () => {
           { referenceName: "Custom.Retries", type: "integer" },
           { referenceName: "Custom.FoundOn", type: "dateTime" },
           { referenceName: "Custom.Notes", type: "html" },
+          { referenceName: "Custom.Log", type: "plainText" },
           { referenceName: "Custom.Area", type: "treePath" },
         ]
       );
@@ -1901,6 +1992,7 @@ describe("AzureDevOpsAdapter", () => {
         "Custom.Retries",
         "Custom.FoundOn",
         "Custom.Notes",
+        "Custom.Log",
       ]);
       const byKey = Object.fromEntries(fields.map((f) => [f.key, f]));
       expect(byKey["Custom.Build"]).toMatchObject({
@@ -1922,7 +2014,10 @@ describe("AzureDevOpsAdapter", () => {
         defaultValue: 2,
       });
       expect(byKey["Custom.FoundOn"].input).toBe("date");
-      expect(byKey["Custom.Notes"].input).toBe("textarea");
+      // An HTML field shows formatting, so the form writes it in the rich
+      // text editor; a plain text field stays a text box.
+      expect(byKey["Custom.Notes"].input).toBe("richtext");
+      expect(byKey["Custom.Log"].input).toBe("textarea");
     });
 
     it("returns no fields when the work item type cannot be read", async () => {

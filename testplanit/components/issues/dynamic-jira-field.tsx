@@ -30,6 +30,10 @@ import MultiSelect from "react-select";
 import { getCustomStyles } from "~/styles/multiSelectStyles";
 import { apiFetch } from "~/lib/basePath";
 import { isJiraSprintField, isJiraTeamField } from "./jira-field-types";
+import {
+  FIELD_EDITOR_HEIGHT,
+  JIRA_DESCRIPTION_EDITOR_HEIGHT,
+} from "./richTextFieldHeights";
 
 interface JiraField {
   key: string;
@@ -103,7 +107,11 @@ function DescriptionField({
             formField.onChange(content);
           }}
           readOnly={false}
-          className={field.key === "description" ? "h-[320px]" : undefined}
+          className={
+            field.key === "description"
+              ? JIRA_DESCRIPTION_EDITOR_HEIGHT
+              : FIELD_EDITOR_HEIGHT
+          }
           projectId="jira-temp"
           placeholder={t("issues.enterDescription")}
         />

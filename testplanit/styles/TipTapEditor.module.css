@@ -36,6 +36,17 @@
   display: inline;
 }
 
+/*
+ * An empty item holds only the line break ProseMirror keeps the caret on.
+ * Inside an inline paragraph that break adds a second line, so an empty item
+ * stood twice as tall as one with text.
+ */
+.editorContent
+  li
+  > p:first-child:has(> br:global(.ProseMirror-trailingBreak):only-child) {
+  display: block;
+}
+
 .editorContent strong {
   font-weight: 800;
 }

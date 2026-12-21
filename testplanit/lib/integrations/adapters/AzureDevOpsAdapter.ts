@@ -11,6 +11,33 @@ import {
   LinkedIssueRef,
   UpdateIssueData,
 } from "./IssueAdapter";
+import { withoutEditorMedia } from "~/lib/tiptap/editorMediaSrcs";
+import { generateHTMLFallback } from "~/utils/tiptapToHtml";
+
+function isTiptapDoc(value: unknown): boolean {
+  return (
+    value !== null &&
+    typeof value === "object" &&
+    (value as { type?: unknown }).type === "doc"
+  );
+}
+
+/**
+ * A description, or the value of an HTML field, as the HTML a work item
+ * stores. A TipTap doc is converted, without its images and videos (the
+ * create-issue route attaches a description's to the work item); a string
+ * passes through unchanged.
+ */
+function renderAzureDescription(description: unknown): string {
+  if (description === undefined || description === null) return "";
+  if (isTiptapDoc(description)) {
+    return generateHTMLFallback(withoutEditorMedia(description)).replace(
+      /^<div><\/div>$/,
+      ""
+    );
+  }
+  return typeof description === "string" ? description : String(description);
+}
 
 /** Mirrors the app's 10MB attachment ceiling (same rationale as Jira). */
 const MAX_ATTACHMENT_DOWNLOAD_BYTES = 10 * 1024 * 1024;
@@ -87,6 +114,8 @@ const ITERATION_RAW_STATE: Record<ExternalMilestone["state"], string> = {
  * timezone from UTC-12 to UTC+11.
  */
 function coerceFieldValue(type: string | undefined, value: unknown): unknown {
+  // What the rich text editor of an HTML field holds.
+  if (isTiptapDoc(value)) return renderAzureDescription(value);
   if (typeof value !== "string") return value;
   switch (type) {
     case "boolean":
@@ -198,22 +227,8 @@ export class AzureDevOpsAdapter extends BaseAdapter {
       },
     ];
 
-    if (data.description) {
-      // Convert TipTap JSON to HTML if needed
-      let descriptionValue: string;
-      if (
-        typeof data.description === "object" &&
-        data.description &&
-        "type" in data.description &&
-        data.description.type === "doc"
-      ) {
-        // For now, extract plain text from TipTap JSON
-        // Azure DevOps expects HTML or plain text
-        descriptionValue = this.extractTextFromTiptap(data.description);
-      } else {
-        descriptionValue = data.description as string;
-      }
-
+    const descriptionValue = renderAzureDescription(data.description);
+    if (descriptionValue) {
       patchDocument.push({
         op: "add",
         path: "/fields/System.Description",
@@ -295,7 +310,7 @@ export class AzureDevOpsAdapter extends BaseAdapter {
       patchDocument.push({
         op: "replace",
         path: "/fields/System.Description",
-        value: data.description,
+        value: renderAzureDescription(data.description),
       });
     }
 
@@ -337,7 +352,7 @@ export class AzureDevOpsAdapter extends BaseAdapter {
         patchDocument.push({
           op: "replace",
           path: `/fields/${field}`,
-          value: value,
+          value: isTiptapDoc(value) ? renderAzureDescription(value) : value,
         });
       }
     }
@@ -700,7 +715,8 @@ export class AzureDevOpsAdapter extends BaseAdapter {
           fields.push({
             ...base,
             schema: { type: "string" },
-            input: "textarea",
+            // An HTML field shows formatting; a plain text field does not.
+            input: type === "html" ? "richtext" : "textarea",
             ...(hasDefault ? { defaultValue: String(rawDefault) } : {}),
           });
         } else {
@@ -1152,22 +1168,5 @@ export class AzureDevOpsAdapter extends BaseAdapter {
 
   async syncIssue(issueId: string): Promise<IssueData> {
     return this.getIssue(issueId);
-  }
-
-  private extractTextFromTiptap(tiptapJson: any): string {
-    // Simple text extraction from TipTap JSON
-    let text = "";
-
-    if (tiptapJson.content && Array.isArray(tiptapJson.content)) {
-      tiptapJson.content.forEach((node: any) => {
-        if (node.type === "text") {
-          text += node.text || "";
-        } else if (node.content && Array.isArray(node.content)) {
-          text += this.extractTextFromTiptap(node) + "\n";
-        }
-      });
-    }
-
-    return text.trim();
   }
 }

@@ -187,6 +187,11 @@ interface TipTapEditorProps {
   ariaLabel?: string;
   parameters?: ParameterChipMeta[];
   onOpenParametersSheet?: () => void;
+  /**
+   * Whether images and videos can be added. Off where the content goes
+   * somewhere that cannot hold them.
+   */
+  allowMedia?: boolean;
 }
 
 const TipTapEditor: React.FC<TipTapEditorProps> = ({
@@ -200,6 +205,7 @@ const TipTapEditor: React.FC<TipTapEditorProps> = ({
   ariaLabel,
   parameters,
   onOpenParametersSheet,
+  allowMedia = true,
 }) => {
   const t = useTranslations("common.editor");
   const tCommon = useTranslations("common");
@@ -267,6 +273,7 @@ const TipTapEditor: React.FC<TipTapEditorProps> = ({
 
   const handleFile = useCallback(
     async (editor: any, files: File[], pos?: number) => {
+      if (!allowMedia) return;
       for (const file of files) {
         const fileUrl = await handleImageUpload(file);
         if (fileUrl) {
@@ -298,7 +305,7 @@ const TipTapEditor: React.FC<TipTapEditorProps> = ({
         }
       }
     },
-    [handleImageUpload]
+    [handleImageUpload, allowMedia]
   );
 
   const validateContent = useCallback((content: any) => {
@@ -1319,16 +1326,18 @@ const TipTapEditor: React.FC<TipTapEditorProps> = ({
               </PopoverContent>
             </Popover>
 
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="p-2"
-              onClick={() => fileInputRef.current?.click()}
-              aria-label={t("uploadFile")}
-            >
-              <Upload className="h-4 w-4" />
-            </Button>
+            {allowMedia && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="p-2"
+                onClick={() => fileInputRef.current?.click()}
+                aria-label={t("uploadFile")}
+              >
+                <Upload className="h-4 w-4" />
+              </Button>
+            )}
           </ButtonGroup>
 
           <input

@@ -119,11 +119,24 @@ DialogHeader.displayName = "DialogHeader";
 
 const DialogFooter = ({
   className,
+  sticky,
   ...props
-}: React.HTMLAttributes<HTMLDivElement>) => (
+}: React.HTMLAttributes<HTMLDivElement> & {
+  /**
+   * Keeps the footer at the bottom of a dialog whose content scrolls, so its
+   * buttons are always in reach. DialogContent scrolls as one and a sticky
+   * element stops at its padding (p-6), so the negative offset and margins
+   * take the footer over that padding to the dialog's edges. In a dialog
+   * taller than its content, the top margin takes it to the bottom of a
+   * flex column.
+   */
+  sticky?: boolean;
+}) => (
   <div
     className={cn(
       "flex flex-col-reverse sm:flex-row sm:justify-end sm:space-x-2",
+      sticky &&
+        "sticky -bottom-6 z-10 -mx-6 mt-auto -mb-6 border-t bg-background px-6 py-4",
       className
     )}
     {...props}

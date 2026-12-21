@@ -837,6 +837,7 @@ describe("OpenProjectAdapter", () => {
                 customField5: { type: "CustomOption", location: "_links" },
                 customField6: { type: "[]CustomOption", location: "_links" },
                 customField8: { type: "Formattable" },
+                customField9: { type: "Formattable" },
                 customField10: { type: "Boolean" },
                 customField11: { type: "Date" },
                 customField12: { type: "Float" },
@@ -858,6 +859,19 @@ describe("OpenProjectAdapter", () => {
           customField5: "/api/v3/custom_options/12",
           customField6: ["/api/v3/custom_options/1"],
           customField8: "Given a cart",
+          // What the rich text editor of a formatted field holds.
+          customField9: {
+            type: "doc",
+            content: [
+              {
+                type: "paragraph",
+                content: [
+                  { type: "text", text: "Then it is " },
+                  { type: "text", text: "paid", marks: [{ type: "bold" }] },
+                ],
+              },
+            ],
+          },
           customField10: "true",
           customField11: "2026-12-01",
           customField12: 1.5,
@@ -879,6 +893,7 @@ describe("OpenProjectAdapter", () => {
         customField3: "Chrome 131",
         customField4: 3,
         customField8: { raw: "Given a cart" },
+        customField9: { raw: "Then it is **paid**" },
         customField10: true,
         customField11: "2026-12-01",
         customField12: 1.5,
@@ -2033,7 +2048,7 @@ describe("OpenProjectAdapter", () => {
           required: false,
           hasDefaultValue: false,
           schema: { type: "string" },
-          input: "textarea",
+          input: "richtext",
         },
         {
           key: "customField10",
