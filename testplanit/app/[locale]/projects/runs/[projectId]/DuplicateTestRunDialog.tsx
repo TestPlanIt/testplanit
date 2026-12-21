@@ -119,6 +119,7 @@ const DuplicateTestRunDialog: React.FC<DuplicateTestRunDialogProps> = ({
                 isDeleted: false,
               },
             },
+            orderBy: [{ order: "asc" }, { id: "asc" }],
             select: {
               repositoryCaseId: true,
               statusId: true,

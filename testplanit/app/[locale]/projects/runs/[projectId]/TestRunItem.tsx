@@ -401,6 +401,7 @@ const TestRunItem: React.FC<TestRunItemProps> = ({
                   size="icon"
                   className="h-7 w-7"
                   aria-label={tCommon("actions.actionsLabel")}
+                  data-testid={`testrun-actions-${testRun.id}`}
                 >
                   <MoreVertical className="h-4 w-4" />
                 </Button>
