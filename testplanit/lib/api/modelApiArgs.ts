@@ -1,4 +1,5 @@
 import { JsonNull } from "@zenstackhq/orm";
+import { Decimal } from "decimal.js";
 import SuperJSON from "superjson";
 
 /**
@@ -10,6 +11,8 @@ import SuperJSON from "superjson";
  * The handler registers its serializers (Decimal, the JSON null values,
  * Buffer) on the SuperJSON it loads, and this module must use that same one:
  * with another copy those values would be read and sent on as plain objects.
+ * Page rendering registers a Decimal serializer on it too, which replaces the
+ * handler's, so both must build their Decimals from one copy of decimal.js.
  */
 
 type Args = Record<string, unknown>;
@@ -22,6 +25,15 @@ function assertHandlerSerializers(): void {
   if (!JSON.stringify(meta?.values ?? null).includes('["custom","JsonNull"]')) {
     throw new Error(
       "The model API handler's SuperJSON serializers are not registered"
+    );
+  }
+  const { value } = SuperJSON.deserialize<{ value: unknown }>({
+    json: { value: "1" },
+    meta: { values: { value: [["custom", "Decimal"]] } },
+  });
+  if (!(value instanceof Decimal)) {
+    throw new Error(
+      "The model API handler reads Decimals with another copy of decimal.js"
     );
   }
   sharesHandlerSerializers = true;

@@ -346,7 +346,7 @@ const TipTapEditor: React.FC<TipTapEditorProps> = ({
       Placeholder.configure({
         placeholder,
         emptyEditorClass:
-          "before:content-[attr(data-placeholder)] before:text-muted-foreground before:float-start before:pointer-events-none",
+          "before:content-[attr(data-placeholder)] before:text-muted-foreground before:float-start before:h-0 before:pointer-events-none",
       }),
       // The markdown extension swaps its storage's manager for the editor it
       // is created on, so it cannot be shared between editors.
