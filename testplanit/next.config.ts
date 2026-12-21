@@ -193,6 +193,9 @@ const nextConfig: NextConfig = {
     // The model API route decodes requests with the SuperJSON the handler
     // uses, which only an external copy shares.
     "superjson",
+    // Page rendering registers a Decimal serializer on that SuperJSON too:
+    // one copy, so it builds the Decimal the ORM validates against.
+    "decimal.js",
     "kysely",
     "test-results-parser",
     "jspdf",

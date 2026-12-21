@@ -542,3 +542,116 @@ test.describe("LLM Integration Management - Test Connection", () => {
     });
   });
 });
+
+test.describe("LLM Integration Management - Provider Configuration", () => {
+  test("Provider configuration saves the cost and budget values the dialogs send", async ({
+    request,
+    baseURL,
+  }) => {
+    const apiBase = baseURL || "http://localhost:3000";
+    const integrationName = `E2E Cost LLM ${Date.now()}`;
+    // The add and edit dialogs send these three fields as Decimals.
+    const decimalFields = {
+      serialization: {
+        values: {
+          "data.costPerInputToken": [["custom", "Decimal"]],
+          "data.costPerOutputToken": [["custom", "Decimal"]],
+          "data.monthlyBudget": [["custom", "Decimal"]],
+        },
+      },
+    };
+
+    const integrationResponse = await request.post(
+      `${apiBase}/api/model/llmIntegration/create`,
+      {
+        data: {
+          data: {
+            name: integrationName,
+            provider: "CUSTOM_LLM",
+            status: "ACTIVE",
+            credentials: { apiKey: "", endpoint: "https://example.com/v1" },
+          },
+        },
+      }
+    );
+    expect(integrationResponse.status(), await integrationResponse.text()).toBe(
+      201
+    );
+    const integrationId = (await integrationResponse.json()).data.id;
+
+    try {
+      let configId = 0;
+
+      await test.step("Create the provider configuration", async () => {
+        const response = await request.post(
+          `${apiBase}/api/model/llmProviderConfig/create`,
+          {
+            data: {
+              data: {
+                llmIntegrationId: integrationId,
+                defaultModel: "custom-model-e2e",
+                availableModels: {},
+                maxTokensPerRequest: 4096,
+                costPerInputToken: "0.000003",
+                costPerOutputToken: "0.000015",
+                monthlyBudget: "100",
+              },
+              meta: decimalFields,
+            },
+          }
+        );
+        expect(response.status(), await response.text()).toBe(201);
+        const config = (await response.json()).data;
+        expect(config).toMatchObject({
+          llmIntegrationId: integrationId,
+          costPerInputToken: "0.000003",
+          costPerOutputToken: "0.000015",
+          monthlyBudget: "100",
+        });
+        configId = config.id;
+      });
+
+      await test.step("Update the provider configuration", async () => {
+        const response = await request.put(
+          `${apiBase}/api/model/llmProviderConfig/update`,
+          {
+            data: {
+              where: { id: configId },
+              data: {
+                defaultModel: "custom-model-e2e-2",
+                costPerInputToken: "0.000005",
+                costPerOutputToken: "0.000025",
+                monthlyBudget: "250.5",
+              },
+              meta: decimalFields,
+            },
+          }
+        );
+        expect(response.status(), await response.text()).toBe(200);
+      });
+
+      await test.step("Read the stored values back", async () => {
+        const response = await request.get(
+          `${apiBase}/api/model/llmProviderConfig/findUnique`,
+          { params: { q: JSON.stringify({ where: { id: configId } }) } }
+        );
+        expect(response.status(), await response.text()).toBe(200);
+        expect((await response.json()).data).toMatchObject({
+          defaultModel: "custom-model-e2e-2",
+          costPerInputToken: "0.000005",
+          costPerOutputToken: "0.000025",
+          monthlyBudget: "250.5",
+        });
+      });
+    } finally {
+      await request
+        .patch(`${apiBase}/api/model/llmIntegration/update`, {
+          data: {
+            where: { id: integrationId },
+            data: { isDeleted: true },
+          },
+        })
+        .catch(() => {});
+    }
+  });
+});

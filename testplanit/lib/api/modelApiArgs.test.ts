@@ -3,7 +3,7 @@ import { JsonNull } from "@zenstackhq/orm";
 import { RPCApiHandler } from "@zenstackhq/server/api";
 import { Decimal } from "decimal.js";
 import SuperJSON from "superjson";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { schema } from "~/zenstack/schema";
 import {
@@ -175,5 +175,37 @@ describe("modelApiArgs", () => {
     const hostile = cloneModelApiArgs(JSON.parse('{"__proto__": {"x": 1}}'));
     expect(Object.getPrototypeOf(hostile)).toBe(Object.prototype);
     expect(Object.hasOwn(hostile, "__proto__")).toBe(true);
+  });
+
+  it("refuses a Decimal serializer built on another copy of decimal.js", async () => {
+    const registerDecimal = (DecimalClass: typeof Decimal) =>
+      SuperJSON.registerCustom<Decimal, string>(
+        {
+          isApplicable: (value): value is Decimal => Decimal.isDecimal(value),
+          serialize: (value) => value.toJSON(),
+          deserialize: (value) => new DecimalClass(value),
+        },
+        "Decimal"
+      );
+
+    const { Decimal: OtherDecimal } = createRequire(import.meta.url)(
+      "decimal.js"
+    ) as { Decimal: typeof Decimal };
+    expect(new OtherDecimal(1)).not.toBeInstanceOf(Decimal);
+
+    registerDecimal(OtherDecimal);
+    try {
+      vi.resetModules();
+      const loadedFresh = await import("./modelApiArgs");
+      expect(() => loadedFresh.decodeModelApiArgs({ data: {} })).toThrow(
+        "another copy of decimal.js"
+      );
+    } finally {
+      registerDecimal(Decimal);
+    }
+
+    vi.resetModules();
+    const loadedAgain = await import("./modelApiArgs");
+    expect(loadedAgain.decodeModelApiArgs({ data: {} })).toEqual({ data: {} });
   });
 });
