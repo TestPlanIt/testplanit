@@ -1,3 +1,9 @@
+## [1.3.0-beta.67](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.66...v1.3.0-beta.67) (2026-12-21)
+
+### Features
+
+* **issues:** rich text editor for the description on the Create Issue form ([#909](https://github.com/TestPlanIt/testplanit/issues/909)) ([7ffd0bb](https://github.com/TestPlanIt/testplanit/commit/7ffd0bb3bc92be00e0fc8eee561d6cace7872d63))
+
 ## [1.3.0-beta.66](https://github.com/TestPlanIt/testplanit/compare/v1.3.0-beta.65...v1.3.0-beta.66) (2026-12-21)
 
 ### Bug Fixes
