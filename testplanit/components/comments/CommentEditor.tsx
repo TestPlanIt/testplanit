@@ -98,9 +98,15 @@ export function CommentEditor({
         {`
           /* Keep the (long) placeholder on one truncated line so it doesn't
              wrap past the editor's height and overlap the buttons below in a
-             narrow container. */
+             narrow container. Out of the flow, so the cursor still starts
+             at the edge of the line. */
+          .comment-editor .tiptap p.is-editor-empty:first-child {
+            position: relative;
+          }
           .comment-editor .tiptap p.is-editor-empty:first-child::before {
             color: hsl(var(--muted-foreground));
+            position: absolute;
+            inset-inline-start: 0;
             height: auto;
             max-width: 100%;
             overflow: hidden;
