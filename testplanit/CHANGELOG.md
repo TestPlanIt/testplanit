@@ -1,3 +1,12 @@
+## [1.2.47](https://github.com/TestPlanIt/testplanit/compare/v1.2.46...v1.2.47) (2026-12-21)
+
+### Bug Fixes
+
+* **editor:** start the cursor at the edge of an empty rich-text field ([#910](https://github.com/TestPlanIt/testplanit/issues/910)) ([ab63cdb](https://github.com/TestPlanIt/testplanit/commit/ab63cdb9207875ad9a16456a3440204705200cee))
+* **issues:** keep the issue hover card where it opened while tracker details load ([#911](https://github.com/TestPlanIt/testplanit/issues/911)) ([89d940e](https://github.com/TestPlanIt/testplanit/commit/89d940e7ef988f9a580d4f8b0ecd1d2ddffa2749))
+* **llm:** save AI model cost and budget values whatever loaded first on the server ([#913](https://github.com/TestPlanIt/testplanit/issues/913)) ([12aa96d](https://github.com/TestPlanIt/testplanit/commit/12aa96d9d02cfcd3b457fef2687f276ebb005ca2))
+* **runs:** keep the source run's case order when duplicating a test run ([#912](https://github.com/TestPlanIt/testplanit/issues/912)) ([6ef19f4](https://github.com/TestPlanIt/testplanit/commit/6ef19f4697b0bd4e9f4128088811fc1287f98049))
+
 ## [1.2.46](https://github.com/TestPlanIt/testplanit/compare/v1.2.45...v1.2.46) (2026-12-17)
 
 ### Bug Fixes
