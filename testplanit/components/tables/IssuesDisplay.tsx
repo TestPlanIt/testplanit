@@ -1,5 +1,6 @@
 import { IssueStatusDisplay } from "@/components/IssueStatusDisplay";
 import { IssueDescription } from "@/components/issues/IssueDescription";
+import { IssueLabelColorsContext } from "@/components/issues/IssueLabelsDisplay";
 import { Badge } from "@/components/ui/badge";
 import { trackerLabelStyle } from "~/lib/integrations/trackerLabelStyle";
 import { isDarkTheme } from "~/utils/theme";
@@ -20,12 +21,19 @@ import { useIssueColors } from "@/hooks/useIssueColors";
 import { useClientQueries } from "@zenstackhq/tanstack-query/react";
 import { ExternalLink, Loader2, Milestone } from "lucide-react";
 import { useTranslations } from "next-intl";
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, {
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { useIssueUpdateStream } from "~/hooks/useIssueUpdateStream";
 import type { ExternalIssueDetails } from "~/lib/integrations/issueDetails";
 import { canonicalRepositoryIssueId } from "~/lib/integrations/repositoryIssueId";
 import { resolveIssueExternalUrl } from "~/lib/integrations/simpleUrl";
 import { PROVIDERS_WITH_ISSUE_DETAILS } from "~/lib/integrations/trackerIssueFields";
+import { issueLabelColorsOf, issueLabelsOf } from "~/lib/issues/issueLabels";
 import { Link } from "~/lib/navigation";
 import { schema } from "~/zenstack/schema";
 import { IssueTypeIcon } from "~/utils/issueTypeIcons";
@@ -69,6 +77,10 @@ const issueDetailsCache = new Map<number, ExternalIssueDetails>();
 // (300s) is authoritative; this only suppresses the redundant round-trips.
 const issueSyncAttempts = new Map<number, number>();
 const SYNC_ATTEMPT_THROTTLE_MS = 30_000;
+// The popover never grows past the room on the side it opened on: details
+// that arrive later scroll inside it instead of moving it to the other side.
+const ISSUE_POPOVER_CLASS =
+  "max-h-[calc(var(--radix-popover-content-available-height)_-_4px)] w-96 overflow-y-auto p-0";
 // Client mirror of the server's ?trigger=hover freshness window (300s in
 // SyncService.performIssueRefresh): when the row data already says the
 // issue was synced inside the window, skip the POST entirely instead of
@@ -100,7 +112,7 @@ export const IssuesDisplay: React.FC<IssueDisplayProps> = ({
   lastSyncedAt,
   size = "small",
   projectIds,
-  data: _data,
+  data,
   integrationProvider: givenProvider,
   integrationId,
   issueTypeName,
@@ -110,6 +122,7 @@ export const IssuesDisplay: React.FC<IssueDisplayProps> = ({
   const { resolvedTheme } = useTheme();
   const darkTheme = isDarkTheme(resolvedTheme);
   const { getPriorityStyle } = useIssueColors();
+  const listLabelColors = useContext(IssueLabelColorsContext);
   const [isOpen, setIsOpen] = useState(() => issuePopoverOpen.get(id) ?? false);
   const [details, setDetails] = useState<ExternalIssueDetails | null>(
     () => issueDetailsCache.get(id) ?? null
@@ -166,18 +179,18 @@ export const IssuesDisplay: React.FC<IssueDisplayProps> = ({
   );
 
   // Callers on hot paths (the run page's suite query reloads on every live
-  // wake-up) leave `description` unselected to keep their payload small.
-  // `undefined` means "not loaded" — fetch it once the popover opens. A
-  // loaded-but-empty description arrives as null and skips the fetch, and the
+  // wake-up) leave `description` and `data` unselected to keep their payload
+  // small. `undefined` means "not loaded" — fetch it once the popover opens. A
+  // loaded-but-empty value arrives as null and skips the fetch, and the
   // Jira branch skips it too: its popover fetches full details on open.
   const { data: lazyIssueDetails } = useClientQueries(
     schema
   ).issue.useFindUnique(
-    { where: { id }, select: { description: true } },
+    { where: { id }, select: { description: true, data: true } },
     {
       enabled:
         isOpen &&
-        description === undefined &&
+        (description === undefined || data === undefined) &&
         !!id &&
         !(integrationProvider?.toUpperCase() === "JIRA" && integrationId),
     }
@@ -230,6 +243,19 @@ export const IssuesDisplay: React.FC<IssueDisplayProps> = ({
     PROVIDERS_WITH_ISSUE_DETAILS.has(
       integrationProvider?.toUpperCase() ?? ""
     ) && !!integrationId;
+
+  // Where the tracker is asked, the labels the last sync stored show as soon
+  // as the popover opens; its answer replaces them.
+  const storedData = hasTrackerDetails
+    ? (data ?? lazyIssueDetails?.data)
+    : undefined;
+  const labels = details?.labels ?? issueLabelsOf(storedData);
+  const labelColors = {
+    ...listLabelColors,
+    ...issueLabelColorsOf(storedData),
+    ...details?.labelColors,
+  };
+
   useEffect(() => {
     if (isOpen && externalUrl && hasTrackerDetails && !details) {
       setIsLoading(true);
@@ -372,7 +398,7 @@ export const IssuesDisplay: React.FC<IssueDisplayProps> = ({
             <PopoverTrigger asChild>{badgeContent}</PopoverTrigger>
           )}
           <PopoverContent
-            className="w-96 p-0"
+            className={ISSUE_POPOVER_CLASS}
             align="start"
             onOpenAutoFocus={(e) => e.preventDefault()}
             onMouseEnter={() => {
@@ -565,7 +591,7 @@ export const IssuesDisplay: React.FC<IssueDisplayProps> = ({
             </a>
           </PopoverAnchor>
           <PopoverContent
-            className="w-96 p-0"
+            className={ISSUE_POPOVER_CLASS}
             align="start"
             onOpenAutoFocus={(e) => e.preventDefault()}
             onMouseEnter={() => {
@@ -657,7 +683,7 @@ export const IssuesDisplay: React.FC<IssueDisplayProps> = ({
                   </span>
                 </div>
               )}
-              {details && details.labels.length > 0 && (
+              {labels.length > 0 && (
                 <div className="flex flex-wrap items-center gap-1 text-sm">
                   <span className="text-xs text-muted-foreground">
                     {t(
@@ -665,15 +691,12 @@ export const IssuesDisplay: React.FC<IssueDisplayProps> = ({
                     )}
                     :
                   </span>
-                  {details.labels.map((label) => (
+                  {labels.map((label) => (
                     <Badge
                       key={label}
                       variant="outline"
                       className="text-xs"
-                      style={trackerLabelStyle(
-                        details.labelColors?.[label],
-                        darkTheme
-                      )}
+                      style={trackerLabelStyle(labelColors[label], darkTheme)}
                     >
                       {label}
                     </Badge>

@@ -224,6 +224,58 @@ describe("IssuesDisplay — tracker details popover", () => {
     expect(screen.getByText("bug").style.borderColor).toBe("");
   });
 
+  it("shows the labels the last sync stored before the tracker answers", async () => {
+    let answer: (response: unknown) => void = () => {};
+    mockFetch.mockImplementation((url: string) =>
+      String(url).includes("/issue-details")
+        ? new Promise((resolve) => {
+            answer = resolve;
+          })
+        : Promise.resolve({ ok: true, json: async () => ({}) })
+    );
+
+    render(
+      <IssuesDisplay
+        id={9}
+        name="acme/app#13"
+        externalUrl="https://gitlab.com/acme/app/-/issues/13"
+        title="Export is empty"
+        description="Steps"
+        status="opened"
+        integrationProvider="GITLAB"
+        integrationId={7}
+        projectIds={[1]}
+        lastSyncedAt={new Date()}
+        data={{ labels: ["bug", "P1"], labelColors: { P1: "#ff0000" } }}
+      />
+    );
+    hover("acme/app#13: Export is empty");
+
+    expect(await screen.findByText("P1")).toHaveStyle({
+      borderColor: "rgb(255, 0, 0)",
+    });
+    expect(screen.getByText("bug")).toBeInTheDocument();
+    await waitFor(() => expect(detailsCalls()).toHaveLength(1));
+
+    answer({
+      ok: true,
+      json: async () => ({
+        ...githubDetails,
+        key: "acme/app#13",
+        url: "https://gitlab.com/acme/app/-/issues/13",
+        labels: ["bug", "regression"],
+        labelColors: { regression: "#00ff00" },
+        milestone: null,
+      }),
+    });
+
+    expect(await screen.findByText("regression")).toHaveStyle({
+      borderColor: "rgb(0, 255, 0)",
+    });
+    expect(screen.getByText("bug")).toBeInTheDocument();
+    expect(screen.queryByText("P1")).not.toBeInTheDocument();
+  });
+
   it("renders a GitLab description's Markdown in the hover preview", async () => {
     mockFetch.mockImplementation(async () => ({
       ok: false,
@@ -258,6 +310,30 @@ describe("IssuesDisplay — tracker details popover", () => {
     ).toEqual(["Settings", "Save"]);
     expect(preview.textContent).not.toContain("**");
     expect(preview.textContent).not.toContain("##");
+  });
+
+  it("lists no stored labels for a tracker that is not asked for details", async () => {
+    render(
+      <IssuesDisplay
+        id={10}
+        name="#4521"
+        externalUrl="https://redmine.example/issues/4521"
+        title="Printing fails"
+        status="New"
+        integrationProvider="REDMINE"
+        integrationId={11}
+        projectIds={[1]}
+        lastSyncedAt={new Date()}
+        data={{ labels: ["printer"] }}
+      />
+    );
+    hover("#4521: Printing fails");
+
+    expect(
+      await screen.findByText("common.ui.issues.openInExternalSystem")
+    ).toBeInTheDocument();
+    expect(detailsCalls()).toHaveLength(0);
+    expect(screen.queryByText("printer")).not.toBeInTheDocument();
   });
 
   it("asks nothing of a plain URL link", () => {
