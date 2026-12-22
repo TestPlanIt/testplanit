@@ -342,7 +342,7 @@ async function handleMilestoneReadinessDrillDown(
             project: { select: { id: true, name: true } },
             createdBy: true,
           },
-          orderBy: { createdAt: "desc" },
+          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
           skip: offset,
           take: limit,
         })

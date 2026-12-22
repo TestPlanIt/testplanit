@@ -267,7 +267,7 @@ export function buildImpactAnalysesQuery(
       createdBy: { select: { id: true, name: true } },
       project: { select: { id: true, name: true } },
     },
-    orderBy: { createdAt: "desc" },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     skip: offset,
     take: limit,
   };
@@ -462,9 +462,9 @@ export function buildTestExecutionQuery(
     },
     skip: offset,
     take: limit,
-    orderBy: {
-      executedAt: "desc",
-    } as NonNullable<TestRunResultsFindManyArgs["orderBy"]>,
+    orderBy: [{ executedAt: "desc" }, { id: "desc" }] as NonNullable<
+      TestRunResultsFindManyArgs["orderBy"]
+    >,
   };
 }
 
@@ -672,9 +672,7 @@ export function buildJunitResultQuery(
         },
       },
     },
-    orderBy: {
-      executedAt: "desc",
-    },
+    orderBy: [{ executedAt: "desc" }, { id: "desc" }],
   };
 }
 
@@ -915,9 +913,9 @@ export function buildTestRunsQuery(
     },
     skip: offset,
     take: limit,
-    orderBy: {
-      createdAt: "desc",
-    } as NonNullable<TestRunsFindManyArgs["orderBy"]>,
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }] as NonNullable<
+      TestRunsFindManyArgs["orderBy"]
+    >,
   };
 }
 
@@ -1129,9 +1127,9 @@ export function buildRepositoryStatsQuery(
     },
     skip: offset,
     take: limit,
-    orderBy: {
-      createdAt: "desc",
-    } as NonNullable<RepositoryCasesFindManyArgs["orderBy"]>,
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }] as NonNullable<
+      RepositoryCasesFindManyArgs["orderBy"]
+    >,
   };
 }
 
@@ -1296,9 +1294,9 @@ export function buildTestCasesQuery(
     },
     skip: offset,
     take: limit,
-    orderBy: {
-      createdAt: "desc",
-    } as NonNullable<RepositoryCasesFindManyArgs["orderBy"]>,
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }] as NonNullable<
+      RepositoryCasesFindManyArgs["orderBy"]
+    >,
   };
 }
 
@@ -1388,9 +1386,9 @@ export function buildSessionsQuery(
     },
     skip: offset,
     take: limit,
-    orderBy: {
-      createdAt: "desc",
-    } as NonNullable<SessionsFindManyArgs["orderBy"]>,
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }] as NonNullable<
+      SessionsFindManyArgs["orderBy"]
+    >,
   };
 }
 
@@ -1486,9 +1484,9 @@ export function buildSessionResultsQuery(
     },
     skip: offset,
     take: limit,
-    orderBy: {
-      createdAt: "desc",
-    } as NonNullable<SessionResultsFindManyArgs["orderBy"]>,
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }] as NonNullable<
+      SessionResultsFindManyArgs["orderBy"]
+    >,
   };
 }
 
@@ -1606,9 +1604,9 @@ export function buildIssuesQuery(
     },
     skip: offset,
     take: limit,
-    orderBy: {
-      createdAt: "desc",
-    } as NonNullable<IssueFindManyArgs["orderBy"]>,
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }] as NonNullable<
+      IssueFindManyArgs["orderBy"]
+    >,
   };
 }
 
@@ -1650,9 +1648,9 @@ export function buildLinkedCasesQuery(
     },
     skip: offset,
     take: limit,
-    orderBy: {
-      createdAt: "desc",
-    } as NonNullable<RepositoryCasesFindManyArgs["orderBy"]>,
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }] as NonNullable<
+      RepositoryCasesFindManyArgs["orderBy"]
+    >,
   };
 }
 
@@ -1753,9 +1751,9 @@ export function buildMilestonesQuery(
     },
     skip: offset,
     take: limit,
-    orderBy: {
-      createdAt: "desc",
-    } as NonNullable<MilestonesFindManyArgs["orderBy"]>,
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }] as NonNullable<
+      MilestonesFindManyArgs["orderBy"]
+    >,
   };
 }
 
@@ -1882,9 +1880,9 @@ export function buildMilestoneCompletionQuery(
     },
     skip: offset,
     take: limit,
-    orderBy: {
-      order: "asc",
-    } as NonNullable<TestRunCasesFindManyArgs["orderBy"]>,
+    orderBy: [{ order: "asc" }, { id: "asc" }] as NonNullable<
+      TestRunCasesFindManyArgs["orderBy"]
+    >,
   };
 }
 
