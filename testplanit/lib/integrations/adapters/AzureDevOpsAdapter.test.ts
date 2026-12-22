@@ -332,6 +332,53 @@ describe("AzureDevOpsAdapter", () => {
       });
     });
 
+    it.each([
+      ["urgent", 1],
+      ["high", 2],
+      ["medium", 3],
+      ["low", 4],
+      ["High", 2],
+    ])("should send the form's %s priority as %i", async (priority, value) => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve(mockWorkItem),
+      });
+
+      await adapter.createIssue({
+        title: "Test",
+        priority,
+        projectId: "TestProject",
+      });
+
+      const body = JSON.parse(mockFetch.mock.calls[1][1].body);
+      expect(body).toContainEqual({
+        op: "add",
+        path: "/fields/Microsoft.VSTS.Common.Priority",
+        value,
+      });
+    });
+
+    it("should leave out a priority it cannot read", async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve(mockWorkItem),
+      });
+
+      await adapter.createIssue({
+        title: "Test",
+        priority: "blocker",
+        projectId: "TestProject",
+      });
+
+      const body = JSON.parse(mockFetch.mock.calls[1][1].body);
+      expect(
+        body.find(
+          (op: { path: string }) =>
+            op.path === "/fields/Microsoft.VSTS.Common.Priority"
+        )
+      ).toBeUndefined();
+    });
+
     it("should create work item with assignee", async () => {
       mockFetch.mockResolvedValueOnce({
         ok: true,
@@ -1519,7 +1566,77 @@ describe("AzureDevOpsAdapter", () => {
       // Find the WIQL call (second call: index 0 = auth, index 1 = WIQL)
       const wiqlCall = mockFetch.mock.calls[1];
       const body = JSON.parse(wiqlCall[1].body);
-      expect(body.query).toContain("[System.TeamProject] = 'MyProject'");
+      expect(wiqlCall[0]).toContain("/MyProject/_apis/wit/wiql?");
+      expect(body.query).toContain("[System.TeamProject] = @project");
+    });
+
+    it("should search a project given by its id", async () => {
+      mockFetch.mockReset();
+      const projectGuid = "6ce954b1-ce1f-45d1-b94d-e6bf2464ba2c";
+      const adapterWithoutProject = new AzureDevOpsAdapter({
+        provider: "AZURE_DEVOPS",
+        organizationUrl: "https://dev.azure.com/testorg",
+      });
+
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve({ value: [] }),
+      });
+
+      await adapterWithoutProject.authenticate({
+        type: "api_key",
+        apiKey: "test-pat-token",
+      });
+
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve({ workItems: [] }),
+      });
+
+      await adapterWithoutProject.searchIssues({
+        projectId: projectGuid,
+        query: "login",
+      });
+
+      const wiqlCall = mockFetch.mock.calls[1];
+      const body = JSON.parse(wiqlCall[1].body);
+      expect(wiqlCall[0]).toContain(
+        `https://dev.azure.com/testorg/${projectGuid}/_apis/wit/wiql?`
+      );
+      expect(body.query).toContain("[System.TeamProject] = @project");
+      expect(body.query).not.toContain(projectGuid);
+    });
+
+    it("should search the whole organization when no project is known", async () => {
+      mockFetch.mockReset();
+      const adapterWithoutProject = new AzureDevOpsAdapter({
+        provider: "AZURE_DEVOPS",
+        organizationUrl: "https://dev.azure.com/testorg",
+      });
+
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve({ value: [] }),
+      });
+
+      await adapterWithoutProject.authenticate({
+        type: "api_key",
+        apiKey: "test-pat-token",
+      });
+
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve({ workItems: [] }),
+      });
+
+      await adapterWithoutProject.searchIssues({ query: "login" });
+
+      const wiqlCall = mockFetch.mock.calls[1];
+      const body = JSON.parse(wiqlCall[1].body);
+      expect(wiqlCall[0]).toContain(
+        "https://dev.azure.com/testorg/_apis/wit/wiql?"
+      );
+      expect(body.query).not.toContain("System.TeamProject");
     });
 
     it("should filter by status", async () => {
@@ -1889,6 +2006,19 @@ describe("AzureDevOpsAdapter", () => {
         { id: "Task", name: "Task" },
         { id: "User Story", name: "User Story" },
       ]);
+    });
+
+    it("should encode the project in the request path", async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve({ value: [] }),
+      });
+
+      await adapter.getIssueTypes("Web Shop");
+
+      expect(mockFetch.mock.calls[1][0]).toContain(
+        "https://dev.azure.com/testorg/Web%20Shop/_apis/wit/workitemtypes?"
+      );
     });
 
     it("should throw error when project not specified", async () => {

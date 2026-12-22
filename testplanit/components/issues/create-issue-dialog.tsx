@@ -137,8 +137,8 @@ const PRIORITY_LESS_PROVIDERS = new Set([
   "OPENPROJECT",
 ]);
 
-/** Trackers that switch issue types on per project. */
-const PROJECT_SCOPED_TYPE_PROVIDERS = new Set(["OPENPROJECT"]);
+/** Trackers whose issue types depend on the project. */
+const PROJECT_SCOPED_TYPE_PROVIDERS = new Set(["OPENPROJECT", "AZURE_DEVOPS"]);
 
 /** Trackers that refuse an issue without a description. */
 const DESCRIPTION_REQUIRED_PROVIDERS = new Set(["MANTISBT"]);

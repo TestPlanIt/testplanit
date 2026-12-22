@@ -135,6 +135,24 @@ function coerceFieldValue(type: string | undefined, value: unknown): unknown {
 /**
  * Azure DevOps integration adapter using Personal Access Token authentication
  */
+/** Azure DevOps priority runs from 1 (highest) to 4. */
+const PRIORITY_BY_NAME: Record<string, number> = {
+  urgent: 1,
+  high: 2,
+  medium: 3,
+  low: 4,
+};
+
+/**
+ * The Azure DevOps priority for what a form sends: one of the names above or
+ * a number as text. Undefined for anything else, which is then not sent.
+ */
+export function azurePriority(priority: string): number | undefined {
+  const text = priority.trim().toLowerCase();
+  if (/^\d+$/.test(text)) return Number(text);
+  return PRIORITY_BY_NAME[text];
+}
+
 export class AzureDevOpsAdapter extends BaseAdapter {
   private organizationUrl?: string;
   private project?: string;
@@ -236,11 +254,12 @@ export class AzureDevOpsAdapter extends BaseAdapter {
       });
     }
 
-    if (data.priority) {
+    const priority = data.priority ? azurePriority(data.priority) : undefined;
+    if (priority !== undefined) {
       patchDocument.push({
         op: "add",
         path: "/fields/Microsoft.VSTS.Common.Priority",
-        value: parseInt(data.priority),
+        value: priority,
       } as any);
     }
 
@@ -322,11 +341,13 @@ export class AzureDevOpsAdapter extends BaseAdapter {
       });
     }
 
-    if (data.priority !== undefined) {
+    const priority =
+      data.priority !== undefined ? azurePriority(data.priority) : undefined;
+    if (priority !== undefined) {
       patchDocument.push({
         op: "replace",
         path: "/fields/Microsoft.VSTS.Common.Priority",
-        value: parseInt(data.priority),
+        value: priority,
       } as any);
     }
 
@@ -446,10 +467,11 @@ export class AzureDevOpsAdapter extends BaseAdapter {
     // Build WIQL query
     const conditions: string[] = [];
 
-    if (this.project) {
-      conditions.push(`[System.TeamProject] = '${this.project}'`);
-    } else if (options.projectId) {
-      conditions.push(`[System.TeamProject] = '${options.projectId}'`);
+    // The project goes in the request path, which takes its name or its id,
+    // and the query refers to it as @project.
+    const project = this.project || options.projectId;
+    if (project) {
+      conditions.push("[System.TeamProject] = @project");
     }
 
     if (options.query) {
@@ -509,9 +531,10 @@ export class AzureDevOpsAdapter extends BaseAdapter {
       conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
     const wiql = `SELECT [System.Id] FROM WorkItems ${whereClause} ORDER BY [System.CreatedDate] DESC`;
 
+    const projectPath = project ? `/${encodeURIComponent(project)}` : "";
     const wiqlResponse = await this.makeRequest<any>(
       this.buildUrl(
-        `/_apis/wit/wiql?api-version=${this.apiVersion}&$top=${WIQL_MAX_IDS}`
+        `${projectPath}/_apis/wit/wiql?api-version=${this.apiVersion}&$top=${WIQL_MAX_IDS}`
       ),
       {
         method: "POST",
@@ -607,7 +630,7 @@ export class AzureDevOpsAdapter extends BaseAdapter {
 
     const response = await this.makeRequest<any>(
       this.buildUrl(
-        `/${project}/_apis/wit/workitemtypes?api-version=${this.apiVersion}`
+        `/${encodeURIComponent(project)}/_apis/wit/workitemtypes?api-version=${this.apiVersion}`
       )
     );
 

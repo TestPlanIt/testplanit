@@ -177,8 +177,10 @@ vi.mock("@/components/ui/select", () => ({
 }));
 
 vi.mock("@/components/ui/async-combobox", () => ({
-  AsyncCombobox: ({ placeholder }: any) => (
-    <div data-testid="async-combobox">{placeholder}</div>
+  AsyncCombobox: ({ placeholder, fetchOptions }: any) => (
+    <div data-testid="async-combobox" onClick={() => fetchOptions?.("", 0, 20)}>
+      {placeholder}
+    </div>
   ),
 }));
 
@@ -2257,6 +2259,68 @@ describe("CreateIssueDialog", () => {
           ).value
         ).toBe("");
       });
+    });
+  });
+
+  describe("Issue types of a project", () => {
+    let requests: string[];
+
+    const useTracker = (provider: string) => {
+      mockUseFindManyProjectIntegration.mockReturnValue({
+        data: [
+          {
+            id: "pi-80",
+            integrationId: 80,
+            isActive: true,
+            config: { externalProjectKey: "Web Shop" },
+            integration: { id: 80, name: "Tracker", provider },
+          },
+        ],
+      });
+    };
+
+    const issueTypeRequests = async () => {
+      render(<CreateIssueDialog {...defaultProps} />);
+      await screen.findByRole("dialog");
+      for (const combobox of screen.getAllByTestId("async-combobox")) {
+        fireEvent.click(combobox);
+      }
+      await waitFor(() => {
+        expect(requests.some((url) => url.includes("/issue-types"))).toBe(true);
+      });
+      return requests.filter((url) => url.includes("/issue-types"));
+    };
+
+    beforeEach(() => {
+      requests = [];
+      global.fetch = vi.fn(async (url: string) => {
+        requests.push(url);
+        if (url.includes("/auth")) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({ authenticated: true }),
+          };
+        }
+        return { ok: true, status: 200, json: async () => ({}) };
+      }) as any;
+    });
+
+    it.each(["AZURE_DEVOPS", "OPENPROJECT"])(
+      "asks %s for the issue types of the linked project",
+      async (provider) => {
+        useTracker(provider);
+        expect(await issueTypeRequests()).toEqual([
+          "/api/integrations/80/issue-types?projectKey=Web%20Shop",
+        ]);
+      }
+    );
+
+    it("asks Jira for its issue types without naming a project", async () => {
+      useTracker("JIRA");
+      expect(await issueTypeRequests()).toEqual([
+        "/api/integrations/80/issue-types",
+      ]);
     });
   });
 });
