@@ -160,6 +160,15 @@ describe("parseTestLinkXml on other input", () => {
     expect(isTestLinkXml("<testcases>")).toBe(true);
     expect(isTestLinkXml("<testsuites>")).toBe(false);
   });
+
+  it("reads the counters of the root, not of a tag inside a comment", () => {
+    expect(
+      isTestLinkXml('<!-- <testsuite tests="3"> -->\n<testsuite name="">')
+    ).toBe(true);
+    expect(
+      isTestLinkXml('<!-- <testsuite name=""> -->\n<testsuite tests="3">')
+    ).toBe(false);
+  });
 });
 
 describe("parseTestLinkDuration", () => {

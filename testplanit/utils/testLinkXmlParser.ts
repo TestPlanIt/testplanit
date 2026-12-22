@@ -7,6 +7,8 @@
  * export code. Runs in the browser: it needs `DOMParser`.
  */
 
+import { afterXmlProlog } from "./xmlProlog";
+
 export interface TestLinkStep {
   actions: string;
   expected: string;
@@ -123,8 +125,7 @@ const childElement = (parent: Element, name: string): Element | undefined =>
 const childText = (parent: Element, name: string): string =>
   childElement(parent, name)?.textContent?.trim() ?? "";
 
-const ROOT_PATTERN =
-  /^\s*(<\?xml[^>]*\?>)?\s*(<!--[\s\S]*?-->\s*)*<(testsuite|testcases)[\s>/]/;
+const ROOT_PATTERN = /^<(testsuite|testcases)[\s>/]/;
 
 /**
  * Whether the text is a TestLink test specification export. Cheap enough to
@@ -133,8 +134,8 @@ const ROOT_PATTERN =
  * TestLink never writes.
  */
 export function isTestLinkXml(xml: string): boolean {
-  if (!ROOT_PATTERN.test(xml)) return false;
-  const rootTag = xml.slice(xml.search(/<(testsuite|testcases)[\s>/]/));
+  const rootTag = afterXmlProlog(xml);
+  if (!ROOT_PATTERN.test(rootTag)) return false;
   const attributes = rootTag.slice(0, rootTag.indexOf(">"));
   return !/\s(tests|failures|errors)\s*=/.test(attributes);
 }

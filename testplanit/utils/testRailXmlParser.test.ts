@@ -325,6 +325,11 @@ describe("isTestRailSuiteXml", () => {
   it("accepts a suite with or without the XML declaration", () => {
     expect(isTestRailSuiteXml(fixture("xray-comic-estore.xml"))).toBe(true);
     expect(isTestRailSuiteXml("  <suite>\n</suite>")).toBe(true);
+    expect(
+      isTestRailSuiteXml(
+        '<?xml version="1.0"?>\n<!-- a -->\n<!-- b -->\n<suite>'
+      )
+    ).toBe(true);
   });
 
   it("rejects other XML", () => {
@@ -344,14 +349,19 @@ describe("parseTestRailEstimate", () => {
     ["1d", 28800],
     ["1w", 144000],
     ["2 hours 5 minutes", 7500],
+    ["1h, 30m", 5400],
+    ["1.5h", 5400],
     ["90", 90],
   ])("reads %s", (input, seconds) => {
     expect(parseTestRailEstimate(input)).toBe(seconds);
   });
 
-  it.each(["", "soon", "1x", "about 2h"])("returns null for %j", (input) => {
-    expect(parseTestRailEstimate(input)).toBeNull();
-  });
+  it.each(["", "soon", "1x", "about 2h", "2h later", "1h and 30m"])(
+    "returns null for %j",
+    (input) => {
+      expect(parseTestRailEstimate(input)).toBeNull();
+    }
+  );
 });
 
 describe("replaceTestRailImages", () => {

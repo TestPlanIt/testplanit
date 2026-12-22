@@ -7,6 +7,7 @@
  */
 
 import { findTestRailVariables } from "./testRailVariables";
+import { afterXmlProlog } from "./xmlProlog";
 
 export interface TestRailStep {
   content: string;
@@ -100,7 +101,7 @@ const childText = (parent: Element, name: string): string =>
  * selection, to tell it apart from other XML.
  */
 export function isTestRailSuiteXml(xml: string): boolean {
-  return /^\s*(<\?xml[^>]*\?>)?\s*(<!--[\s\S]*?-->\s*)*<suite[\s>]/.test(xml);
+  return /^<suite[\s>]/.test(afterXmlProlog(xml));
 }
 
 /**
@@ -375,14 +376,17 @@ export function parseTestRailEstimate(value: string): number | null {
 
   const pattern =
     /(\d+(?:\.\d+)?)\s*(w|d|h|m|s)(?:eeks?|ays?|ours?|rs?|in(?:ute)?s?|ec(?:ond)?s?)?/g;
+  const onlySeparators = (part: string) => /^[\s,]*$/.test(part);
   let total = 0;
-  let consumed = "";
+  let matched = false;
+  let end = 0;
   for (const match of text.matchAll(pattern)) {
+    if (!onlySeparators(text.slice(end, match.index))) return null;
     total += parseFloat(match[1]) * ESTIMATE_UNIT_SECONDS[match[2]];
-    consumed += match[0];
+    matched = true;
+    end = match.index + match[0].length;
   }
-  const leftover = text.replace(pattern, "").replace(/[\s,]/g, "");
-  if (!consumed || leftover) return null;
+  if (!matched || !onlySeparators(text.slice(end))) return null;
   return Math.round(total);
 }
 

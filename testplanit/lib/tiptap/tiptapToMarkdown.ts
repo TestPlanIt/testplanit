@@ -175,7 +175,7 @@ function wrapRun(inner: string, mark: TiptapMark): string {
 /** Code is literal: nothing in it is escaped, and the fence outgrows it. */
 function codeSpan(raw: string, cellContext: boolean): string {
   let text = raw.replace(/\n+/g, " ");
-  if (cellContext) text = text.replace(/\|/g, "\\|");
+  if (cellContext) text = text.split("|").join("\\|");
   const longestRun = Math.max(
     0,
     ...(text.match(/`+/g) ?? []).map((run) => run.length)
